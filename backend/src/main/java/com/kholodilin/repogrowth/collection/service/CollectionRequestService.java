@@ -331,7 +331,7 @@ public class CollectionRequestService {
             String state = requests.lockRequestState(request);
             if (!"ACTIVE".equals(state)) {
               if (triggerKey != null) return response(request, (UUID) row.get("public_id"), true);
-              return create(repositoryId, date, triggerKey, false, null);
+              return create(repositoryId, date, triggerKey, false, requested);
             }
             watchSync.sync(repositoryId);
             for (var type :
