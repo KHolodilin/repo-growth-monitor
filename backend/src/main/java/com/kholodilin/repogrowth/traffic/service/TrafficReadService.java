@@ -441,7 +441,7 @@ public class TrafficReadService {
   }
 
   private static SnapshotHistoryRow toHistoryRow(SnapshotHistoryMath.Row row) {
-    java.util.ArrayList<SnapshotHistoryCell> cells = new java.util.ArrayList<>(row.cells().size());
+    ArrayList<SnapshotHistoryCell> cells = new ArrayList<>(row.cells().size());
     for (SnapshotHistoryMath.Cell cell : row.cells()) {
       cells.add(
           new SnapshotHistoryCell(
