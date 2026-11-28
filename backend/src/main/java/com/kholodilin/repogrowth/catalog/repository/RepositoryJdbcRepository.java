@@ -1,8 +1,8 @@
 package com.kholodilin.repogrowth.catalog.repository;
 
 import com.kholodilin.repogrowth.catalog.model.Repository;
-import com.kholodilin.repogrowth.catalog.model.RepositorySignals;
 import com.kholodilin.repogrowth.catalog.model.RepositoryHealthFacts;
+import com.kholodilin.repogrowth.catalog.model.RepositorySignals;
 import com.kholodilin.repogrowth.common.repository.SqlTime;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -255,7 +255,6 @@ public class RepositoryJdbcRepository {
         .list();
     return signals;
   }
-
 
   public List<Repository> findTracked() {
     return jdbcClient

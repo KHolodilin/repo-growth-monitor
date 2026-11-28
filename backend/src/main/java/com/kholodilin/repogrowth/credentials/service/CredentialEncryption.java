@@ -1,7 +1,7 @@
 package com.kholodilin.repogrowth.credentials.service;
 
-import com.kholodilin.repogrowth.credentials.model.EncryptedCredential;
 import com.kholodilin.repogrowth.credentials.model.CredentialVaultSettings;
+import com.kholodilin.repogrowth.credentials.model.EncryptedCredential;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.util.*;

@@ -4,16 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.kholodilin.repogrowth.administration.service.PublicationService;
-import com.kholodilin.repogrowth.catalog.service.DashboardResponse;
-import com.kholodilin.repogrowth.catalog.service.DashboardResponse.DashboardState;
-import com.kholodilin.repogrowth.catalog.service.PortfolioDashboardService;
-import com.kholodilin.repogrowth.traffic.service.AdminTrafficService;
-import com.kholodilin.repogrowth.stats.service.AdminStatsHistoryService;
 import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
 import com.kholodilin.repogrowth.catalog.model.OwnerType;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
+import com.kholodilin.repogrowth.catalog.service.DashboardResponse;
+import com.kholodilin.repogrowth.catalog.service.DashboardResponse.DashboardState;
+import com.kholodilin.repogrowth.catalog.service.PortfolioDashboardService;
 import com.kholodilin.repogrowth.collection.model.CollectionJobType;
 import com.kholodilin.repogrowth.collection.model.CollectionRun;
 import com.kholodilin.repogrowth.collection.repository.CollectionJobJdbcRepository;
@@ -22,11 +20,13 @@ import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.events.repository.GrowthEventJdbcRepository;
 import com.kholodilin.repogrowth.search.repository.SearchQueryJdbcRepository;
 import com.kholodilin.repogrowth.search.repository.SearchRunJdbcRepository;
-import com.kholodilin.repogrowth.support.AbstractPostgresTest;
 import com.kholodilin.repogrowth.stats.repository.StatsJdbcRepository;
+import com.kholodilin.repogrowth.stats.service.AdminStatsHistoryService;
+import com.kholodilin.repogrowth.support.AbstractPostgresTest;
 import com.kholodilin.repogrowth.traffic.model.PathRow;
 import com.kholodilin.repogrowth.traffic.model.ReferrerRow;
 import com.kholodilin.repogrowth.traffic.repository.TrafficJdbcRepository;
+import com.kholodilin.repogrowth.traffic.service.AdminTrafficService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -108,17 +108,7 @@ class PortfolioDashboardIT extends AbstractPostgresTest {
     repositoryJdbcRepository.upsertHealth(
         kafka.id(),
         new com.kholodilin.repogrowth.catalog.model.RepositoryHealthFacts(
-            "https://example.com",
-            true,
-            true,
-            true,
-            true,
-            true,
-            true,
-            true,
-            true,
-            true,
-            true));
+            "https://example.com", true, true, true, true, true, true, true, true, true, true));
 
     CollectionRun kafkaRun = runRepository.insertIgnore(kafka.id(), today, 4);
     jobRepository.insertIgnore(kafkaRun.id(), kafka.id(), today, CollectionJobType.TRAFFIC);
@@ -254,10 +244,8 @@ class PortfolioDashboardIT extends AbstractPostgresTest {
         adminTrafficService.traffic(kafka.id(), "7d", false);
     assertThat(sevenDays.referrers())
         .containsExactly(
-            new ReferrerRow("github.com", 81, 3),
-            new ReferrerRow("mvnrepository.com", 1, 1));
-    assertThat(sevenDays.paths())
-        .containsExactly(new PathRow("/readme", "README", 38, 5, false));
+            new ReferrerRow("github.com", 81, 3), new ReferrerRow("mvnrepository.com", 1, 1));
+    assertThat(sevenDays.paths()).containsExactly(new PathRow("/readme", "README", 38, 5, false));
     assertThat(adminTrafficService.traffic(kafka.id(), "7d", true).paths())
         .containsExactly(
             new PathRow("/readme", "README", 38, 5, false),
@@ -405,13 +393,16 @@ class PortfolioDashboardIT extends AbstractPostgresTest {
     }
     assertThat(adminTrafficService.snapshotHistory(kafka.id(), "paths", "all", null, true).from())
         .isEqualTo(restricted);
-    assertThat(adminTrafficService.snapshotHistory(outbox.id(), "paths", "all", null, false).dates())
+    assertThat(
+            adminTrafficService.snapshotHistory(outbox.id(), "paths", "all", null, false).dates())
         .isEmpty();
     assertThat(
-            adminTrafficService.snapshotHistory(outbox.id(), "referrers", "all", null, false).from())
+            adminTrafficService
+                .snapshotHistory(outbox.id(), "referrers", "all", null, false)
+                .from())
         .isEqualTo(today);
-    org.assertj.core.api.Assertions.assertThatThrownBy(
-            () -> adminTrafficService.snapshotHistory(kafka.id(), "referrers", "invalid", null, false))
+    org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+            adminTrafficService.snapshotHistory(kafka.id(), "referrers", "invalid", null, false))
         .isInstanceOf(com.kholodilin.repogrowth.common.api.ApiException.class)
         .hasMessageContaining("Unsupported period");
   }
@@ -437,20 +428,24 @@ class PortfolioDashboardIT extends AbstractPostgresTest {
     statsJdbcRepository.upsertDailyStats(kafka.id(), today.minusDays(3), 40, 9, 3, 0, 5);
     statsJdbcRepository.upsertDailyStats(kafka.id(), today, 41, 10, 3, 0, 6);
 
-    AdminStatsHistoryService.RepositoryStatsHistory week = adminStatsHistoryService.statsHistory(kafka.id(), "7d");
+    AdminStatsHistoryService.RepositoryStatsHistory week =
+        adminStatsHistoryService.statsHistory(kafka.id(), "7d");
     assertThat(week.period()).isEqualTo("7d");
     assertThat(week.points())
         .containsExactly(
             new AdminStatsHistoryService.StatsHistoryPoint(today.minusDays(3), 40, 3, 9, 5),
             new AdminStatsHistoryService.StatsHistoryPoint(today, 41, 3, 10, 6));
-    assertThat(week.totals().stars()).isEqualTo(new AdminStatsHistoryService.StatsMetricTotal(41, 1, 2.5));
-    assertThat(week.totals().forks()).isEqualTo(new AdminStatsHistoryService.StatsMetricTotal(3, 0, 0.0));
+    assertThat(week.totals().stars())
+        .isEqualTo(new AdminStatsHistoryService.StatsMetricTotal(41, 1, 2.5));
+    assertThat(week.totals().forks())
+        .isEqualTo(new AdminStatsHistoryService.StatsMetricTotal(3, 0, 0.0));
     assertThat(week.totals().watchers())
         .isEqualTo(new AdminStatsHistoryService.StatsMetricTotal(10, 1, 11.1));
     assertThat(week.totals().contributors())
         .isEqualTo(new AdminStatsHistoryService.StatsMetricTotal(6, 1, 20.0));
 
-    AdminStatsHistoryService.RepositoryStatsHistory all = adminStatsHistoryService.statsHistory(kafka.id(), "all");
+    AdminStatsHistoryService.RepositoryStatsHistory all =
+        adminStatsHistoryService.statsHistory(kafka.id(), "all");
     assertThat(all.points())
         .extracting(AdminStatsHistoryService.StatsHistoryPoint::date)
         .containsExactly(today.minusDays(10), today.minusDays(3), today);
@@ -474,7 +469,8 @@ class PortfolioDashboardIT extends AbstractPostgresTest {
 
     statsJdbcRepository.upsertDailyStats(kafka.id(), today.minusDays(10), 35, 8, 2, 0, 4);
 
-    AdminStatsHistoryService.RepositoryStatsHistory day = adminStatsHistoryService.statsHistory(kafka.id(), "1d");
+    AdminStatsHistoryService.RepositoryStatsHistory day =
+        adminStatsHistoryService.statsHistory(kafka.id(), "1d");
     assertThat(day.points()).isEmpty();
     assertThat(day.totals().stars())
         .isEqualTo(new AdminStatsHistoryService.StatsMetricTotal(35, null, null));
@@ -485,7 +481,8 @@ class PortfolioDashboardIT extends AbstractPostgresTest {
     AdminStatsHistoryService.RepositoryStatsHistory month =
         adminStatsHistoryService.statsHistory(kafka.id(), "30d");
     assertThat(month.points())
-        .containsExactly(new AdminStatsHistoryService.StatsHistoryPoint(today.minusDays(10), 35, 2, 8, 4));
+        .containsExactly(
+            new AdminStatsHistoryService.StatsHistoryPoint(today.minusDays(10), 35, 2, 8, 4));
     assertThat(month.totals().stars())
         .isEqualTo(new AdminStatsHistoryService.StatsMetricTotal(35, null, null));
     assertThat(adminStatsHistoryService.statsHistory(kafka.id(), "all").totals().stars().value())
@@ -501,7 +498,8 @@ class PortfolioDashboardIT extends AbstractPostgresTest {
 
     AdminStatsHistoryService.RepositoryStatsHistory month =
         adminStatsHistoryService.statsHistory(kafka.id(), "30d");
-    assertThat(month.totals().stars()).isEqualTo(new AdminStatsHistoryService.StatsMetricTotal(6, 6, null));
+    assertThat(month.totals().stars())
+        .isEqualTo(new AdminStatsHistoryService.StatsMetricTotal(6, 6, null));
     assertThat(month.totals().forks())
         .isEqualTo(new AdminStatsHistoryService.StatsMetricTotal(19, -3, -13.6));
     assertThat(month.totals().watchers())
@@ -509,12 +507,14 @@ class PortfolioDashboardIT extends AbstractPostgresTest {
     assertThat(month.totals().contributors())
         .isEqualTo(new AdminStatsHistoryService.StatsMetricTotal(10, 2, 25.0));
 
-    AdminStatsHistoryService.RepositoryStatsHistory week = adminStatsHistoryService.statsHistory(kafka.id(), "7d");
+    AdminStatsHistoryService.RepositoryStatsHistory week =
+        adminStatsHistoryService.statsHistory(kafka.id(), "7d");
     assertThat(week.totals().stars().value()).isEqualTo(month.totals().stars().value());
     assertThat(week.totals().forks()).isEqualTo(month.totals().forks());
 
     // 1d ends yesterday — do not show today's unfinished tip on the KPI card.
-    AdminStatsHistoryService.RepositoryStatsHistory day = adminStatsHistoryService.statsHistory(kafka.id(), "1d");
+    AdminStatsHistoryService.RepositoryStatsHistory day =
+        adminStatsHistoryService.statsHistory(kafka.id(), "1d");
     assertThat(day.totals().stars().value()).isEqualTo(0);
     assertThat(day.totals().forks().value()).isEqualTo(22);
     assertThat(day.totals().watchers().value()).isEqualTo(0);
@@ -762,8 +762,7 @@ class PortfolioDashboardIT extends AbstractPostgresTest {
         .param("verified", java.sql.Timestamp.from(java.time.Instant.now(clock)))
         .update();
     publicationService.publish(
-        kafka.id(),
-        new PublicationService.Policy(true, true, true, true, true));
+        kafka.id(), new PublicationService.Policy(true, true, true, true, true));
     jdbcClient
         .sql("UPDATE repository SET visibility = 'PRIVATE' WHERE id = :id")
         .param("id", outbox.id())

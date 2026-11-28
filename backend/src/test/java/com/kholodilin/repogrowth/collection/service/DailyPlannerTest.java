@@ -8,8 +8,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.kholodilin.repogrowth.collection.service.PlanningWindow;
-import com.kholodilin.repogrowth.collection.service.SnapshotSchedule;
 import com.kholodilin.repogrowth.collection.repository.PlannerSlotJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.api.ApiFailureKind;
@@ -113,7 +111,10 @@ class DailyPlannerTest {
 
   @Test
   void planNowRejectsAPlannerThatIsDisabledInThisRole() {
-    ReflectionTestUtils.setField(planner, "collectionSettings", new CollectionSettings(
+    ReflectionTestUtils.setField(
+        planner,
+        "collectionSettings",
+        new CollectionSettings(
             1,
             Duration.ofMinutes(5),
             new CollectionSettings.Planner(

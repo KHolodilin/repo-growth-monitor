@@ -111,7 +111,9 @@ public class CollectorNodeMonitorJdbcRepository {
 
   public int statusFailures(UUID attemptId) {
     return jdbc.queryForObject(
-        "SELECT status_failures FROM collection_attempt WHERE public_id=?", Integer.class, attemptId);
+        "SELECT status_failures FROM collection_attempt WHERE public_id=?",
+        Integer.class,
+        attemptId);
   }
 
   public List<Integer> consecutiveFailures(String nodeKey) {

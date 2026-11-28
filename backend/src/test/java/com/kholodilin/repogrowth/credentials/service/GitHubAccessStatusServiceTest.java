@@ -72,7 +72,8 @@ class GitHubAccessStatusServiceTest {
     when(orchestrationProperties.getIfAvailable())
         .thenReturn(
             new OrchestrationProperties(
-                true, null, null, null, null, null, null, null, true, List.of(), List.of()).toSettings());
+                    true, null, null, null, null, null, null, null, true, List.of(), List.of())
+                .toSettings());
 
     assertThat(service.status())
         .isEqualTo(new GitHubAccessStatusService.Status(true, TokenState.COLLECTOR_UNAVAILABLE));
@@ -87,7 +88,9 @@ class GitHubAccessStatusServiceTest {
             "node-a", "default", URI.create("http://collector.example"), true, "token");
     when(orchestrationProperties.getIfAvailable())
         .thenReturn(
-            new OrchestrationProperties(true, null, null, null, null, null, null, null, true, List.of(node), List.of()).toSettings());
+            new OrchestrationProperties(
+                    true, null, null, null, null, null, null, null, true, List.of(node), List.of())
+                .toSettings());
     CollectorNodeMonitor monitor = mock(CollectorNodeMonitor.class);
     when(nodeMonitor.getIfAvailable()).thenReturn(monitor);
     when(monitor.eligible("node-a")).thenReturn(false);
@@ -105,7 +108,9 @@ class GitHubAccessStatusServiceTest {
             "node-a", "default", URI.create("http://collector.example"), true, "token");
     when(orchestrationProperties.getIfAvailable())
         .thenReturn(
-            new OrchestrationProperties(true, null, null, null, null, null, null, null, true, List.of(node), List.of()).toSettings());
+            new OrchestrationProperties(
+                    true, null, null, null, null, null, null, null, true, List.of(node), List.of())
+                .toSettings());
     when(nodeMonitor.getIfAvailable()).thenReturn(null);
 
     assertThat(service.status())

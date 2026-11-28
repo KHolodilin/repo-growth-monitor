@@ -1,10 +1,10 @@
 package com.kholodilin.repogrowth.events.service;
 
-import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.collection.service.PlanningWindow;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.api.PeriodParser;
+import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
 import com.kholodilin.repogrowth.events.model.GrowthEvent;
 import com.kholodilin.repogrowth.events.model.GrowthEventCatalog;
 import com.kholodilin.repogrowth.events.model.GrowthEventSetting;
@@ -136,7 +136,9 @@ public class GrowthEventService {
     return settingRepository.replace(repositoryId, enabledByType);
   }
 
-  /** Promotion-event counts for tracked repositories in {@code [from, to]} (portfolio highlights). */
+  /**
+   * Promotion-event counts for tracked repositories in {@code [from, to]} (portfolio highlights).
+   */
   public List<PromotionCount> promotionCounts(LocalDate from, LocalDate to) {
     return eventRepository.promotionCounts(from, to);
   }

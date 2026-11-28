@@ -27,14 +27,14 @@ class PublishedRepositoryReadFilterTest {
   void setUp() {
     access = mock(CurrentUserAccess.class);
     publication = mock(PublicationService.class);
-    filter =
-        new PublishedRepositoryReadFilter(access, publication, JsonMapper.builder().build());
+    filter = new PublishedRepositoryReadFilter(access, publication, JsonMapper.builder().build());
   }
 
   @Test
   void passesNonGetAndAdminReads() throws Exception {
     FilterChain chain = mock(FilterChain.class);
-    MockHttpServletRequest post = new MockHttpServletRequest("POST", "/api/v1/admin/repositories/13");
+    MockHttpServletRequest post =
+        new MockHttpServletRequest("POST", "/api/v1/admin/repositories/13");
     MockHttpServletResponse response = new MockHttpServletResponse();
     filter.doFilter(post, response, chain);
     verify(chain).doFilter(post, response);

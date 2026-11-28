@@ -1,7 +1,7 @@
 package com.kholodilin.repogrowth.identity.config;
 
-import com.kholodilin.repogrowth.identity.service.UsersCli;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
+import com.kholodilin.repogrowth.identity.service.UsersCli;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.ExitCodeGenerator;

@@ -2,16 +2,17 @@ package com.kholodilin.repogrowth.administration.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.kholodilin.repogrowth.administration.model.PublicPathResolution;
 import com.kholodilin.repogrowth.administration.model.PublicationModule;
 import com.kholodilin.repogrowth.administration.model.PublicationPolicy;
-import com.kholodilin.repogrowth.administration.model.PublicPathResolution;
 import org.junit.jupiter.api.Test;
 
 class PublicationPolicyAliasTest {
 
   @Test
   void nestedAliasesRoundTripToModelTypes() {
-    PublicationService.Policy policy = new PublicationService.Policy(true, false, true, false, true);
+    PublicationService.Policy policy =
+        new PublicationService.Policy(true, false, true, false, true);
     PublicationPolicy model = policy.toModel();
     assertThat(model.dashboard()).isTrue();
     assertThat(PublicationService.Policy.from(model)).isEqualTo(policy);

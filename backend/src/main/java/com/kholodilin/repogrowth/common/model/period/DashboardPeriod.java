@@ -20,10 +20,9 @@ public record DashboardPeriod(
   public static DashboardPeriod of(String raw, LocalDate today, LocalDate earliestTrafficDate) {
     Period period =
         Period.tryParse(raw)
-            .orElseThrow(
-                () ->
-                    new IllegalArgumentException(
-                        "Unsupported period: " + (raw == null ? "" : raw.trim())));
+            .orElseThrow(() ->
+                new IllegalArgumentException(
+                    "Unsupported period: " + (raw == null ? "" : raw.trim())));
     return of(period, today, earliestTrafficDate);
   }
 
@@ -37,10 +36,8 @@ public record DashboardPeriod(
    */
   public static String normalize(String raw) {
     return Period.tryParse(raw)
-        .orElseThrow(
-            () ->
-                new IllegalArgumentException(
-                    "Unsupported period: " + (raw == null ? "" : raw.trim())))
+        .orElseThrow(() ->
+            new IllegalArgumentException("Unsupported period: " + (raw == null ? "" : raw.trim())))
         .wire();
   }
 }

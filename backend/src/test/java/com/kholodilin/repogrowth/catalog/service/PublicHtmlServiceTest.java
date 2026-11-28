@@ -43,15 +43,15 @@ class PublicHtmlServiceTest {
   void scopeUsesModuleFlagAndAge() {
     when(policy.resolve("/acme/demo"))
         .thenReturn(new PublicationService.Resolved(9L, 13L, "/acme/demo", false));
-    when(reads.scopedRepositoryIds(9L, 13L, "public_traffic_enabled", Duration.ofHours(24).toMillis()))
+    when(reads.scopedRepositoryIds(
+            9L, 13L, "public_traffic_enabled", Duration.ofHours(24).toMillis()))
         .thenReturn(List.of(13L));
     assertThat(service.scope("acme", "demo", PublicationService.Module.TRAFFIC))
         .containsExactly(13L);
 
     when(policy.resolve("/acme"))
         .thenReturn(new PublicationService.Resolved(9L, null, "/acme", false));
-    when(reads.scopedRepositoryIds(
-            eq(9L), eq(null), eq("public_dashboard_enabled"), anyLong()))
+    when(reads.scopedRepositoryIds(eq(9L), eq(null), eq("public_dashboard_enabled"), anyLong()))
         .thenReturn(List.of(13L, 14L));
     assertThat(service.scope("acme", null, PublicationService.Module.DASHBOARD))
         .containsExactly(13L, 14L);
@@ -88,7 +88,8 @@ class PublicHtmlServiceTest {
     when(reads.parentDefinitionOrRun(false, 55L, false))
         .thenReturn(List.of(Map.of("repository_id", 13L, "definition", 55L)));
     when(policy.queryEligible(55L)).thenReturn(true);
-    when(reads.scopedRepositoryIds(1L, 13L, "public_dashboard_enabled", Duration.ofHours(24).toMillis()))
+    when(reads.scopedRepositoryIds(
+            1L, 13L, "public_dashboard_enabled", Duration.ofHours(24).toMillis()))
         .thenReturn(List.of(13L));
 
     service.validateDefinition("acme", "demo", false, 55L);
@@ -131,7 +132,8 @@ class PublicHtmlServiceTest {
 
     when(policy.resolve("/acme/demo"))
         .thenReturn(new PublicationService.Resolved(1L, 13L, "/acme/demo", false));
-    when(reads.scopedRepositoryIds(1L, 13L, "public_topics_enabled", Duration.ofHours(24).toMillis()))
+    when(reads.scopedRepositoryIds(
+            1L, 13L, "public_topics_enabled", Duration.ofHours(24).toMillis()))
         .thenReturn(List.of(13L));
     when(reads.topicWatchByTopic(List.of(13L), "java")).thenReturn(List.of());
     assertThatThrownBy(() -> service.validateTopic("acme", "demo", "java"))

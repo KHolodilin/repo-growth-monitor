@@ -2,7 +2,6 @@ package com.kholodilin.repogrowth.identity.service;
 
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
-import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import java.util.Locale;
 import java.util.stream.Collectors;
 

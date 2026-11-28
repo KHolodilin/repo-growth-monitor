@@ -46,8 +46,7 @@ class AdminCollectionProgressTest {
 
   @Test
   void overlaysRunningStatusAndMapsJobStates() {
-    DashboardResponse input =
-        dashboard(List.of(row(1L, "IDLE"), row(2L, "IDLE"), row(3L, "IDLE")));
+    DashboardResponse input = dashboard(List.of(row(1L, "IDLE"), row(2L, "IDLE"), row(3L, "IDLE")));
     when(progress.activeTasks(List.of(1L, 2L, 3L)))
         .thenReturn(
             List.of(

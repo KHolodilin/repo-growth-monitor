@@ -6,10 +6,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.kholodilin.repogrowth.identity.model.AuthSettings;
-import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
+import com.kholodilin.repogrowth.identity.model.AuthSettings;
+import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -33,9 +33,9 @@ class MockUserCatalogTest {
   @Test
   void loadsUsersAndSkipsSyncWhenNotMock() {
     AuthSettings settings =
-        new AuthSettings(Duration.ofHours(1), Duration.ofHours(2), null, "classpath:auth/mock-users.yml", false);
-    MockUserCatalog catalog =
-        new MockUserCatalog(settings, users, new DefaultResourceLoader());
+        new AuthSettings(
+            Duration.ofHours(1), Duration.ofHours(2), null, "classpath:auth/mock-users.yml", false);
+    MockUserCatalog catalog = new MockUserCatalog(settings, users, new DefaultResourceLoader());
     assertThat(catalog.find(null)).isEmpty();
     assertThat(catalog.find("admin")).isPresent();
     assertThat(catalog.all()).hasSize(3);
@@ -50,9 +50,9 @@ class MockUserCatalogTest {
   @Test
   void requireSyncedCreatesUser() {
     AuthSettings settings =
-        new AuthSettings(Duration.ofHours(8), Duration.ofHours(24), null, "classpath:auth/mock-users.yml", true);
-    MockUserCatalog catalog =
-        new MockUserCatalog(settings, users, new DefaultResourceLoader());
+        new AuthSettings(
+            Duration.ofHours(8), Duration.ofHours(24), null, "classpath:auth/mock-users.yml", true);
+    MockUserCatalog catalog = new MockUserCatalog(settings, users, new DefaultResourceLoader());
     AppUser user =
         new AppUser(
             1L,
@@ -88,8 +88,7 @@ class MockUserCatalogTest {
         """;
     AuthSettings settings =
         new AuthSettings(Duration.ofHours(8), Duration.ofHours(24), null, "mem:users", true);
-    MockUserCatalog catalog =
-        new MockUserCatalog(settings, users, resourceLoader(yaml));
+    MockUserCatalog catalog = new MockUserCatalog(settings, users, resourceLoader(yaml));
     assertThat(catalog.find("ok")).isPresent();
     assertThat(catalog.find("ok").orElseThrow().enabled()).isFalse();
     assertThat(catalog.find("on")).isPresent();
@@ -100,16 +99,9 @@ class MockUserCatalogTest {
   void loadReturnsEmptyWhenRootOrUsersMissing() {
     AuthSettings settings =
         new AuthSettings(Duration.ofHours(8), Duration.ofHours(24), null, "mem:empty", true);
-    assertThat(new MockUserCatalog(settings, users, resourceLoader("")).all())
-        .isEmpty();
-    assertThat(
-            new MockUserCatalog(settings, users, resourceLoader("users: {}"))
-                .all())
-        .isEmpty();
-    assertThat(
-            new MockUserCatalog(settings, users, resourceLoader("other: 1"))
-                .all())
-        .isEmpty();
+    assertThat(new MockUserCatalog(settings, users, resourceLoader("")).all()).isEmpty();
+    assertThat(new MockUserCatalog(settings, users, resourceLoader("users: {}")).all()).isEmpty();
+    assertThat(new MockUserCatalog(settings, users, resourceLoader("other: 1")).all()).isEmpty();
   }
 
   @Test

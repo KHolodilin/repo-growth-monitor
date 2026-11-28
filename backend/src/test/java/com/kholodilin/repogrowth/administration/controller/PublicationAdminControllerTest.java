@@ -73,8 +73,7 @@ class PublicationAdminControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.public_dashboard_enabled").value(true));
 
-    verify(policy)
-        .publish(13L, new PublicationService.Policy(true, true, false, true, false));
+    verify(policy).publish(13L, new PublicationService.Policy(true, true, false, true, false));
     verify(policy).audit(eq(7L), eq("REPOSITORY"), eq(13L), anyString(), anyString(), isNull());
   }
 

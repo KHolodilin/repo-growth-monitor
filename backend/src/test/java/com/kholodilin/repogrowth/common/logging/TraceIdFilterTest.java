@@ -41,6 +41,7 @@ class TraceIdFilterTest {
     filter.doFilter(onlyBreaks, onlyBreaksResponse, chain);
     assertThat(onlyBreaksResponse.getHeader(AppHttpHeaders.TRACE_ID)).isNotBlank();
 
-    verify(chain, org.mockito.Mockito.times(4)).doFilter(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+    verify(chain, org.mockito.Mockito.times(4))
+        .doFilter(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
   }
 }

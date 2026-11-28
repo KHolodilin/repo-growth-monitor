@@ -74,8 +74,6 @@ class TopicsResourceControllerTest {
 
     mockMvc.perform(get("/api/v1/topic-watches/7")).andExpect(status().isOk());
     mockMvc.perform(get("/api/v1/topic-watches/7/series")).andExpect(status().isOk());
-    mockMvc
-        .perform(get("/api/v1/topic-watches/8/competitors/99"))
-        .andExpect(status().isOk());
+    mockMvc.perform(get("/api/v1/topic-watches/8/competitors/99")).andExpect(status().isOk());
   }
 }

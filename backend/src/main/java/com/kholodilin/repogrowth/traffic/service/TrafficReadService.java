@@ -5,13 +5,12 @@ import com.kholodilin.repogrowth.catalog.service.DashboardResponse.TrafficNotice
 import com.kholodilin.repogrowth.collection.model.CollectionJob;
 import com.kholodilin.repogrowth.collection.model.CollectionJobType;
 import com.kholodilin.repogrowth.collection.model.CollectionRun;
-import com.kholodilin.repogrowth.collection.service.PlanningWindow;
 import com.kholodilin.repogrowth.collection.service.CollectionRunMapper;
 import com.kholodilin.repogrowth.collection.service.CollectionTrafficProbe;
-import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
-import com.kholodilin.repogrowth.common.model.GrowthMath;
+import com.kholodilin.repogrowth.collection.service.PlanningWindow;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.api.PeriodParser;
+import com.kholodilin.repogrowth.common.model.GrowthMath;
 import com.kholodilin.repogrowth.common.model.kpi.Coverage;
 import com.kholodilin.repogrowth.common.model.kpi.DataStatus;
 import com.kholodilin.repogrowth.common.model.kpi.KpiChange;
@@ -19,6 +18,7 @@ import com.kholodilin.repogrowth.common.model.kpi.KpiScope;
 import com.kholodilin.repogrowth.common.model.kpi.KpiValue;
 import com.kholodilin.repogrowth.common.model.kpi.Unit;
 import com.kholodilin.repogrowth.common.model.period.ComparisonRange;
+import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
 import com.kholodilin.repogrowth.common.model.period.DateRange;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import com.kholodilin.repogrowth.common.model.period.PeriodRanges;
@@ -28,11 +28,11 @@ import com.kholodilin.repogrowth.traffic.model.ReferrerSnapshot;
 import com.kholodilin.repogrowth.traffic.model.RepositoryDayTotals;
 import com.kholodilin.repogrowth.traffic.model.RepositoryPeriodTotals;
 import com.kholodilin.repogrowth.traffic.model.SnapshotKind;
+import com.kholodilin.repogrowth.traffic.model.SnapshotObservation;
 import com.kholodilin.repogrowth.traffic.model.StoredTrafficDay;
 import com.kholodilin.repogrowth.traffic.model.TrafficDaily;
 import com.kholodilin.repogrowth.traffic.model.TrafficTotals;
 import com.kholodilin.repogrowth.traffic.repository.TrafficJdbcRepository;
-import com.kholodilin.repogrowth.traffic.model.SnapshotObservation;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -166,7 +166,8 @@ public class TrafficReadService {
         SnapshotKind.REFERRERS.name(),
         snapshot.snapshotAt(),
         snapshot.rows().stream()
-            .map(row -> new SnapshotRow(row.referrer(), null, row.views(), row.uniqueVisitors(), null))
+            .map(row ->
+                new SnapshotRow(row.referrer(), null, row.views(), row.uniqueVisitors(), null))
             .toList());
   }
 
@@ -177,14 +178,9 @@ public class TrafficReadService {
         SnapshotKind.PATHS.name(),
         snapshot.snapshotAt(),
         snapshot.rows().stream()
-            .map(
-                row ->
-                    new SnapshotRow(
-                        row.path(),
-                        row.title(),
-                        row.views(),
-                        row.uniqueVisitors(),
-                        row.servicePath()))
+            .map(row ->
+                new SnapshotRow(
+                    row.path(), row.title(), row.views(), row.uniqueVisitors(), row.servicePath()))
             .toList());
   }
 

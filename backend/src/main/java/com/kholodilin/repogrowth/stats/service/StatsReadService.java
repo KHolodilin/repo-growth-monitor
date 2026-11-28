@@ -1,15 +1,15 @@
 package com.kholodilin.repogrowth.stats.service;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
-import com.kholodilin.repogrowth.common.model.GrowthMath;
 import com.kholodilin.repogrowth.common.api.PeriodParser;
+import com.kholodilin.repogrowth.common.model.GrowthMath;
 import com.kholodilin.repogrowth.common.model.kpi.DataStatus;
 import com.kholodilin.repogrowth.common.model.kpi.KpiChange;
 import com.kholodilin.repogrowth.common.model.kpi.KpiScope;
 import com.kholodilin.repogrowth.common.model.kpi.KpiValue;
 import com.kholodilin.repogrowth.common.model.kpi.Unit;
 import com.kholodilin.repogrowth.common.model.period.ComparisonRange;
+import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
 import com.kholodilin.repogrowth.common.model.period.DateRange;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import com.kholodilin.repogrowth.common.model.period.PeriodRanges;

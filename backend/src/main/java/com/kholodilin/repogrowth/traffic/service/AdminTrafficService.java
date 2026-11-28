@@ -1,32 +1,25 @@
 package com.kholodilin.repogrowth.traffic.service;
 
-import com.kholodilin.repogrowth.catalog.service.RepositoryHealthService;
-import com.kholodilin.repogrowth.catalog.service.ActivityClassifier;
-import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
-import com.kholodilin.repogrowth.common.model.GrowthMath;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.kholodilin.repogrowth.catalog.service.DashboardResponse;
+import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
+import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.service.DashboardResponse.MetricValue;
 import com.kholodilin.repogrowth.catalog.service.DashboardResponse.TrafficCoverage;
 import com.kholodilin.repogrowth.catalog.service.DashboardResponse.TrafficNotice;
-import com.kholodilin.repogrowth.catalog.service.DashboardResponse.TrafficPoint;
-import com.kholodilin.repogrowth.catalog.model.ActivityStatus;
-import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
-import com.kholodilin.repogrowth.catalog.model.Repository;
-import com.kholodilin.repogrowth.catalog.model.RepositorySignals;
-import com.kholodilin.repogrowth.catalog.service.RepositoryHealthService.DiscoverabilityScore;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.collection.model.CollectionJob;
 import com.kholodilin.repogrowth.collection.model.CollectionJobType;
 import com.kholodilin.repogrowth.collection.model.CollectionRun;
-import com.kholodilin.repogrowth.collection.service.PlanningWindow;
 import com.kholodilin.repogrowth.collection.service.CollectionRunMapper;
 import com.kholodilin.repogrowth.collection.service.CollectionTrafficProbe;
+import com.kholodilin.repogrowth.collection.service.PlanningWindow;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.api.PeriodParser;
+import com.kholodilin.repogrowth.common.model.GrowthMath;
+import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
 import com.kholodilin.repogrowth.common.model.period.Period;
-import com.kholodilin.repogrowth.traffic.model.PathSnapshot;
 import com.kholodilin.repogrowth.traffic.model.PathRow;
+import com.kholodilin.repogrowth.traffic.model.PathSnapshot;
 import com.kholodilin.repogrowth.traffic.model.ReferrerRow;
 import com.kholodilin.repogrowth.traffic.model.ReferrerSnapshot;
 import com.kholodilin.repogrowth.traffic.model.SnapshotKind;
@@ -37,19 +30,9 @@ import com.kholodilin.repogrowth.traffic.repository.TrafficJdbcRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
-import java.util.function.Function;
-import java.util.function.ToIntFunction;
-import java.util.function.ToLongFunction;
-import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -227,7 +210,6 @@ public class AdminTrafficService {
     }
     return Math.min(MAX_HISTORY_DAYS, Math.max(1, days));
   }
-
 
   private DashboardPeriod periodForRepository(long repositoryId, String periodParam) {
     LocalDate today = LocalDate.now(clock);

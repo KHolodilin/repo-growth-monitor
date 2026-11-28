@@ -33,8 +33,10 @@ public class NorthstarMockSeed implements ApplicationRunner {
   public static final String OWNER_LOGIN = "northstar";
   public static final long OWNER_GITHUB_ID = 90_042L;
   public static final int TRAFFIC_DAYS = 30;
+
   /** Extra published owners for public homepage directory pagination tests. */
   public static final int DIRECTORY_OWNER_COUNT = 30;
+
   public static final long DIRECTORY_OWNER_GITHUB_ID_BASE = 92_001L;
   public static final long DIRECTORY_REPO_GITHUB_ID_BASE = 93_001L;
 
@@ -60,9 +62,29 @@ public class NorthstarMockSeed implements ApplicationRunner {
   private static final List<RepoSpec> REPOS =
       List.of(
           northstarRepo(
-              91_001L, "pulse-board", false, "Java", 240, 24, 20, 1, "observability", "dashboard", "metrics"),
+              91_001L,
+              "pulse-board",
+              false,
+              "Java",
+              240,
+              24,
+              20,
+              1,
+              "observability",
+              "dashboard",
+              "metrics"),
           northstarRepo(
-              91_002L, "signal-router", false, "Java", 180, 18, 15, 2, "kafka", "routing", "events"),
+              91_002L,
+              "signal-router",
+              false,
+              "Java",
+              180,
+              18,
+              15,
+              2,
+              "kafka",
+              "routing",
+              "events"),
           northstarRepo(
               91_003L, "lake-ingest", false, "Python", 95, 9, 7, 3, "etl", "data", "batch"),
           northstarRepo(
@@ -70,7 +92,17 @@ public class NorthstarMockSeed implements ApplicationRunner {
           northstarRepo(
               91_005L, "trust-vault", true, "Java", 150, 15, 12, 2, "security", "secrets", "vault"),
           northstarRepo(
-              91_006L, "schema-forge", false, "TypeScript", 88, 8, 6, 1, "schema", "codegen", "api"),
+              91_006L,
+              "schema-forge",
+              false,
+              "TypeScript",
+              88,
+              8,
+              6,
+              1,
+              "schema",
+              "codegen",
+              "api"),
           northstarRepo(
               91_007L, "fleet-agent", false, "Go", 122, 12, 10, 2, "agent", "ops", "fleet"),
           northstarRepo(
@@ -78,7 +110,17 @@ public class NorthstarMockSeed implements ApplicationRunner {
           northstarRepo(
               91_009L, "rank-engine", false, "Java", 205, 20, 17, 3, "search", "ranking", "topics"),
           northstarRepo(
-              91_010L, "audit-ledger", false, "Java", 73, 7, 5, 1, "audit", "ledger", "compliance"));
+              91_010L,
+              "audit-ledger",
+              false,
+              "Java",
+              73,
+              7,
+              5,
+              1,
+              "audit",
+              "ledger",
+              "compliance"));
 
   private final JdbcClient jdbc;
   private final Clock clock;
@@ -805,7 +847,8 @@ public class NorthstarMockSeed implements ApplicationRunner {
           case 3 -> 3;
           default -> 4;
         };
-    return Math.max(1, Math.min(referrerViews(repoOrdinal, dayIndex, referrerIndex), base + dayIndex / 5));
+    return Math.max(
+        1, Math.min(referrerViews(repoOrdinal, dayIndex, referrerIndex), base + dayIndex / 5));
   }
 
   /** Aligns with WireMock northstar-paths.json base counts, nudged by day. */
@@ -853,8 +896,7 @@ public class NorthstarMockSeed implements ApplicationRunner {
 
   static List<String> directoryTopics(int ownerIndex, int repoIndex) {
     List<String> bundle =
-        DIRECTORY_TOPIC_BUNDLES.get(
-            (ownerIndex + repoIndex) % DIRECTORY_TOPIC_BUNDLES.size());
+        DIRECTORY_TOPIC_BUNDLES.get((ownerIndex + repoIndex) % DIRECTORY_TOPIC_BUNDLES.size());
     return List.copyOf(bundle);
   }
 

@@ -156,12 +156,12 @@ class GitHubSnapshotMapperTest {
     assertThat(named.timestamp()).isEqualTo(Instant.parse("2026-01-01T00:00:00Z"));
 
     GitHubReleaseItem tagOnly =
-        new GitHubReleaseItem(2L, false, "v2", "  ", "https://r", null, Instant.parse("2026-02-01T00:00:00Z"));
+        new GitHubReleaseItem(
+            2L, false, "v2", "  ", "https://r", null, Instant.parse("2026-02-01T00:00:00Z"));
     assertThat(tagOnly.displayName()).isEqualTo("v2");
     assertThat(tagOnly.timestamp()).isEqualTo(Instant.parse("2026-02-01T00:00:00Z"));
 
-    GitHubReleaseItem blank =
-        new GitHubReleaseItem(3L, true, " ", null, "https://r", null, null);
+    GitHubReleaseItem blank = new GitHubReleaseItem(3L, true, " ", null, "https://r", null, null);
     assertThat(blank.displayName()).isEqualTo("Release");
     assertThat(blank.timestamp()).isNull();
   }

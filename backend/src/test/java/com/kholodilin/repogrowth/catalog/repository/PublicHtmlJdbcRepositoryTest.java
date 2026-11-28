@@ -69,9 +69,11 @@ class PublicHtmlJdbcRepositoryTest {
         mockConstruction(
             NamedParameterJdbcTemplate.class,
             (mock, context) -> {
-              when(mock.queryForList(org.mockito.ArgumentMatchers.contains("topic_watch"), anyMap()))
+              when(mock.queryForList(
+                      org.mockito.ArgumentMatchers.contains("topic_watch"), anyMap()))
                   .thenReturn(topicRows);
-              when(mock.queryForList(org.mockito.ArgumentMatchers.contains("WITH published"), anyMap()))
+              when(mock.queryForList(
+                      org.mockito.ArgumentMatchers.contains("WITH published"), anyMap()))
                   .thenReturn(ownerRows);
             })) {
       PublicHtmlJdbcRepository repo = new PublicHtmlJdbcRepository(jdbc);

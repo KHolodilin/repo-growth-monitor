@@ -2,7 +2,6 @@ package com.kholodilin.repogrowth.collection.configuration;
 
 import com.kholodilin.idempotency.IdempotencyService;
 import com.kholodilin.idempotency.jdbc.JdbcPersistenceStore;
-import com.kholodilin.repogrowth.collection.configuration.RgmJdbcIdempotency;
 import java.time.Duration;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.annotation.Qualifier;

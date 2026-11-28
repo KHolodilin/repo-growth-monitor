@@ -13,9 +13,9 @@ import com.kholodilin.repogrowth.collection.model.CollectionJobStatus;
 import com.kholodilin.repogrowth.collection.model.CollectionJobType;
 import com.kholodilin.repogrowth.collection.model.CollectionRun;
 import com.kholodilin.repogrowth.collection.model.CollectionRunStatus;
-import com.kholodilin.repogrowth.collection.service.PlanningWindow;
 import com.kholodilin.repogrowth.collection.service.CollectionRunMapper;
 import com.kholodilin.repogrowth.collection.service.CollectionTrafficProbe;
+import com.kholodilin.repogrowth.collection.service.PlanningWindow;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.kpi.DataStatus;
 import com.kholodilin.repogrowth.common.model.kpi.KpiScope;
@@ -23,10 +23,10 @@ import com.kholodilin.repogrowth.traffic.model.PathRow;
 import com.kholodilin.repogrowth.traffic.model.PathSnapshot;
 import com.kholodilin.repogrowth.traffic.model.ReferrerRow;
 import com.kholodilin.repogrowth.traffic.model.ReferrerSnapshot;
+import com.kholodilin.repogrowth.traffic.model.SnapshotObservation;
 import com.kholodilin.repogrowth.traffic.model.TrafficDaily;
 import com.kholodilin.repogrowth.traffic.model.TrafficTotals;
 import com.kholodilin.repogrowth.traffic.repository.TrafficJdbcRepository;
-import com.kholodilin.repogrowth.traffic.model.SnapshotObservation;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -196,7 +196,8 @@ class TrafficReadServiceTest {
                 new SnapshotObservation(TODAY.minusDays(2), "github.com", null, 4, 2),
                 new SnapshotObservation(TODAY.minusDays(1), "github.com", null, 8, 3)));
     when(traffic.pathSnapshotsForDelta(eq(13L), any(), any(), anyBoolean()))
-        .thenReturn(List.of(new SnapshotObservation(TODAY.minusDays(1), "/acme/outbox", "Home", 6, 2)));
+        .thenReturn(
+            List.of(new SnapshotObservation(TODAY.minusDays(1), "/acme/outbox", "Home", 6, 2)));
     when(traffic.earliestPathSnapshotDate(13L, true)).thenReturn(Optional.of(TODAY.minusDays(20)));
 
     assertThat(service.referrerHistory(13L, "7d", null).kind()).isEqualTo("REFERRERS");

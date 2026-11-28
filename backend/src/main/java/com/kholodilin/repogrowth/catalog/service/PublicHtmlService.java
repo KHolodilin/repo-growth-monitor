@@ -42,8 +42,7 @@ public class PublicHtmlService {
           case TOPICS -> "public_topics_enabled";
         };
     var ids =
-        reads.scopedRepositoryIds(
-            resolved.ownerId(), resolved.repositoryId(), flag, ageMillis());
+        reads.scopedRepositoryIds(resolved.ownerId(), resolved.repositoryId(), flag, ageMillis());
     if (ids.isEmpty()) {
       throw missing();
     }

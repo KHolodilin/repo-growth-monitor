@@ -29,7 +29,8 @@ public class GitHubBudgetJdbcRepository {
   }
 
   public Instant clockTimestamp() {
-    return SqlTime.instant(jdbc.queryForObject("SELECT clock_timestamp()", java.sql.Timestamp.class));
+    return SqlTime.instant(
+        jdbc.queryForObject("SELECT clock_timestamp()", java.sql.Timestamp.class));
   }
 
   public Optional<PermitRow> findPermit(UUID permitId) {
@@ -48,7 +49,8 @@ public class GitHubBudgetJdbcRepository {
     return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
   }
 
-  public void ensureBudgetRow(String identity, String resource, long ceiling, Instant resetAt, Instant nextAt) {
+  public void ensureBudgetRow(
+      String identity, String resource, long ceiling, Instant resetAt, Instant nextAt) {
     jdbc.update(
         "INSERT INTO github_budget(identity_key,resource,remaining,reset_at,next_request_at) VALUES (?,?,?, ?,?) ON CONFLICT DO NOTHING",
         identity,
@@ -80,7 +82,9 @@ public class GitHubBudgetJdbcRepository {
             (r, n) -> SqlTime.instant(r.getTimestamp("leased_until")),
             identity,
             identity);
-    return rows.isEmpty() || rows.getFirst() == null ? Optional.empty() : Optional.of(rows.getFirst());
+    return rows.isEmpty() || rows.getFirst() == null
+        ? Optional.empty()
+        : Optional.of(rows.getFirst());
   }
 
   public void deleteExpiredPermits(String identity, Instant now) {

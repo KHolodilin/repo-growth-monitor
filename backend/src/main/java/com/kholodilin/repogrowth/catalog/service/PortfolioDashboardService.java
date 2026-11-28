@@ -1,12 +1,10 @@
 package com.kholodilin.repogrowth.catalog.service;
 
 import com.kholodilin.repogrowth.administration.service.PublicationService;
-import com.kholodilin.repogrowth.traffic.service.TrafficCompleteness;
-import com.kholodilin.repogrowth.common.api.PeriodParser;
-import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
-import com.kholodilin.repogrowth.common.model.GrowthMath;
-import com.fasterxml.jackson.annotation.JsonInclude;
-import com.kholodilin.repogrowth.catalog.service.DashboardResponse;
+import com.kholodilin.repogrowth.catalog.model.ActivityStatus;
+import com.kholodilin.repogrowth.catalog.model.Repository;
+import com.kholodilin.repogrowth.catalog.model.RepositorySignals;
+import com.kholodilin.repogrowth.catalog.model.RepositoryVisibility;
 import com.kholodilin.repogrowth.catalog.service.DashboardResponse.ActiveCollection;
 import com.kholodilin.repogrowth.catalog.service.DashboardResponse.CollectionWarning;
 import com.kholodilin.repogrowth.catalog.service.DashboardResponse.DashboardState;
@@ -23,16 +21,15 @@ import com.kholodilin.repogrowth.catalog.service.DashboardResponse.TrafficCovera
 import com.kholodilin.repogrowth.catalog.service.DashboardResponse.TrafficLeader;
 import com.kholodilin.repogrowth.catalog.service.DashboardResponse.TrafficNotice;
 import com.kholodilin.repogrowth.catalog.service.DashboardResponse.TrafficPoint;
-import com.kholodilin.repogrowth.catalog.model.ActivityStatus;
-import com.kholodilin.repogrowth.catalog.model.Repository;
-import com.kholodilin.repogrowth.catalog.model.RepositoryVisibility;
-import com.kholodilin.repogrowth.catalog.model.RepositorySignals;
 import com.kholodilin.repogrowth.collection.model.CollectionJob;
 import com.kholodilin.repogrowth.collection.model.CollectionJobType;
 import com.kholodilin.repogrowth.collection.model.CollectionRun;
 import com.kholodilin.repogrowth.collection.model.CollectionRunStatus;
-import com.kholodilin.repogrowth.collection.service.PlanningWindow;
 import com.kholodilin.repogrowth.collection.service.CollectionTrafficProbe;
+import com.kholodilin.repogrowth.collection.service.PlanningWindow;
+import com.kholodilin.repogrowth.common.api.PeriodParser;
+import com.kholodilin.repogrowth.common.model.GrowthMath;
+import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
 import com.kholodilin.repogrowth.stats.model.RepositoryStatDay;
 import com.kholodilin.repogrowth.stats.service.StatsReadService;
 import com.kholodilin.repogrowth.traffic.model.LatestTrafficDate;
@@ -40,6 +37,7 @@ import com.kholodilin.repogrowth.traffic.model.RepositoryDayTotals;
 import com.kholodilin.repogrowth.traffic.model.RepositoryPeriodTotals;
 import com.kholodilin.repogrowth.traffic.model.StoredTrafficDay;
 import com.kholodilin.repogrowth.traffic.model.TrafficTotals;
+import com.kholodilin.repogrowth.traffic.service.TrafficCompleteness;
 import com.kholodilin.repogrowth.traffic.service.TrafficReadService;
 import java.time.Clock;
 import java.time.Instant;
@@ -104,7 +102,8 @@ public class PortfolioDashboardService {
     return dashboard(periodParam, null, includePrivate);
   }
 
-  public DashboardResponse dashboard(String periodParam, String ownerLogin, boolean includePrivate) {
+  public DashboardResponse dashboard(
+      String periodParam, String ownerLogin, boolean includePrivate) {
     LocalDate today = LocalDate.now(clock);
     DashboardPeriod period =
         DashboardPeriod.of(
@@ -152,8 +151,7 @@ public class PortfolioDashboardService {
     long clones = rows.stream().mapToLong(RepositoryMetrics::clones).sum();
     long uniqueCloners =
         tracked.stream()
-            .mapToLong(
-                repository -> trafficReads.totals(repository.id(), from).uniqueCloners())
+            .mapToLong(repository -> trafficReads.totals(repository.id(), from).uniqueCloners())
             .sum();
     return new PortfolioSnapshot(
         tracked.size(), views, visitors, clones, uniqueCloners, stars, rows);
@@ -165,7 +163,8 @@ public class PortfolioDashboardService {
     }
     return tracked.stream()
         .filter(repository -> RepositoryVisibility.isPublic(repository.visibility()))
-        .filter(repository -> publication.allows(repository.id(), PublicationService.Module.DASHBOARD))
+        .filter(
+            repository -> publication.allows(repository.id(), PublicationService.Module.DASHBOARD))
         .toList();
   }
 
@@ -176,8 +175,7 @@ public class PortfolioDashboardService {
     long clones = 0;
     long uniqueCloners = 0;
     for (Long repositoryId : repositoryIds) {
-      TrafficTotals totals =
-          trafficReads.totalsInRange(repositoryId, fromInclusive, toInclusive);
+      TrafficTotals totals = trafficReads.totalsInRange(repositoryId, fromInclusive, toInclusive);
       views += totals.views();
       uniqueVisitors += totals.uniqueVisitors();
       clones += totals.clones();
@@ -210,8 +208,7 @@ public class PortfolioDashboardService {
                 ? trafficReads.portfolioTotalsInRange(previousFrom, period.previousTo())
                 : sumVisibleTotals(previousFrom, period.previousTo(), visibleIds);
     long starsTotal = tracked.stream().mapToLong(Repository::stars).sum();
-    Long starsChange =
-        period.allTime() ? null : stats.starsChangeSince(period.from());
+    Long starsChange = period.allTime() ? null : stats.starsChangeSince(period.from());
     List<TrafficPoint> traffic = series(period, tracked);
     Map<Long, TrafficNotice> notices = trafficNotices(period, tracked);
     Map<Long, Long> previousVisitors = previousVisitorsByRepo(period);
@@ -226,13 +223,12 @@ public class PortfolioDashboardService {
     Map<Long, List<CollectionJob>> jobsByRun =
         collections.findByRunIds(latestRuns.stream().map(CollectionRun::id).toList()).stream()
             .collect(Collectors.groupingBy(CollectionJob::collectionRunId));
-    Map<Long, RepositoryHealthService.DiscoverabilityScore> discoverability = discoverabilityByRepo(tracked);
+    Map<Long, RepositoryHealthService.DiscoverabilityScore> discoverability =
+        discoverabilityByRepo(tracked);
     Map<Long, RepositorySignals> signals =
         repositoryService.signalsFor(tracked.stream().map(Repository::id).toList());
     List<RepositoryRow> rows =
-        trafficReads
-            .totalsByTrackedRepository(period.from(), publishedEnd(period.to()))
-            .stream()
+        trafficReads.totalsByTrackedRepository(period.from(), publishedEnd(period.to())).stream()
             .filter(row -> visibleIds.contains(row.repositoryId()))
             .map(row ->
                 toRow(
@@ -290,7 +286,8 @@ public class PortfolioDashboardService {
         collections.findByRunIds(latestRuns.stream().map(CollectionRun::id).toList()).stream()
             .collect(Collectors.groupingBy(CollectionJob::collectionRunId));
     long starsTotal = tracked.stream().mapToLong(Repository::stars).sum();
-    Map<Long, RepositoryHealthService.DiscoverabilityScore> discoverability = discoverabilityByRepo(tracked);
+    Map<Long, RepositoryHealthService.DiscoverabilityScore> discoverability =
+        discoverabilityByRepo(tracked);
     Map<Long, RepositorySignals> signals =
         repositoryService.signalsFor(tracked.stream().map(Repository::id).toList());
     List<RepositoryRow> rows =
@@ -442,7 +439,8 @@ public class PortfolioDashboardService {
     return signals != null && signals.trafficPermissionMissing();
   }
 
-  private Map<Long, RepositoryHealthService.DiscoverabilityScore> discoverabilityByRepo(List<Repository> tracked) {
+  private Map<Long, RepositoryHealthService.DiscoverabilityScore> discoverabilityByRepo(
+      List<Repository> tracked) {
     Map<Long, RepositoryHealthService.DiscoverabilityScore> scores = new HashMap<>();
     for (Repository repository : tracked) {
       scores.put(repository.id(), healthService.discoverabilityScore(repository));
@@ -450,15 +448,15 @@ public class PortfolioDashboardService {
     return scores;
   }
 
-  private static RepositoryHealthService.DiscoverabilityScore score(RepositoryHealthService.DiscoverabilityScore score) {
+  private static RepositoryHealthService.DiscoverabilityScore score(
+      RepositoryHealthService.DiscoverabilityScore score) {
     return score == null ? new RepositoryHealthService.DiscoverabilityScore(null, null) : score;
   }
 
   private List<TrafficPoint> series(DashboardPeriod period, List<Repository> tracked) {
     Set<String> names = tracked.stream().map(Repository::fullName).collect(Collectors.toSet());
     Map<LocalDate, List<RepositoryDayTotals>> byDate = new TreeMap<>();
-    for (RepositoryDayTotals row :
-        trafficReads.dailyByRepository(period.from(), period.to())) {
+    for (RepositoryDayTotals row : trafficReads.dailyByRepository(period.from(), period.to())) {
       if (!names.contains(row.fullName())) continue;
       byDate.computeIfAbsent(row.date(), date -> new ArrayList<>()).add(row);
     }
@@ -534,8 +532,7 @@ public class PortfolioDashboardService {
     Set<Long> visibleIds = tracked.stream().map(Repository::id).collect(Collectors.toSet());
     int trackedCount = tracked.size();
     Map<LocalDate, List<RepositoryStatDay>> byDate = new TreeMap<>();
-    for (RepositoryStatDay row :
-        stats.trackedDailyStats(period.from(), period.to())) {
+    for (RepositoryStatDay row : stats.trackedDailyStats(period.from(), period.to())) {
       if (!visibleIds.contains(row.repositoryId())) {
         continue;
       }
@@ -769,13 +766,11 @@ public class PortfolioDashboardService {
     LocalDate today = LocalDate.now(clock);
     boolean windowOpen = planningWindow.isOpen();
     Map<Long, Set<LocalDate>> stored = new HashMap<>();
-    for (StoredTrafficDay day :
-        trafficReads.trackedTrafficDays(period.from(), period.to())) {
+    for (StoredTrafficDay day : trafficReads.trackedTrafficDays(period.from(), period.to())) {
       stored.computeIfAbsent(day.repositoryId(), id -> new HashSet<>()).add(day.date());
     }
     Map<Long, LocalDate> latest = new HashMap<>();
-    for (LatestTrafficDate day :
-        trafficReads.latestTrackedTrafficDates()) {
+    for (LatestTrafficDate day : trafficReads.latestTrackedTrafficDates()) {
       if (day.date() != null) {
         latest.put(day.repositoryId(), day.date());
       }
@@ -869,8 +864,7 @@ public class PortfolioDashboardService {
   private TrafficCoverage coverage(Set<Long> ids, LocalDate from, LocalDate to) {
     LocalDate end = publishedEnd(to);
     long days = Math.max(0, java.time.temporal.ChronoUnit.DAYS.between(from, end) + 1);
-    return new TrafficCoverage(
-        trafficReads.observedDays(ids, from, end), days * ids.size());
+    return new TrafficCoverage(trafficReads.observedDays(ids, from, end), days * ids.size());
   }
 
   private LocalDate publishedEnd(LocalDate to) {

@@ -1,13 +1,11 @@
 package com.kholodilin.repogrowth.catalog.service;
 
-import com.kholodilin.repogrowth.search.service.PortfolioHighlightMath;
-
-import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
-
 import com.kholodilin.repogrowth.catalog.service.DashboardResponse.Highlights;
 import com.kholodilin.repogrowth.catalog.service.DashboardResponse.RepositoryRow;
-import com.kholodilin.repogrowth.search.service.PortfolioHighlightMath.VisitorRow;
+import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
 import com.kholodilin.repogrowth.events.service.GrowthEventService;
+import com.kholodilin.repogrowth.search.service.PortfolioHighlightMath;
+import com.kholodilin.repogrowth.search.service.PortfolioHighlightMath.VisitorRow;
 import com.kholodilin.repogrowth.search.service.SearchQueryService;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -28,8 +26,7 @@ public class PortfolioHighlightsService {
     return new Highlights(
         PortfolioHighlightMath.strongestRise(ranks, period.from()),
         PortfolioHighlightMath.worstDrop(ranks, period.from()),
-        PortfolioHighlightMath.promotionEvents(
-            events.promotionCounts(period.from(), period.to())),
+        PortfolioHighlightMath.promotionEvents(events.promotionCounts(period.from(), period.to())),
         PortfolioHighlightMath.strongestVisitorGrowth(
             rows.stream()
                 .map(row ->

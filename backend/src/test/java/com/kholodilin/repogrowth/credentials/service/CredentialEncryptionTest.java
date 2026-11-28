@@ -31,9 +31,7 @@ class CredentialEncryptionTest {
     altered[0] ^= 1;
     assertThatThrownBy(() ->
             encryption.decrypt(
-                "github-main",
-                1,
-                new EncryptedCredential(a.keyId(), a.nonce(), altered)))
+                "github-main", 1, new EncryptedCredential(a.keyId(), a.nonce(), altered)))
         .isInstanceOf(IllegalStateException.class);
     assertThat(settings.toString()).doesNotContain(key(1));
     assertThat(a.toString()).doesNotContain("github-secret");

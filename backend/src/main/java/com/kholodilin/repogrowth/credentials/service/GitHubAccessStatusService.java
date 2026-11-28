@@ -24,7 +24,9 @@ import org.springframework.stereotype.Service;
 @Service
 public class GitHubAccessStatusService {
 
-  /** @deprecated Prefer {@link TokenState}. */
+  /**
+   * @deprecated Prefer {@link TokenState}.
+   */
   public enum TokenState {
     MISSING,
     UNVERIFIED,
@@ -40,7 +42,9 @@ public class GitHubAccessStatusService {
     }
   }
 
-  /** @deprecated Prefer {@link GitHubAccessStatus}. */
+  /**
+   * @deprecated Prefer {@link GitHubAccessStatus}.
+   */
   public record Status(boolean credentialsConfigured, TokenState tokenState) {
     public static Status from(GitHubAccessStatus status) {
       return new Status(status.credentialsConfigured(), TokenState.from(status.tokenState()));
@@ -69,7 +73,8 @@ public class GitHubAccessStatusService {
 
   public GitHubAccessStatus accessStatus() {
     if (!vaultCredentialConfigured()) {
-      return new GitHubAccessStatus(false, com.kholodilin.repogrowth.credentials.model.TokenState.MISSING);
+      return new GitHubAccessStatus(
+          false, com.kholodilin.repogrowth.credentials.model.TokenState.MISSING);
     }
     if (orchestration.getIfAvailable() == null) {
       return new GitHubAccessStatus(
@@ -88,8 +93,7 @@ public class GitHubAccessStatusService {
     if (properties == null) {
       return false;
     }
-    var enabled =
-        properties.nodes().stream().filter(OrchestrationSettings.Node::enabled).toList();
+    var enabled = properties.nodes().stream().filter(OrchestrationSettings.Node::enabled).toList();
     if (enabled.isEmpty()) {
       return false;
     }

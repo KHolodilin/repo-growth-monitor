@@ -9,10 +9,10 @@ import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.collection.service.CollectionRequestService;
 import com.kholodilin.repogrowth.collection.service.SharedGitHubBudget;
 import com.kholodilin.repogrowth.credentials.controller.CredentialController;
-import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import com.kholodilin.repogrowth.identity.security.*;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
 import com.kholodilin.repogrowth.identity.security.SecurityAuthorities;
+import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
 import java.time.*;
@@ -586,8 +586,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
 
   @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
 
-  @Autowired
-  com.kholodilin.repogrowth.collection.model.OrchestrationSettings orchestration;
+  @Autowired com.kholodilin.repogrowth.collection.model.OrchestrationSettings orchestration;
 
   com.kholodilin.repogrowth.collection.integration.CollectorNodeClient nodeClient;
 
@@ -600,11 +599,13 @@ class CredentialVaultIT extends AbstractPostgresTest {
                 org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString()))
         .thenReturn(true);
     return new com.kholodilin.repogrowth.collection.service.CollectorNodeMonitor(
-        new com.kholodilin.repogrowth.collection.repository.CollectorNodeMonitorJdbcRepository(jdbc),
+        new com.kholodilin.repogrowth.collection.repository.CollectorNodeMonitorJdbcRepository(
+            jdbc),
         transactionManager,
         orchestration,
         new com.kholodilin.repogrowth.collection.configuration.RecoveryProperties(
-            true, Duration.ofMillis(100), Duration.ZERO, Duration.ofSeconds(1), 2, 100, 3).toSettings(),
+                true, Duration.ofMillis(100), Duration.ZERO, Duration.ofSeconds(1), 2, 100, 3)
+            .toSettings(),
         nodeClient,
         recovery,
         ingestion,

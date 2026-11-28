@@ -1,9 +1,9 @@
 package com.kholodilin.repogrowth.collection.controller;
 
 import com.kholodilin.repogrowth.collection.service.CollectionStatusService;
-import com.kholodilin.repogrowth.identity.security.CurrentUserAccess;
 import com.kholodilin.repogrowth.collection.service.CollectionStatusService.CollectionStatusResponse;
 import com.kholodilin.repogrowth.common.api.ApiSurface;
+import com.kholodilin.repogrowth.identity.security.CurrentUserAccess;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -20,8 +20,7 @@ public class CollectionStatusController {
   private final CollectionStatusService status;
   private final CurrentUserAccess currentUser;
 
-  public CollectionStatusController(
-      CollectionStatusService status, CurrentUserAccess currentUser) {
+  public CollectionStatusController(CollectionStatusService status, CurrentUserAccess currentUser) {
     this.status = status;
     this.currentUser = currentUser;
   }

@@ -9,7 +9,7 @@
  * module with protocol/headers only — it does not own these response records.
  *
  * <p><b>Consumers:</b> {@code collection.service} (ingestion), {@code search.service} (search item
- * enrich), {@code events.service}/{@code events.model} (activity snapshots), {@code administration.service} (publication
- * remote repo shape).
+ * enrich), {@code events.service}/{@code events.model} (activity snapshots), {@code
+ * administration.service} (publication remote repo shape).
  */
 package com.kholodilin.repogrowth.collection.integration.github;

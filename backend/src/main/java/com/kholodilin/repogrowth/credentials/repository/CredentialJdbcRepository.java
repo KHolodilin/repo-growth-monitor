@@ -45,10 +45,7 @@ public class CredentialJdbcRepository {
   }
 
   public void insertCredentialVersion(
-      long credentialId,
-      long version,
-      EncryptedCredential encrypted,
-      Instant expiresAt) {
+      long credentialId, long version, EncryptedCredential encrypted, Instant expiresAt) {
     jdbc.update(
         "INSERT INTO github_credential_version(credential_id,version,key_id,nonce,ciphertext,expires_at) VALUES (?,?,?,?,?,?)",
         credentialId,

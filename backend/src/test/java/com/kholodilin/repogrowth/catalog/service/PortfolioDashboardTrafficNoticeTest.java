@@ -8,23 +8,19 @@ import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.kholodilin.repogrowth.catalog.service.DashboardResponse.Highlights;
 import com.kholodilin.repogrowth.catalog.model.ActivityStatus;
 import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
 import com.kholodilin.repogrowth.catalog.model.OwnerType;
 import com.kholodilin.repogrowth.catalog.model.Repository;
-import com.kholodilin.repogrowth.catalog.service.ActivityClassifier;
-import com.kholodilin.repogrowth.catalog.service.RepositoryHealthService;
-import com.kholodilin.repogrowth.catalog.service.RepositoryService;
+import com.kholodilin.repogrowth.catalog.service.DashboardResponse.Highlights;
 import com.kholodilin.repogrowth.collection.model.CollectionJob;
 import com.kholodilin.repogrowth.collection.model.CollectionJobStatus;
 import com.kholodilin.repogrowth.collection.model.CollectionJobType;
 import com.kholodilin.repogrowth.collection.model.CollectionRun;
 import com.kholodilin.repogrowth.collection.model.CollectionRunStatus;
-import com.kholodilin.repogrowth.collection.service.PlanningWindow;
 import com.kholodilin.repogrowth.collection.service.CollectionRunMapper;
 import com.kholodilin.repogrowth.collection.service.CollectionTrafficProbe;
-import com.kholodilin.repogrowth.traffic.service.AdminTrafficService;
+import com.kholodilin.repogrowth.collection.service.PlanningWindow;
 import com.kholodilin.repogrowth.stats.service.StatsReadService;
 import com.kholodilin.repogrowth.traffic.model.LatestTrafficDate;
 import com.kholodilin.repogrowth.traffic.model.PathSnapshot;
@@ -33,6 +29,7 @@ import com.kholodilin.repogrowth.traffic.model.RepositoryPeriodTotals;
 import com.kholodilin.repogrowth.traffic.model.StoredTrafficDay;
 import com.kholodilin.repogrowth.traffic.model.TrafficTotals;
 import com.kholodilin.repogrowth.traffic.repository.TrafficJdbcRepository;
+import com.kholodilin.repogrowth.traffic.service.AdminTrafficService;
 import com.kholodilin.repogrowth.traffic.service.TrafficReadService;
 import java.time.Clock;
 import java.time.Instant;
@@ -83,7 +80,7 @@ class PortfolioDashboardTrafficNoticeTest {
                     "boom")));
     when(traffic.latestDate(13L)).thenReturn(Optional.of(TODAY.minusDays(3)));
     when(window.isOpen()).thenReturn(true);
-AdminTrafficService service =
+    AdminTrafficService service =
         new AdminTrafficService(
             repositories,
             traffic,
@@ -114,7 +111,7 @@ AdminTrafficService service =
     TrafficReadService traffic = mock(TrafficReadService.class);
     StatsReadService stats = mock(StatsReadService.class);
     CollectionTrafficProbe collections = mock(CollectionTrafficProbe.class);
-        PlanningWindow window = mock(PlanningWindow.class);
+    PlanningWindow window = mock(PlanningWindow.class);
     RepositoryHealthService health = mock(RepositoryHealthService.class);
     when(repositories.tracked()).thenReturn(List.of(complete, missing));
     when(repositories.signalsFor(any())).thenReturn(Map.of());
@@ -161,7 +158,7 @@ AdminTrafficService service =
     ActivityClassifier activity = mock(ActivityClassifier.class);
     when(activity.classify(anyBoolean(), nullable(Instant.class)))
         .thenReturn(ActivityStatus.ACTIVE);
-PortfolioDashboardService service =
+    PortfolioDashboardService service =
         new PortfolioDashboardService(
             repositories,
             traffic,
@@ -194,7 +191,7 @@ PortfolioDashboardService service =
       TrafficReadService traffic,
       CollectionTrafficProbe collections,
       PlanningWindow window) {
-return new PortfolioDashboardService(
+    return new PortfolioDashboardService(
         repositories,
         traffic,
         mock(StatsReadService.class),

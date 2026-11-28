@@ -13,14 +13,17 @@ class NoProductGitHubClientPresentTest {
 
   @Test
   void legacyProductGitHubClientClassIsAbsent() {
-    assertThatThrownBy(() -> Class.forName("com.kholodilin.repogrowth.collection.integration.github.client.GitHubClient"))
+    assertThatThrownBy(() ->
+            Class.forName(
+                "com.kholodilin.repogrowth.collection.integration.github.client.GitHubClient"))
         .isInstanceOf(ClassNotFoundException.class);
   }
 
   @Test
   void legacyProductGitHubClientConfigClassIsAbsent() {
     assertThatThrownBy(() ->
-            Class.forName("com.kholodilin.repogrowth.collection.integration.github.configuration.GitHubClientConfig"))
+            Class.forName(
+                "com.kholodilin.repogrowth.collection.integration.github.configuration.GitHubClientConfig"))
         .isInstanceOf(ClassNotFoundException.class);
   }
 }

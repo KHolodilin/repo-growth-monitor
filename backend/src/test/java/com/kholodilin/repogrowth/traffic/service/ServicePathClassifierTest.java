@@ -11,7 +11,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 class ServicePathClassifierTest {
 
   private final ServicePathClassifier classifier =
-      new ServicePathClassifier(new com.kholodilin.repogrowth.traffic.configuration.TrafficProperties(null).toSettings());
+      new ServicePathClassifier(
+          new com.kholodilin.repogrowth.traffic.configuration.TrafficProperties(null).toSettings());
 
   @ParameterizedTest
   @ValueSource(
@@ -67,8 +68,7 @@ class ServicePathClassifierTest {
 
   @Test
   void followsTheConfiguredList() {
-    ServicePathClassifier custom =
-        new ServicePathClassifier(new TrafficSettings(List.of("/wiki")));
+    ServicePathClassifier custom = new ServicePathClassifier(new TrafficSettings(List.of("/wiki")));
     assertThat(custom.isServicePath("/acme/demo/wiki/Home")).isTrue();
     assertThat(custom.isServicePath("/acme/demo/pulse")).isFalse();
   }

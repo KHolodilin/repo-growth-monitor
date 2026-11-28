@@ -25,7 +25,8 @@ public enum Period {
   }
 
   public static Period fromWire(String raw) {
-    return tryParse(raw).orElseThrow(() -> new IllegalArgumentException("Unsupported period: " + raw));
+    return tryParse(raw)
+        .orElseThrow(() -> new IllegalArgumentException("Unsupported period: " + raw));
   }
 
   public boolean allTime() {

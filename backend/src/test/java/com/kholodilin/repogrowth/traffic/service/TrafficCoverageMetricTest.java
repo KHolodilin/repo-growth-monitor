@@ -1,10 +1,9 @@
 package com.kholodilin.repogrowth.traffic.service;
 
-import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.kholodilin.repogrowth.catalog.service.DashboardResponse.TrafficCoverage;
+import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 
@@ -48,6 +47,7 @@ class TrafficCoverageMetricTest {
                     4, 2, DashboardPeriod.of("all", LocalDate.now(), null), full, full)
                 .growthPercent())
         .isNull();
-    assertThat(AdminTrafficService.metric(4, 2, period, full, full).growthPercent()).isEqualTo(100.0);
+    assertThat(AdminTrafficService.metric(4, 2, period, full, full).growthPercent())
+        .isEqualTo(100.0);
   }
 }

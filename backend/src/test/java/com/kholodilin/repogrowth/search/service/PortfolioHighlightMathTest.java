@@ -2,9 +2,9 @@ package com.kholodilin.repogrowth.search.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.kholodilin.repogrowth.search.service.PortfolioHighlightMath.VisitorRow;
 import com.kholodilin.repogrowth.events.model.PromotionCount;
 import com.kholodilin.repogrowth.search.model.SuccessfulRank;
+import com.kholodilin.repogrowth.search.service.PortfolioHighlightMath.VisitorRow;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;

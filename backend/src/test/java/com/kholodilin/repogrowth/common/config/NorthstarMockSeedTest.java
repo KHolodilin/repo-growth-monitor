@@ -76,7 +76,8 @@ class NorthstarMockSeedTest {
   @Test
   void directoryTopicsRotateAcrossBundles() {
     assertThat(NorthstarMockSeed.directoryTopics(0, 0)).hasSize(3).contains("observability");
-    assertThat(NorthstarMockSeed.directoryTopics(1, 0)).isNotEqualTo(NorthstarMockSeed.directoryTopics(0, 0));
+    assertThat(NorthstarMockSeed.directoryTopics(1, 0))
+        .isNotEqualTo(NorthstarMockSeed.directoryTopics(0, 0));
     assertThat(NorthstarMockSeed.directoryTopics(0, 1)).hasSize(3);
   }
 

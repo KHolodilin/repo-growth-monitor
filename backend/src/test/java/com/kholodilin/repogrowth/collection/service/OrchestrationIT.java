@@ -9,27 +9,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
-import com.kholodilin.repogrowth.collection.configuration.OrchestrationProperties;
-import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.integration.CollectorNodeClient;
 import com.kholodilin.repogrowth.collection.integration.CollectorTransport;
-import com.kholodilin.repogrowth.collection.service.PlanningWindow;
-import com.kholodilin.repogrowth.collection.service.SnapshotSchedule;
-import com.kholodilin.repogrowth.collection.service.CollectionPlanner;
-import com.kholodilin.repogrowth.collection.service.DailyPlanner;
 import com.kholodilin.repogrowth.collection.model.DispatchClaim;
 import com.kholodilin.repogrowth.collection.model.DispatchError;
+import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.repository.DispatchRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.security.*;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
 import com.kholodilin.repogrowth.identity.security.SecurityAuthorities;
+import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
-import com.kholodilin.repogrowth.collection.service.SearchPlanner;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
-import com.kholodilin.repogrowth.collection.service.TopicPlanner;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -338,9 +331,7 @@ class OrchestrationIT extends AbstractPostgresTest {
         .isEqualTo("SUCCEEDED");
     assertThat(
             jdbc.queryForObject(
-                "SELECT state FROM collection_task WHERE public_id=?",
-                String.class,
-                claim.jobId()))
+                "SELECT state FROM collection_task WHERE public_id=?", String.class, claim.jobId()))
         .isEqualTo("SUCCEEDED");
   }
 
@@ -368,7 +359,8 @@ class OrchestrationIT extends AbstractPostgresTest {
     service.manual(repositoryId, day);
     try (var pool = Executors.newFixedThreadPool(4)) {
       List<Callable<Optional<DispatchClaim>>> work = new ArrayList<>();
-      for (int i = 0; i < 12; i++) work.add(() -> dispatch.claim(UUID.randomUUID().toString(), Duration.ofSeconds(30)));
+      for (int i = 0; i < 12; i++)
+        work.add(() -> dispatch.claim(UUID.randomUUID().toString(), Duration.ofSeconds(30)));
       Set<Long> ids = new HashSet<>();
       for (var future : pool.invokeAll(work))
         future.get().ifPresent(c -> assertThat(ids.add(c.id())).isTrue());
@@ -388,8 +380,10 @@ class OrchestrationIT extends AbstractPostgresTest {
                     JobState.ACCEPTED,
                     Instant.now())))
         .hasMessageContaining("identity mismatch");
-    assertThat(dispatch.failed(claim, DispatchError.TRANSPORT, true, Duration.ofSeconds(5))).isTrue();
-    assertThat(dispatch.failed(claim, DispatchError.TRANSPORT, true, Duration.ofSeconds(5))).isFalse();
+    assertThat(dispatch.failed(claim, DispatchError.TRANSPORT, true, Duration.ofSeconds(5)))
+        .isTrue();
+    assertThat(dispatch.failed(claim, DispatchError.TRANSPORT, true, Duration.ofSeconds(5)))
+        .isFalse();
     assertThatThrownBy(() -> new TransactionTemplate(tm).execute(s -> dispatcher.dispatchOne()))
         .hasMessageContaining("outside a transaction");
   }
@@ -412,7 +406,8 @@ class OrchestrationIT extends AbstractPostgresTest {
     String url = "/api/v1/repositories/" + repositoryId + "/collections";
     mvc.perform(post(url).header("Idempotency-Key", "manual-test").with(csrf()))
         .andExpect(status().isUnauthorized());
-    mvc.perform(post(url).header("Idempotency-Key", "manual-test").with(asUser("user")).with(csrf()))
+    mvc.perform(
+            post(url).header("Idempotency-Key", "manual-test").with(asUser("user")).with(csrf()))
         .andExpect(status().isForbidden());
     mvc.perform(post(url).header("Idempotency-Key", "manual-test").with(asUser("admin")))
         .andExpect(status().isForbidden());

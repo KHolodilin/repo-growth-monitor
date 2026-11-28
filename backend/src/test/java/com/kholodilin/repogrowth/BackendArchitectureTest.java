@@ -137,7 +137,12 @@ class BackendArchitectureTest {
           .should()
           .onlyDependOnClassesThat()
           .resideInAnyPackage(
-              "java..", "org.springframework..", CONFIGURATION, CONFIG, ROOT, ROOT + ".common.config..");
+              "java..",
+              "org.springframework..",
+              CONFIGURATION,
+              CONFIG,
+              ROOT,
+              ROOT + ".common.config..");
 
   @ArchTest
   static final ArchRule modelIsFrameworkFree =

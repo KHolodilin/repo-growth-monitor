@@ -53,7 +53,8 @@ public class CollectorDispatcher {
     if (result instanceof SendResult.Accepted accepted) {
       repository.acknowledge(claim, accepted.accepted());
     } else if (result instanceof SendResult.Failed failed) {
-      repository.failed(claim, failed.error(), failed.retry(), retryDelay(claim, failed.retryAfter()));
+      repository.failed(
+          claim, failed.error(), failed.retry(), retryDelay(claim, failed.retryAfter()));
     }
     return true;
   }
@@ -65,9 +66,7 @@ public class CollectorDispatcher {
             300_000L,
             settings.retryDelay().toMillis() * (1L << Math.min(claim.sendCount() - 1, 6)));
     long delay =
-        retryAfter == null
-            ? backoff
-            : Math.min(300_000L, Math.max(backoff, retryAfter.toMillis()));
+        retryAfter == null ? backoff : Math.min(300_000L, Math.max(backoff, retryAfter.toMillis()));
     return Duration.ofMillis(delay);
   }
 }

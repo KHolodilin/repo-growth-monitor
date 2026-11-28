@@ -1,10 +1,10 @@
 package com.kholodilin.repogrowth.administration.service;
 
-import com.kholodilin.repogrowth.administration.model.PublicRoutes;
-import com.kholodilin.repogrowth.administration.model.PublicationSettings;
 import com.kholodilin.repogrowth.administration.model.PublicPathResolution;
+import com.kholodilin.repogrowth.administration.model.PublicRoutes;
 import com.kholodilin.repogrowth.administration.model.PublicationModule;
 import com.kholodilin.repogrowth.administration.model.PublicationPolicy;
+import com.kholodilin.repogrowth.administration.model.PublicationSettings;
 import com.kholodilin.repogrowth.administration.repository.PublicationJdbcRepository;
 import com.kholodilin.repogrowth.catalog.model.OwnerType;
 import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
@@ -21,7 +21,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PublicationService {
 
-  /** @deprecated Prefer {@link PublicationPolicy}. Kept as a stable nested alias for callers. */
+  /**
+   * @deprecated Prefer {@link PublicationPolicy}. Kept as a stable nested alias for callers.
+   */
   public record Policy(
       boolean dashboard, boolean traffic, boolean referrers, boolean paths, boolean topics) {
     public PublicationPolicy toModel() {
@@ -38,7 +40,9 @@ public class PublicationService {
     }
   }
 
-  /** @deprecated Prefer {@link PublicPathResolution}. */
+  /**
+   * @deprecated Prefer {@link PublicPathResolution}.
+   */
   public record Resolved(long ownerId, Long repositoryId, String canonicalPath, boolean redirect) {
     public static Resolved from(PublicPathResolution resolution) {
       return new Resolved(
@@ -49,7 +53,9 @@ public class PublicationService {
     }
   }
 
-  /** @deprecated Prefer {@link PublicationModule}. */
+  /**
+   * @deprecated Prefer {@link PublicationModule}.
+   */
   public enum Module {
     DASHBOARD,
     TRAFFIC,
@@ -65,8 +71,7 @@ public class PublicationService {
   private final PublicationJdbcRepository publication;
   private final PublicationSettings settings;
 
-  public PublicationService(
-      PublicationJdbcRepository publication, PublicationSettings settings) {
+  public PublicationService(PublicationJdbcRepository publication, PublicationSettings settings) {
     this.publication = publication;
     this.settings = settings;
   }

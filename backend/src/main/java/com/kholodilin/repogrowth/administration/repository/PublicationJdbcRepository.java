@@ -34,7 +34,9 @@ public class PublicationJdbcRepository {
               Map<String, Object> row = new LinkedHashMap<>();
               row.put("login", rs.getString("login"));
               row.put("visibility", rs.getString("visibility"));
-              row.put("visibility_verified_at", SqlTime.instant(rs.getTimestamp("visibility_verified_at")));
+              row.put(
+                  "visibility_verified_at",
+                  SqlTime.instant(rs.getTimestamp("visibility_verified_at")));
               return row;
             },
             repositoryId);
@@ -96,7 +98,8 @@ public class PublicationJdbcRepository {
         verificationMaxAge.toMillis());
   }
 
-  public void updateRepositoryOwnerAndName(long ownerId, String name, long repositoryId, long githubId) {
+  public void updateRepositoryOwnerAndName(
+      long ownerId, String name, long repositoryId, long githubId) {
     jdbc.update(
         "UPDATE repository SET owner_id=?,name=? WHERE id=? AND github_id=?",
         ownerId,

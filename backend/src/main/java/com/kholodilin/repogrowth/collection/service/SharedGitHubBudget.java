@@ -88,8 +88,7 @@ public class SharedGitHubBudget {
       boolean search = request.resource().equals("search");
       long ceiling = search ? settings.searchPerMinute() : settings.coreHourly();
       long window = search ? 60 : 3600;
-      budgets.ensureBudgetRow(
-          identity, request.resource(), ceiling, now.plusSeconds(window), now);
+      budgets.ensureBudgetRow(identity, request.resource(), ceiling, now.plusSeconds(window), now);
       var budget = budgets.lockBudget(identity, request.resource());
       Instant reset = budget.resetAt();
       long remaining = budget.remaining();
@@ -141,8 +140,7 @@ public class SharedGitHubBudget {
           // Out-of-order responses may only lower remaining or extend protective waits.
           if (report.remaining() != null && report.remaining() >= 0)
             budgets.lowerRemaining(report.remaining(), identity, resource);
-          if (report.resetAt() != null)
-            budgets.extendResetAt(report.resetAt(), identity, resource);
+          if (report.resetAt() != null) budgets.extendResetAt(report.resetAt(), identity, resource);
           Instant cooldown =
               GitHubBudgetCooldownPolicy.cooldownFor(report.status(), report.retryAt(), clock);
           if (cooldown != null) budgets.extendCooldown(cooldown, identity);

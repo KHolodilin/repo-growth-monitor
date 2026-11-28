@@ -1,6 +1,5 @@
 package com.kholodilin.repogrowth.common.api;
 
-import com.kholodilin.repogrowth.common.api.ErrorCode;
 import java.time.Instant;
 
 public class GitHubException extends RuntimeException {

@@ -2,12 +2,12 @@ package com.kholodilin.repogrowth.traffic.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.kholodilin.repogrowth.traffic.service.TrafficCompleteness.Notice;
-import com.kholodilin.repogrowth.traffic.service.TrafficCompleteness.Reason;
-import com.kholodilin.repogrowth.traffic.service.TrafficCompleteness.TrafficJobState;
 import com.kholodilin.repogrowth.collection.model.CollectionJob;
 import com.kholodilin.repogrowth.collection.model.CollectionJobStatus;
 import com.kholodilin.repogrowth.collection.model.CollectionJobType;
+import com.kholodilin.repogrowth.traffic.service.TrafficCompleteness.Notice;
+import com.kholodilin.repogrowth.traffic.service.TrafficCompleteness.Reason;
+import com.kholodilin.repogrowth.traffic.service.TrafficCompleteness.TrafficJobState;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Set;

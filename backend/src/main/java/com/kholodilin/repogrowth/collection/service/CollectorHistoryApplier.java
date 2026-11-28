@@ -6,26 +6,26 @@ import com.kholodilin.repogrowth.catalog.model.RepositoryHealthFacts;
 import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
 import com.kholodilin.repogrowth.catalog.service.RepositoryHealthEvaluator;
-import com.kholodilin.repogrowth.events.model.GrowthEventCatalog;
-import com.kholodilin.repogrowth.events.repository.GrowthEventJdbcRepository;
-import com.kholodilin.repogrowth.events.repository.GrowthEventStateJdbcRepository;
-import com.kholodilin.repogrowth.events.service.GrowthEventDetections;
 import com.kholodilin.repogrowth.collection.integration.github.GitHubCommunityProfileResponse;
 import com.kholodilin.repogrowth.collection.integration.github.GitHubReadmeResponse;
 import com.kholodilin.repogrowth.collection.integration.github.GitHubReleaseItem;
 import com.kholodilin.repogrowth.collection.integration.github.GitHubRepositoryResponse;
 import com.kholodilin.repogrowth.collection.integration.github.GitHubSnapshotMapper;
+import com.kholodilin.repogrowth.collection.repository.CollectorHistoryJdbcRepository;
+import com.kholodilin.repogrowth.events.model.GrowthEventCatalog;
+import com.kholodilin.repogrowth.events.repository.GrowthEventJdbcRepository;
+import com.kholodilin.repogrowth.events.repository.GrowthEventStateJdbcRepository;
+import com.kholodilin.repogrowth.events.service.GrowthEventDetections;
 import com.kholodilin.repogrowth.search.repository.*;
 import com.kholodilin.repogrowth.search.repository.SearchResultJdbcRepository;
 import com.kholodilin.repogrowth.search.repository.SearchRunJdbcRepository;
 import com.kholodilin.repogrowth.search.service.RepositoryEnricher;
+import com.kholodilin.repogrowth.stats.repository.StatsJdbcRepository;
 import com.kholodilin.repogrowth.topics.model.TopicResult;
 import com.kholodilin.repogrowth.topics.repository.*;
 import com.kholodilin.repogrowth.topics.repository.TopicResultJdbcRepository;
 import com.kholodilin.repogrowth.topics.repository.TopicRunJdbcRepository;
 import com.kholodilin.repogrowth.topics.service.TopicWatchSync;
-import com.kholodilin.repogrowth.collection.repository.CollectorHistoryJdbcRepository;
-import com.kholodilin.repogrowth.stats.repository.StatsJdbcRepository;
 import com.kholodilin.repogrowth.traffic.repository.TrafficJdbcRepository;
 import com.kholodilin.repogrowth.traffic.service.ServicePathClassifier;
 import java.time.*;
@@ -167,8 +167,7 @@ public class CollectorHistoryApplier {
                 Math.toIntExact(row.views()),
                 Math.toIntExact(row.visitors()),
                 paths.isServicePath(row.key()));
-        history.upsertSnapshotHeader(
-            repository, job.type().name(), date, snapshot.observedAt());
+        history.upsertSnapshotHeader(repository, job.type().name(), date, snapshot.observedAt());
         repositories.setTrafficPermissionMissing(repository, false);
       }
       case GROWTH_EVENTS -> growth(requireRepository(repositoryId), task, job, snapshot);
@@ -388,8 +387,7 @@ public class CollectorHistoryApplier {
     } else {
       List<com.kholodilin.repogrowth.search.model.SearchResult> rows = new ArrayList<>();
       int pos = 1;
-      for (var item : search.items())
-        rows.add(enricher.fromSearchItem(run, pos++, item));
+      for (var item : search.items()) rows.add(enricher.fromSearchItem(run, pos++, item));
       searchResults.replaceAll(run, rows);
       String sort = job.parameters().sort();
       String sortMode = sort == null || sort.isBlank() ? "stars" : sort;

@@ -9,10 +9,10 @@ import com.kholodilin.repogrowth.traffic.model.ReferrerRow;
 import com.kholodilin.repogrowth.traffic.model.ReferrerSnapshot;
 import com.kholodilin.repogrowth.traffic.model.RepositoryDayTotals;
 import com.kholodilin.repogrowth.traffic.model.RepositoryPeriodTotals;
+import com.kholodilin.repogrowth.traffic.model.SnapshotObservation;
 import com.kholodilin.repogrowth.traffic.model.StoredTrafficDay;
 import com.kholodilin.repogrowth.traffic.model.TrafficDaily;
 import com.kholodilin.repogrowth.traffic.model.TrafficTotals;
-import com.kholodilin.repogrowth.traffic.model.SnapshotObservation;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -720,7 +720,11 @@ public class TrafficJdbcRepository {
   }
 
   private List<SnapshotObservation> withEmptySnapshots(
-      List<SnapshotObservation> rows, long repositoryId, String family, LocalDate from, LocalDate to) {
+      List<SnapshotObservation> rows,
+      long repositoryId,
+      String family,
+      LocalDate from,
+      LocalDate to) {
     List<SnapshotObservation> result = new ArrayList<>(rows);
     var dates =
         jdbcClient

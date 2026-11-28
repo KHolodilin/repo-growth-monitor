@@ -1,9 +1,9 @@
 package com.kholodilin.repogrowth.identity.controller;
 
-import com.kholodilin.repogrowth.identity.security.AuthProvider;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
+import com.kholodilin.repogrowth.identity.security.AuthProvider;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import java.util.ArrayList;
 import java.util.List;

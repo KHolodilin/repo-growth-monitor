@@ -1,7 +1,7 @@
 package com.kholodilin.repogrowth.search.service;
 
-import com.kholodilin.repogrowth.catalog.service.HealthCheckItem;
 import com.kholodilin.repogrowth.catalog.model.RepositoryHealthFacts;
+import com.kholodilin.repogrowth.catalog.service.HealthCheckItem;
 import com.kholodilin.repogrowth.catalog.service.RepositoryHealthEvaluator;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.search.model.CompetitorProfile;

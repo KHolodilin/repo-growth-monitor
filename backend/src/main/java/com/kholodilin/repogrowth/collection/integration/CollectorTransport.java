@@ -66,17 +66,16 @@ public class CollectorTransport {
               .header(CollectorHttpHeaders.IDEMPOTENCY_KEY, claim.attemptId().toString())
               .contentType(MediaType.APPLICATION_JSON)
               .body(request)
-              .exchange(
-                  (req, response) -> {
-                    if (response.getStatusCode().value() != HttpStatus.CREATED.value()) {
-                      if (response.getStatusCode().isError())
-                        throw new HttpClientErrorException(response.getStatusCode());
-                      throw new IllegalArgumentException("Expected durable 201 acceptance");
-                    }
-                    JobAccepted body = response.bodyTo(JobAccepted.class);
-                    if (body == null) throw new IllegalArgumentException("Missing durable acceptance");
-                    return body;
-                  });
+              .exchange((req, response) -> {
+                if (response.getStatusCode().value() != HttpStatus.CREATED.value()) {
+                  if (response.getStatusCode().isError())
+                    throw new HttpClientErrorException(response.getStatusCode());
+                  throw new IllegalArgumentException("Expected durable 201 acceptance");
+                }
+                JobAccepted body = response.bodyTo(JobAccepted.class);
+                if (body == null) throw new IllegalArgumentException("Missing durable acceptance");
+                return body;
+              });
       return new SendResult.Accepted(accepted);
     } catch (RestClientResponseException error) {
       int code = error.getStatusCode().value();

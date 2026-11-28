@@ -2,8 +2,8 @@ package com.kholodilin.repogrowth.traffic.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.kholodilin.repogrowth.traffic.service.SnapshotHistoryMath.Cell;
 import com.kholodilin.repogrowth.traffic.model.SnapshotObservation;
+import com.kholodilin.repogrowth.traffic.service.SnapshotHistoryMath.Cell;
 import com.kholodilin.repogrowth.traffic.service.SnapshotHistoryMath.Result;
 import com.kholodilin.repogrowth.traffic.service.SnapshotHistoryMath.Row;
 import java.time.LocalDate;

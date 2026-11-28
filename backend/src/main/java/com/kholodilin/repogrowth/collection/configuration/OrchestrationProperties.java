@@ -68,21 +68,17 @@ public record OrchestrationProperties(
         readTimeout,
         allowHttp,
         nodes.stream()
-            .map(
-                n ->
-                    new OrchestrationSettings.Node(
-                        n.key(),
-                        n.pool(),
-                        n.endpoint(),
-                        n.enabled(),
-                        n.serviceToken(),
-                        n.resolveToken()))
+            .map(n ->
+                new OrchestrationSettings.Node(
+                    n.key(),
+                    n.pool(),
+                    n.endpoint(),
+                    n.enabled(),
+                    n.serviceToken(),
+                    n.resolveToken()))
             .toList(),
         routes.stream()
-            .map(
-                r ->
-                    new OrchestrationSettings.Route(
-                        r.owner(), r.repositoryGithubId(), r.pool()))
+            .map(r -> new OrchestrationSettings.Route(r.owner(), r.repositoryGithubId(), r.pool()))
             .toList());
   }
 

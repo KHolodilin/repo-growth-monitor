@@ -33,8 +33,7 @@ public class AdminCollectionProgress {
     ActiveCollection active = new ActiveCollection("RUNNING", successful, tasks.size());
     List<RepositoryRow> repositories = new ArrayList<>(dashboard.repositories().size());
     for (RepositoryRow row : dashboard.repositories()) {
-      var scoped =
-          tasks.stream().filter(task -> task.repositoryId() == row.id()).toList();
+      var scoped = tasks.stream().filter(task -> task.repositoryId() == row.id()).toList();
       if (scoped.isEmpty()) {
         repositories.add(row);
         continue;

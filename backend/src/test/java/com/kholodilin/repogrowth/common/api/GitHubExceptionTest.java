@@ -2,7 +2,6 @@ package com.kholodilin.repogrowth.common.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.kholodilin.repogrowth.common.api.ErrorCode;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 

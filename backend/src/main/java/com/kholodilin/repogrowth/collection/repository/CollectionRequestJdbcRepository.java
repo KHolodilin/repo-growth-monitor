@@ -1,6 +1,5 @@
 package com.kholodilin.repogrowth.collection.repository;
 
-import com.kholodilin.repogrowth.common.repository.SqlTime;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;

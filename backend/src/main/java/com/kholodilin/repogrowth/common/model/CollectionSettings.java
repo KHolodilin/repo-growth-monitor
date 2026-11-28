@@ -10,5 +10,9 @@ import java.time.LocalTime;
 public record CollectionSettings(
     int workers, Duration jobLease, Planner planner, boolean roleEnabled) {
   public record Planner(
-      boolean enabled, LocalTime from, LocalTime to, Duration interval, Duration snapshotInterval) {}
+      boolean enabled,
+      LocalTime from,
+      LocalTime to,
+      Duration interval,
+      Duration snapshotInterval) {}
 }

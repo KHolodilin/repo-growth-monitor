@@ -6,11 +6,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 import com.kholodilin.repogrowth.identity.config.AuthProperties;
-import com.kholodilin.repogrowth.identity.model.AuthSettings;
-import com.kholodilin.repogrowth.identity.security.AuthProvider;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
+import com.kholodilin.repogrowth.identity.security.AuthProvider;
 import com.kholodilin.repogrowth.identity.security.OidcLoginSuccessHandler;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import java.time.Clock;
@@ -98,7 +97,8 @@ class OidcLoginSuccessHandlerTest {
             new AuthProperties.Oidc("https://configured.example", "c", "s", null, null),
             null);
     OidcLoginSuccessHandler handler =
-        new OidcLoginSuccessHandler(users, AuthProvider.ZITADEL, properties.toSettings(), Clock.systemUTC());
+        new OidcLoginSuccessHandler(
+            users, AuthProvider.ZITADEL, properties.toSettings(), Clock.systemUTC());
     AppUser stored =
         new AppUser(
             5L,
@@ -138,7 +138,8 @@ class OidcLoginSuccessHandlerTest {
             new AuthProperties.Oidc("https://idp.example", "c", "s", null, null),
             null);
     OidcLoginSuccessHandler handler =
-        new OidcLoginSuccessHandler(users, AuthProvider.ZITADEL, properties.toSettings(), Clock.systemUTC());
+        new OidcLoginSuccessHandler(
+            users, AuthProvider.ZITADEL, properties.toSettings(), Clock.systemUTC());
     AppUser stored =
         new AppUser(
             4L,
@@ -177,7 +178,8 @@ class OidcLoginSuccessHandlerTest {
             new AuthProperties.Oidc("https://idp.example", "c", "s", null, null),
             null);
     OidcLoginSuccessHandler handler =
-        new OidcLoginSuccessHandler(users, AuthProvider.ZITADEL, properties.toSettings(), Clock.systemUTC());
+        new OidcLoginSuccessHandler(
+            users, AuthProvider.ZITADEL, properties.toSettings(), Clock.systemUTC());
     AppUser disabled =
         new AppUser(
             3L,
@@ -215,7 +217,8 @@ class OidcLoginSuccessHandlerTest {
             new AuthProperties.Oidc("  ", "c", "s", null, null),
             null);
     OidcLoginSuccessHandler handler =
-        new OidcLoginSuccessHandler(users, AuthProvider.ZITADEL, properties.toSettings(), Clock.systemUTC());
+        new OidcLoginSuccessHandler(
+            users, AuthProvider.ZITADEL, properties.toSettings(), Clock.systemUTC());
     AppUser disabled =
         new AppUser(
             8L,
@@ -253,7 +256,8 @@ class OidcLoginSuccessHandlerTest {
             new AuthProperties.Oidc(null, "c", "s", null, null),
             null);
     OidcLoginSuccessHandler handler =
-        new OidcLoginSuccessHandler(users, AuthProvider.KEYCLOAK, properties.toSettings(), Clock.systemUTC());
+        new OidcLoginSuccessHandler(
+            users, AuthProvider.KEYCLOAK, properties.toSettings(), Clock.systemUTC());
     AppUser stored =
         new AppUser(
             6L,

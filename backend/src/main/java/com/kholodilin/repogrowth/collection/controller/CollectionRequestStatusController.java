@@ -8,7 +8,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Resource read for collection-request status (ТЗ {@code GET /collection-requests/{requestId}}). */
+/**
+ * Resource read for collection-request status (ТЗ {@code GET /collection-requests/{requestId}}).
+ */
 @RestController
 @RequestMapping("/api/v1/collection-requests")
 public class CollectionRequestStatusController {

@@ -2,7 +2,9 @@ package com.kholodilin.repogrowth.events.model;
 
 import java.util.List;
 
-/** Durable detection snapshot — JSON mapping configured in the repository layer, not on the model. */
+/**
+ * Durable detection snapshot — JSON mapping configured in the repository layer, not on the model.
+ */
 public record GrowthEventState(
     boolean initialized,
     String readmeText,

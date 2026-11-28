@@ -22,8 +22,7 @@ public class DispatchRepository {
   private final TransactionTemplate tx;
   private final JsonMapper json;
 
-  public DispatchRepository(
-      JdbcTemplate jdbc, PlatformTransactionManager tm, JsonMapper json) {
+  public DispatchRepository(JdbcTemplate jdbc, PlatformTransactionManager tm, JsonMapper json) {
     this.jdbc = jdbc;
     this.tx = new TransactionTemplate(tm);
     this.json = json;
@@ -82,9 +81,7 @@ public class DispatchRepository {
         claim.jobId());
     // Recovery and result application take the task lock first; keep the same lock order.
     jdbc.queryForList(
-        "SELECT id FROM collection_task WHERE public_id=? FOR UPDATE",
-        Long.class,
-        claim.jobId());
+        "SELECT id FROM collection_task WHERE public_id=? FOR UPDATE", Long.class, claim.jobId());
     return !jdbc.queryForList(
             "SELECT id FROM collector_dispatch WHERE id=? AND state='SENDING' AND generation=? AND locked_by=? AND locked_until>clock_timestamp() FOR UPDATE",
             Long.class,
@@ -95,8 +92,7 @@ public class DispatchRepository {
   }
 
   public boolean acknowledge(DispatchClaim claim, JobAccepted accepted) {
-    if (!accepted.jobId().equals(claim.jobId())
-        || !accepted.attemptId().equals(claim.attemptId()))
+    if (!accepted.jobId().equals(claim.jobId()) || !accepted.attemptId().equals(claim.attemptId()))
       throw new IllegalArgumentException("Collector acceptance identity mismatch");
     return Boolean.TRUE.equals(
         tx.execute(status -> {
@@ -129,7 +125,8 @@ public class DispatchRepository {
    * Persist a failed dispatch outcome with an already-computed next-attempt delay. Retry backoff is
    * owned by the calling service.
    */
-  public boolean failed(DispatchClaim claim, DispatchError error, boolean retryable, Duration delay) {
+  public boolean failed(
+      DispatchClaim claim, DispatchError error, boolean retryable, Duration delay) {
     Objects.requireNonNull(error, "error");
     Objects.requireNonNull(delay, "delay");
     if (delay.isNegative()) throw new IllegalArgumentException("Retry delay must not be negative");

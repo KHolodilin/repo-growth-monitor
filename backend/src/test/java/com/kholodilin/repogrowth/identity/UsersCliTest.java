@@ -3,10 +3,10 @@ package com.kholodilin.repogrowth.identity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
-import com.kholodilin.repogrowth.identity.service.UsersCli;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
+import com.kholodilin.repogrowth.identity.service.UsersCli;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;

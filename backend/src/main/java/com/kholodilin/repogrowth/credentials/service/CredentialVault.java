@@ -16,7 +16,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 @ConditionalOnProperty(name = "rgm.credentials.enabled", havingValue = "true")
 public class CredentialVault {
-  /** @deprecated Prefer {@link CredentialMetadata}. */
+  /**
+   * @deprecated Prefer {@link CredentialMetadata}.
+   */
   public record Metadata(
       String ref, long version, boolean revoked, Instant expiresAt, String quotaIdentity) {
     public static Metadata from(CredentialMetadata metadata) {
@@ -147,8 +149,7 @@ public class CredentialVault {
     return tx.execute(status -> {
       credentials.shareLockCollectionRequestForTask(request.jobId());
       credentials.shareLockCollectionTask(request.jobId());
-      var rows =
-          credentials.resolveLeaseRows(request.jobId(), request.attemptId(), node);
+      var rows = credentials.resolveLeaseRows(request.jobId(), request.attemptId(), node);
       if (rows.isEmpty()) throw denied();
       var row = rows.getFirst();
       Instant now = clock.instant();

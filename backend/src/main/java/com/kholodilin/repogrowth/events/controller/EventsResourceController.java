@@ -95,8 +95,7 @@ public class EventsResourceController {
   }
 
   @PutMapping("/growth-events/{eventId}")
-  public GrowthEvent update(
-      @PathVariable long eventId, @RequestBody ManualEventRequest request) {
+  public GrowthEvent update(@PathVariable long eventId, @RequestBody ManualEventRequest request) {
     GrowthEvent existing = requireEvent(eventId);
     access.requireAction(
         existing.repositoryId(),

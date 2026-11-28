@@ -16,7 +16,10 @@ public class GrowthEventStateJdbcRepository {
     this.jdbcClient = jdbcClient;
     // Unknown historical keys stay repository-side — model must stay framework-free.
     this.jsonMapper =
-        jsonMapper.rebuild().disable(tools.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
+        jsonMapper
+            .rebuild()
+            .disable(tools.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build();
   }
 
   public GrowthEventState find(long repositoryId) {

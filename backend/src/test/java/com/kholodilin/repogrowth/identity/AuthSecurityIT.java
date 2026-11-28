@@ -8,18 +8,18 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
-import com.kholodilin.repogrowth.identity.model.AppUser;
-import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
-import com.kholodilin.repogrowth.identity.security.SecurityAuthorities;
-import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
 import com.kholodilin.repogrowth.catalog.model.OwnerType;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
-import java.time.Instant;
+import com.kholodilin.repogrowth.identity.model.AppUser;
+import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
+import com.kholodilin.repogrowth.identity.security.SecurityAuthorities;
+import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
+import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
+import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -64,7 +64,8 @@ class AuthSecurityIT extends AbstractPostgresTest {
       return;
     }
     GitHubOwner owner =
-        owners.upsert(913L, "auth-it-owner", OwnerType.USER, null, "https://github.com/auth-it-owner");
+        owners.upsert(
+            913L, "auth-it-owner", OwnerType.USER, null, "https://github.com/auth-it-owner");
     Repository repository =
         repositories.upsertKeepingTracking(
             new Repository(

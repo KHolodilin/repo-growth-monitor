@@ -1,19 +1,17 @@
 package com.kholodilin.repogrowth.collection.service;
 
-import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
-
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.idempotency.*;
 import com.kholodilin.idempotency.exception.IdempotencyConflictException;
 import com.kholodilin.idempotency.jackson.CanonicalJsonFingerprintStrategy;
 import com.kholodilin.idempotency.model.IdempotencyKey;
-import com.kholodilin.repogrowth.collection.service.ScopedIdempotency;
+import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
+import com.kholodilin.repogrowth.collection.repository.CollectorResultIngestionJdbcRepository;
 import com.kholodilin.repogrowth.common.api.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import com.kholodilin.repogrowth.collection.repository.CollectorResultIngestionJdbcRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -90,8 +88,7 @@ public class CollectorResultIngestion {
       JobRequest job,
       ResultDelivery result) {
     String hash = new CanonicalJsonFingerprintStrategy().calculate(result);
-    var receipts =
-        ingestion.lockReceipts(result.attemptId(), result.eventId(), result.resultId());
+    var receipts = ingestion.lockReceipts(result.attemptId(), result.eventId(), result.resultId());
     if (!receipts.isEmpty()) {
       var old = receipts.getFirst();
       if (!hash.equals(old.get("payload_hash"))

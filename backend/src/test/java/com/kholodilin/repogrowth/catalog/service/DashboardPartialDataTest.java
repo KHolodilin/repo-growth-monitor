@@ -2,13 +2,12 @@ package com.kholodilin.repogrowth.catalog.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.kholodilin.repogrowth.catalog.service.DashboardResponse;
 import com.kholodilin.repogrowth.catalog.service.DashboardResponse.PortfolioStats;
 import com.kholodilin.repogrowth.catalog.service.DashboardResponse.StatsPoint;
 import com.kholodilin.repogrowth.catalog.service.DashboardResponse.TrafficLeader;
 import com.kholodilin.repogrowth.catalog.service.DashboardResponse.TrafficPoint;
-import com.kholodilin.repogrowth.traffic.model.RepositoryDayTotals;
 import com.kholodilin.repogrowth.stats.model.RepositoryStatDay;
+import com.kholodilin.repogrowth.traffic.model.RepositoryDayTotals;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -69,7 +68,8 @@ class DashboardPartialDataTest {
     byDate.put(after, List.of(new RepositoryDayTotals(after, "owner/a", 9, 1, 1)));
     byDate.put(empty, List.of());
 
-    List<TrafficPoint> traffic = PortfolioDashboardService.portfolioSeries(from, to, today, 1, byDate);
+    List<TrafficPoint> traffic =
+        PortfolioDashboardService.portfolioSeries(from, to, today, 1, byDate);
 
     assertThat(traffic).extracting(TrafficPoint::date).containsExactly(inside, middle, later);
     assertThat(traffic.get(0).missingRepositories()).isZero();
@@ -95,7 +95,8 @@ class DashboardPartialDataTest {
             new TrafficPoint(LocalDate.of(2026, 8, 26), 100L, 40L, 5L, 2L),
             new TrafficPoint(LocalDate.of(2026, 8, 27), null, null, null, null),
             new TrafficPoint(LocalDate.of(2026, 8, 28), null, null, null));
-    List<TrafficPoint> trimmed = PortfolioDashboardService.dropTrailingGaps(traffic, TrafficPoint::views);
+    List<TrafficPoint> trimmed =
+        PortfolioDashboardService.dropTrailingGaps(traffic, TrafficPoint::views);
     assertThat(trimmed).extracting(TrafficPoint::date).containsExactly(LocalDate.of(2026, 8, 26));
   }
 
@@ -125,7 +126,8 @@ class DashboardPartialDataTest {
             new TrafficLeader("owner/alpha", 4),
             new TrafficLeader("owner/outbox", 4),
             new TrafficLeader("owner/beta", 1));
-    assertThat(PortfolioDashboardService.topShares(List.of(), RepositoryDayTotals::views)).isEmpty();
+    assertThat(PortfolioDashboardService.topShares(List.of(), RepositoryDayTotals::views))
+        .isEmpty();
     assertThat(
             PortfolioDashboardService.topShares(
                 List.of(new RepositoryDayTotals(day, "owner/quiet", 0, 0, 0)),
@@ -156,7 +158,8 @@ class DashboardPartialDataTest {
                 List.of(stat(1, partial, 106, 2, 4, 4)),
                 today,
                 List.of(stat(1, today, 999, 9, 9, 9))));
-    assertThat(PortfolioDashboardService.portfolioStatsSeries(first, today, today, 2, Map.of())).isEmpty();
+    assertThat(PortfolioDashboardService.portfolioStatsSeries(first, today, today, 2, Map.of()))
+        .isEmpty();
     Map<LocalDate, List<RepositoryStatDay>> laterFirst = new LinkedHashMap<>();
     laterFirst.put(partial, List.of(stat(1, partial, 106, 2, 4, 4)));
     laterFirst.put(first, List.of(stat(1, first, 100, 2, 4, 0), stat(2, first, 50, 1, 1, 0)));
@@ -189,7 +192,8 @@ class DashboardPartialDataTest {
     assertThat(points.get(2).missingRepositories()).isEqualTo(1);
     assertThat(points.get(2).starsLeaders()).containsExactly(new TrafficLeader("owner/1", 106));
     assertThat(points.get(2).contributorsLeaders()).isEmpty();
-    assertThat(PortfolioDashboardService.topStatShares(List.of(), RepositoryStatDay::stars)).isEmpty();
+    assertThat(PortfolioDashboardService.topStatShares(List.of(), RepositoryStatDay::stars))
+        .isEmpty();
     assertThat(
             PortfolioDashboardService.topStatShares(
                 List.of(stat(1, first, 0, 0, 0, 0)), RepositoryStatDay::stars))
@@ -240,7 +244,8 @@ class DashboardPartialDataTest {
         .containsExactly(new TrafficLeader("owner/1", 2), new TrafficLeader("owner/2", 2));
     assertThat(points.get(1).contributors()).isNull();
     assertThat(points.get(2).contributors()).isEqualTo(1);
-    PortfolioStats stats = PortfolioDashboardService.portfolioStats(List.of(later, right), false, points);
+    PortfolioStats stats =
+        PortfolioDashboardService.portfolioStats(List.of(later, right), false, points);
     assertThat(stats.totals().contributors().value()).isEqualTo(3);
     assertThat(stats.totals().contributors().absoluteChange()).isEqualTo(-2);
     assertThat(stats.totals().contributors().complete()).isFalse();
@@ -253,7 +258,8 @@ class DashboardPartialDataTest {
                     new RepositoryStatDay(2, "owner/2", day, 1, 0, 0, 1, List.of("bob"))),
                 2))
         .isTrue();
-    assertThat(PortfolioDashboardService.uniqueContributorCount(List.of(stat(1, day, 1, 0, 0, 1)))).isNull();
+    assertThat(PortfolioDashboardService.uniqueContributorCount(List.of(stat(1, day, 1, 0, 0, 1))))
+        .isNull();
     assertThat(
             PortfolioDashboardService.uniqueContributorCount(
                 List.of(new RepositoryStatDay(1, "owner/1", day, 1, 0, 0, 0, List.of()))))

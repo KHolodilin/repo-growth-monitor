@@ -21,9 +21,7 @@ public class AdminStatsHistoryService {
   private final Clock clock;
 
   public AdminStatsHistoryService(
-      RepositoryService repositoryService,
-      StatsJdbcRepository statsJdbcRepository,
-      Clock clock) {
+      RepositoryService repositoryService, StatsJdbcRepository statsJdbcRepository, Clock clock) {
     this.repositoryService = repositoryService;
     this.statsJdbcRepository = statsJdbcRepository;
     this.clock = clock;
@@ -93,7 +91,6 @@ public class AdminStatsHistoryService {
     }
     return DashboardPeriod.of(period, today, earliest);
   }
-
 
   public record RepositoryStatsHistory(
       long repositoryId, String period, StatsTotals totals, List<StatsHistoryPoint> points) {}

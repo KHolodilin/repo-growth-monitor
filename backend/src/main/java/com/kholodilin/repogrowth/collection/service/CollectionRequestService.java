@@ -1,11 +1,10 @@
 package com.kholodilin.repogrowth.collection.service;
 
-import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
-
 import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
+import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequestJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.CollectorSearchSettings;
@@ -82,8 +81,7 @@ public class CollectionRequestService {
     this.queries = queries;
     this.watches = watches;
     this.json = json;
-    this.search =
-        search == null ? new CollectorSearchSettings("best_match", "desc") : search;
+    this.search = search == null ? new CollectorSearchSettings("best_match", "desc") : search;
   }
 
   public Created manual(long repositoryId, LocalDate date) {
@@ -554,8 +552,7 @@ public class CollectionRequestService {
       throw ApiException.serviceUnavailable("No collector is configured for the repository pool");
     var node = candidates.get(Math.floorMod(routingKey.hashCode(), candidates.size()));
     Long id =
-        requests.upsertCollectorNode(
-            node.key(), node.pool(), OrchestrationSettings.endpoint(node));
+        requests.upsertCollectorNode(node.key(), node.pool(), OrchestrationSettings.endpoint(node));
     return new AssignedNode(id, node);
   }
 

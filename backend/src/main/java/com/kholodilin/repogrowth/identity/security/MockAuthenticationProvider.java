@@ -1,11 +1,8 @@
 package com.kholodilin.repogrowth.identity.security;
 
-import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
-import com.kholodilin.repogrowth.identity.model.MockUserDefinition;
-import com.kholodilin.repogrowth.identity.security.AuthProvider;
 import com.kholodilin.repogrowth.identity.model.AppUser;
-import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
-import com.kholodilin.repogrowth.identity.security.SecurityAuthorities;
+import com.kholodilin.repogrowth.identity.model.MockUserDefinition;
+import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.BadCredentialsException;

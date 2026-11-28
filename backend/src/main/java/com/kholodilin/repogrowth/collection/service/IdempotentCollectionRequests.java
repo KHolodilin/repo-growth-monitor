@@ -3,7 +3,6 @@ package com.kholodilin.repogrowth.collection.service;
 import com.kholodilin.idempotency.*;
 import com.kholodilin.idempotency.exception.IdempotencyConflictException;
 import com.kholodilin.idempotency.model.IdempotencyKey;
-import com.kholodilin.repogrowth.collection.service.ScopedIdempotency;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequestCommandJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;

@@ -71,12 +71,7 @@ class OwnerDirectoryServiceTest {
     Map<String, Object> third = new LinkedHashMap<>();
     third.put("login", "gamma");
     when(htmlReads.ownersDirectory(
-            eq("login"),
-            eq("asc"),
-            eq(0L),
-            eq(3),
-            eq(Duration.ofHours(12).toMillis()),
-            anySet()))
+            eq("login"), eq("asc"), eq(0L), eq(3), eq(Duration.ofHours(12).toMillis()), anySet()))
         .thenReturn(List.of(first, second, third));
 
     OwnerDirectoryService.DirectoryPage page = service.directory("owner", "asc", 0, 2);

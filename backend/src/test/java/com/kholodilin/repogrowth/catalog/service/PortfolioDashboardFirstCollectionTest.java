@@ -8,19 +8,16 @@ import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.kholodilin.repogrowth.catalog.service.DashboardResponse.DashboardState;
 import com.kholodilin.repogrowth.catalog.model.ActivityStatus;
 import com.kholodilin.repogrowth.catalog.model.Repository;
-import com.kholodilin.repogrowth.catalog.service.ActivityClassifier;
-import com.kholodilin.repogrowth.catalog.service.RepositoryHealthService;
-import com.kholodilin.repogrowth.catalog.service.RepositoryService;
+import com.kholodilin.repogrowth.catalog.service.DashboardResponse.DashboardState;
 import com.kholodilin.repogrowth.collection.model.CollectionJob;
 import com.kholodilin.repogrowth.collection.model.CollectionJobStatus;
 import com.kholodilin.repogrowth.collection.model.CollectionJobType;
 import com.kholodilin.repogrowth.collection.model.CollectionRun;
 import com.kholodilin.repogrowth.collection.model.CollectionRunStatus;
-import com.kholodilin.repogrowth.collection.service.PlanningWindow;
 import com.kholodilin.repogrowth.collection.service.CollectionTrafficProbe;
+import com.kholodilin.repogrowth.collection.service.PlanningWindow;
 import com.kholodilin.repogrowth.stats.service.StatsReadService;
 import com.kholodilin.repogrowth.traffic.service.TrafficReadService;
 import java.time.Clock;
@@ -94,7 +91,7 @@ class PortfolioDashboardFirstCollectionTest {
     RepositoryService repositoryService = mock(RepositoryService.class);
     TrafficReadService traffic = mock(TrafficReadService.class);
     CollectionTrafficProbe collections = mock(CollectionTrafficProbe.class);
-    
+
     ActivityClassifier activity = mock(ActivityClassifier.class);
     RepositoryHealthService health = mock(RepositoryHealthService.class);
     Repository unrated =
@@ -135,12 +132,12 @@ class PortfolioDashboardFirstCollectionTest {
         .thenReturn(new RepositoryHealthService.DiscoverabilityScore(4, 13));
     when(activity.classify(anyBoolean(), nullable(Instant.class)))
         .thenReturn(ActivityStatus.ACTIVE);
-PortfolioDashboardService service =
+    PortfolioDashboardService service =
         new PortfolioDashboardService(
-        repositoryService,
-        traffic,
-        mock(StatsReadService.class),
-        collections,
+            repositoryService,
+            traffic,
+            mock(StatsReadService.class),
+            collections,
             activity,
             health,
             mock(PortfolioHighlightsService.class),

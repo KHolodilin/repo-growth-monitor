@@ -17,8 +17,10 @@ class PortfolioDashboardSignalsTest {
     assertThat(PortfolioDashboardService.accessible(new RepositorySignals(false, true))).isFalse();
     assertThat(PortfolioDashboardService.accessible(new RepositorySignals(true, false))).isTrue();
     assertThat(PortfolioDashboardService.trafficMissing(null)).isFalse();
-    assertThat(PortfolioDashboardService.trafficMissing(new RepositorySignals(true, true))).isTrue();
-    assertThat(PortfolioDashboardService.trafficMissing(new RepositorySignals(true, false))).isFalse();
+    assertThat(PortfolioDashboardService.trafficMissing(new RepositorySignals(true, true)))
+        .isTrue();
+    assertThat(PortfolioDashboardService.trafficMissing(new RepositorySignals(true, false)))
+        .isFalse();
   }
 
   @Test
