@@ -1,6 +1,13 @@
 package com.kholodilin.repogrowth.traffic.service;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.kholodilin.repogrowth.catalog.service.DashboardResponse.TrafficNotice;
+import com.kholodilin.repogrowth.collection.model.CollectionJob;
+import com.kholodilin.repogrowth.collection.model.CollectionJobType;
+import com.kholodilin.repogrowth.collection.model.CollectionRun;
+import com.kholodilin.repogrowth.collection.planner.PlanningWindow;
+import com.kholodilin.repogrowth.collection.service.CollectionRunMapper;
+import com.kholodilin.repogrowth.collection.service.CollectionTrafficProbe;
 import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
 import com.kholodilin.repogrowth.common.model.GrowthMath;
 import com.kholodilin.repogrowth.common.api.ApiException;
@@ -15,13 +22,16 @@ import com.kholodilin.repogrowth.common.model.period.ComparisonRange;
 import com.kholodilin.repogrowth.common.model.period.DateRange;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import com.kholodilin.repogrowth.common.model.period.PeriodRanges;
-import com.kholodilin.repogrowth.traffic.controller.TrafficKpiResponse;
+import com.kholodilin.repogrowth.traffic.model.LatestTrafficDate;
+import com.kholodilin.repogrowth.traffic.model.PathSnapshot;
+import com.kholodilin.repogrowth.traffic.model.ReferrerSnapshot;
+import com.kholodilin.repogrowth.traffic.model.RepositoryDayTotals;
+import com.kholodilin.repogrowth.traffic.model.RepositoryPeriodTotals;
 import com.kholodilin.repogrowth.traffic.model.SnapshotKind;
+import com.kholodilin.repogrowth.traffic.model.StoredTrafficDay;
 import com.kholodilin.repogrowth.traffic.model.TrafficDaily;
+import com.kholodilin.repogrowth.traffic.model.TrafficTotals;
 import com.kholodilin.repogrowth.traffic.repository.TrafficJdbcRepository;
-import com.kholodilin.repogrowth.traffic.repository.TrafficJdbcRepository.PathSnapshot;
-import com.kholodilin.repogrowth.traffic.repository.TrafficJdbcRepository.ReferrerSnapshot;
-import com.kholodilin.repogrowth.traffic.repository.TrafficJdbcRepository.TrafficTotals;
 import com.kholodilin.repogrowth.traffic.service.SnapshotHistoryMath.Observation;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -32,6 +42,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 
@@ -47,10 +58,21 @@ public class TrafficReadService {
   private static final int MAX_HISTORY_DAYS = 14;
 
   private final TrafficJdbcRepository traffic;
+  private final CollectionTrafficProbe collections;
+  private final CollectionRunMapper collectionRunMapper;
+  private final PlanningWindow planningWindow;
   private final Clock clock;
 
-  public TrafficReadService(TrafficJdbcRepository traffic, Clock clock) {
+  public TrafficReadService(
+      TrafficJdbcRepository traffic,
+      CollectionTrafficProbe collections,
+      CollectionRunMapper collectionRunMapper,
+      PlanningWindow planningWindow,
+      Clock clock) {
     this.traffic = traffic;
+    this.collections = collections;
+    this.collectionRunMapper = collectionRunMapper;
+    this.planningWindow = planningWindow;
     this.clock = clock;
   }
 
@@ -79,12 +101,17 @@ public class TrafficReadService {
                     (long) day.clones(),
                     (long) day.uniqueCloners()))
             .toList();
+    CollectionRun latestRun = collections.latestForRepository(repositoryId).orElse(null);
     return new DailyHistoryResponse(
         KpiScope.REPOSITORY,
         Long.toString(repositoryId),
         PeriodParser.parse(period.value()),
         new DateRange(period.from(), period.to()),
-        points);
+        points,
+        latestRun == null
+            ? null
+            : collectionRunMapper.toResponse(collectionRunMapper.toView(latestRun)),
+        trafficGap(repositoryId));
   }
 
   public DailyHistoryResponse ownerDailyHistory(
@@ -127,7 +154,9 @@ public class TrafficReadService {
         Long.toString(ownerId),
         PeriodParser.parse(period.value()),
         new DateRange(period.from(), period.to()),
-        points);
+        points,
+        null,
+        null);
   }
 
   public SnapshotResponse latestReferrers(long repositoryId) {
@@ -137,7 +166,7 @@ public class TrafficReadService {
         SnapshotKind.REFERRERS.name(),
         snapshot.snapshotAt(),
         snapshot.rows().stream()
-            .map(row -> new SnapshotRow(row.referrer(), null, row.views(), row.uniqueVisitors()))
+            .map(row -> new SnapshotRow(row.referrer(), null, row.views(), row.uniqueVisitors(), null))
             .toList());
   }
 
@@ -148,7 +177,14 @@ public class TrafficReadService {
         SnapshotKind.PATHS.name(),
         snapshot.snapshotAt(),
         snapshot.rows().stream()
-            .map(row -> new SnapshotRow(row.path(), row.title(), row.views(), row.uniqueVisitors()))
+            .map(
+                row ->
+                    new SnapshotRow(
+                        row.path(),
+                        row.title(),
+                        row.views(),
+                        row.uniqueVisitors(),
+                        row.servicePath()))
             .toList());
   }
 
@@ -161,6 +197,77 @@ public class TrafficReadService {
       long repositoryId, String periodParam, Integer days, boolean includeServicePaths) {
     return snapshotHistory(
         repositoryId, SnapshotKind.PATHS, periodParam, days, includeServicePaths);
+  }
+
+  /** Portfolio / admin dashboard reads — narrow projections over tracked traffic. */
+  public Optional<LocalDate> earliestTrackedTrafficDate() {
+    return traffic.earliestTrackedTrafficDate();
+  }
+
+  public boolean hasTrackedTraffic() {
+    return traffic.hasTrackedTraffic();
+  }
+
+  public TrafficTotals totals(long repositoryId, LocalDate fromInclusive) {
+    return traffic.totals(repositoryId, fromInclusive);
+  }
+
+  public TrafficTotals totalsInRange(
+      long repositoryId, LocalDate fromInclusive, LocalDate toInclusive) {
+    return traffic.totalsInRange(repositoryId, fromInclusive, toInclusive);
+  }
+
+  public TrafficTotals portfolioTotalsInRange(LocalDate fromInclusive, LocalDate toInclusive) {
+    return traffic.portfolioTotalsInRange(fromInclusive, toInclusive);
+  }
+
+  public List<RepositoryPeriodTotals> totalsByTrackedRepository(
+      LocalDate fromInclusive, LocalDate toInclusive) {
+    return traffic.totalsByTrackedRepository(fromInclusive, toInclusive);
+  }
+
+  public List<RepositoryDayTotals> dailyByRepository(
+      LocalDate fromInclusive, LocalDate toInclusive) {
+    return traffic.dailyByRepository(fromInclusive, toInclusive);
+  }
+
+  public List<StoredTrafficDay> trackedTrafficDays(LocalDate fromInclusive, LocalDate toInclusive) {
+    return traffic.trackedTrafficDays(fromInclusive, toInclusive);
+  }
+
+  public List<LatestTrafficDate> latestTrackedTrafficDates() {
+    return traffic.latestTrackedTrafficDates();
+  }
+
+  public Optional<LocalDate> latestDate(long repositoryId) {
+    return traffic.latestDate(repositoryId);
+  }
+
+  public long observedDays(Set<Long> repositoryIds, LocalDate from, LocalDate to) {
+    return traffic.observedDays(repositoryIds, from, to);
+  }
+
+  public List<TrafficDaily> history(long repositoryId, LocalDate fromInclusive) {
+    return traffic.history(repositoryId, fromInclusive);
+  }
+
+  public Optional<LocalDate> earliestReferrerSnapshotDate(long repositoryId) {
+    return traffic.earliestReferrerSnapshotDate(repositoryId);
+  }
+
+  public Optional<LocalDate> earliestPathSnapshotDate(
+      long repositoryId, boolean includeServicePaths) {
+    return traffic.earliestPathSnapshotDate(repositoryId, includeServicePaths);
+  }
+
+  public List<Observation> referrerSnapshotsForDelta(
+      long repositoryId, LocalDate from, LocalDate to) {
+    return traffic.referrerSnapshotsForDelta(repositoryId, from, to);
+  }
+
+  public List<Observation> pathSnapshotsForDelta(
+      long repositoryId, LocalDate from, LocalDate to, boolean includeServicePaths) {
+    return traffic.pathSnapshotsForDelta(repositoryId, from, to, includeServicePaths);
   }
 
   /**
@@ -381,8 +488,43 @@ public class TrafficReadService {
     return Math.min(MAX_HISTORY_DAYS, Math.max(1, days));
   }
 
+  private TrafficNotice trafficGap(long repositoryId) {
+    LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
+    CollectionRun todayRun = collections.find(repositoryId, today).orElse(null);
+    CollectionJob trafficJob = null;
+    if (todayRun != null) {
+      for (CollectionJob job : collections.findByRun(todayRun.id())) {
+        if (job.jobType() == CollectionJobType.TRAFFIC) {
+          trafficJob = job;
+        }
+      }
+    }
+    boolean yesterdayStored =
+        traffic
+            .latestDate(repositoryId)
+            .filter(date -> !date.isBefore(today.minusDays(1)))
+            .isPresent();
+    TrafficCompleteness.Notice notice =
+        TrafficCompleteness.status(
+            today,
+            planningWindow.isOpen(),
+            yesterdayStored,
+            TrafficCompleteness.jobState(trafficJob));
+    if (notice == null) {
+      return null;
+    }
+    return new TrafficNotice(notice.reason().name(), notice.date(), notice.lastTrafficDate());
+  }
+
+  @JsonInclude(JsonInclude.Include.NON_NULL)
   public record DailyHistoryResponse(
-      KpiScope scope, String scopeId, Period period, DateRange range, List<DailyPoint> points) {}
+      KpiScope scope,
+      String scopeId,
+      Period period,
+      DateRange range,
+      List<DailyPoint> points,
+      CollectionRunMapper.CollectionRunResponse lastCollection,
+      TrafficNotice trafficGap) {}
 
   @JsonInclude(JsonInclude.Include.ALWAYS)
   public record DailyPoint(
@@ -391,7 +533,9 @@ public class TrafficReadService {
   public record SnapshotResponse(
       String repositoryId, String kind, Instant snapshotAt, List<SnapshotRow> rows) {}
 
-  public record SnapshotRow(String key, String title, int views, int uniqueVisitors) {}
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  public record SnapshotRow(
+      String key, String title, int views, int uniqueVisitors, Boolean servicePath) {}
 
   public record SnapshotHistoryResponse(
       String repositoryId,

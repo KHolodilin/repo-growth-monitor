@@ -10,7 +10,6 @@ import com.kholodilin.repogrowth.common.model.period.ComparisonRange;
 import com.kholodilin.repogrowth.common.model.period.DateRange;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import com.kholodilin.repogrowth.common.model.period.PeriodRanges;
-import com.kholodilin.repogrowth.search.controller.SearchKpiResponse;
 import com.kholodilin.repogrowth.search.service.BandKpiMath.BandKpi;
 import com.kholodilin.repogrowth.search.service.BandKpiMath.DayMode;
 import com.kholodilin.repogrowth.search.service.BandKpiMath.RankPoint;
@@ -101,9 +100,13 @@ public class SearchKpiService {
         period,
         range,
         comparison,
-        new SearchKpiResponse.Metrics(toKpi(top3), toKpi(top10), toKpi(top20)),
+        new SearchKpiResponse.Metrics(toBand(top3), toBand(top10), toBand(top20)),
         new SearchKpiResponse.Usage(
             usage.used(), usage.limit(), usage.available(), usage.progress()));
+  }
+
+  private static SearchKpiResponse.BandMetric toBand(BandKpi band) {
+    return new SearchKpiResponse.BandMetric(toKpi(band), band.series());
   }
 
   private static KpiValue toKpi(BandKpi band) {

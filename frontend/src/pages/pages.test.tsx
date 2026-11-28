@@ -16,12 +16,12 @@ import {
   topicResults,
   traffic,
 } from "../test/fixtures";
-import {
-  isPublicResolve,
-  publicResolveResponse,
+import { respondTrafficResources } from "../test/trafficResources";
+import { 
+  respondCatalogResolve,
   emptyCursorPage,
-  isOwnersCatalog,
-} from "../test/repoRoutes";
+  isOwnersCatalog, respondCatalogSwitcher } from "../test/repoRoutes";
+import { emptySearchKpi, respondKpi, statsKpiFromTotals } from "../test/kpiFixtures";
 import { DashboardPage } from "./DashboardPage";
 import { QueryDetailsPage } from "./QueryDetailsPage";
 import { RepositoriesPage } from "./RepositoriesPage";
@@ -194,15 +194,28 @@ describe("pages", () => {
     const user = userEvent.setup();
     api.mockImplementation((path: string, init?: RequestInit) => {
       const url = String(path);
+      const switcher = respondCatalogSwitcher(url, [
+        repository,
+        {
+          ...repository,
+          id: 8,
+          name: "other",
+          fullName: "KHolodilin/other",
+          visibility: "PRIVATE",
+        },
+      ]);
+      if (switcher) return Promise.resolve(json(switcher));
       if (isOwnersCatalog(url)) return Promise.resolve(emptyCursorPage);
-      if (isPublicResolve(url)) {
-        return Promise.resolve(json(publicResolveResponse()));
+      const catalog = respondCatalogResolve(url);
+      if (catalog) {
+        return Promise.resolve(json(catalog));
       }
-      if (url.endsWith("/admin/repositories/13")) {
+      if (url.endsWith("/repositories/13")) {
         return Promise.resolve(json(repository));
       }
-      if (url.includes("/traffic?")) {
-        return Promise.resolve(json(traffic));
+      const trafficBundle = respondTrafficResources(url, traffic);
+      if (trafficBundle !== undefined) {
+        return Promise.resolve(json(trafficBundle));
       }
       if (url.includes("search-queries")) {
         return Promise.resolve(json([searchHistory]));
@@ -224,33 +237,30 @@ describe("pages", () => {
           json([{ repositoryId: 13, eventType: "STAR_MILESTONE", enabled: true }]),
         );
       }
-      if (url.includes("stats-history")) {
-        return Promise.resolve(
-          json({
-            repositoryId: 13,
-            period: "30d",
-            totals: {
-              stars: { value: 21, absoluteChange: null, growthPercent: null },
-              forks: { value: 16, absoluteChange: null, growthPercent: null },
-              watchers: { value: 0, absoluteChange: null, growthPercent: null },
-              contributors: { value: 7, absoluteChange: null, growthPercent: null },
-            },
-            points: [{ date: "2026-09-23", stars: 21, forks: 16, watchers: 0, contributors: 7 }],
-          }),
-        );
+      if (url.includes("/search/kpi")) {
+        return Promise.resolve(json(emptySearchKpi(13, "7d", 1)));
       }
-      if (url.includes("/admin/repositories?refresh=false")) {
+      if (url.includes("/topics/kpi")) {
+        return Promise.resolve(json(respondKpi(url)));
+      }
+      if (url.includes("/stats/kpi") || url.includes("stats-history")) {
+        const history = {
+          repositoryId: 13,
+          period: "30d",
+          totals: {
+            stars: { value: 21, absoluteChange: null, growthPercent: null },
+            forks: { value: 16, absoluteChange: null, growthPercent: null },
+            watchers: { value: 0, absoluteChange: null, growthPercent: null },
+            contributors: { value: 7, absoluteChange: null, growthPercent: null },
+          },
+          points: [{ date: "2026-09-23", stars: 21, forks: 16, watchers: 0, contributors: 7 }],
+        };
         return Promise.resolve(
-          json([
-            repository,
-            {
-              ...repository,
-              id: 8,
-              name: "other",
-              fullName: "KHolodilin/other",
-              visibility: "PRIVATE",
-            },
-          ]),
+          json(
+            url.includes("/stats/kpi")
+              ? statsKpiFromTotals(13, "30d", history.totals)
+              : history,
+          ),
         );
       }
       if (
@@ -472,11 +482,12 @@ describe("pages", () => {
     api.mockImplementation((path: string) => {
       const url = String(path);
       if (isOwnersCatalog(url)) return Promise.resolve(emptyCursorPage);
-      if (url.endsWith("/admin/repositories/13")) {
+      if (url.endsWith("/repositories/13")) {
         return Promise.resolve(json(repository));
       }
-      if (url.includes("/traffic?")) {
-        return Promise.resolve(json(traffic));
+      const trafficBundle = respondTrafficResources(url, traffic);
+      if (trafficBundle !== undefined) {
+        return Promise.resolve(json(trafficBundle));
       }
       if (url.includes("topic-watches")) {
         return Promise.resolve(json([topicHistory]));
@@ -485,6 +496,10 @@ describe("pages", () => {
         return new Promise((resolve, reject) => {
           pending.push({ resolve, reject });
         });
+      }
+      const kpi = respondKpi(url);
+      if (kpi !== undefined) {
+        return Promise.resolve(json(kpi));
       }
       return Promise.resolve(json([]));
     });
@@ -508,7 +523,7 @@ describe("pages", () => {
     api.mockImplementation((path: string) => {
       const url = String(path);
       if (isOwnersCatalog(url)) return Promise.resolve(emptyCursorPage);
-      if (url.endsWith("/admin/repositories/13")) {
+      if (url.endsWith("/repositories/13")) {
         return Promise.resolve(
           json({
             ...repository,
@@ -521,9 +536,7 @@ describe("pages", () => {
           }),
         );
       }
-      if (url.includes("/traffic?")) {
-        return Promise.resolve(
-          json({
+      const trafficBundle = respondTrafficResources(url, {
             ...traffic,
             lastCollection: {
               ...traffic.lastCollection,
@@ -531,8 +544,9 @@ describe("pages", () => {
               completedAt: null,
               jobs: [{ jobType: "MYSTERY", status: "PLANNED" }],
             },
-          }),
-        );
+          });
+      if (trafficBundle !== undefined) {
+        return Promise.resolve(json(trafficBundle));
       }
       return Promise.resolve(json([]));
     });
@@ -552,7 +566,7 @@ describe("pages", () => {
     api.mockImplementation((path: string) => {
       const url = String(path);
       if (isOwnersCatalog(url)) return Promise.resolve(emptyCursorPage);
-      if (url.endsWith("/admin/repositories/13")) {
+      if (url.endsWith("/repositories/13")) {
         return Promise.resolve(
           json({
             ...repository,
@@ -564,9 +578,7 @@ describe("pages", () => {
           }),
         );
       }
-      if (url.includes("/traffic?")) {
-        return Promise.resolve(
-          json({
+      const trafficBundle = respondTrafficResources(url, {
             ...traffic,
             lastCollection: {
               ...traffic.lastCollection,
@@ -580,8 +592,9 @@ describe("pages", () => {
                 },
               ],
             },
-          }),
-        );
+          });
+      if (trafficBundle !== undefined) {
+        return Promise.resolve(json(trafficBundle));
       }
       if (url.includes("visibility")) {
         return Promise.resolve(json([]));
@@ -610,7 +623,7 @@ describe("pages", () => {
     api.mockImplementation((path: string) => {
       const url = String(path);
       if (isOwnersCatalog(url)) return Promise.resolve(emptyCursorPage);
-      if (url.endsWith("/admin/repositories/13") || url.includes("/admin/repositories?refresh")) {
+      if (url.endsWith("/repositories/13") || url.includes("/admin/repositories?refresh")) {
         return Promise.resolve(json(url.includes("refresh") ? [repository] : repository));
       }
       if (url.includes("/api/v1/dashboard") || url.includes("/api/v1/collection-status")) {
@@ -685,11 +698,12 @@ describe("pages", () => {
     api.mockImplementation((path: string) => {
       const url = String(path);
       if (isOwnersCatalog(url)) return Promise.resolve(emptyCursorPage);
-      if (url.endsWith("/admin/repositories/13")) {
+      if (url.endsWith("/repositories/13")) {
         return Promise.resolve(json(repository));
       }
-      if (url.includes("/traffic?")) {
-        return Promise.resolve(json(traffic));
+      const trafficBundle = respondTrafficResources(url, traffic);
+      if (trafficBundle !== undefined) {
+        return Promise.resolve(json(trafficBundle));
       }
       if (url.includes("search-queries")) {
         return Promise.resolve(json([searchHistory]));
@@ -709,11 +723,12 @@ describe("pages", () => {
     api.mockImplementation((path: string) => {
       const url = String(path);
       if (isOwnersCatalog(url)) return Promise.resolve(emptyCursorPage);
-      if (url.endsWith("/admin/repositories/13")) {
+      if (url.endsWith("/repositories/13")) {
         return Promise.resolve(json(repository));
       }
-      if (url.includes("/traffic?")) {
-        return Promise.resolve(json(traffic));
+      const trafficBundle = respondTrafficResources(url, traffic);
+      if (trafficBundle !== undefined) {
+        return Promise.resolve(json(trafficBundle));
       }
       if (url.includes("search-queries")) {
         return Promise.resolve(json([searchHistory]));
@@ -731,11 +746,12 @@ describe("pages", () => {
     api.mockImplementation((path: string) => {
       const url = String(path);
       if (isOwnersCatalog(url)) return Promise.resolve(emptyCursorPage);
-      if (url.endsWith("/admin/repositories/13")) {
+      if (url.endsWith("/repositories/13")) {
         return Promise.resolve(json(repository));
       }
-      if (url.includes("/traffic?")) {
-        return Promise.resolve(json(traffic));
+      const trafficBundle = respondTrafficResources(url, traffic);
+      if (trafficBundle !== undefined) {
+        return Promise.resolve(json(trafficBundle));
       }
       if (url.includes("search-queries")) {
         return Promise.resolve(json([searchHistory]));
@@ -757,11 +773,12 @@ describe("pages", () => {
     api.mockImplementation((path: string) => {
       const url = String(path);
       if (isOwnersCatalog(url)) return Promise.resolve(emptyCursorPage);
-      if (url.endsWith("/admin/repositories/13")) {
+      if (url.endsWith("/repositories/13")) {
         return Promise.resolve(json(repository));
       }
-      if (url.includes("/traffic?")) {
-        return Promise.resolve(json(traffic));
+      const trafficBundle = respondTrafficResources(url, traffic);
+      if (trafficBundle !== undefined) {
+        return Promise.resolve(json(trafficBundle));
       }
       if (url.includes("search-queries")) {
         return Promise.resolve(json([searchHistory]));
@@ -795,14 +812,22 @@ describe("pages", () => {
     api.mockImplementation((path: string) => {
       const url = String(path);
       if (isOwnersCatalog(url)) return Promise.resolve(emptyCursorPage);
-      if (url.endsWith("/admin/repositories/13")) {
+      if (url.endsWith("/repositories/13")) {
         return Promise.resolve(json(repository));
       }
-      if (url.includes("/traffic?")) {
-        return Promise.resolve(json(traffic));
+      const trafficBundle = respondTrafficResources(url, traffic);
+      if (trafficBundle !== undefined) {
+        return Promise.resolve(json(trafficBundle));
+      }
+      if (url.includes("/search/kpi")) {
+        return Promise.resolve(json(emptySearchKpi(13, "7d", 2)));
       }
       if (url.includes("search-queries")) {
         return Promise.resolve(json([searchHistory, second]));
+      }
+      const kpi = respondKpi(url);
+      if (kpi !== undefined) {
+        return Promise.resolve(json(kpi));
       }
       return Promise.resolve(json([]));
     });

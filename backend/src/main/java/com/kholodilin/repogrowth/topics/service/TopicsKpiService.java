@@ -16,7 +16,6 @@ import com.kholodilin.repogrowth.search.service.BandKpiMath.BandKpi;
 import com.kholodilin.repogrowth.search.service.BandKpiMath.DayMode;
 import com.kholodilin.repogrowth.search.service.BandKpiMath.RankPoint;
 import com.kholodilin.repogrowth.search.service.BandKpiMath.RankSample;
-import com.kholodilin.repogrowth.topics.controller.TopicsKpiResponse;
 import com.kholodilin.repogrowth.topics.service.TopicVisibilityService.TopicHistory;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -99,7 +98,11 @@ public class TopicsKpiService {
         range,
         comparison,
         topicScope,
-        new TopicsKpiResponse.Metrics(toKpi(top3), toKpi(top10), toKpi(top20)));
+        new TopicsKpiResponse.Metrics(toBand(top3), toBand(top10), toBand(top20)));
+  }
+
+  private static TopicsKpiResponse.BandMetric toBand(BandKpi band) {
+    return new TopicsKpiResponse.BandMetric(toKpi(band), band.series());
   }
 
   private static KpiValue toKpi(BandKpi band) {

@@ -7,6 +7,7 @@ import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.api.ApiSurface;
 import com.kholodilin.repogrowth.identity.security.ResourceAccessPolicy;
 import com.kholodilin.repogrowth.traffic.service.AdminTrafficService;
+import com.kholodilin.repogrowth.traffic.service.TrafficKpiResponse;
 import com.kholodilin.repogrowth.traffic.service.TrafficReadService;
 import com.kholodilin.repogrowth.traffic.service.TrafficReadService.DailyHistoryResponse;
 import com.kholodilin.repogrowth.traffic.service.TrafficReadService.SnapshotHistoryResponse;
@@ -101,19 +102,6 @@ public class TrafficController {
       @RequestParam(defaultValue = "false") boolean includeServicePaths) {
     access.requireReadable(repositoryId, PublicationService.Module.PATHS);
     return traffic.pathHistory(repositoryId, period, days, includeServicePaths);
-  }
-
-  /**
-   * Legacy composite traffic card used by Repository Details. Prefer KPI/referrers/paths once FE
-   * consumes those shapes; no {@code /admin} prefix.
-   */
-  @GetMapping("/repositories/{repositoryId}/traffic")
-  public AdminTrafficService.RepositoryTrafficSnapshot repositoryTraffic(
-      @PathVariable long repositoryId,
-      @RequestParam(defaultValue = "7d") String period,
-      @RequestParam(defaultValue = "false") boolean includeServicePaths) {
-    access.requireReadable(repositoryId, PublicationService.Module.TRAFFIC);
-    return adminTraffic.traffic(repositoryId, period, includeServicePaths);
   }
 
   /**
