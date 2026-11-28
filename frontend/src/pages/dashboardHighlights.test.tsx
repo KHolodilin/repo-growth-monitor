@@ -14,6 +14,76 @@ vi.mock("../lib/api", async (importOriginal) => {
   return { ...actual, api };
 });
 
+const auditLedgerDashboard = {
+  ...dashboardReady,
+  highlights: {
+    rankRise: {
+      repositoryId: 13,
+      fullName: "northstar/audit-ledger",
+      queryName: "ledger",
+      fromRank: 22,
+      toRank: 14,
+    },
+    rankDrop: null,
+    events: {
+      count: 2,
+      repositoryId: 13,
+      fullName: "northstar/audit-ledger",
+      repositoryNames: ["northstar/audit-ledger"],
+    },
+    visitors: { repositoryId: 13, fullName: "northstar/audit-ledger", growthPercent: 25 },
+  },
+  repositories: [
+    {
+      ...dashboardReady.repositories[0],
+      fullName: "northstar/audit-ledger",
+    },
+  ],
+};
+
+describe("owner-scoped repository labels", () => {
+  it("shows repo name only in the table and KPI highlights (not owner/repo)", async () => {
+    api.mockResolvedValue(auditLedgerDashboard);
+    render(
+      <MemoryRouter initialEntries={["/northstar"]}>
+        <Routes>
+          <Route path="/:owner" element={<DashboardPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("link", { name: "audit-ledger" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "northstar/audit-ledger" })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "audit-ledger · ledger 22 → 14" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "2 promotion events · audit-ledger" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /audit-ledger ↑ 25%/ })).toBeInTheDocument();
+    expect(screen.queryByText("northstar/audit-ledger")).not.toBeInTheDocument();
+  });
+
+  it("keeps fullName on multi-owner portfolio table and KPI highlights", async () => {
+    api.mockResolvedValue(auditLedgerDashboard);
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>,
+    );
+    expect(
+      await screen.findByRole("link", { name: "northstar/audit-ledger" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "northstar/audit-ledger · ledger 22 → 14" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "2 promotion events · northstar/audit-ledger" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /northstar\/audit-ledger ↑ 25%/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "audit-ledger" })).not.toBeInTheDocument();
+  });
+});
+
 describe("portfolio highlights", () => {
   it("drops portfolio events that resolve after the page is gone", async () => {
     let release: (rows: unknown) => void = () => undefined;
