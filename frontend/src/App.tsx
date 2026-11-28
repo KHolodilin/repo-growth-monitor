@@ -41,14 +41,14 @@ function AdminOnly({ children }: { children: React.ReactNode }) {
   return children;
 }
 
-/** Admin home is the Portfolio table (as on main); anonymous keeps the public owners directory. */
+/**
+ * Landing is always the published owners directory (issue #221).
+ * Admin all-repo Portfolio is not the home entry — owner scope lives at /:owner.
+ */
 function HomePage() {
-  const { me, loading } = useAuth();
+  const { loading } = useAuth();
   if (loading) {
     return <p role="status">Checking access…</p>;
-  }
-  if (me.authenticated && me.roles.includes("ADMIN")) {
-    return <DashboardPage />;
   }
   return <PublicHomePage />;
 }

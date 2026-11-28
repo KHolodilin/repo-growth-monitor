@@ -119,4 +119,66 @@ describe("owner portfolio route", () => {
       screen.queryByRole("link", { name: ownerDashboard.repositories[0].fullName }),
     ).not.toBeInTheDocument();
   });
+
+  it("keeps admin home on the owners directory, not unfiltered Portfolio", async () => {
+    localStorage.clear();
+    loadMe.mockResolvedValue(admin);
+    api.mockImplementation((path: string) => {
+      const url = String(path);
+      if (url.startsWith("/api/v1/owners?")) {
+        return Promise.resolve({
+          items: [
+            {
+              ownerId: "1",
+              login: "northstar",
+              canonicalPath: "/northstar",
+              repositories: 9,
+              stars: 100,
+              forks: 10,
+              watchers: 5,
+              contributors: 3,
+              complete: true,
+              contributorsComplete: true,
+            },
+          ],
+          nextCursor: null,
+        });
+      }
+      if (url.includes("/system/status") || url.includes("/collection-status")) {
+        return Promise.resolve({
+          tokenState: "OK",
+          rateLimitReset: null,
+          lastSyncAt: null,
+          repositories: [],
+          planner: { timezone: "UTC", from: "06:00", to: "18:00", open: false },
+        });
+      }
+      return Promise.resolve({});
+    });
+    render(
+      <MemoryRouter initialEntries={["/?sort=stars&order=desc&limit=25"]}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(
+      await screen.findByRole("heading", {
+        name: /Understand how your open source projects grow/i,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Owners" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "northstar" })).toHaveAttribute(
+      "href",
+      "/northstar",
+    );
+    expect(screen.queryByRole("heading", { name: "Portfolio" })).not.toBeInTheDocument();
+    expect(
+      api.mock.calls.some(([path]) => String(path).startsWith("/api/v1/owners?")),
+    ).toBe(true);
+    expect(
+      api.mock.calls.some(
+        ([path]) =>
+          String(path).includes("/api/v1/dashboard?") && !String(path).includes("owner="),
+      ),
+    ).toBe(false);
+  });
 });
