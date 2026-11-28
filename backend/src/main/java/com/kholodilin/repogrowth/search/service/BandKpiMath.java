@@ -1,7 +1,12 @@
 package com.kholodilin.repogrowth.search.service;
 
 import com.kholodilin.repogrowth.common.model.GrowthMath;
+import com.kholodilin.repogrowth.common.model.kpi.DataStatus;
+import com.kholodilin.repogrowth.common.model.kpi.KpiChange;
+import com.kholodilin.repogrowth.common.model.kpi.KpiValue;
+import com.kholodilin.repogrowth.common.model.kpi.Unit;
 import com.kholodilin.repogrowth.common.model.period.Period;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -62,6 +67,22 @@ public final class BandKpiMath {
     int available = Math.max(0, limit - used);
     double progress = limit <= 0 ? 0 : Math.min(100.0, used * 100.0 / limit);
     return new Usage(used, limit, available, progress);
+  }
+
+  /** Shared band → KPI value mapping for Search and Topics responses. */
+  public static KpiValue toKpiValue(BandKpi band) {
+    if (band.value() == null) {
+      return new KpiValue(null, Unit.COUNT, DataStatus.MISSING, null, null, null);
+    }
+    KpiChange change = null;
+    if (band.absoluteChange() != null || band.growthPercent() != null) {
+      change =
+          new KpiChange(
+              band.absoluteChange() == null ? null : BigDecimal.valueOf(band.absoluteChange()),
+              band.growthPercent() == null ? null : BigDecimal.valueOf(band.growthPercent()));
+    }
+    return new KpiValue(
+        BigDecimal.valueOf(band.value()), Unit.COUNT, DataStatus.COMPLETE, change, null, null);
   }
 
   private record Window(List<LocalDate> days, LocalDate previousTo) {}

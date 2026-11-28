@@ -2,8 +2,10 @@ package com.kholodilin.repogrowth.traffic.service;
 
 import com.kholodilin.repogrowth.collection.model.CollectionJob;
 import com.kholodilin.repogrowth.collection.model.CollectionJobStatus;
+import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.Set;
 
 /**
@@ -107,6 +109,33 @@ public final class TrafficCompleteness {
       return null;
     }
     return new Notice(Reason.GITHUB_DATA_MISSING, latestMissing, lastStored);
+  }
+
+  /** Cap a requested end date at yesterday (published traffic is never “today”). */
+  public static LocalDate publishedEnd(LocalDate to, LocalDate yesterday) {
+    return to.isBefore(yesterday) ? to : yesterday;
+  }
+
+  /** Previous-window start aligned to the length of {@code [period.from(), end]}. */
+  public static LocalDate comparisonFrom(DashboardPeriod period, LocalDate end) {
+    long days = ChronoUnit.DAYS.between(period.from(), end) + 1;
+    return period.previousTo().minusDays(Math.max(0, days - 1));
+  }
+
+  /**
+   * KPI end date for multi-day periods: when yesterday is not fully observed yet, use the prior day
+   * so incomplete T−1 does not silently shrink the window.
+   */
+  public static LocalDate trafficKpiEnd(
+      DashboardPeriod period, LocalDate publishedEnd, boolean endDayFullyObserved) {
+    if (period.allTime() || "1d".equals(period.value()) || publishedEnd.isBefore(period.from())) {
+      return publishedEnd;
+    }
+    if (!endDayFullyObserved) {
+      LocalDate prior = publishedEnd.minusDays(1);
+      return prior.isBefore(period.from()) ? publishedEnd : prior;
+    }
+    return publishedEnd;
   }
 
   private static boolean blank(String value) {

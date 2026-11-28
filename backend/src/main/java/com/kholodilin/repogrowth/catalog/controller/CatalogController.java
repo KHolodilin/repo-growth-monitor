@@ -182,6 +182,18 @@ public class CatalogController {
 
   private RepositoryAbout toAbout(Repository repository, RepositorySignals signals) {
     GitHubOwner owner = repositories.owner(repository.ownerId());
+    boolean accessible = signals == null || signals.accessible();
+    boolean trafficPermissionMissing = signals != null && signals.trafficPermissionMissing();
+    String activityStatus =
+        activity.classify(repository.archived(), repository.activityAt()).name();
+    OwnerDetail ownerDetail =
+        new OwnerDetail(
+            owner.id(),
+            owner.githubId(),
+            owner.login(),
+            owner.ownerType() == null ? null : owner.ownerType().name(),
+            owner.avatarUrl(),
+            owner.htmlUrl());
     return new RepositoryAbout(
         repository.id(),
         repository.githubId(),
@@ -199,23 +211,17 @@ public class CatalogController {
         repository.contributors(),
         repository.openIssues(),
         repository.trackingEnabled(),
-        signals == null || signals.accessible(),
-        signals != null && signals.trafficPermissionMissing(),
+        accessible,
+        trafficPermissionMissing,
         repository.githubCreatedAt(),
         repository.githubUpdatedAt(),
         repository.lastCommitAt(),
         "https://github.com/" + repository.fullName(),
-        activity.classify(repository.archived(), repository.activityAt()).name(),
+        activityStatus,
         repository.activityAt(),
         repositories.topics(repository.id()),
         health.forRepository(repository),
-        new OwnerDetail(
-            owner.id(),
-            owner.githubId(),
-            owner.login(),
-            owner.ownerType() == null ? null : owner.ownerType().name(),
-            owner.avatarUrl(),
-            owner.htmlUrl()),
+        ownerDetail,
         modulesFor(repository.id()));
   }
 

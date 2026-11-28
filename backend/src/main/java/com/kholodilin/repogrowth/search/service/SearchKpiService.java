@@ -1,11 +1,7 @@
 package com.kholodilin.repogrowth.search.service;
 
 import com.kholodilin.repogrowth.common.api.PeriodParser;
-import com.kholodilin.repogrowth.common.model.kpi.DataStatus;
-import com.kholodilin.repogrowth.common.model.kpi.KpiChange;
 import com.kholodilin.repogrowth.common.model.kpi.KpiScope;
-import com.kholodilin.repogrowth.common.model.kpi.KpiValue;
-import com.kholodilin.repogrowth.common.model.kpi.Unit;
 import com.kholodilin.repogrowth.common.model.period.ComparisonRange;
 import com.kholodilin.repogrowth.common.model.period.DateRange;
 import com.kholodilin.repogrowth.common.model.period.Period;
@@ -15,7 +11,6 @@ import com.kholodilin.repogrowth.search.service.BandKpiMath.DayMode;
 import com.kholodilin.repogrowth.search.service.BandKpiMath.RankPoint;
 import com.kholodilin.repogrowth.search.service.BandKpiMath.RankSample;
 import com.kholodilin.repogrowth.search.service.SearchQueryService.SearchHistory;
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -106,22 +101,7 @@ public class SearchKpiService {
   }
 
   private static SearchKpiResponse.BandMetric toBand(BandKpi band) {
-    return new SearchKpiResponse.BandMetric(toKpi(band), band.series());
-  }
-
-  private static KpiValue toKpi(BandKpi band) {
-    if (band.value() == null) {
-      return new KpiValue(null, Unit.COUNT, DataStatus.MISSING, null, null, null);
-    }
-    KpiChange change = null;
-    if (band.absoluteChange() != null || band.growthPercent() != null) {
-      change =
-          new KpiChange(
-              band.absoluteChange() == null ? null : BigDecimal.valueOf(band.absoluteChange()),
-              band.growthPercent() == null ? null : BigDecimal.valueOf(band.growthPercent()));
-    }
-    return new KpiValue(
-        BigDecimal.valueOf(band.value()), Unit.COUNT, DataStatus.COMPLETE, change, null, null);
+    return new SearchKpiResponse.BandMetric(BandKpiMath.toKpiValue(band), band.series());
   }
 
   private static java.util.Optional<LocalDate> earliest(List<SearchHistory> histories) {

@@ -31,7 +31,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -191,17 +190,11 @@ public class AdminTrafficService {
   }
 
   private static SnapshotKind snapshotKind(String raw) {
-    if (raw == null || raw.isBlank()) {
-      return SnapshotKind.REFERRERS;
+    SnapshotKind kind = SnapshotKind.parseOrNull(raw);
+    if (kind == null) {
+      throw ApiException.validation("Unknown snapshot kind: " + raw);
     }
-    String normalized = raw.trim().toUpperCase(Locale.ROOT);
-    if (SnapshotKind.REFERRERS.name().equals(normalized)) {
-      return SnapshotKind.REFERRERS;
-    }
-    if (SnapshotKind.PATHS.name().equals(normalized)) {
-      return SnapshotKind.PATHS;
-    }
-    throw ApiException.validation("Unknown snapshot kind: " + raw);
+    return kind;
   }
 
   private static int historyDays(Integer days) {
@@ -285,28 +278,20 @@ public class AdminTrafficService {
   }
 
   private LocalDate publishedEnd(LocalDate to) {
-    LocalDate yesterday = LocalDate.now(clock).minusDays(1);
-    return to.isBefore(yesterday) ? to : yesterday;
+    return TrafficCompleteness.publishedEnd(to, LocalDate.now(clock).minusDays(1));
   }
 
   private LocalDate trafficKpiEnd(Set<Long> ids, DashboardPeriod period) {
     LocalDate end = publishedEnd(period.to());
-    if (period.allTime()
-        || "1d".equals(period.value())
-        || ids.isEmpty()
-        || end.isBefore(period.from())) {
+    if (ids.isEmpty()) {
       return end;
     }
-    if (trafficJdbcRepository.observedDays(ids, end, end) < ids.size()) {
-      LocalDate prior = end.minusDays(1);
-      return prior.isBefore(period.from()) ? end : prior;
-    }
-    return end;
+    boolean endObserved = trafficJdbcRepository.observedDays(ids, end, end) >= ids.size();
+    return TrafficCompleteness.trafficKpiEnd(period, end, endObserved);
   }
 
   private LocalDate comparisonFrom(DashboardPeriod period, LocalDate end) {
-    long days = java.time.temporal.ChronoUnit.DAYS.between(period.from(), end) + 1;
-    return period.previousTo().minusDays(Math.max(0, days - 1));
+    return TrafficCompleteness.comparisonFrom(period, end);
   }
 
   static boolean comparable(TrafficCoverage current, TrafficCoverage previous) {

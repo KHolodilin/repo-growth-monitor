@@ -41,7 +41,6 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -403,27 +402,20 @@ public class TrafficReadService {
 
   private LocalDate trafficKpiEnd(Set<Long> ids, DashboardPeriod period) {
     LocalDate end = publishedEnd(period.to());
-    if (period.allTime()
-        || "1d".equals(period.value())
-        || ids.isEmpty()
-        || end.isBefore(period.from())) {
+    if (ids.isEmpty()) {
       return end;
     }
-    if (traffic.observedDays(ids, end, end) < ids.size()) {
-      LocalDate prior = end.minusDays(1);
-      return prior.isBefore(period.from()) ? end : prior;
-    }
-    return end;
+    boolean endObserved = traffic.observedDays(ids, end, end) >= ids.size();
+    return TrafficCompleteness.trafficKpiEnd(period, end, endObserved);
   }
 
   private LocalDate comparisonFrom(DashboardPeriod period, LocalDate end) {
-    long days = java.time.temporal.ChronoUnit.DAYS.between(period.from(), end) + 1;
-    return period.previousTo().minusDays(Math.max(0, days - 1));
+    return TrafficCompleteness.comparisonFrom(period, end);
   }
 
   private LocalDate publishedEnd(LocalDate to) {
     LocalDate yesterday = LocalDate.now(clock.withZone(ZoneOffset.UTC)).minusDays(1);
-    return to.isBefore(yesterday) ? to : yesterday;
+    return TrafficCompleteness.publishedEnd(to, yesterday);
   }
 
   private DashboardPeriod periodForTraffic(List<Long> repositoryIds, String periodParam) {
@@ -449,33 +441,26 @@ public class TrafficReadService {
   }
 
   private static SnapshotHistoryRow toHistoryRow(SnapshotHistoryMath.Row row) {
-    return new SnapshotHistoryRow(
-        row.key(),
-        row.title(),
-        row.cells().stream()
-            .map(cell ->
-                new SnapshotHistoryCell(
-                    cell.date(),
-                    cell.visitors(),
-                    cell.views(),
-                    cell.visitorsDelta(),
-                    cell.viewsDelta(),
-                    cell.firstSeen()))
-            .toList());
+    java.util.ArrayList<SnapshotHistoryCell> cells = new java.util.ArrayList<>(row.cells().size());
+    for (SnapshotHistoryMath.Cell cell : row.cells()) {
+      cells.add(
+          new SnapshotHistoryCell(
+              cell.date(),
+              cell.visitors(),
+              cell.views(),
+              cell.visitorsDelta(),
+              cell.viewsDelta(),
+              cell.firstSeen()));
+    }
+    return new SnapshotHistoryRow(row.key(), row.title(), cells);
   }
 
   private static SnapshotKind snapshotKind(String raw) {
-    if (raw == null || raw.isBlank()) {
-      return SnapshotKind.REFERRERS;
+    SnapshotKind kind = SnapshotKind.parseOrNull(raw);
+    if (kind == null) {
+      throw ApiException.validation("Unknown snapshot kind: " + raw);
     }
-    String normalized = raw.trim().toUpperCase(Locale.ROOT);
-    if (SnapshotKind.REFERRERS.name().equals(normalized)) {
-      return SnapshotKind.REFERRERS;
-    }
-    if (SnapshotKind.PATHS.name().equals(normalized)) {
-      return SnapshotKind.PATHS;
-    }
-    throw ApiException.validation("Unknown snapshot kind: " + raw);
+    return kind;
   }
 
   private static int historyDays(Integer days) {

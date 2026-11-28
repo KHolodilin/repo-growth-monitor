@@ -37,6 +37,7 @@ import com.kholodilin.repogrowth.traffic.model.RepositoryDayTotals;
 import com.kholodilin.repogrowth.traffic.model.RepositoryPeriodTotals;
 import com.kholodilin.repogrowth.traffic.model.StoredTrafficDay;
 import com.kholodilin.repogrowth.traffic.model.TrafficTotals;
+import com.kholodilin.repogrowth.traffic.service.AdminTrafficService;
 import com.kholodilin.repogrowth.traffic.service.TrafficCompleteness;
 import com.kholodilin.repogrowth.traffic.service.TrafficReadService;
 import java.time.Clock;
@@ -397,7 +398,7 @@ public class PortfolioDashboardService {
             ? null
             : coverage(Set.of(row.repositoryId()), comparisonFrom(period), period.previousTo());
     Double growth =
-        comparable(coverage, previousCoverage)
+        AdminTrafficService.comparable(coverage, previousCoverage)
             ? GrowthMath.percent(
                 row.uniqueVisitors(), previousVisitors.getOrDefault(row.repositoryId(), 0L))
             : null;
@@ -840,39 +841,24 @@ public class PortfolioDashboardService {
   }
 
   private LocalDate publishedEnd(LocalDate to) {
-    LocalDate yesterday = LocalDate.now(clock).minusDays(1);
-    return to.isBefore(yesterday) ? to : yesterday;
+    return TrafficCompleteness.publishedEnd(to, LocalDate.now(clock).minusDays(1));
   }
 
   private LocalDate trafficKpiEnd(Set<Long> ids, DashboardPeriod period) {
     LocalDate end = publishedEnd(period.to());
-    if (period.allTime()
-        || "1d".equals(period.value())
-        || ids.isEmpty()
-        || end.isBefore(period.from())) {
+    if (ids.isEmpty()) {
       return end;
     }
-    if (trafficReads.observedDays(ids, end, end) < ids.size()) {
-      LocalDate prior = end.minusDays(1);
-      return prior.isBefore(period.from()) ? end : prior;
-    }
-    return end;
+    boolean endObserved = trafficReads.observedDays(ids, end, end) >= ids.size();
+    return TrafficCompleteness.trafficKpiEnd(period, end, endObserved);
   }
 
   private LocalDate comparisonFrom(DashboardPeriod period) {
-    return comparisonFrom(period, publishedEnd(period.to()));
+    return TrafficCompleteness.comparisonFrom(period, publishedEnd(period.to()));
   }
 
   private LocalDate comparisonFrom(DashboardPeriod period, LocalDate end) {
-    long days = java.time.temporal.ChronoUnit.DAYS.between(period.from(), end) + 1;
-    return period.previousTo().minusDays(Math.max(0, days - 1));
-  }
-
-  static boolean comparable(TrafficCoverage current, TrafficCoverage previous) {
-    return current.complete()
-        && previous != null
-        && previous.complete()
-        && current.expectedDays() == previous.expectedDays();
+    return TrafficCompleteness.comparisonFrom(period, end);
   }
 
   static MetricValue metric(
@@ -881,12 +867,7 @@ public class PortfolioDashboardService {
       DashboardPeriod period,
       TrafficCoverage coverage,
       TrafficCoverage previousCoverage) {
-    Double growth =
-        !period.allTime() && comparable(coverage, previousCoverage)
-            ? GrowthMath.percent(current, previous)
-            : null;
-    return new MetricValue(
-        coverage.observedDays() == 0 ? null : current, growth, coverage, previousCoverage);
+    return AdminTrafficService.metric(current, previous, period, coverage, previousCoverage);
   }
 
   private LocalDate fromDate(String period) {
