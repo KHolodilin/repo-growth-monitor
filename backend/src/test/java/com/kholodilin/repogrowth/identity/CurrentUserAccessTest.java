@@ -30,6 +30,27 @@ class CurrentUserAccessTest {
   }
 
   @Test
+  void authenticatedRequiresAppUserPrincipal() {
+    CurrentUserAccess access = new CurrentUserAccess(users);
+    assertThat(access.authenticated()).isFalse();
+
+    SecurityContextHolder.getContext()
+        .setAuthentication(UsernamePasswordAuthenticationToken.unauthenticated("anon", "x"));
+    assertThat(access.authenticated()).isFalse();
+
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            UsernamePasswordAuthenticationToken.authenticated("string-principal", null, List.of()));
+    assertThat(access.authenticated()).isFalse();
+
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            UsernamePasswordAuthenticationToken.authenticated(
+                new AppUserPrincipal(1L, "Admin"), null, List.of()));
+    assertThat(access.authenticated()).isTrue();
+  }
+
+  @Test
   void guestsAndUsersCannotSeePrivate() {
     CurrentUserAccess access = new CurrentUserAccess(users);
     assertThat(access.canSeePrivateRepositories()).isFalse();

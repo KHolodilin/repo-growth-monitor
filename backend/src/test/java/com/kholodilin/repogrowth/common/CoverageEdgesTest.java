@@ -37,5 +37,14 @@ class CoverageEdgesTest {
 
     assertThat(ReadmeSignificance.normalize("  ")).isEmpty();
     assertThat(ReadmeSignificance.significant("", "x".repeat(400))).isTrue();
+
+    var metadata =
+        com.kholodilin.repogrowth.credentials.service.CredentialVault.Metadata.from(
+            new com.kholodilin.repogrowth.credentials.model.CredentialMetadata(
+                "ref", 3L, false, java.time.Instant.parse("2026-01-01T00:00:00Z"), "quota"));
+    assertThat(metadata.ref()).isEqualTo("ref");
+    assertThat(metadata.version()).isEqualTo(3L);
+    assertThat(metadata.revoked()).isFalse();
+    assertThat(metadata.quotaIdentity()).isEqualTo("quota");
   }
 }

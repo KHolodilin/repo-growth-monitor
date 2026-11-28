@@ -369,6 +369,173 @@ class GrowthEventDetectionsTest {
   }
 
   @Test
+  void topicsHomepageExternalIssueAndMilestonesAreDetected() {
+    GrowthEventState previous =
+        new GrowthEventState(
+            true,
+            "readme",
+            "sha",
+            "demo",
+            List.of("java"),
+            "https://old.example",
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of("acme"),
+            9,
+            0,
+            1,
+            true,
+            false,
+            List.of(),
+            List.of(),
+            List.of(),
+            Boolean.FALSE,
+            null);
+    Instant opened = Instant.parse("2026-08-29T09:00:00Z");
+    ActivityIssue externalIssue =
+        new ActivityIssue(
+            44L,
+            "Help",
+            "open",
+            "https://github.com/acme/demo/issues/44",
+            opened,
+            new ActivityActor("alice", "User"),
+            false,
+            false);
+    ActivityIssue pullAsIssue =
+        new ActivityIssue(
+            45L,
+            "PR",
+            "open",
+            "https://github.com/acme/demo/issues/45",
+            opened,
+            new ActivityActor("alice", "User"),
+            true,
+            false);
+    ActivityIssue gfiWithoutCreatedAt =
+        new ActivityIssue(
+            46L,
+            "Starter",
+            "open",
+            "https://github.com/acme/demo/issues/46",
+            null,
+            new ActivityActor("acme", "User"),
+            false,
+            true);
+    List<CandidateEvent> events =
+        GrowthEventDetections.detect(
+            previous,
+            snapshot(
+                repo("demo", List.of("rust"), "https://new.example", 10, 10),
+                "readme",
+                List.of(externalIssue, pullAsIssue, gfiWithoutCreatedAt),
+                List.of(
+                    new ActivityPull(
+                        88L,
+                        "Owner PR",
+                        "https://github.com/acme/demo/pull/88",
+                        null,
+                        null,
+                        new ActivityActor("acme", "User"),
+                        false),
+                    new ActivityPull(
+                        89L,
+                        "External",
+                        "https://github.com/acme/demo/pull/89",
+                        null,
+                        Instant.parse("2026-08-29T10:00:00Z"),
+                        new ActivityActor("bob", "User"),
+                        true)),
+                List.of(),
+                List.of(
+                    new ActivityContributor("alice", "User"),
+                    new ActivityContributor("  ", "User"),
+                    new ActivityContributor(null, "User"))),
+            "acme",
+            NOW);
+    assertThat(events)
+        .extracting(CandidateEvent::type)
+        .contains(
+            GrowthEventCatalog.TOPICS_CHANGED,
+            GrowthEventCatalog.HOMEPAGE_CHANGED,
+            GrowthEventCatalog.EXTERNAL_ISSUE_OPENED,
+            GrowthEventCatalog.GOOD_FIRST_ISSUE_PUBLISHED,
+            GrowthEventCatalog.EXTERNAL_PR_OPENED,
+            GrowthEventCatalog.EXTERNAL_PR_MERGED,
+            GrowthEventCatalog.FIRST_EXTERNAL_FORK,
+            GrowthEventCatalog.STAR_MILESTONE,
+            GrowthEventCatalog.FORK_MILESTONE);
+
+    GrowthEventState next =
+        GrowthEventDetections.snapshot(
+            previous,
+            snapshot(
+                repo("demo", List.of("rust"), "https://new.example", 10, 10),
+                "readme",
+                List.of(externalIssue, pullAsIssue, gfiWithoutCreatedAt),
+                List.of(),
+                List.of(),
+                List.of(
+                    new ActivityContributor("alice", "User"),
+                    new ActivityContributor("  ", "User"))),
+            "acme");
+    assertThat(next.gfiIssueIdsOrEmpty()).contains(46L);
+    assertThat(next.issueIdsOrEmpty()).contains(44L, 46L).doesNotContain(45L);
+    assertThat(next.contributorLoginsOrEmpty()).containsExactly("acme", "alice");
+    assertThat(next.firstExternalForkRecorded()).isTrue();
+  }
+
+  @Test
+  void contributorMilestoneFiresWhenThresholdCrossed() {
+    GrowthEventState previous =
+        new GrowthEventState(
+            true,
+            "readme",
+            "sha",
+            "demo",
+            List.of(),
+            null,
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            1,
+            0,
+            9,
+            true,
+            true,
+            List.of(),
+            List.of(),
+            List.of(),
+            Boolean.FALSE,
+            null);
+    List<ActivityContributor> contributors = new java.util.ArrayList<>();
+    for (int i = 0; i < 10; i++) {
+      contributors.add(new ActivityContributor("u" + i, "User"));
+    }
+    List<CandidateEvent> events =
+        GrowthEventDetections.detect(
+            previous,
+            snapshot(
+                repo("demo", List.of(), null, 1, 0),
+                "readme",
+                List.of(),
+                List.of(),
+                List.of(),
+                contributors),
+            "acme",
+            NOW);
+    assertThat(events)
+        .extracting(CandidateEvent::type)
+        .contains(GrowthEventCatalog.CONTRIBUTOR_MILESTONE);
+  }
+
+  @Test
   void oldStateJsonWithoutSocialPreviewDoesNotInventAValue() throws Exception {
     String json =
         """
