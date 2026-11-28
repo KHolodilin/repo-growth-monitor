@@ -773,9 +773,7 @@ describe("components", () => {
   it("shows a generic save failure when the create call rejects a non-Error", async () => {
     const user = userEvent.setup();
     api.mockResolvedValue([]);
-    render(
-      <GrowthEventsPanel repositoryId={13} events={[growthEvent]} onChanged={vi.fn()} />,
-    );
+    render(<GrowthEventsPanel repositoryId={13} events={[growthEvent]} onChanged={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "+ Add event" }));
     await user.type(screen.getByLabelText(/Title/i), "Launch");
     api.mockRejectedValueOnce("boom");

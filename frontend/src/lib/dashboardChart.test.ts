@@ -43,7 +43,7 @@ describe("dashboardTrafficOption", () => {
       ],
       visitorsLeaders: [{ fullName: "owner/other", value: 8 }],
       clonesLeaders: [{ fullName: "owner/outbox", value: 5 }],
-    } as const;
+    };
     const option = dashboardTrafficOption([leaders]);
     const formatter = option.tooltip.formatter;
     const text = formatter([

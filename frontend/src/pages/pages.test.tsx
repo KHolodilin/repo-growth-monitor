@@ -17,10 +17,12 @@ import {
   traffic,
 } from "../test/fixtures";
 import { respondTrafficResources } from "../test/trafficResources";
-import { 
+import {
   respondCatalogResolve,
   emptyCursorPage,
-  isOwnersCatalog, respondCatalogSwitcher } from "../test/repoRoutes";
+  isOwnersCatalog,
+  respondCatalogSwitcher,
+} from "../test/repoRoutes";
 import { emptySearchKpi, respondKpi, statsKpiFromTotals } from "../test/kpiFixtures";
 import { DashboardPage } from "./DashboardPage";
 import { QueryDetailsPage } from "./QueryDetailsPage";
@@ -257,9 +259,7 @@ describe("pages", () => {
         };
         return Promise.resolve(
           json(
-            url.includes("/stats/kpi")
-              ? statsKpiFromTotals(13, "30d", history.totals)
-              : history,
+            url.includes("/stats/kpi") ? statsKpiFromTotals(13, "30d", history.totals) : history,
           ),
         );
       }
@@ -537,14 +537,14 @@ describe("pages", () => {
         );
       }
       const trafficBundle = respondTrafficResources(url, {
-            ...traffic,
-            lastCollection: {
-              ...traffic.lastCollection,
-              status: "PARTIAL",
-              completedAt: null,
-              jobs: [{ jobType: "MYSTERY", status: "PLANNED" }],
-            },
-          });
+        ...traffic,
+        lastCollection: {
+          ...traffic.lastCollection!,
+          status: "PARTIAL",
+          completedAt: undefined,
+          jobs: [{ jobType: "MYSTERY", status: "PLANNED" }],
+        },
+      });
       if (trafficBundle !== undefined) {
         return Promise.resolve(json(trafficBundle));
       }
@@ -579,20 +579,20 @@ describe("pages", () => {
         );
       }
       const trafficBundle = respondTrafficResources(url, {
-            ...traffic,
-            lastCollection: {
-              ...traffic.lastCollection,
+        ...traffic,
+        lastCollection: {
+          ...traffic.lastCollection!,
+          status: "FAILED",
+          jobs: [
+            {
+              jobType: "TRAFFIC",
               status: "FAILED",
-              jobs: [
-                {
-                  jobType: "TRAFFIC",
-                  status: "FAILED",
-                  errorMessage: "rate limit",
-                  completedAt: "2026-09-23T06:01:00Z",
-                },
-              ],
+              errorMessage: "rate limit",
+              completedAt: "2026-09-23T06:01:00Z",
             },
-          });
+          ],
+        },
+      });
       if (trafficBundle !== undefined) {
         return Promise.resolve(json(trafficBundle));
       }

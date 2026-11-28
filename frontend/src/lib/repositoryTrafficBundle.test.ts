@@ -58,9 +58,7 @@ describe("repositoryTrafficBundle", () => {
       dailyPointsToTraffic([
         { date: "2026-09-22", views: 5, visitors: 2, clones: 1, uniqueCloners: 1 },
       ]),
-    ).toEqual([
-      { date: "2026-09-22", views: 5, uniqueVisitors: 2, clones: 1, uniqueCloners: 1 },
-    ]);
+    ).toEqual([{ date: "2026-09-22", views: 5, uniqueVisitors: 2, clones: 1, uniqueCloners: 1 }]);
   });
 
   it("assembles repository traffic from resource payloads", () => {
@@ -253,12 +251,14 @@ describe("repositoryTrafficBundle", () => {
     });
     const assembled = await fetchRepositoryTrafficResources(13, "7d", false);
     expect(api).toHaveBeenCalledWith("/api/v1/repositories/13/traffic/kpi?period=7d", undefined);
-    expect(api).toHaveBeenCalledWith("/api/v1/repositories/13/paths?includeServicePaths=false", undefined);
+    expect(api).toHaveBeenCalledWith(
+      "/api/v1/repositories/13/paths?includeServicePaths=false",
+      undefined,
+    );
     expect(assembled.paths[0].servicePath).toBe(true);
     expect(assembled.paths[0].title).toBe("Service");
     expect(assembled.lastCollection).toEqual({ requestId: "r1" });
   });
-
 
   it("covers remaining nullish coalescing branches", () => {
     const assembled = assembleRepositoryTraffic(
@@ -294,5 +294,4 @@ describe("repositoryTrafficBundle", () => {
     expect(assembled.lastCollection).toBeUndefined();
     expect(assembled.trafficGap).toBeNull();
   });
-
 });

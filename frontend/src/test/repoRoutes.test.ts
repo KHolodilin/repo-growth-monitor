@@ -13,7 +13,7 @@ describe("repoRoutes catalog switcher", () => {
       respondCatalogSwitcher(`/api/v1/owners/${repository.owner.id}/repositories?limit=100`, [
         repository,
         other,
-      ])?.items.map((row) => row.name),
+      ])?.items.map((row) => ("name" in row ? row.name : "")),
     ).toEqual([repository.name, "other"]);
   });
 

@@ -5,7 +5,7 @@ import { traffic as defaultTraffic } from "./fixtures";
 export function respondTrafficResources(
   url: string,
   fixture: RepositoryTraffic = defaultTraffic,
-): unknown | undefined {
+): unknown {
   if (url.includes("/referrer-history") || url.includes("/path-history")) {
     return undefined;
   }
@@ -14,10 +14,7 @@ export function respondTrafficResources(
       value: total.value,
       unit: "COUNT",
       dataStatus: total.value == null ? "MISSING" : "COMPLETE",
-      change:
-        total.growthPercent == null
-          ? null
-          : { absolute: null, percent: total.growthPercent },
+      change: total.growthPercent == null ? null : { absolute: null, percent: total.growthPercent },
       coverage: total.value == null ? null : { observed: 7, expected: 7, unit: "repository-days" },
       asOf: null,
     });

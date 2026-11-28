@@ -53,9 +53,7 @@ describe("owner-scoped repository labels", () => {
     );
     expect(await screen.findByRole("link", { name: "audit-ledger" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "northstar/audit-ledger" })).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "audit-ledger · ledger 22 → 14" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "audit-ledger · ledger 22 → 14" })).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "2 promotion events · audit-ledger" }),
     ).toBeInTheDocument();
@@ -70,9 +68,7 @@ describe("owner-scoped repository labels", () => {
         <DashboardPage />
       </MemoryRouter>,
     );
-    expect(
-      await screen.findByRole("link", { name: "northstar/audit-ledger" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "northstar/audit-ledger" })).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "northstar/audit-ledger · ledger 22 → 14" }),
     ).toBeInTheDocument();

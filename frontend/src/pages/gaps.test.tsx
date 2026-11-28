@@ -448,15 +448,19 @@ describe("coverage gaps", () => {
         });
       }
       const trafficBundle = respondTrafficResources(url, {
-          ...traffic,
-          lastCollection: undefined,
-          pathSnapshotAt: undefined,
-          referrerSnapshotAt: undefined,
-        });
+        ...traffic,
+        lastCollection: undefined,
+        pathSnapshotAt: undefined,
+        referrerSnapshotAt: undefined,
+      });
       if (trafficBundle !== undefined) {
         return Promise.resolve(trafficBundle);
       }
-      if (url.includes("/search/kpi") || url.includes("/topics/kpi") || url.includes("/stats/kpi")) {
+      if (
+        url.includes("/search/kpi") ||
+        url.includes("/topics/kpi") ||
+        url.includes("/stats/kpi")
+      ) {
         return Promise.resolve(respondKpi(url));
       }
       if (

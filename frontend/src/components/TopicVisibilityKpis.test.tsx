@@ -39,9 +39,7 @@ describe("TopicVisibilityKpis", () => {
       series: [1],
     };
     api.mockResolvedValue(payload);
-    render(
-      <TopicVisibilityKpis repositoryId={13} period="7d" scope="language" topicCount={4} />,
-    );
+    render(<TopicVisibilityKpis repositoryId={13} period="7d" scope="language" topicCount={4} />);
     expect(await screen.findByText("Tracked topics")).toBeInTheDocument();
     expect(screen.getByText("4")).toBeInTheDocument();
     expect(screen.getByText("Top 10")).toBeInTheDocument();
@@ -52,9 +50,7 @@ describe("TopicVisibilityKpis", () => {
     api.mockResolvedValue(emptyTopicsKpi(13, "7d", "all"));
     render(<TopicVisibilityKpis repositoryId={13} period="7d" topicCount={0} />);
     expect(await screen.findByText("Tracked topics")).toBeInTheDocument();
-    expect(api).toHaveBeenCalledWith(
-      expect.stringContaining("/topics/kpi?period=7d&scope=all"),
-    );
+    expect(api).toHaveBeenCalledWith(expect.stringContaining("/topics/kpi?period=7d&scope=all"));
   });
 
   it("surfaces KPI load errors", async () => {

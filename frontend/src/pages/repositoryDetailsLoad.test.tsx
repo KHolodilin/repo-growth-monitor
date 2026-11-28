@@ -26,7 +26,7 @@ function mockDetailsApi(handlers: { repository?: () => Promise<unknown> }) {
   api.mockImplementation((path: unknown) => {
     const url = String(path);
     const catalog = respondCatalogResolve(url);
-      if (catalog) return Promise.resolve(catalog);
+    if (catalog) return Promise.resolve(catalog);
     if (url.endsWith("/repositories/13")) {
       return handlers.repository ? handlers.repository() : Promise.resolve(repository);
     }
@@ -59,7 +59,7 @@ describe("RepositoryDetailsPage load races", () => {
         return Promise.resolve([repository]);
       }
       const trafficBundle = respondTrafficResources(url, traffic);
-    if (trafficBundle !== undefined) return Promise.resolve(trafficBundle);
+      if (trafficBundle !== undefined) return Promise.resolve(trafficBundle);
       if (url.includes("search-queries")) return Promise.resolve([searchHistory]);
       if (url.includes("topic-watches")) return Promise.resolve([]);
       if (url.includes("growth-events")) return Promise.resolve([]);
@@ -137,7 +137,7 @@ describe("RepositoryDetailsPage load races", () => {
         return Promise.resolve([repository]);
       }
       const trafficBundle = respondTrafficResources(url, traffic);
-    if (trafficBundle !== undefined) return Promise.resolve(trafficBundle);
+      if (trafficBundle !== undefined) return Promise.resolve(trafficBundle);
       if (url.includes("search-queries")) return Promise.resolve([searchHistory]);
       if (url.includes("topic-watches")) return Promise.resolve([]);
       if (url.includes("growth-events")) return Promise.resolve([]);
@@ -168,7 +168,7 @@ describe("RepositoryDetailsPage load races", () => {
         return Promise.resolve([repository]);
       }
       const trafficBundle = respondTrafficResources(url, traffic);
-    if (trafficBundle !== undefined) return Promise.resolve(trafficBundle);
+      if (trafficBundle !== undefined) return Promise.resolve(trafficBundle);
       if (url.includes("search-queries")) return Promise.resolve([searchHistory]);
       if (url.includes("topic-watches")) return Promise.resolve([]);
       if (url.includes("growth-events") && !url.includes("settings")) {
@@ -210,7 +210,7 @@ describe("RepositoryDetailsPage load races", () => {
         return Promise.resolve([repository]);
       }
       const trafficBundle = respondTrafficResources(url, traffic);
-    if (trafficBundle !== undefined) return Promise.resolve(trafficBundle);
+      if (trafficBundle !== undefined) return Promise.resolve(trafficBundle);
       if (url.includes("search-queries")) return Promise.resolve([searchHistory]);
       if (url.includes("topic-watches")) return Promise.resolve([]);
       if (url.includes("growth-events") && !url.includes("settings")) {

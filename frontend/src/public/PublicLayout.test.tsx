@@ -34,7 +34,7 @@ function mount(path: string) {
   );
 }
 
-function mockSyncApis(lastSyncAt: string | null | "reject") {
+function mockSyncApis(lastSyncAt: string | null | false) {
   api.mockImplementation((path: string) => {
     const url = String(path);
     if (url.includes("/api/v1/owners?login=")) {
@@ -44,7 +44,7 @@ function mockSyncApis(lastSyncAt: string | null | "reject") {
       });
     }
     if (url.includes("/api/v1/dashboard?")) {
-      if (lastSyncAt === "reject") {
+      if (lastSyncAt === false) {
         return Promise.reject(new Error("gone"));
       }
       return Promise.resolve({ lastSyncAt });
@@ -129,7 +129,7 @@ describe("PublicLayout", () => {
     await user.click(screen.getByRole("button", { name: "About data" }));
     expect(screen.getByText(/Data is collected once per day/)).toBeInTheDocument();
 
-    mockSyncApis("reject");
+    mockSyncApis(false);
     mount("/Alpha/project");
     await waitFor(() => expect(screen.getByText("No successful sync yet")).toBeInTheDocument());
 

@@ -29,7 +29,7 @@ export function PublicScopePage() {
   const [error, setError] = useState<Error | null>(null);
   const [busy, setBusy] = useState(true);
   const [retry, setRetry] = useState(0);
-  const scope = about ? publicScope({ owner: { id: about.ownerId, login: about.login } }) : "";
+  const scope = about ? publicScope({ owner: { id: about.ownerId } }) : "";
   const stored = scope
     ? readPublicPreference(scope, "period", (v): v is Period => PERIODS.includes(v as Period))
     : undefined;
@@ -47,7 +47,9 @@ export function PublicScopePage() {
     setError(null);
     setBusy(true);
   }
-  const detailLoadKey = about ? `${publicScope({ owner: { id: about.ownerId, login: about.login } })}:${period}:${retry}` : null;
+  const detailLoadKey = about
+    ? `${publicScope({ owner: { id: about.ownerId } })}:${period}:${retry}`
+    : null;
   const [seenDetailLoadKey, setSeenDetailLoadKey] = useState(detailLoadKey);
   if (detailLoadKey !== seenDetailLoadKey) {
     setSeenDetailLoadKey(detailLoadKey);

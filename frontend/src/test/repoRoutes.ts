@@ -99,7 +99,9 @@ export function respondCatalogResolve(url: string, repositoryId: string | number
           repositoryId: String(other ? 8 : repositoryId),
           ownerId: String(repository.owner.id),
           name: other ? "other" : requested || repository.name,
-          fullName: other ? "KHolodilin/other" : `${repository.owner.login}/${requested || repository.name}`,
+          fullName: other
+            ? "KHolodilin/other"
+            : `${repository.owner.login}/${requested || repository.name}`,
           description: repository.description ?? null,
           language: repository.language ?? null,
           archived: repository.archived,

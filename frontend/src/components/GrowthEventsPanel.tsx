@@ -332,9 +332,7 @@ export function EventDetailsDialog({
           uniqueCloners: number | null;
         }[];
       }>(`/api/v1/repositories/${repositoryId}/traffic-history?period=all`),
-      api<RepositoryStatsHistory>(
-        `/api/v1/repositories/${repositoryId}/stats-history?period=all`,
-      ),
+      api<RepositoryStatsHistory>(`/api/v1/repositories/${repositoryId}/stats-history?period=all`),
       api<SearchHistory[]>(`/api/v1/repositories/${repositoryId}/search-queries?include=history`),
     ])
       .then(([history, stats, queries]) => {

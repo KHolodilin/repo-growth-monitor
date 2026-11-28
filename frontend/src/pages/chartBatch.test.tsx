@@ -47,7 +47,12 @@ describe("chart batch integration", () => {
     let finishOld: (value: unknown) => void = () => {};
     api.mockImplementation((url: string) => {
       if (url.endsWith("/repositories/13")) return Promise.resolve(repository);
-      if (url.includes("/traffic/kpi") || url.includes("/traffic-history") || url.includes("/referrers") || (/\/paths(?:\?|$)/.test(url))) {
+      if (
+        url.includes("/traffic/kpi") ||
+        url.includes("/traffic-history") ||
+        url.includes("/referrers") ||
+        /\/paths(?:\?|$)/.test(url)
+      ) {
         const fixture = url.includes("period=1d")
           ? {
               ...traffic,
@@ -62,7 +67,10 @@ describe("chart batch integration", () => {
               ],
             }
           : traffic;
-        if (url.includes("period=30d") && (url.includes("/traffic/kpi") || url.includes("/traffic-history"))) {
+        if (
+          url.includes("period=30d") &&
+          (url.includes("/traffic/kpi") || url.includes("/traffic-history"))
+        ) {
           return new Promise((resolve) => {
             finishOld = (value) =>
               resolve(respondTrafficResources(url, value as typeof traffic) ?? value);

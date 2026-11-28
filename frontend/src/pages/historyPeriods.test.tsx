@@ -4,10 +4,12 @@ import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TrafficHistoryPage } from "./TrafficHistoryPage";
 import { repository, snapshotHistory } from "../test/fixtures";
-import { 
+import {
   respondCatalogResolve,
   emptyCursorPage,
-  isOwnersCatalog, respondCatalogSwitcher } from "../test/repoRoutes";
+  isOwnersCatalog,
+  respondCatalogSwitcher,
+} from "../test/repoRoutes";
 import { writeStoredRepoPeriod, PERIODS } from "../components/PeriodSelector";
 import { periodDates } from "../lib/period";
 import * as downloads from "../lib/chartExport";

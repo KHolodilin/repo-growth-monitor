@@ -11,11 +11,7 @@ const missing = {
 
 const missingBand = { kpi: missing, series: [] as (number | null)[] };
 
-export function emptySearchKpi(
-  repositoryId: string | number = 13,
-  period = "7d",
-  used = 0,
-) {
+export function emptySearchKpi(repositoryId: string | number = 13, period = "7d", used = 0) {
   const limit = 50;
   return {
     scope: "REPOSITORY",
@@ -82,7 +78,7 @@ export function statsKpiFromTotals(
 }
 
 /** Route common KPI GETs for repository detail mocks. */
-export function respondKpi(url: string): unknown | undefined {
+export function respondKpi(url: string): unknown {
   if (url.includes("/search/kpi")) {
     return emptySearchKpi();
   }

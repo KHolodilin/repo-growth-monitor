@@ -4,7 +4,12 @@ import { MemoryRouter, Route, Routes, useSearchParams } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { repository, topicHistory, traffic } from "../test/fixtures";
 import { respondTrafficResources } from "../test/trafficResources";
-import {  emptyCursorPage, isOwnersCatalog, respondCatalogResolve, respondCatalogSwitcher } from "../test/repoRoutes";
+import {
+  emptyCursorPage,
+  isOwnersCatalog,
+  respondCatalogResolve,
+  respondCatalogSwitcher,
+} from "../test/repoRoutes";
 import { readTopicScope, topicScopeCookie, writeTopicScope } from "../lib/topicScope";
 import { RepositoryDetailsPage } from "./RepositoryDetailsPage";
 import { TopicDetailsPage } from "./TopicDetailsPage";
@@ -58,7 +63,10 @@ describe("topics visibility scope cookie", () => {
       const url = String(path);
       const catalog = respondCatalogResolve(url);
       if (catalog) return Promise.resolve(catalog);
-      const switcher = respondCatalogSwitcher(url, [repository, { ...repository, id: 8, name: "other", fullName: "KHolodilin/other" }]);
+      const switcher = respondCatalogSwitcher(url, [
+        repository,
+        { ...repository, id: 8, name: "other", fullName: "KHolodilin/other" },
+      ]);
       if (switcher) return Promise.resolve(switcher);
       if (isOwnersCatalog(url)) return Promise.resolve(emptyCursorPage);
       if (url.endsWith("/repositories/13") || url.endsWith("/repositories/8")) {
@@ -164,7 +172,10 @@ describe("topics visibility scope cookie", () => {
       const url = String(path);
       const catalog = respondCatalogResolve(url);
       if (catalog) return Promise.resolve(catalog);
-      const switcher = respondCatalogSwitcher(url, [repository, { ...repository, id: 8, name: "other", fullName: "KHolodilin/other" }]);
+      const switcher = respondCatalogSwitcher(url, [
+        repository,
+        { ...repository, id: 8, name: "other", fullName: "KHolodilin/other" },
+      ]);
       if (switcher) return Promise.resolve(switcher);
       if (isOwnersCatalog(url)) return Promise.resolve(emptyCursorPage);
       if (url.endsWith("/repositories/13")) {
@@ -193,7 +204,10 @@ describe("topics visibility scope cookie", () => {
       const url = String(path);
       const catalog = respondCatalogResolve(url);
       if (catalog) return Promise.resolve(catalog);
-      const switcher = respondCatalogSwitcher(url, [repository, { ...repository, id: 8, name: "other", fullName: "KHolodilin/other" }]);
+      const switcher = respondCatalogSwitcher(url, [
+        repository,
+        { ...repository, id: 8, name: "other", fullName: "KHolodilin/other" },
+      ]);
       if (switcher) return Promise.resolve(switcher);
       if (isOwnersCatalog(url)) return Promise.resolve(emptyCursorPage);
       if (url.endsWith("/repositories/13")) {
@@ -270,7 +284,10 @@ describe("topics visibility scope cookie", () => {
       const url = String(path);
       const catalog = respondCatalogResolve(url);
       if (catalog) return Promise.resolve(catalog);
-      const switcher = respondCatalogSwitcher(url, [repository, { ...repository, id: 8, name: "other", fullName: "KHolodilin/other" }]);
+      const switcher = respondCatalogSwitcher(url, [
+        repository,
+        { ...repository, id: 8, name: "other", fullName: "KHolodilin/other" },
+      ]);
       if (switcher) return Promise.resolve(switcher);
       if (isOwnersCatalog(url)) return Promise.resolve(emptyCursorPage);
       if (url.endsWith("/repositories/13")) {

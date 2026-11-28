@@ -3,10 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { repository, topicHistory, topicResults } from "../test/fixtures";
-import { 
+import {
   respondCatalogResolve,
   emptyCursorPage,
-  isOwnersCatalog, respondCatalogSwitcher } from "../test/repoRoutes";
+  isOwnersCatalog,
+  respondCatalogSwitcher,
+} from "../test/repoRoutes";
 import { TopicCompetitorCardPage } from "./TopicCompetitorCardPage";
 import { TopicDetailsPage } from "./TopicDetailsPage";
 

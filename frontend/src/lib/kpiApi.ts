@@ -78,9 +78,7 @@ export type StatsKpiResponse = {
 };
 
 export function repositorySearchKpi(repositoryId: string | number, period: Period) {
-  return api<SearchKpiResponse>(
-    `/api/v1/repositories/${repositoryId}/search/kpi?period=${period}`,
-  );
+  return api<SearchKpiResponse>(`/api/v1/repositories/${repositoryId}/search/kpi?period=${period}`);
 }
 
 export function repositoryTopicsKpi(

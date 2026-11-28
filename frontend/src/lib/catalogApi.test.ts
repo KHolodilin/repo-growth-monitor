@@ -170,27 +170,27 @@ describe("catalogApi", () => {
       return Promise.reject(new Error(`unexpected ${url}`));
     });
 
-    await expect(listCatalogRepositoriesForSwitcher()).resolves.toEqual([
-      expect.objectContaining({
-        id: 13,
-        name: "project",
-        fullName: "Alpha/project",
-        trackingEnabled: true,
-        owner: expect.objectContaining({ id: 1, login: "Alpha" }),
-      }),
-      expect.objectContaining({
-        id: 14,
-        name: "second",
-        activityStatus: null,
-        owner: expect.objectContaining({ id: 1, login: "Alpha" }),
-      }),
-      expect.objectContaining({
-        id: 8,
-        name: "other",
-        archived: true,
-        fork: true,
-        owner: expect.objectContaining({ id: 2, login: "Beta" }),
-      }),
-    ]);
+    const repos = await listCatalogRepositoriesForSwitcher();
+    expect(repos).toHaveLength(3);
+    expect(repos[0]).toMatchObject({
+      id: 13,
+      name: "project",
+      fullName: "Alpha/project",
+      trackingEnabled: true,
+      owner: { id: 1, login: "Alpha" },
+    });
+    expect(repos[1]).toMatchObject({
+      id: 14,
+      name: "second",
+      activityStatus: null,
+      owner: { id: 1, login: "Alpha" },
+    });
+    expect(repos[2]).toMatchObject({
+      id: 8,
+      name: "other",
+      archived: true,
+      fork: true,
+      owner: { id: 2, login: "Beta" },
+    });
   });
 });

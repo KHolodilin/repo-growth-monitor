@@ -39,7 +39,17 @@ vi.mock("../lib/AuthContext", () => ({ useAuth: () => auth }));
 let mobile = true;
 let listeners: (() => void)[] = [];
 function emptySearchKpi() {
-  const band = { kpi: { value: null, unit: "COUNT", dataStatus: "MISSING", change: null, coverage: null, asOf: null }, series: [] };
+  const band = {
+    kpi: {
+      value: null,
+      unit: "COUNT",
+      dataStatus: "MISSING",
+      change: null,
+      coverage: null,
+      asOf: null,
+    },
+    series: [],
+  };
   return {
     scope: "REPOSITORY",
     scopeId: "13",
@@ -62,7 +72,14 @@ function respond(url: string) {
     };
   }
   if (url.includes("/stats/kpi")) {
-    const metric = { value: null, unit: "COUNT", dataStatus: "MISSING", change: null, coverage: null, asOf: null };
+    const metric = {
+      value: null,
+      unit: "COUNT",
+      dataStatus: "MISSING",
+      change: null,
+      coverage: null,
+      asOf: null,
+    };
     return {
       scope: "REPOSITORY",
       scopeId: "13",

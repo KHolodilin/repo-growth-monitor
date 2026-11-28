@@ -163,10 +163,7 @@ describe("public dashboards", () => {
   it("uses the resource dashboard without identity or management requests", async () => {
     page();
     expect(await screen.findByRole("navigation", { name: "Breadcrumb" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Alpha/project" })).toHaveAttribute(
-      "href",
-      "/Alpha/project",
-    );
+    expect(screen.getByRole("link", { name: "project" })).toHaveAttribute("href", "/Alpha/project");
     expect(screen.queryByText("Portfolio")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /collect/i })).not.toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Alpha analytics" })).toBeInTheDocument();
@@ -412,10 +409,7 @@ describe("public dashboards", () => {
       .mockResolvedValueOnce({ items: [{ date: "2026-10-16" }], nextDate: "2026-10-16" })
       .mockResolvedValueOnce({ items: [{ date: "2026-10-15" }] });
     expect(
-      await historyRows(
-        "/api/v1/owners/1/stats-history?period=30d",
-        new AbortController().signal,
-      ),
+      await historyRows("/api/v1/owners/1/stats-history?period=30d", new AbortController().signal),
     ).toEqual([{ date: "2026-10-15" }, { date: "2026-10-16" }]);
     api.mockImplementation(() =>
       Promise.resolve({ items: [{ date: String(Math.random()) }], nextDate: "2026-10-01" }),
@@ -793,7 +787,7 @@ describe("public dashboards", () => {
     });
     page("/Alpha");
     expect(await screen.findByRole("navigation", { name: "Breadcrumb" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Alpha/project" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "project" })).toBeInTheDocument();
   });
 
   it("loads subsequent owner pages without truncating the repository list", async () => {
@@ -815,7 +809,7 @@ describe("public dashboards", () => {
   it("builds repository hrefs from dashboard full names", async () => {
     const user = userEvent.setup();
     page("/Alpha");
-    const link = await screen.findByRole("link", { name: "Alpha/project" });
+    const link = await screen.findByRole("link", { name: "project" });
     expect(link).toHaveAttribute("href", "/Alpha/project");
     await user.click(link);
     expect(await screen.findByRole("button", { name: "Traffic" })).toBeInTheDocument();

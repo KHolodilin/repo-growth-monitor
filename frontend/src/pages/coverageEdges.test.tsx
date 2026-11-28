@@ -422,19 +422,19 @@ describe("remaining coverage edges", () => {
         return Promise.resolve({ ...repository, description: undefined, health: undefined });
       }
       const trafficBundle = respondTrafficResources(url, {
-          ...traffic,
-          lastCollection: {
-            ...traffic.lastCollection,
-            status: "PARTIAL",
-            completedAt: null,
-            jobs: [
-              { jobType: "TRAFFIC", status: "SUCCESS" },
-              { jobType: "REFERRERS", status: "FAILED" },
-              { jobType: "CLONES", status: "RUNNING" },
-              { jobType: "MYSTERY", status: "PLANNED" },
-            ],
-          },
-        });
+        ...traffic,
+        lastCollection: {
+          ...traffic.lastCollection!,
+          status: "PARTIAL",
+          completedAt: undefined,
+          jobs: [
+            { jobType: "TRAFFIC", status: "SUCCESS" },
+            { jobType: "REFERRERS", status: "FAILED" },
+            { jobType: "CLONES", status: "RUNNING" },
+            { jobType: "MYSTERY", status: "PLANNED" },
+          ],
+        },
+      });
       if (trafficBundle !== undefined) {
         return Promise.resolve(trafficBundle);
       }

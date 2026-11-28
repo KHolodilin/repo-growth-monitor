@@ -99,25 +99,23 @@ describe("missing traffic", () => {
         return Promise.resolve(repository);
       }
       const trafficBundle = respondTrafficResources(url, {
-          ...traffic,
-          traffic: [
-            { date: "2026-10-17", views: 4, uniqueVisitors: 2, clones: 1, uniqueCloners: 1 },
+        ...traffic,
+        traffic: [{ date: "2026-10-17", views: 4, uniqueVisitors: 2, clones: 1, uniqueCloners: 1 }],
+        trafficGap: {
+          reason: "GITHUB_DATA_MISSING",
+          date: "2026-10-18",
+          lastTrafficDate: "2026-10-17",
+        },
+        lastCollection: {
+          ...traffic.lastCollection!,
+          businessDate: "2026-10-19",
+          status: "SUCCESS",
+          jobs: [
+            { jobType: "TRAFFIC", status: "SUCCESS" },
+            { jobType: "REFERRERS", status: "SUCCESS" },
           ],
-          trafficGap: {
-            reason: "GITHUB_DATA_MISSING",
-            date: "2026-10-18",
-            lastTrafficDate: "2026-10-17",
-          },
-          lastCollection: {
-            ...traffic.lastCollection,
-            businessDate: "2026-10-19",
-            status: "SUCCESS",
-            jobs: [
-              { jobType: "TRAFFIC", status: "SUCCESS" },
-              { jobType: "REFERRERS", status: "SUCCESS" },
-            ],
-          },
-        });
+        },
+      });
       if (trafficBundle !== undefined) {
         return Promise.resolve(trafficBundle);
       }
@@ -145,13 +143,13 @@ describe("missing traffic", () => {
         return Promise.resolve(repository);
       }
       const trafficBundle = respondTrafficResources(url, {
-          ...traffic,
-          trafficGap: {
-            reason: "COLLECTION_NOT_EXECUTED",
-            date: "2026-10-19",
-            lastTrafficDate: null,
-          },
-        });
+        ...traffic,
+        trafficGap: {
+          reason: "COLLECTION_NOT_EXECUTED",
+          date: "2026-10-19",
+          lastTrafficDate: null,
+        },
+      });
       if (trafficBundle !== undefined) {
         return Promise.resolve(trafficBundle);
       }

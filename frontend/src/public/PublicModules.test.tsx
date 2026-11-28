@@ -133,9 +133,9 @@ describe("PublicModules", () => {
     expect(screen.getByText("Top 50")).toBeInTheDocument();
     expect(screen.queryByText("orphan")).not.toBeInTheDocument();
 
-    const pathsOnly = {
+    const pathsOnly: PublicOverview = {
       ...overview,
-      modules: { ...overview.modules, referrers: false, paths: true },
+      modules: { traffic: true, referrers: false, paths: true, search: true, topics: true },
     };
     api.mockResolvedValueOnce({
       items: [{ id: "2", label: "/Alpha/project/readme", views: 1, visitors: 1 }],
@@ -149,9 +149,9 @@ describe("PublicModules", () => {
     expect(await screen.findByText("Popular Paths")).toBeInTheDocument();
     expect(screen.queryByText("Top Referrers")).not.toBeInTheDocument();
 
-    const referrersOnly = {
+    const referrersOnly: PublicOverview = {
       ...overview,
-      modules: { ...overview.modules, referrers: true, paths: false },
+      modules: { traffic: true, referrers: true, paths: false, search: true, topics: true },
     };
     api.mockResolvedValueOnce({ items: [] });
     cleanup();
@@ -163,9 +163,9 @@ describe("PublicModules", () => {
     expect(await screen.findByText("Top Referrers")).toBeInTheDocument();
     expect(screen.queryByText("Popular Paths")).not.toBeInTheDocument();
 
-    const neither = {
+    const neither: PublicOverview = {
       ...overview,
-      modules: { ...overview.modules, referrers: false, paths: false },
+      modules: { traffic: true, referrers: false, paths: false, search: true, topics: true },
     };
     cleanup();
     render(
@@ -394,9 +394,9 @@ describe("PublicModules", () => {
       </MemoryRouter>,
     );
     expect(await screen.findByRole("alert")).toHaveTextContent("sources down");
-    const pathsOnly = {
+    const pathsOnly: PublicOverview = {
       ...overview,
-      modules: { ...overview.modules, referrers: false, paths: true },
+      modules: { traffic: true, referrers: false, paths: true, search: true, topics: true },
     };
     api.mockResolvedValue({
       items: [{ id: "p1", label: "/Alpha/project/readme", views: 1, visitors: 1 }],

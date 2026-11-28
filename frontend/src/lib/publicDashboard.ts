@@ -82,10 +82,7 @@ export function publicBase(ownerId: string, repositoryId?: string) {
     ? `/api/v1/repositories/${encodeURIComponent(repositoryId)}`
     : `/api/v1/owners/${encodeURIComponent(ownerId)}`;
 }
-export function publicScope(overview: {
-  owner: { id: string };
-  repository?: { id: string };
-}) {
+export function publicScope(overview: { owner: { id: string }; repository?: { id: string } }) {
   return overview.repository
     ? `public:repository:${overview.repository.id}`
     : `public:owner:${overview.owner.id}`;

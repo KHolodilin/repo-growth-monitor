@@ -60,13 +60,19 @@ function renderAt(path: string, ui: ReactNode) {
   );
 }
 
-
 function statsKpiFromHistory(history: {
   repositoryId: number;
   period: string;
-  totals: Record<string, { value: number | null; absoluteChange: number | null; growthPercent: number | null }>;
+  totals: Record<
+    string,
+    { value: number | null; absoluteChange: number | null; growthPercent: number | null }
+  >;
 }) {
-  const metric = (total: { value: number | null; absoluteChange: number | null; growthPercent: number | null }) => ({
+  const metric = (total: {
+    value: number | null;
+    absoluteChange: number | null;
+    growthPercent: number | null;
+  }) => ({
     value: total.value,
     unit: "COUNT",
     dataStatus: total.value == null ? "MISSING" : "COMPLETE",
@@ -90,7 +96,9 @@ function statsKpiFromHistory(history: {
   };
 }
 
-function mockStatsPanel(history: Parameters<typeof statsKpiFromHistory>[0] & { points: unknown[] }) {
+function mockStatsPanel(
+  history: Parameters<typeof statsKpiFromHistory>[0] & { points: unknown[] },
+) {
   api.mockImplementation((url: string) => {
     if (String(url).includes("/stats/kpi")) {
       return Promise.resolve(statsKpiFromHistory(history));
@@ -302,23 +310,23 @@ describe("extra coverage", () => {
         });
       }
       const trafficBundle = respondTrafficResources(url, {
-          ...traffic,
-          lastCollection: {
-            ...traffic.lastCollection,
-            status: "SUCCESS",
-            jobs: [
-              { jobType: "TRAFFIC", status: "SUCCESS" },
-              { jobType: "CUSTOM_JOB", status: "PLANNED" },
-              { jobType: "GROWTH_EVENTS", status: "RUNNING" },
-              {
-                jobType: "REFERRERS",
-                status: "FAILED",
-                errorMessage: "rate",
-                completedAt: "2026-09-23T06:01:00Z",
-              },
-            ],
-          },
-        });
+        ...traffic,
+        lastCollection: {
+          ...traffic.lastCollection!,
+          status: "SUCCESS",
+          jobs: [
+            { jobType: "TRAFFIC", status: "SUCCESS" },
+            { jobType: "CUSTOM_JOB", status: "PLANNED" },
+            { jobType: "GROWTH_EVENTS", status: "RUNNING" },
+            {
+              jobType: "REFERRERS",
+              status: "FAILED",
+              errorMessage: "rate",
+              completedAt: "2026-09-23T06:01:00Z",
+            },
+          ],
+        },
+      });
       if (trafficBundle !== undefined) {
         return Promise.resolve(trafficBundle);
       }
@@ -338,7 +346,17 @@ describe("extra coverage", () => {
         return Promise.reject(new Error("stats down"));
       }
       if (url.includes("/search/kpi")) {
-        const band = { kpi: { value: null, unit: "COUNT", dataStatus: "MISSING", change: null, coverage: null, asOf: null }, series: [] };
+        const band = {
+          kpi: {
+            value: null,
+            unit: "COUNT",
+            dataStatus: "MISSING",
+            change: null,
+            coverage: null,
+            asOf: null,
+          },
+          series: [],
+        };
         return Promise.resolve({
           scope: "REPOSITORY",
           scopeId: "13",
@@ -348,7 +366,17 @@ describe("extra coverage", () => {
         });
       }
       if (url.includes("/topics/kpi")) {
-        const band = { kpi: { value: null, unit: "COUNT", dataStatus: "MISSING", change: null, coverage: null, asOf: null }, series: [] };
+        const band = {
+          kpi: {
+            value: null,
+            unit: "COUNT",
+            dataStatus: "MISSING",
+            change: null,
+            coverage: null,
+            asOf: null,
+          },
+          series: [],
+        };
         return Promise.resolve({
           scope: "REPOSITORY",
           scopeId: "13",
@@ -400,7 +428,10 @@ describe("extra coverage", () => {
       if (String(path).endsWith("/repositories/13")) {
         return Promise.resolve(repository);
       }
-      const trafficBundle = respondTrafficResources(String(path), { ...traffic, lastCollection: undefined });
+      const trafficBundle = respondTrafficResources(String(path), {
+        ...traffic,
+        lastCollection: undefined,
+      });
       if (trafficBundle !== undefined) {
         return Promise.resolve(trafficBundle);
       }
@@ -418,13 +449,13 @@ describe("extra coverage", () => {
         return Promise.resolve(repository);
       }
       const trafficBundle = respondTrafficResources(url, {
-          ...traffic,
-          lastCollection: {
-            ...traffic.lastCollection,
-            status: "RUNNING",
-            jobs: [{ jobType: "TRAFFIC", status: "RUNNING" }],
-          },
-        });
+        ...traffic,
+        lastCollection: {
+          ...traffic.lastCollection!,
+          status: "RUNNING",
+          jobs: [{ jobType: "TRAFFIC", status: "RUNNING" }],
+        },
+      });
       if (trafficBundle !== undefined) {
         return Promise.resolve(trafficBundle);
       }

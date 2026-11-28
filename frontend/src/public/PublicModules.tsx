@@ -210,8 +210,15 @@ function PublicSourceCards({ overview, period }: { overview: PublicOverview; per
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
+  const modules = overview.modules ?? {
+    traffic: false,
+    referrers: false,
+    paths: false,
+    search: false,
+    topics: false,
+  };
   const base = publicBase(overview.owner.id, overview.repository?.id);
-  const sourcesKey = `${base}:${overview.modules.referrers}:${overview.modules.paths}`;
+  const sourcesKey = `${base}:${modules.referrers}:${modules.paths}`;
   const [seenSourcesKey, setSeenSourcesKey] = useState(sourcesKey);
   if (sourcesKey !== seenSourcesKey) {
     setSeenSourcesKey(sourcesKey);
@@ -222,10 +229,10 @@ function PublicSourceCards({ overview, period }: { overview: PublicOverview; per
   useEffect(() => {
     const abort = new AbortController();
     Promise.all([
-      overview.modules.referrers
+      modules.referrers
         ? api<PublicPage<Source>>(`${base}/referrers?limit=100`, { signal: abort.signal })
         : Promise.resolve({ items: [] }),
-      overview.modules.paths
+      modules.paths
         ? api<PublicPage<Source>>(`${base}/paths?limit=100`, { signal: abort.signal })
         : Promise.resolve({ items: [] }),
     ])
@@ -241,14 +248,16 @@ function PublicSourceCards({ overview, period }: { overview: PublicOverview; per
         if (!abort.signal.aborted) setBusy(false);
       });
     return () => abort.abort();
-  }, [base, overview]);
+  }, [base, modules.paths, modules.referrers, overview]);
   if (busy) return <p role="status">Loading source snapshots…</p>;
   if (error) return <p role="alert">{error}</p>;
-  const prefixes = [overview.canonicalPath, ...(overview.repository?.pathPrefixes ?? [])];
+  const prefixes = [overview.canonicalPath, ...(overview.repository?.pathPrefixes ?? [])].filter(
+    (prefix): prefix is string => Boolean(prefix),
+  );
   const root = overview.canonicalPath;
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      {overview.modules.referrers && (
+      {modules.referrers && (
         <SnapshotCard
           tableId="top-referrers"
           repositoryId={`public:repository:${overview.repository?.id}`}
@@ -266,7 +275,7 @@ function PublicSourceCards({ overview, period }: { overview: PublicOverview; per
           icons
         />
       )}
-      {overview.modules.paths && (
+      {modules.paths && (
         <SnapshotCard
           tableId="popular-paths"
           repositoryId={`public:repository:${overview.repository?.id}`}

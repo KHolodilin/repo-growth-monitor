@@ -56,19 +56,20 @@ export async function listCatalogRepositoriesForSwitcher(): Promise<Repository[]
   const repos: Repository[] = [];
   let ownerCursor: string | null = null;
   do {
-    const ownersUrl =
+    const ownersUrl: string =
       ownerCursor == null
         ? "/api/v1/owners?limit=100"
         : `/api/v1/owners?limit=100&cursor=${encodeURIComponent(ownerCursor)}`;
-    const owners = await api<CursorPage<OwnerCard>>(ownersUrl);
+    const owners: CursorPage<OwnerCard> = await api<CursorPage<OwnerCard>>(ownersUrl);
     for (const owner of owners.items) {
       let repoCursor: string | null = null;
       do {
-        const reposUrl =
+        const reposUrl: string =
           repoCursor == null
             ? `/api/v1/owners/${encodeURIComponent(owner.ownerId)}/repositories?limit=100`
             : `/api/v1/owners/${encodeURIComponent(owner.ownerId)}/repositories?limit=100&cursor=${encodeURIComponent(repoCursor)}`;
-        const page = await api<CursorPage<CatalogRepositoryCard>>(reposUrl);
+        const page: CursorPage<CatalogRepositoryCard> =
+          await api<CursorPage<CatalogRepositoryCard>>(reposUrl);
         for (const card of page.items) {
           if (!card.repositoryId || !card.name) {
             continue;

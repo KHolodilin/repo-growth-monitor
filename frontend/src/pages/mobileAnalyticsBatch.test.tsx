@@ -107,7 +107,8 @@ describe("mobile analytics batch", () => {
       { date: "2026-11-02", views: null, uniqueVisitors: null, clones: null, uniqueCloners: null },
     ];
     api.mockImplementation((path: string) => {
-      if (path.endsWith("/repositories/13") || path.endsWith("/admin/repositories/13")) return Promise.resolve(repository);
+      if (path.endsWith("/repositories/13") || path.endsWith("/admin/repositories/13"))
+        return Promise.resolve(repository);
       const trafficBundle = respondTrafficResources(path, { ...traffic, traffic: points });
       if (trafficBundle !== undefined) return Promise.resolve(trafficBundle);
       return Promise.resolve([]);
