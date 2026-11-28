@@ -141,19 +141,19 @@ public class CredentialJdbcRepository {
         context);
   }
 
-  public void shareLockCollectionRequestForTask(String taskPublicId) {
+  public void shareLockCollectionRequestForTask(UUID taskPublicId) {
     jdbc.queryForList(
         "SELECT r.id FROM collection_request r JOIN collection_task t ON t.request_id=r.id WHERE t.public_id=? FOR SHARE OF r",
         Long.class,
         taskPublicId);
   }
 
-  public void shareLockCollectionTask(String taskPublicId) {
+  public void shareLockCollectionTask(UUID taskPublicId) {
     jdbc.queryForList(
         "SELECT id FROM collection_task WHERE public_id=? FOR SHARE", Long.class, taskPublicId);
   }
 
-  public List<CredentialLeaseRow> resolveLeaseRows(String taskPublicId, String attemptId, String node) {
+  public List<CredentialLeaseRow> resolveLeaseRows(UUID taskPublicId, UUID attemptId, String node) {
     return jdbc.query(
         """
         SELECT t.authorization_context,c.ref,c.quota_identity,c.current_version,v.key_id,v.nonce,v.ciphertext,v.expires_at,d.deadline_at

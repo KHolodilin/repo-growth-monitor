@@ -121,7 +121,7 @@ public class SharedGitHubBudget {
           request.requestId(),
           identity,
           node,
-          request.assignment().attemptId().toString(),
+          request.assignment().attemptId(),
           request.resource(),
           until);
       decision(request.resource(), "grant");

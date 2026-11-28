@@ -13,6 +13,12 @@ import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
 import com.kholodilin.repogrowth.identity.security.SecurityAuthorities;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
+import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
+import com.kholodilin.repogrowth.catalog.model.OwnerType;
+import com.kholodilin.repogrowth.catalog.model.Repository;
+import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
+import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
+import java.time.Instant;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,10 +47,66 @@ class AuthSecurityIT extends AbstractPostgresTest {
   @Autowired UserAccountService users;
   @Autowired MockUserCatalog catalog;
   @Autowired JdbcClient jdbcClient;
+  @Autowired GitHubOwnerJdbcRepository owners;
+  @Autowired RepositoryJdbcRepository repositories;
 
   @BeforeEach
   void syncUsers() {
     catalog.syncMissingUsers();
+    seedRepository13();
+  }
+
+  private long repositoryId;
+
+  private void seedRepository13() {
+    if (repositories.findById(13).isPresent()) {
+      repositoryId = 13;
+      return;
+    }
+    GitHubOwner owner =
+        owners.upsert(913L, "auth-it-owner", OwnerType.USER, null, "https://github.com/auth-it-owner");
+    Repository repository =
+        repositories.upsertKeepingTracking(
+            new Repository(
+                null,
+                91313L,
+                owner.id(),
+                "auth-it-repo",
+                "auth-it-owner/auth-it-repo",
+                "auth-it-repo",
+                "PUBLIC",
+                "main",
+                "Java",
+                false,
+                false,
+                0,
+                0,
+                0,
+                0,
+                0,
+                false,
+                Instant.parse("2024-01-01T00:00:00Z"),
+                Instant.parse("2026-01-01T00:00:00Z"),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null));
+    repositories.markAccountAccessible(repository.id());
+    // Force stable id 13 expected by security mutation paths in this IT.
+    if (repository.id() != 13L) {
+      jdbcClient
+          .sql("UPDATE repository SET id = 13 WHERE id = :id")
+          .param("id", repository.id())
+          .update();
+      jdbcClient
+          .sql(
+              "SELECT setval(pg_get_serial_sequence('repository','id'), GREATEST(13, (SELECT MAX(id) FROM repository)))")
+          .query(Long.class)
+          .optional();
+    }
+    repositoryId = 13;
   }
 
   @Test

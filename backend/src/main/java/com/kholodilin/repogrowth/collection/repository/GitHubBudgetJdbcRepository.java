@@ -111,7 +111,7 @@ public class GitHubBudgetJdbcRepository {
       UUID permitId,
       String identity,
       String node,
-      String attemptId,
+      UUID attemptId,
       String resource,
       Instant leasedUntil) {
     jdbc.update(

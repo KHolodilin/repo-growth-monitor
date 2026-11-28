@@ -145,11 +145,10 @@ public class CredentialVault {
 
   public CredentialLease resolve(String node, CredentialRequest request) {
     return tx.execute(status -> {
-      credentials.shareLockCollectionRequestForTask(request.jobId().toString());
-      credentials.shareLockCollectionTask(request.jobId().toString());
+      credentials.shareLockCollectionRequestForTask(request.jobId());
+      credentials.shareLockCollectionTask(request.jobId());
       var rows =
-          credentials.resolveLeaseRows(
-              request.jobId().toString(), request.attemptId().toString(), node);
+          credentials.resolveLeaseRows(request.jobId(), request.attemptId(), node);
       if (rows.isEmpty()) throw denied();
       var row = rows.getFirst();
       Instant now = clock.instant();

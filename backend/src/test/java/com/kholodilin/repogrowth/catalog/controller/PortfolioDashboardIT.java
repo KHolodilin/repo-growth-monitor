@@ -3,6 +3,7 @@ package com.kholodilin.repogrowth.catalog.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.kholodilin.repogrowth.administration.service.PublicationService;
 import com.kholodilin.repogrowth.catalog.service.DashboardResponse;
 import com.kholodilin.repogrowth.catalog.service.DashboardResponse.DashboardState;
 import com.kholodilin.repogrowth.catalog.service.PortfolioDashboardService;
@@ -39,6 +40,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 class PortfolioDashboardIT extends AbstractPostgresTest {
 
   @Autowired PortfolioDashboardService analyticsService;
+  @Autowired PublicationService publicationService;
   @Autowired AdminTrafficService adminTrafficService;
   @Autowired AdminStatsHistoryService adminStatsHistoryService;
   @Autowired GitHubOwnerJdbcRepository ownerJdbcRepository;
@@ -749,10 +751,25 @@ class PortfolioDashboardIT extends AbstractPostgresTest {
     trafficJdbcRepository.upsertDaily(kafka.id(), yesterday, 5, 2, 1, 1);
     trafficJdbcRepository.upsertDaily(outbox.id(), yesterday, 99, 99, 99, 99);
     jdbcClient
+        .sql(
+            """
+            UPDATE repository
+            SET visibility = 'PUBLIC',
+                visibility_verified_at = :verified
+            WHERE id = :id
+            """)
+        .param("id", kafka.id())
+        .param("verified", java.sql.Timestamp.from(java.time.Instant.now(clock)))
+        .update();
+    publicationService.publish(
+        kafka.id(),
+        new PublicationService.Policy(true, true, true, true, true));
+    jdbcClient
         .sql("UPDATE repository SET visibility = 'PRIVATE' WHERE id = :id")
         .param("id", outbox.id())
         .update();
-    var dashboard = analyticsService.dashboard("1d", true);
+    // Anonymous/public portfolio: private repos and unpublished publics stay hidden.
+    var dashboard = analyticsService.dashboard("1d", false);
     assertThat(dashboard.summary().repositories()).isEqualTo(1);
     assertThat(dashboard.summary().views().value()).isEqualTo(5);
     assertThat(dashboard.summary().views().coverage().expectedDays()).isEqualTo(1);
