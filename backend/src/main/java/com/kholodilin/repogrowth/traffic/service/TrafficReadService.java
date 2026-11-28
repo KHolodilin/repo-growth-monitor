@@ -5,7 +5,7 @@ import com.kholodilin.repogrowth.catalog.service.DashboardResponse.TrafficNotice
 import com.kholodilin.repogrowth.collection.model.CollectionJob;
 import com.kholodilin.repogrowth.collection.model.CollectionJobType;
 import com.kholodilin.repogrowth.collection.model.CollectionRun;
-import com.kholodilin.repogrowth.collection.planner.PlanningWindow;
+import com.kholodilin.repogrowth.collection.service.PlanningWindow;
 import com.kholodilin.repogrowth.collection.service.CollectionRunMapper;
 import com.kholodilin.repogrowth.collection.service.CollectionTrafficProbe;
 import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
@@ -32,7 +32,7 @@ import com.kholodilin.repogrowth.traffic.model.StoredTrafficDay;
 import com.kholodilin.repogrowth.traffic.model.TrafficDaily;
 import com.kholodilin.repogrowth.traffic.model.TrafficTotals;
 import com.kholodilin.repogrowth.traffic.repository.TrafficJdbcRepository;
-import com.kholodilin.repogrowth.traffic.service.SnapshotHistoryMath.Observation;
+import com.kholodilin.repogrowth.traffic.model.SnapshotObservation;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -260,12 +260,12 @@ public class TrafficReadService {
     return traffic.earliestPathSnapshotDate(repositoryId, includeServicePaths);
   }
 
-  public List<Observation> referrerSnapshotsForDelta(
+  public List<SnapshotObservation> referrerSnapshotsForDelta(
       long repositoryId, LocalDate from, LocalDate to) {
     return traffic.referrerSnapshotsForDelta(repositoryId, from, to);
   }
 
-  public List<Observation> pathSnapshotsForDelta(
+  public List<SnapshotObservation> pathSnapshotsForDelta(
       long repositoryId, LocalDate from, LocalDate to, boolean includeServicePaths) {
     return traffic.pathSnapshotsForDelta(repositoryId, from, to, includeServicePaths);
   }
@@ -297,20 +297,21 @@ public class TrafficReadService {
       to = today;
       from = to.minusDays(historyDays(daysParam) - 1L);
     } else {
+      Period resolved = PeriodParser.parse(periodParam);
       LocalDate earliest = null;
-      if ("all".equals(DashboardPeriod.normalize(periodParam))) {
+      if (resolved.allTime()) {
         earliest =
             (kind == SnapshotKind.PATHS
                     ? traffic.earliestPathSnapshotDate(repositoryId, includeServicePaths)
                     : traffic.earliestReferrerSnapshotDate(repositoryId))
                 .orElse(today);
       }
-      DashboardPeriod period = DashboardPeriod.of(periodParam, today, earliest);
+      DashboardPeriod period = DashboardPeriod.of(resolved, today, earliest);
       from = period.from();
       to = period.to();
     }
     int days = Math.toIntExact(java.time.temporal.ChronoUnit.DAYS.between(from, to) + 1);
-    List<Observation> snapshots =
+    List<SnapshotObservation> snapshots =
         kind == SnapshotKind.PATHS
             ? traffic.pathSnapshotsForDelta(repositoryId, from, to, includeServicePaths)
             : traffic.referrerSnapshotsForDelta(repositoryId, from, to);
@@ -431,9 +432,9 @@ public class TrafficReadService {
 
   private DashboardPeriod periodForTraffic(List<Long> repositoryIds, String periodParam) {
     LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
-    String normalized = DashboardPeriod.normalize(periodParam);
+    Period period = PeriodParser.parse(periodParam);
     LocalDate earliest = null;
-    if ("all".equals(normalized)) {
+    if (period.allTime()) {
       for (Long repositoryId : repositoryIds) {
         LocalDate repoEarliest =
             traffic.history(repositoryId, null).stream()
@@ -448,7 +449,7 @@ public class TrafficReadService {
         earliest = today;
       }
     }
-    return DashboardPeriod.of(periodParam, today, earliest);
+    return DashboardPeriod.of(period, today, earliest);
   }
 
   private static SnapshotHistoryRow toHistoryRow(SnapshotHistoryMath.Row row) {

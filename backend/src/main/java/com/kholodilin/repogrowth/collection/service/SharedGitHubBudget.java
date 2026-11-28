@@ -1,10 +1,9 @@
 package com.kholodilin.repogrowth.collection.service;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.CredentialRequest;
-import com.kholodilin.repogrowth.collection.configuration.GitHubBudgetProperties;
+import com.kholodilin.repogrowth.collection.model.GitHubBudgetSettings;
 import com.kholodilin.repogrowth.collection.repository.GitHubBudgetJdbcRepository;
 import com.kholodilin.repogrowth.credentials.service.CredentialVault;
-import java.sql.Timestamp;
 import java.time.*;
 import java.util.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -20,13 +19,18 @@ public class SharedGitHubBudget {
 
   public record Grant(UUID permitId, Instant leasedUntil, Instant retryAt) {}
 
+  /**
+   * Permit consumption report. {@code status} remains on the wire contract for collectors; {@link
+   * GitHubBudgetCooldownPolicy} derives any status-based cooldown when {@link #report} runs.
+   */
   public record Report(
       UUID permitId, int status, Long remaining, Instant resetAt, Instant retryAt) {}
 
   private final GitHubBudgetJdbcRepository budgets;
   private final TransactionTemplate tx;
   private final CredentialVault vault;
-  private final GitHubBudgetProperties properties;
+  private final GitHubBudgetSettings settings;
+  private final Clock clock;
 
   @org.springframework.beans.factory.annotation.Autowired(required = false)
   private io.micrometer.core.instrument.MeterRegistry metrics;
@@ -40,7 +44,12 @@ public class SharedGitHubBudget {
 
   public SharedGitHubBudget(
       GitHubBudgetJdbcRepository budgets, PlatformTransactionManager tm, CredentialVault vault) {
-    this(budgets, tm, vault, new GitHubBudgetProperties(0, 0, 0, 0, null));
+    this(
+        budgets,
+        tm,
+        vault,
+        new GitHubBudgetSettings(3000, 20, 10, 1, java.time.Duration.ofSeconds(60)),
+        Clock.systemUTC());
   }
 
   @org.springframework.beans.factory.annotation.Autowired
@@ -48,11 +57,13 @@ public class SharedGitHubBudget {
       GitHubBudgetJdbcRepository budgets,
       PlatformTransactionManager tm,
       CredentialVault vault,
-      GitHubBudgetProperties properties) {
+      GitHubBudgetSettings settings,
+      Clock clock) {
     this.budgets = budgets;
     this.tx = new TransactionTemplate(tm);
     this.vault = vault;
-    this.properties = properties;
+    this.settings = settings;
+    this.clock = clock;
   }
 
   public Grant acquire(String node, Acquisition request) {
@@ -64,44 +75,41 @@ public class SharedGitHubBudget {
       budgets.advisoryLock(identity);
       Instant now = budgets.clockTimestamp();
       var previous = budgets.findPermit(request.requestId());
-      if (!previous.isEmpty()) {
-        var row = previous.getFirst();
-        if (!node.equals(row.get("node_key"))
-            || !request.assignment().attemptId().equals(row.get("attempt_id"))
-            || !identity.equals(row.get("identity_key"))
-            || !request.resource().equals(row.get("resource")))
+      if (previous.isPresent()) {
+        var row = previous.get();
+        if (!node.equals(row.nodeKey())
+            || !request.assignment().attemptId().equals(row.attemptId())
+            || !identity.equals(row.identityKey())
+            || !request.resource().equals(row.resource()))
           throw new IllegalArgumentException("Permit identity conflict");
-        Instant until = ((Timestamp) row.get("leased_until")).toInstant();
+        Instant until = row.leasedUntil();
         return new Grant(request.requestId(), until, until.isAfter(now) ? null : until);
       }
       boolean search = request.resource().equals("search");
-      long ceiling = search ? properties.searchPerMinute() : properties.coreHourly();
+      long ceiling = search ? settings.searchPerMinute() : settings.coreHourly();
       long window = search ? 60 : 3600;
       budgets.ensureBudgetRow(
           identity, request.resource(), ceiling, now.plusSeconds(window), now);
       var budget = budgets.lockBudget(identity, request.resource());
-      Instant reset = ((Timestamp) budget.get("reset_at")).toInstant();
-      long remaining = ((Number) budget.get("remaining")).longValue();
+      Instant reset = budget.resetAt();
+      long remaining = budget.remaining();
       if (!reset.isAfter(now)) {
         remaining = ceiling;
         reset = now.plusSeconds(window);
       }
-      Instant retry = ((Timestamp) budget.get("next_request_at")).toInstant();
-      if (budget.get("cooldown_until") != null) {
-        Instant cooldown = ((Timestamp) budget.get("cooldown_until")).toInstant();
-        if (cooldown.isAfter(retry)) retry = cooldown;
-      }
+      Instant retry = budget.nextRequestAt();
+      if (budget.cooldownUntil() != null && budget.cooldownUntil().isAfter(retry))
+        retry = budget.cooldownUntil();
       var active = budgets.activeLeaseUntil(identity);
-      if (!active.isEmpty() && active.getFirst().toInstant().isAfter(retry))
-        retry = active.getFirst().toInstant();
-      if (remaining <= (search ? properties.searchReserve() : properties.coreReserve())
+      if (active.isPresent() && active.get().isAfter(retry)) retry = active.get();
+      if (remaining <= (search ? settings.searchReserve() : settings.coreReserve())
           && reset.isAfter(retry)) retry = reset;
       if (retry.isAfter(now)) {
         decision(request.resource(), "wait");
         return new Grant(null, null, retry);
       }
       budgets.deleteExpiredPermits(identity, now);
-      Instant until = now.plus(properties.permitLease());
+      Instant until = now.plus(settings.permitLease());
       budgets.updateBudgetAfterGrant(
           remaining - 1,
           reset,
@@ -127,21 +135,16 @@ public class SharedGitHubBudget {
           var identities = budgets.permitIdentities(report.permitId(), node);
           if (identities.isEmpty()) return false;
           budgets.advisoryLock(identities.getFirst());
-          var rows = budgets.lockPermit(report.permitId(), node);
-          if (rows.isEmpty()) return false;
-          var row = rows.getFirst();
-          String identity = (String) row.get("identity_key"),
-              resource = (String) row.get("resource");
+          var row = budgets.lockPermit(report.permitId(), node);
+          if (row.isEmpty()) return false;
+          String identity = row.get().identityKey(), resource = row.get().resource();
           // Out-of-order responses may only lower remaining or extend protective waits.
           if (report.remaining() != null && report.remaining() >= 0)
             budgets.lowerRemaining(report.remaining(), identity, resource);
           if (report.resetAt() != null)
             budgets.extendResetAt(report.resetAt(), identity, resource);
-          Instant cooldown = report.retryAt();
-          if ((report.status() == 403 || report.status() == 429) && cooldown == null)
-            cooldown = Instant.now().plusSeconds(60);
-          if (report.status() == 401 || report.status() == 404)
-            cooldown = Instant.now().plusSeconds(30);
+          Instant cooldown =
+              GitHubBudgetCooldownPolicy.cooldownFor(report.status(), report.retryAt(), clock);
           if (cooldown != null) budgets.extendCooldown(cooldown, identity);
           budgets.insertReceipt(report.permitId());
           budgets.deletePermit(report.permitId());

@@ -1,7 +1,7 @@
 package com.kholodilin.repogrowth.administration.service;
 
-import com.kholodilin.repogrowth.administration.configuration.PublicRoutes;
-import com.kholodilin.repogrowth.administration.configuration.PublicationProperties;
+import com.kholodilin.repogrowth.administration.model.PublicRoutes;
+import com.kholodilin.repogrowth.administration.model.PublicationSettings;
 import com.kholodilin.repogrowth.administration.model.PublicPathResolution;
 import com.kholodilin.repogrowth.administration.model.PublicationModule;
 import com.kholodilin.repogrowth.administration.model.PublicationPolicy;
@@ -63,12 +63,12 @@ public class PublicationService {
   }
 
   private final PublicationJdbcRepository publication;
-  private final PublicationProperties properties;
+  private final PublicationSettings settings;
 
   public PublicationService(
-      PublicationJdbcRepository publication, PublicationProperties properties) {
+      PublicationJdbcRepository publication, PublicationSettings settings) {
     this.publication = publication;
-    this.properties = properties;
+    this.settings = settings;
   }
 
   @Transactional
@@ -85,11 +85,12 @@ public class PublicationService {
     if (policy.dashboard() && !PublicRoutes.owner((String) row.get("login")))
       throw ApiException.validation("Owner conflicts with reserved public namespace");
     if (policy.dashboard()) {
-      var checked = (java.sql.Timestamp) row.get("visibility_verified_at");
+      Instant checked = (Instant) row.get("visibility_verified_at");
+      Instant now = Instant.now();
       if (!"PUBLIC".equals(row.get("visibility"))
           || checked == null
-          || checked.toInstant().plus(properties.verificationMaxAge()).isBefore(Instant.now())
-          || checked.toInstant().isAfter(Instant.now()))
+          || checked.plus(settings.verificationMaxAge()).isBefore(now)
+          || checked.isAfter(now))
         throw ApiException.validation("Verified public visibility is required before publication");
     }
     publication.updatePublicationFlags(
@@ -102,7 +103,7 @@ public class PublicationService {
   }
 
   public boolean eligible(long id) {
-    var names = publication.eligibleOwnerLogins(id, properties.verificationMaxAge());
+    var names = publication.eligibleOwnerLogins(id, settings.verificationMaxAge());
     return !names.isEmpty() && PublicRoutes.owner(names.getFirst());
   }
 
@@ -111,12 +112,12 @@ public class PublicationService {
   }
 
   public boolean allows(long id, PublicationModule module) {
-    var names = publication.allowedOwnerLogins(id, module, properties.verificationMaxAge());
+    var names = publication.allowedOwnerLogins(id, module, settings.verificationMaxAge());
     return !names.isEmpty() && PublicRoutes.owner(names.getFirst());
   }
 
   public boolean queryEligible(long query) {
-    var names = publication.queryEligibleOwnerLogins(query, properties.verificationMaxAge());
+    var names = publication.queryEligibleOwnerLogins(query, settings.verificationMaxAge());
     return !names.isEmpty() && PublicRoutes.owner(names.getFirst());
   }
 
@@ -169,7 +170,7 @@ public class PublicationService {
       var owner = owners.getFirst();
       long id = ((Number) owner.get("id")).longValue();
       if (!PublicRoutes.owner((String) owner.get("login"))
-          || publication.countEligibleRepositories(id, properties.verificationMaxAge()) == 0)
+          || publication.countEligibleRepositories(id, settings.verificationMaxAge()) == 0)
         throw missing();
       String canonical = "/" + owner.get("login");
       return new PublicPathResolution(id, null, canonical, !path.equals(canonical));

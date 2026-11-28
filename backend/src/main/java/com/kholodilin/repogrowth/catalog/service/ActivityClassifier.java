@@ -1,7 +1,7 @@
 package com.kholodilin.repogrowth.catalog.service;
 
 import com.kholodilin.repogrowth.catalog.model.ActivityStatus;
-import com.kholodilin.repogrowth.common.config.SearchProperties;
+import com.kholodilin.repogrowth.common.model.SearchSettings;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -10,11 +10,11 @@ import org.springframework.stereotype.Component;
 @Component
 public class ActivityClassifier {
 
-  private final SearchProperties searchProperties;
+  private final SearchSettings searchSettings;
   private final Clock clock;
 
-  public ActivityClassifier(SearchProperties searchProperties, Clock clock) {
-    this.searchProperties = searchProperties;
+  public ActivityClassifier(SearchSettings searchSettings, Clock clock) {
+    this.searchSettings = searchSettings;
     this.clock = clock;
   }
 
@@ -30,10 +30,10 @@ public class ActivityClassifier {
       return ActivityStatus.UNKNOWN;
     }
     long days = Duration.between(activityAt, Instant.now(clock)).toDays();
-    if (days <= searchProperties.activity().activeDays()) {
+    if (days <= searchSettings.activity().activeDays()) {
       return ActivityStatus.ACTIVE;
     }
-    if (days <= searchProperties.activity().lowActivityDays()) {
+    if (days <= searchSettings.activity().lowActivityDays()) {
       return ActivityStatus.LOW_ACTIVITY;
     }
     return ActivityStatus.INACTIVE;

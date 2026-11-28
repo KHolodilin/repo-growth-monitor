@@ -1,12 +1,14 @@
 package com.kholodilin.repogrowth.collection.service;
 
+import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
+
 import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
-import com.kholodilin.repogrowth.collection.configuration.OrchestrationProperties;
+import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequestJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.common.config.CollectorSearchProperties;
+import com.kholodilin.repogrowth.common.model.CollectorSearchSettings;
 import com.kholodilin.repogrowth.events.repository.GrowthEventSettingJdbcRepository;
 import com.kholodilin.repogrowth.search.repository.SearchQueryJdbcRepository;
 import com.kholodilin.repogrowth.topics.repository.TopicWatchJdbcRepository;
@@ -14,7 +16,6 @@ import com.kholodilin.repogrowth.topics.service.TopicWatchSync;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
-import java.sql.Timestamp;
 import java.time.*;
 import java.util.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -52,36 +53,37 @@ public class CollectionRequestService {
 
   private final CollectionRequestJdbcRepository requests;
   private final TransactionTemplate tx;
-  private final OrchestrationProperties properties;
+  private final OrchestrationSettings settings;
   private final RepositoryJdbcRepository repositories;
   private final SearchQueryJdbcRepository queries;
   private final TopicWatchJdbcRepository watches;
   private final JsonMapper json;
   private final TopicWatchSync watchSync;
   private final GrowthEventSettingJdbcRepository eventSettings;
-  private final CollectorSearchProperties search;
+  private final CollectorSearchSettings search;
 
   public CollectionRequestService(
       CollectionRequestJdbcRepository requests,
       PlatformTransactionManager tm,
-      OrchestrationProperties properties,
+      OrchestrationSettings settings,
       RepositoryJdbcRepository repositories,
       SearchQueryJdbcRepository queries,
       TopicWatchJdbcRepository watches,
       JsonMapper json,
       TopicWatchSync watchSync,
       GrowthEventSettingJdbcRepository eventSettings,
-      CollectorSearchProperties search) {
+      CollectorSearchSettings search) {
     this.requests = requests;
     this.tx = new TransactionTemplate(tm);
-    this.properties = properties;
+    this.settings = settings;
     this.watchSync = watchSync;
     this.eventSettings = eventSettings;
     this.repositories = repositories;
     this.queries = queries;
     this.watches = watches;
     this.json = json;
-    this.search = search == null ? new CollectorSearchProperties(null, null) : search;
+    this.search =
+        search == null ? new CollectorSearchSettings("best_match", "desc") : search;
   }
 
   public Created manual(long repositoryId, LocalDate date) {
@@ -136,14 +138,14 @@ public class CollectionRequestService {
         appendCredentialDiscovery(request, authority, date);
         return response(request, (UUID) row.get("public_id"), true);
       }
-      AssignedNode assigned = ensureCollectorNode(properties.defaultPool(), credentialRef);
+      AssignedNode assigned = ensureCollectorNode(settings.defaultPool(), credentialRef);
       Long nodeId = assigned.id();
       UUID requestId = UUID.randomUUID();
       Long request = requests.insertCredentialRequest(requestId, date, credentialRef);
       UUID taskId = UUID.randomUUID(), attemptId = UUID.randomUUID();
       Instant deadline =
           Instant.now()
-              .plus(properties.jobTimeout())
+              .plus(settings.jobTimeout())
               .truncatedTo(java.time.temporal.ChronoUnit.MICROS);
       Map<String, Object> frozenConfiguration = new TreeMap<>();
       frozenConfiguration.put("parameters", Parameters.repository());
@@ -175,12 +177,12 @@ public class CollectionRequestService {
               date,
               revision,
               Parameters.repository(),
-              properties.destinationRef(),
+              settings.destinationRef(),
               deadline,
               authority);
       requests.insertDispatch(
           attemptId,
-          OrchestrationProperties.endpoint(assigned.node()),
+          OrchestrationSettings.endpoint(assigned.node()),
           json.writeValueAsString(envelope),
           deadline);
       return response(request, requestId, false);
@@ -211,7 +213,7 @@ public class CollectionRequestService {
             revision,
             Parameters.repository(),
             parent.destinationRef(),
-            Instant.now().plus(properties.jobTimeout()),
+            Instant.now().plus(settings.jobTimeout()),
             authority);
     long node = requests.nodeIdForAttempt(parent.attemptId());
     long task =
@@ -321,7 +323,7 @@ public class CollectionRequestService {
       if (!existing.isEmpty()) {
         var row = existing.getFirst();
         long request = ((Number) row.get("id")).longValue();
-        LocalDate existingDate = businessDate(row.get("business_date"));
+        LocalDate existingDate = (LocalDate) row.get("business_date");
         boolean triggerHit = triggerKey != null && triggerKey.equals(row.get("trigger_key"));
         boolean active = "ACTIVE".equals(String.valueOf(row.get("state")));
         // One ACTIVE per repository — attach cross-day search tip repairs onto it with dated target
@@ -401,7 +403,7 @@ public class CollectionRequestService {
                       parent.configurationRevision(),
                       Parameters.repository(),
                       parent.destinationRef(),
-                      Instant.now().plus(properties.jobTimeout()),
+                      Instant.now().plus(settings.jobTimeout()),
                       authority);
               Long nodeId = requests.nodeIdForAttempt(parent.attemptId());
               Long task =
@@ -430,7 +432,7 @@ public class CollectionRequestService {
           credentialVault == null ? null : credentialVault.scope(repositoryId);
       if (refresh && authorization == null) throw discoveryCredentialRequired();
       // Stable spread within a pool. Repeated sends use the persisted assignment, never re-route.
-      AssignedNode assigned = ensureCollectorNode(properties.poolFor(owner, githubId), githubId);
+      AssignedNode assigned = ensureCollectorNode(settings.poolFor(owner, githubId), githubId);
       Long nodeId = assigned.id();
       UUID requestId = UUID.randomUUID();
       Long request =
@@ -483,7 +485,7 @@ public class CollectionRequestService {
       }
       Instant deadline =
           Instant.now()
-              .plus(properties.jobTimeout())
+              .plus(settings.jobTimeout())
               .truncatedTo(java.time.temporal.ChronoUnit.MICROS);
       for (var spec : specs) {
         LocalDate taskDate = spec.dateOr(date);
@@ -524,12 +526,12 @@ public class CollectionRequestService {
                 taskDate,
                 revision,
                 spec.parameters(),
-                properties.destinationRef(),
+                settings.destinationRef(),
                 deadline,
                 authorization);
         requests.insertDispatch(
             attemptId,
-            OrchestrationProperties.endpoint(assigned.node()),
+            OrchestrationSettings.endpoint(assigned.node()),
             json.writeValueAsString(envelope),
             deadline);
       }
@@ -537,23 +539,23 @@ public class CollectionRequestService {
     });
   }
 
-  private record AssignedNode(long id, OrchestrationProperties.Node node) {}
+  private record AssignedNode(long id, OrchestrationSettings.Node node) {}
 
   private AssignedNode ensureCollectorNode(String pool, String routingKey) {
     var candidates =
-        properties.nodes().stream()
+        settings.nodes().stream()
             .filter(n ->
                 n.enabled()
                     && n.pool().equals(pool)
                     && (nodeMonitor == null || nodeMonitor.eligible(n.key())))
-            .sorted(Comparator.comparing(OrchestrationProperties.Node::key))
+            .sorted(Comparator.comparing(OrchestrationSettings.Node::key))
             .toList();
     if (candidates.isEmpty())
       throw ApiException.serviceUnavailable("No collector is configured for the repository pool");
     var node = candidates.get(Math.floorMod(routingKey.hashCode(), candidates.size()));
     Long id =
         requests.upsertCollectorNode(
-            node.key(), node.pool(), OrchestrationProperties.endpoint(node));
+            node.key(), node.pool(), OrchestrationSettings.endpoint(node));
     return new AssignedNode(id, node);
   }
 
@@ -567,11 +569,11 @@ public class CollectionRequestService {
     configuration.put("repository", parent.repository());
     configuration.put("parameters", spec.parameters());
     if (authority != null) configuration.put("authorization", authority);
-    Map<String, Boolean> settings = new TreeMap<>();
+    Map<String, Boolean> growthEventSettings = new TreeMap<>();
     if (spec.type() == TaskType.GROWTH_EVENTS)
       for (var setting : eventSettings.ensureDefaults(repository))
-        settings.put(setting.eventType(), setting.enabled());
-    configuration.put("growthEventSettings", settings);
+        growthEventSettings.put(setting.eventType(), setting.enabled());
+    configuration.put("growthEventSettings", growthEventSettings);
     String frozen = json.writeValueAsString(configuration);
     long revision = revision(spec.type() + spec.key() + frozen);
     var envelope =
@@ -586,7 +588,7 @@ public class CollectionRequestService {
             revision,
             spec.parameters(),
             parent.destinationRef(),
-            Instant.now().plus(properties.jobTimeout()),
+            Instant.now().plus(settings.jobTimeout()),
             authority);
     long node = requests.nodeIdForAttempt(parent.attemptId());
     long task =
@@ -621,7 +623,7 @@ public class CollectionRequestService {
       var active = requests.activeRequest(repositoryId);
       if (active.isEmpty()) return;
       long request = ((Number) active.getFirst().get("id")).longValue();
-      LocalDate requestDate = businessDate(active.getFirst().get("business_date"));
+      LocalDate requestDate = (LocalDate) active.getFirst().get("business_date");
       List<LocalDate> tips =
           requests.incompatibleSearchTipDates(repositoryId, asOf.minusDays(14), asOf);
       for (LocalDate tip : tips) {
@@ -664,14 +666,6 @@ public class CollectionRequestService {
     String raw = targetKey.substring(targetKey.indexOf(':') + 1);
     int at = raw.indexOf('@');
     return Long.parseLong(at < 0 ? raw : raw.substring(0, at));
-  }
-
-  private static LocalDate businessDate(Object value) {
-    if (value instanceof LocalDate local) return local;
-    if (value instanceof java.sql.Date sql) return sql.toLocalDate();
-    if (value instanceof Timestamp timestamp) return timestamp.toLocalDateTime().toLocalDate();
-    throw new IllegalStateException(
-        "Unexpected business_date type: " + (value == null ? "null" : value.getClass().getName()));
   }
 
   public void cancelSearch(long query) {

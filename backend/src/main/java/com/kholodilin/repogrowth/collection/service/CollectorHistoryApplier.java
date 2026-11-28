@@ -6,24 +6,15 @@ import com.kholodilin.repogrowth.catalog.model.RepositoryHealthFacts;
 import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
 import com.kholodilin.repogrowth.catalog.service.RepositoryHealthEvaluator;
-import com.kholodilin.repogrowth.events.detect.*;
-import com.kholodilin.repogrowth.events.detect.GitHubActivitySnapshot;
-import com.kholodilin.repogrowth.events.detect.GrowthEventDetections;
-import com.kholodilin.repogrowth.events.model.*;
 import com.kholodilin.repogrowth.events.model.GrowthEventCatalog;
-import com.kholodilin.repogrowth.events.repository.*;
 import com.kholodilin.repogrowth.events.repository.GrowthEventJdbcRepository;
 import com.kholodilin.repogrowth.events.repository.GrowthEventStateJdbcRepository;
-import com.kholodilin.repogrowth.collection.integration.github.*;
-import com.kholodilin.repogrowth.collection.integration.github.GitHubCommitResponse;
+import com.kholodilin.repogrowth.events.service.GrowthEventDetections;
 import com.kholodilin.repogrowth.collection.integration.github.GitHubCommunityProfileResponse;
-import com.kholodilin.repogrowth.collection.integration.github.GitHubContributorItem;
-import com.kholodilin.repogrowth.collection.integration.github.GitHubIssueItem;
-import com.kholodilin.repogrowth.collection.integration.github.GitHubPullItem;
 import com.kholodilin.repogrowth.collection.integration.github.GitHubReadmeResponse;
 import com.kholodilin.repogrowth.collection.integration.github.GitHubReleaseItem;
 import com.kholodilin.repogrowth.collection.integration.github.GitHubRepositoryResponse;
-import com.kholodilin.repogrowth.collection.integration.github.GitHubSearchItem;
+import com.kholodilin.repogrowth.collection.integration.github.GitHubSnapshotMapper;
 import com.kholodilin.repogrowth.search.repository.*;
 import com.kholodilin.repogrowth.search.repository.SearchResultJdbcRepository;
 import com.kholodilin.repogrowth.search.repository.SearchRunJdbcRepository;
@@ -55,6 +46,7 @@ public class CollectorHistoryApplier {
 
   private final CollectorHistoryJdbcRepository history;
   private final JsonMapper json;
+  private final GitHubSnapshotMapper snapshots;
   private final RepositoryJdbcRepository repositories;
   private final GitHubOwnerJdbcRepository owners;
   private final TrafficJdbcRepository traffic;
@@ -72,6 +64,7 @@ public class CollectorHistoryApplier {
   public CollectorHistoryApplier(
       CollectorHistoryJdbcRepository history,
       JsonMapper json,
+      GitHubSnapshotMapper snapshots,
       RepositoryJdbcRepository repositories,
       GitHubOwnerJdbcRepository owners,
       TrafficJdbcRepository traffic,
@@ -87,6 +80,7 @@ public class CollectorHistoryApplier {
       TopicResultJdbcRepository topicResults) {
     this.history = history;
     this.json = json;
+    this.snapshots = snapshots;
     this.repositories = repositories;
     this.owners = owners;
     this.traffic = traffic;
@@ -100,25 +94,6 @@ public class CollectorHistoryApplier {
     this.enricher = enricher;
     this.topicRuns = topicRuns;
     this.topicResults = topicResults;
-  }
-
-  private <T> T read(Snapshot snapshot, String key, Class<T> type) {
-    String raw = snapshot.metadata().get(key);
-    return raw == null ? null : json.readValue(raw, type);
-  }
-
-  private <T> List<T> list(Snapshot snapshot, String key, Class<T> type) {
-    String raw = snapshot.metadata().get(key);
-    if (raw == null) return List.of();
-    var array = json.readTree(raw);
-    List<T> values = new ArrayList<>();
-    for (var value : array) values.add(json.treeToValue(value, type));
-    return values;
-  }
-
-  private Instant commit(Snapshot snapshot, String key) {
-    var items = list(snapshot, key, GitHubCommitResponse.class);
-    return items.isEmpty() ? null : items.getFirst().committedAt();
   }
 
   private int metric(Snapshot snapshot, Metric metric, int fallback) {
@@ -216,7 +191,7 @@ public class CollectorHistoryApplier {
   }
 
   private void discover(JobRequest job, Snapshot snapshot) {
-    for (var remote : list(snapshot, "repositories", GitHubRepositoryResponse.class)) {
+    for (var remote : snapshots.list(snapshot, "repositories", GitHubRepositoryResponse.class)) {
       if (remote.owner() == null
           || remote.owner().login() == null
           || remote.owner().login().isBlank())
@@ -282,7 +257,8 @@ public class CollectorHistoryApplier {
   private void stats(long id, JobRequest job, Snapshot snapshot) {
     var current = repositories.findById(id).orElseThrow();
     var remote =
-        Objects.requireNonNull(read(snapshot, "repository", GitHubRepositoryResponse.class));
+        Objects.requireNonNull(
+            snapshots.read(snapshot, "repository", GitHubRepositoryResponse.class));
     if (remote.id() != current.githubId())
       throw new IllegalArgumentException("Source repository identity mismatch");
     publication.metadata(id, remote, snapshot.observedAt());
@@ -298,23 +274,23 @@ public class CollectorHistoryApplier {
         contributors,
         remote.updatedAt(),
         remote.pushedAt(),
-        commit(snapshot, "latestCommits"),
+        snapshots.latestCommitAt(snapshot, "latestCommits"),
         snapshot.observedAt(),
         remote.archived());
     repositories.replaceTopics(id, remote.topicsOrEmpty());
     watches.sync(id);
-    var readme = read(snapshot, "readme", GitHubReadmeResponse.class);
+    var readme = snapshots.read(snapshot, "readme", GitHubReadmeResponse.class);
     String text = readme == null ? null : readme.decodedText();
-    var community = read(snapshot, "community", GitHubCommunityProfileResponse.class);
+    var community = snapshots.read(snapshot, "community", GitHubCommunityProfileResponse.class);
     var files =
         community == null
             ? GitHubCommunityProfileResponse.GitHubCommunityFiles.empty()
             : community.filesOrEmpty();
     var previous = repositories.findHealth(id).orElse(RepositoryHealthFacts.empty());
-    var preview = read(snapshot, "socialPreview", tools.jackson.databind.JsonNode.class);
+    var preview = snapshots.socialPreview(snapshot);
     boolean custom =
-        preview != null && preview.hasNonNull("usesCustomOpenGraphImage")
-            ? preview.get("usesCustomOpenGraphImage").asBoolean()
+        preview.usesCustomOpenGraphImage() != null
+            ? preview.usesCustomOpenGraphImage()
             : previous.hasSocialPreview();
     repositories.upsertHealth(
         id,
@@ -336,7 +312,7 @@ public class CollectorHistoryApplier {
             community == null ? previous.hasPullRequestTemplate() : files.hasPullRequestTemplate(),
             custom));
     if ("true".equals(snapshot.metadata().get("releaseFetched"))) {
-      var release = read(snapshot, "latestRelease", GitHubReleaseItem.class);
+      var release = snapshots.read(snapshot, "latestRelease", GitHubReleaseItem.class);
       repositories.updateLastReleaseAt(id, release == null ? null : release.timestamp());
     }
     stats.upsertDailyStats(
@@ -352,30 +328,7 @@ public class CollectorHistoryApplier {
   }
 
   private void growth(long id, Map<String, Object> task, JobRequest job, Snapshot snapshot) {
-    var remote =
-        Objects.requireNonNull(read(snapshot, "repository", GitHubRepositoryResponse.class));
-    var readme = read(snapshot, "readme", GitHubReadmeResponse.class);
-    var preview = read(snapshot, "socialPreview", tools.jackson.databind.JsonNode.class);
-    Boolean custom =
-        preview != null && preview.hasNonNull("usesCustomOpenGraphImage")
-            ? preview.get("usesCustomOpenGraphImage").asBoolean()
-            : null;
-    String previewUrl =
-        preview != null && preview.hasNonNull("openGraphImageUrl")
-            ? preview.get("openGraphImageUrl").asText()
-            : null;
-    var observation =
-        new GitHubActivitySnapshot(
-            remote,
-            readme == null ? null : readme.decodedText(),
-            readme == null ? null : readme.sha(),
-            commit(snapshot, "readmeCommits"),
-            list(snapshot, "issues", GitHubIssueItem.class),
-            list(snapshot, "pulls", GitHubPullItem.class),
-            list(snapshot, "releases", GitHubReleaseItem.class),
-            list(snapshot, "contributors", GitHubContributorItem.class),
-            custom,
-            previewUrl);
+    var observation = snapshots.activitySnapshot(snapshot);
     var previous = eventState.find(id);
     var settings =
         json.readTree(task.get("configuration_snapshot").toString()).path("growthEventSettings");
@@ -386,13 +339,13 @@ public class CollectorHistoryApplier {
     if (observation.readmeCommittedAt() != null)
       events.pullEventAtBack(
           id, GrowthEventCatalog.README_SIGNIFICANTLY_CHANGED, observation.readmeCommittedAt());
-    if (remote.updatedAt() != null)
+    if (observation.repository().updatedAt() != null)
       for (String type :
           List.of(
               GrowthEventCatalog.DESCRIPTION_CHANGED,
               GrowthEventCatalog.TOPICS_CHANGED,
               GrowthEventCatalog.HOMEPAGE_CHANGED))
-        events.pullEventAtBack(id, type, remote.updatedAt());
+        events.pullEventAtBack(id, type, observation.repository().updatedAt());
     eventState.upsert(
         id, GrowthEventDetections.snapshot(previous, observation, job.repository().owner()));
   }
@@ -409,12 +362,11 @@ public class CollectorHistoryApplier {
       searchRuns.insertIgnore(targetId, repository, job.businessDate());
       run = searchRuns.find(targetId, job.businessDate()).orElseThrow().id();
     }
-    var raw = json.readTree(snapshot.metadata().getOrDefault("search", "{\"items\":[]}"));
+    var search = snapshots.search(snapshot);
     if (topic) {
       List<TopicResult> rows = new ArrayList<>();
       int pos = 1;
-      for (var value : raw.path("items")) {
-        var item = json.treeToValue(value, GitHubSearchItem.class);
+      for (var item : search.items()) {
         rows.add(
             new TopicResult(
                 null,
@@ -436,9 +388,8 @@ public class CollectorHistoryApplier {
     } else {
       List<com.kholodilin.repogrowth.search.model.SearchResult> rows = new ArrayList<>();
       int pos = 1;
-      for (var value : raw.path("items"))
-        rows.add(
-            enricher.fromSearchItem(run, pos++, json.treeToValue(value, GitHubSearchItem.class)));
+      for (var item : search.items())
+        rows.add(enricher.fromSearchItem(run, pos++, item));
       searchResults.replaceAll(run, rows);
       String sort = job.parameters().sort();
       String sortMode = sort == null || sort.isBlank() ? "stars" : sort;
@@ -447,11 +398,7 @@ public class CollectorHistoryApplier {
       boolean enriched = rows.stream().allMatch(row -> row.metadataUpdatedAt() != null);
       searchRuns.markEnrichment(run, enriched ? "SUCCESS" : "PARTIAL");
     }
-    boolean publicRows = job.parameters().publicOnly();
-    for (var item : raw.path("items"))
-      if (!item.hasNonNull("private")
-          || !item.get("private").isBoolean()
-          || item.get("private").asBoolean()) publicRows = false;
+    boolean publicRows = job.parameters().publicOnly() && search.allKnownPublic();
     if (topic) topicRuns.updateSnapshotScope(run, snapshot.observedAt(), publicRows);
     else searchRuns.updateSnapshotScope(run, snapshot.observedAt(), publicRows);
     history.insertHistoryMapping(task, job.type().name(), run);

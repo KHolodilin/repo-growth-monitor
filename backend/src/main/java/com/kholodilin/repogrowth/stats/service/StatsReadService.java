@@ -277,9 +277,9 @@ public class StatsReadService {
 
   private DashboardPeriod periodForStats(List<Long> repositoryIds, String periodParam) {
     LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
-    String normalized = DashboardPeriod.normalize(periodParam);
+    Period period = PeriodParser.parse(periodParam);
     LocalDate earliest = null;
-    if ("all".equals(normalized)) {
+    if (period.allTime()) {
       for (Long repositoryId : repositoryIds) {
         LocalDate repoEarliest = stats.earliestDailyStatsDate(repositoryId).orElse(null);
         if (repoEarliest != null && (earliest == null || repoEarliest.isBefore(earliest))) {
@@ -290,7 +290,7 @@ public class StatsReadService {
         earliest = today;
       }
     }
-    return DashboardPeriod.of(periodParam, today, earliest);
+    return DashboardPeriod.of(period, today, earliest);
   }
 
   private record History(

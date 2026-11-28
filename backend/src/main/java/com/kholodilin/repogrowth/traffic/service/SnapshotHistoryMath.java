@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.traffic.service;
 
+import com.kholodilin.repogrowth.traffic.model.SnapshotObservation;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -22,9 +23,6 @@ public final class SnapshotHistoryMath {
 
   private SnapshotHistoryMath() {}
 
-  public record Observation(
-      LocalDate snapshotDate, String key, String title, int views, int uniqueVisitors) {}
-
   public record Cell(
       LocalDate date,
       Integer visitors,
@@ -38,9 +36,9 @@ public final class SnapshotHistoryMath {
   public record Result(List<LocalDate> dates, List<Row> rows) {}
 
   public static Result pivot(
-      List<Observation> snapshots, LocalDate fromInclusive, LocalDate toInclusive) {
-    TreeMap<LocalDate, Map<String, Observation>> byDate = new TreeMap<>();
-    for (Observation snapshot : snapshots) {
+      List<SnapshotObservation> snapshots, LocalDate fromInclusive, LocalDate toInclusive) {
+    TreeMap<LocalDate, Map<String, SnapshotObservation>> byDate = new TreeMap<>();
+    for (SnapshotObservation snapshot : snapshots) {
       var day = byDate.computeIfAbsent(snapshot.snapshotDate(), date -> new LinkedHashMap<>());
       if (snapshot.key() != null) day.put(snapshot.key(), snapshot);
     }
@@ -71,8 +69,8 @@ public final class SnapshotHistoryMath {
   }
 
   private static Cell cell(
-      TreeMap<LocalDate, Map<String, Observation>> byDate, LocalDate date, String key) {
-    Observation current = byDate.get(date).get(key);
+      TreeMap<LocalDate, Map<String, SnapshotObservation>> byDate, LocalDate date, String key) {
+    SnapshotObservation current = byDate.get(date).get(key);
     if (current == null) {
       return new Cell(date, null, null, null, null, false);
     }
@@ -80,7 +78,7 @@ public final class SnapshotHistoryMath {
     if (previousDate == null) {
       return new Cell(date, current.uniqueVisitors(), current.views(), null, null, false);
     }
-    Observation previous = byDate.get(previousDate).get(key);
+    SnapshotObservation previous = byDate.get(previousDate).get(key);
     if (previous == null) {
       return new Cell(date, current.uniqueVisitors(), current.views(), null, null, true);
     }
@@ -94,10 +92,10 @@ public final class SnapshotHistoryMath {
   }
 
   private static Map<String, String> latestTitles(
-      TreeMap<LocalDate, Map<String, Observation>> byDate, List<LocalDate> dates) {
+      TreeMap<LocalDate, Map<String, SnapshotObservation>> byDate, List<LocalDate> dates) {
     Map<String, String> titles = new HashMap<>();
     for (LocalDate date : dates) {
-      for (Observation snapshot : byDate.get(date).values()) {
+      for (SnapshotObservation snapshot : byDate.get(date).values()) {
         if (snapshot.title() != null) {
           titles.put(snapshot.key(), snapshot.title());
         }

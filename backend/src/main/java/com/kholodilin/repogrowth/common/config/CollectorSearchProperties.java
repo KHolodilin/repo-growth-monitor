@@ -38,4 +38,9 @@ public record CollectorSearchProperties(String rankSort, String rankSortOrder) {
   public String sortModeLabel() {
     return rankSort;
   }
+
+  public com.kholodilin.repogrowth.common.model.CollectorSearchSettings toSettings() {
+    return new com.kholodilin.repogrowth.common.model.CollectorSearchSettings(
+        rankSort, rankSortOrder);
+  }
 }

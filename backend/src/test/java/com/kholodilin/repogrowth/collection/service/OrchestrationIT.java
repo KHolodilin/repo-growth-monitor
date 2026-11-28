@@ -10,16 +10,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.collection.configuration.OrchestrationProperties;
+import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.integration.CollectorNodeClient;
 import com.kholodilin.repogrowth.collection.integration.CollectorTransport;
-import com.kholodilin.repogrowth.collection.planner.*;
+import com.kholodilin.repogrowth.collection.service.PlanningWindow;
+import com.kholodilin.repogrowth.collection.service.SnapshotSchedule;
 import com.kholodilin.repogrowth.collection.service.CollectionPlanner;
 import com.kholodilin.repogrowth.collection.service.DailyPlanner;
 import com.kholodilin.repogrowth.collection.model.DispatchClaim;
 import com.kholodilin.repogrowth.collection.model.DispatchError;
 import com.kholodilin.repogrowth.collection.repository.DispatchRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.identity.mock.MockUserCatalog;
+import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.security.*;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
@@ -159,10 +161,10 @@ class OrchestrationIT extends AbstractPostgresTest {
         .hasSize(8); // five repository, one query, two topic/language watches
     assertThat(count("collection_attempt")).isEqualTo(8);
     assertThat(count("collector_dispatch")).isEqualTo(8);
-    var first = dispatch.claim("sender").orElseThrow();
-    assertThat(first.request().repository())
+    var first = dispatch.claim("sender", Duration.ofSeconds(30)).orElseThrow();
+    assertThat(json.readValue(first.requestJson(), JobRequest.class).repository())
         .isEqualTo(new RepositoryTarget("202", "KHolodilin", "repo-growth-monitor"));
-    assertThat(first.request().requestId()).isEqualTo(created.requestId());
+    assertThat(first.requestId()).isEqualTo(created.requestId());
     String before =
         jdbc.queryForObject(
             "SELECT configuration_snapshot::text FROM collection_task WHERE task_type='SEARCH_QUERY'",
@@ -274,8 +276,8 @@ class OrchestrationIT extends AbstractPostgresTest {
   @Test
   void lostAcceptanceIsResentWithIdenticalAttemptAndPayload() {
     service.manual(repositoryId, day);
-    var original = dispatch.claim("crashed-sender").orElseThrow();
-    accept(original.request());
+    var original = dispatch.claim("crashed-sender", Duration.ofSeconds(30)).orElseThrow();
+    accept(json.readValue(original.requestJson(), JobRequest.class));
     transport.send(original); // Response received, sender crashes before durable ACK.
     jdbc.update(
         "UPDATE collector_dispatch SET locked_until=clock_timestamp()-interval '1 second' WHERE id=?",
@@ -292,7 +294,7 @@ class OrchestrationIT extends AbstractPostgresTest {
     server.verify(
         2,
         postRequestedFor(urlEqualTo("/internal/v1/jobs"))
-            .withHeader("Idempotency-Key", equalTo(original.request().attemptId().toString()))
+            .withHeader("Idempotency-Key", equalTo(original.attemptId().toString()))
             .withHeader("Authorization", equalTo("Bearer service-test-secret")));
     var requests = server.findAll(postRequestedFor(urlEqualTo("/internal/v1/jobs")));
     assertThat(requests.get(0).getBodyAsString()).isEqualTo(requests.get(1).getBodyAsString());
@@ -302,8 +304,8 @@ class OrchestrationIT extends AbstractPostgresTest {
                 new JobAccepted(
                     1,
                     UUID.randomUUID(),
-                    original.request().jobId(),
-                    original.request().attemptId(),
+                    original.jobId(),
+                    original.attemptId(),
                     JobState.ACCEPTED,
                     Instant.now())))
         .isFalse();
@@ -312,19 +314,19 @@ class OrchestrationIT extends AbstractPostgresTest {
   @Test
   void callbackBeforeAckDoesNotDowngradeCompletedState() {
     service.manual(repositoryId, day);
-    var claim = dispatch.claim("sender").orElseThrow();
+    var claim = dispatch.claim("sender", Duration.ofSeconds(30)).orElseThrow();
     jdbc.update(
         "UPDATE collection_attempt SET state='SUCCEEDED',completed_at=clock_timestamp() WHERE public_id=?",
-        claim.request().attemptId());
+        claim.attemptId());
     jdbc.update(
         "UPDATE collection_task SET state='SUCCEEDED',completed_at=clock_timestamp() WHERE public_id=?",
-        claim.request().jobId());
+        claim.jobId());
     var accepted =
         new JobAccepted(
             1,
             UUID.randomUUID(),
-            claim.request().jobId(),
-            claim.request().attemptId(),
+            claim.jobId(),
+            claim.attemptId(),
             JobState.ACCEPTED,
             Instant.now());
     assertThat(dispatch.acknowledge(claim, accepted)).isTrue();
@@ -332,13 +334,13 @@ class OrchestrationIT extends AbstractPostgresTest {
             jdbc.queryForObject(
                 "SELECT state FROM collection_attempt WHERE public_id=?",
                 String.class,
-                claim.request().attemptId()))
+                claim.attemptId()))
         .isEqualTo("SUCCEEDED");
     assertThat(
             jdbc.queryForObject(
                 "SELECT state FROM collection_task WHERE public_id=?",
                 String.class,
-                claim.request().jobId()))
+                claim.jobId()))
         .isEqualTo("SUCCEEDED");
   }
 
@@ -366,7 +368,7 @@ class OrchestrationIT extends AbstractPostgresTest {
     service.manual(repositoryId, day);
     try (var pool = Executors.newFixedThreadPool(4)) {
       List<Callable<Optional<DispatchClaim>>> work = new ArrayList<>();
-      for (int i = 0; i < 12; i++) work.add(() -> dispatch.claim(UUID.randomUUID().toString()));
+      for (int i = 0; i < 12; i++) work.add(() -> dispatch.claim(UUID.randomUUID().toString(), Duration.ofSeconds(30)));
       Set<Long> ids = new HashSet<>();
       for (var future : pool.invokeAll(work))
         future.get().ifPresent(c -> assertThat(ids.add(c.id())).isTrue());
@@ -374,7 +376,7 @@ class OrchestrationIT extends AbstractPostgresTest {
     }
     assertThat(dispatcher.dispatchOne()).isFalse();
     jdbc.update("UPDATE collector_dispatch SET locked_until=clock_timestamp()-interval '1 second'");
-    var claim = dispatch.claim("recovered").orElseThrow();
+    var claim = dispatch.claim("recovered", Duration.ofSeconds(30)).orElseThrow();
     assertThatThrownBy(() ->
             dispatch.acknowledge(
                 claim,
@@ -382,12 +384,12 @@ class OrchestrationIT extends AbstractPostgresTest {
                     1,
                     UUID.randomUUID(),
                     UUID.randomUUID(),
-                    claim.request().attemptId(),
+                    claim.attemptId(),
                     JobState.ACCEPTED,
                     Instant.now())))
         .hasMessageContaining("identity mismatch");
-    assertThat(dispatch.failed(claim, DispatchError.TRANSPORT, true)).isTrue();
-    assertThat(dispatch.failed(claim, DispatchError.TRANSPORT, true)).isFalse();
+    assertThat(dispatch.failed(claim, DispatchError.TRANSPORT, true, Duration.ofSeconds(5))).isTrue();
+    assertThat(dispatch.failed(claim, DispatchError.TRANSPORT, true, Duration.ofSeconds(5))).isFalse();
     assertThatThrownBy(() -> new TransactionTemplate(tm).execute(s -> dispatcher.dispatchOne()))
         .hasMessageContaining("outside a transaction");
   }
@@ -452,7 +454,7 @@ class OrchestrationIT extends AbstractPostgresTest {
   @Test
   void senderFailureRollsBackAckAndDoesNotLeakAnOpenTransaction() {
     service.manual(repositoryId, day);
-    var claim = dispatch.claim("sender").orElseThrow();
+    var claim = dispatch.claim("sender", Duration.ofSeconds(30)).orElseThrow();
     jdbc.execute(
         "CREATE FUNCTION reject_dispatch_ack() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.state='ACKED' THEN RAISE EXCEPTION 'test crash'; END IF; RETURN NEW; END $$");
     jdbc.execute(
@@ -464,8 +466,8 @@ class OrchestrationIT extends AbstractPostgresTest {
                   new JobAccepted(
                       1,
                       UUID.randomUUID(),
-                      claim.request().jobId(),
-                      claim.request().attemptId(),
+                      claim.jobId(),
+                      claim.attemptId(),
                       JobState.ACCEPTED,
                       Instant.now())))
           .isInstanceOf(RuntimeException.class);
@@ -473,13 +475,13 @@ class OrchestrationIT extends AbstractPostgresTest {
               jdbc.queryForObject(
                   "SELECT state FROM collection_attempt WHERE public_id=?",
                   String.class,
-                  claim.request().attemptId()))
+                  claim.attemptId()))
           .isEqualTo("ASSIGNED");
       assertThat(
               jdbc.queryForObject(
                   "SELECT state FROM collection_task WHERE public_id=?",
                   String.class,
-                  claim.request().jobId()))
+                  claim.jobId()))
           .isEqualTo("READY");
     } finally {
       jdbc.execute("DROP TRIGGER dispatch_ack_crash ON collector_dispatch");
@@ -496,7 +498,7 @@ class OrchestrationIT extends AbstractPostgresTest {
     UUID original =
         jdbc.queryForObject(
             "SELECT current_attempt_id FROM collection_task WHERE public_id=?", UUID.class, job);
-    var claim = dispatch.claim("old-sender").orElseThrow();
+    var claim = dispatch.claim("old-sender", Duration.ofSeconds(30)).orElseThrow();
     jdbc.update(
         "UPDATE collection_attempt SET assigned_at=clock_timestamp()-interval '3 minutes' WHERE public_id=?",
         original);
@@ -607,7 +609,7 @@ class OrchestrationIT extends AbstractPostgresTest {
 
   @Test
   void nodeStatusClientUsesConfiguredAuthenticationAndNeverFollowsRedirects() {
-    var client = new CollectorNodeClient(context.getBean(OrchestrationProperties.class), json);
+    var client = new CollectorNodeClient(context.getBean(OrchestrationSettings.class), json);
     server.stubFor(
         get(urlEqualTo("/internal/v1/status"))
             .willReturn(

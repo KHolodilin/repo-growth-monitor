@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.traffic.service;
 
-import com.kholodilin.repogrowth.common.config.TrafficProperties;
+import com.kholodilin.repogrowth.traffic.model.TrafficSettings;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -16,9 +16,9 @@ public class ServicePathClassifier {
 
   private final Set<String> serviceSegments;
 
-  public ServicePathClassifier(TrafficProperties properties) {
+  public ServicePathClassifier(TrafficSettings settings) {
     this.serviceSegments =
-        properties.servicePaths().stream()
+        settings.servicePaths().stream()
             .map(segment -> segment.replace("/", "").toLowerCase(Locale.ROOT))
             .filter(segment -> !segment.isEmpty())
             .collect(Collectors.toUnmodifiableSet());

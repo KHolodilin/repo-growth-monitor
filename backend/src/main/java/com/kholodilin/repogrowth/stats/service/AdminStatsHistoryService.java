@@ -2,8 +2,10 @@ package com.kholodilin.repogrowth.stats.service;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
+import com.kholodilin.repogrowth.common.api.PeriodParser;
 import com.kholodilin.repogrowth.common.model.GrowthMath;
 import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
+import com.kholodilin.repogrowth.common.model.period.Period;
 import com.kholodilin.repogrowth.stats.model.RepositoryDailyStats;
 import com.kholodilin.repogrowth.stats.repository.StatsJdbcRepository;
 import java.time.Clock;
@@ -84,12 +86,12 @@ public class AdminStatsHistoryService {
 
   private DashboardPeriod periodForStats(long repositoryId, String periodParam) {
     LocalDate today = LocalDate.now(clock);
-    String normalized = DashboardPeriod.normalize(periodParam);
+    Period period = PeriodParser.parse(periodParam);
     LocalDate earliest = null;
-    if ("all".equals(normalized)) {
+    if (period.allTime()) {
       earliest = statsJdbcRepository.earliestDailyStatsDate(repositoryId).orElse(today);
     }
-    return DashboardPeriod.of(periodParam, today, earliest);
+    return DashboardPeriod.of(period, today, earliest);
   }
 
 

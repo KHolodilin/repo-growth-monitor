@@ -5,10 +5,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
-import com.kholodilin.repogrowth.collection.configuration.OrchestrationProperties;
+import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequestJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.common.config.CollectorSearchProperties;
+import com.kholodilin.repogrowth.common.model.CollectorSearchSettings;
 import com.kholodilin.repogrowth.events.repository.GrowthEventSettingJdbcRepository;
 import com.kholodilin.repogrowth.search.repository.SearchQueryJdbcRepository;
 import com.kholodilin.repogrowth.topics.repository.TopicWatchJdbcRepository;
@@ -29,14 +29,14 @@ class CollectionRequestServiceRefreshTest {
         new CollectionRequestService(
             requests,
             mock(PlatformTransactionManager.class),
-            mock(OrchestrationProperties.class),
+            mock(OrchestrationSettings.class),
             mock(RepositoryJdbcRepository.class),
             mock(SearchQueryJdbcRepository.class),
             mock(TopicWatchJdbcRepository.class),
             mock(JsonMapper.class),
             mock(TopicWatchSync.class),
             mock(GrowthEventSettingJdbcRepository.class),
-            new CollectorSearchProperties(null, null));
+            new CollectorSearchSettings("best_match", "desc"));
 
     assertThatThrownBy(() -> service.refresh(LocalDate.of(2026, 11, 22)))
         .isInstanceOf(ApiException.class)

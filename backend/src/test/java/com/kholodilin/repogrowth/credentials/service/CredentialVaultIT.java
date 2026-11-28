@@ -9,7 +9,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.collection.service.CollectionRequestService;
 import com.kholodilin.repogrowth.collection.service.SharedGitHubBudget;
 import com.kholodilin.repogrowth.credentials.controller.CredentialController;
-import com.kholodilin.repogrowth.identity.mock.MockUserCatalog;
+import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import com.kholodilin.repogrowth.identity.security.*;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
 import com.kholodilin.repogrowth.identity.security.SecurityAuthorities;
@@ -459,7 +459,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
     var job = typedTask(TaskType.STATS);
     var delivered = result(job, 7);
     callback(delivered, NODE_A, 204);
-    var claim = dispatch.claim("sender").orElseThrow();
+    var claim = dispatch.claim("sender", Duration.ofSeconds(30)).orElseThrow();
     assertThat(
             dispatch.acknowledge(
                 claim,
@@ -587,7 +587,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
   @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
 
   @Autowired
-  com.kholodilin.repogrowth.collection.configuration.OrchestrationProperties orchestration;
+  com.kholodilin.repogrowth.collection.model.OrchestrationSettings orchestration;
 
   com.kholodilin.repogrowth.collection.integration.CollectorNodeClient nodeClient;
 
@@ -604,10 +604,11 @@ class CredentialVaultIT extends AbstractPostgresTest {
         transactionManager,
         orchestration,
         new com.kholodilin.repogrowth.collection.configuration.RecoveryProperties(
-            true, Duration.ofMillis(100), Duration.ZERO, Duration.ofSeconds(1), 2, 100, 3),
+            true, Duration.ofMillis(100), Duration.ZERO, Duration.ofSeconds(1), 2, 100, 3).toSettings(),
         nodeClient,
         recovery,
-        ingestion);
+        ingestion,
+        java.time.Clock.systemUTC());
   }
 
   void due() {

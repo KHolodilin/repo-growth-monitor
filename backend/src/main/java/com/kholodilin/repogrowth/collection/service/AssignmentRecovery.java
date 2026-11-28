@@ -1,13 +1,14 @@
 package com.kholodilin.repogrowth.collection.service;
 
+import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
+
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
-import com.kholodilin.repogrowth.collection.configuration.OrchestrationProperties;
+import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
+import com.kholodilin.repogrowth.collection.model.RecoverySettings;
 import com.kholodilin.repogrowth.collection.repository.AssignmentRecoveryJdbcRepository;
-import java.sql.Timestamp;
 import java.time.*;
 import java.util.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -24,28 +25,21 @@ public class AssignmentRecovery {
 
   private final AssignmentRecoveryJdbcRepository recovery;
   private final TransactionTemplate tx;
-  private final OrchestrationProperties properties;
+  private final OrchestrationSettings settings;
+  private final RecoverySettings recoverySettings;
   private final JsonMapper json;
-  private final Duration minimumAge;
-  private final int maximumAttempts;
 
   public AssignmentRecovery(
       AssignmentRecoveryJdbcRepository recovery,
       PlatformTransactionManager tm,
-      OrchestrationProperties properties,
-      JsonMapper json,
-      Environment env) {
+      OrchestrationSettings settings,
+      RecoverySettings recoverySettings,
+      JsonMapper json) {
     this.recovery = recovery;
     this.tx = new TransactionTemplate(tm);
-    this.properties = properties;
+    this.settings = settings;
+    this.recoverySettings = recoverySettings;
     this.json = json;
-    minimumAge =
-        env.getProperty(
-            "rgm.orchestration.recovery.minimum-age", Duration.class, Duration.ofMinutes(2));
-    maximumAttempts =
-        env.getProperty("rgm.orchestration.recovery.maximum-attempts", Integer.class, 3);
-    if (minimumAge.isNegative() || maximumAttempts < 1 || maximumAttempts > 10)
-      throw new IllegalArgumentException("Invalid reassignment policy");
   }
 
   public Reassigned reassign(UUID jobId, UUID expectedAttempt, String targetNode) {
@@ -67,10 +61,10 @@ public class AssignmentRecovery {
       if (!OrchestrationStates.ACTIVE_ATTEMPT.contains(prior.get("state")))
         return new Reassigned(false, jobId, expectedAttempt, OrchestrationStates.REASON_NOT_ACTIVE);
       Instant now = recovery.clockTimestamp();
-      if (((Timestamp) prior.get("assigned_at")).toInstant().plus(minimumAge).isAfter(now))
+      if (((Instant) prior.get("assigned_at")).plus(recoverySettings.minimumAge()).isAfter(now))
         return new Reassigned(false, jobId, expectedAttempt, OrchestrationStates.REASON_TOO_RECENT);
       int number = ((Number) prior.get("attempt_no")).intValue();
-      if (number >= maximumAttempts) {
+      if (number >= recoverySettings.maximumAttempts()) {
         recovery.failAttempt(expectedAttempt);
         recovery.failTask(task.get("id"));
         recovery.blockDispatch(expectedAttempt, OrchestrationStates.LAST_ERROR_ATTEMPT_LIMIT);
@@ -79,7 +73,7 @@ public class AssignmentRecovery {
             false, jobId, expectedAttempt, OrchestrationStates.REASON_ATTEMPT_LIMIT);
       }
       var target =
-          properties.nodes().stream()
+          settings.nodes().stream()
               .filter(n ->
                   n.enabled()
                       && n.key().equals(targetNode)
@@ -91,11 +85,11 @@ public class AssignmentRecovery {
                       "Reassignment requires another configured node in the same pool"));
       Long nodeId =
           recovery.upsertCollectorNode(
-              target.key(), target.pool(), OrchestrationProperties.endpoint(target));
+              target.key(), target.pool(), OrchestrationSettings.endpoint(target));
       JobRequest original = json.readValue(prior.get("payload").toString(), JobRequest.class);
       UUID next = UUID.randomUUID();
       Instant deadline =
-          now.plus(properties.jobTimeout()).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+          now.plus(settings.jobTimeout()).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
       JobRequest replacement =
           new JobRequest(
               original.schemaVersion(),
@@ -116,7 +110,7 @@ public class AssignmentRecovery {
       recovery.setCurrentAttemptReady(next, task.get("id"));
       recovery.insertDispatch(
           next,
-          OrchestrationProperties.endpoint(target),
+          OrchestrationSettings.endpoint(target),
           json.writeValueAsString(replacement),
           deadline);
       return new Reassigned(true, jobId, next, OrchestrationStates.REASON_REASSIGNED);

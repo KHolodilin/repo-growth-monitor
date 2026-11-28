@@ -1,6 +1,8 @@
 package com.kholodilin.repogrowth.credentials.repository;
 
-import com.kholodilin.repogrowth.credentials.service.CredentialEncryption;
+import com.kholodilin.repogrowth.common.repository.SqlTime;
+import com.kholodilin.repogrowth.credentials.model.CredentialLeaseRow;
+import com.kholodilin.repogrowth.credentials.model.EncryptedCredential;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -45,7 +47,7 @@ public class CredentialJdbcRepository {
   public void insertCredentialVersion(
       long credentialId,
       long version,
-      CredentialEncryption.Encrypted encrypted,
+      EncryptedCredential encrypted,
       Instant expiresAt) {
     jdbc.update(
         "INSERT INTO github_credential_version(credential_id,version,key_id,nonce,ciphertext,expires_at) VALUES (?,?,?,?,?,?)",
@@ -151,8 +153,8 @@ public class CredentialJdbcRepository {
         "SELECT id FROM collection_task WHERE public_id=? FOR SHARE", Long.class, taskPublicId);
   }
 
-  public List<Map<String, Object>> resolveLeaseRows(String taskPublicId, String attemptId, String node) {
-    return jdbc.queryForList(
+  public List<CredentialLeaseRow> resolveLeaseRows(String taskPublicId, String attemptId, String node) {
+    return jdbc.query(
         """
         SELECT t.authorization_context,c.ref,c.quota_identity,c.current_version,v.key_id,v.nonce,v.ciphertext,v.expires_at,d.deadline_at
         FROM collection_task t JOIN collection_attempt a ON a.task_id=t.id AND a.public_id=t.current_attempt_id
@@ -179,6 +181,17 @@ public class CredentialJdbcRepository {
           )
         FOR SHARE OF a,t,r,n,c,v
         """,
+        (rs, rowNum) ->
+            new CredentialLeaseRow(
+                rs.getObject("authorization_context", UUID.class),
+                rs.getString("ref"),
+                rs.getString("quota_identity"),
+                rs.getLong("current_version"),
+                rs.getString("key_id"),
+                (byte[]) rs.getObject("nonce"),
+                (byte[]) rs.getObject("ciphertext"),
+                SqlTime.instant(rs.getTimestamp("expires_at")),
+                SqlTime.instant(rs.getTimestamp("deadline_at"))),
         taskPublicId,
         attemptId,
         node);

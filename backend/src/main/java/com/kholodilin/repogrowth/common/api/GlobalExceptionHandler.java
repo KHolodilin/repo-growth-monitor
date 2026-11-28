@@ -27,7 +27,7 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler({
     org.springframework.web.bind.MissingRequestHeaderException.class,
-    com.kholodilin.repogrowth.collection.idempotency.InvalidIdempotencyKeyException.class
+    com.kholodilin.repogrowth.common.api.InvalidIdempotencyKeyException.class
   })
   public ResponseEntity<ApiError> handleInvalidRequest(Exception ex) {
     return ResponseEntity.badRequest()
@@ -43,7 +43,15 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(ApiException.class)
   public ResponseEntity<ApiError> handleApi(ApiException ex) {
     log.warn("API error category={} message={}", ex.code(), ex.getMessage());
-    return ResponseEntity.status(ex.status()).body(error(ex.code(), ex.getMessage()));
+    HttpStatus status =
+        switch (ex.kind()) {
+          case NOT_FOUND -> HttpStatus.NOT_FOUND;
+          case VALIDATION -> HttpStatus.BAD_REQUEST;
+          case UNAUTHORIZED -> HttpStatus.UNAUTHORIZED;
+          case FORBIDDEN -> HttpStatus.FORBIDDEN;
+          case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+        };
+    return ResponseEntity.status(status).body(error(ex.code(), ex.getMessage()));
   }
 
   @ExceptionHandler(GitHubException.class)

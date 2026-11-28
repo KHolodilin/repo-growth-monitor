@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.credentials.configuration;
 
+import com.kholodilin.repogrowth.credentials.model.CredentialVaultSettings;
 import java.time.Duration;
 import java.util.*;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -16,6 +17,10 @@ public record CredentialVaultProperties(
       throw new IllegalArgumentException("Credential cache lease must be positive and at most 24h");
     if (enabled && (activeKeyId == null || !encryptionKeys.containsKey(activeKeyId)))
       throw new IllegalArgumentException("An external active encryption key is required");
+  }
+
+  public CredentialVaultSettings toSettings() {
+    return new CredentialVaultSettings(enabled, activeKeyId, encryptionKeys, cacheLease);
   }
 
   @Override

@@ -9,7 +9,7 @@ import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.events.detect.CandidateEvent;
+import com.kholodilin.repogrowth.events.model.CandidateEvent;
 import com.kholodilin.repogrowth.events.model.GrowthEvent;
 import com.kholodilin.repogrowth.events.model.GrowthEventCatalog;
 import com.kholodilin.repogrowth.events.model.GrowthEventSetting;

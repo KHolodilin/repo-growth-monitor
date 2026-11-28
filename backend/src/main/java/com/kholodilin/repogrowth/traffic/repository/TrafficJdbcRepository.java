@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.traffic.repository;
 
-import com.kholodilin.repogrowth.common.persistence.SqlTime;
+import com.kholodilin.repogrowth.common.repository.SqlTime;
 import com.kholodilin.repogrowth.traffic.model.DailyTotals;
 import com.kholodilin.repogrowth.traffic.model.LatestTrafficDate;
 import com.kholodilin.repogrowth.traffic.model.PathRow;
@@ -12,7 +12,7 @@ import com.kholodilin.repogrowth.traffic.model.RepositoryPeriodTotals;
 import com.kholodilin.repogrowth.traffic.model.StoredTrafficDay;
 import com.kholodilin.repogrowth.traffic.model.TrafficDaily;
 import com.kholodilin.repogrowth.traffic.model.TrafficTotals;
-import com.kholodilin.repogrowth.traffic.service.SnapshotHistoryMath.Observation;
+import com.kholodilin.repogrowth.traffic.model.SnapshotObservation;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -537,9 +537,9 @@ public class TrafficJdbcRepository {
         .optional();
   }
 
-  public List<Observation> referrerSnapshotsForDelta(
+  public List<SnapshotObservation> referrerSnapshotsForDelta(
       long repositoryId, LocalDate fromInclusive, LocalDate toInclusive) {
-    List<Observation> observations =
+    List<SnapshotObservation> observations =
         jdbcClient
             .sql(
                 """
@@ -562,7 +562,7 @@ public class TrafficJdbcRepository {
             .param("fromDate", fromInclusive)
             .param("toDate", toInclusive)
             .query((rs, rowNum) ->
-                new Observation(
+                new SnapshotObservation(
                     rs.getObject("snapshot_date", LocalDate.class),
                     rs.getString("referrer"),
                     null,
@@ -572,9 +572,9 @@ public class TrafficJdbcRepository {
     return withEmptySnapshots(observations, repositoryId, "REFERRERS", fromInclusive, toInclusive);
   }
 
-  public List<Observation> pathSnapshotsForDelta(
+  public List<SnapshotObservation> pathSnapshotsForDelta(
       long repositoryId, LocalDate fromInclusive, LocalDate toInclusive, boolean includeService) {
-    List<Observation> observations =
+    List<SnapshotObservation> observations =
         jdbcClient
             .sql(
                 """
@@ -600,7 +600,7 @@ public class TrafficJdbcRepository {
             .param("toDate", toInclusive)
             .param("includeService", includeService)
             .query((rs, rowNum) ->
-                new Observation(
+                new SnapshotObservation(
                     rs.getObject("snapshot_date", LocalDate.class),
                     rs.getString("path"),
                     rs.getString("title"),
@@ -719,9 +719,9 @@ public class TrafficJdbcRepository {
         .orElse(null);
   }
 
-  private List<Observation> withEmptySnapshots(
-      List<Observation> rows, long repositoryId, String family, LocalDate from, LocalDate to) {
-    List<Observation> result = new ArrayList<>(rows);
+  private List<SnapshotObservation> withEmptySnapshots(
+      List<SnapshotObservation> rows, long repositoryId, String family, LocalDate from, LocalDate to) {
+    List<SnapshotObservation> result = new ArrayList<>(rows);
     var dates =
         jdbcClient
             .sql(
@@ -734,7 +734,7 @@ public class TrafficJdbcRepository {
             .list();
     for (var date : dates)
       if (result.stream().noneMatch(row -> row.snapshotDate().equals(date)))
-        result.add(new Observation(date, null, null, 0, 0));
+        result.add(new SnapshotObservation(date, null, null, 0, 0));
     return result;
   }
 

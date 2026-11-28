@@ -1,9 +1,11 @@
 package com.kholodilin.repogrowth.administration.repository;
 
 import com.kholodilin.repogrowth.administration.model.PublicationModule;
+import com.kholodilin.repogrowth.common.repository.SqlTime;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -26,8 +28,15 @@ public class PublicationJdbcRepository {
 
   public Optional<Map<String, Object>> lockRepositoryPublicationRow(long repositoryId) {
     var rows =
-        jdbc.queryForList(
+        jdbc.query(
             "SELECT o.login,r.visibility,r.visibility_verified_at FROM repository r JOIN github_owner o ON o.id=r.owner_id WHERE r.id=? FOR UPDATE OF r",
+            (rs, rowNum) -> {
+              Map<String, Object> row = new LinkedHashMap<>();
+              row.put("login", rs.getString("login"));
+              row.put("visibility", rs.getString("visibility"));
+              row.put("visibility_verified_at", SqlTime.instant(rs.getTimestamp("visibility_verified_at")));
+              return row;
+            },
             repositoryId);
     return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
   }

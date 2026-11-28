@@ -6,9 +6,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.kholodilin.repogrowth.identity.config.AuthProperties;
-import com.kholodilin.repogrowth.identity.config.AuthProvider;
-import com.kholodilin.repogrowth.identity.mock.MockUserCatalog;
+import com.kholodilin.repogrowth.identity.model.AuthSettings;
+import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
@@ -33,10 +32,10 @@ class MockUserCatalogTest {
 
   @Test
   void loadsUsersAndSkipsSyncWhenNotMock() {
-    AuthProperties properties =
-        new AuthProperties("zitadel", false, Duration.ofHours(1), Duration.ofHours(2), null, null);
+    AuthSettings settings =
+        new AuthSettings(Duration.ofHours(1), Duration.ofHours(2), null, "classpath:auth/mock-users.yml", false);
     MockUserCatalog catalog =
-        new MockUserCatalog(properties, AuthProvider.ZITADEL, users, new DefaultResourceLoader());
+        new MockUserCatalog(settings, users, new DefaultResourceLoader());
     assertThat(catalog.find(null)).isEmpty();
     assertThat(catalog.find("admin")).isPresent();
     assertThat(catalog.all()).hasSize(3);
@@ -50,9 +49,10 @@ class MockUserCatalogTest {
 
   @Test
   void requireSyncedCreatesUser() {
-    AuthProperties properties = new AuthProperties("mock", false, null, null, null, null);
+    AuthSettings settings =
+        new AuthSettings(Duration.ofHours(8), Duration.ofHours(24), null, "classpath:auth/mock-users.yml", true);
     MockUserCatalog catalog =
-        new MockUserCatalog(properties, AuthProvider.MOCK, users, new DefaultResourceLoader());
+        new MockUserCatalog(settings, users, new DefaultResourceLoader());
     AppUser user =
         new AppUser(
             1L,
@@ -86,10 +86,10 @@ class MockUserCatalogTest {
           - username: "on"
             enabled: true
         """;
-    AuthProperties properties =
-        new AuthProperties("mock", false, null, null, null, new AuthProperties.Mock("mem:users"));
+    AuthSettings settings =
+        new AuthSettings(Duration.ofHours(8), Duration.ofHours(24), null, "mem:users", true);
     MockUserCatalog catalog =
-        new MockUserCatalog(properties, AuthProvider.MOCK, users, resourceLoader(yaml));
+        new MockUserCatalog(settings, users, resourceLoader(yaml));
     assertThat(catalog.find("ok")).isPresent();
     assertThat(catalog.find("ok").orElseThrow().enabled()).isFalse();
     assertThat(catalog.find("on")).isPresent();
@@ -98,24 +98,24 @@ class MockUserCatalogTest {
 
   @Test
   void loadReturnsEmptyWhenRootOrUsersMissing() {
-    AuthProperties properties =
-        new AuthProperties("mock", false, null, null, null, new AuthProperties.Mock("mem:empty"));
-    assertThat(new MockUserCatalog(properties, AuthProvider.MOCK, users, resourceLoader("")).all())
+    AuthSettings settings =
+        new AuthSettings(Duration.ofHours(8), Duration.ofHours(24), null, "mem:empty", true);
+    assertThat(new MockUserCatalog(settings, users, resourceLoader("")).all())
         .isEmpty();
     assertThat(
-            new MockUserCatalog(properties, AuthProvider.MOCK, users, resourceLoader("users: {}"))
+            new MockUserCatalog(settings, users, resourceLoader("users: {}"))
                 .all())
         .isEmpty();
     assertThat(
-            new MockUserCatalog(properties, AuthProvider.MOCK, users, resourceLoader("other: 1"))
+            new MockUserCatalog(settings, users, resourceLoader("other: 1"))
                 .all())
         .isEmpty();
   }
 
   @Test
   void loadWrapsIoException() {
-    AuthProperties properties =
-        new AuthProperties("mock", false, null, null, null, new AuthProperties.Mock("broken"));
+    AuthSettings properties =
+        new AuthSettings(Duration.ofHours(8), Duration.ofHours(24), null, "broken", true);
     ResourceLoader loader =
         new ResourceLoader() {
           @Override
@@ -178,7 +178,7 @@ class MockUserCatalogTest {
             return getClass().getClassLoader();
           }
         };
-    assertThatThrownBy(() -> new MockUserCatalog(properties, AuthProvider.MOCK, users, loader))
+    assertThatThrownBy(() -> new MockUserCatalog(properties, users, loader))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("Could not load mock users");
   }

@@ -4,10 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
-import com.kholodilin.repogrowth.identity.config.AuthProvider;
-import com.kholodilin.repogrowth.identity.mock.MockAuthenticationProvider;
-import com.kholodilin.repogrowth.identity.mock.MockUserCatalog;
-import com.kholodilin.repogrowth.identity.mock.MockUserDefinition;
+import com.kholodilin.repogrowth.identity.security.AuthProvider;
+import com.kholodilin.repogrowth.identity.security.MockAuthenticationProvider;
+import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
+import com.kholodilin.repogrowth.identity.model.MockUserDefinition;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;

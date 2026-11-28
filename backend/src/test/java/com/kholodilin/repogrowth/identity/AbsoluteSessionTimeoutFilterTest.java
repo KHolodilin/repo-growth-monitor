@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
-import com.kholodilin.repogrowth.identity.config.AuthProperties;
+import com.kholodilin.repogrowth.identity.model.AuthSettings;
 import com.kholodilin.repogrowth.identity.security.AbsoluteSessionTimeoutFilter;
 import jakarta.servlet.FilterChain;
 import java.time.Clock;
@@ -21,9 +21,9 @@ class AbsoluteSessionTimeoutFilterTest {
   void invalidatesExpiredSession() throws Exception {
     Instant created = Instant.parse("2026-01-01T00:00:00Z");
     Clock clock = Clock.fixed(created.plus(Duration.ofHours(25)), ZoneOffset.UTC);
-    AuthProperties properties =
-        new AuthProperties("mock", false, Duration.ofHours(8), Duration.ofHours(24), null, null);
-    AbsoluteSessionTimeoutFilter filter = new AbsoluteSessionTimeoutFilter(properties, clock);
+    AuthSettings settings =
+        new AuthSettings(Duration.ofHours(8), Duration.ofHours(24), null, "classpath:auth/mock-users.yml", true);
+    AbsoluteSessionTimeoutFilter filter = new AbsoluteSessionTimeoutFilter(settings, clock);
 
     MockHttpServletRequest request = new MockHttpServletRequest();
     request.getSession(true).setAttribute(AbsoluteSessionTimeoutFilter.CREATED_AT_ATTR, created);
@@ -41,7 +41,7 @@ class AbsoluteSessionTimeoutFilterTest {
     Instant now = Instant.parse("2026-01-01T12:00:00Z");
     AbsoluteSessionTimeoutFilter filter =
         new AbsoluteSessionTimeoutFilter(
-            new AuthProperties("mock", false, null, Duration.ofHours(24), null, null),
+            new AuthSettings(Duration.ofHours(8), Duration.ofHours(24), null, "classpath:auth/mock-users.yml", true),
             Clock.fixed(now, ZoneOffset.UTC));
     MockHttpServletRequest request = new MockHttpServletRequest();
     request.getSession(true);

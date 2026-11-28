@@ -1,7 +1,9 @@
 package com.kholodilin.repogrowth.identity.config;
 
+import com.kholodilin.repogrowth.identity.security.AuthProvider;
 import com.kholodilin.repogrowth.administration.configuration.PublishedRepositoryReadFilter;
-import com.kholodilin.repogrowth.identity.mock.MockAuthenticationProvider;
+import com.kholodilin.repogrowth.identity.model.AuthSettings;
+import com.kholodilin.repogrowth.identity.security.MockAuthenticationProvider;
 import com.kholodilin.repogrowth.identity.security.AbsoluteSessionTimeoutFilter;
 import com.kholodilin.repogrowth.identity.security.AdminAuthorizationManager;
 import com.kholodilin.repogrowth.identity.security.AuthJsonHandlers;
@@ -45,6 +47,7 @@ public class SecurityConfig {
       HttpSecurity http,
       AuthProvider provider,
       AuthProperties properties,
+      AuthSettings authSettings,
       AdminAuthorizationManager adminAuthorizationManager,
       AuthJsonHandlers authJsonHandlers,
       MockAuthenticationProvider mockAuthenticationProvider,
@@ -125,7 +128,7 @@ public class SecurityConfig {
               .permitAll();
         })
         .addFilterBefore(
-            new AbsoluteSessionTimeoutFilter(properties, clock),
+            new AbsoluteSessionTimeoutFilter(authSettings, clock),
             UsernamePasswordAuthenticationFilter.class)
         .addFilterBefore(publishedRepositoryReadFilter, UsernamePasswordAuthenticationFilter.class)
         .addFilterAfter(csrfCookieFilter(), UsernamePasswordAuthenticationFilter.class);

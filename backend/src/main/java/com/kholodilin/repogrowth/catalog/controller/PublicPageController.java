@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.catalog.controller;
 
-import com.kholodilin.repogrowth.administration.configuration.PublicRoutes;
+import com.kholodilin.repogrowth.administration.model.PublicRoutes;
 import com.kholodilin.repogrowth.administration.service.PublicationService;
 import com.kholodilin.repogrowth.catalog.service.PublicHtmlService;
 import com.kholodilin.repogrowth.common.api.ApiException;

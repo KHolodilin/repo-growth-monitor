@@ -4,16 +4,12 @@ import com.kholodilin.repogrowth.common.config.AppProperties;
 import com.kholodilin.repogrowth.common.config.CollectionProperties;
 import com.kholodilin.repogrowth.common.config.CollectorSearchProperties;
 import com.kholodilin.repogrowth.common.config.SearchProperties;
-import com.kholodilin.repogrowth.common.config.TrafficProperties;
-import com.kholodilin.repogrowth.identity.cli.UsersCli;
-import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.AutoConfigurationExcludeFilter;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.TypeExcludeFilter;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
 
@@ -39,8 +35,7 @@ import org.springframework.context.annotation.FilterType;
   AppProperties.class,
   CollectionProperties.class,
   SearchProperties.class,
-  CollectorSearchProperties.class,
-  TrafficProperties.class
+  CollectorSearchProperties.class
 })
 public class RepoGrowthMonitorApplication {
 
@@ -49,10 +44,7 @@ public class RepoGrowthMonitorApplication {
       SpringApplication app = new SpringApplication(RepoGrowthMonitorApplication.class);
       app.setWebApplicationType(WebApplicationType.NONE);
       app.setAdditionalProfiles("cli");
-      try (ConfigurableApplicationContext context = app.run(args)) {
-        int code = new UsersCli(context.getBean(UserAccountService.class)).run(args);
-        System.exit(SpringApplication.exit(context, () -> code));
-      }
+      System.exit(SpringApplication.exit(app.run(args)));
       return;
     }
     SpringApplication.run(RepoGrowthMonitorApplication.class, args);

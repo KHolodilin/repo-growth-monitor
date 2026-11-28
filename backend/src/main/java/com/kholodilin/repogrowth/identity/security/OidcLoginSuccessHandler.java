@@ -1,8 +1,7 @@
 package com.kholodilin.repogrowth.identity.security;
 
-import com.kholodilin.repogrowth.identity.config.AuthProperties;
-import com.kholodilin.repogrowth.identity.config.AuthProvider;
 import com.kholodilin.repogrowth.identity.model.AppUser;
+import com.kholodilin.repogrowth.identity.model.AuthSettings;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,16 +25,16 @@ public class OidcLoginSuccessHandler extends SavedRequestAwareAuthenticationSucc
 
   private final UserAccountService users;
   private final AuthProvider provider;
-  private final AuthProperties properties;
+  private final AuthSettings settings;
   private final Clock clock;
   private final SecurityContextRepository securityContextRepository =
       new HttpSessionSecurityContextRepository();
 
   public OidcLoginSuccessHandler(
-      UserAccountService users, AuthProvider provider, AuthProperties properties, Clock clock) {
+      UserAccountService users, AuthProvider provider, AuthSettings settings, Clock clock) {
     this.users = users;
     this.provider = provider;
-    this.properties = properties;
+    this.settings = settings;
     this.clock = clock;
     setDefaultTargetUrl("/");
     setAlwaysUseDefaultTargetUrl(true);
@@ -87,8 +86,8 @@ public class OidcLoginSuccessHandler extends SavedRequestAwareAuthenticationSucc
     if (oidcUser.getIssuer() != null) {
       return oidcUser.getIssuer().toString();
     }
-    if (properties.oidc().issuerUri() != null && !properties.oidc().issuerUri().isBlank()) {
-      return properties.oidc().issuerUri();
+    if (settings.oidcIssuerUri() != null && !settings.oidcIssuerUri().isBlank()) {
+      return settings.oidcIssuerUri();
     }
     if (authentication instanceof OAuth2AuthenticationToken token) {
       return token.getAuthorizedClientRegistrationId();

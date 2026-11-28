@@ -10,10 +10,12 @@ import static org.mockito.Mockito.when;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
-import com.kholodilin.repogrowth.collection.planner.PlanningWindow;
+import com.kholodilin.repogrowth.collection.service.PlanningWindow;
 import com.kholodilin.repogrowth.collection.service.CollectionRequestService;
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.common.observability.AppMetrics;
+import com.kholodilin.repogrowth.common.api.ApiFailureKind;
+import com.kholodilin.repogrowth.common.api.ErrorCode;
+import com.kholodilin.repogrowth.common.logging.AppMetrics;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -21,7 +23,6 @@ import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class RepositoryServiceAccessTest {
@@ -80,7 +81,8 @@ class RepositoryServiceAccessTest {
         .isInstanceOfSatisfying(
             ApiException.class,
             ex -> {
-              assertThat(ex.status()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+              assertThat(ex.kind()).isEqualTo(ApiFailureKind.UNAVAILABLE);
+              assertThat(ex.code()).isEqualTo(ErrorCode.INTERNAL_ERROR);
               assertThat(ex.getMessage()).contains("Collector orchestration is required");
             });
     verify(repositories, never()).setTracking(13L, true);

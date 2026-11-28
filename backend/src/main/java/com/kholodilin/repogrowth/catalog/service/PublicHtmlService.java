@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.catalog.service;
 
-import com.kholodilin.repogrowth.administration.configuration.PublicationProperties;
+import com.kholodilin.repogrowth.administration.model.PublicationSettings;
 import com.kholodilin.repogrowth.administration.service.PublicationService;
 import com.kholodilin.repogrowth.catalog.repository.PublicHtmlJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
@@ -17,13 +17,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class PublicHtmlService {
 
   private final PublicationService policy;
-  private final PublicationProperties properties;
+  private final PublicationSettings settings;
   private final PublicHtmlJdbcRepository reads;
 
   public PublicHtmlService(
-      PublicationService policy, PublicationProperties properties, PublicHtmlJdbcRepository reads) {
+      PublicationService policy, PublicationSettings settings, PublicHtmlJdbcRepository reads) {
     this.policy = policy;
-    this.properties = properties;
+    this.settings = settings;
     this.reads = reads;
   }
 
@@ -84,7 +84,7 @@ public class PublicHtmlService {
   }
 
   private long ageMillis() {
-    return properties.verificationMaxAge().toMillis();
+    return settings.verificationMaxAge().toMillis();
   }
 
   private static ApiException missing() {

@@ -1,5 +1,7 @@
 package com.kholodilin.repogrowth.identity.config;
 
+import com.kholodilin.repogrowth.identity.model.AuthSettings;
+import com.kholodilin.repogrowth.identity.security.AuthProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -30,5 +32,10 @@ public class AuthConfig {
       }
     }
     return provider;
+  }
+
+  @Bean
+  AuthSettings authSettings(AuthProperties properties) {
+    return properties.toSettings();
   }
 }

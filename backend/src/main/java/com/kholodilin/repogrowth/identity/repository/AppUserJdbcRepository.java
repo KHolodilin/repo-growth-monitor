@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.identity.repository;
 
-import com.kholodilin.repogrowth.common.persistence.SqlTime;
+import com.kholodilin.repogrowth.common.repository.SqlTime;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import java.sql.Timestamp;

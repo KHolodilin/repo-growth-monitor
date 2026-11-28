@@ -5,7 +5,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.common.config.SearchProperties;
+import com.kholodilin.repogrowth.common.model.SearchSettings;
 import com.kholodilin.repogrowth.topics.repository.TopicRunJdbcRepository;
 import com.kholodilin.repogrowth.topics.repository.TopicWatchJdbcRepository;
 import com.kholodilin.repogrowth.topics.service.TopicWatchSync;
@@ -32,8 +32,8 @@ class TopicPlannerTest {
             watchRepository,
             runRepository,
             topicWatchSync,
-            new SearchProperties(
-                1, 50, Duration.ofHours(24), 30, new SearchProperties.Activity(30, 180)));
+            new SearchSettings(
+                1, 50, Duration.ofHours(24), 30, new SearchSettings.Activity(30, 180)));
   }
 
   @Test

@@ -5,7 +5,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.common.config.SearchProperties;
+import com.kholodilin.repogrowth.common.model.SearchSettings;
 import com.kholodilin.repogrowth.search.repository.SearchQueryJdbcRepository;
 import com.kholodilin.repogrowth.search.repository.SearchRunJdbcRepository;
 import java.time.Duration;
@@ -29,8 +29,8 @@ class SearchPlannerTest {
         new SearchPlanner(
             queryRepository,
             runRepository,
-            new SearchProperties(
-                1, 50, Duration.ofHours(24), 30, new SearchProperties.Activity(30, 180)));
+            new SearchSettings(
+                1, 50, Duration.ofHours(24), 30, new SearchSettings.Activity(30, 180)));
   }
 
   @Test

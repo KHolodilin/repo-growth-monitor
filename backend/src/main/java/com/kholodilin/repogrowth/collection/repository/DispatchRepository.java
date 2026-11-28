@@ -1,11 +1,10 @@
 package com.kholodilin.repogrowth.collection.repository;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
-import com.kholodilin.repogrowth.collection.configuration.OrchestrationProperties;
 import com.kholodilin.repogrowth.collection.model.DispatchClaim;
 import com.kholodilin.repogrowth.collection.model.DispatchError;
-import com.kholodilin.repogrowth.collection.service.OrchestrationStates;
-import java.sql.Timestamp;
+import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
+import com.kholodilin.repogrowth.common.repository.SqlTime;
 import java.time.*;
 import java.util.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -13,6 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @Repository
@@ -21,22 +21,20 @@ public class DispatchRepository {
   private final JdbcTemplate jdbc;
   private final TransactionTemplate tx;
   private final JsonMapper json;
-  private final OrchestrationProperties properties;
 
   public DispatchRepository(
-      JdbcTemplate jdbc,
-      PlatformTransactionManager tm,
-      JsonMapper json,
-      OrchestrationProperties properties) {
+      JdbcTemplate jdbc, PlatformTransactionManager tm, JsonMapper json) {
     this.jdbc = jdbc;
     this.tx = new TransactionTemplate(tm);
     this.json = json;
-    this.properties = properties;
   }
 
-  public Optional<DispatchClaim> claim(String owner) {
+  public Optional<DispatchClaim> claim(String owner, Duration lease) {
     if (owner == null || owner.isBlank() || owner.length() > 128)
       throw new IllegalArgumentException("Invalid dispatch owner");
+    Objects.requireNonNull(lease, "lease");
+    if (lease.isZero() || lease.isNegative())
+      throw new IllegalArgumentException("Dispatch lease must be positive");
     return tx.execute(status -> {
       var ids =
           jdbc.queryForList(
@@ -51,20 +49,27 @@ public class DispatchRepository {
       jdbc.update(
           "UPDATE collector_dispatch SET state='SENDING',send_count=send_count+1,generation=generation+1,locked_by=?,locked_until=clock_timestamp()+(? * interval '1 millisecond') WHERE id=?",
           owner,
-          properties.dispatchLease().toMillis(),
+          lease.toMillis(),
           id);
       return Optional.of(
           jdbc.queryForObject(
               "SELECT d.*,n.node_key FROM collector_dispatch d JOIN collection_attempt a ON a.public_id=d.attempt_id JOIN collector_node n ON n.id=a.node_id WHERE d.id=?",
-              (r, n) ->
-                  new DispatchClaim(
-                      id,
-                      owner,
-                      r.getLong("generation"),
-                      r.getString("node_key"),
-                      r.getString("endpoint"),
-                      json.readValue(r.getString("payload"), JobRequest.class),
-                      r.getInt("send_count")),
+              (r, n) -> {
+                String payload = r.getString("payload");
+                JsonNode tree = json.readTree(payload);
+                return new DispatchClaim(
+                    id,
+                    owner,
+                    r.getLong("generation"),
+                    r.getString("node_key"),
+                    r.getString("endpoint"),
+                    payload,
+                    UUID.fromString(tree.path("requestId").asText()),
+                    UUID.fromString(tree.path("jobId").asText()),
+                    UUID.fromString(tree.path("attemptId").asText()),
+                    Instant.parse(tree.path("deadlineAt").asText()),
+                    r.getInt("send_count"));
+              },
               id));
     });
   }
@@ -74,12 +79,12 @@ public class DispatchRepository {
     jdbc.queryForList(
         "SELECT r.id FROM collection_request r JOIN collection_task t ON t.request_id=r.id WHERE t.public_id=? FOR UPDATE OF r",
         Long.class,
-        claim.request().jobId());
+        claim.jobId());
     // Recovery and result application take the task lock first; keep the same lock order.
     jdbc.queryForList(
         "SELECT id FROM collection_task WHERE public_id=? FOR UPDATE",
         Long.class,
-        claim.request().jobId());
+        claim.jobId());
     return !jdbc.queryForList(
             "SELECT id FROM collector_dispatch WHERE id=? AND state='SENDING' AND generation=? AND locked_by=? AND locked_until>clock_timestamp() FOR UPDATE",
             Long.class,
@@ -90,8 +95,8 @@ public class DispatchRepository {
   }
 
   public boolean acknowledge(DispatchClaim claim, JobAccepted accepted) {
-    if (!accepted.jobId().equals(claim.request().jobId())
-        || !accepted.attemptId().equals(claim.request().attemptId()))
+    if (!accepted.jobId().equals(claim.jobId())
+        || !accepted.attemptId().equals(claim.attemptId()))
       throw new IllegalArgumentException("Collector acceptance identity mismatch");
     return Boolean.TRUE.equals(
         tx.execute(status -> {
@@ -107,7 +112,7 @@ public class DispatchRepository {
           jdbc.update(
               "UPDATE collection_attempt SET state=CASE WHEN state='ASSIGNED' THEN 'ACCEPTED' ELSE state END,collector_job_id=coalesce(collector_job_id,?),accepted_at=coalesce(accepted_at,?) WHERE public_id=?",
               accepted.collectorJobId(),
-              Timestamp.from(accepted.acceptedAt()),
+              SqlTime.ts(accepted.acceptedAt()),
               accepted.attemptId());
           jdbc.update(
               "UPDATE collection_task SET state='ACCEPTED' WHERE public_id=? AND current_attempt_id=? AND state='READY'",
@@ -120,24 +125,19 @@ public class DispatchRepository {
         }));
   }
 
-  public boolean failed(DispatchClaim claim, DispatchError error, boolean retryable) {
-    return failed(claim, error, retryable, null);
-  }
-
-  public boolean failed(DispatchClaim claim, DispatchError error, boolean retryable, Duration retryAfter) {
-    // Persist bounded categories only, never exception bodies, credentials or response contents.
+  /**
+   * Persist a failed dispatch outcome with an already-computed next-attempt delay. Retry backoff is
+   * owned by the calling service.
+   */
+  public boolean failed(DispatchClaim claim, DispatchError error, boolean retryable, Duration delay) {
     Objects.requireNonNull(error, "error");
-    long backoff =
-        Math.min(
-            300_000L,
-            properties.retryDelay().toMillis() * (1L << Math.min(claim.sendCount() - 1, 6)));
-    long delay =
-        retryAfter == null ? backoff : Math.min(300_000L, Math.max(backoff, retryAfter.toMillis()));
+    Objects.requireNonNull(delay, "delay");
+    if (delay.isNegative()) throw new IllegalArgumentException("Retry delay must not be negative");
     return jdbc.update(
             "UPDATE collector_dispatch SET state=?,last_error=?,next_attempt_at=clock_timestamp()+(? * interval '1 millisecond'),locked_by=NULL,locked_until=NULL WHERE id=? AND state='SENDING' AND generation=? AND locked_by=? AND locked_until>clock_timestamp()",
             retryable ? "RETRY" : "BLOCKED",
             error.name(),
-            delay,
+            delay.toMillis(),
             claim.id(),
             claim.generation(),
             claim.owner())
@@ -152,11 +152,11 @@ public class DispatchRepository {
           // expires.
           jdbc.update(
               "UPDATE collection_attempt SET state='FAILED',completed_at=clock_timestamp() WHERE public_id=? AND state IN ('ASSIGNED','ACCEPTED')",
-              claim.request().attemptId());
+              claim.attemptId());
           jdbc.update(
               "UPDATE collection_task SET state='FAILED',completed_at=clock_timestamp() WHERE public_id=? AND current_attempt_id=? AND state IN ('READY','ACCEPTED')",
-              claim.request().jobId(),
-              claim.request().attemptId());
+              claim.jobId(),
+              claim.attemptId());
           jdbc.update(
               "UPDATE collector_dispatch SET state='EXPIRED',locked_by=NULL,locked_until=NULL,last_error=? WHERE id=?",
               OrchestrationStates.LAST_ERROR_DEADLINE,
@@ -166,7 +166,7 @@ public class DispatchRepository {
               UPDATE collection_request r SET state=CASE WHEN EXISTS(SELECT 1 FROM collection_task t WHERE t.request_id=r.id AND t.state='FAILED') THEN 'FAILED' ELSE 'SUCCEEDED' END,completed_at=clock_timestamp()
               WHERE r.public_id=? AND r.state='ACTIVE' AND NOT EXISTS(SELECT 1 FROM collection_task t WHERE t.request_id=r.id AND t.state IN ('READY','ACCEPTED','RUNNING','RETRY'))
               """,
-              claim.request().requestId());
+              claim.requestId());
           return true;
         }));
   }

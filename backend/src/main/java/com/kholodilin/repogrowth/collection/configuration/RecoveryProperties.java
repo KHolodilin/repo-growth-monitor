@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.collection.configuration;
 
+import com.kholodilin.repogrowth.collection.model.RecoverySettings;
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -28,5 +29,16 @@ public record RecoveryProperties(
         || batchSize > 1000
         || maximumAttempts < 1
         || maximumAttempts > 10) throw new IllegalArgumentException("Invalid node recovery policy");
+  }
+
+  public RecoverySettings toSettings() {
+    return new RecoverySettings(
+        enabled,
+        nodeInterval,
+        minimumAge,
+        stalledAfter,
+        failureThreshold,
+        batchSize,
+        maximumAttempts);
   }
 }

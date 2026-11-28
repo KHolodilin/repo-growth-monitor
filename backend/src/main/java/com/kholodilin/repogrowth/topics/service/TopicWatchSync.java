@@ -2,7 +2,7 @@ package com.kholodilin.repogrowth.topics.service;
 
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
-import com.kholodilin.repogrowth.common.config.SearchProperties;
+import com.kholodilin.repogrowth.common.model.SearchSettings;
 import com.kholodilin.repogrowth.topics.model.TopicWatch;
 import com.kholodilin.repogrowth.topics.repository.TopicWatchJdbcRepository;
 import java.util.HashSet;
@@ -16,15 +16,15 @@ public class TopicWatchSync {
 
   private final RepositoryJdbcRepository repositoryJdbcRepository;
   private final TopicWatchJdbcRepository watchRepository;
-  private final SearchProperties searchProperties;
+  private final SearchSettings searchSettings;
 
   public TopicWatchSync(
       RepositoryJdbcRepository repositoryJdbcRepository,
       TopicWatchJdbcRepository watchRepository,
-      SearchProperties searchProperties) {
+      SearchSettings searchSettings) {
     this.repositoryJdbcRepository = repositoryJdbcRepository;
     this.watchRepository = watchRepository;
-    this.searchProperties = searchProperties;
+    this.searchSettings = searchSettings;
   }
 
   public void syncTracked() {
@@ -59,11 +59,11 @@ public class TopicWatchSync {
     }
     for (String topic : topics) {
       if (!seen.contains(key(topic, null))) {
-        watchRepository.insert(repository.id(), topic, null, searchProperties.defaultResultLimit());
+        watchRepository.insert(repository.id(), topic, null, searchSettings.defaultResultLimit());
       }
       if (language != null && !seen.contains(key(topic, language))) {
         watchRepository.insert(
-            repository.id(), topic, language, searchProperties.defaultResultLimit());
+            repository.id(), topic, language, searchSettings.defaultResultLimit());
       }
     }
     return watchRepository.findByRepository(repository.id());

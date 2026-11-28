@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
-import com.kholodilin.repogrowth.collection.configuration.OrchestrationProperties;
+import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.integration.CollectorNodeClient;
 import java.net.URI;
 import java.time.Duration;
@@ -26,9 +26,9 @@ class CollectorNodeClientTest {
     endpoint = info.getHttpBaseUrl();
     client =
         new CollectorNodeClient(
-            properties(
+            settings(
                 List.of(
-                    new OrchestrationProperties.Node(
+                    new OrchestrationSettings.Node(
                         "node-a",
                         "default",
                         URI.create(endpoint),
@@ -37,8 +37,8 @@ class CollectorNodeClientTest {
             JsonMapper.builder().build());
   }
 
-  private static OrchestrationProperties properties(List<OrchestrationProperties.Node> nodes) {
-    return new OrchestrationProperties(
+  private static OrchestrationSettings settings(List<OrchestrationSettings.Node> nodes) {
+    return new OrchestrationSettings(
         true,
         "default",
         "rgm-results",
@@ -76,9 +76,9 @@ class CollectorNodeClientTest {
   void missingServiceTokenFailsClosed() {
     var insecure =
         new CollectorNodeClient(
-            properties(
+            settings(
                 List.of(
-                    new OrchestrationProperties.Node(
+                    new OrchestrationSettings.Node(
                         "node-a", "default", URI.create(endpoint), true, " "))),
             JsonMapper.builder().build());
     assertThatThrownBy(() -> insecure.ready("node-a", endpoint))

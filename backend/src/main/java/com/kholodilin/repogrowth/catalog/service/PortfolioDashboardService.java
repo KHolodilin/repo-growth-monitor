@@ -2,6 +2,7 @@ package com.kholodilin.repogrowth.catalog.service;
 
 import com.kholodilin.repogrowth.administration.service.PublicationService;
 import com.kholodilin.repogrowth.traffic.service.TrafficCompleteness;
+import com.kholodilin.repogrowth.common.api.PeriodParser;
 import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
 import com.kholodilin.repogrowth.common.model.GrowthMath;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -30,7 +31,7 @@ import com.kholodilin.repogrowth.collection.model.CollectionJob;
 import com.kholodilin.repogrowth.collection.model.CollectionJobType;
 import com.kholodilin.repogrowth.collection.model.CollectionRun;
 import com.kholodilin.repogrowth.collection.model.CollectionRunStatus;
-import com.kholodilin.repogrowth.collection.planner.PlanningWindow;
+import com.kholodilin.repogrowth.collection.service.PlanningWindow;
 import com.kholodilin.repogrowth.collection.service.CollectionTrafficProbe;
 import com.kholodilin.repogrowth.stats.model.RepositoryStatDay;
 import com.kholodilin.repogrowth.stats.service.StatsReadService;
@@ -107,7 +108,9 @@ public class PortfolioDashboardService {
     LocalDate today = LocalDate.now(clock);
     DashboardPeriod period =
         DashboardPeriod.of(
-            periodParam, today, trafficReads.earliestTrackedTrafficDate().orElse(null));
+            PeriodParser.parse(periodParam),
+            today,
+            trafficReads.earliestTrackedTrafficDate().orElse(null));
     List<Repository> tracked = visibleTracked(repositoryService.tracked(), includePrivate);
     if (ownerLogin != null && !ownerLogin.isBlank()) {
       String needle = ownerLogin.trim().toLowerCase(Locale.ROOT) + "/";

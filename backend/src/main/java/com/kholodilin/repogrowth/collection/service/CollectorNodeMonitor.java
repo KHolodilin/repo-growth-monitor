@@ -1,14 +1,14 @@
 package com.kholodilin.repogrowth.collection.service;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
-import com.kholodilin.repogrowth.collection.configuration.OrchestrationProperties;
-import com.kholodilin.repogrowth.collection.configuration.RecoveryProperties;
 import com.kholodilin.repogrowth.collection.integration.CollectorNodeClient;
-import java.sql.Timestamp;
+import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
+import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
+import com.kholodilin.repogrowth.collection.model.RecoverySettings;
+import com.kholodilin.repogrowth.collection.repository.CollectorNodeMonitorJdbcRepository;
 import java.time.*;
 import java.util.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import com.kholodilin.repogrowth.collection.repository.CollectorNodeMonitorJdbcRepository;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -25,21 +25,23 @@ import org.springframework.transaction.support.*;
 public class CollectorNodeMonitor {
   private final CollectorNodeMonitorJdbcRepository nodesDb;
   private final TransactionTemplate tx;
-  private final OrchestrationProperties nodes;
-  private final RecoveryProperties policy;
+  private final OrchestrationSettings nodes;
+  private final RecoverySettings policy;
   private final CollectorNodeClient client;
   private final AssignmentRecovery recovery;
   private final CollectorResultIngestion ingestion;
+  private final Clock clock;
   private final String owner = "monitor-" + UUID.randomUUID();
 
   public CollectorNodeMonitor(
       CollectorNodeMonitorJdbcRepository nodesDb,
       PlatformTransactionManager tm,
-      OrchestrationProperties nodes,
-      RecoveryProperties policy,
+      OrchestrationSettings nodes,
+      RecoverySettings policy,
       CollectorNodeClient client,
       AssignmentRecovery recovery,
-      CollectorResultIngestion ingestion) {
+      CollectorResultIngestion ingestion,
+      Clock clock) {
     this.nodesDb = nodesDb;
     this.tx = new TransactionTemplate(tm);
     this.nodes = nodes;
@@ -47,10 +49,7 @@ public class CollectorNodeMonitor {
     this.client = client;
     this.recovery = recovery;
     this.ingestion = ingestion;
-  }
-
-  private Timestamp ts(Instant value) {
-    return Timestamp.from(value);
+    this.clock = clock;
   }
 
   public boolean eligible(String node) {
@@ -66,7 +65,7 @@ public class CollectorNodeMonitor {
     for (var attempt : attempts) reconcile(attempt);
   }
 
-  private void probe(OrchestrationProperties.Node node) {
+  private void probe(OrchestrationSettings.Node node) {
     Long generation =
         tx.execute(status -> {
           nodesDb.ensureHealthRow(node.key());
@@ -83,7 +82,7 @@ public class CollectorNodeMonitor {
     if (generation == null) return;
     boolean up;
     try {
-      up = client.ready(node.key(), OrchestrationProperties.endpoint(node));
+      up = client.ready(node.key(), OrchestrationSettings.endpoint(node));
     } catch (RuntimeException error) {
       up = false;
     }
@@ -97,6 +96,7 @@ public class CollectorNodeMonitor {
     boolean terminalKnown =
         OrchestrationStates.TERMINAL_COLLECTOR.contains(
             Objects.toString(attempt.get("last_collector_state"), ""));
+    Instant now = clock.instant();
     if (eligible(node)) {
       try {
         var observed = client.status(node, endpoint, (UUID) attempt.get("collector_job_id"), id);
@@ -124,10 +124,11 @@ public class CollectorNodeMonitor {
             return; // Never recollect a known terminal result because callback recovery failed.
           }
           Instant progress = status.updatedAt();
-          if (((Timestamp) attempt.get("deadline_at")).toInstant().isAfter(Instant.now())
+          Instant deadline = (Instant) attempt.get("deadline_at");
+          if (deadline.isAfter(now)
               && (status.status() == JobState.ACCEPTED
                   || status.status() == JobState.RETRY
-                  || progress.plus(policy.stalledAfter()).isAfter(Instant.now()))) return;
+                  || progress.plus(policy.stalledAfter()).isAfter(now))) return;
           failed = true;
         } else failed = true;
       } catch (RuntimeException error) {
@@ -153,7 +154,7 @@ public class CollectorNodeMonitor {
                 && n.pool().equals(attempt.get("pool"))
                 && !n.key().equals(node)
                 && eligible(n.key()))
-        .sorted(Comparator.comparing(OrchestrationProperties.Node::key))
+        .sorted(Comparator.comparing(OrchestrationSettings.Node::key))
         .findFirst()
         .ifPresent(target -> recovery.reassign(job, id, target.key()));
   }
@@ -168,8 +169,8 @@ public class CollectorNodeMonitor {
       if (ids.isEmpty()
           || (ids.getFirst() != null && !ids.getFirst().equals(status.collectorJobId())))
         throw new IllegalStateException("Collector job identity changed");
-      Instant progress =
-          status.updatedAt().isAfter(Instant.now()) ? Instant.now() : status.updatedAt();
+      Instant now = clock.instant();
+      Instant progress = status.updatedAt().isAfter(now) ? now : status.updatedAt();
       nodesDb.rememberProgress(
           status.collectorJobId(), progress, status.status().name(), status.attemptId());
       nodesDb.acceptReadyTask(status.jobId());

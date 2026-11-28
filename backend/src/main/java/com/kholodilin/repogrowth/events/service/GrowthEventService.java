@@ -2,8 +2,9 @@ package com.kholodilin.repogrowth.events.service;
 
 import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
-import com.kholodilin.repogrowth.collection.planner.PlanningWindow;
+import com.kholodilin.repogrowth.collection.service.PlanningWindow;
 import com.kholodilin.repogrowth.common.api.ApiException;
+import com.kholodilin.repogrowth.common.api.PeriodParser;
 import com.kholodilin.repogrowth.events.model.GrowthEvent;
 import com.kholodilin.repogrowth.events.model.GrowthEventCatalog;
 import com.kholodilin.repogrowth.events.model.GrowthEventSetting;
@@ -45,7 +46,10 @@ public class GrowthEventService {
   public List<GrowthEvent> list(long repositoryId, String periodParam) {
     repositoryService.get(repositoryId);
     DashboardPeriod period =
-        DashboardPeriod.of(periodParam, planningWindow.businessDate(), LocalDate.of(2008, 1, 1));
+        DashboardPeriod.of(
+            PeriodParser.parse(periodParam),
+            planningWindow.businessDate(),
+            LocalDate.of(2008, 1, 1));
     return eventRepository.findInPeriod(repositoryId, period.from(), period.to());
   }
 

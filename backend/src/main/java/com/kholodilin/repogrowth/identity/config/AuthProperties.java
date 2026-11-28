@@ -1,5 +1,7 @@
 package com.kholodilin.repogrowth.identity.config;
 
+import com.kholodilin.repogrowth.identity.model.AuthSettings;
+import com.kholodilin.repogrowth.identity.security.AuthProvider;
 import java.time.Duration;
 import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -46,5 +48,14 @@ public record AuthProperties(
 
   public List<String> scopes() {
     return List.of(oidc.scope().trim().split("\\s+"));
+  }
+
+  public AuthSettings toSettings() {
+    return new AuthSettings(
+        sessionIdle,
+        sessionAbsolute,
+        oidc.issuerUri(),
+        mock.usersLocation(),
+        AuthProvider.parse(provider) == AuthProvider.MOCK);
   }
 }

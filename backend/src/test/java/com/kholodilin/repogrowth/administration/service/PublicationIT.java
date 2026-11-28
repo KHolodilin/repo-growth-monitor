@@ -2,7 +2,7 @@ package com.kholodilin.repogrowth.administration.service;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.kholodilin.repogrowth.administration.configuration.PublicRoutes;
+import com.kholodilin.repogrowth.administration.model.PublicRoutes;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
 import java.time.*;
 import org.junit.jupiter.api.*;

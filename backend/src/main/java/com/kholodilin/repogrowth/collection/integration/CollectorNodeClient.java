@@ -1,7 +1,7 @@
 package com.kholodilin.repogrowth.collection.integration;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
-import com.kholodilin.repogrowth.collection.configuration.OrchestrationProperties;
+import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import java.io.IOException;
 import java.util.*;
 import org.springframework.http.*;
@@ -12,12 +12,12 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Configured node endpoints only; all calls run outside product transactions. */
 public final class CollectorNodeClient {
-  private final OrchestrationProperties properties;
+  private final OrchestrationSettings settings;
   private final RestClient client;
   private final JsonMapper json;
 
-  public CollectorNodeClient(OrchestrationProperties properties, JsonMapper json) {
-    this.properties = properties;
+  public CollectorNodeClient(OrchestrationSettings settings, JsonMapper json) {
+    this.settings = settings;
     this.json = json;
     var factory =
         new SimpleClientHttpRequestFactory() {
@@ -28,13 +28,13 @@ public final class CollectorNodeClient {
             c.setInstanceFollowRedirects(false);
           }
         };
-    factory.setConnectTimeout(properties.connectTimeout());
-    factory.setReadTimeout(properties.readTimeout());
+    factory.setConnectTimeout(settings.connectTimeout());
+    factory.setReadTimeout(settings.readTimeout());
     client = RestClient.builder().requestFactory(factory).build();
   }
 
   private <T> Optional<T> get(String node, String endpoint, String path, Class<T> type) {
-    var configured = properties.trusted(node, endpoint);
+    var configured = settings.trusted(node, endpoint);
     if (configured.serviceToken() == null || configured.serviceToken().isBlank())
       throw new IllegalStateException("Node authentication unavailable");
     try {
@@ -81,7 +81,7 @@ public final class CollectorNodeClient {
   }
 
   public void confirm(String node, String endpoint, UUID id, UUID eventId) {
-    var configured = properties.trusted(node, endpoint);
+    var configured = settings.trusted(node, endpoint);
     try {
       client
           .post()

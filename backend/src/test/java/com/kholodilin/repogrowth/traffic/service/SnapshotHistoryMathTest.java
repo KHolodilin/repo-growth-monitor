@@ -3,7 +3,7 @@ package com.kholodilin.repogrowth.traffic.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.kholodilin.repogrowth.traffic.service.SnapshotHistoryMath.Cell;
-import com.kholodilin.repogrowth.traffic.service.SnapshotHistoryMath.Observation;
+import com.kholodilin.repogrowth.traffic.model.SnapshotObservation;
 import com.kholodilin.repogrowth.traffic.service.SnapshotHistoryMath.Result;
 import com.kholodilin.repogrowth.traffic.service.SnapshotHistoryMath.Row;
 import java.time.LocalDate;
@@ -21,8 +21,8 @@ class SnapshotHistoryMathTest {
     Result result =
         SnapshotHistoryMath.pivot(
             List.of(
-                new Observation(AUG_28, "github.com", null, 217, 6),
-                new Observation(AUG_29, "github.com", null, 243, 7)),
+                new SnapshotObservation(AUG_28, "github.com", null, 217, 6),
+                new SnapshotObservation(AUG_29, "github.com", null, 243, 7)),
             AUG_28,
             AUG_30);
 
@@ -42,8 +42,8 @@ class SnapshotHistoryMathTest {
     Result result =
         SnapshotHistoryMath.pivot(
             List.of(
-                new Observation(AUG_28, "github.com", null, 217, 6),
-                new Observation(AUG_29, "github.com", null, 206, 6)),
+                new SnapshotObservation(AUG_28, "github.com", null, 217, 6),
+                new SnapshotObservation(AUG_29, "github.com", null, 206, 6)),
             AUG_28,
             AUG_30);
 
@@ -55,7 +55,7 @@ class SnapshotHistoryMathTest {
   void firstSnapshotInDataHasNoDelta() {
     Result result =
         SnapshotHistoryMath.pivot(
-            List.of(new Observation(AUG_29, "github.com", null, 243, 7)), AUG_28, AUG_30);
+            List.of(new SnapshotObservation(AUG_29, "github.com", null, 243, 7)), AUG_28, AUG_30);
 
     assertThat(result.rows().getFirst().cells())
         .containsExactly(new Cell(AUG_29, 7, 243, null, null, false));
@@ -66,9 +66,9 @@ class SnapshotHistoryMathTest {
     Result result =
         SnapshotHistoryMath.pivot(
             List.of(
-                new Observation(AUG_28, "github.com", null, 217, 6),
-                new Observation(AUG_29, "github.com", null, 243, 7),
-                new Observation(AUG_29, "doubao.com", null, 1, 1)),
+                new SnapshotObservation(AUG_28, "github.com", null, 217, 6),
+                new SnapshotObservation(AUG_29, "github.com", null, 243, 7),
+                new SnapshotObservation(AUG_29, "doubao.com", null, 1, 1)),
             AUG_28,
             AUG_30);
 
@@ -84,8 +84,8 @@ class SnapshotHistoryMathTest {
     Result result =
         SnapshotHistoryMath.pivot(
             List.of(
-                new Observation(AUG_28, "github.com", null, 217, 6),
-                new Observation(AUG_30, "github.com", null, 243, 7)),
+                new SnapshotObservation(AUG_28, "github.com", null, 217, 6),
+                new SnapshotObservation(AUG_30, "github.com", null, 243, 7)),
             AUG_28,
             AUG_30);
 
@@ -100,8 +100,8 @@ class SnapshotHistoryMathTest {
     Result result =
         SnapshotHistoryMath.pivot(
             List.of(
-                new Observation(aug24, "github.com", null, 200, 3),
-                new Observation(AUG_28, "github.com", null, 217, 6)),
+                new SnapshotObservation(aug24, "github.com", null, 200, 3),
+                new SnapshotObservation(AUG_28, "github.com", null, 217, 6)),
             AUG_28,
             AUG_30);
 
@@ -115,9 +115,9 @@ class SnapshotHistoryMathTest {
     Result result =
         SnapshotHistoryMath.pivot(
             List.of(
-                new Observation(AUG_28, "Google", null, 7, 4),
-                new Observation(AUG_28, "github.com", null, 217, 6),
-                new Observation(AUG_29, "github.com", null, 243, 7)),
+                new SnapshotObservation(AUG_28, "Google", null, 7, 4),
+                new SnapshotObservation(AUG_28, "github.com", null, 217, 6),
+                new SnapshotObservation(AUG_29, "github.com", null, 243, 7)),
             AUG_28,
             AUG_30);
 
@@ -129,8 +129,8 @@ class SnapshotHistoryMathTest {
     Result result =
         SnapshotHistoryMath.pivot(
             List.of(
-                new Observation(AUG_28, "/owner/repo", "Old title", 10, 2),
-                new Observation(AUG_29, "/owner/repo", "New title", 12, 3)),
+                new SnapshotObservation(AUG_28, "/owner/repo", "Old title", 10, 2),
+                new SnapshotObservation(AUG_29, "/owner/repo", "New title", 12, 3)),
             AUG_28,
             AUG_30);
 
@@ -142,7 +142,7 @@ class SnapshotHistoryMathTest {
     LocalDate aug24 = LocalDate.of(2026, 8, 24);
     Result result =
         SnapshotHistoryMath.pivot(
-            List.of(new Observation(aug24, "github.com", null, 200, 3)), AUG_28, AUG_30);
+            List.of(new SnapshotObservation(aug24, "github.com", null, 200, 3)), AUG_28, AUG_30);
 
     assertThat(result.dates()).isEmpty();
     assertThat(result.rows()).isEmpty();

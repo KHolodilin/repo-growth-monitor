@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.identity.controller;
 
-import com.kholodilin.repogrowth.identity.config.AuthProvider;
+import com.kholodilin.repogrowth.identity.security.AuthProvider;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;

@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.collection.controller;
 
-import com.kholodilin.repogrowth.collection.planner.PlanningWindow;
+import com.kholodilin.repogrowth.collection.service.PlanningWindow;
 import com.kholodilin.repogrowth.credentials.service.GitHubAccessStatusService;
 import java.time.format.DateTimeFormatter;
 import org.springframework.web.bind.annotation.GetMapping;

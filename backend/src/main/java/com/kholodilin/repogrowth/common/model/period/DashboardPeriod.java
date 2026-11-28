@@ -1,9 +1,5 @@
 package com.kholodilin.repogrowth.common.model.period;
 
-import com.kholodilin.repogrowth.common.api.PeriodParser;
-import com.kholodilin.repogrowth.common.model.period.DateRange;
-import com.kholodilin.repogrowth.common.model.period.Period;
-import com.kholodilin.repogrowth.common.model.period.PeriodRanges;
 import java.time.LocalDate;
 
 public record DashboardPeriod(
@@ -11,8 +7,7 @@ public record DashboardPeriod(
 
   public static final String DEFAULT = Period.DEFAULT.wire();
 
-  public static DashboardPeriod of(String raw, LocalDate today, LocalDate earliestTrafficDate) {
-    Period period = PeriodParser.parse(raw);
+  public static DashboardPeriod of(Period period, LocalDate today, LocalDate earliestTrafficDate) {
     DateRange range = PeriodRanges.resolve(period, today, earliestTrafficDate);
     if (period.allTime()) {
       return new DashboardPeriod(period.wire(), range.from(), range.to(), null, null);
@@ -20,6 +15,16 @@ public record DashboardPeriod(
     var comparison = PeriodRanges.comparison(range).orElseThrow();
     return new DashboardPeriod(
         period.wire(), range.from(), range.to(), comparison.from(), comparison.to());
+  }
+
+  public static DashboardPeriod of(String raw, LocalDate today, LocalDate earliestTrafficDate) {
+    Period period =
+        Period.tryParse(raw)
+            .orElseThrow(
+                () ->
+                    new IllegalArgumentException(
+                        "Unsupported period: " + (raw == null ? "" : raw.trim())));
+    return of(period, today, earliestTrafficDate);
   }
 
   public boolean allTime() {
@@ -31,6 +36,11 @@ public record DashboardPeriod(
    * validation error — never a silent fallback to another period.
    */
   public static String normalize(String raw) {
-    return PeriodParser.parse(raw).wire();
+    return Period.tryParse(raw)
+        .orElseThrow(
+            () ->
+                new IllegalArgumentException(
+                    "Unsupported period: " + (raw == null ? "" : raw.trim())))
+        .wire();
   }
 }

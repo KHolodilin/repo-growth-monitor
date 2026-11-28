@@ -1,7 +1,7 @@
 package com.kholodilin.repogrowth.catalog.service;
 
-import com.kholodilin.repogrowth.administration.configuration.PublicRoutes;
-import com.kholodilin.repogrowth.administration.configuration.PublicationProperties;
+import com.kholodilin.repogrowth.administration.model.PublicRoutes;
+import com.kholodilin.repogrowth.administration.model.PublicationSettings;
 import com.kholodilin.repogrowth.catalog.repository.OwnerDirectoryReadModel;
 import com.kholodilin.repogrowth.catalog.repository.PublicHtmlJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
@@ -21,15 +21,15 @@ public class OwnerDirectoryService {
 
   private final OwnerDirectoryReadModel readModel;
   private final PublicHtmlJdbcRepository htmlReads;
-  private final PublicationProperties properties;
+  private final PublicationSettings settings;
 
   public OwnerDirectoryService(
       OwnerDirectoryReadModel readModel,
       PublicHtmlJdbcRepository htmlReads,
-      PublicationProperties properties) {
+      PublicationSettings settings) {
     this.readModel = readModel;
     this.htmlReads = htmlReads;
-    this.properties = properties;
+    this.settings = settings;
   }
 
   public List<OwnerRow> list(String exactLogin) {
@@ -67,7 +67,7 @@ public class OwnerDirectoryService {
             order,
             offset,
             size + 1,
-            properties.verificationMaxAge().toMillis(),
+            settings.verificationMaxAge().toMillis(),
             PublicRoutes.RESERVED);
     boolean more = rows.size() > size;
     List<Map<String, Object>> page = more ? rows.subList(0, size) : rows;

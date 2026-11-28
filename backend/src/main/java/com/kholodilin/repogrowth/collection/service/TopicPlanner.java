@@ -1,7 +1,7 @@
 package com.kholodilin.repogrowth.collection.service;
 
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.common.config.SearchProperties;
+import com.kholodilin.repogrowth.common.model.SearchSettings;
 import com.kholodilin.repogrowth.topics.repository.TopicRunJdbcRepository;
 import com.kholodilin.repogrowth.topics.repository.TopicWatchJdbcRepository;
 import com.kholodilin.repogrowth.topics.service.TopicWatchSync;
@@ -17,11 +17,11 @@ public class TopicPlanner {
       TopicWatchJdbcRepository watchRepository,
       TopicRunJdbcRepository runRepository,
       TopicWatchSync topicWatchSync,
-      SearchProperties searchProperties) {
+      SearchSettings searchSettings) {
     Objects.requireNonNull(watchRepository);
     Objects.requireNonNull(runRepository);
     Objects.requireNonNull(topicWatchSync);
-    Objects.requireNonNull(searchProperties);
+    Objects.requireNonNull(searchSettings);
   }
 
   @Transactional

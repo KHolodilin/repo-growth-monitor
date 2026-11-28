@@ -1,7 +1,8 @@
 package com.kholodilin.repogrowth.collection.repository;
 
-import java.sql.Timestamp;
+import com.kholodilin.repogrowth.common.repository.SqlTime;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -28,7 +29,7 @@ public class CollectorNodeMonitorJdbcRepository {
   }
 
   public List<Map<String, Object>> attemptsDue(long checkIntervalMillis, int batchSize) {
-    return jdbc.queryForList(
+    return jdbc.query(
         """
         SELECT a.*,t.public_id AS job_id,t.state AS task_state,n.node_key,n.pool,d.endpoint,d.deadline_at
         FROM collection_attempt a JOIN collection_task t ON t.current_attempt_id=a.public_id JOIN collection_request r ON r.id=t.request_id
@@ -36,6 +37,17 @@ public class CollectorNodeMonitorJdbcRepository {
         WHERE a.state IN ('ASSIGNED','ACCEPTED','RUNNING') AND r.state='ACTIVE' AND (a.last_checked_at IS NULL OR a.last_checked_at<clock_timestamp()-(?*interval '1 millisecond'))
         ORDER BY a.last_checked_at NULLS FIRST,a.assigned_at LIMIT ?
         """,
+        (rs, rowNum) -> {
+          Map<String, Object> row = new LinkedHashMap<>();
+          int columns = rs.getMetaData().getColumnCount();
+          for (int i = 1; i <= columns; i++) {
+            String label = rs.getMetaData().getColumnLabel(i);
+            Object value = rs.getObject(i);
+            if ("deadline_at".equalsIgnoreCase(label)) value = SqlTime.instant(value);
+            row.put(label, value);
+          }
+          return row;
+        },
         checkIntervalMillis,
         batchSize);
   }
@@ -134,8 +146,8 @@ public class CollectorNodeMonitorJdbcRepository {
     jdbc.update(
         "UPDATE collection_attempt SET collector_job_id=?,state=CASE WHEN state='ASSIGNED' THEN 'ACCEPTED' ELSE state END,last_checked_at=clock_timestamp(),status_failures=CASE WHEN last_progress_at IS NULL OR last_progress_at<? THEN 0 ELSE status_failures END,last_progress_at=?,last_collector_state=? WHERE public_id=?",
         collectorJobId,
-        Timestamp.from(progress),
-        Timestamp.from(progress),
+        SqlTime.ts(progress),
+        SqlTime.ts(progress),
         collectorState,
         attemptId);
   }

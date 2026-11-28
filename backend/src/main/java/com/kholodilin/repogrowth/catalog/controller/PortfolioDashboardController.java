@@ -1,8 +1,9 @@
 package com.kholodilin.repogrowth.catalog.controller;
 
+import com.kholodilin.repogrowth.catalog.service.DashboardResponse;
 import com.kholodilin.repogrowth.catalog.service.PortfolioDashboardService;
-import com.kholodilin.repogrowth.identity.security.CurrentUserAccess;
 import com.kholodilin.repogrowth.collection.service.AdminCollectionProgress;
+import com.kholodilin.repogrowth.identity.security.CurrentUserAccess;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -27,7 +28,7 @@ public class PortfolioDashboardController {
   }
 
   @GetMapping("/dashboard")
-  public Object dashboard(
+  public DashboardResponse dashboard(
       @RequestParam(defaultValue = "7d") String period,
       @RequestParam(required = false) String owner) {
     var result = dashboard.dashboard(period, owner, currentUser.canSeePrivateRepositories());

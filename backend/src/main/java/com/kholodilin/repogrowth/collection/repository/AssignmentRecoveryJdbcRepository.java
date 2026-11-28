@@ -1,7 +1,8 @@
 package com.kholodilin.repogrowth.collection.repository;
 
-import java.sql.Timestamp;
+import com.kholodilin.repogrowth.common.repository.SqlTime;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -32,13 +33,26 @@ public class AssignmentRecoveryJdbcRepository {
   }
 
   public Map<String, Object> lockAttemptDispatch(UUID attemptId) {
-    return jdbc.queryForMap(
-        "SELECT a.*,n.node_key,n.pool,d.payload FROM collection_attempt a JOIN collector_node n ON n.id=a.node_id JOIN collector_dispatch d ON d.attempt_id=a.public_id WHERE a.public_id=? FOR UPDATE OF a,d",
-        attemptId);
+    return jdbc.query(
+            "SELECT a.*,n.node_key,n.pool,d.payload FROM collection_attempt a JOIN collector_node n ON n.id=a.node_id JOIN collector_dispatch d ON d.attempt_id=a.public_id WHERE a.public_id=? FOR UPDATE OF a,d",
+            (rs, rowNum) -> {
+              Map<String, Object> row = new LinkedHashMap<>();
+              int columns = rs.getMetaData().getColumnCount();
+              for (int i = 1; i <= columns; i++) {
+                String label = rs.getMetaData().getColumnLabel(i);
+                Object value = rs.getObject(i);
+                if ("assigned_at".equalsIgnoreCase(label)) value = SqlTime.instant(value);
+                row.put(label, value);
+              }
+              return row;
+            },
+            attemptId)
+        .getFirst();
   }
 
   public Instant clockTimestamp() {
-    return jdbc.queryForObject("SELECT clock_timestamp()", Timestamp.class).toInstant();
+    return SqlTime.instant(
+        jdbc.queryForObject("SELECT clock_timestamp()", java.sql.Timestamp.class));
   }
 
   public void failAttempt(UUID attemptId) {
@@ -78,7 +92,7 @@ public class AssignmentRecoveryJdbcRepository {
   public void supersedeAttempt(UUID attemptId, Instant completedAt) {
     jdbc.update(
         "UPDATE collection_attempt SET state='SUPERSEDED',completed_at=? WHERE public_id=?",
-        Timestamp.from(completedAt),
+        SqlTime.ts(completedAt),
         attemptId);
   }
 
@@ -111,6 +125,6 @@ public class AssignmentRecoveryJdbcRepository {
         attemptId,
         endpoint,
         payload,
-        Timestamp.from(deadline));
+        SqlTime.ts(deadline));
   }
 }

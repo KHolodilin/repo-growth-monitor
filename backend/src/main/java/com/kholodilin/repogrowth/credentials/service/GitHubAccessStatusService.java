@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.credentials.service;
 
-import com.kholodilin.repogrowth.collection.configuration.OrchestrationProperties;
+import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.service.CollectionRequestService;
 import com.kholodilin.repogrowth.collection.service.CollectorNodeMonitor;
 import com.kholodilin.repogrowth.credentials.model.GitHubAccessStatus;
@@ -49,13 +49,13 @@ public class GitHubAccessStatusService {
 
   private final CredentialJdbcRepository credentials;
   private final ObjectProvider<CollectionRequestService> orchestration;
-  private final ObjectProvider<OrchestrationProperties> orchestrationProperties;
+  private final ObjectProvider<OrchestrationSettings> orchestrationProperties;
   private final ObjectProvider<CollectorNodeMonitor> nodeMonitor;
 
   public GitHubAccessStatusService(
       CredentialJdbcRepository credentials,
       ObjectProvider<CollectionRequestService> orchestration,
-      ObjectProvider<OrchestrationProperties> orchestrationProperties,
+      ObjectProvider<OrchestrationSettings> orchestrationProperties,
       ObjectProvider<CollectorNodeMonitor> nodeMonitor) {
     this.credentials = credentials;
     this.orchestration = orchestration;
@@ -84,12 +84,12 @@ public class GitHubAccessStatusService {
   }
 
   private boolean collectorReachable() {
-    OrchestrationProperties properties = orchestrationProperties.getIfAvailable();
+    OrchestrationSettings properties = orchestrationProperties.getIfAvailable();
     if (properties == null) {
       return false;
     }
     var enabled =
-        properties.nodes().stream().filter(OrchestrationProperties.Node::enabled).toList();
+        properties.nodes().stream().filter(OrchestrationSettings.Node::enabled).toList();
     if (enabled.isEmpty()) {
       return false;
     }

@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.collection.configuration;
 
+import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import java.net.URI;
 import java.time.Duration;
 import java.util.*;
@@ -55,6 +56,36 @@ public record OrchestrationProperties(
     return value;
   }
 
+  public OrchestrationSettings toSettings() {
+    return new OrchestrationSettings(
+        enabled,
+        defaultPool,
+        destinationRef,
+        jobTimeout,
+        dispatchLease,
+        retryDelay,
+        connectTimeout,
+        readTimeout,
+        allowHttp,
+        nodes.stream()
+            .map(
+                n ->
+                    new OrchestrationSettings.Node(
+                        n.key(),
+                        n.pool(),
+                        n.endpoint(),
+                        n.enabled(),
+                        n.serviceToken(),
+                        n.resolveToken()))
+            .toList(),
+        routes.stream()
+            .map(
+                r ->
+                    new OrchestrationSettings.Route(
+                        r.owner(), r.repositoryGithubId(), r.pool()))
+            .toList());
+  }
+
   public record Node(
       String key,
       String pool,
@@ -86,23 +117,4 @@ public record OrchestrationProperties(
   }
 
   public record Route(String owner, String repositoryGithubId, String pool) {}
-
-  public String poolFor(String owner, String githubId) {
-    for (Route route : routes) if (githubId.equals(route.repositoryGithubId())) return route.pool();
-    for (Route route : routes)
-      if (route.repositoryGithubId() == null && owner.equalsIgnoreCase(route.owner()))
-        return route.pool();
-    return defaultPool;
-  }
-
-  public Node trusted(String key, String endpoint) {
-    return nodes.stream()
-        .filter(n -> n.enabled() && n.key().equals(key) && endpoint(n).equals(endpoint))
-        .findFirst()
-        .orElseThrow(() -> new IllegalStateException("Assignment endpoint is no longer trusted"));
-  }
-
-  public static String endpoint(Node node) {
-    return node.endpoint().toString().replaceAll("/+$", "");
-  }
 }

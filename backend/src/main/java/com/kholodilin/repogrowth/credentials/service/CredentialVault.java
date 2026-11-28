@@ -2,10 +2,10 @@ package com.kholodilin.repogrowth.credentials.service;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.common.api.*;
-import com.kholodilin.repogrowth.credentials.configuration.CredentialVaultProperties;
 import com.kholodilin.repogrowth.credentials.model.CredentialMetadata;
+import com.kholodilin.repogrowth.credentials.model.CredentialVaultSettings;
+import com.kholodilin.repogrowth.credentials.model.EncryptedCredential;
 import com.kholodilin.repogrowth.credentials.repository.CredentialJdbcRepository;
-import java.sql.Timestamp;
 import java.time.*;
 import java.util.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -32,19 +32,19 @@ public class CredentialVault {
   private final CredentialJdbcRepository credentials;
   private final TransactionTemplate tx;
   private final CredentialEncryption encryption;
-  private final CredentialVaultProperties properties;
+  private final CredentialVaultSettings settings;
   private final Clock clock;
 
   public CredentialVault(
       CredentialJdbcRepository credentials,
       PlatformTransactionManager tm,
-      CredentialVaultProperties properties,
+      CredentialVaultSettings settings,
       Clock clock) {
     this.credentials = credentials;
     this.tx = new TransactionTemplate(tm);
-    this.properties = properties;
+    this.settings = settings;
     this.clock = clock;
-    encryption = new CredentialEncryption(properties);
+    encryption = new CredentialEncryption(settings);
   }
 
   private ApiException denied() {
@@ -153,32 +153,26 @@ public class CredentialVault {
       if (rows.isEmpty()) throw denied();
       var row = rows.getFirst();
       Instant now = clock.instant();
-      Instant deadline = ((Timestamp) row.get("deadline_at")).toInstant();
-      Instant expiry =
-          row.get("expires_at") == null ? null : ((Timestamp) row.get("expires_at")).toInstant();
-      Instant until = now.plus(properties.cacheLease());
+      Instant deadline = row.deadlineAt();
+      Instant expiry = row.expiresAt();
+      Instant until = now.plus(settings.cacheLease());
       if (until.isAfter(deadline)) until = deadline;
       if (expiry != null && until.isAfter(expiry)) until = expiry;
       if (!until.isAfter(now)) throw denied();
-      String ref = (String) row.get("ref");
-      long version = ((Number) row.get("current_version")).longValue();
       String token =
           encryption.decrypt(
-              ref,
-              version,
-              new CredentialEncryption.Encrypted(
-                  (String) row.get("key_id"),
-                  (byte[]) row.get("nonce"),
-                  (byte[]) row.get("ciphertext")));
+              row.ref(),
+              row.currentVersion(),
+              new EncryptedCredential(row.keyId(), row.nonce(), row.ciphertext()));
       return new CredentialLease(
           1,
-          row.get("authorization_context").toString(),
-          ref,
-          Long.toString(version),
+          row.authorizationContext().toString(),
+          row.ref(),
+          Long.toString(row.currentVersion()),
           token,
           expiry,
           until,
-          (String) row.get("quota_identity"));
+          row.quotaIdentity());
     });
   }
 }

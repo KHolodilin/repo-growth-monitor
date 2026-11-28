@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.identity.security;
 
-import com.kholodilin.repogrowth.identity.config.AuthProperties;
+import com.kholodilin.repogrowth.identity.model.AuthSettings;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,8 +20,8 @@ public class AbsoluteSessionTimeoutFilter extends OncePerRequestFilter {
   private final Duration absoluteTimeout;
   private final Clock clock;
 
-  public AbsoluteSessionTimeoutFilter(AuthProperties properties, Clock clock) {
-    this.absoluteTimeout = properties.sessionAbsolute();
+  public AbsoluteSessionTimeoutFilter(AuthSettings settings, Clock clock) {
+    this.absoluteTimeout = settings.sessionAbsolute();
     this.clock = clock;
   }
 

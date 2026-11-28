@@ -1,11 +1,13 @@
 package com.kholodilin.repogrowth.collection.service;
 
+import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
+
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.idempotency.*;
 import com.kholodilin.idempotency.exception.IdempotencyConflictException;
 import com.kholodilin.idempotency.jackson.CanonicalJsonFingerprintStrategy;
 import com.kholodilin.idempotency.model.IdempotencyKey;
-import com.kholodilin.repogrowth.collection.idempotency.ScopedIdempotency;
+import com.kholodilin.repogrowth.collection.service.ScopedIdempotency;
 import com.kholodilin.repogrowth.common.api.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;

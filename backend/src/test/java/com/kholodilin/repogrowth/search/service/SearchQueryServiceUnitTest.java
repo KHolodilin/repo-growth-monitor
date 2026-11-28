@@ -13,7 +13,7 @@ import static org.mockito.Mockito.when;
 
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.common.config.SearchProperties;
+import com.kholodilin.repogrowth.common.model.SearchSettings;
 import com.kholodilin.repogrowth.search.model.SearchQuery;
 import com.kholodilin.repogrowth.search.model.SearchRun;
 import com.kholodilin.repogrowth.search.model.SearchRunStatus;
@@ -44,8 +44,8 @@ class SearchQueryServiceUnitTest {
             runs,
             results,
             repositories,
-            new SearchProperties(
-                1, 50, Duration.ofHours(1), 30, new SearchProperties.Activity(30, 180)),
+            new SearchSettings(
+                1, 50, Duration.ofHours(1), 30, new SearchSettings.Activity(30, 180)),
             null);
   }
 

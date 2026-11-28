@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.common.config;
 
+import com.kholodilin.repogrowth.common.model.SearchSettings;
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -31,5 +32,14 @@ public record SearchProperties(
         lowActivityDays = 180;
       }
     }
+  }
+
+  public SearchSettings toSettings() {
+    return new SearchSettings(
+        workers,
+        defaultResultLimit,
+        enrichmentTtl,
+        gapLookbackDays,
+        new SearchSettings.Activity(activity.activeDays(), activity.lowActivityDays()));
   }
 }

@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.kholodilin.repogrowth.identity.config.AuthConfig;
 import com.kholodilin.repogrowth.identity.config.AuthProperties;
-import com.kholodilin.repogrowth.identity.config.AuthProvider;
+import com.kholodilin.repogrowth.identity.security.AuthProvider;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 

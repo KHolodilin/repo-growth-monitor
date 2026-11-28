@@ -27,6 +27,7 @@
         -->
         <swagger-ui.version>5.34.1</swagger-ui.version>
         <wiremock.version>3.13.2</wiremock.version>
+        <archunit.version>1.4.1</archunit.version>
         <pitest.skip>false</pitest.skip>
         <dependency-check.skip>false</dependency-check.skip>
         <pitest.target.classes>com.kholodilin.repogrowth.*</pitest.target.classes>
@@ -164,6 +165,12 @@
             <groupId>org.wiremock</groupId>
             <artifactId>wiremock-standalone</artifactId>
             <version>${wiremock.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit-junit5</artifactId>
+            <version>${archunit.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>

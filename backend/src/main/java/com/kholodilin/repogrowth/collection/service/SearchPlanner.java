@@ -1,7 +1,7 @@
 package com.kholodilin.repogrowth.collection.service;
 
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.common.config.SearchProperties;
+import com.kholodilin.repogrowth.common.model.SearchSettings;
 import com.kholodilin.repogrowth.search.repository.SearchQueryJdbcRepository;
 import com.kholodilin.repogrowth.search.repository.SearchRunJdbcRepository;
 import java.time.LocalDate;
@@ -15,10 +15,10 @@ public class SearchPlanner {
   public SearchPlanner(
       SearchQueryJdbcRepository queryRepository,
       SearchRunJdbcRepository runRepository,
-      SearchProperties searchProperties) {
+      SearchSettings searchSettings) {
     Objects.requireNonNull(queryRepository);
     Objects.requireNonNull(runRepository);
-    Objects.requireNonNull(searchProperties);
+    Objects.requireNonNull(searchSettings);
   }
 
   @Transactional

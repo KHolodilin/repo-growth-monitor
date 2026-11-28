@@ -1,8 +1,10 @@
 package com.kholodilin.repogrowth.collection.repository;
 
+import com.kholodilin.repogrowth.common.repository.SqlTime;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -150,8 +152,17 @@ public class CollectionRequestJdbcRepository {
   }
 
   public List<Map<String, Object>> existingRequest(long repositoryId, String triggerKey) {
-    return jdbc.queryForList(
+    return jdbc.query(
         "SELECT id,public_id,business_date,state,trigger_key FROM collection_request WHERE repository_id=? AND (state='ACTIVE' OR (?::text IS NOT NULL AND trigger_key=?)) ORDER BY (trigger_key=?::text) DESC NULLS LAST,id DESC LIMIT 1",
+        (rs, rowNum) -> {
+          Map<String, Object> row = new LinkedHashMap<>();
+          row.put("id", rs.getLong("id"));
+          row.put("public_id", rs.getObject("public_id", UUID.class));
+          row.put("business_date", rs.getObject("business_date", LocalDate.class));
+          row.put("state", rs.getString("state"));
+          row.put("trigger_key", rs.getString("trigger_key"));
+          return row;
+        },
         repositoryId,
         triggerKey,
         triggerKey,
@@ -226,8 +237,14 @@ public class CollectionRequestJdbcRepository {
   }
 
   public List<Map<String, Object>> activeRequest(long repositoryId) {
-    return jdbc.queryForList(
+    return jdbc.query(
         "SELECT id,business_date FROM collection_request WHERE repository_id=? AND state='ACTIVE' ORDER BY id DESC LIMIT 1",
+        (rs, rowNum) -> {
+          Map<String, Object> row = new LinkedHashMap<>();
+          row.put("id", rs.getLong("id"));
+          row.put("business_date", rs.getObject("business_date", LocalDate.class));
+          return row;
+        },
         repositoryId);
   }
 

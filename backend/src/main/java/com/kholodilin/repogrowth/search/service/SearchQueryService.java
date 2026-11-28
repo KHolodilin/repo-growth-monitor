@@ -2,8 +2,8 @@ package com.kholodilin.repogrowth.search.service;
 
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.common.config.CollectorSearchProperties;
-import com.kholodilin.repogrowth.common.config.SearchProperties;
+import com.kholodilin.repogrowth.common.model.CollectorSearchSettings;
+import com.kholodilin.repogrowth.common.model.SearchSettings;
 import com.kholodilin.repogrowth.search.model.SearchQuery;
 import com.kholodilin.repogrowth.search.model.SearchResult;
 import com.kholodilin.repogrowth.search.model.SearchRun;
@@ -33,22 +33,22 @@ public class SearchQueryService {
   private final SearchRunJdbcRepository runRepository;
   private final SearchResultJdbcRepository resultRepository;
   private final RepositoryService repositoryService;
-  private final SearchProperties searchProperties;
-  private final CollectorSearchProperties rankSort;
+  private final SearchSettings searchSettings;
+  private final CollectorSearchSettings rankSort;
 
   public SearchQueryService(
       SearchQueryJdbcRepository queryRepository,
       SearchRunJdbcRepository runRepository,
       SearchResultJdbcRepository resultRepository,
       RepositoryService repositoryService,
-      SearchProperties searchProperties,
-      CollectorSearchProperties rankSort) {
+      SearchSettings searchSettings,
+      CollectorSearchSettings rankSort) {
     this.queryRepository = queryRepository;
     this.runRepository = runRepository;
     this.resultRepository = resultRepository;
     this.repositoryService = repositoryService;
-    this.searchProperties = searchProperties;
-    this.rankSort = rankSort == null ? new CollectorSearchProperties(null, null) : rankSort;
+    this.searchSettings = searchSettings;
+    this.rankSort = rankSort == null ? new CollectorSearchSettings("best_match", "desc") : rankSort;
   }
 
   public List<SearchQuery> list(long repositoryId) {
@@ -61,7 +61,7 @@ public class SearchQueryService {
     repositoryService.get(repositoryId);
     String normalized = normalizeQuery(query);
     ensureUnique(repositoryId, normalized, null);
-    int limit = resultLimit == null ? searchProperties.defaultResultLimit() : resultLimit;
+    int limit = resultLimit == null ? searchSettings.defaultResultLimit() : resultLimit;
     boolean on = enabled == null || enabled;
     String label = name == null || name.isBlank() ? normalized : name.trim();
     return queryRepository.insert(repositoryId, label, normalized, on, limit);

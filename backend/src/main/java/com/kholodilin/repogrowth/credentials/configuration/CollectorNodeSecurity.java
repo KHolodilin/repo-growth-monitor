@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.credentials.configuration;
 
-import com.kholodilin.repogrowth.collection.configuration.OrchestrationProperties;
+import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -32,7 +32,7 @@ public class CollectorNodeSecurity {
   @Bean
   @Order(-10)
   SecurityFilterChain credentialResolutionChain(
-      HttpSecurity http, OrchestrationProperties properties, JsonMapper json) throws Exception {
+      HttpSecurity http, OrchestrationSettings settings, JsonMapper json) throws Exception {
     return http.securityMatcher(
             "/internal/v1/credentials/resolve",
             "/internal/v1/github-budget/acquire",
@@ -46,16 +46,16 @@ public class CollectorNodeSecurity {
         .sessionManagement(c -> c.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .securityContext(c -> c.securityContextRepository(new NullSecurityContextRepository()))
         .authorizeHttpRequests(c -> c.anyRequest().authenticated())
-        .addFilterBefore(new NodeFilter(properties, json), AnonymousAuthenticationFilter.class)
+        .addFilterBefore(new NodeFilter(settings, json), AnonymousAuthenticationFilter.class)
         .build();
   }
 
   static final class NodeFilter extends OncePerRequestFilter {
-    private final OrchestrationProperties properties;
+    private final OrchestrationSettings settings;
     private final JsonMapper json;
 
-    NodeFilter(OrchestrationProperties properties, JsonMapper json) {
-      this.properties = properties;
+    NodeFilter(OrchestrationSettings settings, JsonMapper json) {
+      this.settings = settings;
       this.json = json;
     }
 
@@ -68,7 +68,7 @@ public class CollectorNodeSecurity {
       byte[] token =
           (header != null && header.startsWith("Bearer ") ? header.substring(7) : "")
               .getBytes(StandardCharsets.UTF_8);
-      for (var candidate : properties.nodes()) {
+      for (var candidate : settings.nodes()) {
         if (candidate.enabled()
             && candidate.resolveToken() != null
             && candidate.resolveToken().length() >= 32

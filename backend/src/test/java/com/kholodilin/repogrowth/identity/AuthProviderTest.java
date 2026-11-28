@@ -3,7 +3,7 @@ package com.kholodilin.repogrowth.identity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.kholodilin.repogrowth.identity.config.AuthProvider;
+import com.kholodilin.repogrowth.identity.security.AuthProvider;
 import org.junit.jupiter.api.Test;
 
 class AuthProviderTest {

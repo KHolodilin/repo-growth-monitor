@@ -3,14 +3,14 @@ package com.kholodilin.repogrowth.common;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.kholodilin.repogrowth.common.api.ApiException;
+import com.kholodilin.repogrowth.common.api.ApiFailureKind;
 import com.kholodilin.repogrowth.common.api.ErrorCode;
 import com.kholodilin.repogrowth.common.config.SearchProperties;
-import com.kholodilin.repogrowth.common.observability.AppMetrics;
-import com.kholodilin.repogrowth.events.detect.ReadmeSignificance;
+import com.kholodilin.repogrowth.common.logging.AppMetrics;
+import com.kholodilin.repogrowth.events.service.ReadmeSignificance;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
 
 class CoverageEdgesTest {
 
@@ -29,11 +29,11 @@ class CoverageEdgesTest {
     ApiException caused =
         new ApiException(
             ErrorCode.INTERNAL_ERROR,
-            HttpStatus.INTERNAL_SERVER_ERROR,
+            ApiFailureKind.UNAVAILABLE,
             "boom",
             new IllegalStateException("cause"));
     assertThat(caused.code()).isEqualTo(ErrorCode.INTERNAL_ERROR);
-    assertThat(caused.status()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+    assertThat(caused.kind()).isEqualTo(ApiFailureKind.UNAVAILABLE);
 
     assertThat(ReadmeSignificance.normalize("  ")).isEmpty();
     assertThat(ReadmeSignificance.significant("", "x".repeat(400))).isTrue();

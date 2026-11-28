@@ -2,7 +2,7 @@ package com.kholodilin.repogrowth.traffic.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.kholodilin.repogrowth.common.config.TrafficProperties;
+import com.kholodilin.repogrowth.traffic.model.TrafficSettings;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -11,7 +11,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class ServicePathClassifierTest {
 
   private final ServicePathClassifier classifier =
-      new ServicePathClassifier(new TrafficProperties(null));
+      new ServicePathClassifier(new com.kholodilin.repogrowth.traffic.configuration.TrafficProperties(null).toSettings());
 
   @ParameterizedTest
   @ValueSource(
@@ -68,7 +68,7 @@ class ServicePathClassifierTest {
   @Test
   void followsTheConfiguredList() {
     ServicePathClassifier custom =
-        new ServicePathClassifier(new TrafficProperties(List.of("/wiki")));
+        new ServicePathClassifier(new TrafficSettings(List.of("/wiki")));
     assertThat(custom.isServicePath("/acme/demo/wiki/Home")).isTrue();
     assertThat(custom.isServicePath("/acme/demo/pulse")).isFalse();
   }

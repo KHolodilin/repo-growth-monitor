@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.search.repository;
 
-import com.kholodilin.repogrowth.common.persistence.SqlTime;
+import com.kholodilin.repogrowth.common.repository.SqlTime;
 import com.kholodilin.repogrowth.search.model.CompetitorProfile;
 import java.sql.Timestamp;
 import java.time.Instant;

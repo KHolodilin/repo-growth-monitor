@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.kholodilin.repogrowth.collection.idempotency.InvalidIdempotencyKeyException;
+import com.kholodilin.repogrowth.common.api.InvalidIdempotencyKeyException;
 import com.kholodilin.repogrowth.common.api.GitHubException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
@@ -15,6 +15,22 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 class GlobalExceptionHandlerTest {
   private final GlobalExceptionHandler handler = new GlobalExceptionHandler();
+
+  @Test
+  void mapsApiExceptionKindsToHttpStatusesAndPreservesErrorCodes() {
+    var unavailable = handler.handleApi(ApiException.serviceUnavailable("down"));
+    assertThat(unavailable.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+    assertThat(unavailable.getBody().code()).isEqualTo(ErrorCode.INTERNAL_ERROR);
+
+    assertThat(handler.handleApi(ApiException.notFound("gone")).getStatusCode())
+        .isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(handler.handleApi(ApiException.validation("bad")).getStatusCode())
+        .isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(handler.handleApi(ApiException.unauthorized("auth")).getStatusCode())
+        .isEqualTo(HttpStatus.UNAUTHORIZED);
+    assertThat(handler.handleApi(ApiException.forbidden("no")).getStatusCode())
+        .isEqualTo(HttpStatus.FORBIDDEN);
+  }
 
   @Test
   void mapsIdempotencyGitHubAndUnknownFailures() {

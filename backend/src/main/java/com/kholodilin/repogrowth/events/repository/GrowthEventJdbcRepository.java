@@ -1,7 +1,7 @@
 package com.kholodilin.repogrowth.events.repository;
 
-import com.kholodilin.repogrowth.common.persistence.SqlTime;
-import com.kholodilin.repogrowth.events.detect.CandidateEvent;
+import com.kholodilin.repogrowth.common.repository.SqlTime;
+import com.kholodilin.repogrowth.events.model.CandidateEvent;
 import com.kholodilin.repogrowth.events.model.GrowthEvent;
 import com.kholodilin.repogrowth.events.model.PromotionCount;
 import java.sql.Timestamp;

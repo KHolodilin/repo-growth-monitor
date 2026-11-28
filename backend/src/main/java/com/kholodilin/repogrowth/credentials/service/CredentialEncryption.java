@@ -1,6 +1,7 @@
 package com.kholodilin.repogrowth.credentials.service;
 
-import com.kholodilin.repogrowth.credentials.configuration.CredentialVaultProperties;
+import com.kholodilin.repogrowth.credentials.model.EncryptedCredential;
+import com.kholodilin.repogrowth.credentials.model.CredentialVaultSettings;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.util.*;
@@ -9,35 +10,14 @@ import javax.crypto.spec.*;
 
 /** AES-256-GCM with per-write random nonce and row-bound authenticated metadata. */
 public final class CredentialEncryption {
-  public record Encrypted(String keyId, byte[] nonce, byte[] ciphertext) {
-    public Encrypted {
-      nonce = nonce.clone();
-      ciphertext = ciphertext.clone();
-    }
-
-    @Override
-    public byte[] nonce() {
-      return nonce.clone();
-    }
-
-    @Override
-    public byte[] ciphertext() {
-      return ciphertext.clone();
-    }
-
-    @Override
-    public String toString() {
-      return "Encrypted[REDACTED]";
-    }
-  }
 
   private final Map<String, SecretKeySpec> keys = new HashMap<>();
   private final String activeKey;
   private final SecureRandom random = new SecureRandom();
 
-  public CredentialEncryption(CredentialVaultProperties properties) {
-    activeKey = properties.activeKeyId();
-    properties
+  public CredentialEncryption(CredentialVaultSettings settings) {
+    activeKey = settings.activeKeyId();
+    settings
         .encryptionKeys()
         .forEach((id, encoded) -> {
           byte[] key;
@@ -57,7 +37,7 @@ public final class CredentialEncryption {
     return ("rgm-github:" + ref + ":" + version + ":" + keyId).getBytes(StandardCharsets.UTF_8);
   }
 
-  public Encrypted encrypt(String ref, long version, String secret) {
+  public EncryptedCredential encrypt(String ref, long version, String secret) {
     byte[] nonce = new byte[12];
     random.nextBytes(nonce);
     byte[] plain = secret.getBytes(StandardCharsets.UTF_8);
@@ -65,7 +45,7 @@ public final class CredentialEncryption {
       var cipher = Cipher.getInstance("AES/GCM/NoPadding");
       cipher.init(Cipher.ENCRYPT_MODE, keys.get(activeKey), new GCMParameterSpec(128, nonce));
       cipher.updateAAD(aad(ref, version, activeKey));
-      return new Encrypted(activeKey, nonce, cipher.doFinal(plain));
+      return new EncryptedCredential(activeKey, nonce, cipher.doFinal(plain));
     } catch (GeneralSecurityException e) {
       throw new IllegalStateException("Credential encryption unavailable");
     } finally {
@@ -73,7 +53,7 @@ public final class CredentialEncryption {
     }
   }
 
-  public String decrypt(String ref, long version, Encrypted value) {
+  public String decrypt(String ref, long version, EncryptedCredential value) {
     if (!keys.containsKey(value.keyId()))
       throw new IllegalStateException("Credential encryption key unavailable");
     byte[] plain = null;

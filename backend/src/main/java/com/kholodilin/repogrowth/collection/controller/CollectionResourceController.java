@@ -2,7 +2,7 @@ package com.kholodilin.repogrowth.collection.controller;
 
 import com.kholodilin.collector.contracts.CollectorHttpHeaders;
 import com.kholodilin.repogrowth.administration.service.PublicationService;
-import com.kholodilin.repogrowth.collection.planner.PlanningWindow;
+import com.kholodilin.repogrowth.collection.service.PlanningWindow;
 import com.kholodilin.repogrowth.collection.service.CollectionRequestService;
 import com.kholodilin.repogrowth.collection.service.IdempotentCollectionRequests;
 import com.kholodilin.repogrowth.common.api.ApiException;

@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.kholodilin.repogrowth.collection.configuration.OrchestrationProperties;
+import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.service.CollectionRequestService;
 import com.kholodilin.repogrowth.collection.service.CollectorNodeMonitor;
 import com.kholodilin.repogrowth.credentials.repository.CredentialJdbcRepository;
@@ -21,7 +22,7 @@ class GitHubAccessStatusServiceTest {
 
   private CredentialJdbcRepository credentials;
   private ObjectProvider<CollectionRequestService> orchestration;
-  private ObjectProvider<OrchestrationProperties> orchestrationProperties;
+  private ObjectProvider<OrchestrationSettings> orchestrationProperties;
   private ObjectProvider<CollectorNodeMonitor> nodeMonitor;
   private GitHubAccessStatusService service;
 
@@ -71,7 +72,7 @@ class GitHubAccessStatusServiceTest {
     when(orchestrationProperties.getIfAvailable())
         .thenReturn(
             new OrchestrationProperties(
-                true, null, null, null, null, null, null, null, true, List.of(), List.of()));
+                true, null, null, null, null, null, null, null, true, List.of(), List.of()).toSettings());
 
     assertThat(service.status())
         .isEqualTo(new GitHubAccessStatusService.Status(true, TokenState.COLLECTOR_UNAVAILABLE));
@@ -86,8 +87,7 @@ class GitHubAccessStatusServiceTest {
             "node-a", "default", URI.create("http://collector.example"), true, "token");
     when(orchestrationProperties.getIfAvailable())
         .thenReturn(
-            new OrchestrationProperties(
-                true, null, null, null, null, null, null, null, true, List.of(node), List.of()));
+            new OrchestrationProperties(true, null, null, null, null, null, null, null, true, List.of(node), List.of()).toSettings());
     CollectorNodeMonitor monitor = mock(CollectorNodeMonitor.class);
     when(nodeMonitor.getIfAvailable()).thenReturn(monitor);
     when(monitor.eligible("node-a")).thenReturn(false);
@@ -105,8 +105,7 @@ class GitHubAccessStatusServiceTest {
             "node-a", "default", URI.create("http://collector.example"), true, "token");
     when(orchestrationProperties.getIfAvailable())
         .thenReturn(
-            new OrchestrationProperties(
-                true, null, null, null, null, null, null, null, true, List.of(node), List.of()));
+            new OrchestrationProperties(true, null, null, null, null, null, null, null, true, List.of(node), List.of()).toSettings());
     when(nodeMonitor.getIfAvailable()).thenReturn(null);
 
     assertThat(service.status())

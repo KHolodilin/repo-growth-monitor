@@ -26,9 +26,9 @@ class OrchestrationPolicyTest {
             List.of(
                 new OrchestrationProperties.Route("KHolodilin", null, "owner-pool"),
                 new OrchestrationProperties.Route(null, "202", "repo-pool")));
-    assertThat(p.poolFor("kholodilin", "202")).isEqualTo("repo-pool");
-    assertThat(p.poolFor("kholodilin", "203")).isEqualTo("owner-pool");
-    assertThat(p.poolFor("other", "203")).isEqualTo("default");
+    assertThat(p.toSettings().poolFor("kholodilin", "202")).isEqualTo("repo-pool");
+    assertThat(p.toSettings().poolFor("kholodilin", "203")).isEqualTo("owner-pool");
+    assertThat(p.toSettings().poolFor("other", "203")).isEqualTo("default");
   }
 
   @Test
@@ -40,10 +40,10 @@ class OrchestrationPolicyTest {
         new OrchestrationProperties.Node(
             "b", "default", URI.create("https://collector-b.example"), false, "secret-b");
     var p = config(false, List.of(a, b), List.of());
-    assertThat(p.trusted("a", "https://collector.example")).isEqualTo(a);
-    assertThatThrownBy(() -> p.trusted("a", "https://attacker.example"))
+    assertThat(p.toSettings().trusted("a", "https://collector.example").key()).isEqualTo("a");
+    assertThatThrownBy(() -> p.toSettings().trusted("a", "https://attacker.example"))
         .isInstanceOf(IllegalStateException.class);
-    assertThatThrownBy(() -> p.trusted("b", "https://collector-b.example"))
+    assertThatThrownBy(() -> p.toSettings().trusted("b", "https://collector-b.example"))
         .isInstanceOf(IllegalStateException.class);
     assertThat(p.toString()).doesNotContain("secret-b", "serviceToken=secret");
   }

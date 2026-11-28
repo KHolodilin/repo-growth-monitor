@@ -10,7 +10,7 @@ import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.common.persistence.SqlTime;
+import com.kholodilin.repogrowth.common.repository.SqlTime;
 import com.kholodilin.repogrowth.search.model.CompetitorProfile;
 import com.kholodilin.repogrowth.search.model.SearchQuery;
 import com.kholodilin.repogrowth.search.repository.CompetitorProfileJdbcRepository;

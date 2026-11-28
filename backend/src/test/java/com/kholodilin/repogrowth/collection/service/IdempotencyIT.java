@@ -8,9 +8,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.kholodilin.idempotency.*;
 import com.kholodilin.idempotency.exception.MissingTransactionException;
 import com.kholodilin.idempotency.jdbc.JdbcIdempotencyPersistenceCleanup;
-import com.kholodilin.repogrowth.collection.idempotency.InvalidIdempotencyKeyException;
-import com.kholodilin.repogrowth.collection.idempotency.ScopedIdempotency;
-import com.kholodilin.repogrowth.identity.mock.MockUserCatalog;
+import com.kholodilin.repogrowth.common.api.InvalidIdempotencyKeyException;
+import com.kholodilin.repogrowth.collection.service.ScopedIdempotency;
+import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import com.kholodilin.repogrowth.identity.security.*;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
 import com.kholodilin.repogrowth.identity.security.SecurityAuthorities;

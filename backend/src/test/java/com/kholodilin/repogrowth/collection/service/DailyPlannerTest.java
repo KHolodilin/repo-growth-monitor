@@ -8,11 +8,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.kholodilin.repogrowth.collection.planner.PlanningWindow;
-import com.kholodilin.repogrowth.collection.planner.SnapshotSchedule;
+import com.kholodilin.repogrowth.collection.service.PlanningWindow;
+import com.kholodilin.repogrowth.collection.service.SnapshotSchedule;
 import com.kholodilin.repogrowth.collection.repository.PlannerSlotJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.common.config.CollectionProperties;
+import com.kholodilin.repogrowth.common.api.ApiFailureKind;
+import com.kholodilin.repogrowth.common.api.ErrorCode;
+import com.kholodilin.repogrowth.common.model.CollectionSettings;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -22,7 +24,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -34,8 +35,8 @@ class DailyPlannerTest {
 
   private DailyPlanner planner;
   private LocalDate date;
-  private CollectionProperties enabled;
-  private CollectionProperties disabled;
+  private CollectionSettings enabled;
+  private CollectionSettings disabled;
 
   @BeforeEach
   void setUp() {
@@ -112,7 +113,16 @@ class DailyPlannerTest {
 
   @Test
   void planNowRejectsAPlannerThatIsDisabledInThisRole() {
-    ReflectionTestUtils.setField(planner, "plannerEnabled", false);
+    ReflectionTestUtils.setField(planner, "collectionSettings", new CollectionSettings(
+            1,
+            Duration.ofMinutes(5),
+            new CollectionSettings.Planner(
+                true,
+                LocalTime.of(6, 0),
+                LocalTime.of(18, 0),
+                Duration.ofMinutes(10),
+                Duration.ofHours(3)),
+            false));
     assertThatThrownBy(() -> planner.planNow(false))
         .isInstanceOf(ApiException.class)
         .hasMessageContaining("disabled");
@@ -126,7 +136,8 @@ class DailyPlannerTest {
         .isInstanceOfSatisfying(
             ApiException.class,
             ex -> {
-              assertThat(ex.status()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+              assertThat(ex.kind()).isEqualTo(ApiFailureKind.UNAVAILABLE);
+              assertThat(ex.code()).isEqualTo(ErrorCode.INTERNAL_ERROR);
               assertThat(ex.getMessage()).contains("Collector orchestration is required");
             });
     verify(slotRepository, never()).save(any(), any());
@@ -177,19 +188,20 @@ class DailyPlannerTest {
     when(planningWindow.to()).thenReturn(LocalTime.of(18, 0));
   }
 
-  private DailyPlanner plannerWith(CollectionProperties properties) {
-    return new DailyPlanner(planningWindow, properties, new SnapshotSchedule(), slotRepository);
+  private DailyPlanner plannerWith(CollectionSettings settings) {
+    return new DailyPlanner(planningWindow, settings, new SnapshotSchedule(), slotRepository);
   }
 
-  private static CollectionProperties properties(boolean schedulingEnabled) {
-    return new CollectionProperties(
+  private static CollectionSettings properties(boolean schedulingEnabled) {
+    return new CollectionSettings(
         1,
         Duration.ofMinutes(5),
-        new CollectionProperties.Planner(
+        new CollectionSettings.Planner(
             schedulingEnabled,
             LocalTime.of(6, 0),
             LocalTime.of(18, 0),
             Duration.ofMinutes(10),
-            Duration.ofHours(3)));
+            Duration.ofHours(3)),
+        true);
   }
 }
