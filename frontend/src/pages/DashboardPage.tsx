@@ -40,7 +40,12 @@ import { useTableSort } from "../lib/tableSortPrefs";
 import { useIsMobileChart } from "../lib/useMediaQuery";
 
 import { readPublicPreference, writePublicPreference } from "../lib/publicPrefs";
-import { DashboardViewContext, useDashboardView, repositoryHref } from "../lib/dashboardView";
+import {
+  DashboardViewContext,
+  useDashboardView,
+  repositoryHref,
+  repositoryLabel,
+} from "../lib/dashboardView";
 import type { DashboardViewData } from "../lib/dashboardViewData";
 
 type Dashboard = DashboardViewData;
@@ -204,7 +209,9 @@ export function DashboardPage() {
     return body;
   }
   return (
-    <DashboardViewContext.Provider value={{ heading: owner, scopeKey: `admin-owner:${owner}` }}>
+    <DashboardViewContext.Provider
+      value={{ heading: owner, scopeKey: `admin-owner:${owner}`, omitOwnerPrefix: true }}
+    >
       {body}
     </DashboardViewContext.Provider>
   );
@@ -408,7 +415,7 @@ function DashboardHeader({
         to={repositoryHref(view, row.id, row.fullName)}
         onClick={() => setOpen(false)}
       >
-        {row.fullName}
+        {repositoryLabel(row.fullName, view)}
       </Link>
       {lines.map((line) => (
         <div key={line} className="break-words text-muted-foreground">
@@ -455,7 +462,7 @@ function DashboardHeader({
                       className="text-primary hover:underline"
                       to={repositoryHref(view, row.id, row.fullName)}
                     >
-                      {row.fullName}
+                      {repositoryLabel(row.fullName, view)}
                     </Link>
                     {lines.map((line) => (
                       <div key={line} className="text-muted-foreground">
@@ -578,7 +585,10 @@ function TrafficChart({
   onMobileSeriesChange: (name: string) => void;
 }) {
   const view = useDashboardView();
-  const option = useMemo(() => dashboardTrafficOption(traffic), [traffic]);
+  const option = useMemo(
+    () => dashboardTrafficOption(traffic, { omitOwnerPrefix: view.omitOwnerPrefix }),
+    [traffic, view.omitOwnerPrefix],
+  );
 
   return (
     <ChartCard
@@ -629,8 +639,12 @@ function StatsChart({
 }) {
   const view = useDashboardView();
   const option = useMemo(
-    () => statsChartOption(points, { contributorsLabel: "Unique Contributors" }),
-    [points],
+    () =>
+      statsChartOption(points, {
+        contributorsLabel: "Unique Contributors",
+        omitOwnerPrefix: view.omitOwnerPrefix,
+      }),
+    [points, view.omitOwnerPrefix],
   );
   return (
     <ChartCard
@@ -678,13 +692,13 @@ function PeriodHighlights({
           <Link
             className="block text-primary hover:underline"
             to={`${repositoryHref(view, events.repositoryId, events.repositoryNames[0])}?tab=growth-events&period=${period}`}
-            aria-label={`${events.count} ${events.count === 1 ? "promotion event" : "promotion events"} · ${events.repositoryNames.join(", ")}`}
+            aria-label={`${events.count} ${events.count === 1 ? "promotion event" : "promotion events"} · ${events.repositoryNames.map((name) => repositoryLabel(name, view)).join(", ")}`}
           >
             <div className="text-base font-semibold text-foreground">
               {events.count} {events.count === 1 ? "promotion event" : "promotion events"}
             </div>
             <div className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-              {events.repositoryNames.join(", ")}
+              {events.repositoryNames.map((name) => repositoryLabel(name, view)).join(", ")}
             </div>
           </Link>
         ) : (
@@ -696,13 +710,13 @@ function PeriodHighlights({
           <Link
             className="block hover:underline"
             to={repositoryHref(view, visitors.repositoryId, visitors.fullName)}
-            aria-label={`${visitors.fullName} ${growth.label}`}
+            aria-label={`${repositoryLabel(visitors.fullName, view)} ${growth.label}`}
           >
             <div className={cn("text-base font-semibold", growthClass(growth.direction))}>
               {growth.label}
             </div>
             <div className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-              {visitors.fullName}
+              {repositoryLabel(visitors.fullName, view)}
             </div>
           </Link>
         ) : (
@@ -728,13 +742,13 @@ function RankLink({ move }: { move: RankHighlight }) {
     <Link
       className="block text-primary hover:underline"
       to={`${repositoryHref(view, move.repositoryId, move.fullName)}?tab=search`}
-      aria-label={`${move.fullName} · ${move.queryName} ${move.fromRank} → ${move.toRank}`}
+      aria-label={`${repositoryLabel(move.fullName, view)} · ${move.queryName} ${move.fromRank} → ${move.toRank}`}
     >
       <div className="text-base font-semibold text-foreground">
         {move.fromRank} → {move.toRank}
       </div>
       <div className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-        {move.fullName} · {move.queryName}
+        {repositoryLabel(move.fullName, view)} · {move.queryName}
       </div>
     </Link>
   );
@@ -914,7 +928,7 @@ function RepositoryTable({ rows }: { rows: Dashboard["repositories"] }) {
                       to={repositoryHref(view, row.id, row.fullName)}
                       onClick={(event) => event.stopPropagation()}
                     >
-                      {row.fullName}
+                      {repositoryLabel(row.fullName, view)}
                     </Link>
                     {!view.public && (
                       <RepositoryAccessNote
@@ -1007,7 +1021,7 @@ function RepositoryCard({
             className="break-words text-base font-medium text-primary [overflow-wrap:anywhere] hover:underline"
             to={repositoryHref(view, row.id, row.fullName)}
           >
-            {row.fullName}
+            {repositoryLabel(row.fullName, view)}
           </Link>
           {!view.public && (
             <RepositoryAccessNote
@@ -1229,13 +1243,14 @@ function TokenHelp({ rejected }: { rejected: boolean }) {
 }
 
 function CollectingCard({ rows }: { rows: Dashboard["repositories"] }) {
+  const view = useDashboardView();
   return (
     <Card>
       <h2 className="font-medium">Collecting</h2>
       <div className="mt-4 space-y-4">
         {rows.map((row) => (
           <div key={row.id}>
-            <div className="text-sm font-medium">{row.fullName}</div>
+            <div className="text-sm font-medium">{repositoryLabel(row.fullName, view)}</div>
             <ul className="mt-1 space-y-1 text-sm">
               {collectionJobLines(row.jobs, row.trafficPermissionMissing === true).map((line) => (
                 <li key={line.jobType}>

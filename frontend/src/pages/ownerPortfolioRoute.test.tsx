@@ -63,6 +63,12 @@ describe("owner portfolio route", () => {
     expect(screen.getByText("12")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "KHolodilin" })).toBeInTheDocument();
     expect(
+      screen.getByRole("link", { name: ownerDashboard.repositories[0].fullName.split("/")[1] }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: ownerDashboard.repositories[0].fullName }),
+    ).not.toBeInTheDocument();
+    expect(
       api.mock.calls.some(
         ([path]) =>
           (String(path).includes("/api/v1/dashboard?") ||
@@ -106,5 +112,11 @@ describe("owner portfolio route", () => {
     expect(screen.getByRole("columnheader", { name: "Activity" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Disc\./ })).toBeInTheDocument();
     expect(screen.getByText("12")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: ownerDashboard.repositories[0].fullName.split("/")[1] }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: ownerDashboard.repositories[0].fullName }),
+    ).not.toBeInTheDocument();
   });
 });

@@ -180,6 +180,7 @@ export function PublicScopePage() {
         repositoryHref: href,
         showRepositories: true,
         trafficEnabled: true,
+        omitOwnerPrefix: true,
       }}
     >
       <div className="space-y-4" key={scope}>

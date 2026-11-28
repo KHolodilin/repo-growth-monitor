@@ -29,23 +29,22 @@ describe("dashboardTrafficOption", () => {
   });
 
   it("names the repository that contributed the largest share of the day", () => {
-    const option = dashboardTrafficOption([
-      {
-        date: "2026-10-08",
-        views: 40,
-        visitors: 12,
-        clones: 6,
-        viewsLeaders: [
-          { fullName: "owner/outbox", value: 35 },
-          { fullName: "owner/zeta", value: 0 },
-          { fullName: "owner/tiny", value: 10 },
-          { fullName: "owner/beta", value: 4 },
-          { fullName: "owner/extra", value: 1 },
-        ],
-        visitorsLeaders: [{ fullName: "owner/other", value: 8 }],
-        clonesLeaders: [{ fullName: "owner/outbox", value: 5 }],
-      },
-    ]);
+    const leaders = {
+      date: "2026-10-08",
+      views: 40,
+      visitors: 12,
+      clones: 6,
+      viewsLeaders: [
+        { fullName: "owner/outbox", value: 35 },
+        { fullName: "owner/zeta", value: 0 },
+        { fullName: "owner/tiny", value: 10 },
+        { fullName: "owner/beta", value: 4 },
+        { fullName: "owner/extra", value: 1 },
+      ],
+      visitorsLeaders: [{ fullName: "owner/other", value: 8 }],
+      clonesLeaders: [{ fullName: "owner/outbox", value: 5 }],
+    } as const;
+    const option = dashboardTrafficOption([leaders]);
     const formatter = option.tooltip.formatter;
     const text = formatter([
       { axisValue: "2026-10-08", seriesName: "Views", data: 40 },
@@ -78,6 +77,13 @@ describe("dashboardTrafficOption", () => {
     expect(formatter({ name: "2026-10-09", seriesName: "Views", data: 40 })).toContain(
       "Views - 40",
     );
+    const short = dashboardTrafficOption([leaders], { omitOwnerPrefix: true }).tooltip.formatter({
+      name: "2026-10-08",
+      seriesName: "Views",
+      data: 40,
+    });
+    expect(short).toContain("outbox - 35");
+    expect(short).not.toContain("owner/outbox");
     expect(formatter({ seriesName: "Views", data: 1 })).toBe("");
     expect(
       formatter([

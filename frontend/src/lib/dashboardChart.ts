@@ -2,6 +2,7 @@ import { lineStyle, metricColor } from "./seriesStyle";
 import { withoutIncompletePortfolioTipDay } from "./portfolioTipDay";
 import { partialDayTooltip } from "./trafficGap";
 import { formatChartAxisDate, formatNumber } from "./utils";
+import { repositoryLabel } from "./dashboardView";
 
 type TrafficLeader = { fullName: string; value: number };
 
@@ -33,7 +34,11 @@ function leadersFor(point: DashboardTrafficPoint | undefined, seriesName: string
   return undefined;
 }
 
-function shareLines(total: number | null | undefined, leaders: TrafficLeader[] | null | undefined) {
+function shareLines(
+  total: number | null | undefined,
+  leaders: TrafficLeader[] | null | undefined,
+  omitOwnerPrefix?: boolean,
+) {
   if (total == null || total <= 0 || leaders == null || leaders.length === 0) {
     return "";
   }
@@ -42,7 +47,10 @@ function shareLines(total: number | null | undefined, leaders: TrafficLeader[] |
     return "";
   }
   return rows
-    .map((leader) => `<div>${leader.fullName} - ${formatNumber(leader.value)}</div>`)
+    .map(
+      (leader) =>
+        `<div>${repositoryLabel(leader.fullName, { omitOwnerPrefix })} - ${formatNumber(leader.value)}</div>`,
+    )
     .join("");
 }
 
@@ -73,7 +81,11 @@ function tooltipItems(raw: unknown): TooltipItem[] | null {
   return null;
 }
 
-export function dashboardTrafficOption(traffic: DashboardTrafficPoint[]) {
+export function dashboardTrafficOption(
+  traffic: DashboardTrafficPoint[],
+  options?: { omitOwnerPrefix?: boolean },
+) {
+  const omitOwnerPrefix = options?.omitOwnerPrefix === true;
   const points = withoutIncompletePortfolioTipDay(traffic);
   const byDate = new Map(points.map((point) => [point.date, point]));
   return {
@@ -105,7 +117,7 @@ export function dashboardTrafficOption(traffic: DashboardTrafficPoint[]) {
           .map((item) => {
             const value = pointValue(item.data);
             const shown = value === null || value === undefined ? "—" : formatNumber(value);
-            const share = shareLines(value, leadersFor(point, item.seriesName));
+            const share = shareLines(value, leadersFor(point, item.seriesName), omitOwnerPrefix);
             return `<div><span style="color:${metricColor(item.seriesName)}">●</span> ${item.seriesName} - ${shown}</div>${share}`;
           })
           .join("");

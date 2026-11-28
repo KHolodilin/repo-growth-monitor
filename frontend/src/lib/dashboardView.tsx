@@ -11,6 +11,8 @@ export type DashboardViewOptions = {
   showRepositories?: boolean;
   trafficEnabled?: boolean;
   statsEnabled?: boolean;
+  /** Owner-scoped pages: show repo name only (no owner/ prefix). Multi-owner lists keep fullName. */
+  omitOwnerPrefix?: boolean;
 };
 export const DashboardViewContext = createContext<DashboardViewOptions>({});
 export const useDashboardView = () => useContext(DashboardViewContext);
@@ -26,4 +28,18 @@ export function repositoryHref(
     return repoPathFromFullName(fullName);
   }
   return "/";
+}
+/** Display label for a repository; strips owner/ on owner-scoped dashboards. */
+export function repositoryLabel(
+  fullName: string | null | undefined,
+  view: Pick<DashboardViewOptions, "omitOwnerPrefix"> = {},
+): string {
+  if (!fullName) {
+    return "";
+  }
+  if (!view.omitOwnerPrefix) {
+    return fullName;
+  }
+  const slash = fullName.indexOf("/");
+  return slash >= 0 ? fullName.slice(slash + 1) : fullName;
 }
