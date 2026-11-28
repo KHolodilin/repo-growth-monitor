@@ -294,14 +294,14 @@ public class AdminTrafficService {
     return TrafficCompleteness.comparisonFrom(period, end);
   }
 
-  static boolean comparable(TrafficCoverage current, TrafficCoverage previous) {
+  public static boolean comparable(TrafficCoverage current, TrafficCoverage previous) {
     return current.complete()
         && previous != null
         && previous.complete()
         && current.expectedDays() == previous.expectedDays();
   }
 
-  static MetricValue metric(
+  public static MetricValue metric(
       long current,
       long previous,
       DashboardPeriod period,
