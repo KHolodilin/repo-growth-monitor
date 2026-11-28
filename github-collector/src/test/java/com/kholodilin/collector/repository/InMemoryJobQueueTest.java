@@ -65,7 +65,11 @@ class InMemoryJobQueueTest {
     Lease lease = queue.claim("worker", LEASE).orElseThrow();
     assertThat(
             queue.complete(
-                lease, LocalJobState.SUCCEEDED, UUID.randomUUID(), UUID.randomUUID(), resultPayload))
+                lease,
+                LocalJobState.SUCCEEDED,
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                resultPayload))
         .isTrue();
     return accepted;
   }
@@ -86,27 +90,25 @@ class InMemoryJobQueueTest {
     assertThat(queue.accept(s))
         .extracting(Accepted::publicId, Accepted::replay)
         .containsExactly(first.publicId(), true);
-    assertThatThrownBy(
-            () ->
-                queue.accept(
-                    new Submission(
-                        s.origin(),
-                        s.jobId(),
-                        s.attemptId(),
-                        "{\"other\":true}",
-                        s.destination(),
-                        s.deadline())))
+    assertThatThrownBy(() ->
+            queue.accept(
+                new Submission(
+                    s.origin(),
+                    s.jobId(),
+                    s.attemptId(),
+                    "{\"other\":true}",
+                    s.destination(),
+                    s.deadline())))
         .isInstanceOf(AttemptConflictException.class);
-    assertThatThrownBy(
-            () ->
-                queue.accept(
-                    new Submission(
-                        s.origin(),
-                        UUID.randomUUID(),
-                        s.attemptId(),
-                        s.payload(),
-                        s.destination(),
-                        s.deadline())))
+    assertThatThrownBy(() ->
+            queue.accept(
+                new Submission(
+                    s.origin(),
+                    UUID.randomUUID(),
+                    s.attemptId(),
+                    s.payload(),
+                    s.destination(),
+                    s.deadline())))
         .isInstanceOf(AttemptConflictException.class);
     // Conflict must not replace the already-accepted job.
     assertThat(queue.size()).isEqualTo(1);
@@ -146,14 +148,13 @@ class InMemoryJobQueueTest {
     InMemoryJobQueue resultBound = queue(10, 1024, 64 * 1024);
     resultBound.accept(submission("p".repeat(900)));
     Lease lease = resultBound.claim("w", LEASE).orElseThrow();
-    assertThatThrownBy(
-            () ->
-                resultBound.complete(
-                    lease,
-                    LocalJobState.SUCCEEDED,
-                    UUID.randomUUID(),
-                    UUID.randomUUID(),
-                    "r".repeat(125)))
+    assertThatThrownBy(() ->
+            resultBound.complete(
+                lease,
+                LocalJobState.SUCCEEDED,
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "r".repeat(125)))
         .isInstanceOf(CapacityExceededException.class)
         .hasMessageContaining("maxQueueBytes");
     assertThat(resultBound.totalBytes()).isEqualTo(900);
@@ -377,11 +378,10 @@ class InMemoryJobQueueTest {
       List<Callable<Optional<Lease>>> tasks = new ArrayList<>();
       for (int i = 0; i < 8; i++) {
         String worker = "w-" + i;
-        tasks.add(
-            () -> {
-              start.await(2, TimeUnit.SECONDS);
-              return queue.claim(worker, LEASE);
-            });
+        tasks.add(() -> {
+          start.await(2, TimeUnit.SECONDS);
+          return queue.claim(worker, LEASE);
+        });
       }
       List<Optional<Lease>> results = new ArrayList<>();
       for (Future<Optional<Lease>> future : pool.invokeAll(tasks)) {
@@ -472,8 +472,7 @@ class InMemoryJobQueueTest {
   void statusResultAndDiagnosticsRespectOriginAndAttempt() {
     Accepted accepted = queue.accept(submission());
     assertThat(queue.statusByAttempt(accepted.publicId(), ORIGIN)).isEmpty();
-    UUID attempt =
-        queue.status(accepted.publicId(), ORIGIN).orElseThrow().attemptId();
+    UUID attempt = queue.status(accepted.publicId(), ORIGIN).orElseThrow().attemptId();
     assertThat(queue.statusByAttempt(attempt, ORIGIN)).isPresent();
     assertThat(queue.statusByAttempt(attempt, "other")).isEmpty();
     assertThat(queue.status(accepted.publicId(), "other")).isEmpty();
@@ -482,7 +481,8 @@ class InMemoryJobQueueTest {
     assertThat(queue.diagnostics("other")).containsEntry("pending", 0L);
 
     Lease lease = queue.claim("w", LEASE).orElseThrow();
-    queue.complete(lease, LocalJobState.SUCCEEDED, UUID.randomUUID(), UUID.randomUUID(), "{\"x\":1}");
+    queue.complete(
+        lease, LocalJobState.SUCCEEDED, UUID.randomUUID(), UUID.randomUUID(), "{\"x\":1}");
     assertThat(queue.result(accepted.publicId(), ORIGIN)).contains("{\"x\":1}");
     assertThat(queue.result(accepted.publicId(), "other")).isEmpty();
     assertThat(queue.diagnostics(ORIGIN)).containsEntry("pending", 0L);
@@ -490,12 +490,15 @@ class InMemoryJobQueueTest {
 
   @Test
   void ownerAndLeaseDurationValidation() {
-    assertThatThrownBy(() -> queue.accept(
-            new Submission("", UUID.randomUUID(), UUID.randomUUID(), "{}", DESTINATION, DEADLINE)))
+    assertThatThrownBy(() ->
+            queue.accept(
+                new Submission(
+                    "", UUID.randomUUID(), UUID.randomUUID(), "{}", DESTINATION, DEADLINE)))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> queue.accept(
-            new Submission(
-                "   ", UUID.randomUUID(), UUID.randomUUID(), "{}", DESTINATION, DEADLINE)))
+    assertThatThrownBy(() ->
+            queue.accept(
+                new Submission(
+                    "   ", UUID.randomUUID(), UUID.randomUUID(), "{}", DESTINATION, DEADLINE)))
         .isInstanceOf(IllegalArgumentException.class);
     String tooLong = "o".repeat(129);
     assertThatThrownBy(() -> queue.claim(tooLong, LEASE))
@@ -631,25 +634,16 @@ class InMemoryJobQueueTest {
   void hashIncludesDestinationAndDeadlineForIdempotency() {
     UUID attempt = UUID.randomUUID();
     UUID job = UUID.randomUUID();
-    Submission base =
-        new Submission(ORIGIN, job, attempt, SAMPLE_PAYLOAD, DESTINATION, DEADLINE);
+    Submission base = new Submission(ORIGIN, job, attempt, SAMPLE_PAYLOAD, DESTINATION, DEADLINE);
     queue.accept(base);
-    assertThatThrownBy(
-            () ->
-                queue.accept(
-                    new Submission(
-                        ORIGIN, job, attempt, SAMPLE_PAYLOAD, "other-dest", DEADLINE)))
+    assertThatThrownBy(() ->
+            queue.accept(
+                new Submission(ORIGIN, job, attempt, SAMPLE_PAYLOAD, "other-dest", DEADLINE)))
         .isInstanceOf(AttemptConflictException.class);
-    assertThatThrownBy(
-            () ->
-                queue.accept(
-                    new Submission(
-                        ORIGIN,
-                        job,
-                        attempt,
-                        SAMPLE_PAYLOAD,
-                        DESTINATION,
-                        DEADLINE.plusSeconds(1))))
+    assertThatThrownBy(() ->
+            queue.accept(
+                new Submission(
+                    ORIGIN, job, attempt, SAMPLE_PAYLOAD, DESTINATION, DEADLINE.plusSeconds(1))))
         .isInstanceOf(AttemptConflictException.class);
     assertThat(queue.accept(base).replay()).isTrue();
   }
@@ -668,13 +662,10 @@ class InMemoryJobQueueTest {
     // Without the destination|deadline separator, dest/epoch digit joins collide.
     UUID attempt2 = UUID.randomUUID();
     UUID job2 = UUID.randomUUID();
-    queue.accept(
-        new Submission(ORIGIN, job2, attempt2, "p", "12", Instant.ofEpochMilli(34)));
-    assertThatThrownBy(
-            () ->
-                queue.accept(
-                    new Submission(
-                        ORIGIN, job2, attempt2, "p", "1", Instant.ofEpochMilli(234))))
+    queue.accept(new Submission(ORIGIN, job2, attempt2, "p", "12", Instant.ofEpochMilli(34)));
+    assertThatThrownBy(() ->
+            queue.accept(
+                new Submission(ORIGIN, job2, attempt2, "p", "1", Instant.ofEpochMilli(234))))
         .isInstanceOf(AttemptConflictException.class);
   }
 
