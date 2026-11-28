@@ -304,10 +304,6 @@ public class AdminTrafficService {
     return end;
   }
 
-  private LocalDate comparisonFrom(DashboardPeriod period) {
-    return comparisonFrom(period, publishedEnd(period.to()));
-  }
-
   private LocalDate comparisonFrom(DashboardPeriod period, LocalDate end) {
     long days = java.time.temporal.ChronoUnit.DAYS.between(period.from(), end) + 1;
     return period.previousTo().minusDays(Math.max(0, days - 1));

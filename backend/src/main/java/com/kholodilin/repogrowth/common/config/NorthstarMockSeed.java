@@ -365,9 +365,9 @@ public class NorthstarMockSeed implements ApplicationRunner {
     for (int dayIndex = 0; dayIndex < TRAFFIC_DAYS; dayIndex++) {
       LocalDate date = today.minusDays(TRAFFIC_DAYS - 1L - dayIndex);
       int views = viewsFor(ordinal, dayIndex);
-      int visitors = Math.max(1, (views * 2) / 5);
+      int visitors = Math.max(1, views * 2 / 5);
       int clones = clonesFor(ordinal, dayIndex);
-      int cloners = Math.max(1, (clones * 2) / 3);
+      int cloners = Math.max(1, clones * 2 / 3);
       jdbc.sql(
               """
               INSERT INTO traffic_daily (

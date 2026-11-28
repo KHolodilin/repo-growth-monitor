@@ -48,7 +48,7 @@ public class SharedGitHubBudget {
         budgets,
         tm,
         vault,
-        new GitHubBudgetSettings(3000, 20, 10, 1, java.time.Duration.ofSeconds(60)),
+        new GitHubBudgetSettings(3000, 20, 10, 1, Duration.ofSeconds(60)),
         Clock.systemUTC());
   }
 

@@ -803,34 +803,6 @@ public class PortfolioDashboardService {
     return notices;
   }
 
-  private TrafficNotice trafficGap(long repositoryId) {
-    LocalDate today = LocalDate.now(clock);
-    CollectionRun todayRun = collections.find(repositoryId, today).orElse(null);
-    CollectionJob trafficJob = null;
-    if (todayRun != null) {
-      for (CollectionJob job : collections.findByRun(todayRun.id())) {
-        if (job.jobType() == CollectionJobType.TRAFFIC) {
-          trafficJob = job;
-        }
-      }
-    }
-    boolean yesterdayStored =
-        trafficReads
-            .latestDate(repositoryId)
-            .filter(date -> !date.isBefore(today.minusDays(1)))
-            .isPresent();
-    TrafficCompleteness.Notice notice =
-        TrafficCompleteness.status(
-            today,
-            planningWindow.isOpen(),
-            yesterdayStored,
-            TrafficCompleteness.jobState(trafficJob));
-    if (notice == null) {
-      return null;
-    }
-    return new TrafficNotice(notice.reason().name(), notice.date(), notice.lastTrafficDate());
-  }
-
   private static CollectionWarning collectionWarning(int partialCount) {
     if (partialCount <= 0) {
       return null;

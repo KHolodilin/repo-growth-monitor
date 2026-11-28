@@ -26,7 +26,7 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler({
     org.springframework.web.bind.MissingRequestHeaderException.class,
-    com.kholodilin.repogrowth.common.api.InvalidIdempotencyKeyException.class
+    InvalidIdempotencyKeyException.class
   })
   public ResponseEntity<ApiError> handleInvalidRequest(Exception ex) {
     return ResponseEntity.badRequest()

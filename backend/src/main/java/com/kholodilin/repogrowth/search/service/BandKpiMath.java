@@ -47,7 +47,7 @@ public final class BandKpiMath {
     if (value == null || window.previousTo() == null) {
       return new BandKpi(value, null, null, frozen);
     }
-    Integer previous = countAsOf(active, band, window.previousTo(), mode);
+    Integer previous = countAsOf(active, band, window.previousTo());
     if (previous == null) {
       return new BandKpi(value, null, null, frozen);
     }
@@ -60,7 +60,7 @@ public final class BandKpiMath {
   public static Usage usage(int count, int limit) {
     int used = Math.max(0, count);
     int available = Math.max(0, limit - used);
-    double progress = limit <= 0 ? 0 : Math.min(100.0, (used * 100.0) / limit);
+    double progress = limit <= 0 ? 0 : Math.min(100.0, used * 100.0 / limit);
     return new Usage(used, limit, available, progress);
   }
 
@@ -103,8 +103,7 @@ public final class BandKpiMath {
     return (int) measured.stream().filter(sample -> inBand(sample.currentRank(), band)).count();
   }
 
-  private static Integer countAsOf(
-      List<RankSample> samples, int band, LocalDate asOf, DayMode mode) {
+  private static Integer countAsOf(List<RankSample> samples, int band, LocalDate asOf) {
     List<RankSample> existing =
         samples.stream()
             .filter(sample -> {

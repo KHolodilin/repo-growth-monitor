@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -14,8 +15,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class DailyPlanner {
 
-  @org.springframework.beans.factory.annotation.Autowired(required = false)
-  private com.kholodilin.repogrowth.collection.service.CollectionRequestService requestService;
+  @Autowired(required = false)
+  private CollectionRequestService requestService;
 
   private final PlanningWindow planningWindow;
   private final CollectionSettings collectionSettings;
