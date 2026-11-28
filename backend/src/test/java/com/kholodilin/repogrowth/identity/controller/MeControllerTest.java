@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.identity;
+package com.kholodilin.repogrowth.identity.controller;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
-import com.kholodilin.repogrowth.identity.controller.MeController;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;

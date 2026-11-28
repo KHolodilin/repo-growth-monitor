@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.identity;
+package com.kholodilin.repogrowth.identity.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
@@ -14,8 +14,6 @@ import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
 import com.kholodilin.repogrowth.identity.model.AppUser;
-import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
-import com.kholodilin.repogrowth.identity.security.SecurityAuthorities;
 import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;

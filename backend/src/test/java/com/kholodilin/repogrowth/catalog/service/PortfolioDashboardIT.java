@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.catalog.controller;
+package com.kholodilin.repogrowth.catalog.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -9,9 +9,7 @@ import com.kholodilin.repogrowth.catalog.model.OwnerType;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
-import com.kholodilin.repogrowth.catalog.service.DashboardResponse;
 import com.kholodilin.repogrowth.catalog.service.DashboardResponse.DashboardState;
-import com.kholodilin.repogrowth.catalog.service.PortfolioDashboardService;
 import com.kholodilin.repogrowth.collection.model.CollectionJobType;
 import com.kholodilin.repogrowth.collection.model.CollectionRun;
 import com.kholodilin.repogrowth.collection.repository.CollectionJobJdbcRepository;

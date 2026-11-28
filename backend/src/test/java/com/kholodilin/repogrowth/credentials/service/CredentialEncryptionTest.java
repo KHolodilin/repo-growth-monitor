@@ -2,12 +2,26 @@ package com.kholodilin.repogrowth.credentials.service;
 
 import static org.assertj.core.api.Assertions.*;
 
+import com.kholodilin.repogrowth.credentials.model.CredentialMetadata;
 import com.kholodilin.repogrowth.credentials.model.CredentialVaultSettings;
 import com.kholodilin.repogrowth.credentials.model.EncryptedCredential;
+import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 
 class CredentialEncryptionTest {
+  @Test
+  void vaultMetadataCopiesCredentialMetadataFields() {
+    var metadata =
+        CredentialVault.Metadata.from(
+            new CredentialMetadata(
+                "ref", 3L, false, Instant.parse("2026-01-01T00:00:00Z"), "quota"));
+    assertThat(metadata.ref()).isEqualTo("ref");
+    assertThat(metadata.version()).isEqualTo(3L);
+    assertThat(metadata.revoked()).isFalse();
+    assertThat(metadata.quotaIdentity()).isEqualTo("quota");
+  }
+
   String key(int marker) {
     byte[] bytes = new byte[32];
     Arrays.fill(bytes, (byte) marker);

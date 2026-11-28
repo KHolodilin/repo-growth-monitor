@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.identity;
+package com.kholodilin.repogrowth.identity.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

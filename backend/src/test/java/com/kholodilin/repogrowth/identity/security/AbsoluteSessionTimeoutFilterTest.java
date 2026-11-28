@@ -1,11 +1,10 @@
-package com.kholodilin.repogrowth.identity;
+package com.kholodilin.repogrowth.identity.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 import com.kholodilin.repogrowth.identity.model.AuthSettings;
-import com.kholodilin.repogrowth.identity.security.AbsoluteSessionTimeoutFilter;
 import jakarta.servlet.FilterChain;
 import java.time.Clock;
 import java.time.Duration;

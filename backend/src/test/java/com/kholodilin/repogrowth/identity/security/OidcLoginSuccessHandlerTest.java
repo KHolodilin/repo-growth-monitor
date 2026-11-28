@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.identity;
+package com.kholodilin.repogrowth.identity.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -8,9 +8,6 @@ import static org.mockito.Mockito.when;
 import com.kholodilin.repogrowth.identity.config.AuthProperties;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
-import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
-import com.kholodilin.repogrowth.identity.security.AuthProvider;
-import com.kholodilin.repogrowth.identity.security.OidcLoginSuccessHandler;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import java.time.Clock;
 import java.time.Duration;

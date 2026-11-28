@@ -1,9 +1,7 @@
-package com.kholodilin.repogrowth.identity;
+package com.kholodilin.repogrowth.identity.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.kholodilin.repogrowth.identity.config.AuthProperties;
-import com.kholodilin.repogrowth.identity.config.OidcClientConfig;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;

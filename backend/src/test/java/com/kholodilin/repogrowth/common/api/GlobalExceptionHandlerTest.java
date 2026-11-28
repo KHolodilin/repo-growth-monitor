@@ -15,6 +15,19 @@ class GlobalExceptionHandlerTest {
   private final GlobalExceptionHandler handler = new GlobalExceptionHandler();
 
   @Test
+  void apiExceptionWithCausePreservesCodeAndKind() {
+    ApiException caused =
+        new ApiException(
+            ErrorCode.INTERNAL_ERROR,
+            ApiFailureKind.UNAVAILABLE,
+            "boom",
+            new IllegalStateException("cause"));
+    assertThat(caused.code()).isEqualTo(ErrorCode.INTERNAL_ERROR);
+    assertThat(caused.kind()).isEqualTo(ApiFailureKind.UNAVAILABLE);
+    assertThat(caused.getCause()).isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
   void mapsApiExceptionKindsToHttpStatusesAndPreservesErrorCodes() {
     var unavailable = handler.handleApi(ApiException.serviceUnavailable("down"));
     assertThat(unavailable.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);

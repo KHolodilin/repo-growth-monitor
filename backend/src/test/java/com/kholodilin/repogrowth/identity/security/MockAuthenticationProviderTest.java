@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.identity;
+package com.kholodilin.repogrowth.identity.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -7,9 +7,6 @@ import static org.mockito.Mockito.when;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.model.MockUserDefinition;
-import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
-import com.kholodilin.repogrowth.identity.security.AuthProvider;
-import com.kholodilin.repogrowth.identity.security.MockAuthenticationProvider;
 import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import java.time.Instant;

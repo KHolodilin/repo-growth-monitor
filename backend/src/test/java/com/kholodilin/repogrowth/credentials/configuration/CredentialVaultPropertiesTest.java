@@ -1,8 +1,7 @@
-package com.kholodilin.repogrowth.credentials.service;
+package com.kholodilin.repogrowth.credentials.configuration;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.kholodilin.repogrowth.credentials.configuration.CredentialVaultProperties;
 import java.time.Duration;
 import java.util.Map;
 import org.junit.jupiter.api.Test;

@@ -7,6 +7,12 @@ import org.junit.jupiter.api.Test;
 class ReadmeSignificanceTest {
 
   @Test
+  void normalizeBlankAndLargeDeltaFromEmpty() {
+    assertThat(ReadmeSignificance.normalize("  ")).isEmpty();
+    assertThat(ReadmeSignificance.significant("", "x".repeat(400))).isTrue();
+  }
+
+  @Test
   void ignoresWhitespaceOnlyChanges() {
     assertThat(ReadmeSignificance.significant("# Hello\n\nworld", "  # Hello world  ")).isFalse();
   }
