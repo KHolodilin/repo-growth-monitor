@@ -6,8 +6,8 @@ RGM owns encrypted credentials and repository authorization. Collector receives 
 authenticated internal resolve call for its assigned job/attempt. GitHub tokens never enter job envelopes,
 dispatch/Collector queues, result/outbox payloads or credential exception messages. Service credentials
 authenticate RGM ↔ Collector independently from GitHub credentials. The existing legacy GITHUB_TOKEN is
-not automatically copied into the new vault, and legacy GitHub execution remains unchanged by default.
-GitHubProperties, credential leases, rotation input, encrypted payload and configuration toString redact secrets.
+not automatically copied into the new vault; product no longer binds a GitHub API client or base URL.
+Credential leases, rotation input, encrypted payload and configuration toString redact secrets.
 
 Flags default off: `rgm.credentials.enabled` enables the RGM vault/API; `collector.credentials.enabled`
 enables the Collector resolver/cache. Orchestration/storage/HTTP flags from earlier steps still apply.

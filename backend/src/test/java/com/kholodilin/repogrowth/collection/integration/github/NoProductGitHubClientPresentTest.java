@@ -19,6 +19,13 @@ class NoProductGitHubClientPresentTest {
   }
 
   @Test
+  void legacyProductGitHubPropertiesClassIsAbsent() {
+    assertThatThrownBy(
+            () -> Class.forName("com.kholodilin.repogrowth.common.config.GitHubProperties"))
+        .isInstanceOf(ClassNotFoundException.class);
+  }
+
+  @Test
   void legacyProductGitHubClientConfigClassIsAbsent() {
     assertThatThrownBy(() ->
             Class.forName(

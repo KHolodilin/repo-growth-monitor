@@ -1,6 +1,5 @@
 package com.kholodilin.repogrowth.common.logging;
 
-import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -23,19 +22,6 @@ public class AppMetrics {
 
   public void setTrackedRepositories(int count) {
     trackedRepositories.set(count);
-  }
-
-  public void githubRequest(String operation, boolean success) {
-    Counter.builder("github.api.requests")
-        .tag("operation", operation)
-        .register(registry)
-        .increment();
-    if (!success) {
-      Counter.builder("github.api.errors")
-          .tag("operation", operation)
-          .register(registry)
-          .increment();
-    }
   }
 
   public Timer.Sample startTimer() {

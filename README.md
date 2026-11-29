@@ -157,8 +157,8 @@ Stop with `docker compose down`.
 
 ### Mock stack (WireMock + test database)
 
-No live GitHub token — WireMock only (`GITHUB_TOKEN=mock-token`). Isolated Postgres volume
-`pgdata_mock_18`, database `repogrowth_mock`.
+No live GitHub token — WireMock stands in for GitHub (collector sidecar path). Isolated Postgres volume
+`pgdata_mock_18`, database `repogrowth_mock`. Product compose does not set `GITHUB_API_BASE_URL`.
 
 Fixtures include legacy `acme/*` plus deterministic owner **`northstar`** (10 repos, 30 days of
 traffic/clones for period/chart regression). Manifest: `wiremock/northstar-fixture-manifest.json`.
@@ -200,7 +200,7 @@ Vite proxies `/api` to `http://localhost:8080`.
 
 | Variable | Description |
 |---|---|
-| `GITHUB_TOKEN` | Fine-grained PAT. See [Create a GitHub token](#2-create-a-github-token). Never stored in PostgreSQL or returned by REST. |
+| `GITHUB_TOKEN` | Fine-grained PAT for local vault bootstrap / collector credentials. See [Create a GitHub token](#2-create-a-github-token). Product has no GitHub API base URL setting; collector uses `GITHUB_API_BASE_URL` / `collector.execution.api-base-url`. |
 | `POSTGRES_PASSWORD` | Required by the downloadable Compose file. Used by Postgres and the app. |
 | `SPRING_DATASOURCE_URL` | JDBC URL (set automatically in Compose). |
 | `APP_TIMEZONE` | Timezone for `business_date` and the planner window. Default `UTC`. |
@@ -208,7 +208,7 @@ Vite proxies `/api` to `http://localhost:8080`.
 | `COLLECTION_WORKERS` | Parallel collection workers. Default `4`. |
 | `SEARCH_WORKERS` | Search worker pool. Default `1`. |
 
-The token is only accepted from environment / Docker secrets. Diagnostics expose a masked hint, never the raw value.
+Tokens enter the product only through the credential vault Admin APIs (or local bootstrap). Never returned by REST.
 
 ## API
 

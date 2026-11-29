@@ -1870,9 +1870,6 @@ Health:
 Metrics:
 
 ```text
-github.api.requests
-github.api.errors
-
 collection.jobs.ready
 collection.jobs.running
 collection.jobs.failed
