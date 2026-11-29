@@ -146,6 +146,13 @@ describe("BadgesPage extra flows", () => {
     expect(await screen.findByText("![kit](x)")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Kit click statistics" }));
     expect(await screen.findByText(/Click statistics/)).toBeInTheDocument();
+    deleteBadgeKit.mockResolvedValue(undefined);
+    listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    await user.click(screen.getByRole("button", { name: "Delete kit" }));
+    await waitFor(() => expect(deleteBadgeKit).toHaveBeenCalledWith(9));
+    expect(screen.queryByRole("button", { name: "Delete kit" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Click statistics/)).not.toBeInTheDocument();
   });
 
   it("lists saved badges, toggles publication, and opens click stats", async () => {
@@ -203,13 +210,110 @@ describe("BadgesPage extra flows", () => {
     };
     mockOwnerReady([saved]);
     deleteBadge.mockResolvedValue(undefined);
+    getBadgeEmbedCode.mockResolvedValue({ markdown: "![abc](https://example/abc.svg)" });
+    getBadgeClicks.mockResolvedValue({
+      period: "30d",
+      totalClicks: 0,
+      totalLoads: 0,
+      points: [],
+    });
+    createBadge.mockResolvedValue(saved);
     vi.spyOn(window, "confirm").mockReturnValue(true);
 
     renderAt("/admin/owners/Alpha/badges");
     expect(await screen.findByText(/abc/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/!\[abc\]/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Click statistics" }));
+    expect(await screen.findByText(/No clicks or loads recorded yet/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(deleteBadge).toHaveBeenCalledWith(5));
     await waitFor(() => expect(screen.queryByText(/abc/)).not.toBeInTheDocument());
+    expect(screen.queryByText(/!\[abc\]/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No clicks or loads recorded yet/)).not.toBeInTheDocument();
+  });
+
+  it("keeps a badge when delete is cancelled and surfaces delete errors", async () => {
+    const user = userEvent.setup();
+    const saved = {
+      id: 5,
+      publicId: "abc",
+      ownerId: 1,
+      repositoryId: null,
+      kitId: null,
+      type: "PROFILE" as const,
+      theme: "LIGHT" as const,
+      period: "30d" as const,
+      published: true,
+      version: 0,
+      loadCount: 0,
+      clickCount: 0,
+      config: { type: "PROFILE" as const },
+    };
+    mockOwnerReady([saved]);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderAt("/admin/owners/Alpha/badges");
+    expect(await screen.findByText(/abc/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(deleteBadge).not.toHaveBeenCalled();
+    expect(screen.getByText(/abc/)).toBeInTheDocument();
+
+    confirm.mockReturnValue(true);
+    deleteBadge.mockRejectedValue(new Error("boom-delete"));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("boom-delete")).toBeInTheDocument();
+  });
+
+  it("deletes a profile kit after confirm and surfaces kit delete errors", async () => {
+    const user = userEvent.setup();
+    mockOwnerReady();
+    createBadgeKit.mockResolvedValue({
+      id: 9,
+      publicId: "kit-1",
+      ownerId: 1,
+      theme: "LIGHT",
+      period: "30d",
+      published: true,
+      version: 0,
+      config: { type: "PROFILE_KIT" },
+      blocks: [],
+    });
+    getBadgeKitEmbedCode.mockResolvedValue({ markdown: "![kit](x)" });
+    deleteBadgeKit.mockResolvedValue(undefined);
+    listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    renderAt("/admin/owners/Alpha/badges");
+    await user.click(await screen.findByRole("tab", { name: "Profile kit" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("button", { name: "Delete kit" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete kit" }));
+    await waitFor(() => expect(deleteBadgeKit).toHaveBeenCalledWith(9));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Delete kit" })).not.toBeInTheDocument(),
+    );
+
+    createBadgeKit.mockResolvedValue({
+      id: 10,
+      publicId: "kit-2",
+      ownerId: 1,
+      theme: "LIGHT",
+      period: "30d",
+      published: true,
+      version: 0,
+      config: { type: "PROFILE_KIT" },
+      blocks: [],
+    });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("button", { name: "Delete kit" })).toBeInTheDocument();
+    confirm.mockReturnValue(false);
+    await user.click(screen.getByRole("button", { name: "Delete kit" }));
+    expect(deleteBadgeKit).toHaveBeenCalledTimes(1);
+
+    confirm.mockReturnValue(true);
+    deleteBadgeKit.mockRejectedValueOnce("kit-down");
+    await user.click(screen.getByRole("button", { name: "Delete kit" }));
+    expect(await screen.findByText("Delete kit failed")).toBeInTheDocument();
   });
 
   it("prefills repository from query and blocks save without selection", async () => {
