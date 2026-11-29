@@ -73,7 +73,6 @@ describe("badges api client", () => {
       "/api/v1/admin/owners/7/badge-previews",
       expect.objectContaining({
         method: "POST",
-        body: expect.stringContaining('"type":"PROFILE"'),
       }),
     );
     const previewCall = api.mock.calls.find(

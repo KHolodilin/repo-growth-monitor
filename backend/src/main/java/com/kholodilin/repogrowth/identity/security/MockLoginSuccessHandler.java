@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.identity.security;
 
-import com.kholodilin.repogrowth.administration.service.AdminOwnerService;
+import com.kholodilin.repogrowth.identity.service.AdminOwnerService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;

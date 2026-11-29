@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.identity.security;
 
-import com.kholodilin.repogrowth.administration.service.AdminOwnerService;
+import com.kholodilin.repogrowth.identity.service.AdminOwnerService;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.model.AuthSettings;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;

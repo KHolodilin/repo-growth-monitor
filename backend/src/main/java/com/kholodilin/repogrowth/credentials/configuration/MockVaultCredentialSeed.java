@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.common.config;
+package com.kholodilin.repogrowth.credentials.configuration;
 
 import com.kholodilin.repogrowth.credentials.service.CredentialPresence;
 import com.kholodilin.repogrowth.credentials.service.CredentialVault;

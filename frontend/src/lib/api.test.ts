@@ -110,12 +110,10 @@ describe("api", () => {
 
     vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new TypeError("Failed to fetch")));
     document.cookie = "XSRF-TOKEN=tok";
-    await expect(api("/api/v1/admin/x", { method: "POST", body: "{}" })).rejects.toEqual(
-      expect.objectContaining({
-        status: 0,
-        message: expect.stringContaining("Failed to reach server"),
-      }) as ApiError,
-    );
+    await expect(api("/api/v1/admin/x", { method: "POST", body: "{}" })).rejects.toMatchObject({
+      status: 0,
+      message: "Failed to reach server (Failed to fetch)",
+    });
   });
 
   it("throws the server message or a fallback", async () => {

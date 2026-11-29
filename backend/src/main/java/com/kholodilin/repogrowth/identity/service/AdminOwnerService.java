@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.administration.service;
+package com.kholodilin.repogrowth.identity.service;
 
 import java.util.List;
 import java.util.Optional;

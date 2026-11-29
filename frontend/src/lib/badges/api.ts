@@ -14,7 +14,7 @@ import { toBadgeUpsertBody, toKitUpsertBody } from "./upsert";
 
 /** Backend ClickStats wire shape (daily/period*) → UI ClickStatsResponse. */
 type ClickStatsWire = {
-  period?: BadgePeriod | string;
+  period?: string;
   periodClicks?: number;
   periodLoads?: number;
   totalClicks?: number;
