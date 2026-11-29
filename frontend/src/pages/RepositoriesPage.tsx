@@ -394,9 +394,11 @@ export function RepositoriesPage() {
             ))}
             {listed.length === 0 && !loading && (
               <p className="text-sm text-muted-foreground">
-                {allowMutations
-                  ? "No repositories yet. Configure GITHUB_TOKEN and refresh."
-                  : "No public repositories to show."}
+                {error
+                  ? "Could not load repositories. Retry when the app is ready."
+                  : allowMutations
+                    ? "No repositories yet. Add a vault credential and refresh from GitHub."
+                    : "No public repositories to show."}
               </p>
             )}
           </div>

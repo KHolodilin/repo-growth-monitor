@@ -126,8 +126,15 @@ describe("BadgesPage extra flows", () => {
     });
 
     renderAt("/admin/owners/Alpha/badges");
-    await screen.findByRole("tab", { name: "Profile" });
+    const tabs = await screen.findAllByRole("tab");
+    expect(tabs[0]).toHaveAccessibleName("Profile kit");
+    await waitFor(() => expect(previewBadge).toHaveBeenCalled());
+    const callsBeforeKit = previewBadge.mock.calls.length;
     await user.click(screen.getByRole("tab", { name: "Profile kit" }));
+    expect(
+      await screen.findByText("Save the kit to generate embed codes for its blocks."),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(previewBadge.mock.calls.length).toBe(callsBeforeKit));
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(createBadgeKit).toHaveBeenCalled());
     expect(await screen.findByText("![kit](x)")).toBeInTheDocument();
@@ -200,6 +207,17 @@ describe("BadgesPage extra flows", () => {
     findOwnerByLogin.mockRejectedValueOnce(new Error("network down"));
     renderAt("/admin/owners/Alpha/badges");
     expect(await screen.findByRole("alert")).toHaveTextContent("network down");
+  });
+
+  it("tolerates saved-badge list failures", async () => {
+    findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
+    api.mockResolvedValue({ items: [], nextCursor: null });
+    listOwnerBadges.mockRejectedValueOnce(new Error("list failed"));
+    previewBadge.mockResolvedValue("<svg/>");
+    renderAt("/admin/owners/Alpha/badges");
+    expect(await screen.findByRole("tab", { name: "Profile" })).toBeInTheDocument();
+    await waitFor(() => expect(listOwnerBadges).toHaveBeenCalled());
+    expect(screen.queryByText(/list failed/i)).not.toBeInTheDocument();
   });
 
   it("requires repository before save for repository badges", async () => {

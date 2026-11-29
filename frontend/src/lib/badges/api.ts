@@ -1,4 +1,4 @@
-import { api, apiSvg } from "../api";
+import { api } from "../api";
 import type {
   BadgeConfig,
   BadgeKitRecord,
@@ -8,6 +8,7 @@ import type {
   EmbedCodeResponse,
   ProfileKitConfig,
 } from "./types";
+import { toBadgeUpsertBody, toKitUpsertBody } from "./upsert";
 
 export type BadgeListResponse = {
   items: BadgeRecord[];
@@ -24,6 +25,12 @@ export type CreateKitRequest = {
 
 export type PublicationUpdate = {
   published: boolean;
+};
+
+export type BadgePreviewResponse = {
+  svg: string;
+  contentType?: string;
+  publicProjection?: boolean;
 };
 
 export async function listOwnerBadges(ownerId: string | number): Promise<BadgeListResponse> {
@@ -51,7 +58,7 @@ export async function createBadge(
   return api<BadgeRecord>(`/api/v1/admin/owners/${encodeURIComponent(ownerId)}/badges`, {
     method: "POST",
     headers,
-    body: JSON.stringify(body),
+    body: JSON.stringify(toBadgeUpsertBody(body.config)),
   });
 }
 
@@ -65,7 +72,7 @@ export async function updateBadge(
 ): Promise<BadgeRecord> {
   return api<BadgeRecord>(`/api/v1/admin/badges/${badgeId}`, {
     method: "PUT",
-    body: JSON.stringify(body),
+    body: JSON.stringify(toBadgeUpsertBody(body.config, { version: body.version })),
   });
 }
 
@@ -74,11 +81,18 @@ export async function previewBadge(
   config: BadgeConfig,
   signal?: AbortSignal,
 ): Promise<string> {
-  return apiSvg(`/api/v1/admin/owners/${encodeURIComponent(ownerId)}/badge-previews`, {
-    method: "POST",
-    body: JSON.stringify({ config }),
-    signal,
-  });
+  if (config.type === "PROFILE_KIT") {
+    throw new Error("Preview is not available for profile kits");
+  }
+  const response = await api<BadgePreviewResponse>(
+    `/api/v1/admin/owners/${encodeURIComponent(ownerId)}/badge-previews`,
+    {
+      method: "POST",
+      body: JSON.stringify(toBadgeUpsertBody(config)),
+      signal,
+    },
+  );
+  return response?.svg ?? "";
 }
 
 export async function getBadgeEmbedCode(badgeId: number): Promise<EmbedCodeResponse> {
@@ -97,7 +111,7 @@ export async function createBadgeKit(
   return api<BadgeKitRecord>(`/api/v1/admin/owners/${encodeURIComponent(ownerId)}/badge-kits`, {
     method: "POST",
     headers,
-    body: JSON.stringify(body),
+    body: JSON.stringify(toKitUpsertBody(body.config)),
   });
 }
 
@@ -111,7 +125,7 @@ export async function updateBadgeKit(
 ): Promise<BadgeKitRecord> {
   return api<BadgeKitRecord>(`/api/v1/admin/badge-kits/${kitId}`, {
     method: "PUT",
-    body: JSON.stringify(body),
+    body: JSON.stringify(toKitUpsertBody(body.config, { version: body.version })),
   });
 }
 

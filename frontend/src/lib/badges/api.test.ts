@@ -17,14 +17,12 @@ import {
   updateBadgePublication,
 } from "./api";
 
-const { api, apiSvg } = vi.hoisted(() => ({
+const { api } = vi.hoisted(() => ({
   api: vi.fn(),
-  apiSvg: vi.fn(),
 }));
 
 vi.mock("../api", () => ({
   api,
-  apiSvg,
   ApiError: class ApiError extends Error {
     status: number;
     constructor(status: number, message: string) {
@@ -39,6 +37,8 @@ describe("badges api client", () => {
     api.mockResolvedValue({ items: [], nextCursor: null });
     await listOwnerBadges(7);
     expect(api).toHaveBeenCalledWith("/api/v1/admin/owners/7/badges");
+    api.mockResolvedValueOnce([{ id: 1 }]);
+    await expect(listOwnerBadges(7)).resolves.toEqual({ items: [{ id: 1 }], nextCursor: null });
 
     api.mockResolvedValue({ id: 1 });
     await createBadge(7, { config: defaultConfig("PROFILE") as never }, "key-1");
@@ -64,11 +64,34 @@ describe("badges api client", () => {
       expect.objectContaining({ method: "PUT" }),
     );
 
-    apiSvg.mockResolvedValue("<svg/>");
-    await previewBadge(7, defaultConfig("PROFILE"));
-    expect(apiSvg).toHaveBeenCalledWith(
+    api.mockResolvedValue({ svg: "<svg/>", contentType: "image/svg+xml" });
+    await expect(previewBadge(7, defaultConfig("PROFILE"))).resolves.toBe("<svg/>");
+    expect(api).toHaveBeenCalledWith(
       "/api/v1/admin/owners/7/badge-previews",
-      expect.objectContaining({ method: "POST" }),
+      expect.objectContaining({
+        method: "POST",
+        body: expect.stringContaining('"type":"PROFILE"'),
+      }),
+    );
+    const previewCall = api.mock.calls.find(
+      (call: unknown[]) => typeof call[0] === "string" && call[0].includes("badge-previews"),
+    );
+    expect(JSON.parse(String((previewCall?.[1] as { body?: string })?.body ?? "{}"))).toMatchObject(
+      {
+        type: "PROFILE",
+        theme: "LIGHT",
+        period: "30d",
+        format: "COMPACT",
+      },
+    );
+    expect(
+      JSON.parse(String((previewCall?.[1] as { body?: string })?.body ?? "{}")),
+    ).not.toHaveProperty("config");
+
+    api.mockResolvedValueOnce({});
+    await expect(previewBadge(7, defaultConfig("PROFILE"))).resolves.toBe("");
+    await expect(previewBadge(7, defaultConfig("PROFILE_KIT"))).rejects.toThrow(
+      /not available for profile kits/i,
     );
 
     await getBadgeEmbedCode(3);

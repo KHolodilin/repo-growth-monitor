@@ -37,11 +37,14 @@ services:
     ports:
       - "8082:8080"
     environment:
-      # Product has no GitHub API client/base URL. WireMock is for a local collector sidecar.
+      # Product has no GitHub API client/base URL. WireMock is for the collector sidecar.
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/repogrowth_mock
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       APP_TIMEZONE: UTC
+      # Orchestration stays on for manual Collect/Refresh; auto planner stays off so WireMock
+      # is not flooded (always-open window + 1m ticks exhaust connections → UI "Failed to fetch").
+      COLLECTION_PLANNER_ENABLED: "false"
       COLLECTION_PLANNER_FROM: "00:00"
       COLLECTION_PLANNER_TO: "23:59"
       COLLECTION_PLANNER_INTERVAL: 1m
@@ -49,15 +52,37 @@ services:
       AUTH_PRODUCTION: "false"
       # Materialize northstar owner/repos/~30d metrics into Postgres (WireMock alone does not seed DB).
       RGM_MOCK_SEED_NORTHSTAR: "true"
-      # Vault + dummy token for collector status (WireMock). Key is fixed mock material, not a secret.
+      # Vault + orchestration + dummy token for collector status (WireMock).
       # Map keys must use JSON — RGM_CREDENTIALS_ENCRYPTION_KEYS_MOCK does not bind encryption-keys.mock.
-      SPRING_APPLICATION_JSON: '{"rgm":{"credentials":{"enabled":true,"active-key-id":"mock","encryption-keys":{"mock":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="},"default-ref":"mock-github"}}}'
+      SPRING_APPLICATION_JSON: '{"rgm":{"credentials":{"enabled":true,"active-key-id":"mock","encryption-keys":{"mock":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="},"default-ref":"mock-github"},"orchestration":{"enabled":true,"allow-http":true,"nodes":[{"key":"mock-collector","pool":"default","endpoint":"http://collector:8080","enabled":true,"service-token":"mock-collector-service-token-32chars!!","resolve-token":"mock-collector-resolve-token-32chars!!!"}]}}}'
       RGM_MOCK_GITHUB_TOKEN: mock-token
       # Account menu / login land on this owner (directory atlas-* owners stay public-only fixtures).
       RGM_MOCK_ADMIN_OWNER: northstar
     depends_on:
       postgres:
         condition: service_healthy
+      github-mock:
+        condition: service_started
+      collector:
+        condition: service_started
+
+  # Standalone github-collector against WireMock (in-memory queue; no collector Postgres).
+  collector:
+    build:
+      context: .
+      dockerfile: Dockerfile.collector
+    restart: unless-stopped
+    stop_grace_period: 30s
+    environment:
+      SERVER_PORT: "8080"
+      MANAGEMENT_SERVER_PORT: "8081"
+      COLLECTOR_RUNTIME_ENABLED: "true"
+      SERVER_SHUTDOWN: graceful
+      APP_TIMEZONE: UTC
+      GITHUB_API_BASE_URL: http://github-mock:8080
+      COLLECTOR_EXECUTION_ALLOW_HTTP: "true"
+      SPRING_APPLICATION_JSON: '{"collector":{"http":{"enabled":true,"clients":[{"origin":"rgm","token":"mock-collector-service-token-32chars!!"}]},"credentials":{"enabled":true,"allow-http":true,"origins":[{"origin":"rgm","endpoint":"http://repo-growth-monitor:8080","service-token":"mock-collector-resolve-token-32chars!!!"}]},"execution":{"enabled":true,"allow-http":true,"api-base-url":"http://github-mock:8080"},"delivery":{"enabled":true,"allow-http":true,"destinations":[{"ref":"rgm-results","origin":"rgm","endpoint":"http://repo-growth-monitor:8080/internal/v1/collector-results"}]}}}'
+    depends_on:
       github-mock:
         condition: service_started
 

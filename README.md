@@ -163,10 +163,12 @@ No live GitHub token — WireMock stands in for GitHub (collector sidecar path).
 Fixtures include legacy `acme/*` plus deterministic owner **`northstar`** (10 repos, 30 days of
 traffic/clones for period/chart regression). Manifest: `wiremock/northstar-fixture-manifest.json`.
 WireMock serves GitHub; `RGM_MOCK_SEED_NORTHSTAR=true` seeds Postgres on startup so the public
-owners directory and charts are non-empty without orchestration/collector. Mock also enables the
-credential vault with a dummy token and sets `RGM_MOCK_ADMIN_OWNER=northstar` so Account menu
-Badges/Repositories open `/admin/owners/northstar/...`. Live mock collect still needs the split
-collector stack (`docker compose` + `deploy/prepare-combined-local.py`).
+owners directory and charts are non-empty without waiting for collect. Mock enables the credential
+vault with a dummy token, sets `RGM_MOCK_ADMIN_OWNER=northstar` so Account menu Badges/Repositories
+open `/admin/owners/northstar/...`, and turns on `rgm.orchestration` plus a `collector` sidecar that
+calls WireMock (`GITHUB_API_BASE_URL=http://github-mock:8080`) so Admin **Collect now** / **Refresh**
+work on `:8082` without a live GitHub token. Auto planner stays **off**
+(`COLLECTION_PLANNER_ENABLED=false`) so the always-open mock window does not flood WireMock.
 
 ```bash
 docker compose -f docker-compose.mock.yml up -d --build
@@ -174,6 +176,7 @@ docker compose -f docker-compose.mock.yml up -d --build
 
 - App: http://localhost:8082 (expect **northstar** on the public owners homepage)
 - WireMock: http://localhost:8081/__admin
+- Collector: internal Compose service (RGM dispatches over HTTP on the mock network)
 - Test Postgres: `localhost:5433` (user/password `postgres`, db `repogrowth_mock`)
 
 Planner window is always open. Stop with `docker compose -f docker-compose.mock.yml down`.

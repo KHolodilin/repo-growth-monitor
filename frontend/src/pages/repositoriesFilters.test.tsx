@@ -154,7 +154,7 @@ describe("repository filters", () => {
     });
     renderRepos();
     expect(
-      await screen.findByText("No repositories yet. Configure GITHUB_TOKEN and refresh."),
+      await screen.findByText("No repositories yet. Add a vault credential and refresh from GitHub."),
     ).toBeInTheDocument();
     expect(api).not.toHaveBeenCalledWith("/api/v1/admin/repositories/refresh", expect.anything());
     await user.click(screen.getByRole("button", { name: "Refresh from GitHub" }));
@@ -171,7 +171,7 @@ describe("repository filters", () => {
     });
     const empty = renderRepos();
     expect(
-      await screen.findByText("No repositories yet. Configure GITHUB_TOKEN and refresh."),
+      await screen.findByText("No repositories yet. Add a vault credential and refresh from GitHub."),
     ).toBeInTheDocument();
     empty.unmount();
   });

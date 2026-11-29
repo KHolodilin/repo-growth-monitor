@@ -73,13 +73,20 @@ export function BadgesPage() {
   const [statsTarget, setStatsTarget] = useState<SavedBadgeRef | null>(null);
 
   const needsRepository = config.type === "REPOSITORY" && config.repositoryId == null;
+  const kitPreviewSkipped = config.type === "PROFILE_KIT";
   const displayPreview: PreviewState = needsRepository
     ? {
         status: "empty",
         svg: null,
         message: "Select a repository to preview.",
       }
-    : preview;
+    : kitPreviewSkipped
+      ? {
+          status: "empty",
+          svg: null,
+          message: "Save the kit to generate embed codes for its blocks.",
+        }
+      : preview;
 
   if (ownerKey !== seenOwnerKey) {
     setSeenOwnerKey(ownerKey);
@@ -217,7 +224,7 @@ export function BadgesPage() {
   }
 
   useEffect(() => {
-    if (!ownerCard || ownerStatus !== "ready" || needsRepository) {
+    if (!ownerCard || ownerStatus !== "ready" || needsRepository || kitPreviewSkipped) {
       return;
     }
 
@@ -238,7 +245,7 @@ export function BadgesPage() {
     return () => {
       controller.abort();
     };
-  }, [ownerCard, ownerStatus, config, needsRepository]);
+  }, [ownerCard, ownerStatus, config, needsRepository, kitPreviewSkipped]);
 
   function onTypeChange(type: BadgeType) {
     const repoId =

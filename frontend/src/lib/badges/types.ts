@@ -6,12 +6,12 @@ export const BADGE_THEMES = ["LIGHT", "DARK", "AUTO"] as const;
 export type BadgeTheme = (typeof BADGE_THEMES)[number];
 
 export const BADGE_TYPES = [
+  "PROFILE_KIT",
   "PROFILE",
   "REPOSITORY",
   "PORTFOLIO_GROWTH",
   "TOP_REPOSITORIES",
   "VIEW_COUNTER",
-  "PROFILE_KIT",
 ] as const;
 export type BadgeType = (typeof BADGE_TYPES)[number];
 
