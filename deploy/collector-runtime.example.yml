@@ -23,6 +23,8 @@ collector:
         service-token: "RESOLVE_TOKEN_AT_LEAST_32_CHARS____________"
   execution:
     enabled: true
+    api-base-url: https://api.github.com   # or GITHUB_API_BASE_URL / GHE URL
+    allow-http: false
     maximum-payload-bytes: 5242880
     maximum-pages: 5
   delivery:

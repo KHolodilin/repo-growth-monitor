@@ -84,6 +84,10 @@ collector:
     allow-http: false
   execution:
     enabled: true
+    # GitHub REST API host (GitHub.com or Enterprise). Override via GITHUB_API_BASE_URL.
+    api-base-url: ${GITHUB_API_BASE_URL:https://api.github.com}
+    # HTTP only for local WireMock / lab overrides — keep false in production.
+    allow-http: ${COLLECTOR_EXECUTION_ALLOW_HTTP:false}
     maximum-payload-bytes: 5242880
     maximum-pages: 5
   delivery:

@@ -37,9 +37,8 @@ services:
     ports:
       - "8082:8080"
     environment:
-      GITHUB_TOKEN: mock-token
-      GITHUB_API_BASE_URL: http://github-mock:8080
-      GITHUB_WEB_BASE_URL: http://github-mock:8080
+      # Product no longer calls GitHub; WireMock is for a future/local collector sidecar.
+      # Collector API host (when running github-collector): GITHUB_API_BASE_URL + COLLECTOR_EXECUTION_ALLOW_HTTP.
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/repogrowth_mock
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
