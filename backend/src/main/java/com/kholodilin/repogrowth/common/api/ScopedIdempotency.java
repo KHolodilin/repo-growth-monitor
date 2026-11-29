@@ -1,7 +1,6 @@
-package com.kholodilin.repogrowth.collection.service;
+package com.kholodilin.repogrowth.common.api;
 
 import com.kholodilin.idempotency.jackson.CanonicalJsonFingerprintStrategy;
-import com.kholodilin.repogrowth.common.api.InvalidIdempotencyKeyException;
 import java.util.List;
 
 /**

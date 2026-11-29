@@ -110,6 +110,11 @@ describe("Layout auth chrome", () => {
     await user.click(screen.getByRole("button", { name: "Account menu" }));
     expect(screen.getByText("Mock Admin")).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Repositories" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Badges" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Badges" })).toHaveAttribute(
+      "href",
+      "/admin/badges",
+    );
     expect(screen.getByRole("menuitem", { name: /Collect/ })).toBeInTheDocument();
     signOut.mockResolvedValue(undefined);
     await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
@@ -210,5 +215,64 @@ describe("Layout auth chrome", () => {
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
     expect(screen.getByText("Mock Admin")).toBeInTheDocument();
     expect(screen.getByText("1")).toBeInTheDocument();
+  });
+
+  it("scopes the Badges menu link to the current owner and repository", async () => {
+    const user = userEvent.setup();
+    api.mockResolvedValue(dashboardReady);
+    loadMe.mockResolvedValue(adminMe);
+    render(
+      <MemoryRouter initialEntries={["/Alpha/demo"]}>
+        <AuthProvider>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route path="/:owner/:repository" element={<p>repo</p>} />
+              <Route path="/admin/owners/:owner/badges" element={<p>badges</p>} />
+            </Route>
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Account menu" }));
+    expect(screen.getByRole("menuitem", { name: "Badges" })).toHaveAttribute(
+      "href",
+      "/admin/owners/Alpha/badges?repository=demo",
+    );
+    cleanup();
+
+    render(
+      <MemoryRouter initialEntries={["/Alpha"]}>
+        <AuthProvider>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route path="/:owner" element={<p>owner</p>} />
+            </Route>
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Account menu" }));
+    expect(screen.getByRole("menuitem", { name: "Badges" })).toHaveAttribute(
+      "href",
+      "/admin/owners/Alpha/badges",
+    );
+    cleanup();
+
+    render(
+      <MemoryRouter initialEntries={["/admin/owners/Alpha/badges"]}>
+        <AuthProvider>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route path="/admin/owners/:owner/badges" element={<p>badges</p>} />
+            </Route>
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Account menu" }));
+    expect(screen.getByRole("menuitem", { name: "Badges" })).toHaveAttribute(
+      "href",
+      "/admin/owners/Alpha/badges",
+    );
   });
 });

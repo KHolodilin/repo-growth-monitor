@@ -9,6 +9,7 @@ import { TopicDetailsPage } from "./pages/TopicDetailsPage";
 import { TopicCompetitorCardPage } from "./pages/TopicCompetitorCardPage";
 import { SearchResultsPage } from "./pages/SearchResultsPage";
 import { TrafficHistoryPage } from "./pages/TrafficHistoryPage";
+import { BadgesPage } from "./pages/BadgesPage";
 import { AuthProvider, useAuth } from "./lib/AuthContext";
 import { PublicLayout, PublicNotFound } from "./public/PublicLayout";
 import { PublicHomePage } from "./public/PublicHomePage";
@@ -76,6 +77,22 @@ export default function App() {
             element={
               <AdminOnly>
                 <RepositoriesPage />
+              </AdminOnly>
+            }
+          />
+          <Route
+            path="/admin/badges"
+            element={
+              <AdminOnly>
+                <BadgesPage />
+              </AdminOnly>
+            }
+          />
+          <Route
+            path="/admin/owners/:owner/badges"
+            element={
+              <AdminOnly>
+                <BadgesPage />
               </AdminOnly>
             }
           />

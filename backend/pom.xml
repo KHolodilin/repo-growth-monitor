@@ -191,12 +191,50 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <configuration>
-                    <includes>
-                        <include>**/*Test.java</include>
-                        <include>**/*IT.java</include>
-                    </includes>
-                </configuration>
+                <executions>
+                    <!--
+                      Unit-only badges run first → jacoco-unit.exec for PACKAGE gates.
+                      Full *Test + *IT suite follows so CI `mvn test` BUNDLE ≥95% still
+                      counts integration coverage (same as today).
+                    -->
+                    <execution>
+                        <id>default-test</id>
+                        <phase>none</phase>
+                    </execution>
+                    <execution>
+                        <!--
+                          process-test-classes so jacoco report-unit/check-unit in the test
+                          phase always see jacoco-unit.exec, regardless of plugin order.
+                        -->
+                        <id>badges-unit-jacoco</id>
+                        <phase>process-test-classes</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>**/badges/**/*Test.java</include>
+                            </includes>
+                            <excludes>
+                                <exclude>**/*IT.java</exclude>
+                            </excludes>
+                            <argLine>@{jacoco.badges.unit.argLine}</argLine>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>unit-and-it</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>**/*Test.java</include>
+                                <include>**/*IT.java</include>
+                            </includes>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -215,6 +253,64 @@
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
                 <executions>
+                    <execution>
+                        <id>prepare-agent-badges-unit</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                        <configuration>
+                            <destFile>${project.build.directory}/jacoco-unit.exec</destFile>
+                            <propertyName>jacoco.badges.unit.argLine</propertyName>
+                            <append>false</append>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>report-unit</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                        <configuration>
+                            <dataFile>${project.build.directory}/jacoco-unit.exec</dataFile>
+                            <outputDirectory>${project.build.directory}/site/jacoco-unit</outputDirectory>
+                            <formats>
+                                <format>HTML</format>
+                                <format>XML</format>
+                            </formats>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>check-unit</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                        <configuration>
+                            <dataFile>${project.build.directory}/jacoco-unit.exec</dataFile>
+                            <rules>
+                                <rule>
+                                    <element>PACKAGE</element>
+                                    <includes>
+                                        <include>com.kholodilin.repogrowth.badges.controller</include>
+                                        <include>com.kholodilin.repogrowth.badges.service</include>
+                                        <include>com.kholodilin.repogrowth.badges.service.render</include>
+                                        <include>com.kholodilin.repogrowth.badges.service.export</include>
+                                        <include>com.kholodilin.repogrowth.badges.service.metrics</include>
+                                        <include>com.kholodilin.repogrowth.badges.service.tracking</include>
+                                        <include>com.kholodilin.repogrowth.badges.repository</include>
+                                        <include>com.kholodilin.repogrowth.badges.configuration</include>
+                                    </includes>
+                                    <limits>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>0.95</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                            </rules>
+                        </configuration>
+                    </execution>
                     <execution>
                         <id>check</id>
                         <phase>test</phase>
@@ -245,6 +341,40 @@
                         <exclude>com/kholodilin/repogrowth/RepoGrowthMonitorApplication.class</exclude>
                     </excludes>
                 </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.pitest</groupId>
+                <artifactId>pitest-maven</artifactId>
+                <executions>
+                    <!--
+                      Optional badges-scoped PIT (explicit: ... mutationCoverage@pitest-badges).
+                      Global pitest-mutation (verify / CLI mutationCoverage) stays enabled.
+                    -->
+                    <execution>
+                        <id>pitest-badges</id>
+                        <goals>
+                            <goal>mutationCoverage</goal>
+                        </goals>
+                        <configuration>
+                            <targetClasses>
+                                <param>com.kholodilin.repogrowth.badges.*</param>
+                            </targetClasses>
+                            <targetTests>
+                                <param>com.kholodilin.repogrowth.badges.*</param>
+                            </targetTests>
+                            <reportsDirectory>${project.build.directory}/pit-reports-badges</reportsDirectory>
+                            <mutationThreshold>60</mutationThreshold>
+                            <mutators>
+                                <mutator>STRONGER</mutator>
+                            </mutators>
+                            <timestampedReports>false</timestampedReports>
+                            <outputFormats>
+                                <param>HTML</param>
+                                <param>XML</param>
+                            </outputFormats>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>

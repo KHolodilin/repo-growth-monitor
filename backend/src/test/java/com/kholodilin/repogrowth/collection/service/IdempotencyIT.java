@@ -9,6 +9,7 @@ import com.kholodilin.idempotency.*;
 import com.kholodilin.idempotency.exception.MissingTransactionException;
 import com.kholodilin.idempotency.jdbc.JdbcIdempotencyPersistenceCleanup;
 import com.kholodilin.repogrowth.common.api.InvalidIdempotencyKeyException;
+import com.kholodilin.repogrowth.common.api.ScopedIdempotency;
 import com.kholodilin.repogrowth.identity.security.*;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
 import com.kholodilin.repogrowth.identity.security.SecurityAuthorities;

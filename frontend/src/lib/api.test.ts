@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { api, ApiError } from "./api";
+import { api, apiSvg, ApiError } from "./api";
 
 describe("api", () => {
   it("parses json success and empty bodies", async () => {
@@ -146,5 +146,18 @@ describe("api", () => {
       "/api/v1/owners",
       expect.objectContaining({ credentials: "include" }),
     );
+  });
+
+  it("returns SVG text without JSON parsing", async () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg"><text>1</text></svg>';
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: () => svg,
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      apiSvg("/api/v1/admin/owners/1/badge-previews", { method: "POST", body: "{}" }),
+    ).resolves.toBe(svg);
   });
 });

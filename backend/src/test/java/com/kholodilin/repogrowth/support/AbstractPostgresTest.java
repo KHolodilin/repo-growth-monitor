@@ -38,6 +38,10 @@ public abstract class AbstractPostgresTest {
   }
 
   protected void wipeRepositoryData(JdbcClient jdbcClient) {
+    jdbcClient.sql("DELETE FROM badge_daily_stat").update();
+    jdbcClient.sql("DELETE FROM badge_kit_block").update();
+    jdbcClient.sql("DELETE FROM badge").update();
+    jdbcClient.sql("DELETE FROM badge_kit").update();
     jdbcClient.sql("DELETE FROM repository_path_alias").update();
     jdbcClient.sql("DELETE FROM github_owner_alias").update();
     jdbcClient.sql("DELETE FROM competitor_profile").update();

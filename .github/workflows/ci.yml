@@ -28,6 +28,14 @@ jobs:
       - name: Test
         run: mvn -B test
 
+      - name: Mutation testing (PIT)
+        run: mvn -B -pl backend -am org.pitest:pitest-maven:mutationCoverage
+
+      - name: Badges-scoped PIT + layer gate
+        run: |
+          mvn -B -pl backend -am org.pitest:pitest-maven:mutationCoverage@pitest-badges
+          mvn -B -pl backend -Dtest=BadgesMutationLayerGateIT -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true test
+
       - name: Upload surefire reports on failure
         if: failure()
         uses: actions/upload-artifact@v7
@@ -35,11 +43,20 @@ jobs:
           name: surefire-reports
           path: backend/target/surefire-reports/
 
+      - name: Upload PIT reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pit-reports
+          path: |
+            backend/target/pit-reports/
+            backend/target/pit-reports-badges/
+
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: backend/target/site/jacoco/jacoco.xml,collector-contracts/target/site/jacoco/jacoco.xml,github-collector/target/site/jacoco/jacoco.xml
+          files: backend/target/site/jacoco/jacoco.xml,backend/target/site/jacoco-unit/jacoco.xml,collector-contracts/target/site/jacoco/jacoco.xml,github-collector/target/site/jacoco/jacoco.xml
           flags: backend
           fail_ci_if_error: false
 

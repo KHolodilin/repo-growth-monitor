@@ -213,6 +213,7 @@ export function Layout() {
             me={me}
             loading={authLoading}
             onLogout={() => void logout()}
+            badgesHref={badgesMenuHref(location.pathname)}
             runAll={allowMutations && runAll?.locationKey === location.key ? runAll : null}
             collect={
               allowMutations
@@ -312,12 +313,14 @@ function AuthChrome({
   onLogout,
   collect,
   runAll,
+  badgesHref,
 }: {
   me: Me;
   loading: boolean;
   onLogout: () => void;
   collect: CollectMenuAction | null;
   runAll: RunAllMenuAction | null;
+  badgesHref: string;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -388,6 +391,14 @@ function AuthChrome({
                 onClick={() => setOpen(false)}
               >
                 Repositories
+              </Link>
+              <Link
+                to={badgesHref}
+                role="menuitem"
+                className="block w-full px-3 py-2 text-left text-muted-foreground hover:bg-muted hover:text-foreground"
+                onClick={() => setOpen(false)}
+              >
+                Badges
               </Link>
               {collect && (
                 <button
@@ -465,6 +476,24 @@ function ownerLoginFromPath(pathname: string): string | null {
     return null;
   }
   return decodeURIComponent(parts[0]);
+}
+
+/** Account-menu Badges target: scoped constructor when owner context is known. */
+function badgesMenuHref(pathname: string): string {
+  const admin = pathname.match(/^\/admin\/owners\/([^/]+)\/badges/);
+  if (admin) {
+    return `/admin/owners/${admin[1]}/badges`;
+  }
+  const parts = pathname.split("/").filter(Boolean);
+  if (parts.length >= 1 && parts[0] !== "admin") {
+    const owner = decodeURIComponent(parts[0]);
+    if (parts.length >= 2) {
+      const repository = decodeURIComponent(parts[1]);
+      return `/admin/owners/${encodeURIComponent(owner)}/badges?repository=${encodeURIComponent(repository)}`;
+    }
+    return `/admin/owners/${encodeURIComponent(owner)}/badges`;
+  }
+  return "/admin/badges";
 }
 
 /** HTML repository path `/:owner/:repo` (not admin). */

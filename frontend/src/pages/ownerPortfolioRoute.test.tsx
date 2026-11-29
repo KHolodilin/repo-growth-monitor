@@ -171,13 +171,10 @@ describe("owner portfolio route", () => {
       "/northstar",
     );
     expect(screen.queryByRole("heading", { name: "Portfolio" })).not.toBeInTheDocument();
-    expect(
-      api.mock.calls.some(([path]) => String(path).startsWith("/api/v1/owners?")),
-    ).toBe(true);
+    expect(api.mock.calls.some(([path]) => String(path).startsWith("/api/v1/owners?"))).toBe(true);
     expect(
       api.mock.calls.some(
-        ([path]) =>
-          String(path).includes("/api/v1/dashboard?") && !String(path).includes("owner="),
+        ([path]) => String(path).includes("/api/v1/dashboard?") && !String(path).includes("owner="),
       ),
     ).toBe(false);
   });

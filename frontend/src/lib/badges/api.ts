@@ -1,0 +1,164 @@
+import { api, apiSvg } from "../api";
+import type {
+  BadgeConfig,
+  BadgeKitRecord,
+  BadgePeriod,
+  BadgeRecord,
+  ClickStatsResponse,
+  EmbedCodeResponse,
+  ProfileKitConfig,
+} from "./types";
+
+export type BadgeListResponse = {
+  items: BadgeRecord[];
+  nextCursor: string | null;
+};
+
+export type CreateBadgeRequest = {
+  config: Exclude<BadgeConfig, ProfileKitConfig>;
+};
+
+export type CreateKitRequest = {
+  config: ProfileKitConfig;
+};
+
+export type PublicationUpdate = {
+  published: boolean;
+};
+
+export async function listOwnerBadges(ownerId: string | number): Promise<BadgeListResponse> {
+  return api<BadgeListResponse>(`/api/v1/admin/owners/${encodeURIComponent(ownerId)}/badges`);
+}
+
+export async function createBadge(
+  ownerId: string | number,
+  body: CreateBadgeRequest,
+  idempotencyKey?: string,
+): Promise<BadgeRecord> {
+  const headers: HeadersInit = {};
+  if (idempotencyKey) {
+    headers["Idempotency-Key"] = idempotencyKey;
+  }
+  return api<BadgeRecord>(`/api/v1/admin/owners/${encodeURIComponent(ownerId)}/badges`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+  });
+}
+
+export async function getBadge(badgeId: number): Promise<BadgeRecord> {
+  return api<BadgeRecord>(`/api/v1/admin/badges/${badgeId}`);
+}
+
+export async function updateBadge(
+  badgeId: number,
+  body: CreateBadgeRequest & { version: number },
+): Promise<BadgeRecord> {
+  return api<BadgeRecord>(`/api/v1/admin/badges/${badgeId}`, {
+    method: "PUT",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function previewBadge(
+  ownerId: string | number,
+  config: BadgeConfig,
+  signal?: AbortSignal,
+): Promise<string> {
+  return apiSvg(`/api/v1/admin/owners/${encodeURIComponent(ownerId)}/badge-previews`, {
+    method: "POST",
+    body: JSON.stringify({ config }),
+    signal,
+  });
+}
+
+export async function getBadgeEmbedCode(badgeId: number): Promise<EmbedCodeResponse> {
+  return api<EmbedCodeResponse>(`/api/v1/admin/badges/${badgeId}/embed-code`);
+}
+
+export async function createBadgeKit(
+  ownerId: string | number,
+  body: CreateKitRequest,
+  idempotencyKey?: string,
+): Promise<BadgeKitRecord> {
+  const headers: HeadersInit = {};
+  if (idempotencyKey) {
+    headers["Idempotency-Key"] = idempotencyKey;
+  }
+  return api<BadgeKitRecord>(`/api/v1/admin/owners/${encodeURIComponent(ownerId)}/badge-kits`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+  });
+}
+
+export async function getBadgeKit(kitId: number): Promise<BadgeKitRecord> {
+  return api<BadgeKitRecord>(`/api/v1/admin/badge-kits/${kitId}`);
+}
+
+export async function updateBadgeKit(
+  kitId: number,
+  body: CreateKitRequest & { version: number },
+): Promise<BadgeKitRecord> {
+  return api<BadgeKitRecord>(`/api/v1/admin/badge-kits/${kitId}`, {
+    method: "PUT",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function getBadgeKitEmbedCode(kitId: number): Promise<EmbedCodeResponse> {
+  return api<EmbedCodeResponse>(`/api/v1/admin/badge-kits/${kitId}/embed-code`);
+}
+
+export async function getBadgeClicks(
+  badgeId: number,
+  period: BadgePeriod = "30d",
+): Promise<ClickStatsResponse> {
+  return api<ClickStatsResponse>(
+    `/api/v1/admin/badges/${badgeId}/clicks?period=${encodeURIComponent(period)}`,
+  );
+}
+
+export async function getBadgeKitClicks(
+  kitId: number,
+  period: BadgePeriod = "30d",
+): Promise<ClickStatsResponse> {
+  return api<ClickStatsResponse>(
+    `/api/v1/admin/badge-kits/${kitId}/clicks?period=${encodeURIComponent(period)}`,
+  );
+}
+
+export async function updateBadgePublication(
+  badgeId: number,
+  body: PublicationUpdate,
+): Promise<BadgeRecord> {
+  return api<BadgeRecord>(`/api/v1/admin/badges/${badgeId}/publication`, {
+    method: "PUT",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall through to execCommand fallback.
+  }
+  try {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.left = "-9999px";
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(area);
+    return ok;
+  } catch {
+    return false;
+  }
+}

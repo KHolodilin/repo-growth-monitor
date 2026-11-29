@@ -5,13 +5,16 @@ import com.kholodilin.idempotency.jdbc.JdbcPersistenceStore;
 import java.time.Duration;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization;
 import org.springframework.context.annotation.*;
 import org.springframework.core.env.Environment;
 
+/**
+ * Product JDBC idempotency ({@code rgmIdempotency}). Always on: badges admin mutations and
+ * collection orchestration share this store. Collector dispatch itself stays gated by {@code
+ * rgm.orchestration.enabled}.
+ */
 @Configuration(proxyBeanMethods = false)
-@ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
 public class RequestIdempotencyConfiguration {
   @Bean(name = "rgmIdempotencyStore", defaultCandidate = false)
   @DependsOnDatabaseInitialization

@@ -94,6 +94,24 @@ class BackendArchitectureTest {
               c.getPackageName().equals(ROOT)
                   && c.getSimpleName().equals("RepoGrowthMonitorApplication"));
 
+  /**
+   * Spring wiring packages ({@code ..configuration..} / {@code ..config..}), excluding {@code
+   * ..model.config..} so domain config types stay in the Model layer (badges brief).
+   */
+  private static final DescribedPredicate<JavaClass> CONFIGURATION_LAYER =
+      DescribedPredicate.describe(
+          "configuration/config packages outside model",
+          c -> {
+            String pkg = c.getPackageName();
+            if (pkg.contains(".model.")) {
+              return false;
+            }
+            return pkg.contains(".configuration.")
+                || pkg.endsWith(".configuration")
+                || pkg.contains(".config.")
+                || pkg.endsWith(".config");
+          });
+
   @ArchTest
   static final ArchRule layers =
       layeredArchitecture()
@@ -109,7 +127,7 @@ class BackendArchitectureTest {
           .layer("Model")
           .definedBy(MODEL)
           .layer("Configuration")
-          .definedBy(CONFIGURATION, CONFIG)
+          .definedBy(CONFIGURATION_LAYER)
           .layer("Security")
           .definedBy(SECURITY)
           .optionalLayer("Logging")
@@ -313,7 +331,8 @@ class BackendArchitectureTest {
               ROOT + ".events..",
               ROOT + ".collection..",
               ROOT + ".credentials..",
-              ROOT + ".identity..");
+              ROOT + ".identity..",
+              ROOT + ".badges..");
 
   /**
    * Product backend must not re-parse GitHub wire JSON. Collector fills typed collector-contracts;
@@ -393,7 +412,8 @@ class BackendArchitectureTest {
               ROOT + ".traffic.repository..",
               ROOT + ".administration.repository..",
               ROOT + ".credentials.repository..",
-              ROOT + ".identity.repository..")
+              ROOT + ".identity.repository..",
+              ROOT + ".badges.repository..")
           .because("collection services orchestrate via subject-module services only")
           .allowEmptyShould(false);
 

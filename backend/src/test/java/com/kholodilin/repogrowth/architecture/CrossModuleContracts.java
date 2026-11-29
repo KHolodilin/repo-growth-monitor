@@ -15,8 +15,8 @@ import java.util.List;
  * identity}; {@code events}, {@code stats}, {@code traffic}, {@code search} → catalog; {@code
  * topics} → catalog + narrow search model/math; read-side controllers → identity security +
  * administration publication gate; {@code collection} orchestrates every subject module via its
- * apply/sync services. Nothing depends on {@code collection}, and {@code catalog} depends on no
- * other business module.
+ * apply/sync services; {@code portfolio}/{@code badges} compose read modules and may reuse
+ * collection idempotency. {@code catalog} depends on no other business module.
  *
  * <p>{@link Contract#targetType()} is either the fully-qualified name of a top-level type (nested
  * types resolve to their outermost class) or a package pattern ending in {@code ..}.
@@ -271,6 +271,42 @@ public final class CrossModuleContracts {
         "identity",
         "collection requests are scoped to accounts and authorized through identity security",
         "service.UserAccountService",
+        "security..");
+
+    allow(
+        out,
+        "badges",
+        "catalog",
+        "badges resolve owners/repositories and validate scope against catalog",
+        "model..",
+        "service.RepositoryService");
+    allow(
+        out,
+        "badges",
+        "administration",
+        "public badge projections honour the publication gate before aggregate/rank",
+        publicationGate);
+    allow(
+        out,
+        "badges",
+        "stats",
+        "badges compose stats KPIs and tip history for cards/charts",
+        "model..",
+        "service.StatsReadService",
+        "service.StatsKpiResponse");
+    allow(
+        out,
+        "badges",
+        "traffic",
+        "badges compose traffic KPIs and period totals for cards/top ranking",
+        "model..",
+        "service.TrafficReadService",
+        "service.TrafficKpiResponse");
+    allow(
+        out,
+        "badges",
+        "identity",
+        "badges admin controllers authorize through identity security",
         "security..");
     return List.copyOf(out);
   }

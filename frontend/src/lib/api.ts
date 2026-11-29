@@ -37,7 +37,7 @@ function errorMessageFromBody(body: unknown, fallback: string): string {
   return fallback || "Request failed";
 }
 
-export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+async function request(path: string, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers);
   if (!headers.has("Content-Type") && init?.body != null) {
     headers.set("Content-Type", "application/json");
@@ -70,11 +70,22 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(response.status, message);
   }
+  return response;
+}
+
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await request(path, init);
   if (response.status === 204) {
     return undefined as T;
   }
   const text = await response.text();
   return text ? (JSON.parse(text) as T) : (undefined as T);
+}
+
+/** Non-JSON body helper for SVG previews (do not JSON.parse). */
+export async function apiSvg(path: string, init?: RequestInit): Promise<string> {
+  const response = await request(path, init);
+  return response.text();
 }
 
 export type Owner = {

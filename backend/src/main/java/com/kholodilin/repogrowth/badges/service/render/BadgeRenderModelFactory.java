@@ -1,0 +1,159 @@
+package com.kholodilin.repogrowth.badges.service.render;
+
+import com.kholodilin.repogrowth.badges.model.BadgeFormat;
+import com.kholodilin.repogrowth.badges.model.BadgeMetric;
+import com.kholodilin.repogrowth.badges.model.BadgePeriods;
+import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
+import com.kholodilin.repogrowth.badges.model.config.ProfileBadgeConfig;
+import com.kholodilin.repogrowth.badges.model.config.RepositoryBadgeConfig;
+import com.kholodilin.repogrowth.badges.model.config.TopRepositoriesConfig;
+import com.kholodilin.repogrowth.badges.model.config.ViewCounterConfig;
+import com.kholodilin.repogrowth.badges.model.render.BadgeRenderModel;
+import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
+import com.kholodilin.repogrowth.badges.model.render.CompactBadgeModel;
+import com.kholodilin.repogrowth.badges.model.render.MetricLine;
+import com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel;
+import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
+import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
+import com.kholodilin.repogrowth.badges.model.render.ViewCounterModel;
+import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshot;
+import com.kholodilin.repogrowth.common.model.period.Period;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import org.springframework.stereotype.Service;
+
+@Service
+public class BadgeRenderModelFactory {
+  private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
+  private static final DateTimeFormatter MONTH =
+      DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH);
+
+  public BadgeRenderModel from(BadgeMetricsSnapshot snapshot) {
+    return switch (snapshot.config()) {
+      case ProfileBadgeConfig config ->
+          profileOrRepo(
+              snapshot, config.format(), config.showChange(), config.showMiniCharts(), true);
+      case RepositoryBadgeConfig config ->
+          profileOrRepo(
+              snapshot, config.format(), config.showChange(), config.showMiniCharts(), false);
+      case PortfolioGrowthConfig config -> portfolio(snapshot, config);
+      case TopRepositoriesConfig config -> top(snapshot, config);
+      case ViewCounterConfig config ->
+          new ViewCounterModel(snapshot.theme(), config.label(), snapshot.profileViews());
+    };
+  }
+
+  private BadgeRenderModel profileOrRepo(
+      BadgeMetricsSnapshot snapshot,
+      BadgeFormat format,
+      boolean showChange,
+      boolean showMiniCharts,
+      boolean profile) {
+    String periodWire = BadgePeriods.wire(snapshot.period());
+    List<MetricLine> lines = metricLines(snapshot, showMiniCharts, periodWire);
+    if (format == BadgeFormat.COMPACT) {
+      return new CompactBadgeModel(snapshot.badgeType(), snapshot.theme(), periodWire, lines);
+    }
+    String title =
+        profile
+            ? snapshot.ownerLogin()
+            : snapshot.ownerLogin() + "/" + nullToEmpty(snapshot.repositoryName());
+    String subtitle = profile ? "Profile" : "Repository";
+    return new StatisticsCardModel(
+        snapshot.badgeType(),
+        snapshot.theme(),
+        title,
+        subtitle,
+        periodWire,
+        showChange,
+        showMiniCharts,
+        lines);
+  }
+
+  private List<MetricLine> metricLines(
+      BadgeMetricsSnapshot snapshot, boolean miniCharts, String periodWire) {
+    List<BadgeMetric> requested =
+        switch (snapshot.config()) {
+          case ProfileBadgeConfig c -> {
+            List<BadgeMetric> metrics = new ArrayList<>(c.metrics());
+            if (c.includeProfileViews() && !metrics.contains(BadgeMetric.PROFILE_VIEWS)) {
+              metrics.add(BadgeMetric.PROFILE_VIEWS);
+            }
+            yield metrics;
+          }
+          case RepositoryBadgeConfig c -> c.metrics();
+          default -> List.of();
+        };
+    List<MetricLine> lines = new ArrayList<>();
+    for (BadgeMetric metric : requested) {
+      BadgeMetricsSnapshot.MetricValue value =
+          snapshot.metrics().getOrDefault(metric, BadgeMetricsSnapshot.MetricValue.absent());
+      boolean showPeriod = metric.isTraffic() || metric == BadgeMetric.STARS_GAINED;
+      List<ChartPoint> spark =
+          miniCharts ? snapshot.sparklines().getOrDefault(metric, List.of()) : List.of();
+      lines.add(
+          MetricLine.withSparkline(
+              metric, value.value(), value.change(), showPeriod, periodWire, spark));
+    }
+    return lines;
+  }
+
+  private PortfolioGrowthModel portfolio(
+      BadgeMetricsSnapshot snapshot, PortfolioGrowthConfig config) {
+    String title =
+        config.mode() == PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY
+            ? "Portfolio stars gained"
+            : "Portfolio star growth";
+    List<String> labels = xLabels(snapshot.period(), snapshot.portfolioPoints());
+    return new PortfolioGrowthModel(
+        snapshot.theme(),
+        title,
+        BadgePeriods.wire(snapshot.period()),
+        snapshot.portfolioTotal(),
+        snapshot.portfolioGained(),
+        config.mode(),
+        snapshot.portfolioPoints(),
+        labels);
+  }
+
+  private TopRepositoriesModel top(BadgeMetricsSnapshot snapshot, TopRepositoriesConfig config) {
+    return new TopRepositoriesModel(
+        snapshot.theme(),
+        "Top repositories",
+        BadgePeriods.wire(snapshot.period()),
+        config.showDescription(),
+        config.showLanguage(),
+        config.showMiniCharts(),
+        snapshot.topRepositories());
+  }
+
+  static List<String> xLabels(Period period, List<ChartPoint> points) {
+    if (points == null || points.isEmpty()) {
+      return List.of();
+    }
+    List<String> labels = new ArrayList<>();
+    int step =
+        switch (period) {
+          case D7 -> 1;
+          case D30 -> Math.max(1, points.size() / 5);
+          case D90 -> Math.max(1, points.size() / 4);
+          case ALL -> Math.max(1, points.size() / 6);
+          default -> Math.max(1, points.size() / 5);
+        };
+    DateTimeFormatter formatter = period == Period.ALL ? MONTH : DAY;
+    for (int i = 0; i < points.size(); i++) {
+      if (i == 0 || i == points.size() - 1 || i % step == 0) {
+        labels.add(points.get(i).date().format(formatter));
+      } else {
+        labels.add("");
+      }
+    }
+    return labels;
+  }
+
+  private static String nullToEmpty(String value) {
+    return value == null ? "" : value;
+  }
+}

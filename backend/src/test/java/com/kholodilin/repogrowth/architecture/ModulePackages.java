@@ -13,6 +13,7 @@ public final class ModulePackages {
   public static final Set<String> BUSINESS_MODULES =
       Set.of(
           "administration",
+          "badges",
           "catalog",
           "collection",
           "credentials",

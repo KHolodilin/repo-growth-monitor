@@ -1,0 +1,183 @@
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "../lib/api";
+import { BadgesPage } from "./BadgesPage";
+
+const {
+  api,
+  apiSvg,
+  findOwnerByLogin,
+  findRepositoryByName,
+  listOwnerBadges,
+  createBadge,
+  createBadgeKit,
+  getBadgeEmbedCode,
+  getBadgeKitEmbedCode,
+  getBadgeClicks,
+  updateBadgePublication,
+  previewBadge,
+} = vi.hoisted(() => ({
+  api: vi.fn(),
+  apiSvg: vi.fn(),
+  findOwnerByLogin: vi.fn(),
+  findRepositoryByName: vi.fn(),
+  listOwnerBadges: vi.fn(),
+  createBadge: vi.fn(),
+  createBadgeKit: vi.fn(),
+  getBadgeEmbedCode: vi.fn(),
+  getBadgeKitEmbedCode: vi.fn(),
+  getBadgeClicks: vi.fn(),
+  updateBadgePublication: vi.fn(),
+  previewBadge: vi.fn(),
+}));
+
+vi.mock("../lib/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../lib/api")>();
+  return { ...actual, api, apiSvg };
+});
+
+vi.mock("../lib/catalogApi", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../lib/catalogApi")>();
+  return { ...actual, findOwnerByLogin, findRepositoryByName };
+});
+
+vi.mock("../lib/badges/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../lib/badges/api")>();
+  return {
+    ...actual,
+    listOwnerBadges,
+    createBadge,
+    createBadgeKit,
+    getBadgeEmbedCode,
+    getBadgeKitEmbedCode,
+    getBadgeClicks,
+    updateBadgePublication,
+    previewBadge,
+  };
+});
+
+function renderAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/admin/badges" element={<BadgesPage />} />
+        <Route path="/admin/owners/:owner/badges" element={<BadgesPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe("BadgesPage", () => {
+  it("offers an owner picker when no owner is in the route", async () => {
+    api.mockResolvedValue({
+      items: [{ ownerId: "1", login: "Alpha" }],
+      nextCursor: null,
+    });
+    renderAt("/admin/badges");
+    expect(
+      await screen.findByText("Choose an owner to open the badge constructor."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Alpha" })).toBeInTheDocument();
+    cleanup();
+  });
+
+  it("loads owner constructor, previews, and saves", async () => {
+    const user = userEvent.setup();
+    findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
+    api.mockImplementation((path: string) => {
+      if (String(path).includes("/repositories")) {
+        return Promise.resolve({
+          items: [
+            {
+              repositoryId: "10",
+              ownerId: "1",
+              name: "demo",
+              fullName: "Alpha/demo",
+              description: null,
+              language: "Java",
+              archived: false,
+              fork: false,
+              activityStatus: "ACTIVE",
+              modules: {
+                dashboard: true,
+                traffic: true,
+                referrers: true,
+                paths: true,
+                topics: true,
+              },
+            },
+          ],
+          nextCursor: null,
+        });
+      }
+      return Promise.resolve({ items: [], nextCursor: null });
+    });
+    listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
+    previewBadge.mockResolvedValue("<svg><text>preview</text></svg>");
+    createBadge.mockResolvedValue({
+      id: 5,
+      publicId: "abc",
+      ownerId: 1,
+      repositoryId: null,
+      kitId: null,
+      type: "PROFILE",
+      theme: "LIGHT",
+      period: "30d",
+      published: true,
+      version: 0,
+      loadCount: 0,
+      clickCount: 0,
+      config: { type: "PROFILE" },
+    });
+    getBadgeEmbedCode.mockResolvedValue({
+      markdown: "![Profile](https://example/abc.svg)",
+    });
+
+    renderAt("/admin/owners/Alpha/badges");
+    expect(await screen.findByRole("tab", { name: "Profile" })).toBeInTheDocument();
+    await waitFor(() => expect(previewBadge).toHaveBeenCalled());
+    expect(await screen.findByText("preview")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(createBadge).toHaveBeenCalled());
+    expect(await screen.findByText(/!\[Profile\]/)).toBeInTheDocument();
+  });
+
+  it("shows forbidden and missing owner states", async () => {
+    findOwnerByLogin.mockRejectedValueOnce(new ApiError(403, "Admin role required"));
+    renderAt("/admin/owners/Secret/badges");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Admin role required");
+    cleanup();
+
+    findOwnerByLogin.mockResolvedValueOnce(null);
+    renderAt("/admin/owners/Missing/badges");
+    expect(await screen.findByRole("alert")).toHaveTextContent("was not found");
+  });
+
+  it("ignores stale preview responses", async () => {
+    findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
+    api.mockResolvedValue({ items: [], nextCursor: null });
+    listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
+
+    let resolveFirst: (value: string) => void = () => undefined;
+    previewBadge
+      .mockImplementationOnce(
+        () =>
+          new Promise<string>((resolve) => {
+            resolveFirst = resolve;
+          }),
+      )
+      .mockResolvedValueOnce("<svg>second</svg>");
+
+    const user = userEvent.setup();
+    renderAt("/admin/owners/Alpha/badges");
+    await waitFor(() => expect(previewBadge).toHaveBeenCalledTimes(1));
+    await user.click(screen.getByRole("tab", { name: "View counter" }));
+    await waitFor(() => expect(previewBadge).toHaveBeenCalledTimes(2));
+    resolveFirst("<svg>first-stale</svg>");
+    await waitFor(() => expect(screen.getByText("second")).toBeInTheDocument());
+    expect(screen.queryByText("first-stale")).not.toBeInTheDocument();
+  });
+});

@@ -35,6 +35,25 @@ export default defineConfig({
         statements: 95,
         functions: 95,
         branches: 95,
+        // Feature-scoped gates so global % cannot hide uncovered badges code.
+        "src/lib/badges/**": {
+          lines: 95,
+          statements: 95,
+          functions: 95,
+          branches: 90,
+        },
+        "src/components/badges/**": {
+          lines: 95,
+          statements: 95,
+          functions: 95,
+          branches: 95,
+        },
+        "src/pages/BadgesPage.tsx": {
+          lines: 95,
+          statements: 95,
+          functions: 95,
+          branches: 80,
+        },
       },
     },
   },

@@ -52,6 +52,7 @@ class BackendTestArchitectureTest {
           .resideInAnyPackage(
               ROOT,
               ROOT + ".administration..",
+              ROOT + ".badges..",
               ROOT + ".catalog..",
               ROOT + ".collection..",
               ROOT + ".common..",
@@ -173,7 +174,8 @@ class BackendTestArchitectureTest {
               ROOT + ".events..",
               ROOT + ".collection..",
               ROOT + ".credentials..",
-              ROOT + ".identity..")
+              ROOT + ".identity..",
+              ROOT + ".badges..")
           .because(
               "common model/config/logging/repository tests mirror production: no business-module"
                   + " coupling");

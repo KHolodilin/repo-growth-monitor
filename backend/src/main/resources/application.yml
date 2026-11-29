@@ -34,6 +34,13 @@ app:
   base-url: ${APP_BASE_URL:}
   site-domain: ${SITE_DOMAIN:}
 
+badges:
+  base-url: ${BADGES_BASE_URL:}
+  rate-limit-per-minute: ${BADGES_RATE_LIMIT_PER_MINUTE:120}
+  cache-ttl: ${BADGES_CACHE_TTL:5m}
+  max-svg-bytes: ${BADGES_MAX_SVG_BYTES:256000}
+  analytics-retention-days: ${BADGES_ANALYTICS_RETENTION_DAYS:400}
+
 auth:
   provider: ${AUTH_PROVIDER:}
   production: ${AUTH_PRODUCTION:false}

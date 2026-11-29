@@ -1,0 +1,98 @@
+import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "../api";
+import { applyIfCurrent, idlePreview, loadPreview, loadingPreview } from "./preview";
+import { defaultConfig } from "./config";
+
+const { previewBadge } = vi.hoisted(() => ({
+  previewBadge: vi.fn(),
+}));
+
+vi.mock("./api", () => ({
+  previewBadge,
+}));
+
+describe("badges preview race", () => {
+  it("starts idle and loading states", () => {
+    expect(idlePreview()).toEqual({ status: "empty", svg: null, message: null });
+    expect(loadingPreview({ status: "ready", svg: "<svg/>", message: null })).toEqual({
+      status: "loading",
+      svg: "<svg/>",
+      message: null,
+    });
+  });
+
+  it("ignores stale generations and abort", async () => {
+    const applied: { gen: number; status: string }[] = [];
+    previewBadge.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          window.setTimeout(() => resolve('<svg data-status="partial"/>'), 20);
+        }),
+    );
+
+    const controller = new AbortController();
+    const slow = loadPreview(
+      1,
+      defaultConfig("PROFILE"),
+      1,
+      (gen, state) => {
+        applied.push({ gen, status: state.status });
+      },
+      controller.signal,
+    );
+    controller.abort();
+    await slow;
+    expect(applied.some((item) => item.status === "partial" || item.status === "ready")).toBe(
+      false,
+    );
+
+    previewBadge.mockResolvedValueOnce("<svg>ok</svg>");
+    await loadPreview(1, defaultConfig("PROFILE"), 2, (gen, state) => {
+      applied.push({ gen, status: state.status });
+    });
+    expect(applied.some((item) => item.gen === 2 && item.status === "ready")).toBe(true);
+
+    const states: string[] = [];
+    applyIfCurrent(3, 2, { status: "ready", svg: "x", message: null }, () => states.push("stale"));
+    applyIfCurrent(3, 3, { status: "ready", svg: "x", message: null }, () => states.push("ok"));
+    expect(states).toEqual(["ok"]);
+  });
+
+  it("maps empty, forbidden, and error responses", async () => {
+    const states: string[] = [];
+    previewBadge.mockResolvedValueOnce("   ");
+    await loadPreview(1, defaultConfig("PROFILE"), 1, (_g, state) => states.push(state.status));
+    expect(states.at(-1)).toBe("empty");
+
+    previewBadge.mockRejectedValueOnce(new ApiError(403, "nope"));
+    await loadPreview(1, defaultConfig("PROFILE"), 2, (_g, state) => states.push(state.status));
+    expect(states.at(-1)).toBe("forbidden");
+
+    previewBadge.mockRejectedValueOnce(new Error("boom"));
+    await loadPreview(1, defaultConfig("PROFILE"), 3, (_g, state) => states.push(state.status));
+    expect(states.at(-1)).toBe("error");
+
+    previewBadge.mockRejectedValueOnce(new DOMException("Aborted", "AbortError"));
+    const before = states.length;
+    await loadPreview(1, defaultConfig("PROFILE"), 4, (_g, state) => states.push(state.status));
+    expect(states.length).toBe(before + 1); // loading only
+    expect(states.at(-1)).toBe("loading");
+
+    previewBadge.mockResolvedValueOnce('<svg data-partial="1"/>');
+    await loadPreview(1, defaultConfig("PROFILE"), 5, (_g, state) => states.push(state.status));
+    expect(states.at(-1)).toBe("partial");
+
+    previewBadge.mockRejectedValueOnce(new ApiError(403, ""));
+    await loadPreview(1, defaultConfig("PROFILE"), 6, (_g, state) => {
+      states.push(state.status);
+      if (state.status === "forbidden") {
+        expect(state.message).toBe("Admin role required");
+      }
+    });
+    expect(states.at(-1)).toBe("forbidden");
+
+    previewBadge.mockRejectedValueOnce("string-error");
+    await loadPreview(1, defaultConfig("PROFILE"), 7, (_g, state) => states.push(state.status));
+    expect(states.at(-1)).toBe("error");
+  });
+});
