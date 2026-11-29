@@ -83,6 +83,7 @@ describe("components", () => {
           <Route element={<Layout />}>
             <Route path="/admin/dashboard" element={<p>dash</p>} />
             <Route path="/admin/repositories" element={<p>repos</p>} />
+            <Route path="/admin/owners/:owner/repositories" element={<p>repos</p>} />
           </Route>
         </Routes>
       </MemoryRouter>,

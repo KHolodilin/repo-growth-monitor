@@ -29,11 +29,12 @@ jobs:
         run: mvn -B test
 
       - name: Mutation testing (PIT)
-        run: mvn -B -pl backend -am org.pitest:pitest-maven:mutationCoverage
+        # package also-made modules in-session so backend can resolve collector-contracts
+        run: mvn -B -pl backend -am package org.pitest:pitest-maven:mutationCoverage -DskipTests
 
       - name: Badges-scoped PIT + layer gate
         run: |
-          mvn -B -pl backend -am org.pitest:pitest-maven:mutationCoverage@pitest-badges
+          mvn -B -pl backend -am package org.pitest:pitest-maven:mutationCoverage@pitest-badges -DskipTests
           mvn -B -pl backend -Dtest=BadgesMutationLayerGateIT -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true test
 
       - name: Upload surefire reports on failure
