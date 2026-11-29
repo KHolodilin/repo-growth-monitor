@@ -1,5 +1,6 @@
 package com.kholodilin.collector.integration.github;
 
+import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.integration.HttpClients;
 import com.kholodilin.collector.integration.credentials.CredentialUnavailableException;
@@ -85,7 +86,7 @@ public final class GitHubRequestLimiter implements CredentialedGitHubRequest.Req
                   "requestId",
                   UUID.randomUUID(),
                   "assignment",
-                  new CredentialRequest(1, job.jobId(), job.attemptId()),
+                  new CredentialRequest(CollectorProtocol.VERSION, job.jobId(), job.attemptId()),
                   "resource",
                   resource),
               Grant.class);

@@ -1,13 +1,8 @@
 package com.kholodilin.repogrowth.collection.service;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mock;
 
-import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
-import com.kholodilin.repogrowth.collection.repository.CollectionJobJdbcRepository;
-import com.kholodilin.repogrowth.collection.repository.CollectionRunJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.traffic.repository.TrafficJdbcRepository;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,12 +14,7 @@ class CollectionPlannerTest {
 
   @BeforeEach
   void setUp() {
-    planner =
-        new CollectionPlanner(
-            mock(RepositoryJdbcRepository.class),
-            mock(CollectionRunJdbcRepository.class),
-            mock(CollectionJobJdbcRepository.class),
-            mock(TrafficJdbcRepository.class));
+    planner = new CollectionPlanner();
   }
 
   @Test

@@ -8,6 +8,7 @@ import com.kholodilin.collector.model.github.RepositoryObservation;
 import com.kholodilin.collector.repository.InMemoryObservationStore;
 import com.kholodilin.collector.repository.ObservationStore;
 import java.time.Instant;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -17,6 +18,12 @@ class ObservationCheckpointTest {
   ObservationStore store = new InMemoryObservationStore(1024);
   ObservationCheckpoint checkpoint = new ObservationCheckpoint(store, json);
   CollectionContext context = new CollectionContext("rgm", 7);
+
+  private static RepositoryObservation observation(long stars) {
+    return new RepositoryObservation(
+        "1", "n", "o/n", null, false, "public", "main", "Java", false, false, stars, null, 0L, 0L,
+        null, null, null, null, null, List.of(), null, null);
+  }
 
   @Test
   void reusesStoredObservationWithoutCallingLoader() {
@@ -28,7 +35,7 @@ class ObservationCheckpointTest {
             RepositoryObservation.class,
             () -> {
               loads.incrementAndGet();
-              return new RepositoryObservation(0, 0, 0L, "{\"stargazers_count\":0}");
+              return observation(0);
             });
     RepositoryObservation second =
         checkpoint.get(
@@ -37,7 +44,7 @@ class ObservationCheckpointTest {
             RepositoryObservation.class,
             () -> {
               loads.incrementAndGet();
-              return new RepositoryObservation(9, 0, 0L, "{}");
+              return observation(9);
             });
 
     assertThat(first.stars()).isZero();
@@ -48,11 +55,7 @@ class ObservationCheckpointTest {
 
   @Test
   void persistsNewTypedObservation() {
-    checkpoint.get(
-        context,
-        "repository",
-        RepositoryObservation.class,
-        () -> new RepositoryObservation(0, 0, null, "{\"stargazers_count\":0}"));
+    checkpoint.get(context, "repository", RepositoryObservation.class, () -> observation(0));
     assertThat(store.find(7, "repository")).isPresent();
     assertThat(store.find(7, "repository").orElseThrow()).contains("\"stars\":0");
     assertThat(store.find(8, "repository")).isEmpty();
@@ -67,7 +70,7 @@ class ObservationCheckpointTest {
         RepositoryObservation.class,
         () -> {
           loads.incrementAndGet();
-          return new RepositoryObservation(0, 0, null, "{}");
+          return observation(0);
         });
     checkpoint.invalidate(context, "repository");
     RepositoryObservation refreshed =
@@ -77,7 +80,7 @@ class ObservationCheckpointTest {
             RepositoryObservation.class,
             () -> {
               loads.incrementAndGet();
-              return new RepositoryObservation(3, 0, null, "{}");
+              return observation(3);
             });
 
     assertThat(refreshed.stars()).isEqualTo(3);
@@ -86,11 +89,7 @@ class ObservationCheckpointTest {
 
   @Test
   void firstObservedStaysStableAcrossKeysAndResetsWhenEmpty() throws Exception {
-    checkpoint.get(
-        context,
-        "repository",
-        RepositoryObservation.class,
-        () -> new RepositoryObservation(0, 0, null, "{}"));
+    checkpoint.get(context, "repository", RepositoryObservation.class, () -> observation(0));
     Instant first = checkpoint.observedAt(context);
     Thread.sleep(5);
     checkpoint.get(context, "readme", Boolean.class, () -> Boolean.TRUE);
@@ -121,7 +120,7 @@ class ObservationCheckpointTest {
         RepositoryObservation.class,
         () -> {
           repositoryLoads.incrementAndGet();
-          return new RepositoryObservation(0, 0, null, "{}");
+          return observation(0);
         });
     assertThatThrownBy(() ->
             checkpoint.get(
@@ -140,7 +139,7 @@ class ObservationCheckpointTest {
         RepositoryObservation.class,
         () -> {
           repositoryLoads.incrementAndGet();
-          return new RepositoryObservation(9, 0, null, "{}");
+          return observation(9);
         });
     String readme =
         checkpoint.get(

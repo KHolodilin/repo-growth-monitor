@@ -5,6 +5,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.collection.service.CollectionRequestService;
 import com.kholodilin.repogrowth.collection.service.SharedGitHubBudget;
@@ -88,7 +89,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
   }
 
   CredentialRequest credentialRequest(JobRequest job) {
-    return new CredentialRequest(1, job.jobId(), job.attemptId());
+    return new CredentialRequest(CollectorProtocol.VERSION, job.jobId(), job.attemptId());
   }
 
   String resolve(CredentialRequest request, String token, int expected) throws Exception {
@@ -134,7 +135,10 @@ class CredentialVaultIT extends AbstractPostgresTest {
                 String.class))
         .doesNotContain("github-secret-v1");
     resolve(credentialRequest(job), NODE_B, 403);
-    resolve(new CredentialRequest(1, UUID.randomUUID(), job.attemptId()), NODE_A, 403);
+    resolve(
+        new CredentialRequest(CollectorProtocol.VERSION, UUID.randomUUID(), job.attemptId()),
+        NODE_A,
+        403);
     mvc.perform(
             post("/internal/v1/credentials/resolve")
                 .header("Authorization", "Bearer " + NODE_A)
@@ -211,7 +215,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
     jdbc.update("UPDATE collection_task SET current_attempt_id=? WHERE id=?", attempt, task);
     var moved =
         new JobRequest(
-            1,
+            CollectorProtocol.VERSION,
             original.requestId(),
             original.jobId(),
             attempt,
@@ -343,16 +347,6 @@ class CredentialVaultIT extends AbstractPostgresTest {
   }
 
   ResultDelivery result(JobRequest job, int stars) {
-    String repository =
-        "{\"id\":202,\"private\":false,\"fork\":false,\"archived\":false,\"name\":\"repo-growth-monitor\",\"full_name\":\"KHolodilin/repo-growth-monitor\",\"stargazers_count\":"
-            + stars
-            + ",\"subscribers_count\":1,\"forks_count\":2,\"open_issues_count\":0}";
-    java.util.Map<String, String> metadata = new java.util.TreeMap<>();
-    metadata.put("repository", repository);
-    metadata.put("contributors", "[]");
-    metadata.put("issues", "[]");
-    metadata.put("pulls", "[]");
-    metadata.put("releases", "[]");
     java.util.List<TrafficDay> traffic =
         job.type() == TaskType.TRAFFIC
             ? java.util.List.of(new TrafficDay(LocalDate.now(), 1L, 0L, 2L, 0L))
@@ -365,10 +359,33 @@ class CredentialVaultIT extends AbstractPostgresTest {
                     new SourceObservation("/KHolodilin/repo-growth-monitor/issues", "Issues", 1, 1))
                 : java.util.List.of();
     boolean rank = job.type() == TaskType.SEARCH_QUERY || job.type() == TaskType.TOPIC_WATCH;
-    if (rank)
-      metadata.put(
-          "search",
-          "{\"total_count\":1,\"items\":[{\"id\":202,\"full_name\":\"KHolodilin/repo-growth-monitor\",\"stargazers_count\":7,\"forks_count\":2,\"owner\":{\"id\":101,\"login\":\"KHolodilin\",\"type\":\"User\"}}]}");
+    boolean needsRepository = job.type() == TaskType.STATS || job.type() == TaskType.GROWTH_EVENTS;
+    RepositoryObservation repository =
+        needsRepository
+            ? new RepositoryObservation(
+                "202",
+                "repo-growth-monitor",
+                "KHolodilin/repo-growth-monitor",
+                null,
+                false,
+                "public",
+                "main",
+                "Java",
+                false,
+                false,
+                stars,
+                1L,
+                2L,
+                0L,
+                "https://github.com/KHolodilin/repo-growth-monitor",
+                null,
+                null,
+                null,
+                new OwnerObservation("101", "KHolodilin", "User", null, null),
+                java.util.List.of(),
+                null,
+                null)
+            : null;
     var snapshot =
         new Snapshot(
             Instant.now(),
@@ -387,14 +404,43 @@ class CredentialVaultIT extends AbstractPostgresTest {
             sources,
             rank
                 ? java.util.List.of(
-                    new RankedRepository("202", "KHolodilin/repo-growth-monitor", 1, 7, 2))
+                    new RankedRepository(
+                        "202",
+                        "KHolodilin/repo-growth-monitor",
+                        1,
+                        7,
+                        2,
+                        "KHolodilin",
+                        "Java",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        true))
                 : java.util.List.of(),
             rank ? 1L : null,
             rank ? 1 : null,
-            metadata,
+            repository,
+            java.util.List.of(),
+            null,
+            null,
+            null,
+            null,
+            false,
+            false,
+            false,
+            null,
+            java.util.List.of(),
+            java.util.List.of(),
+            java.util.List.of(),
+            java.util.List.of(),
+            null,
+            rank ? Boolean.TRUE : null,
+            0,
             java.util.List.of());
     return new ResultDelivery(
-        1,
+        CollectorProtocol.VERSION,
         UUID.randomUUID(),
         UUID.randomUUID(),
         UUID.randomUUID(),
@@ -433,7 +479,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
         .isEqualTo(7);
     var changed =
         new ResultDelivery(
-            1,
+            CollectorProtocol.VERSION,
             delivered.eventId(),
             delivered.resultId(),
             delivered.collectorJobId(),
@@ -464,7 +510,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
             dispatch.acknowledge(
                 claim,
                 new JobAccepted(
-                    1,
+                    CollectorProtocol.VERSION,
                     delivered.collectorJobId(),
                     job.jobId(),
                     job.attemptId(),
@@ -628,7 +674,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
         .thenReturn(
             Optional.of(
                 new JobStatus(
-                    1,
+                    CollectorProtocol.VERSION,
                     delivered.collectorJobId(),
                     job.jobId(),
                     job.attemptId(),
@@ -731,7 +777,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
         .thenReturn(
             Optional.of(
                 new JobStatus(
-                    1,
+                    CollectorProtocol.VERSION,
                     collector,
                     job.jobId(),
                     job.attemptId(),
@@ -843,8 +889,30 @@ class CredentialVaultIT extends AbstractPostgresTest {
                 "SELECT payload::text FROM collector_dispatch d JOIN collection_task t ON t.current_attempt_id=d.attempt_id WHERE t.task_type='DISCOVER_REPOSITORIES'",
                 String.class),
             JobRequest.class);
-    String remote =
-        "[{\"id\":303,\"stargazers_count\":0,\"forks_count\":0,\"open_issues_count\":0,\"private\":false,\"fork\":false,\"archived\":false,\"name\":\"new-project\",\"full_name\":\"KHolodilin/new-project\",\"owner\":{\"id\":101,\"login\":\"KHolodilin\",\"type\":\"User\"}}]";
+    var discovered =
+        new RepositoryObservation(
+            "303",
+            "new-project",
+            "KHolodilin/new-project",
+            null,
+            false,
+            "public",
+            "main",
+            null,
+            false,
+            false,
+            0L,
+            null,
+            0L,
+            0L,
+            null,
+            null,
+            null,
+            null,
+            new OwnerObservation("101", "KHolodilin", "User", null, null),
+            List.of(),
+            null,
+            null);
     var snapshot =
         new Snapshot(
             Instant.now(),
@@ -856,12 +924,28 @@ class CredentialVaultIT extends AbstractPostgresTest {
             List.of(),
             null,
             null,
-            Map.of("repositories", remote),
+            null,
+            List.of(discovered),
+            null,
+            null,
+            null,
+            null,
+            false,
+            false,
+            false,
+            null,
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            null,
+            null,
+            0,
             List.of());
     ingestion.apply(
         "node-a",
         new ResultDelivery(
-            1,
+            CollectorProtocol.VERSION,
             UUID.randomUUID(),
             UUID.randomUUID(),
             UUID.randomUUID(),
@@ -921,22 +1005,12 @@ class CredentialVaultIT extends AbstractPostgresTest {
         4);
     var original = result(job, 7);
     var empty =
-        new Snapshot(
-            Instant.now(),
-            true,
-            Map.of(),
-            List.of(),
-            List.of(),
-            List.of(),
-            List.of(),
-            null,
-            null,
-            Map.of(),
-            List.of());
+        Snapshot.of(
+            Instant.now(), true, Map.of(), List.of(), List.of(), List.of(), List.of(), null, null);
     ingestion.apply(
         "node-a",
         new ResultDelivery(
-            1,
+            CollectorProtocol.VERSION,
             original.eventId(),
             original.resultId(),
             original.collectorJobId(),
@@ -967,9 +1041,6 @@ class CredentialVaultIT extends AbstractPostgresTest {
     assertThat(job.parameters().publicOnly()).isTrue();
     var delivered = result(job, 7);
     var snapshot = delivered.snapshot();
-    var metadata = new TreeMap<>(snapshot.metadata());
-    metadata.put(
-        "search", metadata.get("search").replace("\"id\":202,", "\"id\":202,\"private\":false,"));
     var verified =
         new Snapshot(
             snapshot.observedAt(),
@@ -981,12 +1052,28 @@ class CredentialVaultIT extends AbstractPostgresTest {
             snapshot.rankings(),
             snapshot.totalResults(),
             snapshot.trackedPosition(),
-            metadata,
+            snapshot.repository(),
+            snapshot.discoveredRepositories(),
+            snapshot.readme(),
+            snapshot.community(),
+            snapshot.latestCommitAt(),
+            snapshot.latestRelease(),
+            snapshot.releaseFetched(),
+            snapshot.securityPolicyPresent(),
+            snapshot.issueTemplatePresent(),
+            snapshot.socialPreview(),
+            snapshot.issues(),
+            snapshot.pulls(),
+            snapshot.releases(),
+            snapshot.contributors(),
+            snapshot.readmeCommittedAt(),
+            true,
+            snapshot.sourceWindowPages(),
             snapshot.events());
     ingestion.apply(
         "node-a",
         new ResultDelivery(
-            1,
+            CollectorProtocol.VERSION,
             delivered.eventId(),
             delivered.resultId(),
             delivered.collectorJobId(),

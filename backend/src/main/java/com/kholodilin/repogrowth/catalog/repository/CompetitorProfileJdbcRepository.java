@@ -1,7 +1,7 @@
-package com.kholodilin.repogrowth.search.repository;
+package com.kholodilin.repogrowth.catalog.repository;
 
+import com.kholodilin.repogrowth.catalog.model.CompetitorProfile;
 import com.kholodilin.repogrowth.common.repository.SqlTime;
-import com.kholodilin.repogrowth.search.model.CompetitorProfile;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Arrays;

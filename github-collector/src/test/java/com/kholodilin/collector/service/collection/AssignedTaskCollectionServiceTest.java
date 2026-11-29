@@ -1,5 +1,6 @@
 package com.kholodilin.collector.service.collection;
 
+import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -35,13 +36,27 @@ class AssignedTaskCollectionServiceTest {
           5 * 1024 * 1024);
   GitHubSourceReader reader = mock(GitHubSourceReader.class);
   AssignedGithubClient github =
-      new AssignedGithubClient(reader, properties, new GitHubObservationMapper(json), json);
+      new AssignedGithubClient(reader, properties, new GitHubObservationMapper(), json);
   Map<String, String> fixtures = new ConcurrentHashMap<>();
   List<String> fetchedKeys = Collections.synchronizedList(new ArrayList<>());
   InMemoryObservationStore store;
   ObservationCheckpoint checkpoint;
   AssignedTaskCollectionService collector;
   CollectionContext context;
+
+  static String repositoryJson(long id, long stars, long forks, long watchers) {
+    return """
+    {"id":%d,"name":"repo","full_name":"owner/repo","private":false,"fork":false,"archived":false,"stargazers_count":%d,"forks_count":%d,"subscribers_count":%d,"open_issues_count":0}
+    """
+        .formatted(id, stars, forks, watchers);
+  }
+
+  static String accessibleRepoJson(long id, String ownerLogin) {
+    return """
+    {"id":%d,"name":"r%d","full_name":"%s/r%d","private":false,"fork":false,"archived":false,"stargazers_count":0,"forks_count":0,"open_issues_count":0,"owner":{"id":%d,"login":"%s"}}
+    """
+        .formatted(id, id, ownerLogin, id, id, ownerLogin);
+  }
 
   JobRequest job(TaskType type) {
     Parameters parameters =
@@ -51,7 +66,7 @@ class AssignedTaskCollectionServiceTest {
                 ? new Parameters("topic:spring", "spring", null, 50, "stars", "desc")
                 : new Parameters("spring", "spring", null, 50, "stars", "desc");
     return new JobRequest(
-        1,
+        VERSION,
         UUID.randomUUID(),
         UUID.randomUUID(),
         UUID.randomUUID(),
@@ -91,9 +106,7 @@ class AssignedTaskCollectionServiceTest {
 
   @Test
   void statsPreserveRealZerosAndCollectExactContributorsAndHealthObservations() {
-    fixtures.put(
-        "repository",
-        "{\"id\":202,\"stargazers_count\":0,\"forks_count\":0,\"subscribers_count\":0}");
+    fixtures.put("repository", repositoryJson(202, 0, 0, 0));
     fixtures.put("contributors:1", "[]");
     fixtures.put("contributor-count", "{\"total\":0}");
     var snapshot = collector.collect(context, job(TaskType.STATS));
@@ -101,8 +114,9 @@ class AssignedTaskCollectionServiceTest {
         .containsEntry(Metric.STARS, 0L)
         .containsEntry(Metric.CONTRIBUTORS, 0L);
     assertThat(snapshot.contributorLogins()).isEmpty();
-    assertThat(snapshot.metadata()).containsKey("repository");
-    assertThat(snapshot.metadata()).containsEntry("securityPolicy", "false");
+    assertThat(snapshot.repository()).isNotNull();
+    assertThat(snapshot.repository().githubId()).isEqualTo("202");
+    assertThat(snapshot.securityPolicyPresent()).isFalse();
   }
 
   @Test
@@ -136,15 +150,18 @@ class AssignedTaskCollectionServiceTest {
 
   @Test
   void growthProducesRawObservationsForProductOwnedDetection() {
-    fixtures.put("repository", "{\"id\":202,\"stargazers_count\":10,\"forks_count\":2}");
+    fixtures.put("repository", repositoryJson(202, 10, 2, 0));
     fixtures.put("contributors:1", "[]");
     fixtures.put("contributor-count", "{\"total\":0}");
     fixtures.put("issues:1", "[]");
     fixtures.put("pulls:1", "[]");
     fixtures.put("releases:1", "[]");
     var snapshot = collector.collect(context, job(TaskType.GROWTH_EVENTS));
-    assertThat(snapshot.metadata())
-        .containsKeys("repository", "issues", "pulls", "releases", "contributors");
+    assertThat(snapshot.repository()).isNotNull();
+    assertThat(snapshot.issues()).isEmpty();
+    assertThat(snapshot.pulls()).isEmpty();
+    assertThat(snapshot.releases()).isEmpty();
+    assertThat(snapshot.contributors()).isEmpty();
     assertThat(snapshot.events()).isEmpty();
   }
 
@@ -160,7 +177,7 @@ class AssignedTaskCollectionServiceTest {
       assertThat(snapshot.totalResults()).isZero();
       assertThat(snapshot.trackedPosition()).isNull();
       assertThat(fetchedKeys).containsExactly("search", "search-confirmation");
-      assertThat(snapshot.metadata()).containsEntry("enrichmentStatus", "DEFERRED");
+      assertThat(snapshot.publicScopeVerified()).isFalse();
     }
   }
 
@@ -178,9 +195,9 @@ class AssignedTaskCollectionServiceTest {
   void discoveryOnlyReturnsAssignedOwnerAndNeverInventsAnIndependentSchedule() {
     fixtures.put(
         "accessible-repositories:1",
-        "[{\"id\":1,\"owner\":{\"login\":\"owner\"}},{\"id\":2,\"owner\":{\"login\":\"another\"}}]");
+        "[%s,%s]".formatted(accessibleRepoJson(1, "owner"), accessibleRepoJson(2, "another")));
     var snapshot = collector.collect(context, job(TaskType.DISCOVER_REPOSITORIES));
-    assertThat(json.readTree(snapshot.metadata().get("repositories"))).hasSize(1);
+    assertThat(snapshot.discoveredRepositories()).hasSize(1);
     assertThat(fetchedKeys).containsExactly("accessible-repositories:1");
   }
 
@@ -188,11 +205,11 @@ class AssignedTaskCollectionServiceTest {
   void discoveryWithoutRepositoryReturnsAllAccessibleRepositories() {
     fixtures.put(
         "accessible-repositories:1",
-        "[{\"id\":1,\"owner\":{\"login\":\"owner\"}},{\"id\":2,\"owner\":{\"login\":\"another\"}}]");
+        "[%s,%s]".formatted(accessibleRepoJson(1, "owner"), accessibleRepoJson(2, "another")));
     var base = job(TaskType.DISCOVER_REPOSITORIES);
     var request =
         new JobRequest(
-            1,
+            VERSION,
             base.requestId(),
             base.jobId(),
             base.attemptId(),
@@ -205,7 +222,7 @@ class AssignedTaskCollectionServiceTest {
             base.deadlineAt(),
             base.authorization());
     var snapshot = collector.collect(context, request);
-    assertThat(json.readTree(snapshot.metadata().get("repositories"))).hasSize(2);
+    assertThat(snapshot.discoveredRepositories()).hasSize(2);
     assertThat(fetchedKeys).containsExactly("accessible-repositories:1");
   }
 
@@ -217,7 +234,7 @@ class AssignedTaskCollectionServiceTest {
     var base = job(TaskType.SEARCH_QUERY);
     var published =
         new JobRequest(
-            1,
+            VERSION,
             base.requestId(),
             base.jobId(),
             base.attemptId(),
@@ -229,8 +246,7 @@ class AssignedTaskCollectionServiceTest {
             base.destinationRef(),
             base.deadlineAt(),
             base.authorization());
-    assertThat(collector.collect(context, published).metadata())
-        .containsEntry("publicScopeVerified", "true");
+    assertThat(collector.collect(context, published).publicScopeVerified()).isTrue();
     AtomicInteger searchCalls = new AtomicInteger();
     when(reader.fetch(
             anyString(),
@@ -273,9 +289,7 @@ class AssignedTaskCollectionServiceTest {
 
   @Test
   void checkpointedRepositoryIsNotRefetchedWhenLaterObservationFailsAndRetries() {
-    fixtures.put(
-        "repository",
-        "{\"id\":202,\"stargazers_count\":1,\"forks_count\":0,\"subscribers_count\":0}");
+    fixtures.put("repository", repositoryJson(202, 1, 0, 0));
     fixtures.put("contributors:1", "[]");
     fixtures.put("contributor-count", "{\"total\":0}");
     AtomicInteger repositoryFetches = new AtomicInteger();
@@ -325,14 +339,12 @@ class AssignedTaskCollectionServiceTest {
             5 * 1024 * 1024);
     return new AssignedTaskCollectionService(
         checkpoint,
-        new AssignedGithubClient(reader, settings, new GitHubObservationMapper(json), json));
+        new AssignedGithubClient(reader, settings, new GitHubObservationMapper(), json));
   }
 
   @Test
   void shortContributorPageStopsBeforePageBudget() {
-    fixtures.put(
-        "repository",
-        "{\"id\":202,\"stargazers_count\":1,\"forks_count\":0,\"subscribers_count\":0}");
+    fixtures.put("repository", repositoryJson(202, 1, 0, 0));
     fixtures.put("contributors:1", "[{\"login\":\"only\",\"id\":1}]");
     fixtures.put("contributor-count", "{\"total\":1}");
     var snapshot = collector.collect(context, job(TaskType.STATS));
@@ -342,9 +354,7 @@ class AssignedTaskCollectionServiceTest {
 
   @Test
   void fullContributorPageContinuesWithinPageBudget() {
-    fixtures.put(
-        "repository",
-        "{\"id\":202,\"stargazers_count\":1,\"forks_count\":0,\"subscribers_count\":0}");
+    fixtures.put("repository", repositoryJson(202, 1, 0, 0));
     fixtures.put("contributors:1", fullContributorPage(0));
     fixtures.put("contributors:2", "[{\"login\":\"tail\",\"id\":200}]");
     fixtures.put("contributor-count", "{\"total\":101}");
@@ -356,23 +366,19 @@ class AssignedTaskCollectionServiceTest {
   @Test
   void exhaustedContributorBudgetWithFullLastPageDropsLogins() {
     var local = collectorWithMaxPages(1);
-    fixtures.put(
-        "repository",
-        "{\"id\":202,\"stargazers_count\":1,\"forks_count\":0,\"subscribers_count\":0}");
+    fixtures.put("repository", repositoryJson(202, 1, 0, 0));
     fixtures.put("contributors:1", fullContributorPage(0));
     fixtures.put("contributor-count", "{\"total\":100}");
     var snapshot = local.collect(context, job(TaskType.STATS));
     assertThat(snapshot.contributorLogins()).isNull();
-    assertThat(snapshot.metadata()).containsKey("contributors");
+    assertThat(snapshot.contributors()).hasSize(100);
     assertThat(fetchedKeys).doesNotContain("contributors:2");
   }
 
   @Test
   void exhaustedContributorBudgetWithShortLastPageKeepsLogins() {
     var local = collectorWithMaxPages(1);
-    fixtures.put(
-        "repository",
-        "{\"id\":202,\"stargazers_count\":1,\"forks_count\":0,\"subscribers_count\":0}");
+    fixtures.put("repository", repositoryJson(202, 1, 0, 0));
     fixtures.put("contributors:1", "[{\"login\":\"a\",\"id\":1},{\"login\":\"b\",\"id\":2}]");
     fixtures.put("contributor-count", "{\"total\":2}");
     var snapshot = local.collect(context, job(TaskType.STATS));
@@ -381,9 +387,9 @@ class AssignedTaskCollectionServiceTest {
 
   @Test
   void shortDiscoveryPageCompletesWithoutIncomplete() {
-    fixtures.put("accessible-repositories:1", "[{\"id\":1,\"owner\":{\"login\":\"owner\"}}]");
+    fixtures.put("accessible-repositories:1", "[%s]".formatted(accessibleRepoJson(1, "owner")));
     var snapshot = collector.collect(context, job(TaskType.DISCOVER_REPOSITORIES));
-    assertThat(json.readTree(snapshot.metadata().get("repositories"))).hasSize(1);
+    assertThat(snapshot.discoveredRepositories()).hasSize(1);
     assertThat(fetchedKeys).containsExactly("accessible-repositories:1");
   }
 
@@ -392,18 +398,13 @@ class AssignedTaskCollectionServiceTest {
     StringBuilder page1 = new StringBuilder("[");
     for (int i = 0; i < 100; i++) {
       if (i > 0) page1.append(',');
-      page1
-          .append("{\"id\":")
-          .append(i)
-          .append(",\"owner\":{\"login\":\"")
-          .append(i == 0 ? "owner" : "other")
-          .append("\"}}");
+      page1.append(accessibleRepoJson(i, i == 0 ? "owner" : "other"));
     }
     page1.append(']');
     fixtures.put("accessible-repositories:1", page1.toString());
-    fixtures.put("accessible-repositories:2", "[{\"id\":200,\"owner\":{\"login\":\"owner\"}}]");
+    fixtures.put("accessible-repositories:2", "[%s]".formatted(accessibleRepoJson(200, "owner")));
     var snapshot = collector.collect(context, job(TaskType.DISCOVER_REPOSITORIES));
-    assertThat(json.readTree(snapshot.metadata().get("repositories"))).hasSize(2);
+    assertThat(snapshot.discoveredRepositories()).hasSize(2);
     assertThat(fetchedKeys)
         .containsExactly("accessible-repositories:1", "accessible-repositories:2");
   }
@@ -414,7 +415,7 @@ class AssignedTaskCollectionServiceTest {
     StringBuilder page = new StringBuilder("[");
     for (int i = 0; i < 100; i++) {
       if (i > 0) page.append(',');
-      page.append("{\"id\":").append(i).append(",\"owner\":{\"login\":\"owner\"}}");
+      page.append(accessibleRepoJson(i, "owner"));
     }
     page.append(']');
     fixtures.put("accessible-repositories:1", page.toString());
@@ -428,9 +429,9 @@ class AssignedTaskCollectionServiceTest {
     var local = collectorWithMaxPages(1);
     fixtures.put(
         "accessible-repositories:1",
-        "[{\"id\":1,\"owner\":{\"login\":\"owner\"}},{\"id\":2,\"owner\":{\"login\":\"other\"}}]");
+        "[%s,%s]".formatted(accessibleRepoJson(1, "owner"), accessibleRepoJson(2, "other")));
     var snapshot = local.collect(context, job(TaskType.DISCOVER_REPOSITORIES));
-    assertThat(json.readTree(snapshot.metadata().get("repositories"))).hasSize(1);
+    assertThat(snapshot.discoveredRepositories()).hasSize(1);
   }
 
   @Test
@@ -439,11 +440,11 @@ class AssignedTaskCollectionServiceTest {
     StringBuilder page1 = new StringBuilder("[");
     for (int i = 0; i < 100; i++) {
       if (i > 0) page1.append(',');
-      page1.append("{\"id\":").append(i).append(",\"owner\":{\"login\":\"owner\"}}");
+      page1.append(accessibleRepoJson(i, "owner"));
     }
     page1.append(']');
     fixtures.put("accessible-repositories:1", page1.toString());
-    fixtures.put("accessible-repositories:2", "[{\"id\":200,\"owner\":{\"login\":\"owner\"}}]");
+    fixtures.put("accessible-repositories:2", "[%s]".formatted(accessibleRepoJson(200, "owner")));
     AtomicInteger page2 = new AtomicInteger();
     when(reader.fetch(
             anyString(),
@@ -461,7 +462,7 @@ class AssignedTaskCollectionServiceTest {
         .hasMessageContaining("page2 down");
     assertThat(store.find(1, "accessible-repositories:1")).isPresent();
     var snapshot = local.collect(context, job(TaskType.DISCOVER_REPOSITORIES));
-    assertThat(json.readTree(snapshot.metadata().get("repositories"))).hasSizeGreaterThan(1);
+    assertThat(snapshot.discoveredRepositories()).hasSizeGreaterThan(1);
     assertThat(page2.get()).isEqualTo(2);
     assertThat(fetchedKeys.stream().filter("accessible-repositories:1"::equals).count())
         .isEqualTo(1);
@@ -469,9 +470,7 @@ class AssignedTaskCollectionServiceTest {
 
   @Test
   void contributorPagesAreCheckpointedSeparatelyAndResumeWithoutRefetch() {
-    fixtures.put(
-        "repository",
-        "{\"id\":202,\"stargazers_count\":1,\"forks_count\":0,\"subscribers_count\":0}");
+    fixtures.put("repository", repositoryJson(202, 1, 0, 0));
     StringBuilder page1 = new StringBuilder("[");
     for (int i = 0; i < 100; i++) {
       if (i > 0) page1.append(',');

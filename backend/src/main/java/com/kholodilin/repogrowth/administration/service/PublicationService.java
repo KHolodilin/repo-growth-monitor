@@ -1,20 +1,18 @@
 package com.kholodilin.repogrowth.administration.service;
 
+import com.kholodilin.collector.contracts.CollectorProtocol.RepositoryObservation;
 import com.kholodilin.repogrowth.administration.model.PublicPathResolution;
 import com.kholodilin.repogrowth.administration.model.PublicRoutes;
 import com.kholodilin.repogrowth.administration.model.PublicationModule;
 import com.kholodilin.repogrowth.administration.model.PublicationPolicy;
 import com.kholodilin.repogrowth.administration.model.PublicationSettings;
 import com.kholodilin.repogrowth.administration.repository.PublicationJdbcRepository;
-import com.kholodilin.repogrowth.catalog.model.OwnerType;
-import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
-import com.kholodilin.repogrowth.collection.integration.github.GitHubRepositoryResponse;
+import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -70,10 +68,15 @@ public class PublicationService {
 
   private final PublicationJdbcRepository publication;
   private final PublicationSettings settings;
+  private final CatalogSnapshotApply catalog;
 
-  public PublicationService(PublicationJdbcRepository publication, PublicationSettings settings) {
+  public PublicationService(
+      PublicationJdbcRepository publication,
+      PublicationSettings settings,
+      CatalogSnapshotApply catalog) {
     this.publication = publication;
     this.settings = settings;
+    this.catalog = catalog;
   }
 
   @Transactional
@@ -126,23 +129,12 @@ public class PublicationService {
     return !names.isEmpty() && PublicRoutes.owner(names.getFirst());
   }
 
-  @Autowired private GitHubOwnerJdbcRepository owners;
-
   @Transactional
-  public void metadata(long id, GitHubRepositoryResponse remote, Instant at) {
-    if (!verify(id, remote.id(), remote.resolvedVisibility(), at)) return;
+  public void metadata(long id, RepositoryObservation remote, Instant at) {
+    if (!verify(id, remote.githubIdAsLong(), remote.resolvedVisibility(), at)) return;
     if (remote.owner() != null) {
-      var owner = remote.owner();
-      var stored =
-          owners.upsert(
-              owner.id(),
-              owner.login(),
-              "Organization".equalsIgnoreCase(owner.type())
-                  ? OwnerType.ORGANIZATION
-                  : OwnerType.USER,
-              null,
-              null);
-      publication.updateRepositoryOwnerAndName(stored.id(), remote.name(), id, remote.id());
+      long ownerId = catalog.upsertOwnerReturningId(remote);
+      publication.updateRepositoryOwnerAndName(ownerId, remote.name(), id, remote.githubIdAsLong());
     }
   }
 

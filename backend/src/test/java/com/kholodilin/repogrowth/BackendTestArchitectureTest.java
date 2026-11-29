@@ -48,8 +48,12 @@ class BackendTestArchitectureTest {
               ROOT + ".stats..",
               ROOT + ".topics..",
               ROOT + ".traffic..",
+              ROOT + ".contract..",
+              ROOT + ".architecture..",
               SUPPORT)
-          .because("test packages mirror production areas plus support fixtures");
+          .because(
+              "test packages mirror production areas, plus support fixtures and cross-module"
+                  + " contract suites");
 
   @ArchTest
   static final ArchRule testsLiveInLayerSupportOrRootGuards =
@@ -58,6 +62,10 @@ class BackendTestArchitectureTest {
           .resideOutsideOfPackage(ROOT)
           .and()
           .resideOutsideOfPackage(SUPPORT)
+          .and()
+          .resideOutsideOfPackage(ROOT + ".contract..")
+          .and()
+          .resideOutsideOfPackage(ROOT + ".architecture..")
           .should()
           .resideInAnyPackage(
               CONTROLLER,
@@ -98,7 +106,7 @@ class BackendTestArchitectureTest {
           .because("controller tests reach persistence only through services, like production");
 
   @ArchTest
-  static final ArchRule integrationTestsDoNotDependOnRepository =
+  static final ArchRule productionIntegrationAdapterTestsDoNotDependOnRepository =
       noClasses()
           .that()
           .resideInAPackage(INTEGRATION)
@@ -108,7 +116,7 @@ class BackendTestArchitectureTest {
           .because("integration tests mirror production: no repository coupling");
 
   @ArchTest
-  static final ArchRule integrationTestsDoNotDependOnService =
+  static final ArchRule productionIntegrationAdapterTestsDoNotDependOnService =
       noClasses()
           .that()
           .resideInAPackage(INTEGRATION)
@@ -162,4 +170,14 @@ class BackendTestArchitectureTest {
           .dependOnClassesThat()
           .resideInAPackage(CONTROLLER)
           .because("support holds fixtures and TestConfiguration, not controller suites");
+
+  @ArchTest
+  static final ArchRule supportDoesNotHostBusinessItSuites =
+      noClasses()
+          .that()
+          .resideInAPackage(SUPPORT)
+          .should()
+          .haveSimpleNameEndingWith("IT")
+          .because("cross-module IT suites live under contract, not support")
+          .allowEmptyShould(false);
 }

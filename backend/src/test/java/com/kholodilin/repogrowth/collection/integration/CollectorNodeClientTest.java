@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.collection.service;
+package com.kholodilin.repogrowth.collection.integration;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
-import com.kholodilin.repogrowth.collection.integration.CollectorNodeClient;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import java.net.URI;
 import java.time.Duration;

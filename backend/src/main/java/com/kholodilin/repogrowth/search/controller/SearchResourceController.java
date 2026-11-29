@@ -2,6 +2,7 @@ package com.kholodilin.repogrowth.search.controller;
 
 import com.kholodilin.repogrowth.administration.service.PublicationService;
 import com.kholodilin.repogrowth.catalog.model.Repository;
+import com.kholodilin.repogrowth.catalog.service.CompetitorCard;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.api.ApiSurface;
@@ -141,7 +142,7 @@ public class SearchResourceController {
   }
 
   @GetMapping("/search-queries/{queryId}/competitors/{githubRepositoryId}")
-  public CompetitorCardService.CompetitorCard competitor(
+  public CompetitorCard competitor(
       @PathVariable long queryId, @PathVariable long githubRepositoryId) {
     SearchQuery query = searchQueries.getQuery(queryId);
     access.requireReadable(query.repositoryId(), PublicationService.Module.DASHBOARD);

@@ -1,5 +1,6 @@
 package com.kholodilin.collector.service;
 
+import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -34,7 +35,7 @@ class CollectorAcceptanceServiceTest {
 
   private static JobRequest request(UUID attempt, String destination) {
     return new JobRequest(
-        1,
+        VERSION,
         UUID.randomUUID(),
         UUID.randomUUID(),
         attempt,

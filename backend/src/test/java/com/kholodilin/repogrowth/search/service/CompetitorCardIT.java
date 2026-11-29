@@ -3,17 +3,18 @@ package com.kholodilin.repogrowth.search.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.kholodilin.repogrowth.catalog.model.CompetitorProfile;
 import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
 import com.kholodilin.repogrowth.catalog.model.OwnerType;
 import com.kholodilin.repogrowth.catalog.model.Repository;
+import com.kholodilin.repogrowth.catalog.repository.CompetitorProfileJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
+import com.kholodilin.repogrowth.catalog.service.CompetitorCard;
 import com.kholodilin.repogrowth.catalog.service.HealthCheckItem;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.repository.SqlTime;
-import com.kholodilin.repogrowth.search.model.CompetitorProfile;
 import com.kholodilin.repogrowth.search.model.SearchQuery;
-import com.kholodilin.repogrowth.search.repository.CompetitorProfileJdbcRepository;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -103,8 +104,8 @@ class CompetitorCardIT extends AbstractPostgresTest {
             true,
             Instant.parse("2026-09-20T00:00:00Z")));
 
-    CompetitorCardService.CompetitorCard first = competitorCardService.card(query.id(), 500L);
-    CompetitorCardService.CompetitorCard second = competitorCardService.card(query.id(), 500L);
+    CompetitorCard first = competitorCardService.card(query.id(), 500L);
+    CompetitorCard second = competitorCardService.card(query.id(), 500L);
 
     assertThat(first.fullName()).isEqualTo("other/repo");
     assertThat(first.description()).contains("production-ready");
@@ -118,7 +119,7 @@ class CompetitorCardIT extends AbstractPostgresTest {
         .filteredOn(item -> item.label().equals("README has H1"))
         .allMatch(HealthCheckItem::passed);
     assertThat(first.points())
-        .extracting(CompetitorCardService.CompetitorPoint::date)
+        .extracting(CompetitorCard.CompetitorPoint::date)
         .containsExactly(older, newer);
     assertThat(first.points().get(0).stars()).isEqualTo(10);
     assertThat(first.points().get(0).forks()).isEqualTo(1);
@@ -129,7 +130,7 @@ class CompetitorCardIT extends AbstractPostgresTest {
 
   @Test
   void buildsAnEmptyCardWithoutTouchingGitHubWhenNoProfileIsStored() {
-    CompetitorCardService.CompetitorCard card = competitorCardService.card(query.id(), 501L);
+    CompetitorCard card = competitorCardService.card(query.id(), 501L);
     competitorCardService.card(query.id(), 501L);
 
     assertThat(card.fullName()).isEqualTo("bad/name");

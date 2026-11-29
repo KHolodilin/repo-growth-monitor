@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.search.model;
+package com.kholodilin.repogrowth.catalog.model;
 
 import java.time.Instant;
 import java.util.List;

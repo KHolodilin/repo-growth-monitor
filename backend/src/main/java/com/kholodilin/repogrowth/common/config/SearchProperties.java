@@ -1,9 +1,12 @@
 package com.kholodilin.repogrowth.common.config;
 
-import com.kholodilin.repogrowth.common.model.SearchSettings;
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+/**
+ * Bound {@code search.*} YAML. Owner modules map these fields into their own settings records;
+ * common must not depend on catalog/search/topics model types.
+ */
 @ConfigurationProperties(prefix = "search")
 public record SearchProperties(
     int workers,
@@ -32,14 +35,5 @@ public record SearchProperties(
         lowActivityDays = 180;
       }
     }
-  }
-
-  public SearchSettings toSettings() {
-    return new SearchSettings(
-        workers,
-        defaultResultLimit,
-        enrichmentTtl,
-        gapLookbackDays,
-        new SearchSettings.Activity(activity.activeDays(), activity.lowActivityDays()));
   }
 }

@@ -3,10 +3,10 @@ package com.kholodilin.repogrowth.search.service;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.CollectorSearchSettings;
-import com.kholodilin.repogrowth.common.model.SearchSettings;
 import com.kholodilin.repogrowth.search.model.SearchQuery;
 import com.kholodilin.repogrowth.search.model.SearchResult;
 import com.kholodilin.repogrowth.search.model.SearchRun;
+import com.kholodilin.repogrowth.search.model.SearchRuntimeSettings;
 import com.kholodilin.repogrowth.search.model.SuccessfulRank;
 import com.kholodilin.repogrowth.search.repository.SearchQueryJdbcRepository;
 import com.kholodilin.repogrowth.search.repository.SearchResultJdbcRepository;
@@ -33,7 +33,7 @@ public class SearchQueryService {
   private final SearchRunJdbcRepository runRepository;
   private final SearchResultJdbcRepository resultRepository;
   private final RepositoryService repositoryService;
-  private final SearchSettings searchSettings;
+  private final SearchRuntimeSettings searchSettings;
   private final CollectorSearchSettings rankSort;
 
   public SearchQueryService(
@@ -41,7 +41,7 @@ public class SearchQueryService {
       SearchRunJdbcRepository runRepository,
       SearchResultJdbcRepository resultRepository,
       RepositoryService repositoryService,
-      SearchSettings searchSettings,
+      SearchRuntimeSettings searchSettings,
       CollectorSearchSettings rankSort) {
     this.queryRepository = queryRepository;
     this.runRepository = runRepository;

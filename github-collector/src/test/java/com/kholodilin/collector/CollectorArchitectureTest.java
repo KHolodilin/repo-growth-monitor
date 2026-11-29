@@ -200,7 +200,22 @@ class CollectorArchitectureTest {
                           || c.getName().startsWith("tools.jackson.databind.node.")
                           || c.getName().equals("com.fasterxml.jackson.databind.JsonNode")
                           || c.getName().startsWith("com.fasterxml.jackson.databind.node.")))
-          .because("collection services consume typed observations instead of parsing GitHub JSON");
+          .because("collection services consume typed observations instead of parsing GitHub JSON")
+          .allowEmptyShould(false);
+
+  @ArchTest
+  static final ArchRule collectionServicesDoNotDependOnOpaqueWireHelpers =
+      noClasses()
+          .that()
+          .resideInAPackage(COLLECTION_SERVICE)
+          .should()
+          .dependOnClassesThat()
+          .haveSimpleName("OpaqueDocument")
+          .orShould()
+          .dependOnClassesThat()
+          .haveSimpleName("JsonArrayPage")
+          .because("typed Snapshot fields replace opaque GitHub JSON carriers")
+          .allowEmptyShould(false);
 
   @ArchTest
   static final ArchRule repositoryKnowsNoWebTypes =

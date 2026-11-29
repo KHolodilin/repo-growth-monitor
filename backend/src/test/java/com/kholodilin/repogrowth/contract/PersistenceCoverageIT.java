@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.support;
+package com.kholodilin.repogrowth.contract;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -20,6 +20,7 @@ import com.kholodilin.repogrowth.search.repository.SearchQueryJdbcRepository;
 import com.kholodilin.repogrowth.search.repository.SearchResultJdbcRepository;
 import com.kholodilin.repogrowth.search.repository.SearchRunJdbcRepository;
 import com.kholodilin.repogrowth.stats.repository.StatsJdbcRepository;
+import com.kholodilin.repogrowth.support.AbstractPostgresTest;
 import com.kholodilin.repogrowth.topics.model.TopicResult;
 import com.kholodilin.repogrowth.topics.repository.TopicResultJdbcRepository;
 import com.kholodilin.repogrowth.topics.repository.TopicRunJdbcRepository;

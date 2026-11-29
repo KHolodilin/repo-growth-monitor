@@ -1,10 +1,10 @@
 package com.kholodilin.repogrowth.search.service;
 
+import com.kholodilin.collector.contracts.CollectorProtocol.RankedRepository;
 import com.kholodilin.repogrowth.catalog.model.ActivityStatus;
 import com.kholodilin.repogrowth.catalog.model.Repository;
-import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
 import com.kholodilin.repogrowth.catalog.service.ActivityClassifier;
-import com.kholodilin.repogrowth.collection.integration.github.GitHubSearchItem;
+import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
 import com.kholodilin.repogrowth.search.model.SearchResult;
 import java.time.Instant;
 import org.springframework.stereotype.Component;
@@ -12,40 +12,40 @@ import org.springframework.stereotype.Component;
 @Component
 public class RepositoryEnricher {
 
-  private final RepositoryJdbcRepository repositoryJdbcRepository;
+  private final CatalogSnapshotApply catalog;
   private final ActivityClassifier activityClassifier;
 
-  public RepositoryEnricher(
-      RepositoryJdbcRepository repositoryJdbcRepository, ActivityClassifier activityClassifier) {
-    this.repositoryJdbcRepository = repositoryJdbcRepository;
+  public RepositoryEnricher(CatalogSnapshotApply catalog, ActivityClassifier activityClassifier) {
+    this.catalog = catalog;
     this.activityClassifier = activityClassifier;
   }
 
-  public SearchResult fromSearchItem(long searchRunId, int position, GitHubSearchItem item) {
-    String ownerLogin = item.owner() == null ? "" : item.owner().login();
+  public SearchResult fromRanking(long searchRunId, int position, RankedRepository item) {
+    String ownerLogin = item.ownerLogin() == null ? "" : item.ownerLogin();
     Instant activityAt = item.pushedAt();
+    String htmlUrl =
+        item.htmlUrl() != null ? item.htmlUrl() : "https://github.com/" + item.fullName();
     SearchResult snapshot =
         new SearchResult(
             null,
             searchRunId,
             position,
-            item.id(),
+            Long.parseLong(item.githubId()),
             item.fullName(),
             ownerLogin,
-            item.stargazersCount(),
+            Math.toIntExact(item.stars()),
             0,
-            item.forksCount(),
+            Math.toIntExact(item.forks()),
             0,
             item.language(),
             item.description(),
-            item.htmlUrl() != null ? item.htmlUrl() : "https://github.com/" + item.fullName(),
+            htmlUrl,
             item.createdAt(),
             item.updatedAt(),
             activityAt,
             activityClassifier.classify(activityAt),
             null);
-    // Prefer already-enriched repository metadata over placeholder zeros (watchers/contributors).
-    Repository cached = repositoryJdbcRepository.findByGithubId(item.id()).orElse(null);
+    Repository cached = catalog.findByGithubId(Long.parseLong(item.githubId())).orElse(null);
     if (cached != null && cached.enrichedAt() != null) {
       return applyCache(snapshot, cached);
     }

@@ -29,4 +29,26 @@ class RetryBackoffTest {
       assertThat(ms).isBetween((long) (base.toMillis() * 0.8), (long) (base.toMillis() * 1.2));
     }
   }
+
+  @Test
+  void rejectsInvalidBackoffParametersAndKeepsFullJitterPositive() {
+    assertThatThrownBy(
+            () -> RetryBackoff.delay(-1, Duration.ofSeconds(1), Duration.ofSeconds(10), 2.0, 0))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(
+            () -> RetryBackoff.delay(0, Duration.ofSeconds(1), Duration.ofSeconds(10), 0.5, 0))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(
+            () -> RetryBackoff.delay(0, Duration.ofSeconds(1), Duration.ofSeconds(10), 2.0, -0.1))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(
+            () -> RetryBackoff.delay(0, Duration.ofSeconds(1), Duration.ofSeconds(10), 2.0, 1.1))
+        .isInstanceOf(IllegalArgumentException.class);
+    for (int i = 0; i < 30; i++) {
+      assertThat(
+              RetryBackoff.delay(0, Duration.ofMillis(1), Duration.ofSeconds(1), 1.0, 1.0)
+                  .toMillis())
+          .isGreaterThanOrEqualTo(1L);
+    }
+  }
 }

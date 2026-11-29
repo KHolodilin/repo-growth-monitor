@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.credentials.service;
 
+import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.common.api.*;
 import com.kholodilin.repogrowth.credentials.model.CredentialMetadata;
@@ -165,7 +166,7 @@ public class CredentialVault {
               row.currentVersion(),
               new EncryptedCredential(row.keyId(), row.nonce(), row.ciphertext()));
       return new CredentialLease(
-          1,
+          CollectorProtocol.VERSION,
           row.authorizationContext().toString(),
           row.ref(),
           Long.toString(row.currentVersion()),

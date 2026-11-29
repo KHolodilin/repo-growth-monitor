@@ -51,7 +51,8 @@ class CollectorProtocolTest {
   void requestsRoundTripWithStringGithubIdentityAndNoCredentials() {
     for (TaskType type : TaskType.values()) {
       var value =
-          request(1, type, new Parameters("language:Java", "java", "Java", 50, "stars", "desc"));
+          request(
+              VERSION, type, new Parameters("language:Java", "java", "Java", 50, "stars", "desc"));
       var json = mapper.writeValueAsString(value);
       assertThat(mapper.readValue(json, JobRequest.class)).isEqualTo(value);
       assertThat(json).contains("9007199254740993").doesNotContain("token", "callbackUrl");
@@ -61,7 +62,8 @@ class CollectorProtocolTest {
 
   @Test
   void discoverRequestRoundTripsWithoutRepositoryButWithAuthorization() {
-    var value = request(1, TaskType.DISCOVER_REPOSITORIES, null, Parameters.repository(), scope());
+    var value =
+        request(VERSION, TaskType.DISCOVER_REPOSITORIES, null, Parameters.repository(), scope());
     assertThat(value.repository()).isNull();
     assertThat(mapper.readValue(mapper.writeValueAsString(value), JobRequest.class))
         .isEqualTo(value);
@@ -69,14 +71,15 @@ class CollectorProtocolTest {
 
   @Test
   void rejectsMissingRepositoryExceptForDiscoverAndDiscoverWithoutAuthorization() {
-    assertThatThrownBy(() -> request(1, TaskType.STATS, null, Parameters.repository(), scope()))
-        .isInstanceOf(NullPointerException.class);
     assertThatThrownBy(
-            () -> request(1, TaskType.DISCOVER_REPOSITORIES, null, Parameters.repository(), null))
+            () -> request(VERSION, TaskType.STATS, null, Parameters.repository(), scope()))
+        .isInstanceOf(NullPointerException.class);
+    assertThatThrownBy(() ->
+            request(VERSION, TaskType.DISCOVER_REPOSITORIES, null, Parameters.repository(), null))
         .isInstanceOf(NullPointerException.class);
     assertThatThrownBy(() ->
             request(
-                1,
+                VERSION,
                 TaskType.DISCOVER_REPOSITORIES,
                 new RepositoryTarget("1", "owner", "repo"),
                 Parameters.repository(),
@@ -86,11 +89,11 @@ class CollectorProtocolTest {
 
   @Test
   void rejectsUnsupportedVersionAndMissingTaskInputs() {
-    assertThatThrownBy(() -> request(2, TaskType.STATS, Parameters.repository()))
+    assertThatThrownBy(() -> request(1, TaskType.STATS, Parameters.repository()))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> request(1, TaskType.SEARCH_QUERY, Parameters.repository()))
+    assertThatThrownBy(() -> request(VERSION, TaskType.SEARCH_QUERY, Parameters.repository()))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> request(1, TaskType.TOPIC_WATCH, Parameters.repository()))
+    assertThatThrownBy(() -> request(VERSION, TaskType.TOPIC_WATCH, Parameters.repository()))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> new Parameters(null, null, null, 101, null, null))
         .isInstanceOf(IllegalArgumentException.class);
@@ -114,21 +117,27 @@ class CollectorProtocolTest {
 
   @Test
   void acceptedStatusAndCredentialLeaseRoundTripWithoutLoggingSecrets() {
-    var accepted = new JobAccepted(1, id, id, id, JobState.ACCEPTED, at);
+    var accepted = new JobAccepted(VERSION, id, id, id, JobState.ACCEPTED, at);
     assertThat(mapper.readValue(mapper.writeValueAsString(accepted), JobAccepted.class))
         .isEqualTo(accepted);
-    assertThatThrownBy(() -> new JobAccepted(1, id, id, id, JobState.RUNNING, at))
+    assertThatThrownBy(() -> new JobAccepted(VERSION, id, id, id, JobState.RUNNING, at))
         .isInstanceOf(IllegalArgumentException.class);
     var lease =
         new CredentialLease(
-            1, "scope", "ref", "3", "secret-test", at.plusSeconds(7200), at.plusSeconds(3600));
+            VERSION,
+            "scope",
+            "ref",
+            "3",
+            "secret-test",
+            at.plusSeconds(7200),
+            at.plusSeconds(3600));
     assertThat(lease.toString()).doesNotContain("secret-test");
     assertThat(mapper.readValue(mapper.writeValueAsString(lease), CredentialLease.class))
         .isEqualTo(lease);
     assertThatThrownBy(
-            () -> new CredentialLease(1, "scope", "ref", "3", "token", at, at.plusSeconds(1)))
+            () -> new CredentialLease(VERSION, "scope", "ref", "3", "token", at, at.plusSeconds(1)))
         .isInstanceOf(IllegalArgumentException.class);
-    var resolve = new CredentialRequest(1, id, id);
+    var resolve = new CredentialRequest(VERSION, id, id);
     assertThat(mapper.readValue(mapper.writeValueAsString(resolve), CredentialRequest.class))
         .isEqualTo(resolve);
   }
@@ -138,44 +147,107 @@ class CollectorProtocolTest {
     var traffic = new ArrayList<TrafficDay>();
     traffic.add(new TrafficDay(LocalDate.parse("2026-11-08"), 0L, null, 1L, 1L));
     var snapshot =
-        new Snapshot(
+        Snapshot.of(
             at,
             false,
             Map.of(Metric.STARS, 12L),
             null,
             traffic,
             List.of(new SourceObservation("/issues", "Issues", 3, 2)),
-            List.of(new RankedRepository("12", "other/repo", 1, 5, 2)),
+            List.of(
+                new RankedRepository(
+                    "12",
+                    "other/repo",
+                    1,
+                    5,
+                    2,
+                    "other",
+                    "Java",
+                    "demo",
+                    null,
+                    null,
+                    null,
+                    null,
+                    true)),
             8L,
-            null,
-            Map.of("description", "demo"),
-            List.of(new EventObservation("event1", "RELEASE", at, "Release", null, null)));
+            null);
     traffic.clear();
     assertThat(snapshot.traffic()).hasSize(1);
     assertThat(snapshot.contributorLogins()).isNull();
     assertThat(snapshot.traffic().getFirst().visitors()).isNull();
+    assertThat(snapshot.repository()).isNull();
+    assertThat(snapshot.discoveredRepositories()).isEmpty();
+    var withEvents =
+        new Snapshot(
+            at,
+            false,
+            Map.of(Metric.STARS, 12L),
+            null,
+            snapshot.traffic(),
+            snapshot.sources(),
+            snapshot.rankings(),
+            8L,
+            null,
+            null,
+            List.of(),
+            null,
+            null,
+            null,
+            null,
+            false,
+            false,
+            false,
+            null,
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            null,
+            null,
+            0,
+            List.of(new EventObservation("event1", "RELEASE", at, "Release", null, null)));
     var result =
         new ResultDelivery(
-            1, id, id, id, id, id, TaskType.STATS, "12", JobState.SUCCEEDED, snapshot, null);
+            VERSION,
+            id,
+            id,
+            id,
+            id,
+            id,
+            TaskType.STATS,
+            "12",
+            JobState.SUCCEEDED,
+            withEvents,
+            null);
     assertThat(mapper.readValue(mapper.writeValueAsString(result), ResultDelivery.class))
         .isEqualTo(result);
     var failure = new Failure(ErrorCode.RATE_LIMITED, true, "Rate limited", at);
     var failed =
         new ResultDelivery(
-            1, id, id, id, id, id, TaskType.STATS, "12", JobState.FAILED, null, failure);
+            VERSION, id, id, id, id, id, TaskType.STATS, "12", JobState.FAILED, null, failure);
     assertThat(mapper.readValue(mapper.writeValueAsString(failed), ResultDelivery.class))
         .isEqualTo(failed);
     assertThatThrownBy(() ->
             new ResultDelivery(
-                1, id, id, id, id, id, TaskType.STATS, "12", JobState.RUNNING, null, null))
+                VERSION, id, id, id, id, id, TaskType.STATS, "12", JobState.RUNNING, null, null))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() ->
             new ResultDelivery(
-                1, id, id, id, id, id, TaskType.STATS, "12", JobState.SUCCEEDED, snapshot, failure))
+                VERSION,
+                id,
+                id,
+                id,
+                id,
+                id,
+                TaskType.STATS,
+                "12",
+                JobState.SUCCEEDED,
+                withEvents,
+                failure))
         .isInstanceOf(IllegalArgumentException.class);
     var discovered =
         new ResultDelivery(
-            1,
+            VERSION,
             id,
             id,
             id,
@@ -184,17 +256,175 @@ class CollectorProtocolTest {
             TaskType.DISCOVER_REPOSITORIES,
             null,
             JobState.SUCCEEDED,
-            snapshot,
+            withEvents,
             null);
     assertThat(discovered.repositoryGithubId()).isNull();
     assertThat(mapper.readValue(mapper.writeValueAsString(discovered), ResultDelivery.class))
         .isEqualTo(discovered);
     assertThatThrownBy(() ->
             new ResultDelivery(
-                1, id, id, id, id, id, TaskType.STATS, null, JobState.SUCCEEDED, snapshot, null))
+                VERSION,
+                id,
+                id,
+                id,
+                id,
+                id,
+                TaskType.STATS,
+                null,
+                JobState.SUCCEEDED,
+                withEvents,
+                null))
         .isInstanceOf(IllegalArgumentException.class);
-    var status = new JobStatus(1, id, id, id, JobState.RETRY, at, null, failure);
+    var status = new JobStatus(VERSION, id, id, id, JobState.RETRY, at, null, failure);
     assertThat(mapper.readValue(mapper.writeValueAsString(status), JobStatus.class))
         .isEqualTo(status);
+  }
+
+  @Test
+  void currentVersionIsTwo() {
+    assertThat(VERSION).isEqualTo(2);
+  }
+
+  @Test
+  void typedSnapshotNormalizesNullCollectionsAndRejectsNegativePages() {
+    var snapshot =
+        new Snapshot(
+            at,
+            true,
+            Map.of(),
+            List.of("a"),
+            List.of(),
+            List.of(),
+            List.of(),
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            false,
+            false,
+            false,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0,
+            null);
+    assertThat(snapshot.discoveredRepositories()).isEmpty();
+    assertThat(snapshot.issues()).isEmpty();
+    assertThat(snapshot.pulls()).isEmpty();
+    assertThat(snapshot.releases()).isEmpty();
+    assertThat(snapshot.contributors()).isEmpty();
+    assertThat(snapshot.events()).isEmpty();
+    assertThat(snapshot.contributorLogins()).containsExactly("a");
+    assertThatThrownBy(() ->
+            new Snapshot(
+                at, true, Map.of(), null, List.of(), List.of(), List.of(), null, null, null,
+                List.of(), null, null, null, null, false, false, false, null, List.of(), List.of(),
+                List.of(), List.of(), null, null, -1, List.of()))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("sourceWindowPages");
+  }
+
+  @Test
+  void protocolRecordsRejectBlankTextAndBoundaryValues() {
+    assertThatThrownBy(() -> new RepositoryTarget("1", "owner", " "))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new JobRequest(
+                VERSION,
+                id,
+                id,
+                id,
+                TaskType.STATS,
+                new RepositoryTarget("1", "owner", "repo"),
+                LocalDate.parse("2026-11-09"),
+                -1,
+                Parameters.repository(),
+                "rgm-primary",
+                at.plusSeconds(60)))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(
+            new JobRequest(
+                    VERSION,
+                    id,
+                    id,
+                    id,
+                    TaskType.STATS,
+                    new RepositoryTarget("1", "owner", "repo"),
+                    LocalDate.parse("2026-11-09"),
+                    0,
+                    Parameters.repository(),
+                    "rgm-primary",
+                    at.plusSeconds(60))
+                .configurationRevision())
+        .isZero();
+    assertThat(new Parameters(null, null, null, 1, null, null).resultLimit()).isEqualTo(1);
+    assertThat(new Parameters(null, null, null, 100, null, null).resultLimit()).isEqualTo(100);
+    assertThatThrownBy(() -> new Parameters(null, null, null, 0, null, null))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new RankedRepository(
+                " ", "other/repo", 1, 1, 0, null, null, null, null, null, null, null, false))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new RankedRepository(
+                "12", " ", 1, 1, 0, null, null, null, null, null, null, null, false))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new RankedRepository(
+                "12", "other/repo", 0, 1, 0, null, null, null, null, null, null, null, false))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(
+            new RankedRepository(
+                    "12", "other/repo", 1, 1, 0, null, null, null, null, null, null, null, false)
+                .ownerLogin())
+        .isEmpty();
+    assertThatThrownBy(() -> new EventObservation(" ", "RELEASE", at, "title", null, null))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new EventObservation("e1", " ", at, "title", null, null))
+        .isInstanceOf(IllegalArgumentException.class);
+    var lease =
+        new CredentialLease(VERSION, "scope", "ref", "3", "token", null, at.plusSeconds(10), null);
+    assertThat(lease.quotaIdentity()).isEqualTo("github:unclassified");
+    assertThat(lease.toString()).isEqualTo("CredentialLease[REDACTED]");
+    assertThatThrownBy(() -> new CredentialLease(VERSION, " ", "ref", "3", "token", null, at))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new CredentialLease(1, "scope", "ref", "3", "token", null, at))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new ResultDelivery(
+                1,
+                id,
+                id,
+                id,
+                id,
+                id,
+                TaskType.STATS,
+                "12",
+                JobState.SUCCEEDED,
+                Snapshot.of(at, true, Map.of(), null, List.of(), List.of(), List.of(), null, null),
+                null))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new ResultDelivery(
+                VERSION,
+                id,
+                id,
+                id,
+                id,
+                id,
+                TaskType.STATS,
+                "12",
+                JobState.FAILED,
+                Snapshot.of(at, true, Map.of(), null, List.of(), List.of(), List.of(), null, null),
+                new Failure(ErrorCode.SOURCE_UNAVAILABLE, false, "x", null)))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 }

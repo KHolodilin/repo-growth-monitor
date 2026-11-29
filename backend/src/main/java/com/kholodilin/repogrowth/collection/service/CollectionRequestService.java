@@ -2,15 +2,14 @@ package com.kholodilin.repogrowth.collection.service;
 
 import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
-import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
+import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequestJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.CollectorSearchSettings;
-import com.kholodilin.repogrowth.events.repository.GrowthEventSettingJdbcRepository;
-import com.kholodilin.repogrowth.search.repository.SearchQueryJdbcRepository;
-import com.kholodilin.repogrowth.topics.repository.TopicWatchJdbcRepository;
+import com.kholodilin.repogrowth.events.service.GrowthEventApply;
+import com.kholodilin.repogrowth.search.service.SearchCollectionSupport;
 import com.kholodilin.repogrowth.topics.service.TopicWatchSync;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -53,33 +52,30 @@ public class CollectionRequestService {
   private final CollectionRequestJdbcRepository requests;
   private final TransactionTemplate tx;
   private final OrchestrationSettings settings;
-  private final RepositoryJdbcRepository repositories;
-  private final SearchQueryJdbcRepository queries;
-  private final TopicWatchJdbcRepository watches;
-  private final JsonMapper json;
+  private final CatalogSnapshotApply catalog;
+  private final SearchCollectionSupport searchQueries;
   private final TopicWatchSync watchSync;
-  private final GrowthEventSettingJdbcRepository eventSettings;
+  private final GrowthEventApply growthEvents;
+  private final JsonMapper json;
   private final CollectorSearchSettings search;
 
   public CollectionRequestService(
       CollectionRequestJdbcRepository requests,
       PlatformTransactionManager tm,
       OrchestrationSettings settings,
-      RepositoryJdbcRepository repositories,
-      SearchQueryJdbcRepository queries,
-      TopicWatchJdbcRepository watches,
-      JsonMapper json,
+      CatalogSnapshotApply catalog,
+      SearchCollectionSupport searchQueries,
       TopicWatchSync watchSync,
-      GrowthEventSettingJdbcRepository eventSettings,
+      GrowthEventApply growthEvents,
+      JsonMapper json,
       CollectorSearchSettings search) {
     this.requests = requests;
     this.tx = new TransactionTemplate(tm);
     this.settings = settings;
+    this.catalog = catalog;
+    this.searchQueries = searchQueries;
     this.watchSync = watchSync;
-    this.eventSettings = eventSettings;
-    this.repositories = repositories;
-    this.queries = queries;
-    this.watches = watches;
+    this.growthEvents = growthEvents;
     this.json = json;
     this.search = search == null ? new CollectorSearchSettings("best_match", "desc") : search;
   }
@@ -92,7 +88,7 @@ public class CollectionRequestService {
 
   public ScheduledCounts scheduled(LocalDate date, String slot) {
     int count = 0, queryCount = 0, watchCount = 0;
-    for (var repository : repositories.findTracked()) {
+    for (var repository : catalog.findTracked()) {
       create(
           repository.id(),
           date,
@@ -100,9 +96,13 @@ public class CollectionRequestService {
       count++;
       repairIncompatibleSearchSortTips(repository.id(), date);
       queryCount +=
-          (int) queries.findByRepository(repository.id()).stream().filter(q -> q.enabled()).count();
+          (int)
+              searchQueries.listByRepository(repository.id()).stream()
+                  .filter(q -> q.enabled())
+                  .count();
       watchCount +=
-          (int) watches.findByRepository(repository.id()).stream().filter(w -> w.enabled()).count();
+          (int)
+              watchSync.listByRepository(repository.id()).stream().filter(w -> w.enabled()).count();
     }
     return new ScheduledCounts(count, queryCount, watchCount);
   }
@@ -235,8 +235,7 @@ public class CollectionRequestService {
   }
 
   public Created searchCommand(long id, LocalDate date) {
-    var query =
-        queries.findById(id).orElseThrow(() -> ApiException.notFound("Search query not found"));
+    var query = searchQueries.require(id);
     Created created =
         create(
             query.repositoryId(),
@@ -250,7 +249,7 @@ public class CollectionRequestService {
 
   public Created searchAllCommand(long id, LocalDate date) {
     var specs =
-        queries.findByRepository(id).stream()
+        searchQueries.listByRepository(id).stream()
             .filter(q -> q.enabled())
             .map(q -> new Spec(TaskType.SEARCH_QUERY, "query:" + q.id(), searchParameters(q), date))
             .toList();
@@ -261,8 +260,7 @@ public class CollectionRequestService {
   }
 
   public Created topicCommand(long id, LocalDate date) {
-    var watch =
-        watches.findById(id).orElseThrow(() -> ApiException.notFound("Topic watch not found"));
+    var watch = watchSync.requireWatch(id);
     return create(
         watch.repositoryId(),
         date,
@@ -287,7 +285,7 @@ public class CollectionRequestService {
       throw ApiException.validation("Topic scope must be all or language");
     watchSync.sync(id);
     var specs =
-        watches.findEnabledByRepository(id, scope.equals("all")).stream()
+        watchSync.listEnabledByRepository(id, scope.equals("all")).stream()
             .map(w ->
                 new Spec(
                     TaskType.TOPIC_WATCH,
@@ -346,14 +344,14 @@ public class CollectionRequestService {
                   repositoryId,
                   new Spec(type, "repository", Parameters.repository(), date),
                   date);
-            for (var query : queries.findByRepository(repositoryId))
+            for (var query : searchQueries.listByRepository(repositoryId))
               if (query.enabled())
                 append(
                     request,
                     repositoryId,
                     datedSearchSpec(query.id(), searchParameters(query), date, existingDate),
                     date);
-            for (var watch : watches.findByRepository(repositoryId))
+            for (var watch : watchSync.listByRepository(repositoryId))
               if (watch.enabled())
                 append(
                     request,
@@ -391,7 +389,7 @@ public class CollectionRequestService {
               var authority = credentialVault.scope(repositoryId);
               var payload =
                   new JobRequest(
-                      1,
+                      CollectorProtocol.VERSION,
                       parent.requestId(),
                       taskId,
                       attemptId,
@@ -443,7 +441,7 @@ public class CollectionRequestService {
       var target = new RepositoryTarget(githubId, owner, (String) repository.get("name"));
       watchSync.sync(repositoryId);
       Map<String, Boolean> growthSettings = new TreeMap<>();
-      for (var setting : eventSettings.ensureDefaults(repositoryId))
+      for (var setting : growthEvents.ensureDefaults(repositoryId))
         growthSettings.put(setting.eventType(), setting.enabled());
       List<Spec> specs = new ArrayList<>();
       for (var type :
@@ -454,10 +452,10 @@ public class CollectionRequestService {
               TaskType.POPULAR_PATHS,
               TaskType.GROWTH_EVENTS))
         specs.add(new Spec(type, "repository", Parameters.repository(), date));
-      for (var query : queries.findByRepository(repositoryId))
+      for (var query : searchQueries.listByRepository(repositoryId))
         if (query.enabled())
           specs.add(datedSearchSpec(query.id(), searchParameters(query), date, date));
-      for (var watch : watches.findByRepository(repositoryId))
+      for (var watch : watchSync.listByRepository(repositoryId))
         if (watch.enabled())
           specs.add(
               new Spec(
@@ -568,14 +566,14 @@ public class CollectionRequestService {
     if (authority != null) configuration.put("authorization", authority);
     Map<String, Boolean> growthEventSettings = new TreeMap<>();
     if (spec.type() == TaskType.GROWTH_EVENTS)
-      for (var setting : eventSettings.ensureDefaults(repository))
+      for (var setting : growthEvents.ensureDefaults(repository))
         growthEventSettings.put(setting.eventType(), setting.enabled());
     configuration.put("growthEventSettings", growthEventSettings);
     String frozen = json.writeValueAsString(configuration);
     long revision = revision(spec.type() + spec.key() + frozen);
     var envelope =
         new JobRequest(
-            1,
+            CollectorProtocol.VERSION,
             parent.requestId(),
             taskId,
             attemptId,
@@ -624,7 +622,7 @@ public class CollectionRequestService {
       List<LocalDate> tips =
           requests.incompatibleSearchTipDates(repositoryId, asOf.minusDays(14), asOf);
       for (LocalDate tip : tips) {
-        for (var query : queries.findByRepository(repositoryId)) {
+        for (var query : searchQueries.listByRepository(repositoryId)) {
           if (!query.enabled() || !needsStarsRepair(query.id(), tip)) continue;
           append(
               request,

@@ -48,7 +48,7 @@ class RecoveryServiceTest {
 
     assertThat(status)
         .containsEntry("queueSize", 3)
-        .containsEntry("schemaVersion", 1)
+        .containsEntry("schemaVersion", 2)
         .containsEntry("executionEnabled", true)
         .containsEntry("accepting", true)
         .containsEntry("capabilities", List.of("durable-jobs", "status", "result-recovery"));

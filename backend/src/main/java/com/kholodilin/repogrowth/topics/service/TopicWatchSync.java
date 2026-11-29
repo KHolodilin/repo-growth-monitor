@@ -1,9 +1,9 @@
 package com.kholodilin.repogrowth.topics.service;
 
 import com.kholodilin.repogrowth.catalog.model.Repository;
-import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
-import com.kholodilin.repogrowth.common.model.SearchSettings;
+import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
 import com.kholodilin.repogrowth.topics.model.TopicWatch;
+import com.kholodilin.repogrowth.topics.model.TopicWatchSettings;
 import com.kholodilin.repogrowth.topics.repository.TopicWatchJdbcRepository;
 import java.util.HashSet;
 import java.util.List;
@@ -14,31 +14,46 @@ import org.springframework.stereotype.Service;
 @Service
 public class TopicWatchSync {
 
-  private final RepositoryJdbcRepository repositoryJdbcRepository;
+  private final CatalogSnapshotApply catalog;
   private final TopicWatchJdbcRepository watchRepository;
-  private final SearchSettings searchSettings;
+  private final TopicWatchSettings topicWatchSettings;
 
   public TopicWatchSync(
-      RepositoryJdbcRepository repositoryJdbcRepository,
+      CatalogSnapshotApply catalog,
       TopicWatchJdbcRepository watchRepository,
-      SearchSettings searchSettings) {
-    this.repositoryJdbcRepository = repositoryJdbcRepository;
+      TopicWatchSettings topicWatchSettings) {
+    this.catalog = catalog;
     this.watchRepository = watchRepository;
-    this.searchSettings = searchSettings;
+    this.topicWatchSettings = topicWatchSettings;
   }
 
   public void syncTracked() {
-    for (Repository repository : repositoryJdbcRepository.findTracked()) {
+    for (Repository repository : catalog.findTracked()) {
       sync(repository);
     }
   }
 
   public List<TopicWatch> sync(long repositoryId) {
-    return repositoryJdbcRepository.findById(repositoryId).map(this::sync).orElse(List.of());
+    return catalog.findById(repositoryId).map(this::sync).orElse(List.of());
+  }
+
+  public List<TopicWatch> listByRepository(long repositoryId) {
+    return watchRepository.findByRepository(repositoryId);
+  }
+
+  public List<TopicWatch> listEnabledByRepository(long repositoryId, boolean allLanguages) {
+    return watchRepository.findEnabledByRepository(repositoryId, allLanguages);
+  }
+
+  public TopicWatch requireWatch(long id) {
+    return watchRepository
+        .findById(id)
+        .orElseThrow(() ->
+            com.kholodilin.repogrowth.common.api.ApiException.notFound("Topic watch not found"));
   }
 
   public List<TopicWatch> sync(Repository repository) {
-    List<String> topics = repositoryJdbcRepository.findTopics(repository.id());
+    List<String> topics = catalog.topics(repository.id());
     String language = blankToNull(repository.language());
     Set<String> desired = new HashSet<>();
     for (String topic : topics) {
@@ -59,11 +74,12 @@ public class TopicWatchSync {
     }
     for (String topic : topics) {
       if (!seen.contains(key(topic, null))) {
-        watchRepository.insert(repository.id(), topic, null, searchSettings.defaultResultLimit());
+        watchRepository.insert(
+            repository.id(), topic, null, topicWatchSettings.defaultResultLimit());
       }
       if (language != null && !seen.contains(key(topic, language))) {
         watchRepository.insert(
-            repository.id(), topic, language, searchSettings.defaultResultLimit());
+            repository.id(), topic, language, topicWatchSettings.defaultResultLimit());
       }
     }
     return watchRepository.findByRepository(repository.id());

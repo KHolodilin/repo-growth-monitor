@@ -1,9 +1,9 @@
 package com.kholodilin.repogrowth.topics.service;
 
+import com.kholodilin.repogrowth.catalog.service.CompetitorCard;
+import com.kholodilin.repogrowth.catalog.service.CompetitorCard.CompetitorPoint;
+import com.kholodilin.repogrowth.catalog.service.CompetitorCardAssembler;
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.search.service.CompetitorCardService;
-import com.kholodilin.repogrowth.search.service.CompetitorCardService.CompetitorCard;
-import com.kholodilin.repogrowth.search.service.CompetitorCardService.CompetitorPoint;
 import com.kholodilin.repogrowth.topics.repository.TopicResultJdbcRepository;
 import com.kholodilin.repogrowth.topics.repository.TopicResultJdbcRepository.SnapshotValue;
 import com.kholodilin.repogrowth.topics.repository.TopicRunJdbcRepository;
@@ -20,17 +20,17 @@ public class TopicCompetitorService {
   private final TopicVisibilityService topicVisibilityService;
   private final TopicRunJdbcRepository runRepository;
   private final TopicResultJdbcRepository resultRepository;
-  private final CompetitorCardService competitorCardService;
+  private final CompetitorCardAssembler competitorCards;
 
   public TopicCompetitorService(
       TopicVisibilityService topicVisibilityService,
       TopicRunJdbcRepository runRepository,
       TopicResultJdbcRepository resultRepository,
-      CompetitorCardService competitorCardService) {
+      CompetitorCardAssembler competitorCards) {
     this.topicVisibilityService = topicVisibilityService;
     this.runRepository = runRepository;
     this.resultRepository = resultRepository;
-    this.competitorCardService = competitorCardService;
+    this.competitorCards = competitorCards;
   }
 
   /** Authorization and scope resolution are shared with the topic detail history. */
@@ -79,6 +79,6 @@ public class TopicCompetitorService {
               ? new CompetitorPoint(date, null, null)
               : new CompetitorPoint(date, hit.stars(), hit.forks()));
     }
-    return competitorCardService.assemble(githubRepositoryId, snapshotName, points);
+    return competitorCards.assemble(githubRepositoryId, snapshotName, points);
   }
 }

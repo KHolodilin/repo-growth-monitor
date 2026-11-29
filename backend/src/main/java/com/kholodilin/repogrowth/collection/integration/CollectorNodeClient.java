@@ -60,7 +60,8 @@ public final class CollectorNodeClient {
   public boolean ready(String node, String endpoint) {
     var status = get(node, endpoint, "/internal/v1/status", JsonNode.class);
     return status.isPresent()
-        && status.get().path("schemaVersion").asInt() == 1
+        && status.get().path("schemaVersion").asInt()
+            == com.kholodilin.collector.contracts.CollectorProtocol.VERSION
         && status.get().path("accepting").asBoolean(false)
         && status.get().path("executionEnabled").asBoolean(false);
   }

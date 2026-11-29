@@ -1,5 +1,6 @@
 package com.kholodilin.collector.integration.credentials;
 
+import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
 import static com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest.*;
 import static org.assertj.core.api.Assertions.*;
 
@@ -72,7 +73,7 @@ class CredentialCacheTest {
   JobRequest job(String context) {
     var job =
         new JobRequest(
-            1,
+            VERSION,
             UUID.randomUUID(),
             UUID.randomUUID(),
             UUID.randomUUID(),
@@ -92,7 +93,7 @@ class CredentialCacheTest {
     calls.incrementAndGet();
     var job = jobs.get(request.jobId());
     return new CredentialLease(
-        1,
+        VERSION,
         job.authorization().context(),
         job.authorization().credentialRef(),
         "" + version.get(),
@@ -129,7 +130,7 @@ class CredentialCacheTest {
     var base = job("context-d");
     var discover =
         new JobRequest(
-            1,
+            VERSION,
             UUID.randomUUID(),
             UUID.randomUUID(),
             UUID.randomUUID(),
@@ -171,7 +172,7 @@ class CredentialCacheTest {
                 calls.incrementAndGet();
                 Instant until = time.instant().plusSeconds(60);
                 return new CredentialLease(
-                    1,
+                    VERSION,
                     job.authorization().context(),
                     "github-main",
                     "1",
@@ -385,7 +386,7 @@ class CredentialCacheTest {
         new CredentialCache(
             (o, r) ->
                 new CredentialLease(
-                    1,
+                    VERSION,
                     "wrong-context",
                     "github-main",
                     "1",
@@ -399,7 +400,7 @@ class CredentialCacheTest {
         .isInstanceOf(CredentialUnavailableException.class);
     var unscoped =
         new JobRequest(
-            1,
+            VERSION,
             job.requestId(),
             job.jobId(),
             job.attemptId(),

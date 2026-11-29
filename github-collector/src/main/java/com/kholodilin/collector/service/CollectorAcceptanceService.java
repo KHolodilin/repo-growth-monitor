@@ -1,5 +1,6 @@
 package com.kholodilin.collector.service;
 
+import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.logging.CollectorMdc;
 import com.kholodilin.collector.model.AcceptanceSettings;
@@ -56,7 +57,7 @@ public class CollectorAcceptanceService {
                           request.deadlineAt()));
               return ExecutionResult.success(
                   new JobAccepted(
-                      1,
+                      CollectorProtocol.VERSION,
                       accepted.publicId(),
                       request.jobId(),
                       request.attemptId(),

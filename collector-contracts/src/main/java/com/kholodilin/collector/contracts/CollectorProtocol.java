@@ -15,8 +15,13 @@ import java.util.UUID;
  * in a breaking way.
  */
 public final class CollectorProtocol {
-  /** Current schema version accepted by both sides. */
-  public static final int VERSION = 1;
+  /**
+   * Current schema version accepted by both sides.
+   *
+   * <p>Version 2 replaces opaque GitHub JSON smuggled through {@code Snapshot} metadata with typed
+   * observation records. Nodes and in-flight jobs on version 1 are incompatible.
+   */
+  public static final int VERSION = 2;
 
   private CollectorProtocol() {}
 
@@ -361,26 +366,179 @@ public final class CollectorProtocol {
   }
 
   /**
-   * One row from a search/topic ranking list.
+   * One row from a search/topic ranking list. Product applies these typed fields without re-parsing
+   * GitHub search JSON.
    *
-   * @param githubId numeric GitHub repository id
+   * @param githubId numeric GitHub repository id as a decimal string
    * @param fullName {@code owner/name}
    * @param position 1-based place in the result list
    * @param stars stars at observation time
    * @param forks forks at observation time
+   * @param ownerLogin owner login when known; may be blank
+   * @param language primary language or {@code null}
+   * @param description repository description or {@code null}
+   * @param htmlUrl repository HTML URL or {@code null}
+   * @param createdAt GitHub created_at or {@code null}
+   * @param updatedAt GitHub updated_at or {@code null}
+   * @param pushedAt GitHub pushed_at or {@code null}
+   * @param knownPublic {@code true} only when GitHub confirmed {@code private=false}
    */
   public record RankedRepository(
-      String githubId, String fullName, int position, long stars, long forks) {
+      String githubId,
+      String fullName,
+      int position,
+      long stars,
+      long forks,
+      String ownerLogin,
+      String language,
+      String description,
+      String htmlUrl,
+      Instant createdAt,
+      Instant updatedAt,
+      Instant pushedAt,
+      boolean knownPublic) {
     public RankedRepository {
       text(githubId, "githubId");
       text(fullName, "fullName");
       if (position < 1) throw new IllegalArgumentException("position must be positive");
+      ownerLogin = ownerLogin == null ? "" : ownerLogin;
+    }
+  }
+
+  /** Owner identity observed on a repository. */
+  public record OwnerObservation(
+      String githubId, String login, String type, String avatarUrl, String htmlUrl) {
+    public OwnerObservation {
+      text(githubId, "githubId");
+      text(login, "login");
     }
   }
 
   /**
+   * Typed repository facts for product apply (stats, discovery, growth). Collector extracts these
+   * from GitHub; product never sees GitHub wire JSON.
+   */
+  public record RepositoryObservation(
+      String githubId,
+      String name,
+      String fullName,
+      String description,
+      boolean privateRepository,
+      String visibility,
+      String defaultBranch,
+      String language,
+      boolean fork,
+      boolean archived,
+      long stars,
+      Long watchers,
+      long forks,
+      long openIssues,
+      String htmlUrl,
+      Instant createdAt,
+      Instant updatedAt,
+      Instant pushedAt,
+      OwnerObservation owner,
+      List<String> topics,
+      String homepage,
+      String licenseKey) {
+    public RepositoryObservation {
+      text(githubId, "githubId");
+      text(name, "name");
+      text(fullName, "fullName");
+      topics = topics == null ? List.of() : List.copyOf(topics);
+    }
+
+    public String resolvedVisibility() {
+      if (visibility != null && !visibility.isBlank()) return visibility.trim().toUpperCase();
+      return privateRepository ? "PRIVATE" : "PUBLIC";
+    }
+
+    public List<String> topicsOrEmpty() {
+      return topics.stream()
+          .filter(name -> name != null && !name.isBlank())
+          .map(String::trim)
+          .distinct()
+          .sorted()
+          .toList();
+    }
+
+    public boolean hasHomepage() {
+      return homepage != null && !homepage.isBlank();
+    }
+
+    public boolean hasLicense() {
+      return licenseKey != null && !licenseKey.isBlank();
+    }
+
+    public long githubIdAsLong() {
+      return Long.parseLong(githubId);
+    }
+  }
+
+  /** README content decoded by Collector. */
+  public record ReadmeObservation(String name, String sha, String text) {}
+
+  /** Community-profile file presence flags (not raw GitHub community JSON). */
+  public record CommunityFilesObservation(
+      boolean hasReadme,
+      boolean hasLicense,
+      boolean hasCodeOfConduct,
+      boolean hasContributing,
+      boolean hasIssueTemplate,
+      boolean hasPullRequestTemplate) {
+    public static CommunityFilesObservation empty() {
+      return new CommunityFilesObservation(false, false, false, false, false, false);
+    }
+  }
+
+  /** Social preview / Open Graph observation. */
+  public record SocialPreviewObservation(
+      Boolean usesCustomOpenGraphImage, String openGraphImageUrl) {}
+
+  /** Issue observation for growth-event detection. */
+  public record IssueObservation(
+      long id,
+      String title,
+      String state,
+      String htmlUrl,
+      Instant createdAt,
+      String actorLogin,
+      String actorType,
+      boolean pullRequest,
+      boolean goodFirstIssue) {}
+
+  /** Pull-request observation for growth-event detection. */
+  public record PullObservation(
+      long id,
+      String title,
+      String htmlUrl,
+      Instant createdAt,
+      Instant mergedAt,
+      String actorLogin,
+      String actorType,
+      boolean merged) {}
+
+  /** Release observation for stats / growth. */
+  public record ReleaseObservation(
+      long id,
+      boolean draft,
+      String tagName,
+      String name,
+      String htmlUrl,
+      Instant publishedAt,
+      Instant createdAt) {
+    public Instant timestamp() {
+      return publishedAt != null ? publishedAt : createdAt;
+    }
+  }
+
+  /** Contributor row with optional type (User/Bot). */
+  public record ContributorObservation(String login, String type) {}
+
+  /**
    * A raw activity item Collector observed (issues, releases, etc.). RGM decides later which of
-   * these become product growth events.
+   * these become product growth events. Prefer typed issue/pull/release lists on {@link Snapshot}
+   * for current collectors; this list remains for optional forward-compatible events.
    */
   public record EventObservation(
       String externalId,
@@ -401,22 +559,8 @@ public final class CollectorProtocol {
    * Successful observation payload for one attempt.
    *
    * <p>Lists and maps are always non-null (possibly empty). Missing numeric observations stay
-   * {@code null} rather than becoming invented zeros. Extra task-specific JSON may sit in {@code
-   * metadata}; what is valid there grows with {@link #VERSION}.
-   *
-   * @param observedAt when Collector finished reading GitHub for this attempt
-   * @param complete {@code true} when the snapshot is considered full for this task type
-   * @param metrics named counters such as stars/forks
-   * @param contributorLogins contributor logins when collected; {@code null} if not part of this
-   *     task
-   * @param traffic daily traffic rows
-   * @param sources referrers or popular paths
-   * @param rankings search/topic ranking rows
-   * @param totalResults total GitHub search hits when relevant
-   * @param trackedPosition 1-based rank of the tracked repository, or {@code null} if not found in
-   *     the fetched page
-   * @param metadata opaque extras (for example raw search JSON fragments)
-   * @param events activity observations for growth-event detection
+   * {@code null} rather than becoming invented zeros. GitHub wire JSON must not appear here —
+   * Collector fills typed observations only ({@link #VERSION} ≥ 2).
    */
   public record Snapshot(
       Instant observedAt,
@@ -428,7 +572,23 @@ public final class CollectorProtocol {
       List<RankedRepository> rankings,
       Long totalResults,
       Integer trackedPosition,
-      Map<String, String> metadata,
+      RepositoryObservation repository,
+      List<RepositoryObservation> discoveredRepositories,
+      ReadmeObservation readme,
+      CommunityFilesObservation community,
+      Instant latestCommitAt,
+      ReleaseObservation latestRelease,
+      boolean releaseFetched,
+      boolean securityPolicyPresent,
+      boolean issueTemplatePresent,
+      SocialPreviewObservation socialPreview,
+      List<IssueObservation> issues,
+      List<PullObservation> pulls,
+      List<ReleaseObservation> releases,
+      List<ContributorObservation> contributors,
+      Instant readmeCommittedAt,
+      Boolean publicScopeVerified,
+      int sourceWindowPages,
       List<EventObservation> events) {
     public Snapshot {
       Objects.requireNonNull(observedAt);
@@ -436,9 +596,57 @@ public final class CollectorProtocol {
       traffic = List.copyOf(traffic);
       sources = List.copyOf(sources);
       rankings = List.copyOf(rankings);
-      metadata = Map.copyOf(metadata);
-      events = List.copyOf(events);
+      discoveredRepositories =
+          discoveredRepositories == null ? List.of() : List.copyOf(discoveredRepositories);
+      issues = issues == null ? List.of() : List.copyOf(issues);
+      pulls = pulls == null ? List.of() : List.copyOf(pulls);
+      releases = releases == null ? List.of() : List.copyOf(releases);
+      contributors = contributors == null ? List.of() : List.copyOf(contributors);
+      events = events == null ? List.of() : List.copyOf(events);
       contributorLogins = contributorLogins == null ? null : List.copyOf(contributorLogins);
+      if (sourceWindowPages < 0)
+        throw new IllegalArgumentException("sourceWindowPages must not be negative");
+    }
+
+    /** Minimal snapshot for traffic / sources / metrics-only tasks and tests. */
+    public static Snapshot of(
+        Instant observedAt,
+        boolean complete,
+        Map<Metric, Long> metrics,
+        List<String> contributorLogins,
+        List<TrafficDay> traffic,
+        List<SourceObservation> sources,
+        List<RankedRepository> rankings,
+        Long totalResults,
+        Integer trackedPosition) {
+      return new Snapshot(
+          observedAt,
+          complete,
+          metrics,
+          contributorLogins,
+          traffic,
+          sources,
+          rankings,
+          totalResults,
+          trackedPosition,
+          null,
+          List.of(),
+          null,
+          null,
+          null,
+          null,
+          false,
+          false,
+          false,
+          null,
+          List.of(),
+          List.of(),
+          List.of(),
+          List.of(),
+          null,
+          null,
+          0,
+          List.of());
     }
   }
 

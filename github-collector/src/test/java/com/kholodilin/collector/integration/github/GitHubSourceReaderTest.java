@@ -1,5 +1,6 @@
 package com.kholodilin.collector.integration.github;
 
+import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -33,7 +34,7 @@ class GitHubSourceReaderTest {
   JsonMapper json = JsonMapper.builder().build();
   JobRequest job =
       new JobRequest(
-          1,
+          VERSION,
           UUID.randomUUID(),
           UUID.randomUUID(),
           UUID.randomUUID(),
@@ -96,7 +97,7 @@ class GitHubSourceReaderTest {
             (origin, request) -> {
               int version = resolved.incrementAndGet();
               return new CredentialLease(
-                  1,
+                  VERSION,
                   "ctx",
                   "main",
                   Integer.toString(version),

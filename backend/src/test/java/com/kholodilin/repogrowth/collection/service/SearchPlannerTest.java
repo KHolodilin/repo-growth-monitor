@@ -1,14 +1,8 @@
 package com.kholodilin.repogrowth.collection.service;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.common.model.SearchSettings;
-import com.kholodilin.repogrowth.search.repository.SearchQueryJdbcRepository;
-import com.kholodilin.repogrowth.search.repository.SearchRunJdbcRepository;
-import java.time.Duration;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,19 +12,12 @@ class SearchPlannerTest {
 
   private static final String MESSAGE = "Collector orchestration is required";
 
-  private final SearchQueryJdbcRepository queryRepository = mock(SearchQueryJdbcRepository.class);
-  private final SearchRunJdbcRepository runRepository = mock(SearchRunJdbcRepository.class);
   private final LocalDate date = LocalDate.of(2026, 10, 20);
   private SearchPlanner planner;
 
   @BeforeEach
   void setUp() {
-    planner =
-        new SearchPlanner(
-            queryRepository,
-            runRepository,
-            new SearchSettings(
-                1, 50, Duration.ofHours(24), 30, new SearchSettings.Activity(30, 180)));
+    planner = new SearchPlanner();
   }
 
   @Test
@@ -41,7 +28,6 @@ class SearchPlannerTest {
     assertThatThrownBy(() -> planner.planAll(date, true))
         .isInstanceOf(ApiException.class)
         .hasMessage(MESSAGE);
-    verifyNoInteractions(queryRepository, runRepository);
   }
 
   @Test
@@ -49,7 +35,6 @@ class SearchPlannerTest {
     assertThatThrownBy(() -> planner.planRepository(13L, date))
         .isInstanceOf(ApiException.class)
         .hasMessage(MESSAGE);
-    verifyNoInteractions(queryRepository, runRepository);
   }
 
   @Test
@@ -57,6 +42,5 @@ class SearchPlannerTest {
     assertThatThrownBy(() -> planner.planQuery(5L, 13L, date))
         .isInstanceOf(ApiException.class)
         .hasMessage(MESSAGE);
-    verifyNoInteractions(queryRepository, runRepository);
   }
 }

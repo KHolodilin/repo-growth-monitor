@@ -1,5 +1,6 @@
 package com.kholodilin.collector.integration.credentials;
 
+import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
 import static org.assertj.core.api.Assertions.*;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
@@ -32,7 +33,7 @@ class HttpCredentialResolverTest {
     String serviceToken = "separate-service-token-0123456789012";
     var lease =
         new CredentialLease(
-            1, "context", "ref", "1", "github-secret", null, Instant.now().plusSeconds(60));
+            VERSION, "context", "ref", "1", "github-secret", null, Instant.now().plusSeconds(60));
     byte[] json = JsonMapper.builder().build().writeValueAsBytes(lease);
     server.createContext(
         "/internal/v1/credentials/resolve",
@@ -60,7 +61,7 @@ class HttpCredentialResolverTest {
     server.start();
     try {
       URI endpoint = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
-      var request = new CredentialRequest(1, UUID.randomUUID(), UUID.randomUUID());
+      var request = new CredentialRequest(VERSION, UUID.randomUUID(), UUID.randomUUID());
       var properties = settings(URI.create(endpoint.toString()), serviceToken);
       assertThat(
               new HttpCredentialResolver(properties, HttpCredentialResolver.restClient(properties))

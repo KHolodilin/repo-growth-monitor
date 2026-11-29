@@ -22,7 +22,7 @@ class GitHubBudgetControllerTest {
     var request =
         new SharedGitHubBudget.Acquisition(
             UUID.randomUUID(),
-            new CredentialRequest(1, UUID.randomUUID(), UUID.randomUUID()),
+            new CredentialRequest(2, UUID.randomUUID(), UUID.randomUUID()),
             "repo");
     var grant =
         new SharedGitHubBudget.Grant(

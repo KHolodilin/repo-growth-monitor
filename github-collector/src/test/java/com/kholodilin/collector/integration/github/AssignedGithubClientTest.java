@@ -1,5 +1,6 @@
 package com.kholodilin.collector.integration.github;
 
+import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -27,11 +28,11 @@ class AssignedGithubClientTest {
           5,
           5 * 1024 * 1024);
   GitHubSourceReader source = mock(GitHubSourceReader.class);
-  GitHubObservationMapper observations = new GitHubObservationMapper(json);
+  GitHubObservationMapper observations = new GitHubObservationMapper();
   AssignedGithubClient client = new AssignedGithubClient(source, settings, observations, json);
   JobRequest job =
       new JobRequest(
-          1,
+          VERSION,
           UUID.randomUUID(),
           UUID.randomUUID(),
           UUID.randomUUID(),
@@ -54,9 +55,10 @@ class AssignedGithubClientTest {
             eq("rgm"), eq(job), eq("repository"), eq("GET"), anyString(), isNull(), eq(false)))
         .thenReturn(
             json.readTree(
-                "{\"stargazers_count\":3,\"forks_count\":1,\"subscribers_count\":2,\"id\":202}"));
+                "{\"id\":202,\"name\":\"repo\",\"full_name\":\"owner/repo\",\"private\":false,\"fork\":false,\"archived\":false,\"stargazers_count\":3,\"forks_count\":1,\"subscribers_count\":2,\"open_issues_count\":0}"));
 
-    RepositoryObservation remote = client.repository("rgm", job);
+    com.kholodilin.collector.model.github.RepositoryObservation remote =
+        client.repository("rgm", job);
 
     ArgumentCaptor<String> path = ArgumentCaptor.forClass(String.class);
     verify(source)
@@ -66,7 +68,7 @@ class AssignedGithubClientTest {
     assertThat(remote.stars()).isEqualTo(3);
     assertThat(remote.forks()).isEqualTo(1);
     assertThat(remote.watchers()).isEqualTo(2);
-    assertThat(remote.rawJson()).contains("stargazers_count");
+    assertThat(remote.githubId()).isEqualTo("202");
   }
 
   @Test
@@ -88,7 +90,7 @@ class AssignedGithubClientTest {
   void searchObservationBuildsQueryAndTracksPosition() {
     JobRequest search =
         new JobRequest(
-            1,
+            VERSION,
             UUID.randomUUID(),
             UUID.randomUUID(),
             UUID.randomUUID(),
@@ -168,7 +170,7 @@ class AssignedGithubClientTest {
 
     when(source.fetch(eq("rgm"), eq(job), eq("readme"), eq("GET"), anyString(), isNull(), eq(true)))
         .thenReturn(json.readTree("{\"name\":\"README.md\"}"));
-    OpaqueDocument present = client.readme("rgm", job);
+    com.kholodilin.collector.model.github.ReadmeObservation present = client.readme("rgm", job);
     assertThat(present.present()).isTrue();
     assertThat(present.name()).isEqualTo("README.md");
   }
@@ -209,7 +211,10 @@ class AssignedGithubClientTest {
     StringBuilder full = new StringBuilder("[");
     for (int i = 0; i < AssignedGithubClient.PAGE_SIZE; i++) {
       if (i > 0) full.append(',');
-      full.append("{\"id\":").append(i).append(",\"owner\":{\"login\":\"owner\"}}");
+      full.append("{\"id\":")
+          .append(i)
+          .append(
+              ",\"name\":\"r\",\"full_name\":\"owner/r\",\"private\":false,\"fork\":false,\"archived\":false,\"stargazers_count\":0,\"forks_count\":0,\"open_issues_count\":0,\"owner\":{\"id\":1,\"login\":\"owner\"}}");
     }
     full.append(']');
     when(source.fetch(
@@ -231,7 +236,9 @@ class AssignedGithubClientTest {
             anyString(),
             isNull(),
             eq(false)))
-        .thenReturn(json.readTree("[{\"id\":1,\"owner\":{\"login\":\"owner\"}}]"));
+        .thenReturn(
+            json.readTree(
+                "[{\"id\":1,\"name\":\"r\",\"full_name\":\"owner/r\",\"private\":false,\"fork\":false,\"archived\":false,\"stargazers_count\":0,\"forks_count\":0,\"open_issues_count\":0,\"owner\":{\"id\":1,\"login\":\"owner\"}}]"));
     assertThat(client.accessibleRepositoriesPage("rgm", job, 2).hasNext()).isFalse();
   }
 

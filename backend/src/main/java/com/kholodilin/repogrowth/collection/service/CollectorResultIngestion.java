@@ -150,26 +150,17 @@ public class CollectorResultIngestion {
         bounded(row.forks());
       }
     }
-    String repository = snapshot.metadata().get("repository");
     if (job.type() == TaskType.STATS || job.type() == TaskType.GROWTH_EVENTS) {
-      if (repository == null) throw ApiException.validation("Repository observation is required");
-      var raw = json.readTree(repository);
-      for (String field :
-          List.of(
-              "id",
-              "private",
-              "fork",
-              "archived",
-              "stargazers_count",
-              "forks_count",
-              "open_issues_count"))
-        if (!raw.hasNonNull(field))
-          throw ApiException.validation("Repository observation is incomplete");
+      RepositoryObservation remote = snapshot.repository();
+      if (remote == null) throw ApiException.validation("Repository observation is required");
+      if (remote.githubId() == null
+          || remote.githubId().isBlank()
+          || remote.fullName() == null
+          || remote.fullName().isBlank())
+        throw ApiException.validation("Repository observation is incomplete");
+      if (job.repository() != null && !remote.githubId().equals(job.repository().githubId()))
+        throw ApiException.validation("Source repository identity mismatch");
     }
-    if (repository != null
-        && job.repository() != null
-        && !json.readTree(repository).path("id").asText().equals(job.repository().githubId()))
-      throw ApiException.validation("Source repository identity mismatch");
   }
 
   private void bounded(Long value) {

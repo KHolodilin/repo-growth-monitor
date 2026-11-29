@@ -54,8 +54,8 @@ public final class AssignedGithubClient {
             false));
   }
 
-  public OpaqueDocument readme(String origin, JobRequest job) {
-    return optionalDocument(origin, job, "readme", repo(job) + "/readme");
+  public ReadmeObservation readme(String origin, JobRequest job) {
+    return observations.readme(get(origin, job, "readme", repo(job) + "/readme", true));
   }
 
   public SocialPreview socialPreview(String origin, JobRequest job) {
@@ -70,16 +70,19 @@ public final class AssignedGithubClient {
         source.fetch(origin, job, "social-preview", "POST", "/graphql", body, true));
   }
 
-  public OpaqueDocument community(String origin, JobRequest job) {
-    return optionalDocument(origin, job, "community", repo(job) + "/community/profile");
+  public CommunityFilesObservation community(String origin, JobRequest job) {
+    return observations.community(
+        get(origin, job, "community", repo(job) + "/community/profile", true));
   }
 
-  public OpaqueDocument latestCommit(String origin, JobRequest job) {
-    return optionalDocument(origin, job, "latest-commit", repo(job) + "/commits?per_page=1");
+  public CommitObservation latestCommit(String origin, JobRequest job) {
+    return observations.commits(
+        get(origin, job, "latest-commit", repo(job) + "/commits?per_page=1", true));
   }
 
-  public OpaqueDocument latestRelease(String origin, JobRequest job) {
-    return optionalDocument(origin, job, "latest-release", repo(job) + "/releases/latest");
+  public ReleaseObservation latestRelease(String origin, JobRequest job) {
+    return observations.release(
+        get(origin, job, "latest-release", repo(job) + "/releases/latest", true));
   }
 
   public boolean contentExists(String origin, JobRequest job, String key, String relativePath) {
@@ -87,56 +90,61 @@ public final class AssignedGithubClient {
         get(origin, job, key, repo(job) + "/contents/" + relativePath, true));
   }
 
-  public JsonArrayPage issuesPage(String origin, JobRequest job, int page) {
-    return arrayPage(
-        origin,
-        job,
-        "issues:" + page,
-        pagePath(repo(job) + "/issues?state=all&sort=created&direction=desc", page));
+  public IssuePage issuesPage(String origin, JobRequest job, int page) {
+    return observations.issuesPage(
+        get(
+            origin,
+            job,
+            "issues:" + page,
+            pagePath(repo(job) + "/issues?state=all&sort=created&direction=desc", page),
+            false),
+        PAGE_SIZE);
   }
 
-  public JsonArrayPage pullsPage(String origin, JobRequest job, int page) {
-    return arrayPage(
-        origin,
-        job,
-        "pulls:" + page,
-        pagePath(repo(job) + "/pulls?state=all&sort=created&direction=desc", page));
+  public PullPage pullsPage(String origin, JobRequest job, int page) {
+    return observations.pullsPage(
+        get(
+            origin,
+            job,
+            "pulls:" + page,
+            pagePath(repo(job) + "/pulls?state=all&sort=created&direction=desc", page),
+            false),
+        PAGE_SIZE);
   }
 
-  public JsonArrayPage releasesPage(String origin, JobRequest job, int page) {
-    return arrayPage(origin, job, "releases:" + page, pagePath(repo(job) + "/releases", page));
+  public ReleasePage releasesPage(String origin, JobRequest job, int page) {
+    return observations.releasesPage(
+        get(origin, job, "releases:" + page, pagePath(repo(job) + "/releases", page), false),
+        PAGE_SIZE);
   }
 
-  public OpaqueDocument readmeCommits(String origin, JobRequest job, String readmeName) {
-    return optionalDocument(
-        origin,
-        job,
-        "readme-commit",
-        repo(job)
-            + "/commits?per_page=1&path="
-            + URLEncoder.encode(readmeName, StandardCharsets.UTF_8));
+  public CommitObservation readmeCommits(String origin, JobRequest job, String readmeName) {
+    return observations.commits(
+        get(
+            origin,
+            job,
+            "readme-commit",
+            repo(job)
+                + "/commits?per_page=1&path="
+                + URLEncoder.encode(readmeName, StandardCharsets.UTF_8),
+            true));
   }
 
-  public JsonArrayPage accessibleRepositoriesPage(String origin, JobRequest job, int page) {
-    return arrayPage(
-        origin,
-        job,
-        "accessible-repositories:" + page,
-        pagePath(
-            "/user/repos?affiliation=owner,collaborator,organization_member&sort=full_name", page));
+  public RepositoryPage accessibleRepositoriesPage(String origin, JobRequest job, int page) {
+    return observations.repositoriesPage(
+        get(
+            origin,
+            job,
+            "accessible-repositories:" + page,
+            pagePath(
+                "/user/repos?affiliation=owner,collaborator,organization_member&sort=full_name",
+                page),
+            false),
+        PAGE_SIZE);
   }
 
-  public String accessibleRepositoriesMetadata(JsonArrayPage page) {
-    return observations.accessibleRepositoriesMetadata(page);
-  }
-
-  public String ownedRepositoriesMetadata(JsonArrayPage page, String ownerLogin) {
-    return observations.ownedRepositoriesMetadata(page, ownerLogin);
-  }
-
-  /** Concatenate opaque JSON array pages into one array string for Snapshot metadata. */
-  public String mergeJsonArrays(List<String> pages) {
-    return observations.mergeJsonArrays(pages);
+  public List<RepositoryObservation> ownedRepositories(RepositoryPage page, String ownerLogin) {
+    return observations.ownedRepositories(page, ownerLogin);
   }
 
   public TrafficSeries views(String origin, JobRequest job) {
@@ -160,14 +168,6 @@ public final class AssignedGithubClient {
   public SearchObservation search(String origin, JobRequest job, String checkpointKey) {
     return observations.search(
         get(origin, job, checkpointKey, searchPath(job), false), job.repository().githubId());
-  }
-
-  private JsonArrayPage arrayPage(String origin, JobRequest job, String key, String path) {
-    return observations.arrayPage(get(origin, job, key, path, false), PAGE_SIZE);
-  }
-
-  private OpaqueDocument optionalDocument(String origin, JobRequest job, String key, String path) {
-    return observations.optionalDocument(get(origin, job, key, path, true));
   }
 
   private JsonNode get(String origin, JobRequest job, String key, String path, boolean optional) {

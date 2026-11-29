@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedConstruction;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -29,11 +30,26 @@ class PublicHtmlJdbcRepositoryTest {
                 when(mock.queryForList(anyString(), anyMap(), eq(Long.class)))
                     .thenReturn(List.of(13L, 14L)))) {
       PublicHtmlJdbcRepository repo = new PublicHtmlJdbcRepository(jdbc);
-      assertThat(repo.gateSql()).contains("public_dashboard_enabled");
+      assertThat(repo.gateSql())
+          .contains("public_dashboard_enabled")
+          .contains("visibility='PUBLIC'")
+          .contains("visibility_verified_at")
+          .doesNotContain("SELECT *");
       assertThat(repo.scopedRepositoryIds(9L, null, "public_traffic_enabled", 1000L))
           .containsExactly(13L, 14L);
       NamedParameterJdbcTemplate sql = named.constructed().getFirst();
-      verify(sql).queryForList(anyString(), anyMap(), eq(Long.class));
+      ArgumentCaptor<String> query = ArgumentCaptor.forClass(String.class);
+      @SuppressWarnings("unchecked")
+      ArgumentCaptor<Map<String, Object>> params = ArgumentCaptor.forClass(Map.class);
+      verify(sql).queryForList(query.capture(), params.capture(), eq(Long.class));
+      assertThat(query.getValue())
+          .contains("public_traffic_enabled")
+          .contains("FROM repository")
+          .contains(":owner")
+          .contains("ORDER BY r.id");
+      assertThat(params.getValue().get("owner")).isEqualTo(9L);
+      assertThat(params.getValue().get("repository")).isNull();
+      assertThat(params.getValue().get("age")).isEqualTo(1000L);
     }
   }
 

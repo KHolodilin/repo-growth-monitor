@@ -60,8 +60,8 @@ public class CollectorExecutionConfiguration {
   }
 
   @Bean
-  GitHubObservationMapper gitHubObservationMapper(JsonMapper json) {
-    return new GitHubObservationMapper(json);
+  GitHubObservationMapper gitHubObservationMapper() {
+    return new GitHubObservationMapper();
   }
 
   @Bean

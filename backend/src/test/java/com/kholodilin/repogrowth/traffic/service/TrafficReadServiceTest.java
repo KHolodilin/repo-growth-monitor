@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import com.kholodilin.repogrowth.collection.model.CollectionJob;
@@ -27,6 +27,7 @@ import com.kholodilin.repogrowth.traffic.model.SnapshotObservation;
 import com.kholodilin.repogrowth.traffic.model.TrafficDaily;
 import com.kholodilin.repogrowth.traffic.model.TrafficTotals;
 import com.kholodilin.repogrowth.traffic.repository.TrafficJdbcRepository;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -44,6 +45,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class TrafficReadServiceTest {
 
   private static final LocalDate TODAY = LocalDate.of(2026, 11, 10);
+  private static final LocalDate YESTERDAY = TODAY.minusDays(1);
+  private static final LocalDate CURRENT_FROM = TODAY.minusDays(6);
+  private static final LocalDate PREVIOUS_TO = CURRENT_FROM.minusDays(1);
   private static final Clock CLOCK =
       Clock.fixed(TODAY.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC);
 
@@ -62,24 +66,99 @@ class TrafficReadServiceTest {
 
   @Test
   void repositoryKpiReturnsComparableCompleteMetrics() {
-    LocalDate end = TODAY.minusDays(1);
-    LocalDate from = end.minusDays(6);
-    when(traffic.observedDays(eq(Set.of(13L)), any(), any())).thenReturn(7L);
-    when(traffic.totalsInRange(eq(13L), any(), any())).thenReturn(new TrafficTotals(70, 35, 14, 7));
+    stubCompleteSevenDayCoverage(Set.of(13L));
+    when(traffic.totalsInRange(eq(13L), any(), any()))
+        .thenAnswer(invocation -> {
+          LocalDate from = invocation.getArgument(1);
+          LocalDate to = invocation.getArgument(2);
+          if (from.equals(CURRENT_FROM) && to.equals(YESTERDAY)) {
+            return new TrafficTotals(70, 35, 14, 7);
+          }
+          if (!from.isAfter(PREVIOUS_TO) && !to.isBefore(PREVIOUS_TO.minusDays(5))) {
+            return new TrafficTotals(50, 25, 10, 5);
+          }
+          return new TrafficTotals(0, 0, 0, 0);
+        });
+
     var kpi = service.repositoryKpi(13L, "7d");
+
     assertThat(kpi.scope()).isEqualTo(KpiScope.REPOSITORY);
-    assertThat(kpi.metrics().views().dataStatus()).isIn(DataStatus.COMPLETE, DataStatus.PARTIAL);
-    assertThat(kpi.metrics().views().value()).isNotNull();
-    assertThat(from).isBeforeOrEqualTo(end);
+    assertThat(kpi.scopeId()).isEqualTo("13");
+    assertThat(kpi.period().wire()).isEqualTo("7d");
+    assertThat(kpi.range().from()).isEqualTo(CURRENT_FROM);
+    assertThat(kpi.range().to()).isEqualTo(TODAY);
+    assertThat(kpi.comparison()).isNotNull();
+    assertThat(kpi.comparison().from()).isEqualTo(PREVIOUS_TO.minusDays(6));
+    assertThat(kpi.comparison().to()).isEqualTo(PREVIOUS_TO);
+
+    assertThat(kpi.metrics().views().dataStatus()).isEqualTo(DataStatus.COMPLETE);
+    assertThat(kpi.metrics().views().value()).isEqualByComparingTo("70");
+    assertThat(kpi.metrics().views().coverage().observed()).isEqualTo(6);
+    assertThat(kpi.metrics().views().coverage().expected()).isEqualTo(6);
+    assertThat(kpi.metrics().views().change().absolute()).isEqualByComparingTo("20");
+    assertThat(kpi.metrics().views().change().percent())
+        .isEqualByComparingTo(BigDecimal.valueOf(40.0));
+
+    assertThat(kpi.metrics().visitors().value()).isEqualByComparingTo("35");
+    assertThat(kpi.metrics().visitors().change().absolute()).isEqualByComparingTo("10");
+    assertThat(kpi.metrics().clones().value()).isEqualByComparingTo("14");
+    assertThat(kpi.metrics().clones().change().absolute()).isEqualByComparingTo("4");
+    assertThat(kpi.metrics().uniqueCloners().value()).isEqualByComparingTo("7");
+    assertThat(kpi.metrics().uniqueCloners().change().absolute()).isEqualByComparingTo("2");
   }
 
   @Test
   void ownerKpiAggregatesReadableRepositories() {
-    when(traffic.observedDays(eq(Set.of(13L, 14L)), any(), any())).thenReturn(14L);
-    when(traffic.totalsInRange(anyLong(), any(), any())).thenReturn(new TrafficTotals(10, 5, 2, 1));
+    stubCompleteSevenDayCoverage(Set.of(13L, 14L));
+    when(traffic.totalsInRange(eq(13L), any(), any()))
+        .thenAnswer(invocation -> {
+          LocalDate from = invocation.getArgument(1);
+          LocalDate to = invocation.getArgument(2);
+          if (from.equals(CURRENT_FROM) && to.equals(YESTERDAY)) {
+            return new TrafficTotals(40, 20, 8, 4);
+          }
+          return new TrafficTotals(10, 5, 2, 1);
+        });
+    when(traffic.totalsInRange(eq(14L), any(), any()))
+        .thenAnswer(invocation -> {
+          LocalDate from = invocation.getArgument(1);
+          LocalDate to = invocation.getArgument(2);
+          if (from.equals(CURRENT_FROM) && to.equals(YESTERDAY)) {
+            return new TrafficTotals(60, 30, 12, 6);
+          }
+          return new TrafficTotals(20, 10, 4, 2);
+        });
+
     var kpi = service.ownerKpi(1L, List.of(13L, 14L), "7d");
+
     assertThat(kpi.scope()).isEqualTo(KpiScope.OWNER);
     assertThat(kpi.scopeId()).isEqualTo("1");
+    assertThat(kpi.period().wire()).isEqualTo("7d");
+    assertThat(kpi.metrics().views().dataStatus()).isEqualTo(DataStatus.COMPLETE);
+    assertThat(kpi.metrics().views().value()).isEqualByComparingTo("100");
+    assertThat(kpi.metrics().visitors().value()).isEqualByComparingTo("50");
+    assertThat(kpi.metrics().clones().value()).isEqualByComparingTo("20");
+    assertThat(kpi.metrics().uniqueCloners().value()).isEqualByComparingTo("10");
+    assertThat(kpi.metrics().views().change().absolute()).isEqualByComparingTo("70");
+    assertThat(kpi.metrics().views().coverage().expected()).isEqualTo(12);
+    assertThat(kpi.metrics().views().coverage().observed()).isEqualTo(12);
+  }
+
+  @Test
+  void repositoryKpiPartialWhenCoverageIncomplete() {
+    when(traffic.observedDays(eq(Set.of(13L)), any(), any())).thenReturn(3L);
+    when(traffic.totalsInRange(eq(13L), any(), any())).thenReturn(new TrafficTotals(9, 3, 1, 1));
+
+    var kpi = service.repositoryKpi(13L, "7d");
+
+    assertThat(kpi.metrics().views().dataStatus()).isEqualTo(DataStatus.PARTIAL);
+    assertThat(kpi.metrics().views().value()).isEqualByComparingTo("9");
+    assertThat(kpi.metrics().views().change()).isNull();
+  }
+
+  @Test
+  void repositoryKpiRejectsUnknownPeriod() {
+    assertThatThrownBy(() -> service.repositoryKpi(13L, "3d")).isInstanceOf(ApiException.class);
   }
 
   @Test
@@ -216,6 +295,7 @@ class TrafficReadServiceTest {
     var kpi = service.repositoryKpi(13L, "7d");
     assertThat(kpi.metrics().views().dataStatus()).isEqualTo(DataStatus.MISSING);
     assertThat(kpi.metrics().views().value()).isNull();
+    assertThat(kpi.metrics().views().change()).isNull();
   }
 
   @Test
@@ -233,6 +313,17 @@ class TrafficReadServiceTest {
     assertThat(kpi.comparison()).isNull();
     assertThat(service.dailyHistory(13L, "all").points()).isNotEmpty();
     assertThat(service.snapshotHistory(13L, "REFERRERS", null, null, false).days()).isEqualTo(14);
+  }
+
+  private void stubCompleteSevenDayCoverage(Set<Long> ids) {
+    lenient()
+        .when(traffic.observedDays(eq(ids), any(), any()))
+        .thenAnswer(invocation -> {
+          LocalDate from = invocation.getArgument(1);
+          LocalDate to = invocation.getArgument(2);
+          long days = java.time.temporal.ChronoUnit.DAYS.between(from, to) + 1;
+          return Math.max(0, days) * ids.size();
+        });
   }
 
   private static TrafficDaily day(

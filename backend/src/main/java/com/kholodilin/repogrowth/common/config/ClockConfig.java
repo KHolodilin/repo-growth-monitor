@@ -2,7 +2,6 @@ package com.kholodilin.repogrowth.common.config;
 
 import com.kholodilin.repogrowth.common.model.AppSettings;
 import com.kholodilin.repogrowth.common.model.CollectionSettings;
-import com.kholodilin.repogrowth.common.model.SearchSettings;
 import java.time.Clock;
 import java.time.ZoneId;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,11 +21,6 @@ public class ClockConfig {
       CollectionProperties properties,
       @Value("${rgm.planner.enabled:true}") boolean plannerRoleEnabled) {
     return properties.toSettings(plannerRoleEnabled);
-  }
-
-  @Bean
-  SearchSettings searchSettings(SearchProperties properties) {
-    return properties.toSettings();
   }
 
   @Bean

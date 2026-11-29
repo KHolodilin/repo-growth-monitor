@@ -1,8 +1,9 @@
 package com.kholodilin.collector.model.github;
 
-/** GraphQL social preview; repositoryJson is opaque metadata when usable. */
-public record SocialPreview(boolean usable, String repositoryJson) {
+/** Social preview / Open Graph observation. */
+public record SocialPreview(
+    boolean usable, Boolean usesCustomOpenGraphImage, String openGraphImageUrl) {
   public static SocialPreview unused() {
-    return new SocialPreview(false, null);
+    return new SocialPreview(false, null, null);
   }
 }

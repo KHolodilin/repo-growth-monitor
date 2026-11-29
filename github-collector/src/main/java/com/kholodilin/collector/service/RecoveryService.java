@@ -1,5 +1,6 @@
 package com.kholodilin.collector.service;
 
+import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobStatus;
 import com.kholodilin.collector.repository.JobQueue;
 import java.util.LinkedHashMap;
@@ -31,7 +32,7 @@ public final class RecoveryService {
 
   public Map<String, Object> nodeStatus(String origin) {
     Map<String, Object> values = new LinkedHashMap<>(queue.diagnostics(origin));
-    values.put("schemaVersion", 1);
+    values.put("schemaVersion", CollectorProtocol.VERSION);
     values.put("executionEnabled", executionEnabled());
     values.put("accepting", accepting());
     values.put("capabilities", List.of("durable-jobs", "status", "result-recovery"));
@@ -61,7 +62,7 @@ public final class RecoveryService {
 
   private static JobStatus wire(JobQueue.Status view) {
     return new JobStatus(
-        1,
+        CollectorProtocol.VERSION,
         view.publicId(),
         view.jobId(),
         view.attemptId(),

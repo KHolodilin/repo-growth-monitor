@@ -1,5 +1,6 @@
 package com.kholodilin.collector.controller;
 
+import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -44,7 +45,7 @@ class CollectorJobControllerTest {
     body =
         JSON.writeValueAsString(
             new JobRequest(
-                1,
+                VERSION,
                 UUID.randomUUID(),
                 UUID.randomUUID(),
                 ATTEMPT,
@@ -74,7 +75,7 @@ class CollectorJobControllerTest {
   void acceptedJobIsCreatedForTheAuthenticatedOriginAndCounted() throws Exception {
     var accepted =
         new JobAccepted(
-            1,
+            VERSION,
             UUID.randomUUID(),
             UUID.randomUUID(),
             ATTEMPT,

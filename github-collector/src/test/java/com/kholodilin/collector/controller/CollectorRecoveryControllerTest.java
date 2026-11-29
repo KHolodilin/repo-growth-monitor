@@ -1,5 +1,6 @@
 package com.kholodilin.collector.controller;
 
+import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -47,7 +48,7 @@ class CollectorRecoveryControllerTest {
 
   private static JobStatus jobStatus() {
     return new JobStatus(
-        1,
+        VERSION,
         ID,
         UUID.randomUUID(),
         UUID.randomUUID(),
@@ -59,11 +60,11 @@ class CollectorRecoveryControllerTest {
 
   @Test
   void nodeStatusIsScopedToTheAuthenticatedOrigin() throws Exception {
-    when(recovery.nodeStatus("rgm")).thenReturn(Map.of("schemaVersion", 1));
+    when(recovery.nodeStatus("rgm")).thenReturn(Map.of("schemaVersion", 2));
 
     mvc.perform(as(get("/internal/v1/status")))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.schemaVersion").value(1));
+        .andExpect(jsonPath("$.schemaVersion").value(2));
   }
 
   @Test

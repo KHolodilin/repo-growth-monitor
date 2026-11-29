@@ -80,7 +80,7 @@ class CollectorResultControllerTest {
   private static byte[] minimalBody() {
     return """
     {
-      "schemaVersion":1,
+      "schemaVersion":2,
       "eventId":"11111111-1111-1111-1111-111111111111",
       "resultId":"66666666-6666-6666-6666-666666666666",
       "collectorJobId":"22222222-2222-2222-2222-222222222222",

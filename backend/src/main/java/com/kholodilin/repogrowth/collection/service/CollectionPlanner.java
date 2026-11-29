@@ -1,29 +1,14 @@
 package com.kholodilin.repogrowth.collection.service;
 
-import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
 import com.kholodilin.repogrowth.collection.model.CollectionRun;
-import com.kholodilin.repogrowth.collection.repository.CollectionJobJdbcRepository;
-import com.kholodilin.repogrowth.collection.repository.CollectionRunJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.traffic.repository.TrafficJdbcRepository;
 import java.time.LocalDate;
-import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Legacy local planner removed; Collector orchestration owns scheduling. */
 @Service
 public class CollectionPlanner {
-
-  public CollectionPlanner(
-      RepositoryJdbcRepository repositoryJdbcRepository,
-      CollectionRunJdbcRepository runRepository,
-      CollectionJobJdbcRepository jobRepository,
-      TrafficJdbcRepository trafficJdbcRepository) {
-    Objects.requireNonNull(repositoryJdbcRepository);
-    Objects.requireNonNull(runRepository);
-    Objects.requireNonNull(jobRepository);
-    Objects.requireNonNull(trafficJdbcRepository);
-  }
 
   @Transactional
   public int planAll(LocalDate businessDate) {

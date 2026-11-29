@@ -1,6 +1,7 @@
 package com.kholodilin.collector.integration.credentials;
 
 import com.github.benmanes.caffeine.cache.*;
+import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.model.CredentialSettings;
 import java.time.*;
@@ -164,7 +165,8 @@ public final class CredentialCache {
       allowed(project);
       CredentialLease lease =
           resolver.resolve(
-              project.origin(), new CredentialRequest(1, job.jobId(), job.attemptId()));
+              project.origin(),
+              new CredentialRequest(CollectorProtocol.VERSION, job.jobId(), job.attemptId()));
       if (!project.context().equals(lease.authorizationContext())
           || !project.ref().equals(lease.credentialRef()))
         throw new CredentialUnavailableException();

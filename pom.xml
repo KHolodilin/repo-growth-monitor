@@ -206,12 +206,11 @@
           </outputFormats>
           <timestampedReports>false</timestampedReports>
           <!--
-            Report-only: collect HTML/XML mutation results. Do not set
-            testStrengthThreshold; blocking quality bars are agreed separately.
+            STRONGER mutators with a 60% mutation score floor for every Java module
+            that enables PIT (collector-contracts, github-collector, backend).
             Analyzer/execution failures remain visible (no blanket skip/ignore).
-            Zero thresholds score the run; they are not a mutation Quality Gate.
           -->
-          <mutationThreshold>0</mutationThreshold>
+          <mutationThreshold>60</mutationThreshold>
           <coverageThreshold>0</coverageThreshold>
         </configuration>
         <executions>

@@ -1,5 +1,6 @@
 package com.kholodilin.collector.service;
 
+import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.logging.CollectorMdc;
 import com.kholodilin.collector.model.CollectionContext;
@@ -96,7 +97,7 @@ public final class JobExecutionService implements AutoCloseable {
       }
       var delivery =
           new ResultDelivery(
-              1,
+              CollectorProtocol.VERSION,
               UUID.randomUUID(),
               UUID.randomUUID(),
               lease.publicId(),
@@ -199,7 +200,7 @@ public final class JobExecutionService implements AutoCloseable {
     log.info("Collect failed type={} code={}", job.type(), failure.code());
     var delivery =
         new ResultDelivery(
-            1,
+            CollectorProtocol.VERSION,
             UUID.randomUUID(),
             UUID.randomUUID(),
             lease.publicId(),

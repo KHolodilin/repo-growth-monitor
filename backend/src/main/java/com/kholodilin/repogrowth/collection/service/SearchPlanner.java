@@ -1,25 +1,13 @@
 package com.kholodilin.repogrowth.collection.service;
 
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.common.model.SearchSettings;
-import com.kholodilin.repogrowth.search.repository.SearchQueryJdbcRepository;
-import com.kholodilin.repogrowth.search.repository.SearchRunJdbcRepository;
 import java.time.LocalDate;
-import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Legacy local search planner removed; Collector orchestration owns scheduling. */
 @Service
 public class SearchPlanner {
-
-  public SearchPlanner(
-      SearchQueryJdbcRepository queryRepository,
-      SearchRunJdbcRepository runRepository,
-      SearchSettings searchSettings) {
-    Objects.requireNonNull(queryRepository);
-    Objects.requireNonNull(runRepository);
-    Objects.requireNonNull(searchSettings);
-  }
 
   @Transactional
   public int planAll(LocalDate businessDate) {

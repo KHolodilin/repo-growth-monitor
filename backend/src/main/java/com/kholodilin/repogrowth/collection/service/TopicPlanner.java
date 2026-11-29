@@ -1,28 +1,13 @@
 package com.kholodilin.repogrowth.collection.service;
 
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.common.model.SearchSettings;
-import com.kholodilin.repogrowth.topics.repository.TopicRunJdbcRepository;
-import com.kholodilin.repogrowth.topics.repository.TopicWatchJdbcRepository;
-import com.kholodilin.repogrowth.topics.service.TopicWatchSync;
 import java.time.LocalDate;
-import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Legacy local topic planner removed; Collector orchestration owns scheduling. */
 @Service
 public class TopicPlanner {
-
-  public TopicPlanner(
-      TopicWatchJdbcRepository watchRepository,
-      TopicRunJdbcRepository runRepository,
-      TopicWatchSync topicWatchSync,
-      SearchSettings searchSettings) {
-    Objects.requireNonNull(watchRepository);
-    Objects.requireNonNull(runRepository);
-    Objects.requireNonNull(topicWatchSync);
-    Objects.requireNonNull(searchSettings);
-  }
 
   @Transactional
   public int planAll(LocalDate businessDate) {

@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.topics.controller;
 
-import com.kholodilin.repogrowth.search.service.CompetitorCardService;
+import com.kholodilin.repogrowth.catalog.service.CompetitorCard;
 import com.kholodilin.repogrowth.topics.service.TopicCompetitorService;
 import com.kholodilin.repogrowth.topics.service.TopicVisibilityService;
 import java.util.List;
@@ -59,7 +59,7 @@ public class TopicVisibilityController {
   }
 
   @GetMapping("/repositories/{id}/topics/{topic}/competitors/{githubRepositoryId}")
-  public CompetitorCardService.CompetitorCard competitor(
+  public CompetitorCard competitor(
       @PathVariable long id,
       @PathVariable String topic,
       @PathVariable long githubRepositoryId,

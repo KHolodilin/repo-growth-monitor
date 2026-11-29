@@ -1,5 +1,6 @@
 package com.kholodilin.collector.service;
 
+import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -37,7 +38,7 @@ class JobExecutionServiceTest {
 
   JobRequest job =
       new JobRequest(
-          1,
+          VERSION,
           UUID.randomUUID(),
           UUID.randomUUID(),
           UUID.randomUUID(),
@@ -69,7 +70,7 @@ class JobExecutionServiceTest {
   void completionStoresOneImmutableDeliveryEnvelope() {
     when(collector.collect(any(CollectionContext.class), eq(job)))
         .thenReturn(
-            new Snapshot(
+            Snapshot.of(
                 Instant.now(),
                 true,
                 Map.of(Metric.STARS, 0L),
@@ -78,9 +79,7 @@ class JobExecutionServiceTest {
                 List.of(),
                 List.of(),
                 null,
-                null,
-                Map.of(),
-                List.of()));
+                null));
     try (var executor = new JobExecutionService(queue, collector, properties, RETRY, json, CLOCK)) {
       assertThat(executor.poll("worker")).isTrue();
     }
@@ -158,18 +157,8 @@ class JobExecutionServiceTest {
     when(collector.collect(any(CollectionContext.class), eq(job)))
         .thenAnswer(invocation -> {
           assertThat(renewed.await(3, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
-          return new Snapshot(
-              Instant.now(),
-              true,
-              Map.of(),
-              null,
-              List.of(),
-              List.of(),
-              List.of(),
-              null,
-              null,
-              Map.of(),
-              List.of());
+          return Snapshot.of(
+              Instant.now(), true, Map.of(), null, List.of(), List.of(), List.of(), null, null);
         });
     try (var executor = new JobExecutionService(queue, collector, shortLease, RETRY, json, CLOCK)) {
       executor.poll("worker");
@@ -188,18 +177,8 @@ class JobExecutionServiceTest {
         .thenAnswer(invocation -> {
           assertThat(fenced.await(3, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
           Thread.sleep(20);
-          return new Snapshot(
-              Instant.now(),
-              true,
-              Map.of(),
-              null,
-              List.of(),
-              List.of(),
-              List.of(),
-              null,
-              null,
-              Map.of(),
-              List.of());
+          return Snapshot.of(
+              Instant.now(), true, Map.of(), null, List.of(), List.of(), List.of(), null, null);
         });
     try (var executor = new JobExecutionService(queue, collector, shortLease, RETRY, json, CLOCK)) {
       executor.poll("worker");
@@ -272,7 +251,7 @@ class JobExecutionServiceTest {
   void expiredDeadlineFailsWithoutCollecting() {
     var late =
         new JobRequest(
-            1,
+            VERSION,
             job.requestId(),
             job.jobId(),
             job.attemptId(),
@@ -329,7 +308,7 @@ class JobExecutionServiceTest {
     Clock fixed = Clock.fixed(now, ZoneOffset.UTC);
     var boundary =
         new JobRequest(
-            1,
+            VERSION,
             job.requestId(),
             job.jobId(),
             job.attemptId(),
@@ -366,7 +345,7 @@ class JobExecutionServiceTest {
     Clock fixed = Clock.fixed(now, ZoneOffset.UTC);
     var open =
         new JobRequest(
-            1,
+            VERSION,
             job.requestId(),
             job.jobId(),
             job.attemptId(),
@@ -390,7 +369,7 @@ class JobExecutionServiceTest {
     when(queue.claim(anyString(), any())).thenReturn(Optional.of(claimed));
     when(collector.collect(any(CollectionContext.class), eq(open)))
         .thenReturn(
-            new Snapshot(
+            Snapshot.of(
                 now,
                 true,
                 Map.of(Metric.STARS, 1L),
@@ -399,9 +378,7 @@ class JobExecutionServiceTest {
                 List.of(),
                 List.of(),
                 null,
-                null,
-                Map.of(),
-                List.of()));
+                null));
     try (var executor = new JobExecutionService(queue, collector, properties, RETRY, json, fixed)) {
       executor.poll("worker");
     }

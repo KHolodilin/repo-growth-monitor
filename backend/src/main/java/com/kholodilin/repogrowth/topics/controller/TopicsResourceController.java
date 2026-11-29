@@ -2,11 +2,11 @@ package com.kholodilin.repogrowth.topics.controller;
 
 import com.kholodilin.repogrowth.administration.service.PublicationService;
 import com.kholodilin.repogrowth.catalog.model.Repository;
+import com.kholodilin.repogrowth.catalog.service.CompetitorCard;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.api.ApiSurface;
 import com.kholodilin.repogrowth.identity.security.ResourceAccessPolicy;
-import com.kholodilin.repogrowth.search.service.CompetitorCardService;
 import com.kholodilin.repogrowth.topics.model.TopicWatch;
 import com.kholodilin.repogrowth.topics.service.TopicCompetitorService;
 import com.kholodilin.repogrowth.topics.service.TopicVisibilityService;
@@ -105,7 +105,7 @@ public class TopicsResourceController {
   }
 
   @GetMapping("/topic-watches/{watchId}/competitors/{githubRepositoryId}")
-  public CompetitorCardService.CompetitorCard competitor(
+  public CompetitorCard competitor(
       @PathVariable long watchId, @PathVariable long githubRepositoryId) {
     TopicWatch watch = requireWatch(watchId);
     access.requireReadable(watch.repositoryId(), PublicationService.Module.TOPICS);

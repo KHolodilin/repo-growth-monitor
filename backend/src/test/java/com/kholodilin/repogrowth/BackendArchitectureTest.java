@@ -3,13 +3,22 @@ package com.kholodilin.repogrowth;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.kholodilin.repogrowth.architecture.ForeignLayerCondition;
+import com.kholodilin.repogrowth.architecture.ForeignRepositoryCondition;
+import com.kholodilin.repogrowth.architecture.ModulePackages;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
+import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 
@@ -267,4 +276,166 @@ class BackendArchitectureTest {
               ROOT + ".collection..",
               ROOT + ".credentials..",
               ROOT + ".identity..");
+
+  /**
+   * Product backend must not re-parse GitHub wire JSON. Collector fills typed collector-contracts;
+   * deleted GitHub*Response / GitHubSnapshotMapper types must stay gone.
+   */
+  @ArchTest
+  static final ArchRule productDoesNotShipGitHubWireDtos =
+      noClasses()
+          .that()
+          .resideInAPackage(ROOT + "..")
+          .should()
+          .haveSimpleNameEndingWith("GitHubRepositoryResponse")
+          .orShould()
+          .haveSimpleNameEndingWith("GitHubSearchItem")
+          .orShould()
+          .haveSimpleName("GitHubSnapshotMapper")
+          .because("GitHub wire mapping belongs in github-collector only")
+          .allowEmptyShould(false);
+
+  @ArchTest
+  static final ArchRule collectionServicesDoNotDependOnJacksonJsonNode =
+      noClasses()
+          .that()
+          .resideInAPackage(ROOT + ".collection.service..")
+          .should()
+          .dependOnClassesThat(
+              DescribedPredicate.describe(
+                  "Jackson JsonNode types",
+                  c ->
+                      c.getName().equals("tools.jackson.databind.JsonNode")
+                          || c.getName().startsWith("tools.jackson.databind.node.")
+                          || c.getName().equals("com.fasterxml.jackson.databind.JsonNode")
+                          || c.getName().startsWith("com.fasterxml.jackson.databind.node.")))
+          .because("collection services apply typed collector-contracts, not GitHub JsonNode trees")
+          .allowEmptyShould(false);
+
+  @ArchTest
+  static final ArchRule topicsServicesDoNotDependOnSearchRepositories =
+      noClasses()
+          .that()
+          .resideInAPackage(ROOT + ".topics.service..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage(ROOT + ".search.repository..")
+          .because("topics must not reach into search persistence")
+          .allowEmptyShould(false);
+
+  @ArchTest
+  static final ArchRule topicsServicesDoNotDependOnSearchCompetitorCardService =
+      noClasses()
+          .that()
+          .resideInAPackage(ROOT + ".topics.service..")
+          .should()
+          .dependOnClassesThat()
+          .haveFullyQualifiedName(ROOT + ".search.service.CompetitorCardService")
+          .because(
+              "topics competitor cards use catalog assembler, not search CompetitorCardService")
+          .allowEmptyShould(false);
+
+  /**
+   * Collection orchestration may call subject-module services, never foreign JDBC repositories.
+   * Planning remains in collection; persistence of domain rows stays with catalog/search/topics/…
+   */
+  @ArchTest
+  static final ArchRule collectionServicesDoNotDependOnForeignRepositories =
+      noClasses()
+          .that()
+          .resideInAPackage(ROOT + ".collection.service..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              ROOT + ".catalog.repository..",
+              ROOT + ".search.repository..",
+              ROOT + ".topics.repository..",
+              ROOT + ".events.repository..",
+              ROOT + ".stats.repository..",
+              ROOT + ".traffic.repository..",
+              ROOT + ".administration.repository..",
+              ROOT + ".credentials.repository..",
+              ROOT + ".identity.repository..")
+          .because("collection services orchestrate via subject-module services only")
+          .allowEmptyShould(false);
+
+  @ArchTest
+  static final ArchRule modulesDoNotDependOnForeignRepositories =
+      classes()
+          .that()
+          .resideInAPackage(ROOT + "..")
+          .and()
+          .resideOutsideOfPackage(ROOT + ".common..")
+          .should(new ForeignRepositoryCondition())
+          .because("a functional module may use only its own repositories")
+          .allowEmptyShould(false);
+
+  @ArchTest
+  static final ArchRule modulesDoNotDependOnForeignControllers =
+      classes()
+          .that()
+          .resideInAPackage(ROOT + "..")
+          .and()
+          .resideOutsideOfPackage(ROOT + ".common..")
+          .should(
+              new ForeignLayerCondition(
+                  "controller", "a functional module must not use foreign controllers"))
+          .allowEmptyShould(false);
+
+  @ArchTest
+  static final ArchRule modulesDoNotDependOnForeignIntegration =
+      classes()
+          .that()
+          .resideInAPackage(ROOT + "..")
+          .and()
+          .resideOutsideOfPackage(ROOT + ".common..")
+          .should(
+              new ForeignLayerCondition(
+                  "integration", "a functional module must not use foreign integration adapters"))
+          .allowEmptyShould(false);
+
+  @ArchTest
+  static final ArchRule backendDoesNotDependOnCollectorImplementation =
+      noClasses()
+          .that()
+          .resideInAPackage(ROOT + "..")
+          .should()
+          .dependOnClassesThat(
+              DescribedPredicate.describe(
+                  "collector implementation (not contracts)",
+                  c ->
+                      c.getPackageName().startsWith("com.kholodilin.collector")
+                          && !c.getPackageName().startsWith("com.kholodilin.collector.contracts")))
+          .because("backend depends on collector-contracts only, never github-collector")
+          .allowEmptyShould(false);
+
+  /** Positive/negative effectiveness checks for the foreign-repository ArchUnit rule. */
+  @Test
+  void foreignRepositoryRuleAllowsOwnRepositoryAndRejectsForeign() {
+    JavaClasses production =
+        new ClassFileImporter()
+            .withImportOption(new ImportOption.DoNotIncludeTests())
+            .importPackages(ROOT);
+    assertThatCode(() -> modulesDoNotDependOnForeignRepositories.check(production))
+        .doesNotThrowAnyException();
+    assertThatCode(() -> collectionServicesDoNotDependOnForeignRepositories.check(production))
+        .doesNotThrowAnyException();
+
+    JavaClasses violating =
+        new ClassFileImporter()
+            .importClasses(
+                com.kholodilin.repogrowth.collection.service.ForeignRepositoryViolationFixture
+                    .class,
+                com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository.class);
+    assertThatThrownBy(() -> modulesDoNotDependOnForeignRepositories.check(violating))
+        .isInstanceOf(AssertionError.class)
+        .hasMessageContaining("foreign repository");
+
+    assertThat(
+            ModulePackages.functionalModule(
+                production.get(ROOT + ".traffic.service.TrafficReadService")))
+        .isEqualTo("traffic");
+    assertThat(ModulePackages.functionalModule(production.get(ROOT + ".common.model.GrowthMath")))
+        .isNull();
+  }
 }

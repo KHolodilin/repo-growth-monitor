@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
+import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.collection.integration.CollectorNodeClient;
 import com.kholodilin.repogrowth.collection.integration.CollectorTransport;
@@ -295,7 +296,7 @@ class OrchestrationIT extends AbstractPostgresTest {
             dispatch.acknowledge(
                 original,
                 new JobAccepted(
-                    1,
+                    CollectorProtocol.VERSION,
                     UUID.randomUUID(),
                     original.jobId(),
                     original.attemptId(),
@@ -316,7 +317,7 @@ class OrchestrationIT extends AbstractPostgresTest {
         claim.jobId());
     var accepted =
         new JobAccepted(
-            1,
+            CollectorProtocol.VERSION,
             UUID.randomUUID(),
             claim.jobId(),
             claim.attemptId(),
@@ -373,7 +374,7 @@ class OrchestrationIT extends AbstractPostgresTest {
             dispatch.acknowledge(
                 claim,
                 new JobAccepted(
-                    1,
+                    CollectorProtocol.VERSION,
                     UUID.randomUUID(),
                     UUID.randomUUID(),
                     claim.attemptId(),
@@ -459,7 +460,7 @@ class OrchestrationIT extends AbstractPostgresTest {
               dispatch.acknowledge(
                   claim,
                   new JobAccepted(
-                      1,
+                      CollectorProtocol.VERSION,
                       UUID.randomUUID(),
                       claim.jobId(),
                       claim.attemptId(),
@@ -516,7 +517,12 @@ class OrchestrationIT extends AbstractPostgresTest {
             dispatch.acknowledge(
                 claim,
                 new JobAccepted(
-                    1, UUID.randomUUID(), job, original, JobState.ACCEPTED, Instant.now())))
+                    CollectorProtocol.VERSION,
+                    UUID.randomUUID(),
+                    job,
+                    original,
+                    JobState.ACCEPTED,
+                    Instant.now())))
         .isFalse();
     JobRequest moved =
         json.readValue(
@@ -574,7 +580,12 @@ class OrchestrationIT extends AbstractPostgresTest {
   void accept(JobRequest job) {
     var accepted =
         new JobAccepted(
-            1, UUID.randomUUID(), job.jobId(), job.attemptId(), JobState.ACCEPTED, Instant.now());
+            CollectorProtocol.VERSION,
+            UUID.randomUUID(),
+            job.jobId(),
+            job.attemptId(),
+            JobState.ACCEPTED,
+            Instant.now());
     server.stubFor(
         com.github.tomakehurst.wiremock.client.WireMock.post(urlEqualTo("/internal/v1/jobs"))
             .willReturn(
@@ -608,7 +619,7 @@ class OrchestrationIT extends AbstractPostgresTest {
     server.stubFor(
         get(urlEqualTo("/internal/v1/status"))
             .willReturn(
-                okJson("{\"schemaVersion\":1,\"accepting\":true,\"executionEnabled\":true}")));
+                okJson("{\"schemaVersion\":2,\"accepting\":true,\"executionEnabled\":true}")));
     assertThat(client.ready("node-a", server.baseUrl())).isTrue();
     server.verify(
         getRequestedFor(urlEqualTo("/internal/v1/status"))

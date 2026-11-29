@@ -1,44 +1,52 @@
 package com.kholodilin.collector.service.collection;
 
-import com.kholodilin.collector.contracts.CollectorProtocol.*;
+import com.kholodilin.collector.contracts.CollectorProtocol;
+import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
+import com.kholodilin.collector.contracts.CollectorProtocol.Metric;
+import com.kholodilin.collector.contracts.CollectorProtocol.RankedRepository;
+import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
+import com.kholodilin.collector.contracts.CollectorProtocol.SourceObservation;
+import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
+import com.kholodilin.collector.contracts.CollectorProtocol.TrafficDay;
 import com.kholodilin.collector.integration.github.AssignedGithubClient;
 import com.kholodilin.collector.model.CollectionContext;
 import com.kholodilin.collector.model.IncompleteObservationException;
-import com.kholodilin.collector.model.github.*;
+import com.kholodilin.collector.model.github.CommitObservation;
+import com.kholodilin.collector.model.github.CommunityFilesObservation;
+import com.kholodilin.collector.model.github.ContributorPage;
+import com.kholodilin.collector.model.github.ContributorTotal;
+import com.kholodilin.collector.model.github.IssueObservation;
+import com.kholodilin.collector.model.github.IssuePage;
+import com.kholodilin.collector.model.github.PopularSources;
+import com.kholodilin.collector.model.github.PullObservation;
+import com.kholodilin.collector.model.github.PullPage;
+import com.kholodilin.collector.model.github.ReadmeObservation;
+import com.kholodilin.collector.model.github.ReleaseObservation;
+import com.kholodilin.collector.model.github.ReleasePage;
+import com.kholodilin.collector.model.github.RepositoryObservation;
+import com.kholodilin.collector.model.github.RepositoryPage;
+import com.kholodilin.collector.model.github.SearchObservation;
+import com.kholodilin.collector.model.github.SocialPreview;
+import com.kholodilin.collector.model.github.TrafficSeries;
 import com.kholodilin.collector.service.ObservationCheckpoint;
 import java.time.LocalDate;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import lombok.RequiredArgsConstructor;
 
 /**
  * Sequences assigned collection with typed GitHub observations and per-key checkpoints. Does not
- * build GitHub URLs or parse GitHub JSON fields.
+ * build GitHub URLs or parse GitHub JSON fields. Fills typed {@link Snapshot} contract fields only.
  */
 @RequiredArgsConstructor
 public final class AssignedTaskCollectionService {
   private final ObservationCheckpoint checkpoint;
   private final AssignedGithubClient github;
 
-  /** Growth-history page family; {@link #checkpointPrefix} is the stable checkpoint key prefix. */
-  private enum ArrayHistory {
-    ISSUES("issues"),
-    PULLS("pulls"),
-    RELEASES("releases");
-
-    private final String checkpointPrefix;
-
-    ArrayHistory(String checkpointPrefix) {
-      this.checkpointPrefix = checkpointPrefix;
-    }
-
-    String checkpointPrefix() {
-      return checkpointPrefix;
-    }
-  }
-
-  /** Accumulates Snapshot pieces while a scenario runs. */
   private static final class Draft {
-    final Map<String, String> metadata = new TreeMap<>();
     final Map<Metric, Long> metrics = new EnumMap<>(Metric.class);
     List<String> contributorLogins;
     final List<TrafficDay> traffic = new ArrayList<>();
@@ -46,9 +54,25 @@ public final class AssignedTaskCollectionService {
     final List<RankedRepository> rankings = new ArrayList<>();
     Long totalResults;
     Integer trackedPosition;
+    RepositoryObservation repository;
+    List<RepositoryObservation> discovered = List.of();
+    ReadmeObservation readme;
+    CommunityFilesObservation community;
+    CommitObservation latestCommit;
+    ReleaseObservation latestRelease;
+    boolean releaseFetched;
+    boolean securityPolicyPresent;
+    boolean issueTemplatePresent;
+    SocialPreview socialPreview;
+    List<IssueObservation> issues = List.of();
+    List<PullObservation> pulls = List.of();
+    List<ReleaseObservation> releases = List.of();
+    List<ContributorPage.ContributorEntry> contributors = List.of();
+    CommitObservation readmeCommit;
+    Boolean publicScopeVerified;
+    int sourceWindowPages;
   }
 
-  /** Per-day traffic cells; null means missing observation (not zero). */
   private static final class TrafficAcc {
     Long views;
     Long uniqueViews;
@@ -59,7 +83,7 @@ public final class AssignedTaskCollectionService {
   public Snapshot collect(CollectionContext context, JobRequest job) {
     String origin = context.trustedOrigin();
     Draft draft = new Draft();
-    draft.metadata.put("sourceWindowPages", Integer.toString(github.maximumPages()));
+    draft.sourceWindowPages = github.maximumPages();
     switch (job.type()) {
       case STATS -> collectStats(context, origin, job, draft);
       case GROWTH_EVENTS -> collectGrowthEvents(context, origin, job, draft);
@@ -68,6 +92,10 @@ public final class AssignedTaskCollectionService {
       case REFERRERS, POPULAR_PATHS -> collectPopularSources(context, origin, job, draft);
       case SEARCH_QUERY, TOPIC_WATCH -> collectSearch(context, origin, job, draft);
     }
+    return toSnapshot(context, draft);
+  }
+
+  private Snapshot toSnapshot(CollectionContext context, Draft draft) {
     return new Snapshot(
         checkpoint.observedAt(context),
         true,
@@ -78,77 +106,105 @@ public final class AssignedTaskCollectionService {
         draft.rankings,
         draft.totalResults,
         draft.trackedPosition,
-        draft.metadata,
+        draft.repository == null ? null : toContractRepository(draft.repository),
+        draft.discovered.stream().map(this::toContractRepository).toList(),
+        draft.readme == null || !draft.readme.present()
+            ? null
+            : new CollectorProtocol.ReadmeObservation(
+                draft.readme.name(), draft.readme.sha(), draft.readme.text()),
+        draft.community == null || !draft.community.present()
+            ? null
+            : new CollectorProtocol.CommunityFilesObservation(
+                draft.community.hasReadme(),
+                draft.community.hasLicense(),
+                draft.community.hasCodeOfConduct(),
+                draft.community.hasContributing(),
+                draft.community.hasIssueTemplate(),
+                draft.community.hasPullRequestTemplate()),
+        draft.latestCommit == null ? null : draft.latestCommit.committedAt(),
+        draft.latestRelease == null || !draft.latestRelease.present()
+            ? null
+            : toContractRelease(draft.latestRelease),
+        draft.releaseFetched,
+        draft.securityPolicyPresent,
+        draft.issueTemplatePresent,
+        draft.socialPreview == null || !draft.socialPreview.usable()
+            ? null
+            : new CollectorProtocol.SocialPreviewObservation(
+                draft.socialPreview.usesCustomOpenGraphImage(),
+                draft.socialPreview.openGraphImageUrl()),
+        draft.issues.stream().map(this::toContractIssue).toList(),
+        draft.pulls.stream().map(this::toContractPull).toList(),
+        draft.releases.stream()
+            .filter(ReleaseObservation::present)
+            .map(this::toContractRelease)
+            .toList(),
+        draft.contributors.stream()
+            .map(c -> new CollectorProtocol.ContributorObservation(c.login(), c.type()))
+            .toList(),
+        draft.readmeCommit == null ? null : draft.readmeCommit.committedAt(),
+        draft.publicScopeVerified,
+        draft.sourceWindowPages,
         List.of());
   }
 
   private void collectStats(CollectionContext context, String origin, JobRequest job, Draft draft) {
     collectRepositoryCore(context, origin, job, draft);
-    keep(
-        draft.metadata,
-        "community",
+    draft.community =
         checkpoint.get(
-            context, "community", OpaqueDocument.class, () -> github.community(origin, job)));
-    keep(
-        draft.metadata,
-        "latestCommits",
+            context,
+            "community",
+            CommunityFilesObservation.class,
+            () -> github.community(origin, job));
+    draft.latestCommit =
         checkpoint.get(
             context,
             "latest-commit",
-            OpaqueDocument.class,
-            () -> github.latestCommit(origin, job)));
-    keep(
-        draft.metadata,
-        "latestRelease",
+            CommitObservation.class,
+            () -> github.latestCommit(origin, job));
+    draft.latestRelease =
         checkpoint.get(
             context,
             "latest-release",
-            OpaqueDocument.class,
-            () -> github.latestRelease(origin, job)));
-    draft.metadata.put("releaseFetched", "true");
-    draft.metadata.put(
-        "securityPolicy",
-        Boolean.toString(
-            contentExistsAny(
-                context,
-                origin,
-                job,
-                "security:",
-                List.of(".github/SECURITY.md", "SECURITY.md", "docs/SECURITY.md"))));
-    draft.metadata.put(
-        "issueTemplate",
-        Boolean.toString(
-            contentExistsAny(
-                context,
-                origin,
-                job,
-                "issue-template:",
-                List.of(
-                    ".github/ISSUE_TEMPLATE",
-                    ".github/ISSUE_TEMPLATE.md",
-                    "ISSUE_TEMPLATE.md",
-                    "docs/ISSUE_TEMPLATE.md"))));
+            ReleaseObservation.class,
+            () -> github.latestRelease(origin, job));
+    draft.releaseFetched = true;
+    draft.securityPolicyPresent =
+        contentExistsAny(
+            context,
+            origin,
+            job,
+            "security:",
+            List.of(".github/SECURITY.md", "SECURITY.md", "docs/SECURITY.md"));
+    draft.issueTemplatePresent =
+        contentExistsAny(
+            context,
+            origin,
+            job,
+            "issue-template:",
+            List.of(
+                ".github/ISSUE_TEMPLATE",
+                ".github/ISSUE_TEMPLATE.md",
+                "ISSUE_TEMPLATE.md",
+                "docs/ISSUE_TEMPLATE.md"));
   }
 
   private void collectGrowthEvents(
       CollectionContext context, String origin, JobRequest job, Draft draft) {
-    OpaqueDocument readme = collectRepositoryCore(context, origin, job, draft);
-    draft.metadata.put("issues", collectArrayPages(context, origin, job, ArrayHistory.ISSUES));
-    draft.metadata.put("pulls", collectArrayPages(context, origin, job, ArrayHistory.PULLS));
-    draft.metadata.put("releases", collectArrayPages(context, origin, job, ArrayHistory.RELEASES));
+    ReadmeObservation readme = collectRepositoryCore(context, origin, job, draft);
+    draft.issues = collectIssues(context, origin, job);
+    draft.pulls = collectPulls(context, origin, job);
+    draft.releases = collectReleases(context, origin, job);
     if (readme.present() && readme.name() != null)
-      keep(
-          draft.metadata,
-          "readmeCommits",
+      draft.readmeCommit =
           checkpoint.get(
               context,
               "readme-commit",
-              OpaqueDocument.class,
-              () -> github.readmeCommits(origin, job, readme.name())));
+              CommitObservation.class,
+              () -> github.readmeCommits(origin, job, readme.name()));
   }
 
-  /** Shared repository / contributors / readme / social-preview for STATS and GROWTH_EVENTS. */
-  private OpaqueDocument collectRepositoryCore(
+  private ReadmeObservation collectRepositoryCore(
       CollectionContext context, String origin, JobRequest job, Draft draft) {
     RepositoryObservation remote =
         checkpoint.get(
@@ -156,12 +212,11 @@ public final class AssignedTaskCollectionService {
             "repository",
             RepositoryObservation.class,
             () -> github.repository(origin, job));
-    keep(draft.metadata, "repository", remote.rawJson());
+    draft.repository = remote;
     draft.metrics.put(Metric.STARS, remote.stars());
     draft.metrics.put(Metric.FORKS, remote.forks());
     if (remote.watchers() != null) draft.metrics.put(Metric.WATCHERS, remote.watchers());
     List<ContributorPage.ContributorEntry> contributors = new ArrayList<>();
-    List<String> contributorPages = new ArrayList<>();
     ContributorPage lastContributors = null;
     for (int page = 1; page <= github.maximumPages(); page++) {
       int current = page;
@@ -173,9 +228,9 @@ public final class AssignedTaskCollectionService {
               () -> github.contributorsPage(origin, job, current));
       lastContributors = slice;
       contributors.addAll(slice.items());
-      contributorPages.add(slice.rawJson());
       if (!slice.hasNext()) break;
     }
+    draft.contributors = List.copyOf(contributors);
     draft.contributorLogins =
         contributors.stream()
             .map(ContributorPage.ContributorEntry::login)
@@ -190,50 +245,45 @@ public final class AssignedTaskCollectionService {
             ContributorTotal.class,
             () -> github.contributorCount(origin, job));
     draft.metrics.put(Metric.CONTRIBUTORS, count.total());
-    draft.metadata.put("contributors", github.mergeJsonArrays(contributorPages));
-    // Page budget exhausted while the last page still looks full: logins may be incomplete.
     if (lastContributors != null && lastContributors.hasNext()) draft.contributorLogins = null;
-    OpaqueDocument readme =
-        checkpoint.get(context, "readme", OpaqueDocument.class, () -> github.readme(origin, job));
-    keep(draft.metadata, "readme", readme);
-    SocialPreview preview =
+    ReadmeObservation readme =
+        checkpoint.get(
+            context, "readme", ReadmeObservation.class, () -> github.readme(origin, job));
+    draft.readme = readme;
+    draft.socialPreview =
         checkpoint.get(
             context,
             "social-preview",
             SocialPreview.class,
             () -> github.socialPreview(origin, job));
-    if (preview.usable()) keep(draft.metadata, "socialPreview", preview.repositoryJson());
     return readme;
   }
 
   private void collectDiscovery(
       CollectionContext context, String origin, JobRequest job, Draft draft) {
-    List<String> pages = new ArrayList<>();
-    int totalItems = 0;
-    JsonArrayPage lastRepositories = null;
+    List<RepositoryObservation> all = new ArrayList<>();
+    RepositoryPage last = null;
     for (int page = 1; page <= github.maximumPages(); page++) {
       int current = page;
-      JsonArrayPage slice =
+      RepositoryPage slice =
           checkpoint.get(
               context,
               "accessible-repositories:" + current,
-              JsonArrayPage.class,
+              RepositoryPage.class,
               () -> github.accessibleRepositoriesPage(origin, job, current));
-      lastRepositories = slice;
-      pages.add(slice.rawJson());
-      totalItems += slice.size();
+      last = slice;
+      all.addAll(slice.items());
       if (!slice.hasNext()) break;
     }
-    // Page budget exhausted while the last page still looks full: result may be incomplete.
-    if (lastRepositories != null && lastRepositories.hasNext())
-      throw new IncompleteObservationException();
-    JsonArrayPage accessible = new JsonArrayPage(github.mergeJsonArrays(pages), totalItems, false);
-    // No repository yet (empty install): publish everything the credential can see.
-    draft.metadata.put(
-        "repositories",
+    if (last != null && last.hasNext()) throw new IncompleteObservationException();
+    draft.discovered =
         job.repository() == null
-            ? github.accessibleRepositoriesMetadata(accessible)
-            : github.ownedRepositoriesMetadata(accessible, job.repository().owner()));
+            ? List.copyOf(all)
+            : all.stream()
+                .filter(item ->
+                    item.owner() != null
+                        && item.owner().login().equalsIgnoreCase(job.repository().owner()))
+                .toList();
   }
 
   private void collectTraffic(
@@ -292,11 +342,21 @@ public final class AssignedTaskCollectionService {
     int rank = 1;
     for (var hit : data.items())
       draft.rankings.add(
-          new RankedRepository(hit.id(), hit.fullName(), rank++, hit.stars(), hit.forks()));
-    draft.metadata.put(
-        "publicScopeVerified", Boolean.toString(job.parameters().publicOnly() && data.allPublic()));
-    keep(draft.metadata, "search", data.rawJson());
-    draft.metadata.put("enrichmentStatus", "DEFERRED");
+          new RankedRepository(
+              hit.id(),
+              hit.fullName(),
+              rank++,
+              hit.stars(),
+              hit.forks(),
+              hit.ownerLogin(),
+              hit.language(),
+              hit.description(),
+              hit.htmlUrl(),
+              hit.createdAt(),
+              hit.updatedAt(),
+              hit.pushedAt(),
+              hit.knownPublic()));
+    draft.publicScopeVerified = job.parameters().publicOnly() && data.allPublic();
   }
 
   private boolean contentExistsAny(
@@ -315,27 +375,55 @@ public final class AssignedTaskCollectionService {
     return false;
   }
 
-  private String collectArrayPages(
-      CollectionContext context, String origin, JobRequest job, ArrayHistory history) {
-    List<String> pages = new ArrayList<>();
+  private List<IssueObservation> collectIssues(
+      CollectionContext context, String origin, JobRequest job) {
+    List<IssueObservation> items = new ArrayList<>();
     for (int page = 1; page <= github.maximumPages(); page++) {
       int current = page;
-      String key = history.checkpointPrefix() + ":" + current;
-      JsonArrayPage slice =
+      IssuePage slice =
           checkpoint.get(
               context,
-              key,
-              JsonArrayPage.class,
-              () ->
-                  switch (history) {
-                    case ISSUES -> github.issuesPage(origin, job, current);
-                    case PULLS -> github.pullsPage(origin, job, current);
-                    case RELEASES -> github.releasesPage(origin, job, current);
-                  });
-      pages.add(slice.rawJson());
+              "issues:" + current,
+              IssuePage.class,
+              () -> github.issuesPage(origin, job, current));
+      items.addAll(slice.items());
       if (!slice.hasNext()) break;
     }
-    return github.mergeJsonArrays(pages);
+    return List.copyOf(items);
+  }
+
+  private List<PullObservation> collectPulls(
+      CollectionContext context, String origin, JobRequest job) {
+    List<PullObservation> items = new ArrayList<>();
+    for (int page = 1; page <= github.maximumPages(); page++) {
+      int current = page;
+      PullPage slice =
+          checkpoint.get(
+              context,
+              "pulls:" + current,
+              PullPage.class,
+              () -> github.pullsPage(origin, job, current));
+      items.addAll(slice.items());
+      if (!slice.hasNext()) break;
+    }
+    return List.copyOf(items);
+  }
+
+  private List<ReleaseObservation> collectReleases(
+      CollectionContext context, String origin, JobRequest job) {
+    List<ReleaseObservation> items = new ArrayList<>();
+    for (int page = 1; page <= github.maximumPages(); page++) {
+      int current = page;
+      ReleasePage slice =
+          checkpoint.get(
+              context,
+              "releases:" + current,
+              ReleasePage.class,
+              () -> github.releasesPage(origin, job, current));
+      items.addAll(slice.items());
+      if (!slice.hasNext()) break;
+    }
+    return List.copyOf(items);
   }
 
   private static List<TrafficDay> mergeTraffic(TrafficSeries views, TrafficSeries clones) {
@@ -357,12 +445,75 @@ public final class AssignedTaskCollectionService {
     return traffic;
   }
 
-  private static void keep(Map<String, String> metadata, String key, OpaqueDocument document) {
-    if (document != null && document.present()) keep(metadata, key, document.rawJson());
+  private CollectorProtocol.RepositoryObservation toContractRepository(
+      RepositoryObservation remote) {
+    CollectorProtocol.OwnerObservation owner =
+        remote.owner() == null
+            ? null
+            : new CollectorProtocol.OwnerObservation(
+                remote.owner().githubId(),
+                remote.owner().login(),
+                remote.owner().type(),
+                remote.owner().avatarUrl(),
+                remote.owner().htmlUrl());
+    return new CollectorProtocol.RepositoryObservation(
+        remote.githubId(),
+        remote.name(),
+        remote.fullName(),
+        remote.description(),
+        remote.privateRepository(),
+        remote.visibility(),
+        remote.defaultBranch(),
+        remote.language(),
+        remote.fork(),
+        remote.archived(),
+        remote.stars(),
+        remote.watchers(),
+        remote.forks(),
+        remote.openIssues(),
+        remote.htmlUrl(),
+        remote.createdAt(),
+        remote.updatedAt(),
+        remote.pushedAt(),
+        owner,
+        remote.topics(),
+        remote.homepage(),
+        remote.licenseKey());
   }
 
-  private static void keep(Map<String, String> metadata, String key, String rawJson) {
-    if (rawJson != null && !rawJson.isBlank() && !"null".equals(rawJson))
-      metadata.put(key, rawJson);
+  private CollectorProtocol.ReleaseObservation toContractRelease(ReleaseObservation release) {
+    return new CollectorProtocol.ReleaseObservation(
+        release.id(),
+        release.draft(),
+        release.tagName(),
+        release.name(),
+        release.htmlUrl(),
+        release.publishedAt(),
+        release.createdAt());
+  }
+
+  private CollectorProtocol.IssueObservation toContractIssue(IssueObservation issue) {
+    return new CollectorProtocol.IssueObservation(
+        issue.id(),
+        issue.title(),
+        issue.state(),
+        issue.htmlUrl(),
+        issue.createdAt(),
+        issue.actorLogin(),
+        issue.actorType(),
+        issue.pullRequest(),
+        issue.goodFirstIssue());
+  }
+
+  private CollectorProtocol.PullObservation toContractPull(PullObservation pull) {
+    return new CollectorProtocol.PullObservation(
+        pull.id(),
+        pull.title(),
+        pull.htmlUrl(),
+        pull.createdAt(),
+        pull.mergedAt(),
+        pull.actorLogin(),
+        pull.actorType(),
+        pull.merged());
   }
 }

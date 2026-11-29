@@ -25,6 +25,8 @@ import com.kholodilin.repogrowth.catalog.model.OwnerType;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.model.RepositorySignals;
 import com.kholodilin.repogrowth.catalog.service.ActivityClassifier;
+import com.kholodilin.repogrowth.catalog.service.CompetitorCard;
+import com.kholodilin.repogrowth.catalog.service.DashboardResponse;
 import com.kholodilin.repogrowth.catalog.service.HealthCheckItem;
 import com.kholodilin.repogrowth.catalog.service.PortfolioDashboardService;
 import com.kholodilin.repogrowth.catalog.service.RepositoryHealthResponse;
@@ -81,6 +83,12 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+/**
+ * Explicit cross-module resource/admin API contract suite (WebMvc slice). Controllers from many
+ * functional modules are exercised together against shared exception handling and JSON mapping.
+ * This is not a production-security test ({@code WebMvcTestSecurityConfig} permits all); keep
+ * authorization coverage in identity/security ITs.
+ */
 @WebMvcTest(
     controllers = {
       RepositoryController.class,
@@ -303,15 +311,14 @@ class ApiControllersWebMvcTest {
     when(searchQueryService.series(5L)).thenReturn(new SearchQueryService.SearchSeries(List.of()));
     when(competitorCardService.card(5L, 1L))
         .thenReturn(
-            new CompetitorCardService.CompetitorCard(
+            new CompetitorCard(
                 1L,
                 "other/repo",
                 "A neighbor worth reading",
                 "https://github.com/other/repo",
                 List.of("kafka"),
                 List.of(new HealthCheckItem("Repository description exists", true)),
-                List.of(
-                    new CompetitorCardService.CompetitorPoint(LocalDate.of(2026, 9, 23), 10, 2))));
+                List.of(new CompetitorCard.CompetitorPoint(LocalDate.of(2026, 9, 23), 10, 2))));
     GrowthEvent event =
         new GrowthEvent(
             1L,
@@ -395,20 +402,28 @@ class ApiControllersWebMvcTest {
     when(topicVisibilityService.results(3L)).thenReturn(topicResults);
     when(topicCompetitorService.card(eq(13L), eq("outbox"), eq("all"), eq(2L)))
         .thenReturn(
-            new CompetitorCardService.CompetitorCard(
+            new CompetitorCard(
                 2L,
                 "big/outbox",
                 "A neighbor worth reading",
                 "https://github.com/big/outbox",
                 List.of("kafka"),
                 List.of(new HealthCheckItem("Repository description exists", true)),
-                List.of(
-                    new CompetitorCardService.CompetitorPoint(LocalDate.of(2026, 9, 23), 10, 2))));
-    when(analyticsService.dashboard(anyString(), any(), anyBoolean())).thenReturn(null);
-    when(analyticsService.portfolio(anyString(), anyBoolean())).thenReturn(null);
+                List.of(new CompetitorCard.CompetitorPoint(LocalDate.of(2026, 9, 23), 10, 2))));
+    when(analyticsService.dashboard(anyString(), any(), anyBoolean()))
+        .thenReturn(org.mockito.Mockito.mock(DashboardResponse.class));
+    when(analyticsService.portfolio(anyString(), anyBoolean()))
+        .thenReturn(org.mockito.Mockito.mock(PortfolioDashboardService.PortfolioSnapshot.class));
     when(adminTrafficService.snapshotHistory(eq(13L), any(), any(), any(), anyBoolean()))
-        .thenReturn(null);
-    when(adminStatsHistoryService.statsHistory(eq(13L), anyString())).thenReturn(null);
+        .thenReturn(
+            org.mockito.Mockito.mock(
+                com.kholodilin.repogrowth.traffic.service.AdminTrafficService
+                    .SnapshotHistoryResponse.class));
+    when(adminStatsHistoryService.statsHistory(eq(13L), anyString()))
+        .thenReturn(
+            org.mockito.Mockito.mock(
+                com.kholodilin.repogrowth.stats.service.AdminStatsHistoryService
+                    .RepositoryStatsHistory.class));
   }
 
   @Test
@@ -510,11 +525,18 @@ class ApiControllersWebMvcTest {
         .andExpect(jsonPath("$.fullName").value("big/outbox"))
         .andExpect(jsonPath("$.points[0].stars").value(10));
     mockMvc.perform(get("/api/v1/topic-runs/3/results")).andExpect(status().isOk());
-    mockMvc.perform(get("/api/v1/dashboard")).andExpect(status().isOk());
-    mockMvc.perform(get("/api/v1/portfolio")).andExpect(status().isOk());
+    mockMvc
+        .perform(get("/api/v1/dashboard"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$").isMap());
+    mockMvc
+        .perform(get("/api/v1/portfolio"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$").isMap());
     mockMvc
         .perform(get("/api/v1/repositories/13/traffic/snapshot-history"))
-        .andExpect(status().isOk());
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$").isMap());
     mockMvc
         .perform(
             get(

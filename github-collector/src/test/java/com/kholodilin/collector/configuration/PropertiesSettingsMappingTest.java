@@ -158,6 +158,91 @@ class PropertiesSettingsMappingTest {
   }
 
   @Test
+  void capacityAndExecutionBoundaryPoliciesAreEnforced() {
+    assertThat(new CapacityProperties(1, 1024, 256).maxJobs()).isEqualTo(1);
+    assertThatThrownBy(() -> new CapacityProperties(-1, 1024, 256))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new CapacityProperties(1, 1023, 256))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new CapacityProperties(1, 1024, 255))
+        .isInstanceOf(IllegalArgumentException.class);
+
+    assertThat(
+            new ExecutionProperties(
+                    true,
+                    URI.create("https://api.github.com"),
+                    false,
+                    Duration.ofSeconds(45),
+                    Duration.ofMillis(1),
+                    Duration.ofSeconds(15),
+                    1,
+                    1,
+                    1024)
+                .maximumPayloadBytes())
+        .isEqualTo(1024);
+    assertThatThrownBy(() ->
+            new ExecutionProperties(
+                true,
+                URI.create("https://api.github.com"),
+                false,
+                Duration.ofSeconds(45),
+                Duration.ofMillis(1),
+                Duration.ofSeconds(15),
+                -1,
+                1,
+                1024))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new ExecutionProperties(
+                true,
+                URI.create("https://api.github.com"),
+                false,
+                Duration.ofSeconds(45),
+                Duration.ofMillis(1),
+                Duration.ofSeconds(15),
+                21,
+                1,
+                1024))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new ExecutionProperties(
+                true,
+                URI.create("https://api.github.com"),
+                false,
+                Duration.ofSeconds(45),
+                Duration.ofMillis(1),
+                Duration.ofSeconds(15),
+                1,
+                101,
+                1024))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new ExecutionProperties(
+                true,
+                URI.create("https://api.github.com"),
+                false,
+                Duration.ofSeconds(45),
+                Duration.ofMillis(1),
+                Duration.ofSeconds(15),
+                1,
+                1,
+                1023))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new ExecutionProperties(
+                true,
+                URI.create("https://api.github.com"),
+                false,
+                Duration.ofSeconds(45),
+                Duration.ofMillis(1),
+                Duration.ofSeconds(16),
+                1,
+                1,
+                1024))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
   void gitHubClientPropertiesMapPacingAndRetryToSettings() {
     var defaults = new GitHubClientProperties(null, null);
 

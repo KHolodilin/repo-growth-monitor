@@ -3,17 +3,17 @@ package com.kholodilin.repogrowth.topics.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.kholodilin.repogrowth.catalog.model.CompetitorProfile;
 import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
 import com.kholodilin.repogrowth.catalog.model.OwnerType;
 import com.kholodilin.repogrowth.catalog.model.Repository;
+import com.kholodilin.repogrowth.catalog.repository.CompetitorProfileJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
+import com.kholodilin.repogrowth.catalog.service.CompetitorCard;
 import com.kholodilin.repogrowth.catalog.service.HealthCheckItem;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.repository.SqlTime;
-import com.kholodilin.repogrowth.search.model.CompetitorProfile;
-import com.kholodilin.repogrowth.search.repository.CompetitorProfileJdbcRepository;
-import com.kholodilin.repogrowth.search.service.CompetitorCardService;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
 import com.kholodilin.repogrowth.topics.model.TopicWatch;
 import com.kholodilin.repogrowth.topics.repository.TopicWatchJdbcRepository;
@@ -101,10 +101,8 @@ class TopicCompetitorIT extends AbstractPostgresTest {
   void usesTheCachedProfileAndBreaksTheLineOnACollectedDayWithoutThisRepository() {
     profileRepository.save(profile(500L, "other/repo", "A production-ready neighbor.", true));
 
-    CompetitorCardService.CompetitorCard first =
-        topicCompetitorService.card(repository.id(), "kafka", "all", 500L);
-    CompetitorCardService.CompetitorCard second =
-        topicCompetitorService.card(repository.id(), "kafka", "all", 500L);
+    CompetitorCard first = topicCompetitorService.card(repository.id(), "kafka", "all", 500L);
+    CompetitorCard second = topicCompetitorService.card(repository.id(), "kafka", "all", 500L);
 
     assertThat(first.fullName()).isEqualTo("other/repo");
     assertThat(first.description()).contains("production-ready");
@@ -115,7 +113,7 @@ class TopicCompetitorIT extends AbstractPostgresTest {
         .doesNotContain("Search Queries configured");
     assertThat(first.discoverability()).hasSize(12);
     assertThat(first.points())
-        .extracting(CompetitorCardService.CompetitorPoint::date)
+        .extracting(CompetitorCard.CompetitorPoint::date)
         .containsExactly(older, newer);
     assertThat(first.points().get(0).stars()).isEqualTo(10);
     assertThat(first.points().get(0).forks()).isEqualTo(1);
@@ -128,12 +126,11 @@ class TopicCompetitorIT extends AbstractPostgresTest {
   void keepsLanguageResultsSeparateAndRejectsARepositoryThatNeverAppeared() {
     profileRepository.save(profile(700L, "lang/only", "Language scoped neighbor.", false));
 
-    CompetitorCardService.CompetitorCard card =
-        topicCompetitorService.card(repository.id(), "kafka", "language", 700L);
+    CompetitorCard card = topicCompetitorService.card(repository.id(), "kafka", "language", 700L);
 
     assertThat(card.fullName()).isEqualTo("lang/only");
     assertThat(card.points())
-        .extracting(CompetitorCardService.CompetitorPoint::date)
+        .extracting(CompetitorCard.CompetitorPoint::date)
         .containsExactly(newer);
     assertThat(card.points().getFirst().stars()).isEqualTo(8);
     assertThatThrownBy(() -> topicCompetitorService.card(repository.id(), "kafka", "all", 700L))

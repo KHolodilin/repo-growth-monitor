@@ -5,12 +5,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
+import com.kholodilin.collector.contracts.CollectorProtocol.RankedRepository;
 import com.kholodilin.repogrowth.catalog.model.ActivityStatus;
 import com.kholodilin.repogrowth.catalog.model.Repository;
-import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
 import com.kholodilin.repogrowth.catalog.service.ActivityClassifier;
-import com.kholodilin.repogrowth.collection.integration.github.GitHubOwnerResponse;
-import com.kholodilin.repogrowth.collection.integration.github.GitHubSearchItem;
+import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
 import com.kholodilin.repogrowth.search.model.SearchResult;
 import java.time.Duration;
 import java.time.Instant;
@@ -24,7 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class RepositoryEnricherTest {
 
-  @Mock RepositoryJdbcRepository repositoryJdbcRepository;
+  @Mock CatalogSnapshotApply catalog;
   @Mock ActivityClassifier activityClassifier;
 
   private final Instant now = Instant.parse("2026-09-23T06:00:00Z");
@@ -32,16 +31,17 @@ class RepositoryEnricherTest {
 
   @BeforeEach
   void setUp() {
-    enricher = new RepositoryEnricher(repositoryJdbcRepository, activityClassifier);
+    enricher = new RepositoryEnricher(catalog, activityClassifier);
   }
 
   @Test
-  void fromSearchItemUsesFallbackOwnerAndUrl() {
+  void fromRankingUsesFallbackOwnerAndUrl() {
     when(activityClassifier.classify(any())).thenReturn(ActivityStatus.ACTIVE);
-    when(repositoryJdbcRepository.findByGithubId(9L)).thenReturn(Optional.empty());
-    GitHubSearchItem item =
-        new GitHubSearchItem(9L, "acme/demo", null, 3, 1, "Java", "desc", null, now, now, now);
-    SearchResult result = enricher.fromSearchItem(4L, 2, item);
+    when(catalog.findByGithubId(9L)).thenReturn(Optional.empty());
+    RankedRepository item =
+        new RankedRepository(
+            "9", "acme/demo", 2, 3, 1, "", "Java", "desc", null, now, now, now, true);
+    SearchResult result = enricher.fromRanking(4L, 2, item);
     assertThat(result.owner()).isEmpty();
     assertThat(result.htmlUrl()).isEqualTo("https://github.com/acme/demo");
     assertThat(result.activityStatus()).isEqualTo(ActivityStatus.ACTIVE);
@@ -49,14 +49,14 @@ class RepositoryEnricherTest {
   }
 
   @Test
-  void fromSearchItemPrefersTheEnrichedRepositoryCache() {
+  void fromRankingPrefersTheEnrichedRepositoryCache() {
     Repository cached = repository(now.minus(Duration.ofHours(1)));
     when(activityClassifier.classify(any())).thenReturn(ActivityStatus.ACTIVE);
-    when(repositoryJdbcRepository.findByGithubId(9L)).thenReturn(Optional.of(cached));
+    when(catalog.findByGithubId(9L)).thenReturn(Optional.of(cached));
     when(activityClassifier.classify(eq(false), eq(cached.activityAt())))
         .thenReturn(ActivityStatus.LOW_ACTIVITY);
 
-    SearchResult result = enricher.fromSearchItem(4L, 2, item());
+    SearchResult result = enricher.fromRanking(4L, 2, item());
 
     assertThat(result.fullName()).isEqualTo("acme/demo");
     assertThat(result.owner()).isEqualTo("acme");
@@ -70,11 +70,11 @@ class RepositoryEnricherTest {
   }
 
   @Test
-  void fromSearchItemIgnoresACachedRepositoryThatWasNeverEnriched() {
+  void fromRankingIgnoresACachedRepositoryThatWasNeverEnriched() {
     when(activityClassifier.classify(any())).thenReturn(ActivityStatus.ACTIVE);
-    when(repositoryJdbcRepository.findByGithubId(9L)).thenReturn(Optional.of(repository(null)));
+    when(catalog.findByGithubId(9L)).thenReturn(Optional.of(repository(null)));
 
-    SearchResult result = enricher.fromSearchItem(4L, 2, item());
+    SearchResult result = enricher.fromRanking(4L, 2, item());
 
     assertThat(result.stars()).isEqualTo(3);
     assertThat(result.contributors()).isZero();
@@ -83,23 +83,25 @@ class RepositoryEnricherTest {
   }
 
   @Test
-  void fromSearchItemKeepsSearchMetadataWhenTheEnrichedCacheLacksIt() {
+  void fromRankingKeepsSearchMetadataWhenTheEnrichedCacheLacksIt() {
     Instant searchCreatedAt = Instant.parse("2020-01-01T00:00:00Z");
     Instant searchUpdatedAt = Instant.parse("2021-01-01T00:00:00Z");
     Instant searchPushedAt = Instant.parse("2022-01-01T00:00:00Z");
-    GitHubSearchItem item =
-        new GitHubSearchItem(
-            9L,
+    RankedRepository item =
+        new RankedRepository(
+            "9",
             "acme/demo",
-            new GitHubOwnerResponse(1L, "acme", "User", null, null),
+            2,
             3,
             1,
+            "acme",
             "Kotlin",
             "from search",
             "https://github.com/acme/demo",
             searchCreatedAt,
             searchUpdatedAt,
-            searchPushedAt);
+            searchPushedAt,
+            true);
     Repository sparse =
         new Repository(
             13L,
@@ -128,11 +130,11 @@ class RepositoryEnricherTest {
             now,
             now);
     when(activityClassifier.classify(any())).thenReturn(ActivityStatus.ACTIVE);
-    when(repositoryJdbcRepository.findByGithubId(9L)).thenReturn(Optional.of(sparse));
+    when(catalog.findByGithubId(9L)).thenReturn(Optional.of(sparse));
     when(activityClassifier.classify(eq(false), eq(searchPushedAt)))
         .thenReturn(ActivityStatus.LOW_ACTIVITY);
 
-    SearchResult result = enricher.fromSearchItem(4L, 2, item);
+    SearchResult result = enricher.fromRanking(4L, 2, item);
 
     assertThat(result.language()).isEqualTo("Kotlin");
     assertThat(result.description()).isEqualTo("from search");
@@ -142,19 +144,21 @@ class RepositoryEnricherTest {
     assertThat(result.activityStatus()).isEqualTo(ActivityStatus.LOW_ACTIVITY);
   }
 
-  private GitHubSearchItem item() {
-    return new GitHubSearchItem(
-        9L,
+  private RankedRepository item() {
+    return new RankedRepository(
+        "9",
         "acme/demo",
-        new GitHubOwnerResponse(1L, "acme", "User", null, null),
+        2,
         3,
         1,
+        "acme",
         "Java",
         "desc",
         "https://github.com/acme/demo",
         now,
         now,
-        now);
+        now,
+        true);
   }
 
   private Repository repository(Instant enrichedAt) {
@@ -176,13 +180,13 @@ class RepositoryEnricherTest {
         1,
         7,
         false,
-        now,
-        now,
-        now,
-        now,
+        now.minus(Duration.ofDays(10)),
+        now.minus(Duration.ofDays(1)),
+        now.minus(Duration.ofHours(2)),
+        null,
         null,
         enrichedAt,
-        now,
-        now);
+        enrichedAt,
+        enrichedAt);
   }
 }
