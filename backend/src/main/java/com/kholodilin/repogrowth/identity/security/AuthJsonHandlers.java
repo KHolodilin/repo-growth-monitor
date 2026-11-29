@@ -56,11 +56,7 @@ public class AuthJsonHandlers implements AuthenticationEntryPoint, AccessDeniedH
         accessDeniedException.getMessage() == null || accessDeniedException.getMessage().isBlank()
             ? "ADMIN role required"
             : accessDeniedException.getMessage();
-    write(
-        response,
-        org.springframework.http.HttpStatus.FORBIDDEN,
-        ErrorCode.FORBIDDEN,
-        message);
+    write(response, org.springframework.http.HttpStatus.FORBIDDEN, ErrorCode.FORBIDDEN, message);
   }
 
   private static boolean isCsrfFailure(AccessDeniedException ex) {
@@ -68,8 +64,7 @@ public class AuthJsonHandlers implements AuthenticationEntryPoint, AccessDeniedH
       return true;
     }
     Throwable cause = ex.getCause();
-    return cause instanceof InvalidCsrfTokenException
-        || cause instanceof MissingCsrfTokenException;
+    return cause instanceof InvalidCsrfTokenException || cause instanceof MissingCsrfTokenException;
   }
 
   private void write(

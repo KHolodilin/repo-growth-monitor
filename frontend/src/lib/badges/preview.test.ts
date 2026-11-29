@@ -91,8 +91,26 @@ describe("badges preview race", () => {
     });
     expect(states.at(-1)).toBe("forbidden");
 
+    previewBadge.mockRejectedValueOnce(new ApiError(401, ""));
+    await loadPreview(1, defaultConfig("PROFILE"), 7, (_g, state) => {
+      states.push(state.status);
+      if (state.status === "forbidden") {
+        expect(state.message).toBe("Sign in required to preview badges.");
+      }
+    });
+    expect(states.at(-1)).toBe("forbidden");
+
+    previewBadge.mockRejectedValueOnce(new ApiError(401, "session expired"));
+    await loadPreview(1, defaultConfig("PROFILE"), 8, (_g, state) => {
+      states.push(state.status);
+      if (state.status === "forbidden") {
+        expect(state.message).toBe("session expired");
+      }
+    });
+    expect(states.at(-1)).toBe("forbidden");
+
     previewBadge.mockRejectedValueOnce("string-error");
-    await loadPreview(1, defaultConfig("PROFILE"), 7, (_g, state) => states.push(state.status));
+    await loadPreview(1, defaultConfig("PROFILE"), 9, (_g, state) => states.push(state.status));
     expect(states.at(-1)).toBe("error");
   });
 });

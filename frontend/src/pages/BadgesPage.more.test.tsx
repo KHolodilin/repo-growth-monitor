@@ -458,4 +458,164 @@ describe("BadgesPage extra flows", () => {
     );
     expect(await screen.findByRole("tab", { name: "Profile" })).toBeInTheDocument();
   });
+
+  it("preserves query string when redirecting bare badges and shows pick state", async () => {
+    findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
+    api.mockResolvedValue({ items: [repoCard], nextCursor: null });
+    listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
+    previewBadge.mockResolvedValue("<svg/>");
+    renderAt("/admin/badges?repository=demo");
+    expect(await screen.findByRole("tab", { name: "Repository" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    cleanup();
+
+    const auth = await import("../lib/AuthContext");
+    const useAuthSpy = vi.spyOn(auth, "useAuth").mockReturnValue({
+      me: {
+        authenticated: true,
+        userId: "0",
+        displayName: "Test Admin",
+        roles: ["USER", "ADMIN"],
+        actions: ["MUTATE"],
+        loginUrl: "/login",
+        logoutUrl: "/logout",
+        ownerLogin: null,
+      },
+      loading: false,
+      refresh: async () => ({
+        authenticated: true,
+        userId: "0",
+        displayName: "Test Admin",
+        roles: ["USER", "ADMIN"],
+        actions: ["MUTATE"],
+        loginUrl: "/login",
+        logoutUrl: "/logout",
+        ownerLogin: null,
+      }),
+      logout: async () => undefined,
+    });
+    renderAt("/admin/badges");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Admin owner is not configured");
+    useAuthSpy.mockRestore();
+  });
+
+  it("covers generic owner/save/delete error branches and badge merge update", async () => {
+    const user = userEvent.setup();
+    findOwnerByLogin.mockRejectedValueOnce("owner-down");
+    renderAt("/admin/owners/Alpha/badges");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Failed to load owner");
+    cleanup();
+
+    const saved = {
+      id: 5,
+      publicId: "abc",
+      ownerId: 1,
+      repositoryId: null,
+      kitId: null,
+      type: "PROFILE" as const,
+      theme: "LIGHT" as const,
+      period: "30d" as const,
+      published: true,
+      version: 0,
+      loadCount: 0,
+      clickCount: 0,
+      config: { type: "PROFILE" as const },
+    };
+    mockOwnerReady([saved]);
+    createBadge
+      .mockResolvedValueOnce({ ...saved, version: 1 })
+      .mockRejectedValueOnce(new ApiError(403, ""))
+      .mockRejectedValueOnce("save-down");
+    getBadgeEmbedCode.mockResolvedValue({ markdown: "![other](x)" });
+    updateBadgePublication.mockRejectedValueOnce("pub-down");
+    deleteBadge.mockRejectedValueOnce("del-down");
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    renderAt("/admin/owners/Alpha/badges");
+    expect(await screen.findByText(/abc/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(createBadge).toHaveBeenCalled());
+    expect(await screen.findByText("![other](x)")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Unpublish" }));
+    expect(await screen.findByText("Publication update failed")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("Delete failed")).toBeInTheDocument();
+    expect(screen.getByText(/abc/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Admin role required")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Save failed")).toBeInTheDocument();
+  });
+
+  it("falls back when repository query is missing and kit delete uses Error", async () => {
+    const user = userEvent.setup();
+    findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
+    api.mockResolvedValue({ items: [repoCard], nextCursor: null });
+    findRepositoryByName.mockResolvedValueOnce(null);
+    listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
+    previewBadge.mockResolvedValue("<svg/>");
+
+    renderAt("/admin/owners/Alpha/badges?repository=missing");
+    await waitFor(() => expect(findRepositoryByName).toHaveBeenCalled());
+    expect(await screen.findByRole("tab", { name: "Repository" })).toBeInTheDocument();
+    cleanup();
+
+    mockOwnerReady();
+    createBadgeKit.mockResolvedValue({
+      id: 11,
+      publicId: "kit-err",
+      ownerId: 1,
+      theme: "LIGHT",
+      period: "30d",
+      published: true,
+      version: 0,
+      config: { type: "PROFILE_KIT" },
+      blocks: [],
+    });
+    getBadgeKitEmbedCode.mockResolvedValue({ markdown: "![kit](x)" });
+    deleteBadgeKit.mockRejectedValueOnce(new Error("kit boom"));
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderAt("/admin/owners/Alpha/badges");
+    await user.click(await screen.findByRole("tab", { name: "Profile kit" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("button", { name: "Delete kit" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete kit" }));
+    expect(await screen.findByText("kit boom")).toBeInTheDocument();
+  });
+
+  it("applies repository query after switching away from repository type", async () => {
+    const user = userEvent.setup();
+    findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
+    let resolveRepos: (value: unknown) => void = () => undefined;
+    api.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveRepos = resolve;
+        }),
+    );
+    listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
+    previewBadge.mockResolvedValue("<svg/>");
+
+    renderAt("/admin/owners/Alpha/badges?repository=demo");
+    expect(await screen.findByRole("tab", { name: "Repository" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await user.click(screen.getByRole("tab", { name: "Profile kit" }));
+    expect(
+      await screen.findByText("Save the kit to generate embed codes for its blocks."),
+    ).toBeInTheDocument();
+    resolveRepos({ items: [repoCard], nextCursor: null });
+    await waitFor(() => expect(api).toHaveBeenCalled());
+    await user.click(screen.getByRole("tab", { name: "Repository" }));
+    await waitFor(() =>
+      expect(screen.queryByText(/Select a repository to preview/)).not.toBeInTheDocument(),
+    );
+  });
 });

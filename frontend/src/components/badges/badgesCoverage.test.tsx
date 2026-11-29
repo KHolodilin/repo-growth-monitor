@@ -81,6 +81,58 @@ describe("badges coverage edges", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("stats down"));
   });
 
+  it("covers click stats non-array points, generic errors, and abort", async () => {
+    getBadgeClicks.mockResolvedValueOnce({
+      period: "30d",
+      totalClicks: 4,
+      totalLoads: 5,
+      points: null,
+    });
+    render(
+      <BadgeClickStatistics
+        target={{ kind: "badge", id: 4, label: "Profile" }}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(await screen.findByText("4")).toBeInTheDocument();
+    expect(screen.getByText("5")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    cleanup();
+
+    getBadgeClicks.mockRejectedValueOnce("stats-offline");
+    render(
+      <BadgeClickStatistics
+        target={{ kind: "badge", id: 5, label: "Profile" }}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Failed to load click statistics");
+    cleanup();
+
+    let resolveClicks: (value: unknown) => void = () => undefined;
+    getBadgeClicks.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveClicks = resolve;
+        }),
+    );
+    const { unmount } = render(
+      <BadgeClickStatistics
+        target={{ kind: "badge", id: 6, label: "Profile" }}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/Loading statistics/)).toBeInTheDocument();
+    unmount();
+    resolveClicks({
+      period: "30d",
+      totalClicks: 9,
+      totalLoads: 9,
+      points: [{ date: "2026-02-01", clicks: 9, loads: 9 }],
+    });
+    await waitFor(() => expect(getBadgeClicks).toHaveBeenCalled());
+  });
+
   it("covers display options without profile views callback", async () => {
     const user = userEvent.setup();
     const { DisplayOptions } = await import("./DisplayOptions");
