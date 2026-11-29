@@ -10,7 +10,7 @@ import { MetricSelector } from "./MetricSelector";
 
 const BLOCK_LABELS: { key: keyof ProfileKitBlocks; label: string }[] = [
   { key: "compactProfile", label: "Compact profile" },
-  { key: "repositoryTraffic", label: "Repository traffic" },
+  { key: "repositoryTraffic", label: "Owner traffic" },
   { key: "portfolioGrowth", label: "Portfolio growth chart" },
   { key: "topRepositories", label: "Top repositories" },
 ];

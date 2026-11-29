@@ -81,7 +81,37 @@ class BadgeKitServiceExtendedTest {
     assertThatThrownBy(() -> service.update(8L, 1L, BadgeTheme.DARK, Period.D7, null, null))
         .isInstanceOf(ApiException.class);
 
-    assertThatThrownBy(() ->
+    when(kits.insert(anyString(), eq(1L), eq(BadgeTheme.LIGHT), eq("30d"), anyString(), eq(true)))
+        .thenReturn(kit);
+    when(badges.insert(
+            anyString(),
+            eq(1L),
+            eq(null),
+            eq(8L),
+            eq(BadgeType.PROFILE),
+            eq(BadgeTheme.LIGHT),
+            eq("30d"),
+            anyString(),
+            eq(true)))
+        .thenAnswer(inv ->
+            new BadgeRecord(
+                200L,
+                inv.getArgument(0),
+                1L,
+                null,
+                8L,
+                BadgeType.PROFILE,
+                BadgeTheme.LIGHT,
+                Period.D30,
+                inv.getArgument(7),
+                true,
+                0,
+                0,
+                0,
+                Instant.EPOCH,
+                Instant.EPOCH));
+    // Owner-scoped traffic block: no trafficRepositoryId required.
+    assertThat(
             service.create(
                 1L,
                 7L,
@@ -89,8 +119,8 @@ class BadgeKitServiceExtendedTest {
                 BadgeTheme.LIGHT,
                 Period.D30,
                 null,
-                new BadgeKitConfig(true, true, true, true)))
-        .isInstanceOf(ApiException.class);
+                new BadgeKitConfig(false, true, false, false)))
+        .isEqualTo(kit);
 
     when(kits.insert(anyString(), eq(1L), eq(BadgeTheme.LIGHT), eq("30d"), anyString(), eq(true)))
         .thenReturn(kit);

@@ -142,6 +142,19 @@ public class BadgeKitJdbcRepository {
         badgeId);
   }
 
+  public void deleteBlocks(long kitId) {
+    jdbc.update("DELETE FROM badge_kit_block WHERE kit_id=?", kitId);
+  }
+
+  public void deleteBlocksForBadge(long badgeId) {
+    jdbc.update("DELETE FROM badge_kit_block WHERE badge_id=?", badgeId);
+  }
+
+  /** Hard-delete a kit row. Caller must remove blocks and member badges first. */
+  public boolean deleteById(long id) {
+    return jdbc.update("DELETE FROM badge_kit WHERE id=?", id) > 0;
+  }
+
   static BadgeKitRecord mapRow(ResultSet rs, int rowNum) throws SQLException {
     Timestamp created = rs.getTimestamp("created_at");
     Timestamp updated = rs.getTimestamp("updated_at");

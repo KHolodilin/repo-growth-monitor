@@ -17,6 +17,8 @@ const {
   getBadgeClicks,
   getBadgeKitClicks,
   updateBadgePublication,
+  deleteBadge,
+  deleteBadgeKit,
   previewBadge,
 } = vi.hoisted(() => ({
   api: vi.fn(),
@@ -30,6 +32,8 @@ const {
   getBadgeClicks: vi.fn(),
   getBadgeKitClicks: vi.fn(),
   updateBadgePublication: vi.fn(),
+  deleteBadge: vi.fn(),
+  deleteBadgeKit: vi.fn(),
   previewBadge: vi.fn(),
 }));
 
@@ -55,6 +59,8 @@ vi.mock("../lib/badges/api", async (importOriginal) => {
     getBadgeClicks,
     getBadgeKitClicks,
     updateBadgePublication,
+    deleteBadge,
+    deleteBadgeKit,
     previewBadge,
   };
 });
@@ -176,6 +182,34 @@ describe("BadgesPage extra flows", () => {
     );
     await user.click(screen.getByRole("button", { name: "Click statistics" }));
     expect(await screen.findByText(/No clicks or loads recorded yet/)).toBeInTheDocument();
+  });
+
+  it("deletes a saved badge after confirm", async () => {
+    const user = userEvent.setup();
+    const saved = {
+      id: 5,
+      publicId: "abc",
+      ownerId: 1,
+      repositoryId: null,
+      kitId: null,
+      type: "PROFILE" as const,
+      theme: "LIGHT" as const,
+      period: "30d" as const,
+      published: true,
+      version: 0,
+      loadCount: 0,
+      clickCount: 0,
+      config: { type: "PROFILE" as const },
+    };
+    mockOwnerReady([saved]);
+    deleteBadge.mockResolvedValue(undefined);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    renderAt("/admin/owners/Alpha/badges");
+    expect(await screen.findByText(/abc/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(deleteBadge).toHaveBeenCalledWith(5));
+    await waitFor(() => expect(screen.queryByText(/abc/)).not.toBeInTheDocument());
   });
 
   it("prefills repository from query and blocks save without selection", async () => {

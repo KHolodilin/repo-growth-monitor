@@ -22,6 +22,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.TreeMap;
 import org.springframework.stereotype.Service;
 
@@ -83,6 +84,11 @@ public class StatsReadService {
   /** Portfolio stats series rows for tracked repositories in the window. */
   public List<RepositoryStatDay> trackedDailyStats(LocalDate fromInclusive, LocalDate toInclusive) {
     return stats.trackedDailyStats(fromInclusive, toInclusive);
+  }
+
+  /** Earliest stored daily-stats date for a repository, if any. */
+  public Optional<LocalDate> earliestDailyStatsDate(long repositoryId) {
+    return stats.earliestDailyStatsDate(repositoryId);
   }
 
   /** Per-repo tip stats on or before {@code asOf} for tracked repositories. */

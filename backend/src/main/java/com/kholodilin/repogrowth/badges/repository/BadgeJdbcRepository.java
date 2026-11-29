@@ -144,6 +144,11 @@ public class BadgeJdbcRepository {
     jdbc.update("UPDATE badge SET kit_id=? WHERE id=?", kitId, badgeId);
   }
 
+  /** Hard-delete a badge row. Caller must remove dependent stats/blocks first. */
+  public boolean deleteById(long id) {
+    return jdbc.update("DELETE FROM badge WHERE id=?", id) > 0;
+  }
+
   public long incrementLoadCount(long id) {
     Long count =
         jdbc.queryForObject(

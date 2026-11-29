@@ -65,7 +65,7 @@ describe("api", () => {
       expect.objectContaining({ status: 403, message: "Admin role required" }) as ApiError,
     );
 
-    document.cookie = "OTHER=1";
+    document.cookie = "XSRF-TOKEN=tok%2Fval";
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValueOnce({
@@ -77,6 +77,45 @@ describe("api", () => {
     );
     await expect(api("/api/v1/admin/x", { method: "PATCH" })).rejects.toEqual(
       expect.objectContaining({ status: 401, message: "Sign in required" }) as ApiError,
+    );
+  });
+
+  it("retries once after CSRF failure and wraps network errors", async () => {
+    document.cookie = "XSRF-TOKEN=first";
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 403,
+        statusText: "Forbidden",
+        json: () => ({ message: "CSRF token missing or invalid" }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: () => JSON.stringify({ authenticated: true }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: () => JSON.stringify({ id: 9 }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(api<{ id: number }>("/api/v1/admin/x", { method: "POST", body: "{}" })).resolves.toEqual({
+      id: 9,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockRejectedValueOnce(new TypeError("Failed to fetch")),
+    );
+    document.cookie = "XSRF-TOKEN=tok";
+    await expect(api("/api/v1/admin/x", { method: "POST", body: "{}" })).rejects.toEqual(
+      expect.objectContaining({
+        status: 0,
+        message: expect.stringContaining("Failed to reach server"),
+      }) as ApiError,
     );
   });
 
@@ -149,6 +188,7 @@ describe("api", () => {
   });
 
   it("returns SVG text without JSON parsing", async () => {
+    document.cookie = "XSRF-TOKEN=svg-tok";
     const svg = '<svg xmlns="http://www.w3.org/2000/svg"><text>1</text></svg>';
     const fetchMock = vi.fn().mockResolvedValueOnce({
       ok: true,

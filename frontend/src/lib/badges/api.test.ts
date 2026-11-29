@@ -4,6 +4,8 @@ import {
   copyText,
   createBadge,
   createBadgeKit,
+  deleteBadge,
+  deleteBadgeKit,
   getBadge,
   getBadgeClicks,
   getBadgeEmbedCode,
@@ -12,6 +14,7 @@ import {
   getBadgeKitEmbedCode,
   listOwnerBadges,
   previewBadge,
+  toClickStatsResponse,
   updateBadge,
   updateBadgeKit,
   updateBadgePublication,
@@ -111,13 +114,54 @@ describe("badges api client", () => {
     await getBadgeKit(9);
     await updateBadgeKit(9, { config: defaultConfig("PROFILE_KIT") as never, version: 2 });
     await getBadgeKitEmbedCode(9);
-    await getBadgeClicks(3, "7d");
+    api.mockResolvedValue({
+      period: "7d",
+      periodClicks: 2,
+      periodLoads: 5,
+      totalClicks: 9,
+      totalLoads: 11,
+      daily: [{ date: "2026-01-01", clicks: 2, loads: 5 }],
+    });
+    await expect(getBadgeClicks(3, "7d")).resolves.toEqual({
+      period: "7d",
+      totalClicks: 2,
+      totalLoads: 5,
+      points: [{ date: "2026-01-01", clicks: 2, loads: 5 }],
+      blocks: undefined,
+    });
+    api.mockResolvedValue({ period: "all", totalClicks: 0, totalLoads: 0, daily: [] });
     await getBadgeKitClicks(9, "all");
     await updateBadgePublication(3, { published: false });
     expect(api).toHaveBeenCalledWith(
       "/api/v1/admin/badges/3/publication",
       expect.objectContaining({ method: "PUT" }),
     );
+    api.mockResolvedValue(undefined);
+    await deleteBadge(3);
+    await deleteBadgeKit(9);
+    expect(api).toHaveBeenCalledWith("/api/v1/admin/badges/3", { method: "DELETE" });
+    expect(api).toHaveBeenCalledWith("/api/v1/admin/badge-kits/9", { method: "DELETE" });
+  });
+
+  it("normalizes empty click stats wire payloads", () => {
+    expect(toClickStatsResponse(undefined)).toEqual({
+      period: "30d",
+      totalClicks: 0,
+      totalLoads: 0,
+      points: [],
+      blocks: undefined,
+    });
+    expect(
+      toClickStatsResponse({
+        period: "30d",
+        points: [{ date: "2026-01-02", clicks: 1, loads: 2 }],
+        totalClicks: 1,
+        totalLoads: 2,
+      }),
+    ).toMatchObject({
+      points: [{ date: "2026-01-02", clicks: 1, loads: 2 }],
+      totalClicks: 1,
+    });
   });
 
   it("copies markdown via clipboard or fallback", async () => {

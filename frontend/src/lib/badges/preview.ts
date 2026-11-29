@@ -63,6 +63,14 @@ export async function loadPreview(
       });
       return;
     }
+    if (err instanceof ApiError && err.status === 401) {
+      apply(generation, {
+        status: "forbidden",
+        svg: null,
+        message: err.message || "Sign in required to preview badges.",
+      });
+      return;
+    }
     apply(generation, {
       status: "error",
       svg: null,

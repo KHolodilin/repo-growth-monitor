@@ -88,5 +88,9 @@ public class BadgeAnalyticsJdbcRepository {
     return jdbc.update("DELETE FROM badge_daily_stat WHERE stat_date < ?", cutoffExclusive);
   }
 
+  public int deleteForBadge(long badgeId) {
+    return jdbc.update("DELETE FROM badge_daily_stat WHERE badge_id=?", badgeId);
+  }
+
   public record DailyAggregate(LocalDate date, long loads, long clicks) {}
 }

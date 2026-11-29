@@ -133,7 +133,7 @@ public class BadgeRenderModelFactory {
     if (points == null || points.isEmpty()) {
       return List.of();
     }
-    List<String> labels = new ArrayList<>();
+    List<String> labels = new ArrayList<>(points.size());
     int step =
         switch (period) {
           case D7 -> 1;
@@ -143,12 +143,27 @@ public class BadgeRenderModelFactory {
           default -> Math.max(1, points.size() / 5);
         };
     DateTimeFormatter formatter = period == Period.ALL ? MONTH : DAY;
+    String previous = null;
     for (int i = 0; i < points.size(); i++) {
-      if (i == 0 || i == points.size() - 1 || i % step == 0) {
-        labels.add(points.get(i).date().format(formatter));
-      } else {
+      boolean edge = i == 0 || i == points.size() - 1 || i % step == 0;
+      if (!edge) {
         labels.add("");
+        continue;
       }
+      String label = points.get(i).date().format(formatter);
+      // Avoid repeating the same month tick on ALL when several selected days share MMM yyyy.
+      if (period == Period.ALL
+          && label.equals(previous)
+          && i != 0
+          && i != points.size() - 1) {
+        labels.add("");
+      } else {
+        labels.add(label);
+        previous = label;
+      }
+    }
+    if (points.size() > 1) {
+      labels.set(labels.size() - 1, points.getLast().date().format(formatter));
     }
     return labels;
   }

@@ -13,6 +13,8 @@ import { ApiError } from "../lib/api";
 import {
   createBadge,
   createBadgeKit,
+  deleteBadge,
+  deleteBadgeKit,
   getBadgeEmbedCode,
   getBadgeKitEmbedCode,
   listOwnerBadges,
@@ -301,6 +303,49 @@ export function BadgesPage() {
     }
   }
 
+  async function onDeleteBadge(badge: BadgeRecord) {
+    const ok = window.confirm(`Delete badge ${badge.publicId}? Public image URLs will return 404.`);
+    if (!ok) {
+      return;
+    }
+    try {
+      await deleteBadge(badge.id);
+      setSavedList((prev) => prev.filter((item) => item.id !== badge.id));
+      if (statsTarget?.kind === "badge" && statsTarget.id === badge.id) {
+        setStatsTarget(null);
+      }
+      if (embedMarkdown?.includes(badge.publicId)) {
+        setEmbedMarkdown(null);
+      }
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Delete failed");
+    }
+  }
+
+  async function onDeleteKit() {
+    if (!savedKit) {
+      return;
+    }
+    const ok = window.confirm(
+      `Delete profile kit ${savedKit.publicId}? Public image URLs for kit blocks will return 404.`,
+    );
+    if (!ok) {
+      return;
+    }
+    try {
+      await deleteBadgeKit(savedKit.id);
+      setSavedKit(null);
+      setEmbedMarkdown(null);
+      if (statsTarget?.kind === "kit" && statsTarget.id === savedKit.id) {
+        setStatsTarget(null);
+      }
+      const list = await listOwnerBadges(savedKit.ownerId);
+      setSavedList(list.items);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Delete kit failed");
+    }
+  }
+
   if (!ownerParam && me.ownerLogin) {
     const query = searchParams.toString();
     return (
@@ -447,6 +492,13 @@ export function BadgesPage() {
                   >
                     {badge.published ? "Unpublish" : "Publish"}
                   </Button>
+                  <Button
+                    type="button"
+                    className="bg-muted px-2 py-1 text-foreground hover:bg-muted/80"
+                    onClick={() => void onDeleteBadge(badge)}
+                  >
+                    Delete
+                  </Button>
                 </span>
               </li>
             ))}
@@ -455,7 +507,7 @@ export function BadgesPage() {
       )}
 
       {savedKit && (
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button
             type="button"
             className="bg-muted text-foreground hover:bg-muted/80"
@@ -468,6 +520,13 @@ export function BadgesPage() {
             }
           >
             Kit click statistics
+          </Button>
+          <Button
+            type="button"
+            className="bg-muted text-foreground hover:bg-muted/80"
+            onClick={() => void onDeleteKit()}
+          >
+            Delete kit
           </Button>
         </div>
       )}

@@ -206,8 +206,10 @@ class SvgRenderersMutationTest {
                         2L, "two", "short", "Go", "#00add8", 5, 0, null, "Stars", List.of()))));
     assertThat(two)
         .contains("width=\"704\"") // 24 + 2*340
-        .contains("height=\"166\"") // 56 + 1*110
-        .contains(longDesc.substring(0, 67) + "...")
+        .contains("height=\"184\"") // 56 + 1*(96 + 2*14 + 4)
+        .contains("x".repeat(48))
+        .contains("x".repeat(32))
+        .doesNotContain(longDesc)
         .contains("circle cx=\"25\"") // x=20 for col0
         .contains(">Java</text>")
         .contains("★ 10")

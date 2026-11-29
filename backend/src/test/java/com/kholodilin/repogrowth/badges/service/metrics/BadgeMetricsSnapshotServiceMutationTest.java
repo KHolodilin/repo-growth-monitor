@@ -48,8 +48,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 class BadgeMetricsSnapshotServiceMutationTest {
   RepositoryService repositories;
@@ -176,6 +178,41 @@ class BadgeMetricsSnapshotServiceMutationTest {
             false);
     assertThat(snap.topRepositories()).extracting(i -> i.name()).containsExactly("alpha");
     assertThat(snap.topRepositories().getFirst().selectedMetricValue()).isEqualTo(2L);
+  }
+
+  @Test
+  void portfolioAllUsesEarliestHistoryNotOnlyToday() {
+    Repository a = repo(1, "alpha", 10, false, false);
+    when(repositories.list(false)).thenReturn(List.of(a));
+    when(filter.filterDashboard(anyList())).thenReturn(List.of(a));
+    when(filter.ids(List.of(a))).thenReturn(List.of(1L));
+    when(stats.earliestDailyStatsDate(1L)).thenReturn(Optional.of(LocalDate.of(2024, 1, 1)));
+    when(stats.trackedDailyStats(any(), any()))
+        .thenReturn(
+            List.of(
+                new RepositoryStatDay(1L, "o/a", LocalDate.of(2024, 1, 1), 5, 0, 0, 0),
+                new RepositoryStatDay(1L, "o/a", LocalDate.of(2024, 1, 15), 8, 0, 0, 0),
+                new RepositoryStatDay(1L, "o/a", LocalDate.of(2024, 2, 10), 12, 0, 0, 0)));
+
+    BadgeMetricsSnapshot snap =
+        service.build(
+            BadgeType.PORTFOLIO_GROWTH,
+            new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.TOTAL_STARS),
+            BadgeTheme.LIGHT,
+            Period.ALL,
+            1L,
+            null,
+            0L,
+            true);
+
+    ArgumentCaptor<LocalDate> fromCap = ArgumentCaptor.forClass(LocalDate.class);
+    ArgumentCaptor<LocalDate> toCap = ArgumentCaptor.forClass(LocalDate.class);
+    verify(stats).trackedDailyStats(fromCap.capture(), toCap.capture());
+    assertThat(fromCap.getValue()).isEqualTo(LocalDate.of(2024, 1, 1));
+    assertThat(toCap.getValue()).isEqualTo(LocalDate.of(2024, 2, 10));
+    assertThat(snap.portfolioPoints()).extracting(p -> p.value()).containsExactly(5L, 8L, 12L);
+    assertThat(snap.portfolioGained()).isEqualTo(7L);
+    assertThat(snap.portfolioTotal()).isEqualTo(12L);
   }
 
   @Test

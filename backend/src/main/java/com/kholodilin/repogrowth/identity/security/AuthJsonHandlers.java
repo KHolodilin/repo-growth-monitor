@@ -11,6 +11,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.csrf.InvalidCsrfTokenException;
+import org.springframework.security.web.csrf.MissingCsrfTokenException;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -42,11 +44,32 @@ public class AuthJsonHandlers implements AuthenticationEntryPoint, AccessDeniedH
       HttpServletResponse response,
       AccessDeniedException accessDeniedException)
       throws IOException {
+    if (isCsrfFailure(accessDeniedException)) {
+      write(
+          response,
+          org.springframework.http.HttpStatus.FORBIDDEN,
+          ErrorCode.FORBIDDEN,
+          "CSRF token missing or invalid");
+      return;
+    }
+    String message =
+        accessDeniedException.getMessage() == null || accessDeniedException.getMessage().isBlank()
+            ? "ADMIN role required"
+            : accessDeniedException.getMessage();
     write(
         response,
         org.springframework.http.HttpStatus.FORBIDDEN,
         ErrorCode.FORBIDDEN,
-        "ADMIN role required");
+        message);
+  }
+
+  private static boolean isCsrfFailure(AccessDeniedException ex) {
+    if (ex instanceof InvalidCsrfTokenException || ex instanceof MissingCsrfTokenException) {
+      return true;
+    }
+    Throwable cause = ex.getCause();
+    return cause instanceof InvalidCsrfTokenException
+        || cause instanceof MissingCsrfTokenException;
   }
 
   private void write(

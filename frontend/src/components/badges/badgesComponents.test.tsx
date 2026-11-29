@@ -79,7 +79,7 @@ describe("badges components", () => {
     );
     await user.click(screen.getByLabelText("Portfolio growth chart"));
     expect(onBlocks).toHaveBeenCalledWith(expect.objectContaining({ portfolioGrowth: false }));
-    expect(screen.getByLabelText("Repository traffic")).toBeChecked();
+    expect(screen.getByLabelText("Owner traffic")).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Stars" }));
     expect(onCompactMetrics).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Forks" }));
@@ -116,5 +116,20 @@ describe("badges components", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Preview failed");
     rerender(<BadgePreview status="forbidden" svg={null} message="Admin role required" />);
     expect(screen.getByRole("alert")).toHaveTextContent("Admin role required");
+  });
+
+  it("scales SVG preview to the container without horizontal overflow chrome", () => {
+    const { container } = render(
+      <BadgePreview
+        status="ready"
+        svg={'<svg width="720" height="200" viewBox="0 0 720 200"><text>wide</text></svg>'}
+        message={null}
+      />,
+    );
+    const frame = container.querySelector("section[aria-label='Badge preview'] > div");
+    expect(frame?.className).toMatch(/max-w-full/);
+    expect(frame?.className).toMatch(/overflow-hidden/);
+    expect(frame?.className).toMatch(/\[&_svg\]:max-w-full/);
+    expect(frame?.className).not.toMatch(/overflow-x-auto/);
   });
 });

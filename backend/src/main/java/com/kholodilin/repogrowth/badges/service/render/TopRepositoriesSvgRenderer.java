@@ -6,10 +6,17 @@ import com.kholodilin.repogrowth.badges.model.SvgEscape;
 import com.kholodilin.repogrowth.badges.model.render.BadgeRenderModel;
 import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
+import java.util.List;
 import org.springframework.stereotype.Component;
 
 @Component
 public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
+  private static final int COLUMNS = 2;
+  private static final int CELL_W = 340;
+  private static final int DESC_CHARS_PER_LINE = 48;
+  private static final int DESC_MAX_LINES = 2;
+  private static final int DESC_LINE_HEIGHT = 14;
+
   @Override
   public BadgeType type() {
     return BadgeType.TOP_REPOSITORIES;
@@ -21,11 +28,10 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
       throw new IllegalArgumentException("TopRepositoriesModel required");
     }
     BadgeThemeColors colors = BadgeThemeColors.of(top.theme());
-    int columns = 2;
-    int rows = Math.max(1, (int) Math.ceil(top.items().size() / (double) columns));
-    int cellW = 340;
-    int cellH = top.showDescription() ? 110 : 78;
-    int width = 24 + columns * cellW;
+    int descBlockH = top.showDescription() ? DESC_MAX_LINES * DESC_LINE_HEIGHT + 4 : 0;
+    int cellH = (top.showDescription() ? 96 : 78) + descBlockH;
+    int rows = Math.max(1, (int) Math.ceil(top.items().size() / (double) COLUMNS));
+    int width = 24 + COLUMNS * CELL_W;
     int height = 56 + rows * cellH;
     StringBuilder body = new StringBuilder();
     body.append(
@@ -42,9 +48,9 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
         .append("</text>");
     for (int i = 0; i < top.items().size(); i++) {
       TopRepoItem item = top.items().get(i);
-      int col = i % columns;
-      int row = i / columns;
-      int x = 20 + col * cellW;
+      int col = i % COLUMNS;
+      int row = i / COLUMNS;
+      int x = 20 + col * CELL_W;
       int y = 58 + row * cellH;
       if (i > 0) {
         body.append("<line x1=\"")
@@ -52,7 +58,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
             .append("\" y1=\"")
             .append(y - 8)
             .append("\" x2=\"")
-            .append(x + cellW - 20)
+            .append(x + CELL_W - 20)
             .append("\" y2=\"")
             .append(y - 8)
             .append("\" stroke=\"")
@@ -71,21 +77,24 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
           .append("</text>");
       int textY = y + 34;
       if (top.showDescription() && item.description() != null && !item.description().isBlank()) {
-        String desc =
-            item.description().length() > 70
-                ? item.description().substring(0, 67) + "..."
-                : item.description();
-        body.append("<text x=\"")
-            .append(x)
-            .append("\" y=\"")
-            .append(textY)
-            .append(
-                "\" font-family=\"Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"11\" fill=\"")
-            .append(colors.muted())
-            .append("\">")
-            .append(SvgEscape.text(desc))
-            .append("</text>");
-        textY += 18;
+        List<String> lines =
+            SvgTextWrap.wrap(item.description(), DESC_CHARS_PER_LINE, DESC_MAX_LINES);
+        for (String line : lines) {
+          body.append("<text x=\"")
+              .append(x)
+              .append("\" y=\"")
+              .append(textY)
+              .append(
+                  "\" font-family=\"Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"11\" fill=\"")
+              .append(colors.muted())
+              .append("\">")
+              .append(SvgEscape.text(line))
+              .append("</text>");
+          textY += DESC_LINE_HEIGHT;
+        }
+        if (!lines.isEmpty()) {
+          textY += 4;
+        }
       }
       if (top.showLanguage() && item.language() != null && !item.language().isBlank()) {
         body.append("<circle cx=\"")
@@ -130,7 +139,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
             .append("\" fill=\"none\" stroke=\"")
             .append(colors.accent())
             .append("\" stroke-width=\"1.5\" transform=\"translate(")
-            .append(x + cellW - 120)
+            .append(x + CELL_W - 120)
             .append(",")
             .append(y + cellH - 36)
             .append(")\"/>");

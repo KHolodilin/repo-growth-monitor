@@ -59,8 +59,10 @@ public class SecurityConfig {
       throws Exception {
     CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
     csrfRepository.setCookiePath("/");
+    // null attribute name forces the token to load on every request so the SPA can read
+    // the XSRF-TOKEN cookie before the first admin POST (preview/save).
     CsrfTokenRequestAttributeHandler csrfHandler = new CsrfTokenRequestAttributeHandler();
-    csrfHandler.setCsrfRequestAttributeName("_csrf");
+    csrfHandler.setCsrfRequestAttributeName(null);
 
     http.csrf(csrf -> csrf.csrfTokenRepository(csrfRepository).csrfTokenRequestHandler(csrfHandler))
         .sessionManagement(

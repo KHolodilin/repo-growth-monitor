@@ -9,6 +9,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -145,6 +146,10 @@ class BadgeAdminControllerMutationTest {
         .perform(get("/api/v1/admin/badges/5/clicks"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.periodClicks").value(2));
+    mockMvc.perform(delete("/api/v1/admin/badges/5")).andExpect(status().isNoContent());
+    verify(publication).deleteBadge(5L);
+    mockMvc.perform(delete("/api/v1/admin/badge-kits/8")).andExpect(status().isNoContent());
+    verify(publication).deleteKit(8L);
   }
 
   @Test

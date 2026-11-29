@@ -4,11 +4,40 @@ import type {
   BadgeKitRecord,
   BadgePeriod,
   BadgeRecord,
+  ClickStatPoint,
+  ClickStatsBlock,
   ClickStatsResponse,
   EmbedCodeResponse,
   ProfileKitConfig,
 } from "./types";
 import { toBadgeUpsertBody, toKitUpsertBody } from "./upsert";
+
+/** Backend ClickStats wire shape (daily/period*) → UI ClickStatsResponse. */
+type ClickStatsWire = {
+  period?: BadgePeriod | string;
+  periodClicks?: number;
+  periodLoads?: number;
+  totalClicks?: number;
+  totalLoads?: number;
+  daily?: ClickStatPoint[];
+  points?: ClickStatPoint[];
+  blocks?: ClickStatsBlock[];
+};
+
+export function toClickStatsResponse(body: ClickStatsWire | null | undefined): ClickStatsResponse {
+  const points = Array.isArray(body?.points)
+    ? body.points
+    : Array.isArray(body?.daily)
+      ? body.daily
+      : [];
+  return {
+    period: (body?.period as BadgePeriod) ?? "30d",
+    totalClicks: body?.periodClicks ?? body?.totalClicks ?? 0,
+    totalLoads: body?.periodLoads ?? body?.totalLoads ?? 0,
+    points,
+    blocks: Array.isArray(body?.blocks) ? body.blocks : undefined,
+  };
+}
 
 export type BadgeListResponse = {
   items: BadgeRecord[];
@@ -137,18 +166,20 @@ export async function getBadgeClicks(
   badgeId: number,
   period: BadgePeriod = "30d",
 ): Promise<ClickStatsResponse> {
-  return api<ClickStatsResponse>(
+  const body = await api<ClickStatsWire>(
     `/api/v1/admin/badges/${badgeId}/clicks?period=${encodeURIComponent(period)}`,
   );
+  return toClickStatsResponse(body);
 }
 
 export async function getBadgeKitClicks(
   kitId: number,
   period: BadgePeriod = "30d",
 ): Promise<ClickStatsResponse> {
-  return api<ClickStatsResponse>(
+  const body = await api<ClickStatsWire>(
     `/api/v1/admin/badge-kits/${kitId}/clicks?period=${encodeURIComponent(period)}`,
   );
+  return toClickStatsResponse(body);
 }
 
 export async function updateBadgePublication(
@@ -159,6 +190,14 @@ export async function updateBadgePublication(
     method: "PUT",
     body: JSON.stringify(body),
   });
+}
+
+export async function deleteBadge(badgeId: number): Promise<void> {
+  await api<void>(`/api/v1/admin/badges/${badgeId}`, { method: "DELETE" });
+}
+
+export async function deleteBadgeKit(kitId: number): Promise<void> {
+  await api<void>(`/api/v1/admin/badge-kits/${kitId}`, { method: "DELETE" });
 }
 
 export async function copyText(text: string): Promise<boolean> {

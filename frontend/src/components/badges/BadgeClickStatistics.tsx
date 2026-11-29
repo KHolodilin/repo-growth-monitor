@@ -39,8 +39,10 @@ export function BadgeClickStatistics({
         if (cancelled) {
           return;
         }
-        setStats(response);
-        if (!response.points.length && response.totalClicks === 0 && response.totalLoads === 0) {
+        const points = Array.isArray(response.points) ? response.points : [];
+        const normalized = { ...response, points };
+        setStats(normalized);
+        if (points.length === 0 && normalized.totalClicks === 0 && normalized.totalLoads === 0) {
           setStatus("empty");
         } else {
           setStatus("ready");

@@ -78,9 +78,6 @@ public class BadgeKitService {
     BadgeKitConfig config = kitConfig == null ? BadgeKitConfig.defaults() : kitConfig;
     validator.requireTheme(theme.name());
     validator.requirePeriod(BadgePeriods.wire(period));
-    if (config.includeRepositoryTraffic() && trafficRepositoryId == null) {
-      throw ApiException.validation("Repository traffic block requires repositoryId");
-    }
     if (idempotencyKey == null || idempotencyKey.isBlank()) {
       return createKit(ownerId, theme, period, trafficRepositoryId, config);
     }
@@ -166,21 +163,42 @@ public class BadgeKitService {
               true));
     }
     if (config.includeRepositoryTraffic()) {
-      created.add(
-          createBlock(
-              ownerId,
-              kit.id(),
-              BadgeType.REPOSITORY,
-              theme,
-              period,
-              trafficRepositoryId,
-              new RepositoryBadgeConfig(
-                  BadgeFormat.STATISTICS_CARD,
-                  List.of(BadgeMetric.VIEWS, BadgeMetric.VISITORS, BadgeMetric.UNIQUE_CLONERS),
-                  true,
-                  true),
-              order++,
-              true));
+      // Kit traffic is owner/portfolio aggregate by default. Optional trafficRepositoryId keeps a
+      // single-repo traffic card when an explicit repository is supplied.
+      if (trafficRepositoryId == null) {
+        created.add(
+            createBlock(
+                ownerId,
+                kit.id(),
+                BadgeType.PROFILE,
+                theme,
+                period,
+                null,
+                new ProfileBadgeConfig(
+                    BadgeFormat.STATISTICS_CARD,
+                    List.of(BadgeMetric.VIEWS, BadgeMetric.VISITORS, BadgeMetric.UNIQUE_CLONERS),
+                    true,
+                    true,
+                    false),
+                order++,
+                true));
+      } else {
+        created.add(
+            createBlock(
+                ownerId,
+                kit.id(),
+                BadgeType.REPOSITORY,
+                theme,
+                period,
+                trafficRepositoryId,
+                new RepositoryBadgeConfig(
+                    BadgeFormat.STATISTICS_CARD,
+                    List.of(BadgeMetric.VIEWS, BadgeMetric.VISITORS, BadgeMetric.UNIQUE_CLONERS),
+                    true,
+                    true),
+                order++,
+                true));
+      }
     }
     if (config.includePortfolioGrowth()) {
       created.add(

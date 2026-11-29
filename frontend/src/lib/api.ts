@@ -37,31 +37,73 @@ function errorMessageFromBody(body: unknown, fallback: string): string {
   return fallback || "Request failed";
 }
 
-async function request(path: string, init?: RequestInit): Promise<Response> {
+function isCsrfFailureMessage(message: string): boolean {
+  const lower = message.toLowerCase();
+  return lower.includes("csrf");
+}
+
+/** Ensures the SPA can read XSRF-TOKEN before the first mutating admin call. */
+async function ensureCsrfCookie(): Promise<string | undefined> {
+  const existing = readCookie("XSRF-TOKEN");
+  if (existing) {
+    return existing;
+  }
+  try {
+    await fetch("/api/v1/me", { credentials: "include" });
+  } catch {
+    // Cookie materialization is best-effort; the following request still attempts CSRF.
+  }
+  return readCookie("XSRF-TOKEN");
+}
+
+async function parseErrorBody(response: Response): Promise<string> {
+  let body: unknown;
+  try {
+    // Real Response.json() is thenable; some mocks return a plain value.
+    body = await response.json();
+  } catch {
+    body = { message: response.statusText };
+  }
+  return errorMessageFromBody(body, response.statusText);
+}
+
+async function request(path: string, init?: RequestInit, allowCsrfRetry = true): Promise<Response> {
   const headers = new Headers(init?.headers);
   if (!headers.has("Content-Type") && init?.body != null) {
     headers.set("Content-Type", "application/json");
   }
   if (isMutating(init?.method)) {
-    const csrf = readCookie("XSRF-TOKEN");
+    const csrf = await ensureCsrfCookie();
     if (csrf) {
       headers.set("X-XSRF-TOKEN", csrf);
     }
   }
-  const response = await fetch(path, {
-    ...init,
-    headers,
-    credentials: "include",
-  });
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      ...init,
+      headers,
+      credentials: "include",
+    });
+  } catch (err) {
+    const detail = err instanceof Error && err.message ? err.message : "network error";
+    throw new ApiError(0, `Failed to reach server (${detail})`);
+  }
   if (!response.ok) {
-    let body: unknown;
-    try {
-      // Real Response.json() is thenable; some mocks return a plain value.
-      body = await response.json();
-    } catch {
-      body = { message: response.statusText };
+    const message = await parseErrorBody(response);
+    if (
+      allowCsrfRetry &&
+      response.status === 403 &&
+      isMutating(init?.method) &&
+      isCsrfFailureMessage(message)
+    ) {
+      try {
+        await fetch("/api/v1/me", { credentials: "include" });
+      } catch {
+        // fall through to throw original CSRF error
+      }
+      return request(path, init, false);
     }
-    const message = errorMessageFromBody(body, response.statusText);
     if (response.status === 401) {
       throw new ApiError(401, message || "Sign in required");
     }

@@ -316,10 +316,24 @@ public class BadgeMetricsSnapshotService {
       return new PortfolioSeries(List.of(), null, null);
     }
     LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
-    var range = PeriodRanges.resolve(period, today, null);
+    List<Long> scopedIds = publicFilter.ids(scoped);
+    Set<Long> ids = new HashSet<>(scopedIds);
+    LocalDate earliest = null;
+    if (period.allTime()) {
+      // PeriodRanges ALL collapses to today when earliest is null — resolve real history start.
+      for (Long repositoryId : scopedIds) {
+        LocalDate repoEarliest = stats.earliestDailyStatsDate(repositoryId).orElse(null);
+        if (repoEarliest != null && (earliest == null || repoEarliest.isBefore(earliest))) {
+          earliest = repoEarliest;
+        }
+      }
+      if (earliest == null) {
+        earliest = today;
+      }
+    }
+    var range = PeriodRanges.resolve(period, today, earliest);
     LocalDate from = range.from();
     LocalDate to = range.to();
-    Set<Long> ids = new HashSet<>(publicFilter.ids(scoped));
     List<RepositoryStatDay> days = stats.trackedDailyStats(from, to);
     TreeMap<LocalDate, Long> totals = new TreeMap<>();
     Map<LocalDate, Set<Long>> observed = new HashMap<>();
