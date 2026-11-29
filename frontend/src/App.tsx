@@ -37,12 +37,7 @@ function AdminOwnerRedirect({ section }: { section: "badges" | "repositories" })
       </section>
     );
   }
-  return (
-    <Navigate
-      to={`/admin/owners/${encodeURIComponent(me.ownerLogin)}/${section}`}
-      replace
-    />
-  );
+  return <Navigate to={`/admin/owners/${encodeURIComponent(me.ownerLogin)}/${section}`} replace />;
 }
 
 function Shell() {
@@ -102,7 +97,10 @@ export default function App() {
       <Routes>
         <Route element={<Shell />}>
           <Route path="/" element={<HomePage />} />
-          <Route path="/admin/repositories" element={<AdminOwnerRedirect section="repositories" />} />
+          <Route
+            path="/admin/repositories"
+            element={<AdminOwnerRedirect section="repositories" />}
+          />
           <Route path="/admin/badges" element={<AdminOwnerRedirect section="badges" />} />
           <Route
             path="/admin/owners/:owner/repositories"

@@ -101,15 +101,14 @@ describe("api", () => {
         text: () => JSON.stringify({ id: 9 }),
       });
     vi.stubGlobal("fetch", fetchMock);
-    await expect(api<{ id: number }>("/api/v1/admin/x", { method: "POST", body: "{}" })).resolves.toEqual({
+    await expect(
+      api<{ id: number }>("/api/v1/admin/x", { method: "POST", body: "{}" }),
+    ).resolves.toEqual({
       id: 9,
     });
     expect(fetchMock).toHaveBeenCalledTimes(3);
 
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockRejectedValueOnce(new TypeError("Failed to fetch")),
-    );
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new TypeError("Failed to fetch")));
     document.cookie = "XSRF-TOKEN=tok";
     await expect(api("/api/v1/admin/x", { method: "POST", body: "{}" })).rejects.toEqual(
       expect.objectContaining({

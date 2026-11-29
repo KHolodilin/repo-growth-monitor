@@ -361,7 +361,8 @@ export function BadgesPage() {
       <div className="space-y-6">
         <PageBreadcrumb items={[{ label: "Home", to: "/" }, { label: "Badges" }]} />
         <p role="alert" className="text-sm text-muted-foreground">
-          Admin owner is not configured. Track repositories for your GitHub owner, then reopen Badges.
+          Admin owner is not configured. Track repositories for your GitHub owner, then reopen
+          Badges.
         </p>
       </div>
     );

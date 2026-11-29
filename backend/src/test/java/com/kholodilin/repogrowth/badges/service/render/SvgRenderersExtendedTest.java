@@ -128,7 +128,8 @@ class SvgRenderersExtendedTest {
                 .render(BadgeType.PROFILE, new ViewCounterModel(BadgeTheme.LIGHT, "x", 1)))
         .isInstanceOf(IllegalArgumentException.class);
 
-    String longDesc = "x".repeat(80);
+    // Two wrap lines × 48 chars; remainder is truncated with "...".
+    String longDesc = "x".repeat(110);
     String topSvg =
         top.render(
             new TopRepositoriesModel(
@@ -152,7 +153,12 @@ class SvgRenderersExtendedTest {
                         List.of(new ChartPoint(LocalDate.of(2024, 1, 1), 1))),
                     new TopRepoItem(
                         2L, "two", "short", "Go", "#00add8", 5, 0, null, "Stars", List.of()))));
-    assertThat(topSvg).contains("...").contains("one").contains("two");
+    assertThat(topSvg)
+        .contains("...")
+        .contains("x".repeat(48))
+        .doesNotContain(longDesc)
+        .contains("one")
+        .contains("two");
 
     assertThat(
             portfolio.render(

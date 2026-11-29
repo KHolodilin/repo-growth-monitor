@@ -75,18 +75,18 @@ describe("badge upsert wire mapping", () => {
       portfolioMode: "TOTAL_STARS",
     });
     const kit = defaultConfig("PROFILE_KIT") as ProfileKitConfig;
-    expect(toKitUpsertBody(kit, { version: 2, published: true, trafficRepositoryId: 9 })).toMatchObject(
-      {
-        theme: "LIGHT",
-        period: "30d",
-        includeCompactProfile: true,
-        includeRepositoryTraffic: true,
-        includePortfolioGrowth: true,
-        includeTopRepositories: true,
-        version: 2,
-        published: true,
-        trafficRepositoryId: 9,
-      },
-    );
+    expect(
+      toKitUpsertBody(kit, { version: 2, published: true, trafficRepositoryId: 9 }),
+    ).toMatchObject({
+      theme: "LIGHT",
+      period: "30d",
+      includeCompactProfile: true,
+      includeRepositoryTraffic: true,
+      includePortfolioGrowth: true,
+      includeTopRepositories: true,
+      version: 2,
+      published: true,
+      trafficRepositoryId: 9,
+    });
   });
 });

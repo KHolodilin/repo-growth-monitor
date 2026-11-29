@@ -136,9 +136,7 @@ export function RepositoriesPage() {
 
   const listed = useMemo(() => {
     const scoped = ownerFilter
-      ? repos.filter(
-          (repo) => repo.owner?.login?.toLowerCase() === ownerFilter.toLowerCase(),
-        )
+      ? repos.filter((repo) => repo.owner?.login?.toLowerCase() === ownerFilter.toLowerCase())
       : repos;
     return allowMutations ? scoped : scoped.filter((repo) => repo.visibility === "PUBLIC");
   }, [allowMutations, ownerFilter, repos]);
