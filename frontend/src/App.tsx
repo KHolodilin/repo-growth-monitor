@@ -15,6 +15,36 @@ import { PublicLayout, PublicNotFound } from "./public/PublicLayout";
 import { PublicHomePage } from "./public/PublicHomePage";
 import { PublicScopePage } from "./public/PublicScopePage";
 
+/** Bare /admin/badges|repositories without owner are bugs — send admins to their owner. */
+function AdminOwnerRedirect({ section }: { section: "badges" | "repositories" }) {
+  const { me, loading } = useAuth();
+  if (loading) {
+    return <p role="status">Checking access…</p>;
+  }
+  if (!me.authenticated || !me.roles.includes("ADMIN")) {
+    return (
+      <section role="alert">
+        <h1>Admin access required</h1>
+        <a href={me.loginUrl}>Sign in</a>
+      </section>
+    );
+  }
+  if (!me.ownerLogin) {
+    return (
+      <section role="alert">
+        <h1>Admin owner is not configured</h1>
+        <p>Track repositories for your GitHub owner, then reopen this page.</p>
+      </section>
+    );
+  }
+  return (
+    <Navigate
+      to={`/admin/owners/${encodeURIComponent(me.ownerLogin)}/${section}`}
+      replace
+    />
+  );
+}
+
 function Shell() {
   const { me, loading } = useAuth();
   if (loading) {
@@ -72,19 +102,13 @@ export default function App() {
       <Routes>
         <Route element={<Shell />}>
           <Route path="/" element={<HomePage />} />
+          <Route path="/admin/repositories" element={<AdminOwnerRedirect section="repositories" />} />
+          <Route path="/admin/badges" element={<AdminOwnerRedirect section="badges" />} />
           <Route
-            path="/admin/repositories"
+            path="/admin/owners/:owner/repositories"
             element={
               <AdminOnly>
                 <RepositoriesPage />
-              </AdminOnly>
-            }
-          />
-          <Route
-            path="/admin/badges"
-            element={
-              <AdminOnly>
-                <BadgesPage />
               </AdminOnly>
             }
           />
@@ -96,7 +120,7 @@ export default function App() {
               </AdminOnly>
             }
           />
-          <Route path="/admin" element={<Navigate to="/admin/repositories" replace />} />
+          <Route path="/admin" element={<AdminOwnerRedirect section="repositories" />} />
           <Route
             path="/admin/search-runs/:id"
             element={

@@ -163,8 +163,10 @@ No live GitHub token — WireMock stands in for GitHub (collector sidecar path).
 Fixtures include legacy `acme/*` plus deterministic owner **`northstar`** (10 repos, 30 days of
 traffic/clones for period/chart regression). Manifest: `wiremock/northstar-fixture-manifest.json`.
 WireMock serves GitHub; `RGM_MOCK_SEED_NORTHSTAR=true` seeds Postgres on startup so the public
-owners directory and charts are non-empty without orchestration/collector. Live mock collect still
-needs the split collector stack (`docker compose` + `deploy/prepare-combined-local.py`).
+owners directory and charts are non-empty without orchestration/collector. Mock also enables the
+credential vault with a dummy token and sets `RGM_MOCK_ADMIN_OWNER=northstar` so Account menu
+Badges/Repositories open `/admin/owners/northstar/...`. Live mock collect still needs the split
+collector stack (`docker compose` + `deploy/prepare-combined-local.py`).
 
 ```bash
 docker compose -f docker-compose.mock.yml up -d --build

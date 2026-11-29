@@ -9,6 +9,8 @@ export type Me = {
   actions: string[];
   loginUrl: string;
   logoutUrl: string;
+  /** GitHub owner login this admin manages; null when unknown or not admin. */
+  ownerLogin: string | null;
 };
 
 export const anonymousMe: Me = {
@@ -19,6 +21,7 @@ export const anonymousMe: Me = {
   actions: [],
   loginUrl: "/login",
   logoutUrl: "/logout",
+  ownerLogin: null,
 };
 
 export function canMutate(me: Me | null | undefined): boolean {

@@ -20,6 +20,7 @@ import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshotService;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.ApiException;
+import com.kholodilin.repogrowth.common.model.page.CursorPage;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
 import java.net.URI;
@@ -75,9 +76,9 @@ public class BadgeAdminController {
   }
 
   @GetMapping("/owners/{ownerId}/badges")
-  public List<BadgeResponse> list(@PathVariable long ownerId) {
+  public CursorPage<BadgeResponse> list(@PathVariable long ownerId) {
     repositories.owner(ownerId);
-    return management.list(ownerId).stream().map(this::toResponse).toList();
+    return CursorPage.of(management.list(ownerId).stream().map(this::toResponse).toList(), null);
   }
 
   @PostMapping("/owners/{ownerId}/badges")

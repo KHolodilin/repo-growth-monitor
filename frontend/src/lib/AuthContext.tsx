@@ -20,6 +20,7 @@ const TEST_ADMIN: AuthContextValue = {
     actions: ["MUTATE"],
     loginUrl: "/login",
     logoutUrl: "/logout",
+    ownerLogin: "Alpha",
   },
   loading: false,
   refresh: () => Promise.resolve(TEST_ADMIN.me),

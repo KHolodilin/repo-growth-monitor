@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
+import com.kholodilin.repogrowth.administration.service.AdminOwnerService;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
@@ -23,12 +24,14 @@ import org.springframework.test.web.servlet.MockMvc;
 class MeControllerTest {
 
   UserAccountService users;
+  AdminOwnerService adminOwners;
   MockMvc mockMvc;
 
   @BeforeEach
   void setUp() {
     users = mock(UserAccountService.class);
-    mockMvc = standaloneSetup(new MeController(users, AuthProvider.MOCK)).build();
+    adminOwners = mock(AdminOwnerService.class);
+    mockMvc = standaloneSetup(new MeController(users, AuthProvider.MOCK, adminOwners)).build();
   }
 
   @Test
@@ -37,7 +40,8 @@ class MeControllerTest {
         .perform(get("/api/v1/me"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.authenticated").value(false))
-        .andExpect(jsonPath("$.loginUrl").value("/login"));
+        .andExpect(jsonPath("$.loginUrl").value("/login"))
+        .andExpect(jsonPath("$.ownerLogin").doesNotExist());
 
     var wrong = UsernamePasswordAuthenticationToken.authenticated("x", null, List.of());
     mockMvc
@@ -73,7 +77,7 @@ class MeControllerTest {
   }
 
   @Test
-  void authenticatedAdminIncludesMutate() throws Exception {
+  void authenticatedAdminIncludesMutateAndOwnerLogin() throws Exception {
     AppUser admin =
         new AppUser(
             1L,
@@ -86,6 +90,7 @@ class MeControllerTest {
             Instant.now(),
             List.of(AppRole.USER, AppRole.ADMIN));
     when(users.findById(1L)).thenReturn(Optional.of(admin));
+    when(adminOwners.ownerLogin()).thenReturn(Optional.of("northstar"));
     AppUserPrincipal principal = new AppUserPrincipal(1L, "Admin");
     var auth = UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of());
 
@@ -94,6 +99,7 @@ class MeControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.authenticated").value(true))
         .andExpect(jsonPath("$.actions[0]").value("MUTATE"))
+        .andExpect(jsonPath("$.ownerLogin").value("northstar"))
         .andExpect(jsonPath("$.loginUrl").value("/login"));
   }
 }

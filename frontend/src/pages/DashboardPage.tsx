@@ -1,6 +1,7 @@
 import { RepositoryWarningSheet } from "../components/RepositoryWarningSheet";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useAuth } from "../lib/AuthContext";
 import { api, type GrowthEvent, type RankHighlight } from "../lib/api";
 import { dashboardTrafficOption } from "../lib/dashboardChart";
 import { statsChartOption } from "../lib/statsChart";
@@ -1151,8 +1152,12 @@ function SetupChecklist({
   onPeriod: (period: Period) => void;
   access: GitHubAccess | null;
 }) {
+  const { me } = useAuth();
   const accepted = tokenAccepted(access);
   const planner = access?.planner ?? DEFAULT_PLANNER;
+  const repositoriesHref = me.ownerLogin
+    ? `/admin/owners/${encodeURIComponent(me.ownerLogin)}/repositories`
+    : "/admin/repositories";
   return (
     <div className="space-y-6">
       <DashboardHeader period={period} onPeriod={onPeriod} />
@@ -1173,7 +1178,7 @@ function SetupChecklist({
         </ChecklistRow>
         <ChecklistRow done={false} title="Repositories are selected." muted={!accepted}>
           {accepted && (
-            <Link to="/admin/repositories" className="mt-2 inline-block">
+            <Link to={repositoriesHref} className="mt-2 inline-block">
               <Button>Select repositories</Button>
             </Link>
           )}

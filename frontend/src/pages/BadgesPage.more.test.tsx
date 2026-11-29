@@ -196,20 +196,10 @@ describe("BadgesPage extra flows", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Admin role required");
   });
 
-  it("shows owner load error and empty picker errors", async () => {
+  it("shows owner load error", async () => {
     findOwnerByLogin.mockRejectedValueOnce(new Error("network down"));
     renderAt("/admin/owners/Alpha/badges");
     expect(await screen.findByRole("alert")).toHaveTextContent("network down");
-    cleanup();
-
-    api.mockRejectedValueOnce(new ApiError(403, "Admin role required"));
-    renderAt("/admin/badges");
-    expect(await screen.findByRole("alert")).toHaveTextContent("Admin role required");
-    cleanup();
-
-    api.mockRejectedValueOnce(new Error("owners failed"));
-    renderAt("/admin/badges");
-    expect(await screen.findByRole("alert")).toHaveTextContent("owners failed");
   });
 
   it("requires repository before save for repository badges", async () => {
@@ -246,13 +236,8 @@ describe("BadgesPage extra flows", () => {
     );
   });
 
-  it("shows empty owners list and generic save/publication errors", async () => {
+  it("shows generic save/publication errors", async () => {
     const user = userEvent.setup();
-    api.mockResolvedValue({ items: [], nextCursor: null });
-    renderAt("/admin/badges");
-    expect(await screen.findByText("No owners available.")).toBeInTheDocument();
-    cleanup();
-
     mockOwnerReady();
     createBadge.mockRejectedValueOnce(new Error("save exploded"));
     renderAt("/admin/owners/Alpha/badges");
@@ -302,15 +287,11 @@ describe("BadgesPage extra flows", () => {
     expect(screen.queryByLabelText(/Click statistics for/)).not.toBeInTheDocument();
   });
 
-  it("navigates from the owner picker", async () => {
-    const user = userEvent.setup();
-    api.mockResolvedValue({
-      items: [{ ownerId: "1", login: "Alpha" }],
-      nextCursor: null,
-    });
+  it("auto-resolves bare /admin/badges to the admin owner", async () => {
     findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
     listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
     previewBadge.mockResolvedValue("<svg/>");
+    api.mockResolvedValue({ items: [], nextCursor: null });
     render(
       <MemoryRouter initialEntries={["/admin/badges"]}>
         <Routes>
@@ -319,7 +300,6 @@ describe("BadgesPage extra flows", () => {
         </Routes>
       </MemoryRouter>,
     );
-    await user.click(await screen.findByRole("button", { name: "Alpha" }));
     expect(await screen.findByRole("tab", { name: "Profile" })).toBeInTheDocument();
   });
 });

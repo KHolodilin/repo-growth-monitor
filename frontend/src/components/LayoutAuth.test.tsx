@@ -31,6 +31,7 @@ const adminMe = {
   displayName: "Mock Admin",
   roles: ["USER", "ADMIN"],
   actions: ["MUTATE"],
+  ownerLogin: "Alpha",
 };
 
 const registeredMe = {
@@ -111,9 +112,13 @@ describe("Layout auth chrome", () => {
     expect(screen.getByText("Mock Admin")).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Repositories" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Badges" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Repositories" })).toHaveAttribute(
+      "href",
+      "/admin/owners/Alpha/repositories",
+    );
     expect(screen.getByRole("menuitem", { name: "Badges" })).toHaveAttribute(
       "href",
-      "/admin/badges",
+      "/admin/owners/Alpha/badges",
     );
     expect(screen.getByRole("menuitem", { name: /Collect/ })).toBeInTheDocument();
     signOut.mockResolvedValue(undefined);

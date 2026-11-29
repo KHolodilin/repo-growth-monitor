@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
+import { useAuth } from "../lib/AuthContext";
 import { BadgeClickStatistics } from "../components/badges/BadgeClickStatistics";
 import { BadgeEditor } from "../components/badges/BadgeEditor";
 import { BadgePreview } from "../components/badges/BadgePreview";
@@ -39,7 +40,7 @@ import { api } from "../lib/api";
 export function BadgesPage() {
   const { owner: ownerParam } = useParams<{ owner?: string }>();
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
+  const { me } = useAuth();
   const repositoryQuery = searchParams.get("repository");
 
   const ownerKey = ownerParam ?? "";
@@ -49,7 +50,6 @@ export function BadgesPage() {
     "loading" | "ready" | "missing" | "error" | "forbidden" | "pick"
   >(ownerParam ? "loading" : "pick");
   const [ownerMessage, setOwnerMessage] = useState<string | null>(null);
-  const [owners, setOwners] = useState<OwnerCard[]>([]);
 
   const [config, setConfig] = useState<BadgeConfig>(() =>
     defaultConfig(repositoryQuery ? "REPOSITORY" : "PROFILE"),
@@ -100,28 +100,7 @@ export function BadgesPage() {
 
   useEffect(() => {
     if (!ownerParam) {
-      let cancelled = false;
-      void api<CursorPage<OwnerCard>>("/api/v1/owners?limit=100")
-        .then((page) => {
-          if (!cancelled) {
-            setOwners(page.items);
-          }
-        })
-        .catch((err: unknown) => {
-          if (cancelled) {
-            return;
-          }
-          if (err instanceof ApiError && err.status === 403) {
-            setOwnerStatus("forbidden");
-            setOwnerMessage(err.message);
-            return;
-          }
-          setOwnerStatus("error");
-          setOwnerMessage(err instanceof Error ? err.message : "Failed to load owners");
-        });
-      return () => {
-        cancelled = true;
-      };
+      return;
     }
 
     let cancelled = false;
@@ -315,17 +294,23 @@ export function BadgesPage() {
     }
   }
 
+  if (!ownerParam && me.ownerLogin) {
+    const query = searchParams.toString();
+    return (
+      <Navigate
+        to={`/admin/owners/${encodeURIComponent(me.ownerLogin)}/badges${query ? `?${query}` : ""}`}
+        replace
+      />
+    );
+  }
+
   if (ownerStatus === "pick") {
     return (
       <div className="space-y-6">
         <PageBreadcrumb items={[{ label: "Home", to: "/" }, { label: "Badges" }]} />
-        <OwnerPicker
-          owners={owners}
-          onPick={(login) => {
-            void navigate(`/admin/owners/${encodeURIComponent(login)}/badges`);
-          }}
-          message={ownerMessage}
-        />
+        <p role="alert" className="text-sm text-muted-foreground">
+          Admin owner is not configured. Track repositories for your GitHub owner, then reopen Badges.
+        </p>
       </div>
     );
   }
@@ -367,9 +352,14 @@ export function BadgesPage() {
         >
           {ownerMessage}
         </p>
-        <Link className="text-sm font-medium text-primary hover:underline" to="/admin/badges">
-          Choose another owner
-        </Link>
+        {me.ownerLogin && (
+          <Link
+            className="text-sm font-medium text-primary hover:underline"
+            to={`/admin/owners/${encodeURIComponent(me.ownerLogin)}/badges`}
+          >
+            Open my badges
+          </Link>
+        )}
       </div>
     );
   }
@@ -479,46 +469,6 @@ export function BadgesPage() {
         <BadgeClickStatistics target={statsTarget} onClose={() => setStatsTarget(null)} />
       )}
     </div>
-  );
-}
-
-function OwnerPicker({
-  owners,
-  onPick,
-  message,
-}: {
-  owners: OwnerCard[];
-  onPick: (login: string) => void;
-  message: string | null;
-}) {
-  return (
-    <section className="space-y-3" aria-label="Choose owner">
-      <p className="text-sm text-muted-foreground">
-        Choose an owner to open the badge constructor.
-      </p>
-      {message && (
-        <p role="alert" className="text-sm text-red-700">
-          {message}
-        </p>
-      )}
-      {owners.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No owners available.</p>
-      ) : (
-        <ul className="divide-y rounded-md border">
-          {owners.map((owner) => (
-            <li key={owner.ownerId}>
-              <button
-                type="button"
-                className="block w-full px-3 py-2 text-left text-sm hover:bg-muted"
-                onClick={() => onPick(owner.login)}
-              >
-                {owner.login}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
   );
 }
 

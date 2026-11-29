@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { RepositoryAccessNote } from "../components/RepositoryAccessNote";
 import { Button, Card } from "../components/ui";
 import { api, type Repository } from "../lib/api";
@@ -19,13 +19,19 @@ type TrackingFilter = "all" | "tracked" | "untracked" | "no-access";
 type VisibilityFilter = "all" | "public" | "private" | "internal";
 
 export function RepositoriesPage() {
+  const { owner: ownerParam } = useParams<{ owner?: string }>();
+  const [searchParams] = useSearchParams();
+  const ownerFilter = ownerParam?.trim() || null;
   const { allowMutations, blocked: mutateBlocked } = useMutationAccess();
   const [repos, setRepos] = useState<Repository[]>([]);
   const [access, setAccess] = useState<GitHubAccess | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [pendingRefresh, setPendingRefresh] = useState<string[]>([]);
-  const [search, setSearch] = useState(() => readSession(SEARCH_KEY));
+  const [search, setSearch] = useState(() => {
+    const fromQuery = searchParams.get("repository");
+    return fromQuery?.trim() || readSession(SEARCH_KEY);
+  });
   const [visibilityStored, setVisibilityStored] = useState(() => readSession(VISIBILITY_KEY));
   const [trackingChoice, setTrackingChoice] = useState<TrackingFilter | null>(null);
 
@@ -128,10 +134,14 @@ export function RepositoriesPage() {
     };
   }, [pendingRefresh]);
 
-  const listed = useMemo(
-    () => (allowMutations ? repos : repos.filter((repo) => repo.visibility === "PUBLIC")),
-    [allowMutations, repos],
-  );
+  const listed = useMemo(() => {
+    const scoped = ownerFilter
+      ? repos.filter(
+          (repo) => repo.owner?.login?.toLowerCase() === ownerFilter.toLowerCase(),
+        )
+      : repos;
+    return allowMutations ? scoped : scoped.filter((repo) => repo.visibility === "PUBLIC");
+  }, [allowMutations, ownerFilter, repos]);
   const trackedCount = listed.filter((repo) => repo.trackingEnabled).length;
   const tracking: TrackingFilter = trackingChoice ?? (trackedCount > 0 ? "tracked" : "all");
   const showVisibility = allowMutations && !sameVisibility(listed);
@@ -224,7 +234,9 @@ export function RepositoriesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Repositories</h1>
+          <h1 className="text-2xl font-semibold">
+            {ownerFilter ? `${ownerFilter} repositories` : "Repositories"}
+          </h1>
           <p className="text-sm text-muted-foreground">Select GitHub repositories to monitor.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

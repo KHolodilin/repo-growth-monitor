@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.identity.security;
 
+import com.kholodilin.repogrowth.administration.service.AdminOwnerService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -15,9 +16,11 @@ import org.springframework.stereotype.Component;
 public class MockLoginSuccessHandler extends SavedRequestAwareAuthenticationSuccessHandler {
 
   private final Clock clock;
+  private final AdminOwnerService adminOwners;
 
-  public MockLoginSuccessHandler(Clock clock) {
+  public MockLoginSuccessHandler(Clock clock, AdminOwnerService adminOwners) {
     this.clock = clock;
+    this.adminOwners = adminOwners;
     setDefaultTargetUrl("/");
     setAlwaysUseDefaultTargetUrl(true);
   }
@@ -27,7 +30,7 @@ public class MockLoginSuccessHandler extends SavedRequestAwareAuthenticationSucc
       HttpServletRequest request, HttpServletResponse response, Authentication authentication) {
     return authentication.getAuthorities().stream()
             .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"))
-        ? "/admin/repositories"
+        ? adminOwners.adminRepositoriesPath()
         : "/";
   }
 

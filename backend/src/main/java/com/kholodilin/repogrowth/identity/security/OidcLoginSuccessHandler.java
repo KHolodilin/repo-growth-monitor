@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.identity.security;
 
+import com.kholodilin.repogrowth.administration.service.AdminOwnerService;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.model.AuthSettings;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
@@ -27,15 +28,21 @@ public class OidcLoginSuccessHandler extends SavedRequestAwareAuthenticationSucc
   private final AuthProvider provider;
   private final AuthSettings settings;
   private final Clock clock;
+  private final AdminOwnerService adminOwners;
   private final SecurityContextRepository securityContextRepository =
       new HttpSessionSecurityContextRepository();
 
   public OidcLoginSuccessHandler(
-      UserAccountService users, AuthProvider provider, AuthSettings settings, Clock clock) {
+      UserAccountService users,
+      AuthProvider provider,
+      AuthSettings settings,
+      Clock clock,
+      AdminOwnerService adminOwners) {
     this.users = users;
     this.provider = provider;
     this.settings = settings;
     this.clock = clock;
+    this.adminOwners = adminOwners;
     setDefaultTargetUrl("/");
     setAlwaysUseDefaultTargetUrl(true);
   }
@@ -45,7 +52,7 @@ public class OidcLoginSuccessHandler extends SavedRequestAwareAuthenticationSucc
       HttpServletRequest request, HttpServletResponse response, Authentication authentication) {
     return authentication.getAuthorities().stream()
             .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"))
-        ? "/admin/repositories"
+        ? adminOwners.adminRepositoriesPath()
         : "/";
   }
 

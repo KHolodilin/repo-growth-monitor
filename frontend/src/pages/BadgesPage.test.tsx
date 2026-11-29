@@ -70,16 +70,13 @@ function renderAt(path: string) {
 }
 
 describe("BadgesPage", () => {
-  it("offers an owner picker when no owner is in the route", async () => {
-    api.mockResolvedValue({
-      items: [{ ownerId: "1", login: "Alpha" }],
-      nextCursor: null,
-    });
+  it("redirects bare /admin/badges to the signed-in admin owner", async () => {
+    findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
+    api.mockResolvedValue({ items: [], nextCursor: null });
+    listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
+    previewBadge.mockResolvedValue("<svg/>");
     renderAt("/admin/badges");
-    expect(
-      await screen.findByText("Choose an owner to open the badge constructor."),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Alpha" })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: "Profile" })).toBeInTheDocument();
     cleanup();
   });
 

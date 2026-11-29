@@ -120,8 +120,8 @@ class BadgeAdminControllerMutationTest {
     mockMvc
         .perform(get("/api/v1/admin/owners/1/badges"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$[0].id").value(5))
-        .andExpect(jsonPath("$[0].publicId").value("abc"));
+        .andExpect(jsonPath("$.items[0].id").value(5))
+        .andExpect(jsonPath("$.items[0].publicId").value("abc"));
     mockMvc
         .perform(get("/api/v1/admin/badges/5"))
         .andExpect(status().isOk())

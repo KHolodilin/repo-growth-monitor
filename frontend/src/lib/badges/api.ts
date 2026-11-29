@@ -27,7 +27,16 @@ export type PublicationUpdate = {
 };
 
 export async function listOwnerBadges(ownerId: string | number): Promise<BadgeListResponse> {
-  return api<BadgeListResponse>(`/api/v1/admin/owners/${encodeURIComponent(ownerId)}/badges`);
+  const body = await api<BadgeListResponse | BadgeRecord[]>(
+    `/api/v1/admin/owners/${encodeURIComponent(ownerId)}/badges`,
+  );
+  if (Array.isArray(body)) {
+    return { items: body, nextCursor: null };
+  }
+  return {
+    items: Array.isArray(body.items) ? body.items : [],
+    nextCursor: body.nextCursor ?? null,
+  };
 }
 
 export async function createBadge(

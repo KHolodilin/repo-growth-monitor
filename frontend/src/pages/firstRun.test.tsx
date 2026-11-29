@@ -71,7 +71,7 @@ describe("first-run portfolio", () => {
     renderDashboard();
     expect(await screen.findByRole("link", { name: "Select repositories" })).toHaveAttribute(
       "href",
-      "/admin/repositories",
+      "/admin/owners/Alpha/repositories",
     );
     expect(screen.getByText(/10:00 to 18:00 Europe\/Moscow/)).toBeInTheDocument();
     expect(

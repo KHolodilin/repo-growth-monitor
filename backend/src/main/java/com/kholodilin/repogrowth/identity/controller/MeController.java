@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.identity.controller;
 
+import com.kholodilin.repogrowth.administration.service.AdminOwnerService;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
@@ -18,10 +19,13 @@ public class MeController {
 
   private final UserAccountService users;
   private final AuthProvider provider;
+  private final AdminOwnerService adminOwners;
 
-  public MeController(UserAccountService users, AuthProvider provider) {
+  public MeController(
+      UserAccountService users, AuthProvider provider, AdminOwnerService adminOwners) {
     this.users = users;
     this.provider = provider;
+    this.adminOwners = adminOwners;
   }
 
   @GetMapping("/me")
@@ -41,11 +45,20 @@ public class MeController {
       roles.add(role.name());
     }
     List<String> actions = new ArrayList<>();
+    String ownerLogin = null;
     if (user.isAdmin()) {
       actions.add("MUTATE");
+      ownerLogin = adminOwners.ownerLogin().orElse(null);
     }
     return new MeResponse(
-        true, String.valueOf(user.id()), user.displayName(), roles, actions, loginUrl, "/logout");
+        true,
+        String.valueOf(user.id()),
+        user.displayName(),
+        roles,
+        actions,
+        loginUrl,
+        "/logout",
+        ownerLogin);
   }
 
   public record MeResponse(
@@ -55,9 +68,10 @@ public class MeController {
       List<String> roles,
       List<String> actions,
       String loginUrl,
-      String logoutUrl) {
+      String logoutUrl,
+      String ownerLogin) {
     static MeResponse anonymous(String loginUrl) {
-      return new MeResponse(false, null, null, List.of(), List.of(), loginUrl, "/logout");
+      return new MeResponse(false, null, null, List.of(), List.of(), loginUrl, "/logout", null);
     }
   }
 }

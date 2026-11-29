@@ -41,6 +41,7 @@ const adminMe = {
   displayName: "Admin",
   roles: ["USER", "ADMIN"],
   actions: ["MUTATE"],
+  ownerLogin: "Alpha",
 };
 
 describe("App badges admin routes", () => {
@@ -114,15 +115,14 @@ describe("App badges admin routes", () => {
     cleanup();
 
     loadMe.mockResolvedValue(adminMe);
+    findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
     api.mockResolvedValue({ items: [], nextCursor: null });
     render(
       <MemoryRouter initialEntries={["/admin/badges"]}>
         <App />
       </MemoryRouter>,
     );
-    expect(
-      await screen.findByText("Choose an owner to open the badge constructor."),
-    ).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Profile" })).toBeInTheDocument());
     cleanup();
 
     loadMe.mockResolvedValue(anonymousMe);

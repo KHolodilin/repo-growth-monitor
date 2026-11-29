@@ -49,6 +49,12 @@ services:
       AUTH_PRODUCTION: "false"
       # Materialize northstar owner/repos/~30d metrics into Postgres (WireMock alone does not seed DB).
       RGM_MOCK_SEED_NORTHSTAR: "true"
+      # Vault + dummy token for collector status (WireMock). Key is fixed mock material, not a secret.
+      # Map keys must use JSON — RGM_CREDENTIALS_ENCRYPTION_KEYS_MOCK does not bind encryption-keys.mock.
+      SPRING_APPLICATION_JSON: '{"rgm":{"credentials":{"enabled":true,"active-key-id":"mock","encryption-keys":{"mock":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="},"default-ref":"mock-github"}}}'
+      RGM_MOCK_GITHUB_TOKEN: mock-token
+      # Account menu / login land on this owner (directory atlas-* owners stay public-only fixtures).
+      RGM_MOCK_ADMIN_OWNER: northstar
     depends_on:
       postgres:
         condition: service_healthy

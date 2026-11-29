@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
+import com.kholodilin.repogrowth.administration.service.AdminOwnerService;
 import com.kholodilin.repogrowth.identity.config.AuthProperties;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
@@ -35,6 +36,8 @@ class OidcLoginSuccessHandlerTest {
 
   @Mock UserAccountService users;
 
+  @Mock AdminOwnerService adminOwners;
+
   @Test
   void replacesPrincipalAndRedirectsAdminToRepositoryManagement() throws Exception {
     AuthProperties properties =
@@ -50,7 +53,8 @@ class OidcLoginSuccessHandlerTest {
             users,
             AuthProvider.ZITADEL,
             properties.toSettings(),
-            Clock.fixed(Instant.parse("2026-01-02T00:00:00Z"), ZoneOffset.UTC));
+            Clock.fixed(Instant.parse("2026-01-02T00:00:00Z"), ZoneOffset.UTC),
+            adminOwners);
     AppUser stored =
         new AppUser(
             7L,
@@ -71,9 +75,11 @@ class OidcLoginSuccessHandlerTest {
     MockHttpServletRequest request = new MockHttpServletRequest();
     MockHttpServletResponse response = new MockHttpServletResponse();
 
+    when(adminOwners.adminRepositoriesPath()).thenReturn("/admin/owners/northstar/repositories");
+
     handler.onAuthenticationSuccess(request, response, authentication);
 
-    assertThat(response.getRedirectedUrl()).isEqualTo("/admin/repositories");
+    assertThat(response.getRedirectedUrl()).isEqualTo("/admin/owners/northstar/repositories");
     assertThat(SecurityContextHolder.getContext().getAuthentication().getPrincipal())
         .isInstanceOf(AppUserPrincipal.class);
     AppUserPrincipal principal =
@@ -95,7 +101,7 @@ class OidcLoginSuccessHandlerTest {
             null);
     OidcLoginSuccessHandler handler =
         new OidcLoginSuccessHandler(
-            users, AuthProvider.ZITADEL, properties.toSettings(), Clock.systemUTC());
+            users, AuthProvider.ZITADEL, properties.toSettings(), Clock.systemUTC(), adminOwners);
     AppUser stored =
         new AppUser(
             5L,
@@ -136,7 +142,7 @@ class OidcLoginSuccessHandlerTest {
             null);
     OidcLoginSuccessHandler handler =
         new OidcLoginSuccessHandler(
-            users, AuthProvider.ZITADEL, properties.toSettings(), Clock.systemUTC());
+            users, AuthProvider.ZITADEL, properties.toSettings(), Clock.systemUTC(), adminOwners);
     AppUser stored =
         new AppUser(
             4L,
@@ -176,7 +182,7 @@ class OidcLoginSuccessHandlerTest {
             null);
     OidcLoginSuccessHandler handler =
         new OidcLoginSuccessHandler(
-            users, AuthProvider.ZITADEL, properties.toSettings(), Clock.systemUTC());
+            users, AuthProvider.ZITADEL, properties.toSettings(), Clock.systemUTC(), adminOwners);
     AppUser disabled =
         new AppUser(
             3L,
@@ -215,7 +221,7 @@ class OidcLoginSuccessHandlerTest {
             null);
     OidcLoginSuccessHandler handler =
         new OidcLoginSuccessHandler(
-            users, AuthProvider.ZITADEL, properties.toSettings(), Clock.systemUTC());
+            users, AuthProvider.ZITADEL, properties.toSettings(), Clock.systemUTC(), adminOwners);
     AppUser disabled =
         new AppUser(
             8L,
@@ -254,7 +260,7 @@ class OidcLoginSuccessHandlerTest {
             null);
     OidcLoginSuccessHandler handler =
         new OidcLoginSuccessHandler(
-            users, AuthProvider.KEYCLOAK, properties.toSettings(), Clock.systemUTC());
+            users, AuthProvider.KEYCLOAK, properties.toSettings(), Clock.systemUTC(), adminOwners);
     AppUser stored =
         new AppUser(
             6L,

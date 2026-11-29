@@ -213,7 +213,8 @@ export function Layout() {
             me={me}
             loading={authLoading}
             onLogout={() => void logout()}
-            badgesHref={badgesMenuHref(location.pathname)}
+            badgesHref={badgesMenuHref(location.pathname, me.ownerLogin)}
+            repositoriesHref={repositoriesMenuHref(location.pathname, me.ownerLogin)}
             runAll={allowMutations && runAll?.locationKey === location.key ? runAll : null}
             collect={
               allowMutations
@@ -314,6 +315,7 @@ function AuthChrome({
   collect,
   runAll,
   badgesHref,
+  repositoriesHref,
 }: {
   me: Me;
   loading: boolean;
@@ -321,6 +323,7 @@ function AuthChrome({
   collect: CollectMenuAction | null;
   runAll: RunAllMenuAction | null;
   badgesHref: string;
+  repositoriesHref: string;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -385,7 +388,7 @@ function AuthChrome({
                 )}
               </div>
               <Link
-                to="/admin/repositories"
+                to={repositoriesHref}
                 role="menuitem"
                 className="block w-full px-3 py-2 text-left text-muted-foreground hover:bg-muted hover:text-foreground"
                 onClick={() => setOpen(false)}
@@ -478,22 +481,42 @@ function ownerLoginFromPath(pathname: string): string | null {
   return decodeURIComponent(parts[0]);
 }
 
-/** Account-menu Badges target: scoped constructor when owner context is known. */
-function badgesMenuHref(pathname: string): string {
-  const admin = pathname.match(/^\/admin\/owners\/([^/]+)\/badges/);
+/** Account-menu Badges: always the signed-in admin's owner; repo query when on a repo page. */
+function badgesMenuHref(pathname: string, adminOwner: string | null): string {
+  const owner = adminOwnerFrom(pathname, adminOwner);
+  if (!owner) {
+    return "/admin/badges";
+  }
+  const parts = pathname.split("/").filter(Boolean);
+  if (parts.length >= 2 && parts[0] !== "admin") {
+    const repository = decodeURIComponent(parts[1]);
+    return `/admin/owners/${encodeURIComponent(owner)}/badges?repository=${encodeURIComponent(repository)}`;
+  }
+  return `/admin/owners/${encodeURIComponent(owner)}/badges`;
+}
+
+/** Account-menu Repositories: signed-in admin's owner management list. */
+function repositoriesMenuHref(pathname: string, adminOwner: string | null): string {
+  const owner = adminOwnerFrom(pathname, adminOwner);
+  if (!owner) {
+    return "/admin/repositories";
+  }
+  return `/admin/owners/${encodeURIComponent(owner)}/repositories`;
+}
+
+function adminOwnerFrom(pathname: string, adminOwner: string | null): string | null {
+  if (adminOwner && adminOwner.trim()) {
+    return adminOwner.trim();
+  }
+  const admin = pathname.match(/^\/admin\/owners\/([^/]+)\//);
   if (admin) {
-    return `/admin/owners/${admin[1]}/badges`;
+    return decodeURIComponent(admin[1]);
   }
   const parts = pathname.split("/").filter(Boolean);
   if (parts.length >= 1 && parts[0] !== "admin") {
-    const owner = decodeURIComponent(parts[0]);
-    if (parts.length >= 2) {
-      const repository = decodeURIComponent(parts[1]);
-      return `/admin/owners/${encodeURIComponent(owner)}/badges?repository=${encodeURIComponent(repository)}`;
-    }
-    return `/admin/owners/${encodeURIComponent(owner)}/badges`;
+    return decodeURIComponent(parts[0]);
   }
-  return "/admin/badges";
+  return null;
 }
 
 /** HTML repository path `/:owner/:repo` (not admin). */
