@@ -9,11 +9,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
-import com.kholodilin.repogrowth.administration.service.PublicationService;
+import com.kholodilin.repogrowth.catalog.service.CatalogResourceAccess;
 import com.kholodilin.repogrowth.catalog.service.OwnerDirectoryService;
 import com.kholodilin.repogrowth.catalog.service.OwnerDirectoryService.OwnerRow;
+import com.kholodilin.repogrowth.catalog.service.PublicationAccess;
 import com.kholodilin.repogrowth.common.api.GlobalExceptionHandler;
-import com.kholodilin.repogrowth.identity.security.ResourceAccessPolicy;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,13 +21,13 @@ import org.springframework.test.web.servlet.MockMvc;
 
 class OwnerDirectoryControllerTest {
 
-  ResourceAccessPolicy access;
+  CatalogResourceAccess access;
   OwnerDirectoryService readModel;
   MockMvc mockMvc;
 
   @BeforeEach
   void setUp() {
-    access = mock(ResourceAccessPolicy.class);
+    access = mock(CatalogResourceAccess.class);
     readModel = mock(OwnerDirectoryService.class);
     mockMvc =
         standaloneSetup(new OwnerDirectoryController(access, readModel))
@@ -43,11 +43,11 @@ class OwnerDirectoryControllerTest {
                 new OwnerRow(1L, "acme", List.of(13L)),
                 new OwnerRow(2L, "hidden", List.of(99L)),
                 new OwnerRow(3L, "beta", List.of(14L))));
-    when(access.filterReadable(eq(List.of(13L)), eq(PublicationService.Module.DASHBOARD)))
+    when(access.filterReadable(eq(List.of(13L)), eq(PublicationAccess.Module.DASHBOARD)))
         .thenReturn(List.of(13L));
-    when(access.filterReadable(eq(List.of(99L)), eq(PublicationService.Module.DASHBOARD)))
+    when(access.filterReadable(eq(List.of(99L)), eq(PublicationAccess.Module.DASHBOARD)))
         .thenReturn(List.of());
-    when(access.filterReadable(eq(List.of(14L)), eq(PublicationService.Module.DASHBOARD)))
+    when(access.filterReadable(eq(List.of(14L)), eq(PublicationAccess.Module.DASHBOARD)))
         .thenReturn(List.of(14L));
 
     mockMvc
@@ -67,7 +67,7 @@ class OwnerDirectoryControllerTest {
   @Test
   void exactLoginLookupAndInvalidCursor() throws Exception {
     when(readModel.list("acme")).thenReturn(List.of(new OwnerRow(1L, "acme", List.of(13L))));
-    when(access.filterReadable(any(), eq(PublicationService.Module.DASHBOARD)))
+    when(access.filterReadable(any(), eq(PublicationAccess.Module.DASHBOARD)))
         .thenReturn(List.of(13L));
 
     mockMvc

@@ -3,6 +3,7 @@ package com.kholodilin.repogrowth.search.service;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.CollectorSearchSettings;
+import com.kholodilin.repogrowth.common.model.RankChangeMath;
 import com.kholodilin.repogrowth.search.model.SearchQuery;
 import com.kholodilin.repogrowth.search.model.SearchResult;
 import com.kholodilin.repogrowth.search.model.SearchRun;
@@ -27,7 +28,7 @@ import org.springframework.stereotype.Service;
 public class SearchQueryService {
 
   @org.springframework.beans.factory.annotation.Autowired(required = false)
-  private com.kholodilin.repogrowth.collection.service.CollectionRequestService commands;
+  private SearchCancellation commands;
 
   private final SearchQueryJdbcRepository queryRepository;
   private final SearchRunJdbcRepository runRepository;

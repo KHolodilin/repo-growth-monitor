@@ -2,17 +2,28 @@ package com.kholodilin.repogrowth;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.kholodilin.repogrowth.architecture.ArchitectureFixture;
+import com.kholodilin.repogrowth.architecture.ExecutableTests;
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
+import org.junit.jupiter.api.Test;
 
 /**
  * Architecture of backend <em>test</em> sources: packages mirror production functional areas and
  * nested layers ({@code controller}/{@code service}/{@code repository}/…), with {@code support} for
  * shared test fixtures only. Violations are fixed by moving tests; there are no ignored
  * dependencies, frozen rules or empty-should escapes.
+ *
+ * <p>Classes marked {@link ArchitectureFixture} are deliberate ArchUnit inputs (some sit in unknown
+ * modules or unagreed layers on purpose); they are exempt only from the placement rules and are
+ * guarded so the marker cannot hide a real suite.
  */
 @AnalyzeClasses(
     packages = "com.kholodilin.repogrowth",
@@ -30,10 +41,13 @@ class BackendTestArchitectureTest {
   private static final String LOGGING = "..logging..";
   private static final String API = ROOT + ".common.api..";
   private static final String SUPPORT = ROOT + ".support..";
+  private static final String ARCHITECTURE_FIXTURES = ROOT + ".architecture.fixtures..";
 
   @ArchTest
   static final ArchRule testsLiveInKnownFunctionalAreas =
       classes()
+          .that()
+          .areNotAnnotatedWith(ArchitectureFixture.class)
           .should()
           .resideInAnyPackage(
               ROOT,
@@ -44,6 +58,7 @@ class BackendTestArchitectureTest {
               ROOT + ".credentials..",
               ROOT + ".events..",
               ROOT + ".identity..",
+              ROOT + ".portfolio..",
               ROOT + ".search..",
               ROOT + ".stats..",
               ROOT + ".topics..",
@@ -52,8 +67,8 @@ class BackendTestArchitectureTest {
               ROOT + ".architecture..",
               SUPPORT)
           .because(
-              "test packages mirror production areas, plus support fixtures and cross-module"
-                  + " contract suites");
+              "test packages mirror production areas, plus support fixtures, architecture"
+                  + " helpers/fixtures and cross-module contract suites");
 
   @ArchTest
   static final ArchRule testsLiveInLayerSupportOrRootGuards =
@@ -66,6 +81,8 @@ class BackendTestArchitectureTest {
           .resideOutsideOfPackage(ROOT + ".contract..")
           .and()
           .resideOutsideOfPackage(ROOT + ".architecture..")
+          .and()
+          .areNotAnnotatedWith(ArchitectureFixture.class)
           .should()
           .resideInAnyPackage(
               CONTROLLER,
@@ -172,12 +189,62 @@ class BackendTestArchitectureTest {
           .because("support holds fixtures and TestConfiguration, not controller suites");
 
   @ArchTest
-  static final ArchRule supportDoesNotHostBusinessItSuites =
-      noClasses()
+  static final ArchRule supportHostsNoExecutableTests = supportHostsNoExecutableTests(SUPPORT);
+
+  @ArchTest
+  static final ArchRule architectureFixturesAreNeverSurefireSuites =
+      classes()
           .that()
-          .resideInAPackage(SUPPORT)
+          .areAnnotatedWith(ArchitectureFixture.class)
+          .or()
+          .resideInAPackage(ARCHITECTURE_FIXTURES)
           .should()
-          .haveSimpleNameEndingWith("IT")
-          .because("cross-module IT suites live under contract, not support")
+          .haveSimpleNameEndingWith("Fixture")
+          .because("ArchUnit fixtures are imported explicitly and must not match Surefire includes")
           .allowEmptyShould(false);
+
+  @ArchTest
+  static final ArchRule fixtureMarkerDoesNotHideSuites =
+      classes()
+          .that()
+          .areAnnotatedWith(ArchitectureFixture.class)
+          .and()
+          .resideOutsideOfPackage(ARCHITECTURE_FIXTURES)
+          .should(ExecutableTests.notDeclareOrInheritExecutableTests())
+          .because("the fixture marker exempts placement, never a real test suite")
+          .allowEmptyShould(false);
+
+  static ArchRule supportHostsNoExecutableTests(String supportPackage) {
+    return classes()
+        .that()
+        .resideInAPackage(supportPackage)
+        .should(ExecutableTests.notDeclareOrInheritExecutableTests())
+        .andShould()
+        .haveSimpleNameNotEndingWith("IT")
+        .because(
+            "support holds fixtures, abstract bases and TestConfiguration; executable suites live"
+                + " in layer or contract packages")
+        .allowEmptyShould(false);
+  }
+
+  /** Effectiveness: the support rule catches every executable-test shape, not just IT names. */
+  @Test
+  void supportRuleRejectsExecutableSuitesAndAllowsBasesAndConfiguration() {
+    String fixtures = ROOT + ".architecture.fixtures";
+    JavaClasses illegal = new ClassFileImporter().importPackages(fixtures + ".support");
+    assertThatThrownBy(() -> supportHostsNoExecutableTests(fixtures + ".support..").check(illegal))
+        .isInstanceOf(AssertionError.class)
+        .hasMessageContaining("hosts executable test")
+        .hasMessageContainingAll(
+            fixtures + ".support.SupportBusinessSuiteFixture",
+            fixtures + ".support.SupportParameterizedSuiteFixture",
+            fixtures + ".support.SupportRepeatedSuiteFixture",
+            fixtures + ".support.SupportTestFactorySuiteFixture",
+            fixtures + ".support.SupportComposedSuiteFixture",
+            fixtures + ".support.SupportInheritedSuiteFixture");
+
+    JavaClasses legal = new ClassFileImporter().importPackages(fixtures + ".supportok");
+    assertThatCode(() -> supportHostsNoExecutableTests(fixtures + ".supportok..").check(legal))
+        .doesNotThrowAnyException();
+  }
 }

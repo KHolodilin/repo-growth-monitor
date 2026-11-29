@@ -34,7 +34,7 @@ public class StatsJdbcRepository {
       long repositoryId,
       LocalDate date,
       int stars,
-      int watchers,
+      Integer watchers,
       int forks,
       int openIssues,
       int contributors) {
@@ -49,7 +49,7 @@ public class StatsJdbcRepository {
             )
             ON CONFLICT (repository_id, stat_date) DO UPDATE SET
                 stars = EXCLUDED.stars,
-                watchers = EXCLUDED.watchers,
+                watchers = COALESCE(EXCLUDED.watchers, repository_daily_stats.watchers),
                 forks = EXCLUDED.forks,
                 open_issues = EXCLUDED.open_issues,
                 contributors = EXCLUDED.contributors

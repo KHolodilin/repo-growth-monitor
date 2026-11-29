@@ -22,7 +22,7 @@ public class StatsSnapshotApply {
       long repositoryId,
       LocalDate businessDate,
       int stars,
-      int watchers,
+      Integer watchers,
       int forks,
       int openIssues,
       int contributors,
@@ -36,5 +36,14 @@ public class StatsSnapshotApply {
   public static int metric(Snapshot snapshot, Metric metric, int fallback) {
     Long value = snapshot.metrics().get(metric);
     return value == null ? fallback : Math.toIntExact(value);
+  }
+
+  /** Prefer measured metric; otherwise keep the previous known tip (including null = unknown). */
+  public static Integer metricOrPrevious(Snapshot snapshot, Metric metric, Integer previous) {
+    Long value = snapshot.metrics().get(metric);
+    if (value == null) {
+      return previous;
+    }
+    return Math.toIntExact(value);
   }
 }

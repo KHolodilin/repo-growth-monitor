@@ -1,9 +1,9 @@
 package com.kholodilin.repogrowth.catalog.controller;
 
-import com.kholodilin.repogrowth.administration.model.PublicRoutes;
-import com.kholodilin.repogrowth.administration.service.PublicationService;
 import com.kholodilin.repogrowth.catalog.service.PublicHtmlService;
+import com.kholodilin.repogrowth.catalog.service.PublicationAccess;
 import com.kholodilin.repogrowth.common.api.ApiException;
+import com.kholodilin.repogrowth.common.model.PublicRoutes;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.net.URLDecoder;
@@ -74,7 +74,7 @@ public class PublicPageController {
           pages.scope(
               owner,
               repository,
-              paths ? PublicationService.Module.PATHS : PublicationService.Module.REFERRERS);
+              paths ? PublicationAccess.Module.PATHS : PublicationAccess.Module.REFERRERS);
           suffix = "/traffic/history";
         } else if (queryId != null) {
           // HTML shell only needs a published parent definition. Competitor membership is enforced

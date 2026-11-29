@@ -1,10 +1,10 @@
 package com.kholodilin.repogrowth.catalog.service;
 
-import com.kholodilin.repogrowth.administration.model.PublicRoutes;
-import com.kholodilin.repogrowth.administration.model.PublicationSettings;
 import com.kholodilin.repogrowth.catalog.repository.OwnerDirectoryReadModel;
 import com.kholodilin.repogrowth.catalog.repository.PublicHtmlJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
+import com.kholodilin.repogrowth.common.model.PublicRoutes;
+import com.kholodilin.repogrowth.common.model.PublicationSettings;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;

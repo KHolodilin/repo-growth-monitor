@@ -18,7 +18,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.kholodilin.repogrowth.administration.controller.RepositoryController;
 import com.kholodilin.repogrowth.administration.service.PublicationService;
-import com.kholodilin.repogrowth.catalog.controller.PortfolioDashboardController;
 import com.kholodilin.repogrowth.catalog.model.ActivityStatus;
 import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
 import com.kholodilin.repogrowth.catalog.model.OwnerType;
@@ -26,9 +25,7 @@ import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.model.RepositorySignals;
 import com.kholodilin.repogrowth.catalog.service.ActivityClassifier;
 import com.kholodilin.repogrowth.catalog.service.CompetitorCard;
-import com.kholodilin.repogrowth.catalog.service.DashboardResponse;
 import com.kholodilin.repogrowth.catalog.service.HealthCheckItem;
-import com.kholodilin.repogrowth.catalog.service.PortfolioDashboardService;
 import com.kholodilin.repogrowth.catalog.service.RepositoryHealthResponse;
 import com.kholodilin.repogrowth.catalog.service.RepositoryHealthService;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
@@ -42,15 +39,19 @@ import com.kholodilin.repogrowth.collection.repository.CollectionJobJdbcReposito
 import com.kholodilin.repogrowth.collection.repository.CollectionRunJdbcRepository;
 import com.kholodilin.repogrowth.collection.service.CollectionRunMapper;
 import com.kholodilin.repogrowth.collection.service.CollectionRunQueryService;
-import com.kholodilin.repogrowth.collection.service.PlanningWindow;
+import com.kholodilin.repogrowth.collection.service.GitHubAccessStatusService;
 import com.kholodilin.repogrowth.common.controller.SpaController;
-import com.kholodilin.repogrowth.credentials.service.GitHubAccessStatusService;
+import com.kholodilin.repogrowth.common.service.PlanningWindow;
 import com.kholodilin.repogrowth.events.controller.EventsResourceController;
 import com.kholodilin.repogrowth.events.model.GrowthEvent;
 import com.kholodilin.repogrowth.events.model.GrowthEventSetting;
 import com.kholodilin.repogrowth.events.service.GrowthEventService;
+import com.kholodilin.repogrowth.identity.security.AdministrationOperatorAccessAdapter;
 import com.kholodilin.repogrowth.identity.security.CurrentUserAccess;
 import com.kholodilin.repogrowth.identity.security.ResourceAccessPolicy;
+import com.kholodilin.repogrowth.portfolio.controller.PortfolioDashboardController;
+import com.kholodilin.repogrowth.portfolio.service.DashboardResponse;
+import com.kholodilin.repogrowth.portfolio.service.PortfolioDashboardService;
 import com.kholodilin.repogrowth.search.controller.SearchQueryController;
 import com.kholodilin.repogrowth.search.model.SearchQuery;
 import com.kholodilin.repogrowth.search.model.SearchRun;
@@ -62,6 +63,7 @@ import com.kholodilin.repogrowth.stats.service.AdminStatsHistoryService;
 import com.kholodilin.repogrowth.support.WebMvcTestSecurityConfig;
 import com.kholodilin.repogrowth.topics.controller.TopicVisibilityController;
 import com.kholodilin.repogrowth.topics.model.TopicRun;
+import com.kholodilin.repogrowth.topics.model.TopicRunStatus;
 import com.kholodilin.repogrowth.topics.model.TopicWatch;
 import com.kholodilin.repogrowth.topics.service.TopicCompetitorService;
 import com.kholodilin.repogrowth.topics.service.TopicVisibilityService;
@@ -104,7 +106,7 @@ import org.springframework.test.web.servlet.MockMvc;
       SystemStatusController.class,
       SpaController.class
     })
-@Import(WebMvcTestSecurityConfig.class)
+@Import({WebMvcTestSecurityConfig.class, AdministrationOperatorAccessAdapter.class})
 class ApiControllersWebMvcTest {
 
   @Autowired MockMvc mockMvc;
@@ -234,7 +236,7 @@ class ApiControllersWebMvcTest {
     when(collectionRunMapper.toView(any(CollectionRun.class))).thenReturn(runView);
     when(collectionRunQueryService.get(1L))
         .thenReturn(
-            new CollectionRunMapper.CollectionRunResponse(
+            new CollectionRunResponses.CollectionRunResponse(
                 1L,
                 13L,
                 "2026-09-23",
@@ -245,7 +247,7 @@ class ApiControllersWebMvcTest {
                 Instant.parse("2026-09-23T06:00:00Z"),
                 Instant.parse("2026-09-23T06:00:00Z"),
                 List.of(
-                    new CollectionRunMapper.CollectionJobResponse(
+                    new CollectionRunResponses.CollectionJobResponse(
                         2L,
                         "TRAFFIC",
                         "SUCCESS",
@@ -258,7 +260,7 @@ class ApiControllersWebMvcTest {
         .thenThrow(ApiException.notFound("Collection run not found"));
     when(collectionRunMapper.toResponse(any(CollectionRunMapper.CollectionRunView.class)))
         .thenReturn(
-            new CollectionRunMapper.CollectionRunResponse(
+            new CollectionRunResponses.CollectionRunResponse(
                 1L,
                 13L,
                 "2026-09-23",
@@ -269,7 +271,7 @@ class ApiControllersWebMvcTest {
                 now,
                 now,
                 List.of(
-                    new CollectionRunMapper.CollectionJobResponse(
+                    new CollectionRunResponses.CollectionJobResponse(
                         2L, "TRAFFIC", "SUCCESS", 1, null, null, now, now))));
     when(searchQueryService.list(13L)).thenReturn(List.of(query));
     when(searchKpiService.repositoryQueriesWithHistory(eq(13L), anyBoolean(), any(Integer.class)))
@@ -375,7 +377,7 @@ class ApiControllersWebMvcTest {
             7L,
             13L,
             LocalDate.of(2026, 9, 23),
-            SearchRunStatus.SUCCESS,
+            TopicRunStatus.SUCCESS,
             1,
             null,
             null,

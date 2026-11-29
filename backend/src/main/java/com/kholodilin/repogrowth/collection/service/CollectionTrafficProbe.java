@@ -7,12 +7,11 @@ import com.kholodilin.repogrowth.collection.repository.CollectionRunJdbcReposito
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 /**
- * Narrow collection reads for Traffic / Portfolio traffic-gap and job status projections. Keeps
- * foreign modules off collection repositories.
+ * Narrow collection reads for Portfolio traffic-gap and job status projections. Keeps foreign
+ * modules off collection repositories.
  */
 @Service
 public class CollectionTrafficProbe {
@@ -26,14 +25,6 @@ public class CollectionTrafficProbe {
     this.jobs = jobs;
   }
 
-  public Optional<CollectionRun> find(long repositoryId, LocalDate businessDate) {
-    return runs.find(repositoryId, businessDate);
-  }
-
-  public Optional<CollectionRun> latestForRepository(long repositoryId) {
-    return runs.latestForRepository(repositoryId);
-  }
-
   public List<CollectionRun> latestPerTrackedRepository() {
     return runs.latestPerTrackedRepository();
   }
@@ -44,10 +35,6 @@ public class CollectionTrafficProbe {
 
   public List<CollectionRun> trackedOn(LocalDate businessDate) {
     return runs.trackedOn(businessDate);
-  }
-
-  public List<CollectionJob> findByRun(long runId) {
-    return jobs.findByRun(runId);
   }
 
   public List<CollectionJob> findByRunIds(List<Long> runIds) {

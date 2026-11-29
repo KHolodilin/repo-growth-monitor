@@ -15,10 +15,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
+import com.kholodilin.repogrowth.administration.service.OperatorAccess;
 import com.kholodilin.repogrowth.administration.service.PublicationService;
 import com.kholodilin.repogrowth.common.api.AppHttpHeaders;
 import com.kholodilin.repogrowth.common.api.GlobalExceptionHandler;
-import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,8 +37,11 @@ class PublicationAdminControllerTest {
   @BeforeEach
   void setUp() {
     policy = mock(PublicationService.class);
+    OperatorAccess operator = mock(OperatorAccess.class);
+    when(operator.userId("admin")).thenReturn(7L);
     mockMvc =
-        standaloneSetup(new PublicationAdminController(policy, JsonMapper.builder().build()))
+        standaloneSetup(
+                new PublicationAdminController(policy, operator, JsonMapper.builder().build()))
             .setControllerAdvice(new GlobalExceptionHandler())
             .build();
   }
@@ -168,7 +171,6 @@ class PublicationAdminControllerTest {
   }
 
   private static UsernamePasswordAuthenticationToken auth() {
-    return new UsernamePasswordAuthenticationToken(
-        new AppUserPrincipal(7L, "admin"), null, List.of());
+    return new UsernamePasswordAuthenticationToken("admin", null, List.of());
   }
 }

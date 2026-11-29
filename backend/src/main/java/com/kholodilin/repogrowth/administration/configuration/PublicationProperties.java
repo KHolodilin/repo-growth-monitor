@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.administration.configuration;
 
-import com.kholodilin.repogrowth.administration.model.PublicationSettings;
+import com.kholodilin.repogrowth.common.model.PublicationSettings;
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 

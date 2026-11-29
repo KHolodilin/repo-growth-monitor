@@ -1,10 +1,9 @@
 package com.kholodilin.repogrowth.administration.controller;
 
-import com.kholodilin.repogrowth.administration.service.PublicationService;
+import com.kholodilin.repogrowth.administration.service.OperatorAccess;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.ApiSurface;
-import com.kholodilin.repogrowth.identity.security.ResourceAccessPolicy;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,10 +25,10 @@ public class AdministrationController {
 
   public record TrackingResult(String repositoryId, boolean trackingEnabled) {}
 
-  private final ResourceAccessPolicy access;
+  private final OperatorAccess access;
   private final RepositoryService repositories;
 
-  public AdministrationController(ResourceAccessPolicy access, RepositoryService repositories) {
+  public AdministrationController(OperatorAccess access, RepositoryService repositories) {
     this.access = access;
     this.repositories = repositories;
   }
@@ -41,10 +40,7 @@ public class AdministrationController {
   @PutMapping("/repositories/{repositoryId}/tracking")
   public TrackingResult tracking(
       @PathVariable long repositoryId, @Valid @RequestBody TrackingBody body) {
-    access.requireAction(
-        repositoryId,
-        ResourceAccessPolicy.ResourceAction.MUTATE,
-        PublicationService.Module.DASHBOARD);
+    access.requireMutate(repositoryId);
     Repository updated = repositories.setTracking(repositoryId, body.enabled());
     return new TrackingResult(Long.toString(updated.id()), updated.trackingEnabled());
   }

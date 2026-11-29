@@ -5,8 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.*;
 
-import com.kholodilin.repogrowth.administration.service.PublicationService;
 import com.kholodilin.repogrowth.catalog.service.PublicHtmlService;
+import com.kholodilin.repogrowth.catalog.service.PublicationAccess;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import org.junit.jupiter.api.*;
 import org.springframework.core.io.ByteArrayResource;
@@ -29,7 +29,7 @@ class PublicPageControllerTest {
   @Test
   void servesOnlyResolvedPagesAndKeepsDottedRepositoryNames() throws Exception {
     when(pages.resolve("/Alpha/project.js"))
-        .thenReturn(new PublicationService.Resolved(1, 2L, "/Alpha/project.js", false));
+        .thenReturn(new PublicationAccess.Resolved(1, 2L, "/Alpha/project.js", false));
     mvc.perform(get("/Alpha/project.js").accept("text/html"))
         .andExpect(status().isOk())
         .andExpect(header().string("Cache-Control", "no-store"))
@@ -47,21 +47,21 @@ class PublicPageControllerTest {
   @Test
   void aliasesRedirectPreserveNestedSpaSuffix() throws Exception {
     when(pages.resolve("/Old/project"))
-        .thenReturn(new PublicationService.Resolved(1, 2L, "/Alpha/new-project", true));
-    when(pages.scope("Old", "project", PublicationService.Module.PATHS))
+        .thenReturn(new PublicationAccess.Resolved(1, 2L, "/Alpha/new-project", true));
+    when(pages.scope("Old", "project", PublicationAccess.Module.PATHS))
         .thenReturn(java.util.List.of(2L));
     mvc.perform(get("/Old/project/traffic/history?kind=paths&period=7d").accept("text/html"))
         .andExpect(status().isPermanentRedirect())
         .andExpect(
             header().string("Location", "/Alpha/new-project/traffic/history?kind=paths&period=7d"));
-    verify(pages).scope("Old", "project", PublicationService.Module.PATHS);
+    verify(pages).scope("Old", "project", PublicationAccess.Module.PATHS);
   }
 
   @Test
   void nestedSpaRoutesRequirePublishedParentAndDefinition() throws Exception {
     when(pages.resolve("/Alpha/project"))
-        .thenReturn(new PublicationService.Resolved(1, 2L, "/Alpha/project", false));
-    when(pages.scope("Alpha", "project", PublicationService.Module.REFERRERS))
+        .thenReturn(new PublicationAccess.Resolved(1, 2L, "/Alpha/project", false));
+    when(pages.scope("Alpha", "project", PublicationAccess.Module.REFERRERS))
         .thenReturn(java.util.List.of(2L));
     mvc.perform(get("/Alpha/project/traffic/history?kind=referrers").accept("text/html"))
         .andExpect(status().isOk());
@@ -79,7 +79,7 @@ class PublicPageControllerTest {
   @Test
   void competitorHtmlServesShellWhenParentDefinitionIsPublished() throws Exception {
     when(pages.resolve("/Alpha/project"))
-        .thenReturn(new PublicationService.Resolved(1, 2L, "/Alpha/project", false));
+        .thenReturn(new PublicationAccess.Resolved(1, 2L, "/Alpha/project", false));
     doNothing().when(pages).validateDefinition("Alpha", "project", false, 5L);
     when(pages.validateTopic("Alpha", "project", "spring")).thenReturn(7L);
     mvc.perform(get("/Alpha/project/search-queries/5/competitors/555").accept("text/html"))

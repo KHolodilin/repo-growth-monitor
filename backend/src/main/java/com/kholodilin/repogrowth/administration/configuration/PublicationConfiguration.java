@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.administration.configuration;
 
-import com.kholodilin.repogrowth.administration.model.PublicationSettings;
+import com.kholodilin.repogrowth.common.model.PublicationSettings;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

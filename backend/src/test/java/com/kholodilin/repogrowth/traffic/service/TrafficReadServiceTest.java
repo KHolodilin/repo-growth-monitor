@@ -8,22 +8,19 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
-import com.kholodilin.repogrowth.collection.model.CollectionJob;
-import com.kholodilin.repogrowth.collection.model.CollectionJobStatus;
-import com.kholodilin.repogrowth.collection.model.CollectionJobType;
-import com.kholodilin.repogrowth.collection.model.CollectionRun;
-import com.kholodilin.repogrowth.collection.model.CollectionRunStatus;
-import com.kholodilin.repogrowth.collection.service.CollectionRunMapper;
-import com.kholodilin.repogrowth.collection.service.CollectionTrafficProbe;
-import com.kholodilin.repogrowth.collection.service.PlanningWindow;
 import com.kholodilin.repogrowth.common.api.ApiException;
+import com.kholodilin.repogrowth.common.api.CollectionRunResponses;
 import com.kholodilin.repogrowth.common.model.kpi.DataStatus;
 import com.kholodilin.repogrowth.common.model.kpi.KpiScope;
+import com.kholodilin.repogrowth.common.service.PlanningWindow;
 import com.kholodilin.repogrowth.traffic.model.PathRow;
 import com.kholodilin.repogrowth.traffic.model.PathSnapshot;
 import com.kholodilin.repogrowth.traffic.model.ReferrerRow;
 import com.kholodilin.repogrowth.traffic.model.ReferrerSnapshot;
 import com.kholodilin.repogrowth.traffic.model.SnapshotObservation;
+import com.kholodilin.repogrowth.traffic.model.TrafficCollectionJob;
+import com.kholodilin.repogrowth.traffic.model.TrafficCollectionJobStatus;
+import com.kholodilin.repogrowth.traffic.model.TrafficCollectionRun;
 import com.kholodilin.repogrowth.traffic.model.TrafficDaily;
 import com.kholodilin.repogrowth.traffic.model.TrafficTotals;
 import com.kholodilin.repogrowth.traffic.repository.TrafficJdbcRepository;
@@ -52,8 +49,8 @@ class TrafficReadServiceTest {
       Clock.fixed(TODAY.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC);
 
   @Mock TrafficJdbcRepository traffic;
-  @Mock CollectionTrafficProbe collections;
-  @Mock CollectionRunMapper collectionRunMapper;
+  @Mock TrafficCollectionProbe collections;
+  @Mock TrafficCollectionRunMapper collectionRunMapper;
   @Mock PlanningWindow planningWindow;
 
   TrafficReadService service;
@@ -193,47 +190,31 @@ class TrafficReadServiceTest {
   @Test
   void dailyHistoryExposesLastCollectionAndTrafficGap() {
     when(traffic.history(eq(13L), any())).thenReturn(List.of());
-    CollectionRun run =
-        new CollectionRun(
+    TrafficCollectionRun run =
+        new TrafficCollectionRun(
             9L,
             13L,
             TODAY,
-            CollectionRunStatus.SUCCESS,
-            1,
-            1,
-            0,
-            Instant.parse("2026-11-10T06:00:00Z"),
-            Instant.parse("2026-11-10T06:01:00Z"));
-    CollectionJob trafficJob =
-        new CollectionJob(
-            1L,
-            9L,
-            13L,
-            CollectionJobType.TRAFFIC,
-            TODAY,
-            CollectionJobStatus.SUCCESS,
-            1,
-            null,
-            null,
-            null,
-            Instant.parse("2026-11-10T06:00:00Z"),
-            Instant.parse("2026-11-10T06:01:00Z"),
-            null,
-            null);
-    CollectionRunMapper.CollectionRunView view =
-        new CollectionRunMapper.CollectionRunView(
-            9L,
-            13L,
-            TODAY.toString(),
             "SUCCESS",
             1,
             1,
             0,
             Instant.parse("2026-11-10T06:00:00Z"),
+            Instant.parse("2026-11-10T06:01:00Z"));
+    TrafficCollectionJob trafficJob =
+        new TrafficCollectionJob(
+            1L,
+            9L,
+            13L,
+            TrafficCollectionJob.TRAFFIC,
+            TrafficCollectionJobStatus.SUCCESS,
+            1,
+            Instant.parse("2026-11-10T06:00:00Z"),
             Instant.parse("2026-11-10T06:01:00Z"),
-            List.of());
-    CollectionRunMapper.CollectionRunResponse response =
-        new CollectionRunMapper.CollectionRunResponse(
+            null,
+            null);
+    CollectionRunResponses.CollectionRunResponse response =
+        new CollectionRunResponses.CollectionRunResponse(
             9L,
             13L,
             TODAY.toString(),
@@ -245,8 +226,7 @@ class TrafficReadServiceTest {
             Instant.parse("2026-11-10T06:01:00Z"),
             List.of());
     when(collections.latestForRepository(13L)).thenReturn(Optional.of(run));
-    when(collectionRunMapper.toView(run)).thenReturn(view);
-    when(collectionRunMapper.toResponse(view)).thenReturn(response);
+    when(collectionRunMapper.toResponse(run)).thenReturn(response);
     when(collections.find(13L, TODAY)).thenReturn(Optional.of(run));
     when(collections.findByRun(9L)).thenReturn(List.of(trafficJob));
     when(planningWindow.isOpen()).thenReturn(true);

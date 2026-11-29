@@ -1,14 +1,8 @@
 package com.kholodilin.repogrowth.traffic.service;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.kholodilin.repogrowth.catalog.service.DashboardResponse.TrafficNotice;
-import com.kholodilin.repogrowth.collection.model.CollectionJob;
-import com.kholodilin.repogrowth.collection.model.CollectionJobType;
-import com.kholodilin.repogrowth.collection.model.CollectionRun;
-import com.kholodilin.repogrowth.collection.service.CollectionRunMapper;
-import com.kholodilin.repogrowth.collection.service.CollectionTrafficProbe;
-import com.kholodilin.repogrowth.collection.service.PlanningWindow;
 import com.kholodilin.repogrowth.common.api.ApiException;
+import com.kholodilin.repogrowth.common.api.CollectionRunResponses;
 import com.kholodilin.repogrowth.common.api.PeriodParser;
 import com.kholodilin.repogrowth.common.model.GrowthMath;
 import com.kholodilin.repogrowth.common.model.kpi.Coverage;
@@ -22,6 +16,7 @@ import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
 import com.kholodilin.repogrowth.common.model.period.DateRange;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import com.kholodilin.repogrowth.common.model.period.PeriodRanges;
+import com.kholodilin.repogrowth.common.service.PlanningWindow;
 import com.kholodilin.repogrowth.traffic.model.LatestTrafficDate;
 import com.kholodilin.repogrowth.traffic.model.PathSnapshot;
 import com.kholodilin.repogrowth.traffic.model.ReferrerSnapshot;
@@ -30,7 +25,10 @@ import com.kholodilin.repogrowth.traffic.model.RepositoryPeriodTotals;
 import com.kholodilin.repogrowth.traffic.model.SnapshotKind;
 import com.kholodilin.repogrowth.traffic.model.SnapshotObservation;
 import com.kholodilin.repogrowth.traffic.model.StoredTrafficDay;
+import com.kholodilin.repogrowth.traffic.model.TrafficCollectionJob;
+import com.kholodilin.repogrowth.traffic.model.TrafficCollectionRun;
 import com.kholodilin.repogrowth.traffic.model.TrafficDaily;
+import com.kholodilin.repogrowth.traffic.model.TrafficNotice;
 import com.kholodilin.repogrowth.traffic.model.TrafficTotals;
 import com.kholodilin.repogrowth.traffic.repository.TrafficJdbcRepository;
 import java.math.BigDecimal;
@@ -57,15 +55,15 @@ public class TrafficReadService {
   private static final int MAX_HISTORY_DAYS = 14;
 
   private final TrafficJdbcRepository traffic;
-  private final CollectionTrafficProbe collections;
-  private final CollectionRunMapper collectionRunMapper;
+  private final TrafficCollectionProbe collections;
+  private final TrafficCollectionRunMapper collectionRunMapper;
   private final PlanningWindow planningWindow;
   private final Clock clock;
 
   public TrafficReadService(
       TrafficJdbcRepository traffic,
-      CollectionTrafficProbe collections,
-      CollectionRunMapper collectionRunMapper,
+      TrafficCollectionProbe collections,
+      TrafficCollectionRunMapper collectionRunMapper,
       PlanningWindow planningWindow,
       Clock clock) {
     this.traffic = traffic;
@@ -100,16 +98,14 @@ public class TrafficReadService {
                     (long) day.clones(),
                     (long) day.uniqueCloners()))
             .toList();
-    CollectionRun latestRun = collections.latestForRepository(repositoryId).orElse(null);
+    TrafficCollectionRun latestRun = collections.latestForRepository(repositoryId).orElse(null);
     return new DailyHistoryResponse(
         KpiScope.REPOSITORY,
         Long.toString(repositoryId),
         PeriodParser.parse(period.value()),
         new DateRange(period.from(), period.to()),
         points,
-        latestRun == null
-            ? null
-            : collectionRunMapper.toResponse(collectionRunMapper.toView(latestRun)),
+        latestRun == null ? null : collectionRunMapper.toResponse(latestRun),
         trafficGap(repositoryId));
   }
 
@@ -472,11 +468,11 @@ public class TrafficReadService {
 
   private TrafficNotice trafficGap(long repositoryId) {
     LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
-    CollectionRun todayRun = collections.find(repositoryId, today).orElse(null);
-    CollectionJob trafficJob = null;
+    TrafficCollectionRun todayRun = collections.find(repositoryId, today).orElse(null);
+    TrafficCollectionJob trafficJob = null;
     if (todayRun != null) {
-      for (CollectionJob job : collections.findByRun(todayRun.id())) {
-        if (job.jobType() == CollectionJobType.TRAFFIC) {
+      for (TrafficCollectionJob job : collections.findByRun(todayRun.id())) {
+        if (job.traffic()) {
           trafficJob = job;
         }
       }
@@ -505,7 +501,7 @@ public class TrafficReadService {
       Period period,
       DateRange range,
       List<DailyPoint> points,
-      CollectionRunMapper.CollectionRunResponse lastCollection,
+      CollectionRunResponses.CollectionRunResponse lastCollection,
       TrafficNotice trafficGap) {}
 
   @JsonInclude(JsonInclude.Include.ALWAYS)

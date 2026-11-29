@@ -3,15 +3,19 @@ package com.kholodilin.repogrowth.architecture;
 import static com.kholodilin.repogrowth.architecture.ModulePackages.functionalModule;
 import static com.kholodilin.repogrowth.architecture.ModulePackages.isRepository;
 
+import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaClass;
-import com.tngtech.archunit.core.domain.JavaConstructor;
-import com.tngtech.archunit.core.domain.JavaField;
-import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
-/** Fails when a business-module class references a repository owned by another module. */
+/**
+ * Fails when a business-module class references a repository owned by another module. Uses the full
+ * ArchUnit dependency set (fields, signatures, generics, inheritance, class literals, calls,
+ * annotations, nested types) rather than raw field/parameter types alone.
+ */
 public final class ForeignRepositoryCondition extends ArchCondition<JavaClass> {
   public ForeignRepositoryCondition() {
     super("not depend on repositories owned by another functional module");
@@ -23,18 +27,9 @@ public final class ForeignRepositoryCondition extends ArchCondition<JavaClass> {
     if (owner == null) {
       return;
     }
-    for (JavaField field : javaClass.getAllFields()) {
-      rejectIfForeign(javaClass, owner, field.getRawType(), events);
-    }
-    for (JavaConstructor constructor : javaClass.getConstructors()) {
-      for (JavaClass parameter : constructor.getRawParameterTypes()) {
-        rejectIfForeign(javaClass, owner, parameter, events);
-      }
-    }
-    for (JavaMethod method : javaClass.getMethods()) {
-      rejectIfForeign(javaClass, owner, method.getRawReturnType(), events);
-      for (JavaClass parameter : method.getRawParameterTypes()) {
-        rejectIfForeign(javaClass, owner, parameter, events);
+    for (Dependency dependency : javaClass.getDirectDependenciesFromSelf()) {
+      for (JavaClass target : involvedClasses(dependency.getTargetClass())) {
+        rejectIfForeign(javaClass, owner, target, events);
       }
     }
   }
@@ -54,6 +49,24 @@ public final class ForeignRepositoryCondition extends ArchCondition<JavaClass> {
                   + target.getName()
                   + " owned by "
                   + targetModule));
+    }
+  }
+
+  /** Target erasure plus array component and enclosing types. */
+  static Set<JavaClass> involvedClasses(JavaClass target) {
+    Set<JavaClass> out = new LinkedHashSet<>();
+    collect(target, out);
+    return out;
+  }
+
+  private static void collect(JavaClass type, Set<JavaClass> out) {
+    if (type == null || !out.add(type)) {
+      return;
+    }
+    type.tryGetComponentType().ifPresent(component -> collect(component, out));
+    type.getEnclosingClass().ifPresent(enclosing -> collect(enclosing, out));
+    for (JavaClass involved : type.getAllInvolvedRawTypes()) {
+      collect(involved, out);
     }
   }
 }

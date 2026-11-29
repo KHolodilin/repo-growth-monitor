@@ -2,8 +2,8 @@ package com.kholodilin.repogrowth.catalog.service;
 
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.model.RepositoryHealthFacts;
+import com.kholodilin.repogrowth.catalog.repository.CatalogSearchQueryReadJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
-import com.kholodilin.repogrowth.search.service.SearchQueryService;
 import java.util.List;
 import org.springframework.stereotype.Service;
 
@@ -11,15 +11,15 @@ import org.springframework.stereotype.Service;
 public class RepositoryHealthService {
 
   private final RepositoryJdbcRepository repositoryJdbcRepository;
-  private final SearchQueryService searchQueries;
+  private final CatalogSearchQueryReadJdbcRepository searchQueryReads;
   private final RepositoryHealthEvaluator evaluator;
 
   public RepositoryHealthService(
       RepositoryJdbcRepository repositoryJdbcRepository,
-      SearchQueryService searchQueries,
+      CatalogSearchQueryReadJdbcRepository searchQueryReads,
       RepositoryHealthEvaluator evaluator) {
     this.repositoryJdbcRepository = repositoryJdbcRepository;
-    this.searchQueries = searchQueries;
+    this.searchQueryReads = searchQueryReads;
     this.evaluator = evaluator;
   }
 
@@ -29,7 +29,7 @@ public class RepositoryHealthService {
     return evaluator.evaluate(
         repository,
         repositoryJdbcRepository.findTopics(repository.id()),
-        searchQueries.countByRepository(repository.id()),
+        searchQueryReads.countByRepository(repository.id()),
         facts);
   }
 

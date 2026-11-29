@@ -3,6 +3,8 @@ package com.kholodilin.repogrowth.collection.service;
 import com.kholodilin.repogrowth.collection.model.CollectionJob;
 import com.kholodilin.repogrowth.collection.model.CollectionRun;
 import com.kholodilin.repogrowth.collection.repository.CollectionJobJdbcRepository;
+import com.kholodilin.repogrowth.common.api.CollectionRunResponses.CollectionJobResponse;
+import com.kholodilin.repogrowth.common.api.CollectionRunResponses.CollectionRunResponse;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.stereotype.Component;
@@ -94,26 +96,4 @@ public class CollectionRunMapper {
         job.startedAt(),
         job.completedAt());
   }
-
-  public record CollectionRunResponse(
-      long id,
-      long repositoryId,
-      String businessDate,
-      String status,
-      int plannedJobs,
-      int successfulJobs,
-      int failedJobs,
-      Instant createdAt,
-      Instant completedAt,
-      List<CollectionJobResponse> jobs) {}
-
-  public record CollectionJobResponse(
-      long id,
-      String jobType,
-      String status,
-      int attempt,
-      String errorCode,
-      String errorMessage,
-      Instant startedAt,
-      Instant completedAt) {}
 }

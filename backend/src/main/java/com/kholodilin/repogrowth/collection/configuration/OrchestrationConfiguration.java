@@ -1,6 +1,7 @@
 package com.kholodilin.repogrowth.collection.configuration;
 
 import com.kholodilin.repogrowth.collection.integration.CollectorNodeClient;
+import com.kholodilin.repogrowth.collection.model.GitHubBudgetSettings;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.model.RecoverySettings;
 import com.kholodilin.repogrowth.common.config.CollectorSearchProperties;
@@ -15,7 +16,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableConfigurationProperties({
   OrchestrationProperties.class,
   RecoveryProperties.class,
-  CollectorSearchProperties.class
+  CollectorSearchProperties.class,
+  GitHubBudgetProperties.class
 })
 public class OrchestrationConfiguration {
   @Bean
@@ -25,6 +27,11 @@ public class OrchestrationConfiguration {
 
   @Bean
   RecoverySettings recoverySettings(RecoveryProperties properties) {
+    return properties.toSettings();
+  }
+
+  @Bean
+  GitHubBudgetSettings gitHubBudgetSettings(GitHubBudgetProperties properties) {
     return properties.toSettings();
   }
 

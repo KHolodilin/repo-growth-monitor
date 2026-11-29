@@ -1,9 +1,8 @@
 package com.kholodilin.repogrowth.catalog.service;
 
-import com.kholodilin.repogrowth.administration.model.PublicationSettings;
-import com.kholodilin.repogrowth.administration.service.PublicationService;
 import com.kholodilin.repogrowth.catalog.repository.PublicHtmlJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
+import com.kholodilin.repogrowth.common.model.PublicationSettings;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,22 +15,22 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class PublicHtmlService {
 
-  private final PublicationService policy;
+  private final PublicationAccess policy;
   private final PublicationSettings settings;
   private final PublicHtmlJdbcRepository reads;
 
   public PublicHtmlService(
-      PublicationService policy, PublicationSettings settings, PublicHtmlJdbcRepository reads) {
+      PublicationAccess policy, PublicationSettings settings, PublicHtmlJdbcRepository reads) {
     this.policy = policy;
     this.settings = settings;
     this.reads = reads;
   }
 
-  public PublicationService.Resolved resolve(String path) {
+  public PublicationAccess.Resolved resolve(String path) {
     return policy.resolve(path);
   }
 
-  public List<Long> scope(String owner, String repository, PublicationService.Module module) {
+  public List<Long> scope(String owner, String repository, PublicationAccess.Module module) {
     var resolved = policy.resolve("/" + owner + (repository == null ? "" : "/" + repository));
     String flag =
         switch (module) {
@@ -51,7 +50,7 @@ public class PublicHtmlService {
 
   public void validateDefinition(String owner, String repository, boolean topics, long id) {
     long parent = parent(topics, id);
-    if (!scope(owner, repository, PublicationService.Module.DASHBOARD).contains(parent)) {
+    if (!scope(owner, repository, PublicationAccess.Module.DASHBOARD).contains(parent)) {
       throw missing();
     }
   }
@@ -60,7 +59,7 @@ public class PublicHtmlService {
     if (topic == null || topic.isBlank() || topic.length() > 200) {
       throw missing();
     }
-    var ids = scope(owner, repository, PublicationService.Module.TOPICS);
+    var ids = scope(owner, repository, PublicationAccess.Module.TOPICS);
     var rows = reads.topicWatchByTopic(ids, topic);
     if (rows.isEmpty()) {
       throw missing();
@@ -75,7 +74,7 @@ public class PublicHtmlService {
     }
     long repository = ((Number) rows.getFirst().get("repository_id")).longValue();
     if (topics
-        ? !policy.allows(repository, PublicationService.Module.TOPICS)
+        ? !policy.allows(repository, PublicationAccess.Module.TOPICS)
         : !policy.queryEligible(((Number) rows.getFirst().get("definition")).longValue())) {
       throw missing();
     }

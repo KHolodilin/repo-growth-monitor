@@ -2,7 +2,7 @@ package com.kholodilin.repogrowth.topics.service;
 
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.search.service.RankChangeMath;
+import com.kholodilin.repogrowth.common.model.RankChangeMath;
 import com.kholodilin.repogrowth.topics.model.TopicResult;
 import com.kholodilin.repogrowth.topics.model.TopicRun;
 import com.kholodilin.repogrowth.topics.model.TopicWatch;

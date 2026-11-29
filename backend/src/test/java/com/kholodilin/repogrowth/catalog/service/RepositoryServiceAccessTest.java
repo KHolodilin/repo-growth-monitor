@@ -10,20 +10,20 @@ import static org.mockito.Mockito.when;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
-import com.kholodilin.repogrowth.collection.service.CollectionRequestService;
-import com.kholodilin.repogrowth.collection.service.PlanningWindow;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.api.ApiFailureKind;
 import com.kholodilin.repogrowth.common.api.ErrorCode;
 import com.kholodilin.repogrowth.common.logging.AppMetrics;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.beans.factory.ObjectProvider;
 
 class RepositoryServiceAccessTest {
 
@@ -31,24 +31,25 @@ class RepositoryServiceAccessTest {
   private final Instant now = Instant.parse("2026-10-20T06:00:00Z");
   private RepositoryJdbcRepository repositories;
   private AppMetrics metrics;
-  private CollectionRequestService commands;
+  private RepositoryTrackingCommands commands;
+  private ObjectProvider<RepositoryTrackingCommands> trackingCommands;
   private RepositoryService service;
 
   @BeforeEach
   void setUp() {
     repositories = mock(RepositoryJdbcRepository.class);
     metrics = mock(AppMetrics.class);
-    commands = mock(CollectionRequestService.class);
-    PlanningWindow window = mock(PlanningWindow.class);
-    when(window.businessDate()).thenReturn(date);
+    commands = mock(RepositoryTrackingCommands.class);
+    trackingCommands = mock(ObjectProvider.class);
+    when(trackingCommands.getIfAvailable()).thenReturn(commands);
+    Clock clock = Clock.fixed(now, ZoneOffset.UTC);
     service =
-        new RepositoryService(mock(GitHubOwnerJdbcRepository.class), repositories, metrics, window);
+        new RepositoryService(
+            mock(GitHubOwnerJdbcRepository.class), repositories, metrics, clock, trackingCommands);
   }
 
   @Test
   void refreshAsksForTheCollectorEndpointWhenOrchestrationIsAvailable() {
-    ReflectionTestUtils.setField(service, "commands", commands);
-
     assertThatThrownBy(() -> service.list(true))
         .isInstanceOf(ApiException.class)
         .hasMessageContaining("POST /api/v1/admin/repositories/refresh");
@@ -57,6 +58,7 @@ class RepositoryServiceAccessTest {
 
   @Test
   void refreshRequiresCollectorOrchestrationWhenItIsNotAvailable() {
+    when(trackingCommands.getIfAvailable()).thenReturn(null);
     assertThatThrownBy(() -> service.list(true))
         .isInstanceOf(ApiException.class)
         .hasMessageContaining("Collector orchestration is required");
@@ -75,6 +77,7 @@ class RepositoryServiceAccessTest {
 
   @Test
   void trackingNeedsCollectorOrchestrationBeforeAnythingIsChanged() {
+    when(trackingCommands.getIfAvailable()).thenReturn(null);
     when(repositories.findById(13L)).thenReturn(Optional.of(repository()));
 
     assertThatThrownBy(() -> service.setTracking(13L, true))
@@ -90,7 +93,6 @@ class RepositoryServiceAccessTest {
 
   @Test
   void trackingRejectsARepositoryTheTokenCannotSee() {
-    ReflectionTestUtils.setField(service, "commands", commands);
     when(repositories.findById(13L)).thenReturn(Optional.of(repository()));
     when(repositories.isAccountAccessible(13L)).thenReturn(false);
 
@@ -98,19 +100,18 @@ class RepositoryServiceAccessTest {
         .isInstanceOf(ApiException.class)
         .hasMessageContaining("Only repositories available");
     verify(repositories, never()).setTracking(13L, true);
-    verify(commands, never()).manual(13L, date);
+    verify(commands, never()).onTrackingEnabled(13L, date);
   }
 
   @Test
   void enablingTrackingStartsAManualCollection() {
-    ReflectionTestUtils.setField(service, "commands", commands);
     Repository tracked = repository();
     when(repositories.findById(13L)).thenReturn(Optional.of(tracked));
     when(repositories.isAccountAccessible(13L)).thenReturn(true);
     when(repositories.setTracking(13L, true)).thenReturn(tracked);
 
     assertThat(service.setTracking(13L, true)).isEqualTo(tracked);
-    verify(commands).manual(13L, date);
+    verify(commands).onTrackingEnabled(13L, date);
   }
 
   @Test
@@ -120,7 +121,7 @@ class RepositoryServiceAccessTest {
     when(repositories.setTracking(13L, false)).thenReturn(stored);
 
     assertThat(service.setTracking(13L, false)).isEqualTo(stored);
-    verify(commands, never()).manual(13L, date);
+    verify(commands, never()).onTrackingEnabled(13L, date);
     verify(repositories, never()).isAccountAccessible(13L);
   }
 

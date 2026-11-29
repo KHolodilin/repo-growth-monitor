@@ -1,8 +1,8 @@
 package com.kholodilin.repogrowth.topics.repository;
 
 import com.kholodilin.repogrowth.common.repository.SqlTime;
-import com.kholodilin.repogrowth.search.model.SearchRunStatus;
 import com.kholodilin.repogrowth.topics.model.TopicRun;
+import com.kholodilin.repogrowth.topics.model.TopicRunStatus;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -28,7 +28,7 @@ public class TopicRunJdbcRepository {
             rs.getLong("topic_watch_id"),
             rs.getLong("repository_id"),
             rs.getObject("business_date", LocalDate.class),
-            SearchRunStatus.valueOf(rs.getString("status")),
+            TopicRunStatus.valueOf(rs.getString("status")),
             rs.getInt("attempt"),
             nextAttemptAt,
             rs.getString("locked_by"),
@@ -138,7 +138,7 @@ public class TopicRunJdbcRepository {
         .optional();
   }
 
-  public void releaseClaim(long id, SearchRunStatus status) {
+  public void releaseClaim(long id, TopicRunStatus status) {
     jdbcClient
         .sql(
             """

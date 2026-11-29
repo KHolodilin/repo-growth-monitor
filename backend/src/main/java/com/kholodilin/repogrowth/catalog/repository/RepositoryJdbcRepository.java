@@ -33,7 +33,7 @@ public class RepositoryJdbcRepository {
               rs.getBoolean("fork"),
               rs.getBoolean("archived"),
               rs.getInt("stars"),
-              rs.getInt("watchers"),
+              (Integer) rs.getObject("watchers"),
               rs.getInt("forks"),
               rs.getInt("open_issues"),
               rs.getInt("contributors"),
@@ -79,10 +79,7 @@ public class RepositoryJdbcRepository {
                 fork = EXCLUDED.fork,
                 archived = EXCLUDED.archived,
                 stars = EXCLUDED.stars,
-                watchers = CASE
-                    WHEN EXCLUDED.watchers > 0 THEN EXCLUDED.watchers
-                    ELSE repository.watchers
-                END,
+                watchers = COALESCE(EXCLUDED.watchers, repository.watchers),
                 forks = EXCLUDED.forks,
                 open_issues = EXCLUDED.open_issues,
                 contributors = CASE
@@ -290,7 +287,7 @@ public class RepositoryJdbcRepository {
       long id,
       String description,
       int stars,
-      int watchers,
+      Integer watchers,
       int forks,
       int openIssues,
       int contributors,
@@ -305,7 +302,7 @@ public class RepositoryJdbcRepository {
             UPDATE repository
             SET description = :description,
                 stars = :stars,
-                watchers = :watchers,
+                watchers = COALESCE(:watchers, watchers),
                 forks = :forks,
                 open_issues = :openIssues,
                 contributors = :contributors,

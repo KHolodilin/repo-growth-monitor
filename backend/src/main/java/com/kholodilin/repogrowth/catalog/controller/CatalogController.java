@@ -1,18 +1,18 @@
 package com.kholodilin.repogrowth.catalog.controller;
 
-import com.kholodilin.repogrowth.administration.service.PublicationService;
 import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.model.RepositorySignals;
 import com.kholodilin.repogrowth.catalog.service.ActivityClassifier;
+import com.kholodilin.repogrowth.catalog.service.CatalogResourceAccess;
 import com.kholodilin.repogrowth.catalog.service.OwnerDirectoryService;
+import com.kholodilin.repogrowth.catalog.service.PublicationAccess;
 import com.kholodilin.repogrowth.catalog.service.RepositoryHealthResponse;
 import com.kholodilin.repogrowth.catalog.service.RepositoryHealthService;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.api.ApiSurface;
 import com.kholodilin.repogrowth.common.model.page.CursorPage;
-import com.kholodilin.repogrowth.identity.security.ResourceAccessPolicy;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -61,7 +61,7 @@ public class CatalogController {
       boolean fork,
       boolean archived,
       int stars,
-      int watchers,
+      Integer watchers,
       int forks,
       int contributors,
       int openIssues,
@@ -87,20 +87,20 @@ public class CatalogController {
 
   public record RepositoryHealth(String repositoryId, Object health) {}
 
-  private final ResourceAccessPolicy access;
+  private final CatalogResourceAccess access;
   private final OwnerDirectoryService owners;
   private final RepositoryService repositories;
   private final RepositoryHealthService health;
   private final ActivityClassifier activity;
-  private final PublicationService publication;
+  private final PublicationAccess publication;
 
   public CatalogController(
-      ResourceAccessPolicy access,
+      CatalogResourceAccess access,
       OwnerDirectoryService owners,
       RepositoryService repositories,
       RepositoryHealthService health,
       ActivityClassifier activity,
-      PublicationService publication) {
+      PublicationAccess publication) {
     this.access = access;
     this.owners = owners;
     this.repositories = repositories;
@@ -136,7 +136,7 @@ public class CatalogController {
         repositories.list(false).stream().filter(repo -> repo.ownerId() == id).toList();
     List<Long> readable =
         access.filterReadable(
-            listed.stream().map(Repository::id).toList(), PublicationService.Module.DASHBOARD);
+            listed.stream().map(Repository::id).toList(), PublicationAccess.Module.DASHBOARD);
     List<RepositoryCard> cards = new ArrayList<>();
     for (Repository repository : listed) {
       if (!readable.contains(repository.id())) {
@@ -153,7 +153,7 @@ public class CatalogController {
   @GetMapping("/repositories/{repositoryId}")
   public RepositoryAbout repository(@PathVariable String repositoryId) {
     long id = parseId(repositoryId, "repositoryId");
-    access.requireReadable(id, PublicationService.Module.DASHBOARD);
+    access.requireReadable(id, PublicationAccess.Module.DASHBOARD);
     Repository repository = repositories.get(id);
     RepositorySignals signals = repositories.signalsFor(List.of(id)).get(id);
     return toAbout(repository, signals);
@@ -162,7 +162,7 @@ public class CatalogController {
   @GetMapping("/repositories/{repositoryId}/health")
   public RepositoryHealth repositoryHealth(@PathVariable String repositoryId) {
     long id = parseId(repositoryId, "repositoryId");
-    access.requireReadable(id, PublicationService.Module.DASHBOARD);
+    access.requireReadable(id, PublicationAccess.Module.DASHBOARD);
     return new RepositoryHealth(Long.toString(id), health.forRepository(repositories.get(id)));
   }
 
@@ -174,7 +174,7 @@ public class CatalogController {
       throw ApiException.notFound("Owner not found");
     }
     List<Long> readable =
-        access.filterReadable(match.repositoryIds(), PublicationService.Module.DASHBOARD);
+        access.filterReadable(match.repositoryIds(), PublicationAccess.Module.DASHBOARD);
     if (readable.isEmpty()) {
       throw ApiException.notFound("Owner not found");
     }
@@ -241,11 +241,11 @@ public class CatalogController {
 
   private Modules modulesFor(long repositoryId) {
     return new Modules(
-        publication.allows(repositoryId, PublicationService.Module.DASHBOARD),
-        publication.allows(repositoryId, PublicationService.Module.TRAFFIC),
-        publication.allows(repositoryId, PublicationService.Module.REFERRERS),
-        publication.allows(repositoryId, PublicationService.Module.PATHS),
-        publication.allows(repositoryId, PublicationService.Module.TOPICS));
+        publication.allows(repositoryId, PublicationAccess.Module.DASHBOARD),
+        publication.allows(repositoryId, PublicationAccess.Module.TRAFFIC),
+        publication.allows(repositoryId, PublicationAccess.Module.REFERRERS),
+        publication.allows(repositoryId, PublicationAccess.Module.PATHS),
+        publication.allows(repositoryId, PublicationAccess.Module.TOPICS));
   }
 
   private static CursorPage<RepositoryCard> page(

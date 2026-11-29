@@ -1,9 +1,9 @@
 package com.kholodilin.repogrowth.administration.controller;
 
+import com.kholodilin.repogrowth.administration.service.OperatorAccess;
 import com.kholodilin.repogrowth.administration.service.PublicationService;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.api.AppHttpHeaders;
-import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
 import java.util.*;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,10 +14,13 @@ import tools.jackson.databind.json.JsonMapper;
 @RequestMapping("/api/v1/admin")
 public class PublicationAdminController {
   private final PublicationService policy;
+  private final OperatorAccess operator;
   private final JsonMapper json;
 
-  public PublicationAdminController(PublicationService policy, JsonMapper json) {
+  public PublicationAdminController(
+      PublicationService policy, OperatorAccess operator, JsonMapper json) {
     this.policy = policy;
+    this.operator = operator;
     this.json = json;
   }
 
@@ -82,7 +85,7 @@ public class PublicationAdminController {
     if (request != null && request.length() > 128)
       throw ApiException.validation("Request ID too long");
     policy.audit(
-        ((AppUserPrincipal) auth.getPrincipal()).userId(),
+        operator.userId(auth.getPrincipal()),
         type,
         id,
         json.writeValueAsString(before),

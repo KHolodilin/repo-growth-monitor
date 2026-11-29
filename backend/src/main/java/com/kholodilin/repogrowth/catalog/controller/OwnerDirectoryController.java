@@ -1,10 +1,10 @@
 package com.kholodilin.repogrowth.catalog.controller;
 
-import com.kholodilin.repogrowth.administration.service.PublicationService;
+import com.kholodilin.repogrowth.catalog.service.CatalogResourceAccess;
 import com.kholodilin.repogrowth.catalog.service.OwnerDirectoryService;
+import com.kholodilin.repogrowth.catalog.service.PublicationAccess;
 import com.kholodilin.repogrowth.common.api.ApiSurface;
 import com.kholodilin.repogrowth.common.model.page.CursorPage;
-import com.kholodilin.repogrowth.identity.security.ResourceAccessPolicy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -25,10 +25,10 @@ public class OwnerDirectoryController {
 
   public record DirectoryPage(List<Map<String, Object>> items, String nextCursor) {}
 
-  private final ResourceAccessPolicy access;
+  private final CatalogResourceAccess access;
   private final OwnerDirectoryService readModel;
 
-  public OwnerDirectoryController(ResourceAccessPolicy access, OwnerDirectoryService readModel) {
+  public OwnerDirectoryController(CatalogResourceAccess access, OwnerDirectoryService readModel) {
     this.access = access;
     this.readModel = readModel;
   }
@@ -50,7 +50,7 @@ public class OwnerDirectoryController {
     List<OwnerCard> visible = new ArrayList<>();
     for (OwnerDirectoryService.OwnerRow row : rows) {
       List<Long> readable =
-          access.filterReadable(row.repositoryIds(), PublicationService.Module.DASHBOARD);
+          access.filterReadable(row.repositoryIds(), PublicationAccess.Module.DASHBOARD);
       if (readable.isEmpty()) {
         continue;
       }

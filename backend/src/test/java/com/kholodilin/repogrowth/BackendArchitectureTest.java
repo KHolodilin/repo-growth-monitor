@@ -3,13 +3,40 @@ package com.kholodilin.repogrowth;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.kholodilin.repogrowth.architecture.BusinessModuleSlices;
+import com.kholodilin.repogrowth.architecture.CrossModuleContractCondition;
+import com.kholodilin.repogrowth.architecture.CrossModuleContracts;
 import com.kholodilin.repogrowth.architecture.ForeignLayerCondition;
 import com.kholodilin.repogrowth.architecture.ForeignRepositoryCondition;
+import com.kholodilin.repogrowth.architecture.KnownAreaLayerCondition;
 import com.kholodilin.repogrowth.architecture.ModulePackages;
+import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
+import com.kholodilin.repogrowth.catalog.service.CrossModuleContractViolationFixture;
+import com.kholodilin.repogrowth.catalog.service.ForeignControllerViolationFixture;
+import com.kholodilin.repogrowth.catalog.service.ForeignIntegrationViolationFixture;
+import com.kholodilin.repogrowth.catalog.service.ModuleCycleCatalogFixture;
+import com.kholodilin.repogrowth.catalog.service.OwnRepositoryAllowedFixture;
+import com.kholodilin.repogrowth.catalog.weird.BadLayerFixture;
+import com.kholodilin.repogrowth.collection.service.ForeignRepositoryArrayFixture;
+import com.kholodilin.repogrowth.collection.service.ForeignRepositoryClassLiteralFixture;
+import com.kholodilin.repogrowth.collection.service.ForeignRepositoryConstructionFixture;
+import com.kholodilin.repogrowth.collection.service.ForeignRepositoryGenericSuperclassFixture;
+import com.kholodilin.repogrowth.collection.service.ForeignRepositoryListFixture;
+import com.kholodilin.repogrowth.collection.service.ForeignRepositoryNestedGenericFixture;
+import com.kholodilin.repogrowth.collection.service.ForeignRepositoryNestedSourceFixture;
+import com.kholodilin.repogrowth.collection.service.ForeignRepositoryParameterFixture;
+import com.kholodilin.repogrowth.collection.service.ForeignRepositoryReturnTypeFixture;
+import com.kholodilin.repogrowth.collection.service.ForeignRepositorySupertypeFixture;
+import com.kholodilin.repogrowth.collection.service.ForeignRepositorySupplierFixture;
+import com.kholodilin.repogrowth.collection.service.ForeignRepositoryViolationFixture;
+import com.kholodilin.repogrowth.search.service.CrossModuleContractAllowedFixture;
+import com.kholodilin.repogrowth.search.service.ModuleCycleSearchFixture;
+import com.kholodilin.repogrowth.unknownmod.service.UnknownModuleFixture;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
@@ -18,6 +45,17 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
@@ -409,26 +447,95 @@ class BackendArchitectureTest {
           .because("backend depends on collector-contracts only, never github-collector")
           .allowEmptyShould(false);
 
-  /** Positive/negative effectiveness checks for the foreign-repository ArchUnit rule. */
-  @Test
-  void foreignRepositoryRuleAllowsOwnRepositoryAndRejectsForeign() {
-    JavaClasses production =
+  @ArchTest
+  static final ArchRule productionClassesBelongToKnownAreaAndLayer =
+      classes()
+          .that()
+          .resideInAPackage(ROOT + "..")
+          .should(new KnownAreaLayerCondition())
+          .because("every production class sits in a known module/technical area and agreed layer")
+          .allowEmptyShould(false);
+
+  /** Module-level DAG over functional business modules ({@code common} excluded). */
+  @ArchTest
+  static final ArchRule businessModulesAreFreeOfCycles =
+      slices()
+          .assignedFrom(BusinessModuleSlices.INSTANCE)
+          .should()
+          .beFreeOfCycles()
+          .because("functional business modules form a DAG")
+          .allowEmptyShould(false);
+
+  /**
+   * Cross-module service/model/security/configuration dependencies follow {@link
+   * CrossModuleContracts#ALLOWED}.
+   */
+  @ArchTest
+  static final ArchRule crossModuleDependenciesFollowContracts =
+      classes()
+          .that()
+          .resideInAPackage(ROOT + "..")
+          .should(new CrossModuleContractCondition())
+          .because("cross-module dependencies are explicit, reviewed contracts")
+          .allowEmptyShould(false);
+
+  private static JavaClasses production;
+
+  @BeforeAll
+  static void importProduction() {
+    production =
         new ClassFileImporter()
             .withImportOption(new ImportOption.DoNotIncludeTests())
             .importPackages(ROOT);
+  }
+
+  private static JavaClasses fixture(Class<?>... classes) {
+    return new ClassFileImporter().importClasses(classes);
+  }
+
+  private static void assertRejects(ArchRule rule, Class<?> fixture, String expectedMessage) {
+    assertThatThrownBy(() -> rule.check(fixture(fixture)))
+        .as("%s must reject %s", rule.getDescription(), fixture.getSimpleName())
+        .isInstanceOf(AssertionError.class)
+        .hasMessageContaining(expectedMessage)
+        .hasMessageContaining(fixture.getName());
+  }
+
+  /** Positive/negative effectiveness checks for the foreign-repository ArchUnit rule. */
+  @Test
+  void foreignRepositoryRuleAllowsOwnRepositoryAndRejectsForeign() {
     assertThatCode(() -> modulesDoNotDependOnForeignRepositories.check(production))
         .doesNotThrowAnyException();
     assertThatCode(() -> collectionServicesDoNotDependOnForeignRepositories.check(production))
         .doesNotThrowAnyException();
+    assertThatCode(() ->
+            modulesDoNotDependOnForeignRepositories.check(
+                fixture(OwnRepositoryAllowedFixture.class, RepositoryJdbcRepository.class)))
+        .doesNotThrowAnyException();
 
-    JavaClasses violating =
-        new ClassFileImporter()
-            .importClasses(
-                com.kholodilin.repogrowth.collection.service.ForeignRepositoryViolationFixture
-                    .class,
-                com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository.class);
-    assertThatThrownBy(() -> modulesDoNotDependOnForeignRepositories.check(violating))
+    for (Class<?> violation :
+        List.of(
+            ForeignRepositoryViolationFixture.class,
+            ForeignRepositorySupplierFixture.class,
+            ForeignRepositoryListFixture.class,
+            ForeignRepositoryParameterFixture.class,
+            ForeignRepositoryReturnTypeFixture.class,
+            ForeignRepositoryNestedGenericFixture.class,
+            ForeignRepositoryArrayFixture.class,
+            ForeignRepositoryConstructionFixture.class,
+            ForeignRepositoryClassLiteralFixture.class,
+            ForeignRepositorySupertypeFixture.class,
+            ForeignRepositoryGenericSuperclassFixture.class)) {
+      assertRejects(
+          modulesDoNotDependOnForeignRepositories,
+          violation,
+          "depends on foreign repository " + RepositoryJdbcRepository.class.getName());
+    }
+    assertThatThrownBy(() ->
+            modulesDoNotDependOnForeignRepositories.check(
+                fixture(ForeignRepositoryNestedSourceFixture.Holder.class)))
         .isInstanceOf(AssertionError.class)
+        .hasMessageContaining(ForeignRepositoryNestedSourceFixture.Holder.class.getName())
         .hasMessageContaining("foreign repository");
 
     assertThat(
@@ -437,5 +544,171 @@ class BackendArchitectureTest {
         .isEqualTo("traffic");
     assertThat(ModulePackages.functionalModule(production.get(ROOT + ".common.model.GrowthMath")))
         .isNull();
+  }
+
+  @Test
+  void foreignLayerRulesRejectForeignControllerAndIntegration() {
+    assertThatCode(() -> modulesDoNotDependOnForeignControllers.check(production))
+        .doesNotThrowAnyException();
+    assertThatCode(() -> modulesDoNotDependOnForeignIntegration.check(production))
+        .doesNotThrowAnyException();
+    JavaClasses own = fixture(OwnRepositoryAllowedFixture.class);
+    assertThatCode(() -> modulesDoNotDependOnForeignControllers.check(own))
+        .doesNotThrowAnyException();
+    assertThatCode(() -> modulesDoNotDependOnForeignIntegration.check(own))
+        .doesNotThrowAnyException();
+
+    assertRejects(
+        modulesDoNotDependOnForeignControllers,
+        ForeignControllerViolationFixture.class,
+        "depends on foreign controller");
+    assertRejects(
+        modulesDoNotDependOnForeignIntegration,
+        ForeignIntegrationViolationFixture.class,
+        "depends on foreign integration");
+  }
+
+  @Test
+  void areaMembershipRuleRejectsUnknownModuleAndBadLayer() {
+    assertThatCode(() -> productionClassesBelongToKnownAreaAndLayer.check(production))
+        .doesNotThrowAnyException();
+    assertThatCode(() ->
+            productionClassesBelongToKnownAreaAndLayer.check(
+                fixture(OwnRepositoryAllowedFixture.class)))
+        .doesNotThrowAnyException();
+
+    assertRejects(
+        productionClassesBelongToKnownAreaAndLayer,
+        UnknownModuleFixture.class,
+        "resides in unknown area 'unknownmod'");
+    assertRejects(
+        productionClassesBelongToKnownAreaAndLayer,
+        BadLayerFixture.class,
+        "in area 'catalog' is not in an agreed layer package");
+  }
+
+  @Test
+  void moduleCycleRuleRejectsCycleFixturePair() {
+    assertThatCode(() ->
+            businessModulesAreFreeOfCycles.check(
+                fixture(
+                    CrossModuleContractAllowedFixture.class, OwnRepositoryAllowedFixture.class)))
+        .doesNotThrowAnyException();
+
+    assertThatThrownBy(() ->
+            businessModulesAreFreeOfCycles.check(
+                fixture(ModuleCycleCatalogFixture.class, ModuleCycleSearchFixture.class)))
+        .isInstanceOf(AssertionError.class)
+        .hasMessageContainingAll("Cycle", "catalog", "search")
+        .hasMessageContaining(ModuleCycleCatalogFixture.class.getName())
+        .hasMessageContaining(ModuleCycleSearchFixture.class.getName());
+  }
+
+  @Test
+  void crossModuleContractRuleAllowsListedAndRejectsUnlisted() {
+    assertThatCode(() ->
+            crossModuleDependenciesFollowContracts.check(
+                fixture(
+                    CrossModuleContractAllowedFixture.class, OwnRepositoryAllowedFixture.class)))
+        .doesNotThrowAnyException();
+
+    assertRejects(
+        crossModuleDependenciesFollowContracts,
+        CrossModuleContractViolationFixture.class,
+        "violates cross-module contract catalog -> search: "
+            + ROOT
+            + ".search.service.SearchQueryService");
+    assertRejects(
+        crossModuleDependenciesFollowContracts,
+        ModuleCycleSearchFixture.class,
+        "violates cross-module contract search -> catalog");
+    // Repository/controller/integration edges belong to the dedicated foreign-layer rules.
+    assertThatCode(() ->
+            crossModuleDependenciesFollowContracts.check(
+                fixture(
+                    ForeignRepositoryViolationFixture.class,
+                    ForeignControllerViolationFixture.class,
+                    ForeignIntegrationViolationFixture.class)))
+        .doesNotThrowAnyException();
+  }
+
+  @Test
+  void crossModuleContractsAreWellFormedAndAcyclic() {
+    Map<String, Set<String>> edges = new TreeMap<>();
+    Set<String> seen = new HashSet<>();
+    for (CrossModuleContracts.Contract contract : CrossModuleContracts.ALLOWED) {
+      String target = contract.targetType();
+      assertThat(seen.add(contract.sourceModule() + "->" + target))
+          .as("duplicate contract %s", contract)
+          .isTrue();
+      assertThat(ModulePackages.BUSINESS_MODULES)
+          .as("contract modules %s", contract)
+          .contains(contract.sourceModule(), contract.targetModule());
+      assertThat(contract.sourceModule()).isNotEqualTo(contract.targetModule());
+      assertThat(contract.reason()).as("reason for %s", contract).isNotBlank();
+      assertThat(target).startsWith(ROOT + "." + contract.targetModule() + ".");
+      assertThat(target)
+          .as("foreign repository/controller/integration are never contracts: %s", contract)
+          .doesNotContain(".repository", ".controller", ".integration");
+      if (contract.isPackagePattern()) {
+        String pkg = target.substring(0, target.length() - 2);
+        assertThat(production.stream().anyMatch(c -> c.getPackageName().startsWith(pkg)))
+            .as("contract package %s exists in production", pkg)
+            .isTrue();
+      } else {
+        assertThat(production.contain(target))
+            .as("contract type %s exists in production", target)
+            .isTrue();
+      }
+      edges
+          .computeIfAbsent(contract.sourceModule(), k -> new TreeSet<>())
+          .add(contract.targetModule());
+    }
+    assertThat(edges.get("catalog")).as("catalog depends on no business module").isNull();
+    Set<String> dependOnCollection =
+        edges.entrySet().stream()
+            .filter(e -> e.getValue().contains("collection"))
+            .map(Map.Entry::getKey)
+            .collect(java.util.stream.Collectors.toCollection(TreeSet::new));
+    assertThat(dependOnCollection)
+        .as("only portfolio may depend on collection (progress overlay)")
+        .isSubsetOf("portfolio");
+    assertThat(findCycle(edges)).as("allowlisted module graph is a DAG").isEmpty();
+  }
+
+  private static List<String> findCycle(Map<String, Set<String>> edges) {
+    Map<String, Integer> state = new HashMap<>();
+    Deque<String> path = new ArrayDeque<>();
+    for (String start : edges.keySet()) {
+      List<String> cycle = visit(start, edges, state, path);
+      if (!cycle.isEmpty()) {
+        return cycle;
+      }
+    }
+    return List.of();
+  }
+
+  private static List<String> visit(
+      String node, Map<String, Set<String>> edges, Map<String, Integer> state, Deque<String> path) {
+    Integer current = state.get(node);
+    if (current != null && current == 2) {
+      return List.of();
+    }
+    if (current != null && current == 1) {
+      List<String> cycle = new ArrayList<>(path);
+      cycle.add(node);
+      return cycle;
+    }
+    state.put(node, 1);
+    path.addLast(node);
+    for (String next : edges.getOrDefault(node, Set.of())) {
+      List<String> cycle = visit(next, edges, state, path);
+      if (!cycle.isEmpty()) {
+        return cycle;
+      }
+    }
+    path.removeLast();
+    state.put(node, 2);
+    return List.of();
   }
 }

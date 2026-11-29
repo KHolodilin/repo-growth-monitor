@@ -2,9 +2,8 @@ package com.kholodilin.repogrowth.traffic.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.kholodilin.repogrowth.collection.model.CollectionJob;
-import com.kholodilin.repogrowth.collection.model.CollectionJobStatus;
-import com.kholodilin.repogrowth.collection.model.CollectionJobType;
+import com.kholodilin.repogrowth.traffic.model.TrafficCollectionJob;
+import com.kholodilin.repogrowth.traffic.model.TrafficCollectionJobStatus;
 import com.kholodilin.repogrowth.traffic.service.TrafficCompleteness.Notice;
 import com.kholodilin.repogrowth.traffic.service.TrafficCompleteness.Reason;
 import com.kholodilin.repogrowth.traffic.service.TrafficCompleteness.TrafficJobState;
@@ -26,8 +25,8 @@ class TrafficCompletenessTest {
 
   @Test
   void retryAfterSuccessDoesNotClearTheMissingDay() {
-    CollectionJob retry =
-        job(CollectionJobStatus.RUNNING, Instant.parse("2026-10-19T12:00:00Z"), null, null);
+    TrafficCollectionJob retry =
+        job(TrafficCollectionJobStatus.RUNNING, Instant.parse("2026-10-19T12:00:00Z"), null, null);
     assertThat(TrafficCompleteness.jobState(retry)).isEqualTo(TrafficJobState.SUCCEEDED);
     assertThat(
             TrafficCompleteness.status(TODAY, true, false, TrafficCompleteness.jobState(retry))
@@ -57,9 +56,9 @@ class TrafficCompletenessTest {
   void failedJobStaysFailedWhileYesterdayIsPresent() {
     Notice notice = TrafficCompleteness.status(TODAY, true, true, TrafficJobState.FAILED);
     assertThat(notice).isEqualTo(new Notice(Reason.COLLECTION_FAILED, TODAY, null));
-    CollectionJob failed =
+    TrafficCollectionJob failed =
         job(
-            CollectionJobStatus.FAILED,
+            TrafficCollectionJobStatus.FAILED,
             Instant.parse("2026-10-19T12:00:00Z"),
             "GITHUB_API_ERROR",
             "boom");
@@ -68,9 +67,9 @@ class TrafficCompletenessTest {
 
   @Test
   void requeuedFailureIsStillInProgress() {
-    CollectionJob requeued =
+    TrafficCollectionJob requeued =
         job(
-            CollectionJobStatus.READY,
+            TrafficCollectionJobStatus.READY,
             Instant.parse("2026-10-19T12:00:00Z"),
             "GITHUB_API_ERROR",
             "boom");
@@ -151,17 +150,17 @@ class TrafficCompletenessTest {
 
   @Test
   void aJobThatHasNotFinishedStaysInProgress() {
-    CollectionJob waiting = job(CollectionJobStatus.READY, null, null, null);
+    TrafficCollectionJob waiting = job(TrafficCollectionJobStatus.READY, null, null, null);
     assertThat(TrafficCompleteness.jobState(waiting)).isEqualTo(TrafficJobState.IN_PROGRESS);
-    CollectionJob noted =
+    TrafficCollectionJob noted =
         job(
-            CollectionJobStatus.READY,
+            TrafficCollectionJobStatus.READY,
             Instant.parse("2026-10-19T12:00:00Z"),
             null,
             "still running");
     assertThat(TrafficCompleteness.jobState(noted)).isEqualTo(TrafficJobState.IN_PROGRESS);
-    CollectionJob blankErrors =
-        job(CollectionJobStatus.READY, Instant.parse("2026-10-19T12:00:00Z"), " ", "");
+    TrafficCollectionJob blankErrors =
+        job(TrafficCollectionJobStatus.READY, Instant.parse("2026-10-19T12:00:00Z"), " ", "");
     assertThat(TrafficCompleteness.jobState(blankErrors)).isEqualTo(TrafficJobState.SUCCEEDED);
     assertThat(TrafficCompleteness.status(TODAY, false, false, TrafficJobState.IN_PROGRESS))
         .isNull();
@@ -186,19 +185,18 @@ class TrafficCompletenessTest {
     assertThat(neverStored).isEqualTo(new Notice(Reason.GITHUB_DATA_MISSING, YESTERDAY, null));
   }
 
-  private static CollectionJob job(
-      CollectionJobStatus status, Instant completedAt, String errorCode, String errorMessage) {
-    return new CollectionJob(
+  private static TrafficCollectionJob job(
+      TrafficCollectionJobStatus status,
+      Instant completedAt,
+      String errorCode,
+      String errorMessage) {
+    return new TrafficCollectionJob(
         1L,
         2L,
         3L,
-        CollectionJobType.TRAFFIC,
-        TODAY,
+        TrafficCollectionJob.TRAFFIC,
         status,
         2,
-        null,
-        null,
-        null,
         null,
         completedAt,
         errorCode,

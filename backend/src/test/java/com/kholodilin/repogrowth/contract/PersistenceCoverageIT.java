@@ -22,6 +22,7 @@ import com.kholodilin.repogrowth.search.repository.SearchRunJdbcRepository;
 import com.kholodilin.repogrowth.stats.repository.StatsJdbcRepository;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
 import com.kholodilin.repogrowth.topics.model.TopicResult;
+import com.kholodilin.repogrowth.topics.model.TopicRunStatus;
 import com.kholodilin.repogrowth.topics.repository.TopicResultJdbcRepository;
 import com.kholodilin.repogrowth.topics.repository.TopicRunJdbcRepository;
 import com.kholodilin.repogrowth.topics.repository.TopicWatchJdbcRepository;
@@ -280,7 +281,7 @@ class PersistenceCoverageIT extends AbstractPostgresTest {
     topicRunJdbcRepository.markRetry(
         topicClaimed.id(), Instant.parse("2026-09-23T08:00:00Z"), "RATE", "slow");
     topicRunJdbcRepository.markFailed(topicClaimed.id(), "RATE", "slow");
-    topicRunJdbcRepository.releaseClaim(topicClaimed.id(), SearchRunStatus.RETRY);
+    topicRunJdbcRepository.releaseClaim(topicClaimed.id(), TopicRunStatus.RETRY);
     assertThat(topicRunJdbcRepository.find(watch.id(), today)).isPresent();
     assertThat(topicRunJdbcRepository.findById(topicClaimed.id())).isPresent();
     assertThat(topicRunJdbcRepository.snapshots(watch.id())).isNotNull();

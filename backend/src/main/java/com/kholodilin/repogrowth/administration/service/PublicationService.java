@@ -2,14 +2,17 @@ package com.kholodilin.repogrowth.administration.service;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.RepositoryObservation;
 import com.kholodilin.repogrowth.administration.model.PublicPathResolution;
-import com.kholodilin.repogrowth.administration.model.PublicRoutes;
 import com.kholodilin.repogrowth.administration.model.PublicationModule;
 import com.kholodilin.repogrowth.administration.model.PublicationPolicy;
-import com.kholodilin.repogrowth.administration.model.PublicationSettings;
 import com.kholodilin.repogrowth.administration.repository.PublicationJdbcRepository;
 import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
+import com.kholodilin.repogrowth.catalog.service.PublicationAccess;
 import com.kholodilin.repogrowth.common.api.ApiException;
+import com.kholodilin.repogrowth.common.model.PublicRoutes;
+import com.kholodilin.repogrowth.common.model.PublicationSettings;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -17,7 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-public class PublicationService {
+public class PublicationService implements PublicationAccess {
 
   /**
    * @deprecated Prefer {@link PublicationPolicy}. Kept as a stable nested alias for callers.
@@ -119,11 +122,39 @@ public class PublicationService {
     return allows(id, module.toModel());
   }
 
+  @Override
+  public boolean allows(long id, PublicationAccess.Module module) {
+    return allows(id, PublicationModule.valueOf(module.name()));
+  }
+
   public boolean allows(long id, PublicationModule module) {
     var names = publication.allowedOwnerLogins(id, module, settings.verificationMaxAge());
     return !names.isEmpty() && PublicRoutes.owner(names.getFirst());
   }
 
+  @Override
+  public List<Long> filterReadable(
+      Collection<Long> repositoryIds, PublicationAccess.Module module) {
+    if (repositoryIds == null || repositoryIds.isEmpty()) {
+      return List.of();
+    }
+    List<Long> visible = new ArrayList<>();
+    for (Long id : repositoryIds) {
+      if (id != null && allows(id, module)) {
+        visible.add(id);
+      }
+    }
+    return List.copyOf(visible);
+  }
+
+  @Override
+  public PublicationAccess.Resolved resolve(String path) {
+    var resolved = resolvePath(path);
+    return new PublicationAccess.Resolved(
+        resolved.ownerId(), resolved.repositoryId(), resolved.canonicalPath(), resolved.redirect());
+  }
+
+  @Override
   public boolean queryEligible(long query) {
     var names = publication.queryEligibleOwnerLogins(query, settings.verificationMaxAge());
     return !names.isEmpty() && PublicRoutes.owner(names.getFirst());
@@ -147,7 +178,10 @@ public class PublicationService {
     return publication.updateVisibilityIfFresher(id, githubId, visibility, observedAt);
   }
 
-  public Resolved resolve(String path) {
+  /**
+   * @deprecated Prefer {@link #resolve(String)} returning {@link PublicationAccess.Resolved}.
+   */
+  public Resolved resolveLegacy(String path) {
     return Resolved.from(resolvePath(path));
   }
 

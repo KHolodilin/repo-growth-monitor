@@ -1,7 +1,7 @@
 package com.kholodilin.repogrowth.collection.controller;
 
-import com.kholodilin.repogrowth.collection.service.CollectionRunMapper.CollectionRunResponse;
 import com.kholodilin.repogrowth.collection.service.CollectionRunQueryService;
+import com.kholodilin.repogrowth.common.api.CollectionRunResponses.CollectionRunResponse;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;

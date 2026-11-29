@@ -1,6 +1,5 @@
 package com.kholodilin.repogrowth.identity.config;
 
-import com.kholodilin.repogrowth.administration.configuration.PublishedRepositoryReadFilter;
 import com.kholodilin.repogrowth.identity.model.AuthSettings;
 import com.kholodilin.repogrowth.identity.security.AbsoluteSessionTimeoutFilter;
 import com.kholodilin.repogrowth.identity.security.AdminAuthorizationManager;
@@ -9,6 +8,7 @@ import com.kholodilin.repogrowth.identity.security.AuthProvider;
 import com.kholodilin.repogrowth.identity.security.MockAuthenticationProvider;
 import com.kholodilin.repogrowth.identity.security.MockLoginSuccessHandler;
 import com.kholodilin.repogrowth.identity.security.OidcLoginSuccessHandler;
+import com.kholodilin.repogrowth.identity.security.PublishedRepositoryReadFilter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

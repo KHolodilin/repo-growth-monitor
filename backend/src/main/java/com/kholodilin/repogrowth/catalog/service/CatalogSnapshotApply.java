@@ -16,7 +16,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.BiConsumer;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +30,13 @@ public class CatalogSnapshotApply {
     this.repositories = repositories;
     this.owners = owners;
   }
+
+  /** Result of discovering one remote repository; collection orchestrates publication next. */
+  public record DiscoveredApplyResult(long repositoryId, RepositoryObservation remote) {}
+
+  /** Result of applying stats; collection orchestrates publication and topic sync next. */
+  public record StatsApplyResult(
+      long repositoryId, RepositoryObservation remote, List<String> topics) {}
 
   public Optional<Repository> findById(long id) {
     return repositories.findById(id);
@@ -53,10 +59,7 @@ public class CatalogSnapshotApply {
   }
 
   @Transactional
-  public long upsertDiscovered(
-      RepositoryObservation remote,
-      Instant observedAt,
-      BiConsumer<Long, RepositoryObservation> publicationMetadata) {
+  public DiscoveredApplyResult upsertDiscovered(RepositoryObservation remote, Instant observedAt) {
     if (remote.owner() == null
         || remote.owner().login() == null
         || remote.owner().login().isBlank())
@@ -76,6 +79,14 @@ public class CatalogSnapshotApply {
             .id();
     var existing = repositories.findByGithubId(remote.githubIdAsLong());
     String visibility = existing.map(Repository::visibility).orElse(remote.resolvedVisibility());
+    Integer watchers;
+    if (remote.watchers() == null) {
+      // Keep prior measured value; Optional.map drops null watchers so do not use map+orElse.
+      watchers = existing.isPresent() ? existing.get().watchers() : null;
+    } else {
+      watchers = Math.toIntExact(remote.watchers());
+    }
+    int contributors = existing.map(Repository::contributors).orElse(0);
     var stored =
         repositories.upsertKeepingTracking(
             new Repository(
@@ -91,10 +102,10 @@ public class CatalogSnapshotApply {
                 remote.fork(),
                 remote.archived(),
                 Math.toIntExact(remote.stars()),
-                remote.watchers() == null ? 0 : Math.toIntExact(remote.watchers()),
+                watchers,
                 Math.toIntExact(remote.forks()),
                 Math.toIntExact(remote.openIssues()),
-                existing.map(Repository::contributors).orElse(0),
+                contributors,
                 false,
                 remote.createdAt(),
                 remote.updatedAt(),
@@ -104,25 +115,19 @@ public class CatalogSnapshotApply {
                 null,
                 null,
                 null));
-    publicationMetadata.accept(stored.id(), remote);
     repositories.markAccountAccessible(stored.id());
     repositories.replaceTopics(stored.id(), remote.topicsOrEmpty());
-    return stored.id();
+    return new DiscoveredApplyResult(stored.id(), remote);
   }
 
   @Transactional
-  public void applyStats(
-      long id,
-      Snapshot snapshot,
-      BiConsumer<Long, RepositoryObservation> publicationMetadata,
-      Runnable afterTopicsChanged) {
+  public StatsApplyResult applyStats(long id, Snapshot snapshot) {
     var current = repositories.findById(id).orElseThrow();
     var remote = Objects.requireNonNull(snapshot.repository(), "repository");
     if (remote.githubIdAsLong() != current.githubId())
       throw new IllegalArgumentException("Source repository identity mismatch");
-    publicationMetadata.accept(id, remote);
     int contributors = metric(snapshot, Metric.CONTRIBUTORS, current.contributors());
-    int watchers = metric(snapshot, Metric.WATCHERS, current.watchers());
+    Integer watchers = metricOrPrevious(snapshot, Metric.WATCHERS, current.watchers());
     repositories.updateStats(
         id,
         remote.description(),
@@ -136,8 +141,8 @@ public class CatalogSnapshotApply {
         snapshot.latestCommitAt(),
         snapshot.observedAt(),
         remote.archived());
-    repositories.replaceTopics(id, remote.topicsOrEmpty());
-    afterTopicsChanged.run();
+    List<String> topics = remote.topicsOrEmpty();
+    repositories.replaceTopics(id, topics);
     ReadmeObservation readme = snapshot.readme();
     String text = readme == null ? null : readme.text();
     CommunityFilesObservation community = snapshot.community();
@@ -167,6 +172,7 @@ public class CatalogSnapshotApply {
       ReleaseObservation release = snapshot.latestRelease();
       repositories.updateLastReleaseAt(id, release == null ? null : release.timestamp());
     }
+    return new StatsApplyResult(id, remote, topics);
   }
 
   @Transactional
@@ -197,5 +203,13 @@ public class CatalogSnapshotApply {
   private static int metric(Snapshot snapshot, Metric metric, int fallback) {
     Long value = snapshot.metrics().get(metric);
     return value == null ? fallback : Math.toIntExact(value);
+  }
+
+  private static Integer metricOrPrevious(Snapshot snapshot, Metric metric, Integer previous) {
+    Long value = snapshot.metrics().get(metric);
+    if (value == null) {
+      return previous;
+    }
+    return Math.toIntExact(value);
   }
 }

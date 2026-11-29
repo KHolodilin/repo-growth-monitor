@@ -57,6 +57,7 @@ public class CollectorHistoryApplier {
     this.topicRanks = topicRanks;
   }
 
+  @org.springframework.transaction.annotation.Transactional
   public void apply(Map<String, Object> task, JobRequest job, ResultDelivery result) {
     Long repositoryId =
         task.get("repository_id") == null ? null : ((Number) task.get("repository_id")).longValue();
@@ -115,26 +116,22 @@ public class CollectorHistoryApplier {
           && (remote.owner() == null
               || !remote.owner().login().equalsIgnoreCase(job.repository().owner())))
         throw new IllegalArgumentException("Discovery owner identity mismatch");
-      long storedId =
-          catalog.upsertDiscovered(
-              remote,
-              snapshot.observedAt(),
-              (id, observation) -> publication.metadata(id, observation, snapshot.observedAt()));
+      var discovered = catalog.upsertDiscovered(remote, snapshot.observedAt());
+      publication.metadata(discovered.repositoryId(), discovered.remote(), snapshot.observedAt());
       if (credentialVault != null && job.authorization() != null)
-        credentialVault.bind(storedId, job.authorization().credentialRef());
+        credentialVault.bind(discovered.repositoryId(), job.authorization().credentialRef());
     }
   }
 
   private void stats(long id, JobRequest job, Snapshot snapshot) {
     var current = catalog.findById(id).orElseThrow();
-    catalog.applyStats(
-        id,
-        snapshot,
-        (repositoryId, remote) -> publication.metadata(repositoryId, remote, snapshot.observedAt()),
-        () -> watches.sync(id));
+    var applied = catalog.applyStats(id, snapshot);
+    publication.metadata(applied.repositoryId(), applied.remote(), snapshot.observedAt());
+    watches.sync(id);
     int contributors =
         StatsSnapshotApply.metric(snapshot, Metric.CONTRIBUTORS, current.contributors());
-    int watchers = StatsSnapshotApply.metric(snapshot, Metric.WATCHERS, current.watchers());
+    Integer watchers =
+        StatsSnapshotApply.metricOrPrevious(snapshot, Metric.WATCHERS, current.watchers());
     var remote = Objects.requireNonNull(snapshot.repository());
     stats.applyDaily(
         id,

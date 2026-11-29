@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.administration.controller;
 
+import com.kholodilin.repogrowth.administration.service.OperatorAccess;
 import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.model.RepositorySignals;
@@ -8,7 +9,6 @@ import com.kholodilin.repogrowth.catalog.service.ActivityClassifier;
 import com.kholodilin.repogrowth.catalog.service.RepositoryHealthService;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.identity.security.CurrentUserAccess;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
@@ -27,23 +27,23 @@ public class RepositoryController {
   private final RepositoryService repositoryService;
   private final RepositoryHealthService repositoryHealthService;
   private final ActivityClassifier activityClassifier;
-  private final CurrentUserAccess currentUserAccess;
+  private final OperatorAccess operatorAccess;
 
   public RepositoryController(
       RepositoryService repositoryService,
       RepositoryHealthService repositoryHealthService,
       ActivityClassifier activityClassifier,
-      CurrentUserAccess currentUserAccess) {
+      OperatorAccess operatorAccess) {
     this.repositoryService = repositoryService;
     this.repositoryHealthService = repositoryHealthService;
     this.activityClassifier = activityClassifier;
-    this.currentUserAccess = currentUserAccess;
+    this.operatorAccess = operatorAccess;
   }
 
   @GetMapping
   public List<RepositoryResponse> list(@RequestParam(defaultValue = "false") boolean refresh) {
     if (refresh) throw ApiException.validation("Use POST /api/v1/admin/repositories/refresh");
-    boolean seePrivate = currentUserAccess.canSeePrivateRepositories();
+    boolean seePrivate = operatorAccess.canSeePrivateRepositories();
     // Guests cannot trigger a GitHub refresh; they only read the stored public list.
     List<Repository> repositories = repositoryService.list(seePrivate && refresh);
     Map<Long, RepositorySignals> signals =
@@ -62,7 +62,7 @@ public class RepositoryController {
   }
 
   private void requireVisible(Repository repository) {
-    if (currentUserAccess.canSeePrivateRepositories()
+    if (operatorAccess.canSeePrivateRepositories()
         || RepositoryVisibility.isPublic(repository.visibility())) {
       return;
     }

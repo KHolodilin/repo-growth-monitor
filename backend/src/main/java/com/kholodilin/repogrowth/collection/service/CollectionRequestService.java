@@ -3,12 +3,14 @@ package com.kholodilin.repogrowth.collection.service;
 import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
+import com.kholodilin.repogrowth.catalog.service.RepositoryTrackingCommands;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequestJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.CollectorSearchSettings;
 import com.kholodilin.repogrowth.events.service.GrowthEventApply;
+import com.kholodilin.repogrowth.search.service.SearchCancellation;
 import com.kholodilin.repogrowth.search.service.SearchCollectionSupport;
 import com.kholodilin.repogrowth.topics.service.TopicWatchSync;
 import java.nio.ByteBuffer;
@@ -24,7 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Service
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
-public class CollectionRequestService {
+public class CollectionRequestService implements RepositoryTrackingCommands, SearchCancellation {
   public record Created(UUID requestId, List<UUID> taskIds, boolean coalesced) {
     public Created {
       taskIds = List.copyOf(taskIds);
@@ -84,6 +86,11 @@ public class CollectionRequestService {
     Created created = create(repositoryId, date, null);
     repairIncompatibleSearchSortTips(repositoryId, date);
     return created;
+  }
+
+  @Override
+  public void onTrackingEnabled(long repositoryId, LocalDate businessDate) {
+    manual(repositoryId, businessDate);
   }
 
   public ScheduledCounts scheduled(LocalDate date, String slot) {
@@ -663,6 +670,7 @@ public class CollectionRequestService {
     return Long.parseLong(at < 0 ? raw : raw.substring(0, at));
   }
 
+  @Override
   public void cancelSearch(long query) {
     tx.executeWithoutResult(status -> {
       for (long request : requests.searchTaskRequestIds(query)) {

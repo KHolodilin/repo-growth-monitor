@@ -5,42 +5,44 @@ import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.model.RepositorySignals;
 import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
-import com.kholodilin.repogrowth.collection.service.PlanningWindow;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.logging.AppMetrics;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class RepositoryService {
 
-  @org.springframework.beans.factory.annotation.Autowired(required = false)
-  private com.kholodilin.repogrowth.collection.service.CollectionRequestService commands;
-
   private final GitHubOwnerJdbcRepository ownerRepository;
   private final RepositoryJdbcRepository repositoryJdbcRepository;
   private final AppMetrics metrics;
-  private final PlanningWindow planningWindow;
+  private final Clock clock;
+  private final ObjectProvider<RepositoryTrackingCommands> trackingCommands;
 
   public RepositoryService(
       GitHubOwnerJdbcRepository ownerRepository,
       RepositoryJdbcRepository repositoryJdbcRepository,
       AppMetrics metrics,
-      PlanningWindow planningWindow) {
+      Clock clock,
+      ObjectProvider<RepositoryTrackingCommands> trackingCommands) {
     this.ownerRepository = ownerRepository;
     this.repositoryJdbcRepository = repositoryJdbcRepository;
     this.metrics = metrics;
-    this.planningWindow = planningWindow;
+    this.clock = clock;
+    this.trackingCommands = trackingCommands;
   }
 
   @Transactional
   public List<Repository> list(boolean refresh) {
     if (refresh) {
       throw ApiException.validation(
-          commands != null
+          trackingCommands.getIfAvailable() != null
               ? "Use POST /api/v1/admin/repositories/refresh"
               : "Collector orchestration is required to refresh repositories");
     }
@@ -70,6 +72,7 @@ public class RepositoryService {
   @Transactional
   public Repository setTracking(long id, boolean enabled) {
     get(id);
+    RepositoryTrackingCommands commands = trackingCommands.getIfAvailable();
     if (enabled && commands == null) {
       throw ApiException.serviceUnavailable("Collector orchestration is required to track");
     }
@@ -80,7 +83,7 @@ public class RepositoryService {
     Repository updated = repositoryJdbcRepository.setTracking(id, enabled);
     metrics.setTrackedRepositories(repositoryJdbcRepository.countTracked());
     if (enabled) {
-      commands.manual(id, planningWindow.businessDate());
+      commands.onTrackingEnabled(id, LocalDate.now(clock));
     }
     return updated;
   }

@@ -2,8 +2,8 @@ package com.kholodilin.repogrowth.traffic.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.kholodilin.repogrowth.catalog.service.DashboardResponse.TrafficCoverage;
 import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
+import com.kholodilin.repogrowth.traffic.model.TrafficCoverage;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 

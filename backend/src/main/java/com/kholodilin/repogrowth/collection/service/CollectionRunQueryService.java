@@ -1,8 +1,8 @@
 package com.kholodilin.repogrowth.collection.service;
 
 import com.kholodilin.repogrowth.collection.repository.CollectionRunJdbcRepository;
-import com.kholodilin.repogrowth.collection.service.CollectionRunMapper.CollectionRunResponse;
 import com.kholodilin.repogrowth.common.api.ApiException;
+import com.kholodilin.repogrowth.common.api.CollectionRunResponses.CollectionRunResponse;
 import org.springframework.stereotype.Service;
 
 /** Resource reads for collection runs. */

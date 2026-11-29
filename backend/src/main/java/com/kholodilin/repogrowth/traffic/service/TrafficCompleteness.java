@@ -1,8 +1,8 @@
 package com.kholodilin.repogrowth.traffic.service;
 
-import com.kholodilin.repogrowth.collection.model.CollectionJob;
-import com.kholodilin.repogrowth.collection.model.CollectionJobStatus;
 import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
+import com.kholodilin.repogrowth.traffic.model.TrafficCollectionJob;
+import com.kholodilin.repogrowth.traffic.model.TrafficCollectionJobStatus;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -32,7 +32,7 @@ public final class TrafficCompleteness {
 
   private TrafficCompleteness() {}
 
-  public static TrafficJobState jobState(CollectionJob job) {
+  public static TrafficJobState jobState(TrafficCollectionJob job) {
     if (job == null) {
       return TrafficJobState.ABSENT;
     }
@@ -40,11 +40,14 @@ public final class TrafficCompleteness {
   }
 
   static TrafficJobState jobState(
-      CollectionJobStatus status, Instant completedAt, String errorCode, String errorMessage) {
-    if (status == CollectionJobStatus.FAILED) {
+      TrafficCollectionJobStatus status,
+      Instant completedAt,
+      String errorCode,
+      String errorMessage) {
+    if (status == TrafficCollectionJobStatus.FAILED) {
       return TrafficJobState.FAILED;
     }
-    if (status == CollectionJobStatus.SUCCESS) {
+    if (status == TrafficCollectionJobStatus.SUCCESS) {
       return TrafficJobState.SUCCEEDED;
     }
     if (completedAt != null && blank(errorCode) && blank(errorMessage)) {

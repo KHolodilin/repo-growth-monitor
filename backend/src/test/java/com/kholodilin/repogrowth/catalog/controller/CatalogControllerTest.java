@@ -11,20 +11,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
-import com.kholodilin.repogrowth.administration.service.PublicationService;
 import com.kholodilin.repogrowth.catalog.model.ActivityStatus;
 import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
 import com.kholodilin.repogrowth.catalog.model.OwnerType;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.model.RepositorySignals;
 import com.kholodilin.repogrowth.catalog.service.ActivityClassifier;
+import com.kholodilin.repogrowth.catalog.service.CatalogResourceAccess;
 import com.kholodilin.repogrowth.catalog.service.OwnerDirectoryService;
 import com.kholodilin.repogrowth.catalog.service.OwnerDirectoryService.OwnerRow;
+import com.kholodilin.repogrowth.catalog.service.PublicationAccess;
 import com.kholodilin.repogrowth.catalog.service.RepositoryHealthResponse;
 import com.kholodilin.repogrowth.catalog.service.RepositoryHealthService;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.GlobalExceptionHandler;
-import com.kholodilin.repogrowth.identity.security.ResourceAccessPolicy;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -34,12 +34,12 @@ import org.springframework.test.web.servlet.MockMvc;
 
 class CatalogControllerTest {
 
-  ResourceAccessPolicy access;
+  CatalogResourceAccess access;
   OwnerDirectoryService owners;
   RepositoryService repositories;
   RepositoryHealthService health;
   ActivityClassifier activity;
-  PublicationService publication;
+  PublicationAccess publication;
   MockMvc mockMvc;
 
   Repository repository;
@@ -48,12 +48,12 @@ class CatalogControllerTest {
 
   @BeforeEach
   void setUp() {
-    access = mock(ResourceAccessPolicy.class);
+    access = mock(CatalogResourceAccess.class);
     owners = mock(OwnerDirectoryService.class);
     repositories = mock(RepositoryService.class);
     health = mock(RepositoryHealthService.class);
     activity = mock(ActivityClassifier.class);
-    publication = mock(PublicationService.class);
+    publication = mock(PublicationAccess.class);
     mockMvc =
         standaloneSetup(
                 new CatalogController(access, owners, repositories, health, activity, publication))
@@ -121,7 +121,7 @@ class CatalogControllerTest {
   @Test
   void ownerAndRepositoryCardsRequireVisibility() throws Exception {
     when(owners.list(null)).thenReturn(List.of(new OwnerRow(1L, "acme", List.of(13L))));
-    when(access.filterReadable(eq(List.of(13L)), eq(PublicationService.Module.DASHBOARD)))
+    when(access.filterReadable(eq(List.of(13L)), eq(PublicationAccess.Module.DASHBOARD)))
         .thenReturn(List.of(13L));
     when(repositories.owner(1L)).thenReturn(owner);
 
@@ -131,7 +131,7 @@ class CatalogControllerTest {
         .andExpect(jsonPath("$.login").value("acme"))
         .andExpect(jsonPath("$.ownerType").value("USER"));
 
-    doNothing().when(access).requireReadable(13L, PublicationService.Module.DASHBOARD);
+    doNothing().when(access).requireReadable(13L, PublicationAccess.Module.DASHBOARD);
     when(repositories.get(13L)).thenReturn(repository);
     when(repositories.owner(1L)).thenReturn(owner);
     when(repositories.signalsFor(List.of(13L)))
@@ -140,11 +140,11 @@ class CatalogControllerTest {
     when(health.forRepository(repository))
         .thenReturn(new RepositoryHealthResponse(List.of(), List.of()));
     when(activity.classify(false, repository.activityAt())).thenReturn(ActivityStatus.ACTIVE);
-    when(publication.allows(13L, PublicationService.Module.DASHBOARD)).thenReturn(true);
-    when(publication.allows(13L, PublicationService.Module.TRAFFIC)).thenReturn(true);
-    when(publication.allows(13L, PublicationService.Module.REFERRERS)).thenReturn(false);
-    when(publication.allows(13L, PublicationService.Module.PATHS)).thenReturn(false);
-    when(publication.allows(13L, PublicationService.Module.TOPICS)).thenReturn(true);
+    when(publication.allows(13L, PublicationAccess.Module.DASHBOARD)).thenReturn(true);
+    when(publication.allows(13L, PublicationAccess.Module.TRAFFIC)).thenReturn(true);
+    when(publication.allows(13L, PublicationAccess.Module.REFERRERS)).thenReturn(false);
+    when(publication.allows(13L, PublicationAccess.Module.PATHS)).thenReturn(false);
+    when(publication.allows(13L, PublicationAccess.Module.TOPICS)).thenReturn(true);
 
     mockMvc
         .perform(get("/api/v1/repositories/13"))
@@ -168,12 +168,12 @@ class CatalogControllerTest {
   @Test
   void ownerRepositoriesSupportExactNameAndCursorPaging() throws Exception {
     when(owners.list(null)).thenReturn(List.of(new OwnerRow(1L, "acme", List.of(13L, 14L))));
-    when(access.filterReadable(eq(List.of(13L, 14L)), eq(PublicationService.Module.DASHBOARD)))
+    when(access.filterReadable(eq(List.of(13L, 14L)), eq(PublicationAccess.Module.DASHBOARD)))
         .thenReturn(List.of(13L, 14L));
     when(repositories.list(false)).thenReturn(List.of(repository, kafka));
     when(activity.classify(false, repository.activityAt())).thenReturn(ActivityStatus.ACTIVE);
     when(activity.classify(false, kafka.activityAt())).thenReturn(ActivityStatus.ACTIVE);
-    when(publication.allows(anyLong(), any(PublicationService.Module.class))).thenReturn(true);
+    when(publication.allows(anyLong(), any(PublicationAccess.Module.class))).thenReturn(true);
 
     mockMvc
         .perform(get("/api/v1/owners/1/repositories").param("name", "kafka"))
@@ -191,9 +191,9 @@ class CatalogControllerTest {
   @Test
   void healthAndValidationPaths() throws Exception {
     when(owners.list(null)).thenReturn(List.of(new OwnerRow(1L, "acme", List.of(13L))));
-    when(access.filterReadable(eq(List.of(13L)), eq(PublicationService.Module.DASHBOARD)))
+    when(access.filterReadable(eq(List.of(13L)), eq(PublicationAccess.Module.DASHBOARD)))
         .thenReturn(List.of(13L));
-    doNothing().when(access).requireReadable(13L, PublicationService.Module.DASHBOARD);
+    doNothing().when(access).requireReadable(13L, PublicationAccess.Module.DASHBOARD);
     when(repositories.get(13L)).thenReturn(repository);
     when(health.forRepository(repository))
         .thenReturn(new RepositoryHealthResponse(List.of(), List.of()));
@@ -222,11 +222,11 @@ class CatalogControllerTest {
   @Test
   void skipsHiddenRepositoriesAndSurfacesNextCursor() throws Exception {
     when(owners.list(null)).thenReturn(List.of(new OwnerRow(1L, "acme", List.of(13L, 14L))));
-    when(access.filterReadable(eq(List.of(13L, 14L)), eq(PublicationService.Module.DASHBOARD)))
+    when(access.filterReadable(eq(List.of(13L, 14L)), eq(PublicationAccess.Module.DASHBOARD)))
         .thenReturn(List.of(13L));
     when(repositories.list(false)).thenReturn(List.of(repository, kafka));
     when(activity.classify(false, repository.activityAt())).thenReturn(ActivityStatus.ACTIVE);
-    when(publication.allows(anyLong(), any(PublicationService.Module.class))).thenReturn(true);
+    when(publication.allows(anyLong(), any(PublicationAccess.Module.class))).thenReturn(true);
 
     mockMvc
         .perform(get("/api/v1/owners/1/repositories"))
@@ -234,7 +234,7 @@ class CatalogControllerTest {
         .andExpect(jsonPath("$.items[0].repositoryId").value("13"))
         .andExpect(jsonPath("$.items.length()").value(1));
 
-    when(access.filterReadable(eq(List.of(13L, 14L)), eq(PublicationService.Module.DASHBOARD)))
+    when(access.filterReadable(eq(List.of(13L, 14L)), eq(PublicationAccess.Module.DASHBOARD)))
         .thenReturn(List.of(13L, 14L));
     when(activity.classify(false, kafka.activityAt())).thenReturn(ActivityStatus.ACTIVE);
     mockMvc
@@ -243,7 +243,7 @@ class CatalogControllerTest {
         .andExpect(jsonPath("$.items.length()").value(1))
         .andExpect(jsonPath("$.nextCursor").value("14"));
 
-    when(access.filterReadable(eq(List.of(13L)), eq(PublicationService.Module.DASHBOARD)))
+    when(access.filterReadable(eq(List.of(13L)), eq(PublicationAccess.Module.DASHBOARD)))
         .thenReturn(List.of());
     when(owners.list(null)).thenReturn(List.of(new OwnerRow(1L, "acme", List.of(13L))));
     mockMvc
@@ -251,7 +251,7 @@ class CatalogControllerTest {
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
 
-    when(access.filterReadable(eq(List.of(13L, 14L)), eq(PublicationService.Module.DASHBOARD)))
+    when(access.filterReadable(eq(List.of(13L, 14L)), eq(PublicationAccess.Module.DASHBOARD)))
         .thenReturn(List.of(13L, 14L));
     when(owners.list(null)).thenReturn(List.of(new OwnerRow(1L, "acme", List.of(13L, 14L))));
     mockMvc

@@ -3,6 +3,7 @@ package com.kholodilin.repogrowth.collection.service;
 import com.kholodilin.repogrowth.collection.repository.PlannerSlotJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.CollectionSettings;
+import com.kholodilin.repogrowth.common.service.PlanningWindow;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Optional;

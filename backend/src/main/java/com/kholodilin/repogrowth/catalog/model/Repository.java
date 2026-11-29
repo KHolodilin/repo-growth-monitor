@@ -15,7 +15,7 @@ public record Repository(
     boolean fork,
     boolean archived,
     int stars,
-    int watchers,
+    Integer watchers,
     int forks,
     int openIssues,
     int contributors,
