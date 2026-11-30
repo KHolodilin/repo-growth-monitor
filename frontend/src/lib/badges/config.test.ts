@@ -23,7 +23,11 @@ describe("badges config", () => {
       repositoryId: 9,
     });
     expect(defaultConfig("PORTFOLIO_GROWTH").type).toBe("PORTFOLIO_GROWTH");
-    expect(defaultConfig("TOP_REPOSITORIES")).toMatchObject({ count: 6, selection: "AUTO" });
+    expect(defaultConfig("TOP_REPOSITORIES")).toMatchObject({
+      count: 6,
+      selection: "AUTO",
+      showMiniCharts: true,
+    });
     expect(defaultConfig("VIEW_COUNTER").type).toBe("VIEW_COUNTER");
     expect(defaultConfig("PROFILE_KIT")).toMatchObject({
       type: "PROFILE_KIT",

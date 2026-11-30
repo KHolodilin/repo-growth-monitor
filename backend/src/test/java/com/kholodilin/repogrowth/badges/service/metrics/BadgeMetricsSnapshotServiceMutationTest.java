@@ -609,6 +609,19 @@ class BadgeMetricsSnapshotServiceMutationTest {
             Instant.EPOCH);
     when(repositories.list(false)).thenReturn(List.of(a));
     when(filter.filterDashboard(anyList())).thenReturn(List.of(a));
+    when(stats.repositoryHistoryResponse(eq(1L), anyString()))
+        .thenReturn(
+            new StatsHistoryResponse(
+                KpiScope.REPOSITORY,
+                "1",
+                Period.D30,
+                new DateRange(LocalDate.of(2024, 1, 11), LocalDate.of(2024, 2, 10)),
+                new StatsTotals(
+                    new StatsMetricTotal(8, 0, null),
+                    new StatsMetricTotal(0, 0, null),
+                    new StatsMetricTotal(0, 0, null),
+                    new StatsMetricTotal(0, 0, null)),
+                List.of(new StatsHistoryPoint(LocalDate.of(2024, 2, 1), 8, 1, 1, 0))));
     BadgeMetricsSnapshot manual =
         service.build(
             BadgeType.TOP_REPOSITORIES,
@@ -632,6 +645,7 @@ class BadgeMetricsSnapshotServiceMutationTest {
     assertThat(manual.topRepositories().getFirst().description()).isEmpty();
     assertThat(manual.topRepositories().getFirst().language()).isEmpty();
     assertThat(manual.topRepositories().getFirst().languageColor()).isEqualTo("#8b949e");
+    assertThat(manual.topRepositories().getFirst().sparkline()).isNotEmpty();
   }
 
   private static Repository repo(long id, String name, int stars, boolean archived, boolean fork) {

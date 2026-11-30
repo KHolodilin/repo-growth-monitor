@@ -102,7 +102,7 @@ export function defaultConfig(type: BadgeType, repositoryId: number | null = nul
         showLanguage: true,
         excludeArchived: true,
         excludeForks: true,
-        showMiniCharts: false,
+        showMiniCharts: true,
       } satisfies TopRepositoriesConfig;
     case "VIEW_COUNTER":
       return {

@@ -413,6 +413,16 @@ public class BadgeMetricsSnapshotService {
       for (Repository repo : filtered) {
         byId.put(repo.id(), repo);
       }
+      if (config.showMiniCharts()) {
+        for (Long id : config.repositoryIds()) {
+          Repository repo = byId.get(id);
+          if (repo == null) {
+            continue;
+          }
+          StatsHistoryResponse history = stats.repositoryHistoryResponse(repo.id(), periodWire);
+          sparks.put(repo.id(), statsSparkline(BadgeMetric.STARS, history.points()));
+        }
+      }
       List<TopRepoItem> items = new ArrayList<>();
       for (Long id : config.repositoryIds()) {
         Repository repo = byId.get(id);
