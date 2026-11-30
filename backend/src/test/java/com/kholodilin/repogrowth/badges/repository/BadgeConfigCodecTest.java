@@ -35,16 +35,17 @@ class BadgeConfigCodecTest {
             List.of(BadgeMetric.STARS, BadgeMetric.PROFILE_VIEWS),
             false,
             false,
-            true);
+            true,
+            false);
     assertThat(codec.read(BadgeType.PROFILE, codec.write(profile))).isEqualTo(profile);
 
     RepositoryBadgeConfig repo =
         new RepositoryBadgeConfig(
-            BadgeFormat.STATISTICS_CARD, List.of(BadgeMetric.VIEWS), true, true);
+            BadgeFormat.STATISTICS_CARD, List.of(BadgeMetric.VIEWS), true, true, false);
     assertThat(codec.read(BadgeType.REPOSITORY, codec.write(repo))).isEqualTo(repo);
 
     assertThat(codec.read(BadgeType.PORTFOLIO_GROWTH, "{\"mode\":\"STARS_GAINED_PER_DAY\"}"))
-        .isEqualTo(new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY));
+        .isEqualTo(new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY, true));
 
     TopRepositoriesConfig top =
         new TopRepositoriesConfig(
@@ -56,15 +57,26 @@ class BadgeConfigCodecTest {
             false,
             false,
             false,
-            false);
+            false,
+            true,
+            false,
+            true);
     assertThat(codec.read(BadgeType.TOP_REPOSITORIES, codec.write(top))).isEqualTo(top);
 
     ViewCounterConfig views = new ViewCounterConfig("Hits");
     assertThat(codec.read(BadgeType.VIEW_COUNTER, codec.write(views))).isEqualTo(views);
 
-    BadgeKitConfig kit = new BadgeKitConfig(false, true, false, true);
+    BadgeKitConfig kit = new BadgeKitConfig(false, true, false, true, false);
     assertThat(codec.readKit(codec.writeKit(kit))).isEqualTo(kit);
     assertThat(codec.readKit(null)).isEqualTo(BadgeKitConfig.defaults());
+  }
+
+  @Test
+  void readsOptionalAdminName() {
+    ProfileBadgeConfig profile = ProfileBadgeConfig.defaults();
+    String raw = codec.write(profile, "Widget A");
+    assertThat(codec.readName(raw)).isEqualTo("Widget A");
+    assertThat(codec.read(BadgeType.PROFILE, raw)).isEqualTo(profile);
   }
 
   @Test

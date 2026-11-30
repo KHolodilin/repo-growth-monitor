@@ -12,7 +12,7 @@ import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.TopRepositoriesConfig;
 import com.kholodilin.repogrowth.badges.model.config.ViewCounterConfig;
-import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
+import com.kholodilin.repogrowth.badges.support.BadgeTestSupport;
 import com.kholodilin.repogrowth.badges.model.render.ViewCounterModel;
 import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshotService;
@@ -49,6 +49,7 @@ class BadgePreviewServiceTest {
             null,
             null,
             java.util.List.of(),
+            0,
             0L,
             true);
     when(snapshots.build(
@@ -100,11 +101,19 @@ class BadgePreviewServiceTest {
             null,
             null,
             java.util.List.of(),
+            0,
             0L,
             true);
-    TopRepositoriesModel model =
-        new TopRepositoriesModel(
-            BadgeTheme.LIGHT, "Top repositories", "30d", "owner", true, true, false, java.util.List.of());
+    var model =
+        BadgeTestSupport.topModel(
+            BadgeTheme.LIGHT,
+            "Top repositories",
+            "30d",
+            "owner",
+            true,
+            true,
+            false,
+            java.util.List.of());
     when(snapshots.build(
             eq(BadgeType.TOP_REPOSITORIES),
             eq(config),

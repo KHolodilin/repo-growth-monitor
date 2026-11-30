@@ -133,6 +133,7 @@ class BadgeImageServiceTest {
             null,
             null,
             List.of(),
+            0,
             4L,
             true);
     when(snapshots.build(any(), any(), any(), any(), anyLong(), any(), anyLong(), eq(true)))

@@ -2,7 +2,7 @@ package com.kholodilin.repogrowth.badges.model.config;
 
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 
-public record PortfolioGrowthConfig(Mode mode) implements BadgeConfig {
+public record PortfolioGrowthConfig(Mode mode, boolean showOwner) implements BadgeConfig {
 
   public enum Mode {
     TOTAL_STARS,
@@ -21,6 +21,6 @@ public record PortfolioGrowthConfig(Mode mode) implements BadgeConfig {
   }
 
   public static PortfolioGrowthConfig defaults() {
-    return new PortfolioGrowthConfig(Mode.TOTAL_STARS);
+    return new PortfolioGrowthConfig(Mode.TOTAL_STARS, true);
   }
 }

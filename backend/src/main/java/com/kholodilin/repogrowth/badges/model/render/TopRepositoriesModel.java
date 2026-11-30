@@ -7,7 +7,16 @@ public record TopRepositoriesModel(
     BadgeTheme theme,
     String title,
     String periodWire,
+    String periodLabel,
     String ownerLogin,
+    boolean showOwner,
+    boolean showPortfolioTotal,
+    boolean showComparisonBars,
+    boolean manualSelection,
+    String rankingMetricLabel,
+    Long portfolioTotal,
+    int scopeCount,
+    String dataDate,
     boolean showDescription,
     boolean showLanguage,
     boolean showMiniCharts,
@@ -18,6 +27,15 @@ public record TopRepositoriesModel(
     items = items == null ? List.of() : List.copyOf(items);
     if (ownerLogin == null) {
       ownerLogin = "";
+    }
+    if (periodLabel == null) {
+      periodLabel = "";
+    }
+    if (rankingMetricLabel == null) {
+      rankingMetricLabel = "";
+    }
+    if (dataDate == null) {
+      dataDate = "";
     }
   }
 }

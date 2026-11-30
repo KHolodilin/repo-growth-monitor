@@ -14,10 +14,14 @@ import com.kholodilin.repogrowth.badges.model.render.CompactBadgeModel;
 import com.kholodilin.repogrowth.badges.model.render.MetricLine;
 import com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel;
 import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
+import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
 import com.kholodilin.repogrowth.badges.model.render.ViewCounterModel;
 import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.common.model.period.Period;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,15 +33,28 @@ public class BadgeRenderModelFactory {
   private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
   private static final DateTimeFormatter MONTH =
       DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH);
+  private static final DateTimeFormatter DATA_DAY =
+      DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH);
+
+  private final Clock clock;
+
+  public BadgeRenderModelFactory(Clock clock) {
+    this.clock = clock;
+  }
 
   public BadgeRenderModel from(BadgeMetricsSnapshot snapshot) {
     return switch (snapshot.config()) {
       case ProfileBadgeConfig config ->
           profileOrRepo(
-              snapshot, config.format(), config.showChange(), config.showMiniCharts(), true);
+              snapshot, config.format(), config.showChange(), config.showMiniCharts(), config.showOwner(), true);
       case RepositoryBadgeConfig config ->
           profileOrRepo(
-              snapshot, config.format(), config.showChange(), config.showMiniCharts(), false);
+              snapshot,
+              config.format(),
+              config.showChange(),
+              config.showMiniCharts(),
+              config.showOwner(),
+              false);
       case PortfolioGrowthConfig config -> portfolio(snapshot, config);
       case TopRepositoriesConfig config -> top(snapshot, config);
       case ViewCounterConfig config ->
@@ -50,17 +67,28 @@ public class BadgeRenderModelFactory {
       BadgeFormat format,
       boolean showChange,
       boolean showMiniCharts,
+      boolean showOwner,
       boolean profile) {
     String periodWire = BadgePeriods.wire(snapshot.period());
     List<MetricLine> lines = metricLines(snapshot, showMiniCharts, periodWire);
+    String ownerLogin = nullToEmpty(snapshot.ownerLogin());
     if (format == BadgeFormat.COMPACT) {
-      return new CompactBadgeModel(snapshot.badgeType(), snapshot.theme(), periodWire, lines);
+      return new CompactBadgeModel(
+          snapshot.badgeType(), snapshot.theme(), periodWire, showOwner, ownerLogin, lines);
     }
-    String title =
-        profile
-            ? snapshot.ownerLogin()
-            : snapshot.ownerLogin() + "/" + nullToEmpty(snapshot.repositoryName());
-    String subtitle = profile ? "Profile" : "Repository";
+    String title;
+    String subtitle;
+    if (profile) {
+      title = showOwner ? ownerLogin : "Profile";
+      subtitle = showOwner ? "Profile" : "";
+    } else {
+      title =
+          ownerLogin
+              + (snapshot.repositoryName() == null || snapshot.repositoryName().isBlank()
+                  ? ""
+                  : "/" + snapshot.repositoryName());
+      subtitle = "Repository";
+    }
     return new StatisticsCardModel(
         snapshot.badgeType(),
         snapshot.theme(),
@@ -69,6 +97,8 @@ public class BadgeRenderModelFactory {
         periodWire,
         showChange,
         showMiniCharts,
+        showOwner,
+        ownerLogin,
         lines);
   }
 
@@ -111,6 +141,9 @@ public class BadgeRenderModelFactory {
         snapshot.theme(),
         title,
         BadgePeriods.wire(snapshot.period()),
+        periodLabel(snapshot.period()),
+        snapshot.ownerLogin(),
+        config.showOwner(),
         snapshot.portfolioTotal(),
         snapshot.portfolioGained(),
         config.mode(),
@@ -119,15 +152,88 @@ public class BadgeRenderModelFactory {
   }
 
   private TopRepositoriesModel top(BadgeMetricsSnapshot snapshot, TopRepositoriesConfig config) {
+    String periodWire = BadgePeriods.wire(snapshot.period());
+    String periodLabel = periodLabelForTop(config.rankBy(), snapshot.period());
+    String title = topTitle(config.rankBy());
+    boolean manual = config.selectionMode() == TopRepositoriesConfig.SelectionMode.MANUAL;
+    Long portfolioTotal = resolveTopPortfolioTotal(snapshot, config);
+    String dataDate = LocalDate.now(clock.withZone(ZoneOffset.UTC)).format(DATA_DAY);
     return new TopRepositoriesModel(
         snapshot.theme(),
-        "Top repositories",
-        BadgePeriods.wire(snapshot.period()),
+        title,
+        periodWire,
+        periodLabel,
         snapshot.ownerLogin(),
+        config.showOwner(),
+        config.showPortfolioTotal(),
+        config.showComparisonBars(),
+        manual,
+        config.rankBy().label(),
+        portfolioTotal,
+        Math.max(snapshot.topScopeCount(), snapshot.topRepositories().size()),
+        dataDate,
         config.showDescription(),
         config.showLanguage(),
         config.showMiniCharts(),
         snapshot.topRepositories());
+  }
+
+  private static Long resolveTopPortfolioTotal(
+      BadgeMetricsSnapshot snapshot, TopRepositoriesConfig config) {
+    if (config.rankBy() == BadgeMetric.STARS) {
+      long sum = 0;
+      for (TopRepoItem item : snapshot.topRepositories()) {
+        sum += item.stars();
+      }
+      return sum > 0 ? sum : null;
+    }
+    long sum = 0;
+  boolean any = false;
+    for (TopRepoItem item : snapshot.topRepositories()) {
+      if (item.selectedMetricValue() != null) {
+        sum += item.selectedMetricValue();
+        any = true;
+      }
+    }
+    return any ? sum : null;
+  }
+
+  static String topTitle(BadgeMetric rankBy) {
+    return switch (rankBy) {
+      case STARS -> "Top repositories";
+      case VISITORS -> "Repository visitors";
+      default -> "Top repositories by " + rankBy.label();
+    };
+  }
+
+  static String periodLabel(Period period) {
+    return switch (period) {
+      case D7 -> "Last 7 days";
+      case D30 -> "Last 30 days";
+      case D90 -> "Last 90 days";
+      case ALL -> "All time";
+      default -> BadgePeriods.wire(period);
+    };
+  }
+
+  static String periodLabelFromWire(String wire) {
+    if (wire == null || wire.isBlank()) {
+      return "";
+    }
+    return switch (wire.trim().toLowerCase(Locale.ROOT)) {
+      case "7d" -> "Last 7 days";
+      case "30d" -> "Last 30 days";
+      case "90d" -> "Last 90 days";
+      case "all" -> "All time";
+      default -> wire;
+    };
+  }
+
+  private static String periodLabelForTop(BadgeMetric rankBy, Period period) {
+    if (rankBy == BadgeMetric.STARS) {
+      return "";
+    }
+    return periodLabel(period);
   }
 
   static List<String> xLabels(Period period, List<ChartPoint> points) {

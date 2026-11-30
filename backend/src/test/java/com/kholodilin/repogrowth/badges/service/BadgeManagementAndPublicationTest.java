@@ -77,7 +77,15 @@ class BadgeManagementAndPublicationTest {
     assertThat(management.list(1L)).containsExactly(created);
     assertThat(
             management.create(
-                1L, 7L, null, BadgeType.PROFILE, BadgeTheme.LIGHT, Period.D30, null, config))
+                1L,
+                7L,
+                null,
+                BadgeType.PROFILE,
+                BadgeTheme.LIGHT,
+                Period.D30,
+                null,
+                config,
+                null))
         .isEqualTo(created);
     assertThat(management.configOf(created)).isInstanceOf(ProfileBadgeConfig.class);
 
@@ -93,17 +101,26 @@ class BadgeManagementAndPublicationTest {
         .execute(eq(BadgeRecord.class), any());
     assertThat(
             management.create(
-                1L, 7L, "idem-1", BadgeType.PROFILE, BadgeTheme.LIGHT, Period.D30, null, config))
+                1L,
+                7L,
+                "idem-1",
+                BadgeType.PROFILE,
+                BadgeTheme.LIGHT,
+                Period.D30,
+                null,
+                config,
+                null))
         .isEqualTo(created);
 
     when(badges.findById(5L)).thenReturn(Optional.of(created));
     when(badges.update(eq(5L), eq(1L), eq(BadgeTheme.DARK), eq("7d"), anyString(), isNull()))
         .thenReturn(Optional.of(created));
-    assertThat(management.update(5L, 1L, BadgeTheme.DARK, Period.D7, null, config))
+    assertThat(management.update(5L, 1L, BadgeTheme.DARK, Period.D7, null, config, null))
         .isEqualTo(created);
     when(badges.update(eq(5L), eq(0L), eq(BadgeTheme.DARK), eq("7d"), anyString(), isNull()))
         .thenReturn(Optional.empty());
-    assertThatThrownBy(() -> management.update(5L, 0L, BadgeTheme.DARK, Period.D7, null, config))
+    assertThatThrownBy(
+            () -> management.update(5L, 0L, BadgeTheme.DARK, Period.D7, null, config, null))
         .isInstanceOf(ApiException.class);
     when(badges.findById(99L)).thenReturn(Optional.empty());
     assertThatThrownBy(() -> management.get(99L)).isInstanceOf(ApiException.class);

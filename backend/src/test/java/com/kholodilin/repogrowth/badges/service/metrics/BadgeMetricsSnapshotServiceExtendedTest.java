@@ -128,6 +128,7 @@ class BadgeMetricsSnapshotServiceExtendedTest {
                 BadgeMetric.VISITORS,
                 BadgeMetric.UNIQUE_CLONERS),
             true,
+            true,
             true);
     BadgeMetricsSnapshot snap =
         service.build(
@@ -216,6 +217,7 @@ class BadgeMetricsSnapshotServiceExtendedTest {
                 BadgeMetric.REPOSITORIES),
             true,
             true,
+            true,
             true);
     BadgeMetricsSnapshot snap =
         service.build(BadgeType.PROFILE, config, BadgeTheme.DARK, Period.D7, 1L, null, 42L, true);
@@ -234,7 +236,7 @@ class BadgeMetricsSnapshotServiceExtendedTest {
     BadgeMetricsSnapshot empty =
         service.build(
             BadgeType.PORTFOLIO_GROWTH,
-            new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY),
+            new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY, true),
             BadgeTheme.LIGHT,
             Period.ALL,
             1L,
@@ -262,7 +264,7 @@ class BadgeMetricsSnapshotServiceExtendedTest {
     BadgeMetricsSnapshot gained =
         service.build(
             BadgeType.PORTFOLIO_GROWTH,
-            new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY),
+            new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY, true),
             BadgeTheme.LIGHT,
             Period.D30,
             1L,
@@ -320,6 +322,9 @@ class BadgeMetricsSnapshotServiceExtendedTest {
                 true,
                 true,
                 true,
+                true,
+                true,
+                true,
                 true),
             BadgeTheme.LIGHT,
             Period.D30,
@@ -342,6 +347,9 @@ class BadgeMetricsSnapshotServiceExtendedTest {
                 true,
                 false,
                 true,
+                true,
+                true,
+                true,
                 true),
             BadgeTheme.LIGHT,
             Period.D30,
@@ -363,6 +371,9 @@ class BadgeMetricsSnapshotServiceExtendedTest {
                 true,
                 false,
                 true,
+                true,
+                true,
+                true,
                 true),
             BadgeTheme.LIGHT,
             Period.D30,
@@ -380,6 +391,9 @@ class BadgeMetricsSnapshotServiceExtendedTest {
                 TopRepositoriesConfig.SelectionMode.MANUAL,
                 BadgeMetric.STARS,
                 List.of(2L, 1L, 99L),
+                true,
+                true,
+                true,
                 true,
                 true,
                 true,
@@ -405,6 +419,9 @@ class BadgeMetricsSnapshotServiceExtendedTest {
                 true,
                 true,
                 true,
+                true,
+                true,
+                true,
                 true),
             BadgeTheme.LIGHT,
             Period.D30,
@@ -424,7 +441,11 @@ class BadgeMetricsSnapshotServiceExtendedTest {
     when(traffic.repositoryKpi(eq(10L), eq("90d"))).thenReturn(null);
     RepositoryBadgeConfig config =
         new RepositoryBadgeConfig(
-            BadgeFormat.COMPACT, List.of(BadgeMetric.STARS, BadgeMetric.VIEWS), false, false);
+            BadgeFormat.COMPACT,
+            List.of(BadgeMetric.STARS, BadgeMetric.VIEWS),
+            false,
+            false,
+            true);
     BadgeMetricsSnapshot snap =
         service.build(
             BadgeType.REPOSITORY, config, BadgeTheme.LIGHT, Period.D90, 1L, 10L, 0L, false);

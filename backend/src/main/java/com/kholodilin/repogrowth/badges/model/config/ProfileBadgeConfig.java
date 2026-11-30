@@ -10,7 +10,8 @@ public record ProfileBadgeConfig(
     List<BadgeMetric> metrics,
     boolean showChange,
     boolean showMiniCharts,
-    boolean includeProfileViews)
+    boolean includeProfileViews,
+    boolean showOwner)
     implements BadgeConfig {
 
   public ProfileBadgeConfig {
@@ -35,6 +36,7 @@ public record ProfileBadgeConfig(
             BadgeMetric.UNIQUE_CONTRIBUTORS),
         true,
         true,
-        false);
+        false,
+        true);
   }
 }

@@ -6,7 +6,11 @@ import com.kholodilin.repogrowth.badges.model.BadgeType;
 import java.util.List;
 
 public record RepositoryBadgeConfig(
-    BadgeFormat format, List<BadgeMetric> metrics, boolean showChange, boolean showMiniCharts)
+    BadgeFormat format,
+    List<BadgeMetric> metrics,
+    boolean showChange,
+    boolean showMiniCharts,
+    boolean showOwner)
     implements BadgeConfig {
 
   public RepositoryBadgeConfig {
@@ -30,6 +34,7 @@ public record RepositoryBadgeConfig(
             BadgeMetric.VIEWS,
             BadgeMetric.VISITORS,
             BadgeMetric.UNIQUE_CLONERS),
+        true,
         true,
         true);
   }

@@ -14,6 +14,7 @@ import com.kholodilin.repogrowth.badges.model.render.CompactBadgeModel;
 import com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
 import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshot;
+import com.kholodilin.repogrowth.badges.support.BadgeTestSupport;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import java.time.LocalDate;
 import java.util.List;
@@ -23,9 +24,9 @@ import org.junit.jupiter.api.Test;
 class BadgeRenderModelFactoryTest {
   @Test
   void mapsSnapshotVariantsAndXLabels() {
-    BadgeRenderModelFactory factory = new BadgeRenderModelFactory();
+    BadgeRenderModelFactory factory = new BadgeRenderModelFactory(BadgeTestSupport.FIXED_CLOCK);
     ProfileBadgeConfig compact =
-        new ProfileBadgeConfig(BadgeFormat.COMPACT, List.of(BadgeMetric.STARS), false, false, true);
+        new ProfileBadgeConfig(BadgeFormat.COMPACT, List.of(BadgeMetric.STARS), false, false, true, true);
     BadgeMetricsSnapshot snapshot =
         new BadgeMetricsSnapshot(
             BadgeType.PROFILE,
@@ -39,9 +40,7 @@ class BadgeRenderModelFactoryTest {
             List.of(),
             null,
             null,
-            List.of(),
-            9L,
-            false);
+            List.of(), 0, 9L, false);
     assertThat(factory.from(snapshot)).isInstanceOf(CompactBadgeModel.class);
 
     BadgeMetricsSnapshot portfolio =
@@ -51,15 +50,13 @@ class BadgeRenderModelFactoryTest {
             Period.D7,
             "owner",
             null,
-            new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.TOTAL_STARS),
+            new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.TOTAL_STARS, true),
             Map.of(),
             Map.of(),
             List.of(new ChartPoint(LocalDate.of(2024, 1, 1), 1)),
             1L,
             0L,
-            List.of(),
-            0L,
-            true);
+            List.of(), 0, 0L, true);
     assertThat(factory.from(portfolio)).isInstanceOf(PortfolioGrowthModel.class);
 
     assertThat(
@@ -76,9 +73,7 @@ class BadgeRenderModelFactoryTest {
                     List.of(),
                     null,
                     null,
-                    List.of(),
-                    0L,
-                    true)))
+                    List.of(), 0, 0L, true)))
         .isInstanceOf(TopRepositoriesModel.class);
 
     assertThat(

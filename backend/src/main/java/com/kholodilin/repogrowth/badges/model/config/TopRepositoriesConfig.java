@@ -13,7 +13,10 @@ public record TopRepositoriesConfig(
     boolean showLanguage,
     boolean showMiniCharts,
     boolean excludeArchived,
-    boolean excludeForks)
+    boolean excludeForks,
+    boolean showOwner,
+    boolean showPortfolioTotal,
+    boolean showComparisonBars)
     implements BadgeConfig {
 
   public enum SelectionMode {
@@ -21,7 +24,7 @@ public record TopRepositoriesConfig(
     MANUAL
   }
 
-  public static final int DEFAULT_COUNT = 6;
+  public static final int DEFAULT_COUNT = 3;
 
   public TopRepositoriesConfig {
     if (count <= 0) {
@@ -47,6 +50,9 @@ public record TopRepositoriesConfig(
         SelectionMode.AUTOMATIC,
         BadgeMetric.STARS,
         List.of(),
+        true,
+        true,
+        true,
         true,
         true,
         true,

@@ -5,10 +5,18 @@ import com.kholodilin.repogrowth.badges.model.BadgeType;
 import java.util.List;
 
 public record CompactBadgeModel(
-    BadgeType badgeType, BadgeTheme theme, String periodWire, List<MetricLine> metrics)
+    BadgeType badgeType,
+    BadgeTheme theme,
+    String periodWire,
+    boolean showOwner,
+    String ownerLogin,
+    List<MetricLine> metrics)
     implements BadgeRenderModel {
 
   public CompactBadgeModel {
     metrics = metrics == null ? List.of() : List.copyOf(metrics);
+    if (ownerLogin == null) {
+      ownerLogin = "";
+    }
   }
 }

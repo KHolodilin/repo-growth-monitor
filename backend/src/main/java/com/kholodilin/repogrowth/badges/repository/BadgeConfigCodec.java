@@ -26,7 +26,28 @@ public final class BadgeConfigCodec {
   }
 
   public String write(BadgeConfig config) {
-    return json.writeValueAsString(toMap(config));
+    return write(config, null);
+  }
+
+  public String write(BadgeConfig config, String name) {
+    Map<String, Object> map = toMap(config);
+    if (name != null && !name.isBlank()) {
+      map.put("name", name.trim());
+    }
+    return json.writeValueAsString(map);
+  }
+
+  public String readName(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return null;
+    }
+    JsonNode node = json.readTree(raw);
+    JsonNode value = node.get("name");
+    if (value == null || value.isNull()) {
+      return null;
+    }
+    String text = value.asString();
+    return text == null || text.isBlank() ? null : text.trim();
   }
 
   public String writeKit(BadgeKitConfig config) {
@@ -35,6 +56,7 @@ public final class BadgeConfigCodec {
     map.put("includeRepositoryTraffic", config.includeRepositoryTraffic());
     map.put("includePortfolioGrowth", config.includePortfolioGrowth());
     map.put("includeTopRepositories", config.includeTopRepositories());
+    map.put("showOwner", config.showOwner());
     return json.writeValueAsString(map);
   }
 
@@ -47,7 +69,8 @@ public final class BadgeConfigCodec {
         bool(node, "includeCompactProfile", true),
         bool(node, "includeRepositoryTraffic", true),
         bool(node, "includePortfolioGrowth", true),
-        bool(node, "includeTopRepositories", true));
+        bool(node, "includeTopRepositories", true),
+        bool(node, "showOwner", true));
   }
 
   public BadgeConfig read(BadgeType type, String raw) {
@@ -62,14 +85,17 @@ public final class BadgeConfigCodec {
               metrics(node),
               bool(node, "showChange", true),
               bool(node, "showMiniCharts", true),
-              bool(node, "includeProfileViews", false));
+              bool(node, "includeProfileViews", false),
+              bool(node, "showOwner", true));
       case REPOSITORY ->
           new RepositoryBadgeConfig(
               format(node),
               metrics(node),
               bool(node, "showChange", true),
-              bool(node, "showMiniCharts", true));
-      case PORTFOLIO_GROWTH -> new PortfolioGrowthConfig(portfolioMode(node));
+              bool(node, "showMiniCharts", true),
+              bool(node, "showOwner", true));
+      case PORTFOLIO_GROWTH ->
+          new PortfolioGrowthConfig(portfolioMode(node), bool(node, "showOwner", true));
       case TOP_REPOSITORIES ->
           new TopRepositoriesConfig(
               intVal(node, "count", TopRepositoriesConfig.DEFAULT_COUNT),
@@ -80,7 +106,10 @@ public final class BadgeConfigCodec {
               bool(node, "showLanguage", true),
               bool(node, "showMiniCharts", true),
               bool(node, "excludeArchived", true),
-              bool(node, "excludeForks", true));
+              bool(node, "excludeForks", true),
+              bool(node, "showOwner", true),
+              bool(node, "showPortfolioTotal", true),
+              bool(node, "showComparisonBars", true));
       case VIEW_COUNTER -> new ViewCounterConfig(text(node, "label", "Profile views"));
     };
   }
@@ -105,14 +134,19 @@ public final class BadgeConfigCodec {
         map.put("showChange", c.showChange());
         map.put("showMiniCharts", c.showMiniCharts());
         map.put("includeProfileViews", c.includeProfileViews());
+        map.put("showOwner", c.showOwner());
       }
       case RepositoryBadgeConfig c -> {
         map.put("format", c.format().name());
         map.put("metrics", c.metrics().stream().map(Enum::name).toList());
         map.put("showChange", c.showChange());
         map.put("showMiniCharts", c.showMiniCharts());
+        map.put("showOwner", c.showOwner());
       }
-      case PortfolioGrowthConfig c -> map.put("mode", c.mode().name());
+      case PortfolioGrowthConfig c -> {
+        map.put("mode", c.mode().name());
+        map.put("showOwner", c.showOwner());
+      }
       case TopRepositoriesConfig c -> {
         map.put("count", c.count());
         map.put("selectionMode", c.selectionMode().name());
@@ -123,6 +157,9 @@ public final class BadgeConfigCodec {
         map.put("showMiniCharts", c.showMiniCharts());
         map.put("excludeArchived", c.excludeArchived());
         map.put("excludeForks", c.excludeForks());
+        map.put("showOwner", c.showOwner());
+        map.put("showPortfolioTotal", c.showPortfolioTotal());
+        map.put("showComparisonBars", c.showComparisonBars());
       }
       case ViewCounterConfig c -> map.put("label", c.label());
     }

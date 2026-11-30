@@ -170,6 +170,9 @@ class BadgeMetricsSnapshotServiceTest {
             true,
             true,
             true,
+            true,
+            true,
+            true,
             true);
     BadgeMetricsSnapshot ranked =
         service.build(

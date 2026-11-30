@@ -24,6 +24,7 @@ public record BadgeMetricsSnapshot(
     Long portfolioTotal,
     Long portfolioGained,
     List<TopRepoItem> topRepositories,
+    int topScopeCount,
     long profileViews,
     boolean publicProjection) {
 

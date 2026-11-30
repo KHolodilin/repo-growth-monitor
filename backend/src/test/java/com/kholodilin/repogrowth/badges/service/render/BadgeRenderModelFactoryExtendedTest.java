@@ -15,6 +15,7 @@ import com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel;
 import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
 import com.kholodilin.repogrowth.badges.model.render.ViewCounterModel;
 import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshot;
+import com.kholodilin.repogrowth.badges.support.BadgeTestSupport;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import java.time.LocalDate;
 import java.util.List;
@@ -25,11 +26,15 @@ import org.junit.jupiter.api.Test;
 class BadgeRenderModelFactoryExtendedTest {
   @Test
   void mapsRepositoryCardViewCounterGainedLabelsAndNullRepoName() {
-    BadgeRenderModelFactory factory = new BadgeRenderModelFactory();
+    BadgeRenderModelFactory factory = new BadgeRenderModelFactory(BadgeTestSupport.FIXED_CLOCK);
 
     RepositoryBadgeConfig repo =
         new RepositoryBadgeConfig(
-            BadgeFormat.STATISTICS_CARD, List.of(BadgeMetric.STARS, BadgeMetric.VIEWS), true, true);
+            BadgeFormat.STATISTICS_CARD,
+            List.of(BadgeMetric.STARS, BadgeMetric.VIEWS),
+            true,
+            true,
+            true);
     StatisticsCardModel card =
         (StatisticsCardModel)
             factory.from(
@@ -46,14 +51,15 @@ class BadgeRenderModelFactoryExtendedTest {
                     null,
                     null,
                     List.of(),
+                    0,
                     0L,
                     false));
-    assertThat(card.title()).isEqualTo("owner/");
+    assertThat(card.title()).isEqualTo("owner");
     assertThat(card.subtitle()).isEqualTo("Repository");
 
     ProfileBadgeConfig profile =
         new ProfileBadgeConfig(
-            BadgeFormat.STATISTICS_CARD, List.of(BadgeMetric.STARS), true, true, true);
+            BadgeFormat.STATISTICS_CARD, List.of(BadgeMetric.STARS), true, true, true, true);
     StatisticsCardModel profileCard =
         (StatisticsCardModel)
             factory.from(
@@ -74,6 +80,7 @@ class BadgeRenderModelFactoryExtendedTest {
                     null,
                     null,
                     List.of(),
+                    0,
                     9L,
                     true));
     assertThat(profileCard.metrics())
@@ -95,6 +102,7 @@ class BadgeRenderModelFactoryExtendedTest {
                     null,
                     null,
                     List.of(),
+                    0,
                     12L,
                     true)))
         .isInstanceOf(ViewCounterModel.class);
@@ -108,7 +116,8 @@ class BadgeRenderModelFactoryExtendedTest {
                     Period.ALL,
                     "owner",
                     null,
-                    new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY),
+                    new PortfolioGrowthConfig(
+                        PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY, true),
                     Map.of(),
                     Map.of(),
                     IntStream.range(0, 12)
@@ -118,6 +127,7 @@ class BadgeRenderModelFactoryExtendedTest {
                     10L,
                     5L,
                     List.of(),
+                    0,
                     0L,
                     true));
     assertThat(gained.title()).contains("gained");

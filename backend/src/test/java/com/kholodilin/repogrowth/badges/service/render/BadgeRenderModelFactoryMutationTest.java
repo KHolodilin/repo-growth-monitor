@@ -22,10 +22,12 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
+import com.kholodilin.repogrowth.badges.support.BadgeTestSupport;
 import org.junit.jupiter.api.Test;
 
 class BadgeRenderModelFactoryMutationTest {
-  private final BadgeRenderModelFactory factory = new BadgeRenderModelFactory();
+  private final BadgeRenderModelFactory factory =
+      new BadgeRenderModelFactory(BadgeTestSupport.FIXED_CLOCK);
 
   @Test
   void xLabelsUseExactStepsPerPeriod() {
@@ -69,7 +71,8 @@ class BadgeRenderModelFactoryMutationTest {
             List.of(BadgeMetric.STARS, BadgeMetric.STARS_GAINED, BadgeMetric.VIEWS),
             true,
             true,
-            false);
+            false,
+            true);
     List<ChartPoint> spark = List.of(new ChartPoint(LocalDate.of(2024, 1, 1), 1));
     StatisticsCardModel withCharts =
         (StatisticsCardModel)
@@ -95,7 +98,7 @@ class BadgeRenderModelFactoryMutationTest {
 
     ProfileBadgeConfig noCharts =
         new ProfileBadgeConfig(
-            BadgeFormat.COMPACT, List.of(BadgeMetric.STARS), false, false, false);
+            BadgeFormat.COMPACT, List.of(BadgeMetric.STARS), false, false, false, true);
     CompactBadgeModel compact =
         (CompactBadgeModel)
             factory.from(
@@ -121,7 +124,7 @@ class BadgeRenderModelFactoryMutationTest {
                 snapshot(
                     BadgeType.PORTFOLIO_GROWTH,
                     Period.D30,
-                    new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.TOTAL_STARS),
+                    new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.TOTAL_STARS, true),
                     Map.of(),
                     Map.of(),
                     List.of(new ChartPoint(LocalDate.of(2024, 1, 1), 1)),
@@ -137,7 +140,8 @@ class BadgeRenderModelFactoryMutationTest {
                 snapshot(
                     BadgeType.PORTFOLIO_GROWTH,
                     Period.D30,
-                    new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY),
+                    new PortfolioGrowthConfig(
+                        PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY, true),
                     Map.of(),
                     Map.of(),
                     List.of(),
@@ -163,7 +167,10 @@ class BadgeRenderModelFactoryMutationTest {
                         false,
                         true,
                         true,
-                        false),
+                        false,
+                        true,
+                        true,
+                        true),
                     Map.of(),
                     Map.of(),
                     List.of(),
@@ -183,7 +190,11 @@ class BadgeRenderModelFactoryMutationTest {
                     BadgeType.REPOSITORY,
                     Period.D30,
                     new RepositoryBadgeConfig(
-                        BadgeFormat.STATISTICS_CARD, List.of(BadgeMetric.STARS), false, false),
+                        BadgeFormat.STATISTICS_CARD,
+                        List.of(BadgeMetric.STARS),
+                        false,
+                        false,
+                        true),
                     Map.of(),
                     Map.of(),
                     List.of(),
@@ -193,7 +204,7 @@ class BadgeRenderModelFactoryMutationTest {
                     0L,
                     "owner",
                     null));
-    assertThat(repo.title()).isEqualTo("owner/");
+    assertThat(repo.title()).isEqualTo("owner");
   }
 
   private static List<Integer> nonEmptyIndexes(List<String> labels) {
@@ -252,6 +263,7 @@ class BadgeRenderModelFactoryMutationTest {
         portfolioTotal,
         portfolioGained,
         top,
+        0,
         profileViews,
         true);
   }

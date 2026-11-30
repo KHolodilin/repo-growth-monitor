@@ -56,14 +56,19 @@ class BadgeConfigValidatorTest {
 
     validator.validate(
         BadgeType.PROFILE,
-        new ProfileBadgeConfig(BadgeFormat.COMPACT, List.of(BadgeMetric.STARS), false, false, true),
+        new ProfileBadgeConfig(
+            BadgeFormat.COMPACT, List.of(BadgeMetric.STARS), false, false, true, true),
         1L,
         null,
         Period.D30);
     validator.validate(
         BadgeType.REPOSITORY,
         new RepositoryBadgeConfig(
-            BadgeFormat.STATISTICS_CARD, List.of(BadgeMetric.STARS, BadgeMetric.VIEWS), true, true),
+            BadgeFormat.STATISTICS_CARD,
+            List.of(BadgeMetric.STARS, BadgeMetric.VIEWS),
+            true,
+            true,
+            true),
         1L,
         10L,
         Period.D30);
@@ -78,6 +83,9 @@ class BadgeConfigValidatorTest {
             TopRepositoriesConfig.SelectionMode.MANUAL,
             BadgeMetric.STARS,
             List.of(10L, 11L),
+            true,
+            true,
+            true,
             true,
             true,
             true,
@@ -107,7 +115,7 @@ class BadgeConfigValidatorTest {
             validator.validate(
                 BadgeType.REPOSITORY,
                 new RepositoryBadgeConfig(
-                    BadgeFormat.COMPACT, List.of(BadgeMetric.PROFILE_VIEWS), false, false),
+                    BadgeFormat.COMPACT, List.of(BadgeMetric.PROFILE_VIEWS), false, false, true),
                 1L,
                 10L,
                 Period.D30))
@@ -133,6 +141,9 @@ class BadgeConfigValidatorTest {
                     true,
                     true,
                     true,
+                    true,
+                    true,
+                    true,
                     true),
                 1L,
                 null,
@@ -150,6 +161,9 @@ class BadgeConfigValidatorTest {
                     true,
                     true,
                     true,
+                    true,
+                    true,
+                    true,
                     true),
                 1L,
                 null,
@@ -163,6 +177,9 @@ class BadgeConfigValidatorTest {
                     TopRepositoriesConfig.SelectionMode.MANUAL,
                     BadgeMetric.STARS,
                     List.of(),
+                    true,
+                    true,
+                    true,
                     true,
                     true,
                     true,
@@ -184,6 +201,9 @@ class BadgeConfigValidatorTest {
                     true,
                     true,
                     true,
+                    true,
+                    true,
+                    true,
                     true),
                 1L,
                 null,
@@ -197,6 +217,9 @@ class BadgeConfigValidatorTest {
                     TopRepositoriesConfig.SelectionMode.MANUAL,
                     BadgeMetric.STARS,
                     List.of(10L, 11L, 12L, 13L, 14L),
+                    true,
+                    true,
+                    true,
                     true,
                     true,
                     true,
@@ -218,6 +241,9 @@ class BadgeConfigValidatorTest {
                     true,
                     true,
                     true,
+                    true,
+                    true,
+                    true,
                     true),
                 1L,
                 null,
@@ -230,7 +256,7 @@ class BadgeConfigValidatorTest {
     assertThatThrownBy(() ->
             validator.validate(
                 BadgeType.PROFILE,
-                new ProfileBadgeConfig(BadgeFormat.COMPACT, List.of(), false, false, false),
+                new ProfileBadgeConfig(BadgeFormat.COMPACT, List.of(), false, false, false, true),
                 1L,
                 null,
                 Period.D30))
@@ -250,7 +276,8 @@ class BadgeConfigValidatorTest {
                         BadgeMetric.REPOSITORIES),
                     false,
                     false,
-                    false),
+                    false,
+                    true),
                 1L,
                 null,
                 Period.D30))
@@ -263,7 +290,8 @@ class BadgeConfigValidatorTest {
                     List.of(BadgeMetric.STARS, BadgeMetric.STARS),
                     false,
                     false,
-                    false),
+                    false,
+                    true),
                 1L,
                 null,
                 Period.D30))
@@ -272,7 +300,12 @@ class BadgeConfigValidatorTest {
             validator.validate(
                 BadgeType.PROFILE,
                 new ProfileBadgeConfig(
-                    BadgeFormat.COMPACT, List.of(BadgeMetric.STARS_GAINED), false, false, false),
+                    BadgeFormat.COMPACT,
+                    List.of(BadgeMetric.STARS_GAINED),
+                    false,
+                    false,
+                    false,
+                    true),
                 1L,
                 null,
                 Period.D30))

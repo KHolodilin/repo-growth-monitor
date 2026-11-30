@@ -12,10 +12,15 @@ public record StatisticsCardModel(
     String periodWire,
     boolean showChange,
     boolean showMiniCharts,
+    boolean showOwner,
+    String ownerLogin,
     List<MetricLine> metrics)
     implements BadgeRenderModel {
 
   public StatisticsCardModel {
     metrics = metrics == null ? List.of() : List.copyOf(metrics);
+    if (ownerLogin == null) {
+      ownerLogin = "";
+    }
   }
 }

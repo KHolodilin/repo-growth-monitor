@@ -25,10 +25,17 @@ public final class MetricIconPaths {
   }
 
   public static String icon(BadgeMetric metric, String color, double x, double y) {
+    return icon(metric, color, x, y, 16);
+  }
+
+  public static String icon(BadgeMetric metric, String color, double x, double y, double size) {
+    double scale = size / 16.0;
     return "<g transform=\"translate("
         + x
         + ","
         + y
+        + ") scale("
+        + scale
         + ")\"><path fill=\""
         + color
         + "\" d=\""

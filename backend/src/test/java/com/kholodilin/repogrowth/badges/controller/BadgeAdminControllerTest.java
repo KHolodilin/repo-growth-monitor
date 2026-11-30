@@ -24,6 +24,7 @@ import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.BadgeKitConfig;
 import com.kholodilin.repogrowth.badges.model.config.ProfileBadgeConfig;
+import com.kholodilin.repogrowth.badges.repository.BadgeConfigCodec;
 import com.kholodilin.repogrowth.badges.service.BadgeClickStatsService;
 import com.kholodilin.repogrowth.badges.service.BadgeConfigFactory;
 import com.kholodilin.repogrowth.badges.service.BadgeConfigValidator;
@@ -57,6 +58,7 @@ class BadgeAdminControllerTest {
   BadgeConfigFactory configs;
   BadgeConfigValidator validator;
   RepositoryService repositories;
+  BadgeConfigCodec codec;
   MockMvc mockMvc;
 
   @BeforeEach
@@ -70,6 +72,7 @@ class BadgeAdminControllerTest {
     configs = mock(BadgeConfigFactory.class);
     validator = mock(BadgeConfigValidator.class);
     repositories = mock(RepositoryService.class);
+    codec = mock(BadgeConfigCodec.class);
     mockMvc =
         standaloneSetup(
                 new BadgeAdminController(
@@ -81,7 +84,8 @@ class BadgeAdminControllerTest {
                     embeds,
                     configs,
                     validator,
-                    repositories))
+                    repositories,
+                    codec))
             .setControllerAdvice(new GlobalExceptionHandler())
             .build();
     when(validator.requireType(anyString())).thenAnswer(inv -> BadgeType.parse(inv.getArgument(0)));
@@ -92,8 +96,9 @@ class BadgeAdminControllerTest {
             inv -> com.kholodilin.repogrowth.badges.model.BadgePeriods.parse(inv.getArgument(0)));
     when(configs.create(
             any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
-            any(), any(), any(), any()))
+            any(), any(), any(), any(), any(), any(), any()))
         .thenReturn(ProfileBadgeConfig.defaults());
+    when(codec.readName(any())).thenReturn(null);
   }
 
   @Test
@@ -112,9 +117,11 @@ class BadgeAdminControllerTest {
             eq(BadgeTheme.LIGHT),
             eq(Period.D30),
             isNull(),
+            any(),
             any()))
         .thenReturn(badge);
-    when(management.update(eq(5L), eq(0L), eq(BadgeTheme.DARK), eq(Period.D7), isNull(), any()))
+    when(management.update(
+            eq(5L), eq(0L), eq(BadgeTheme.DARK), eq(Period.D7), isNull(), any(), any()))
         .thenReturn(badge);
     when(previews.preview(anyLong(), any(), any(), any(), any(), any(), anyBoolean()))
         .thenReturn(new BadgePreviewService.PreviewResult("<svg/>", "image/svg+xml", true));

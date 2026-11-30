@@ -7,6 +7,7 @@ import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.BadgeConfig;
 import com.kholodilin.repogrowth.badges.model.config.BadgeKitConfig;
+import com.kholodilin.repogrowth.badges.repository.BadgeConfigCodec;
 import com.kholodilin.repogrowth.badges.service.BadgeClickStatsService;
 import com.kholodilin.repogrowth.badges.service.BadgeConfigFactory;
 import com.kholodilin.repogrowth.badges.service.BadgeConfigValidator;
@@ -50,6 +51,7 @@ public class BadgeAdminController {
   private final BadgeConfigFactory configs;
   private final BadgeConfigValidator validator;
   private final RepositoryService repositories;
+  private final BadgeConfigCodec codec;
 
   public BadgeAdminController(
       BadgeManagementService management,
@@ -60,7 +62,8 @@ public class BadgeAdminController {
       EmbedCodeExporter embeds,
       BadgeConfigFactory configs,
       BadgeConfigValidator validator,
-      RepositoryService repositories) {
+      RepositoryService repositories,
+      BadgeConfigCodec codec) {
     this.management = management;
     this.kits = kits;
     this.previews = previews;
@@ -70,6 +73,7 @@ public class BadgeAdminController {
     this.configs = configs;
     this.validator = validator;
     this.repositories = repositories;
+    this.codec = codec;
   }
 
   @GetMapping("/owners/{ownerId}/badges")
@@ -97,7 +101,8 @@ public class BadgeAdminController {
             theme,
             period,
             request.repositoryId(),
-            config);
+            config,
+            request.name());
     return ResponseEntity.created(URI.create("/api/v1/admin/badges/" + created.id()))
         .body(toResponse(created));
   }
@@ -115,7 +120,8 @@ public class BadgeAdminController {
     BadgeConfig config = buildConfig(existing.badgeType(), request);
     long version = request.version() == null ? existing.version() : request.version();
     return toResponse(
-        management.update(badgeId, version, theme, period, request.repositoryId(), config));
+        management.update(
+            badgeId, version, theme, period, request.repositoryId(), config, request.name()));
   }
 
   @PostMapping(
@@ -173,7 +179,8 @@ public class BadgeAdminController {
             request.includeCompactProfile() == null || request.includeCompactProfile(),
             request.includeRepositoryTraffic() == null || request.includeRepositoryTraffic(),
             request.includePortfolioGrowth() == null || request.includePortfolioGrowth(),
-            request.includeTopRepositories() == null || request.includeTopRepositories());
+            request.includeTopRepositories() == null || request.includeTopRepositories(),
+            request.showOwner() == null || request.showOwner());
     BadgeKitRecord created =
         kits.create(
             ownerId,
@@ -202,7 +209,8 @@ public class BadgeAdminController {
             request.includeCompactProfile() == null || request.includeCompactProfile(),
             request.includeRepositoryTraffic() == null || request.includeRepositoryTraffic(),
             request.includePortfolioGrowth() == null || request.includePortfolioGrowth(),
-            request.includeTopRepositories() == null || request.includeTopRepositories());
+            request.includeTopRepositories() == null || request.includeTopRepositories(),
+            request.showOwner() == null || request.showOwner());
     long version = request.version() == null ? existing.version() : request.version();
     List<BadgeKitBlock> blocks =
         request.blocks() == null
@@ -260,6 +268,7 @@ public class BadgeAdminController {
         request.showChange(),
         request.showMiniCharts(),
         request.includeProfileViews(),
+        request.showOwner(),
         request.portfolioMode(),
         request.topCount(),
         request.selectionMode(),
@@ -267,6 +276,8 @@ public class BadgeAdminController {
         request.repositoryIds(),
         request.showDescription(),
         request.showLanguage(),
+        request.showPortfolioTotal(),
+        request.showComparisonBars(),
         request.excludeArchived(),
         request.excludeForks(),
         request.viewCounterLabel());
@@ -283,6 +294,7 @@ public class BadgeAdminController {
         badge.theme().name(),
         badge.period().wire(),
         management.configOf(badge),
+        codec.readName(badge.configJson()),
         badge.published(),
         badge.version(),
         badge.loadCount(),
@@ -338,6 +350,10 @@ public class BadgeAdminController {
       Boolean showLanguage,
       Boolean excludeArchived,
       Boolean excludeForks,
+      Boolean showOwner,
+      Boolean showPortfolioTotal,
+      Boolean showComparisonBars,
+      String name,
       String viewCounterLabel) {}
 
   public record PublicationRequest(Boolean published) {}
@@ -352,6 +368,7 @@ public class BadgeAdminController {
       Boolean includeRepositoryTraffic,
       Boolean includePortfolioGrowth,
       Boolean includeTopRepositories,
+      Boolean showOwner,
       List<KitBlockUpdate> blocks) {}
 
   public record KitBlockUpdate(long badgeId, int sortOrder, boolean enabled) {}
@@ -366,6 +383,7 @@ public class BadgeAdminController {
       String theme,
       String period,
       BadgeConfig config,
+      String name,
       boolean published,
       long version,
       long loadCount,

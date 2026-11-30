@@ -95,6 +95,7 @@ public class BadgeMetricsSnapshotService {
     Long portfolioTotal = null;
     Long portfolioGained = null;
     List<TopRepoItem> top = List.of();
+    int topScopeCount = 0;
 
     switch (config) {
       case ProfileBadgeConfig c -> {
@@ -130,6 +131,7 @@ public class BadgeMetricsSnapshotService {
       case TopRepositoriesConfig c -> {
         List<Repository> candidates =
             publicProjection ? publicFilter.filterDashboard(ownerRepos) : ownerRepos;
+        topScopeCount = candidates.size();
         top = topRepositories(candidates, c, period, publicProjection);
       }
       case ViewCounterConfig ignored ->
@@ -150,6 +152,7 @@ public class BadgeMetricsSnapshotService {
         portfolioTotal,
         portfolioGained,
         top,
+        topScopeCount,
         profileViews,
         publicProjection);
   }

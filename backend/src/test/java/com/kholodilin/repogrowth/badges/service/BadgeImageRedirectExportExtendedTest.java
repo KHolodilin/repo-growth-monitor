@@ -113,6 +113,7 @@ class BadgeImageRedirectExportExtendedTest {
                 null,
                 null,
                 List.of(),
+                0,
                 4L,
                 true));
     when(models.from(any())).thenReturn(new ViewCounterModel(BadgeTheme.LIGHT, "Profile views", 4));

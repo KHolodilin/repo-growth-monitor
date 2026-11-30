@@ -26,6 +26,7 @@ public class BadgeConfigFactory {
       Boolean showChange,
       Boolean showMiniCharts,
       Boolean includeProfileViews,
+      Boolean showOwner,
       String portfolioMode,
       Integer topCount,
       String selectionMode,
@@ -33,6 +34,8 @@ public class BadgeConfigFactory {
       List<Long> repositoryIds,
       Boolean showDescription,
       Boolean showLanguage,
+      Boolean showPortfolioTotal,
+      Boolean showComparisonBars,
       Boolean excludeArchived,
       Boolean excludeForks,
       String viewCounterLabel) {
@@ -44,18 +47,21 @@ public class BadgeConfigFactory {
                 parseMetrics(metrics),
                 showChange == null || showChange,
                 showMiniCharts == null || showMiniCharts,
-                Boolean.TRUE.equals(includeProfileViews));
+                Boolean.TRUE.equals(includeProfileViews),
+                showOwner == null || showOwner);
         case REPOSITORY ->
             new RepositoryBadgeConfig(
                 parseFormat(format),
                 parseMetrics(metrics),
                 showChange == null || showChange,
-                showMiniCharts == null || showMiniCharts);
+                showMiniCharts == null || showMiniCharts,
+                showOwner == null || showOwner);
         case PORTFOLIO_GROWTH ->
             new PortfolioGrowthConfig(
                 portfolioMode == null
                     ? PortfolioGrowthConfig.Mode.TOTAL_STARS
-                    : PortfolioGrowthConfig.Mode.valueOf(portfolioMode.toUpperCase(Locale.ROOT)));
+                    : PortfolioGrowthConfig.Mode.valueOf(portfolioMode.toUpperCase(Locale.ROOT)),
+                showOwner == null || showOwner);
         case TOP_REPOSITORIES ->
             new TopRepositoriesConfig(
                 topCount == null ? TopRepositoriesConfig.DEFAULT_COUNT : topCount,
@@ -69,7 +75,10 @@ public class BadgeConfigFactory {
                 showLanguage == null || showLanguage,
                 showMiniCharts == null || showMiniCharts,
                 excludeArchived == null || excludeArchived,
-                excludeForks == null || excludeForks);
+                excludeForks == null || excludeForks,
+                showOwner == null || showOwner,
+                showPortfolioTotal == null || showPortfolioTotal,
+                showComparisonBars == null || showComparisonBars);
         case VIEW_COUNTER -> new ViewCounterConfig(viewCounterLabel);
       };
     } catch (IllegalArgumentException ex) {

@@ -37,6 +37,9 @@ class BadgeConfigFactoryTest {
                 null,
                 null,
                 null,
+                null,
+                null,
+                null,
                 null))
         .isInstanceOf(ProfileBadgeConfig.class)
         .satisfies(c -> {
@@ -63,12 +66,16 @@ class BadgeConfigFactoryTest {
                 null,
                 null,
                 null,
+                null,
+                null,
+                null,
                 null))
         .isInstanceOf(RepositoryBadgeConfig.class);
 
     assertThat(
             factory.create(
                 BadgeType.PORTFOLIO_GROWTH,
+                null,
                 null,
                 null,
                 null,
@@ -83,12 +90,17 @@ class BadgeConfigFactoryTest {
                 null,
                 null,
                 null,
+                null,
+                null,
                 null))
-        .isEqualTo(new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY));
+        .isEqualTo(new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY, true));
 
     assertThat(
             factory.create(
                 BadgeType.PORTFOLIO_GROWTH,
+                null,
+                null,
+                null,
                 null,
                 null,
                 null,
@@ -116,12 +128,15 @@ class BadgeConfigFactoryTest {
                 true,
                 null,
                 null,
+                null,
                 10,
                 "MANUAL",
                 "VIEWS",
                 List.of(1L, 2L),
                 false,
                 false,
+                null,
+                null,
                 false,
                 false,
                 null);
@@ -133,6 +148,9 @@ class BadgeConfigFactoryTest {
     assertThat(
             factory.create(
                 BadgeType.VIEW_COUNTER,
+                null,
+                null,
+                null,
                 null,
                 null,
                 null,
@@ -161,7 +179,10 @@ class BadgeConfigFactoryTest {
                 null,
                 null,
                 null,
+                null,
                 "NOPE",
+                null,
+                null,
                 null,
                 null,
                 null,

@@ -12,8 +12,8 @@ import com.kholodilin.repogrowth.badges.model.render.MetricLine;
 import com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel;
 import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
 import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
-import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
 import com.kholodilin.repogrowth.badges.model.render.ViewCounterModel;
+import com.kholodilin.repogrowth.badges.support.BadgeTestSupport;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -42,6 +42,8 @@ class SvgRenderersTest {
                 "30d",
                 true,
                 true,
+                true,
+                "owner<script>",
                 List.of(
                     MetricLine.withSparkline(
                         BadgeMetric.STARS,
@@ -50,7 +52,7 @@ class SvgRenderersTest {
                         false,
                         "30d",
                         List.of(new ChartPoint(LocalDate.of(2024, 1, 1), 8))))));
-    assertThat(card).contains("&lt;script&gt;").doesNotContain("<script>");
+    assertThat(card).contains("&lt;script&gt;").doesNotContain("<script>").contains("width=\"360\"");
 
     String compactSvg =
         registry.render(
@@ -59,8 +61,10 @@ class SvgRenderersTest {
                 BadgeType.REPOSITORY,
                 BadgeTheme.DARK,
                 "7d",
+                true,
+                "owner",
                 List.of(MetricLine.of(BadgeMetric.VIEWS, null, null, true, "7d"))));
-    assertThat(compactSvg).contains("—");
+    assertThat(compactSvg).contains("—").contains("width=\"360\"");
 
     assertThat(
             registry.render(
@@ -69,34 +73,39 @@ class SvgRenderersTest {
                     BadgeTheme.LIGHT,
                     "Portfolio star growth",
                     "30d",
+                    "Last 30 days",
+                    "owner",
+                    true,
                     100L,
                     5L,
                     PortfolioGrowthConfig.Mode.TOTAL_STARS,
                     List.of(new ChartPoint(LocalDate.of(2024, 1, 1), 100)),
                     List.of("1 Jan"))))
-        .contains("Portfolio star growth");
+        .contains("Portfolio star growth")
+        .contains("width=\"360\"");
 
-    assertThat(
-            registry.render(
-                BadgeType.TOP_REPOSITORIES,
-                new TopRepositoriesModel(
-                    BadgeTheme.LIGHT,
-                    "Top repositories",
-                    "30d",
-                    "acme",
-                    true,
-                    true,
-                    true,
-                    List.of(
-                        new TopRepoItem(
-                            1L, "demo", "desc", "Java", "#b07219", 10, 2, 10L, "Stars",
-                            List.of())))))
-        .contains("Top repositories (30d)")
+    String topSvg =
+        registry.render(
+            BadgeType.TOP_REPOSITORIES,
+            BadgeTestSupport.topModel(
+                BadgeTheme.LIGHT,
+                "Top repositories",
+                "30d",
+                "acme",
+                false,
+                false,
+                false,
+                List.of(
+                    new TopRepoItem(
+                        1L, "demo", "desc", "Java", "#b07219", 10, 2, 10L, "Stars", List.of()))));
+    assertThat(topSvg)
+        .contains("width=\"360\"")
+        .contains("Top repositories")
         .contains("demo")
         .contains("href=\"https://github.com/acme/demo\"")
         .contains("fill=\"#0969da\"")
-        .contains("rx=\"6\"")
-        .doesNotContain("width=\"100%\"");
+        .contains("fill=\"#3fb950\"")
+        .doesNotContain("desc");
 
     assertThat(
             registry.render(

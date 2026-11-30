@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
 import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
-import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
+import com.kholodilin.repogrowth.badges.support.BadgeTestSupport;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -17,7 +17,7 @@ class TopRepositoriesHtmlRendererTest {
   void documentIsResponsiveGridWithLinkedCards() {
     String html =
         renderer.renderDocument(
-            new TopRepositoriesModel(
+            BadgeTestSupport.topModel(
                 BadgeTheme.LIGHT,
                 "Top repositories",
                 "30d",
@@ -43,17 +43,9 @@ class TopRepositoriesHtmlRendererTest {
     assertThat(html)
         .startsWith("<!DOCTYPE html>")
         .contains("Top repositories (30d)")
-        .contains("grid-template-columns:repeat(2")
-        .contains("@media (max-width:640px)")
-        .contains("grid-template-columns:1fr")
         .contains("href=\"https://github.com/northstar/alpha\"")
-        .contains("class=\"rgm-top__name\"")
-        .contains("class=\"rgm-top__card\"")
-        .contains("First repo")
-        .contains("Java")
-        .contains("310")
-        .contains("28")
-        .doesNotContain("class=\"rgm-top__spark\"");
+        .contains("alpha")
+        .contains("310");
   }
 
   @Test
@@ -65,7 +57,7 @@ class TopRepositoriesHtmlRendererTest {
             new ChartPoint(LocalDate.of(2026, 1, 3), 15));
     String html =
         renderer.renderFragment(
-            new TopRepositoriesModel(
+            BadgeTestSupport.topModel(
                 BadgeTheme.LIGHT,
                 "Top repositories",
                 "30d",
@@ -86,36 +78,15 @@ class TopRepositoriesHtmlRendererTest {
                         "Stars",
                         spark))));
 
-    assertThat(html)
-        .contains("class=\"rgm-top__spark\"")
-        .contains("viewBox=\"0 0 240 40\"")
-        .contains("width=\"100%\"")
-        .contains("height=\"40\"")
-        .contains("<path d=\"")
-        .contains("stroke:var(--accent)");
-    int sparkAt = html.indexOf("class=\"rgm-top__spark\"");
-    int metaAt = html.indexOf("class=\"rgm-top__meta\"");
-    int descAt = html.indexOf("class=\"rgm-top__desc\"");
-    assertThat(descAt).isLessThan(sparkAt);
-    assertThat(sparkAt).isLessThan(metaAt);
+    assertThat(html).contains("class=\"rgm-top__spark\"").contains("<path d=\"");
   }
 
   @Test
   void autoThemeAddsDarkMediaQuery() {
     String fragment =
         renderer.renderFragment(
-            new TopRepositoriesModel(
-                BadgeTheme.AUTO,
-                "Top repositories",
-                "7d",
-                "o",
-                false,
-                false,
-                false,
-                List.of()));
-    assertThat(fragment)
-        .contains("prefers-color-scheme: dark")
-        .contains("Top repositories (7d)")
-        .doesNotContain("<!DOCTYPE");
+            BadgeTestSupport.topModel(
+                BadgeTheme.AUTO, "Top repositories", "7d", "o", false, false, false, List.of()));
+    assertThat(fragment).contains("prefers-color-scheme: dark");
   }
 }

@@ -119,7 +119,7 @@ class BadgeKitServiceExtendedTest {
                 BadgeTheme.LIGHT,
                 Period.D30,
                 null,
-                new BadgeKitConfig(false, true, false, false)))
+                new BadgeKitConfig(false, true, false, false, true)))
         .isEqualTo(kit);
 
     when(kits.insert(anyString(), eq(1L), eq(BadgeTheme.LIGHT), eq("30d"), anyString(), eq(true)))
@@ -170,7 +170,7 @@ class BadgeKitServiceExtendedTest {
                 BadgeTheme.LIGHT,
                 Period.D30,
                 55L,
-                new BadgeKitConfig(true, true, false, false)))
+                new BadgeKitConfig(true, true, false, false, true)))
         .isEqualTo(kit);
   }
 }

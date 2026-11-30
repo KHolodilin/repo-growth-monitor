@@ -24,6 +24,7 @@ import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.BadgeKitConfig;
 import com.kholodilin.repogrowth.badges.model.config.ProfileBadgeConfig;
+import com.kholodilin.repogrowth.badges.repository.BadgeConfigCodec;
 import com.kholodilin.repogrowth.badges.service.BadgeClickStatsService;
 import com.kholodilin.repogrowth.badges.service.BadgeConfigFactory;
 import com.kholodilin.repogrowth.badges.service.BadgeConfigValidator;
@@ -55,6 +56,7 @@ class BadgeAdminControllerMutationTest {
   EmbedCodeExporter embeds;
   BadgeConfigFactory configs;
   BadgeConfigValidator validator;
+  BadgeConfigCodec codec;
   MockMvc mockMvc;
 
   @BeforeEach
@@ -67,6 +69,7 @@ class BadgeAdminControllerMutationTest {
     embeds = mock(EmbedCodeExporter.class);
     configs = mock(BadgeConfigFactory.class);
     validator = mock(BadgeConfigValidator.class);
+    codec = mock(BadgeConfigCodec.class);
     mockMvc =
         standaloneSetup(
                 new BadgeAdminController(
@@ -78,7 +81,8 @@ class BadgeAdminControllerMutationTest {
                     embeds,
                     configs,
                     validator,
-                    mock(RepositoryService.class)))
+                    mock(RepositoryService.class),
+                    codec))
             .setControllerAdvice(new GlobalExceptionHandler())
             .build();
     when(validator.requireType(any())).thenAnswer(inv -> BadgeType.parse(inv.getArgument(0)));
@@ -88,8 +92,9 @@ class BadgeAdminControllerMutationTest {
             inv -> com.kholodilin.repogrowth.badges.model.BadgePeriods.parse(inv.getArgument(0)));
     when(configs.create(
             any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
-            any(), any(), any(), any()))
+            any(), any(), any(), any(), any(), any(), any()))
         .thenReturn(ProfileBadgeConfig.defaults());
+    when(codec.readName(any())).thenReturn(null);
   }
 
   @Test
@@ -99,7 +104,8 @@ class BadgeAdminControllerMutationTest {
     when(management.get(5L)).thenReturn(badge);
     when(management.configOf(badge)).thenReturn(ProfileBadgeConfig.defaults());
     when(embeds.markdown(badge)).thenReturn("md");
-    when(management.update(eq(5L), eq(0L), eq(BadgeTheme.DARK), eq(Period.D7), isNull(), any()))
+    when(management.update(
+            eq(5L), eq(0L), eq(BadgeTheme.DARK), eq(Period.D7), isNull(), any(), any()))
         .thenReturn(badge);
     when(publication.setPublished(5L, true)).thenReturn(badge);
     when(clicks.badgeStats(5L, "30d"))
@@ -182,7 +188,7 @@ class BadgeAdminControllerMutationTest {
                 .content("{\"theme\":\"LIGHT\",\"period\":\"30d\"}")
                 .principal(auth()))
         .andExpect(status().isCreated());
-    assertThat(configCaptor.getValue()).isEqualTo(new BadgeKitConfig(true, true, true, true));
+    assertThat(configCaptor.getValue()).isEqualTo(new BadgeKitConfig(true, true, true, true, true));
 
     mockMvc
         .perform(
@@ -194,7 +200,8 @@ class BadgeAdminControllerMutationTest {
                         + "\"includeTopRepositories\":false}")
                 .principal(auth()))
         .andExpect(status().isCreated());
-    assertThat(configCaptor.getValue()).isEqualTo(new BadgeKitConfig(false, false, false, false));
+    assertThat(configCaptor.getValue())
+        .isEqualTo(new BadgeKitConfig(false, false, false, false, true));
   }
 
   @Test
@@ -237,7 +244,8 @@ class BadgeAdminControllerMutationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value(8));
 
-    assertThat(configCaptor.getValue()).isEqualTo(new BadgeKitConfig(false, true, false, true));
+    assertThat(configCaptor.getValue())
+        .isEqualTo(new BadgeKitConfig(false, true, false, true, true));
     assertThat(blocksCaptor.getValue()).containsExactly(new BadgeKitBlock(8L, 5L, 2, false));
     verify(publication, never()).setKitPublished(anyLong(), any(Boolean.class));
   }

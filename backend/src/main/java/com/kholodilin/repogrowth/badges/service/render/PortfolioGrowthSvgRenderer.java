@@ -9,6 +9,10 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
+  private static final int WIDTH = 360;
+  private static final int CHART_W = 300;
+  private static final int CHART_H = 120;
+
   @Override
   public BadgeType type() {
     return BadgeType.PORTFOLIO_GROWTH;
@@ -20,9 +24,8 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
       throw new IllegalArgumentException("PortfolioGrowthModel required");
     }
     BadgeThemeColors colors = BadgeThemeColors.of(chart.theme());
-    int width = 720;
-    int height = 220;
-    String path = SparklinePath.path(chart.points(), 660, 120);
+    int height = chart.showOwner() && !chart.ownerLogin().isBlank() ? 260 : 240;
+    String path = SparklinePath.path(chart.points(), CHART_W, CHART_H);
     String total = chart.total() == null ? "—" : NumberFormat.formatExact(chart.total());
     String gained = chart.gained() == null ? "—" : NumberFormat.formatChange(chart.gained());
     StringBuilder labels = new StringBuilder();
@@ -33,38 +36,46 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
         if (label == null || label.isBlank()) {
           continue;
         }
-        double x = n == 1 ? 30 : 30 + 660.0 * i / (n - 1.0);
+        double x = n == 1 ? 30 : 30 + CHART_W * i / (double) (n - 1);
         labels
             .append("<text x=\"")
             .append(String.format(java.util.Locale.US, "%.1f", x))
             .append(
-                "\" y=\"200\" text-anchor=\"middle\" font-family=\"Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"10\" fill=\"")
+                "\" y=\""
+                    + (height - 18)
+                    + "\" text-anchor=\"middle\" font-family=\"Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"10\" fill=\"")
             .append(colors.muted())
             .append("\">")
             .append(SvgEscape.text(label))
             .append("</text>");
       }
     }
+
+    String heading = chart.title();
+    if (chart.showOwner() && chart.ownerLogin() != null && !chart.ownerLogin().isBlank()) {
+      heading = chart.ownerLogin() + " · " + chart.title();
+    }
+
     return "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\""
-        + width
+        + WIDTH
         + "\" height=\""
         + height
         + "\" viewBox=\"0 0 "
-        + width
+        + WIDTH
         + " "
         + height
-        + "\"><rect width=\"100%\" height=\"100%\" rx=\"8\" fill=\""
+        + "\"><rect width=\"100%\" height=\"100%\" rx=\"10\" fill=\""
         + colors.background()
         + "\" stroke=\""
         + colors.border()
-        + "\"/><text x=\"24\" y=\"28\" font-family=\"Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"16\" font-weight=\"600\" fill=\""
+        + "\"/><text x=\"16\" y=\"28\" font-family=\"Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"15\" font-weight=\"600\" fill=\""
         + colors.title()
         + "\">"
-        + SvgEscape.text(chart.title())
-        + "</text><text x=\"24\" y=\"48\" font-family=\"Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"12\" fill=\""
+        + SvgEscape.text(heading)
+        + "</text><text x=\"16\" y=\"48\" font-family=\"Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"12\" fill=\""
         + colors.muted()
         + "\">"
-        + SvgEscape.text(chart.periodWire())
+        + SvgEscape.text(chart.periodLabel())
         + " · total "
         + SvgEscape.text(total)
         + " · gained "
@@ -72,8 +83,8 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
         + "</text><path d=\""
         + path
         + "\" fill=\"none\" stroke=\""
-        + colors.accent()
-        + "\" stroke-width=\"2\" transform=\"translate(30,60)\"/>"
+        + colors.barGreen()
+        + "\" stroke-width=\"2\" transform=\"translate(30,72)\"/>"
         + labels
         + "</svg>";
   }

@@ -158,7 +158,8 @@ public class BadgeKitService {
                   List.of(BadgeMetric.STARS, BadgeMetric.FORKS, BadgeMetric.PROFILE_VIEWS),
                   false,
                   false,
-                  true),
+                  true,
+                  config.showOwner()),
               order++,
               true));
     }
@@ -179,7 +180,8 @@ public class BadgeKitService {
                     List.of(BadgeMetric.VIEWS, BadgeMetric.VISITORS, BadgeMetric.UNIQUE_CLONERS),
                     true,
                     true,
-                    false),
+                    false,
+                    config.showOwner()),
                 order++,
                 true));
       } else {
@@ -195,7 +197,8 @@ public class BadgeKitService {
                     BadgeFormat.STATISTICS_CARD,
                     List.of(BadgeMetric.VIEWS, BadgeMetric.VISITORS, BadgeMetric.UNIQUE_CLONERS),
                     true,
-                    true),
+                    true,
+                    config.showOwner()),
                 order++,
                 true));
       }

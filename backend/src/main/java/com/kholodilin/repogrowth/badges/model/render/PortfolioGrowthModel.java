@@ -8,6 +8,9 @@ public record PortfolioGrowthModel(
     BadgeTheme theme,
     String title,
     String periodWire,
+    String periodLabel,
+    String ownerLogin,
+    boolean showOwner,
     Long total,
     Long gained,
     PortfolioGrowthConfig.Mode mode,
@@ -18,5 +21,11 @@ public record PortfolioGrowthModel(
   public PortfolioGrowthModel {
     points = points == null ? List.of() : List.copyOf(points);
     xLabels = xLabels == null ? List.of() : List.copyOf(xLabels);
+    if (ownerLogin == null) {
+      ownerLogin = "";
+    }
+    if (periodLabel == null) {
+      periodLabel = "";
+    }
   }
 }

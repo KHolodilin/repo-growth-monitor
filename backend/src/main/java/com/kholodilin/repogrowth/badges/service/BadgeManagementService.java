@@ -53,9 +53,10 @@ public class BadgeManagementService {
       BadgeTheme theme,
       Period period,
       Long repositoryId,
-      BadgeConfig config) {
+      BadgeConfig config,
+      String name) {
     validator.validate(type, config, ownerId, repositoryId, period);
-    String configJson = codec.write(config);
+    String configJson = codec.write(config, name);
     if (idempotencyKey == null || idempotencyKey.isBlank()) {
       return insert(ownerId, type, theme, period, repositoryId, configJson);
     }
@@ -92,7 +93,8 @@ public class BadgeManagementService {
       BadgeTheme theme,
       Period period,
       Long repositoryId,
-      BadgeConfig config) {
+      BadgeConfig config,
+      String name) {
     BadgeRecord existing = get(badgeId);
     validator.validate(existing.badgeType(), config, existing.ownerId(), repositoryId, period);
     return badges
@@ -101,7 +103,7 @@ public class BadgeManagementService {
             expectedVersion,
             theme,
             BadgePeriods.wire(period),
-            codec.write(config),
+            codec.write(config, name),
             repositoryId)
         .orElseThrow(() -> ApiException.validation("Badge version conflict"));
   }

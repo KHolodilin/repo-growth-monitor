@@ -97,6 +97,9 @@ class BadgeMetricsSnapshotServiceMutationTest {
                 true,
                 false,
                 true,
+                true,
+                true,
+                true,
                 true),
             BadgeTheme.LIGHT,
             Period.D30,
@@ -131,6 +134,9 @@ class BadgeMetricsSnapshotServiceMutationTest {
                 false,
                 false,
                 false,
+                true,
+                true,
+                true,
                 true,
                 true),
             BadgeTheme.LIGHT,
@@ -169,7 +175,10 @@ class BadgeMetricsSnapshotServiceMutationTest {
                 false,
                 false,
                 false,
-                false),
+                false,
+                true,
+                true,
+                true),
             BadgeTheme.LIGHT,
             Period.D30,
             1L,
@@ -197,7 +206,7 @@ class BadgeMetricsSnapshotServiceMutationTest {
     BadgeMetricsSnapshot snap =
         service.build(
             BadgeType.PORTFOLIO_GROWTH,
-            new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.TOTAL_STARS),
+            new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.TOTAL_STARS, true),
             BadgeTheme.LIGHT,
             Period.ALL,
             1L,
@@ -235,7 +244,7 @@ class BadgeMetricsSnapshotServiceMutationTest {
     BadgeMetricsSnapshot total =
         service.build(
             BadgeType.PORTFOLIO_GROWTH,
-            new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.TOTAL_STARS),
+            new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.TOTAL_STARS, true),
             BadgeTheme.LIGHT,
             Period.D30,
             1L,
@@ -258,7 +267,7 @@ class BadgeMetricsSnapshotServiceMutationTest {
     BadgeMetricsSnapshot gained =
         service.build(
             BadgeType.PORTFOLIO_GROWTH,
-            new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.TOTAL_STARS),
+            new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.TOTAL_STARS, true),
             BadgeTheme.LIGHT,
             Period.D30,
             1L,
@@ -286,7 +295,7 @@ class BadgeMetricsSnapshotServiceMutationTest {
     BadgeMetricsSnapshot snap =
         service.build(
             BadgeType.PORTFOLIO_GROWTH,
-            new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY),
+            new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY, true),
             BadgeTheme.LIGHT,
             Period.D30,
             1L,
@@ -312,7 +321,8 @@ class BadgeMetricsSnapshotServiceMutationTest {
             List.of(BadgeMetric.STARS, BadgeMetric.VIEWS, BadgeMetric.REPOSITORIES),
             false,
             false,
-            false);
+            false,
+            true);
     BadgeMetricsSnapshot snap =
         service.build(BadgeType.PROFILE, config, BadgeTheme.LIGHT, Period.D7, 1L, null, 0L, true);
     assertThat(snap.metrics().get(BadgeMetric.REPOSITORIES).value()).isEqualTo(0L);
@@ -328,7 +338,7 @@ class BadgeMetricsSnapshotServiceMutationTest {
     BadgeMetricsSnapshot noRepo =
         service.build(
             BadgeType.REPOSITORY,
-            new RepositoryBadgeConfig(BadgeFormat.COMPACT, List.of(BadgeMetric.STARS), true, true),
+            new RepositoryBadgeConfig(BadgeFormat.COMPACT, List.of(BadgeMetric.STARS), true, true, true),
             BadgeTheme.LIGHT,
             Period.D30,
             1L,
@@ -386,6 +396,7 @@ class BadgeMetricsSnapshotServiceMutationTest {
                     BadgeMetric.WATCHERS,
                     BadgeMetric.UNIQUE_CONTRIBUTORS),
                 true,
+                true,
                 true),
             BadgeTheme.LIGHT,
             Period.D30,
@@ -439,7 +450,7 @@ class BadgeMetricsSnapshotServiceMutationTest {
 
     ProfileBadgeConfig config =
         new ProfileBadgeConfig(
-            BadgeFormat.COMPACT, List.of(BadgeMetric.REPOSITORIES), false, false, false);
+            BadgeFormat.COMPACT, List.of(BadgeMetric.REPOSITORIES), false, false, false, true);
     BadgeMetricsSnapshot privateSnap =
         service.build(BadgeType.PROFILE, config, BadgeTheme.LIGHT, Period.D7, 1L, null, 0L, false);
     assertThat(privateSnap.metrics().get(BadgeMetric.REPOSITORIES).value()).isEqualTo(1L);
@@ -474,7 +485,10 @@ class BadgeMetricsSnapshotServiceMutationTest {
                 false,
                 false,
                 false,
-                false),
+                false,
+                true,
+                true,
+                true),
             BadgeTheme.LIGHT,
             Period.D30,
             1L,
@@ -525,7 +539,11 @@ class BadgeMetricsSnapshotServiceMutationTest {
         service.build(
             BadgeType.REPOSITORY,
             new RepositoryBadgeConfig(
-                BadgeFormat.COMPACT, List.of(BadgeMetric.STARS, BadgeMetric.FORKS), false, false),
+                BadgeFormat.COMPACT,
+                List.of(BadgeMetric.STARS, BadgeMetric.FORKS),
+                false,
+                false,
+                true),
             BadgeTheme.LIGHT,
             Period.D30,
             1L,
@@ -553,6 +571,7 @@ class BadgeMetricsSnapshotServiceMutationTest {
             null,
             null,
             null,
+            0,
             0L,
             false);
     assertThat(snap.metrics()).isEmpty();
@@ -630,6 +649,9 @@ class BadgeMetricsSnapshotServiceMutationTest {
                 TopRepositoriesConfig.SelectionMode.MANUAL,
                 BadgeMetric.STARS,
                 List.of(1L, 1L),
+                true,
+                true,
+                true,
                 true,
                 true,
                 true,

@@ -9,13 +9,17 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class CompactBadgeSvgRenderer {
+  private static final int WIDTH = 360;
+  private static final int HEIGHT = 32;
+
   public String render(BadgeRenderModel model) {
     if (!(model instanceof CompactBadgeModel compact)) {
       throw new IllegalArgumentException("CompactBadgeModel required");
     }
     BadgeThemeColors colors = BadgeThemeColors.of(compact.theme());
     StringBuilder body = new StringBuilder();
-    int x = 14;
+    body.append(GitHubMarkSvg.mark(colors.githubMark(), 10, 8, 14));
+    int x = 30;
     for (int i = 0; i < compact.metrics().size(); i++) {
       MetricLine line = compact.metrics().get(i);
       if (i > 0) {
@@ -27,8 +31,8 @@ public class CompactBadgeSvgRenderer {
             .append("\">|</text>");
         x += 12;
       }
-      body.append(MetricIconPaths.icon(line.metric(), colors.accent(), x, 6));
-      x += 20;
+      body.append(MetricIconPaths.icon(line.metric(), colors.barGreen(), x, 8, 14));
+      x += 18;
       String label = line.label();
       if (line.showPeriod() && line.periodWire() != null) {
         label = label + " · " + line.periodWire();
@@ -46,12 +50,15 @@ public class CompactBadgeSvgRenderer {
           .append("</text>");
       x += Math.max(70, text.length() * 7);
     }
-    int width = Math.max(120, x + 10);
     return "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\""
-        + width
-        + "\" height=\"32\" viewBox=\"0 0 "
-        + width
-        + " 32\"><rect width=\"100%\" height=\"100%\" rx=\"6\" fill=\""
+        + WIDTH
+        + "\" height=\""
+        + HEIGHT
+        + "\" viewBox=\"0 0 "
+        + WIDTH
+        + " "
+        + HEIGHT
+        + "\"><rect width=\"100%\" height=\"100%\" rx=\"6\" fill=\""
         + colors.background()
         + "\" stroke=\""
         + colors.border()
