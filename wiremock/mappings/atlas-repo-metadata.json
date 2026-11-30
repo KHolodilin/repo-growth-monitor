@@ -1,0 +1,1624 @@
+{
+  "mappings": [
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-01/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93001,
+          "name": "core",
+          "full_name": "atlas-01/core",
+          "description": "Deterministic mock repository atlas-01/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Java",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 12,
+          "subscribers_count": 2,
+          "forks_count": 1,
+          "open_issues_count": 0,
+          "html_url": "https://github.com/atlas-01/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92001,
+            "login": "atlas-01",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92001?v=4",
+            "html_url": "https://github.com/atlas-01"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-01/tools" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93002,
+          "name": "tools",
+          "full_name": "atlas-01/tools",
+          "description": "Deterministic mock repository atlas-01/tools for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Java",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 17,
+          "subscribers_count": 2,
+          "forks_count": 1,
+          "open_issues_count": 0,
+          "html_url": "https://github.com/atlas-01/tools",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92002,
+            "login": "atlas-01",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92002?v=4",
+            "html_url": "https://github.com/atlas-01"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-02/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93003,
+          "name": "core",
+          "full_name": "atlas-02/core",
+          "description": "Deterministic mock repository atlas-02/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Go",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 15,
+          "subscribers_count": 2,
+          "forks_count": 2,
+          "open_issues_count": 1,
+          "html_url": "https://github.com/atlas-02/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92003,
+            "login": "atlas-02",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92003?v=4",
+            "html_url": "https://github.com/atlas-02"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-03/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93004,
+          "name": "core",
+          "full_name": "atlas-03/core",
+          "description": "Deterministic mock repository atlas-03/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Python",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 18,
+          "subscribers_count": 2,
+          "forks_count": 3,
+          "open_issues_count": 2,
+          "html_url": "https://github.com/atlas-03/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92004,
+            "login": "atlas-03",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92004?v=4",
+            "html_url": "https://github.com/atlas-03"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-03/tools" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93005,
+          "name": "tools",
+          "full_name": "atlas-03/tools",
+          "description": "Deterministic mock repository atlas-03/tools for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Python",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 23,
+          "subscribers_count": 2,
+          "forks_count": 3,
+          "open_issues_count": 2,
+          "html_url": "https://github.com/atlas-03/tools",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92005,
+            "login": "atlas-03",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92005?v=4",
+            "html_url": "https://github.com/atlas-03"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-04/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93006,
+          "name": "core",
+          "full_name": "atlas-04/core",
+          "description": "Deterministic mock repository atlas-04/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "TypeScript",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 21,
+          "subscribers_count": 2,
+          "forks_count": 4,
+          "open_issues_count": 3,
+          "html_url": "https://github.com/atlas-04/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92006,
+            "login": "atlas-04",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92006?v=4",
+            "html_url": "https://github.com/atlas-04"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-05/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93007,
+          "name": "core",
+          "full_name": "atlas-05/core",
+          "description": "Deterministic mock repository atlas-05/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Rust",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 24,
+          "subscribers_count": 2,
+          "forks_count": 5,
+          "open_issues_count": 0,
+          "html_url": "https://github.com/atlas-05/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92007,
+            "login": "atlas-05",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92007?v=4",
+            "html_url": "https://github.com/atlas-05"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-05/tools" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93008,
+          "name": "tools",
+          "full_name": "atlas-05/tools",
+          "description": "Deterministic mock repository atlas-05/tools for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Rust",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 29,
+          "subscribers_count": 2,
+          "forks_count": 5,
+          "open_issues_count": 0,
+          "html_url": "https://github.com/atlas-05/tools",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92008,
+            "login": "atlas-05",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92008?v=4",
+            "html_url": "https://github.com/atlas-05"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-06/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93009,
+          "name": "core",
+          "full_name": "atlas-06/core",
+          "description": "Deterministic mock repository atlas-06/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Java",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 27,
+          "subscribers_count": 2,
+          "forks_count": 1,
+          "open_issues_count": 1,
+          "html_url": "https://github.com/atlas-06/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92009,
+            "login": "atlas-06",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92009?v=4",
+            "html_url": "https://github.com/atlas-06"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-07/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93010,
+          "name": "core",
+          "full_name": "atlas-07/core",
+          "description": "Deterministic mock repository atlas-07/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Go",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 30,
+          "subscribers_count": 2,
+          "forks_count": 2,
+          "open_issues_count": 2,
+          "html_url": "https://github.com/atlas-07/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92010,
+            "login": "atlas-07",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92010?v=4",
+            "html_url": "https://github.com/atlas-07"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-07/tools" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93011,
+          "name": "tools",
+          "full_name": "atlas-07/tools",
+          "description": "Deterministic mock repository atlas-07/tools for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Go",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 35,
+          "subscribers_count": 2,
+          "forks_count": 2,
+          "open_issues_count": 2,
+          "html_url": "https://github.com/atlas-07/tools",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92011,
+            "login": "atlas-07",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92011?v=4",
+            "html_url": "https://github.com/atlas-07"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-08/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93012,
+          "name": "core",
+          "full_name": "atlas-08/core",
+          "description": "Deterministic mock repository atlas-08/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Python",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 33,
+          "subscribers_count": 2,
+          "forks_count": 3,
+          "open_issues_count": 3,
+          "html_url": "https://github.com/atlas-08/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92012,
+            "login": "atlas-08",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92012?v=4",
+            "html_url": "https://github.com/atlas-08"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-09/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93013,
+          "name": "core",
+          "full_name": "atlas-09/core",
+          "description": "Deterministic mock repository atlas-09/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "TypeScript",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 36,
+          "subscribers_count": 2,
+          "forks_count": 4,
+          "open_issues_count": 0,
+          "html_url": "https://github.com/atlas-09/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92013,
+            "login": "atlas-09",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92013?v=4",
+            "html_url": "https://github.com/atlas-09"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-09/tools" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93014,
+          "name": "tools",
+          "full_name": "atlas-09/tools",
+          "description": "Deterministic mock repository atlas-09/tools for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "TypeScript",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 41,
+          "subscribers_count": 2,
+          "forks_count": 4,
+          "open_issues_count": 0,
+          "html_url": "https://github.com/atlas-09/tools",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92014,
+            "login": "atlas-09",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92014?v=4",
+            "html_url": "https://github.com/atlas-09"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-10/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93015,
+          "name": "core",
+          "full_name": "atlas-10/core",
+          "description": "Deterministic mock repository atlas-10/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Rust",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 39,
+          "subscribers_count": 2,
+          "forks_count": 5,
+          "open_issues_count": 1,
+          "html_url": "https://github.com/atlas-10/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92015,
+            "login": "atlas-10",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92015?v=4",
+            "html_url": "https://github.com/atlas-10"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-11/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93016,
+          "name": "core",
+          "full_name": "atlas-11/core",
+          "description": "Deterministic mock repository atlas-11/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Java",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 42,
+          "subscribers_count": 2,
+          "forks_count": 1,
+          "open_issues_count": 2,
+          "html_url": "https://github.com/atlas-11/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92016,
+            "login": "atlas-11",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92016?v=4",
+            "html_url": "https://github.com/atlas-11"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-11/tools" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93017,
+          "name": "tools",
+          "full_name": "atlas-11/tools",
+          "description": "Deterministic mock repository atlas-11/tools for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Java",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 47,
+          "subscribers_count": 2,
+          "forks_count": 1,
+          "open_issues_count": 2,
+          "html_url": "https://github.com/atlas-11/tools",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92017,
+            "login": "atlas-11",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92017?v=4",
+            "html_url": "https://github.com/atlas-11"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-12/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93018,
+          "name": "core",
+          "full_name": "atlas-12/core",
+          "description": "Deterministic mock repository atlas-12/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Go",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 45,
+          "subscribers_count": 2,
+          "forks_count": 2,
+          "open_issues_count": 3,
+          "html_url": "https://github.com/atlas-12/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92018,
+            "login": "atlas-12",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92018?v=4",
+            "html_url": "https://github.com/atlas-12"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-13/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93019,
+          "name": "core",
+          "full_name": "atlas-13/core",
+          "description": "Deterministic mock repository atlas-13/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Python",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 48,
+          "subscribers_count": 2,
+          "forks_count": 3,
+          "open_issues_count": 0,
+          "html_url": "https://github.com/atlas-13/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92019,
+            "login": "atlas-13",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92019?v=4",
+            "html_url": "https://github.com/atlas-13"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-13/tools" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93020,
+          "name": "tools",
+          "full_name": "atlas-13/tools",
+          "description": "Deterministic mock repository atlas-13/tools for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Python",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 53,
+          "subscribers_count": 2,
+          "forks_count": 3,
+          "open_issues_count": 0,
+          "html_url": "https://github.com/atlas-13/tools",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92020,
+            "login": "atlas-13",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92020?v=4",
+            "html_url": "https://github.com/atlas-13"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-14/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93021,
+          "name": "core",
+          "full_name": "atlas-14/core",
+          "description": "Deterministic mock repository atlas-14/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "TypeScript",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 51,
+          "subscribers_count": 2,
+          "forks_count": 4,
+          "open_issues_count": 1,
+          "html_url": "https://github.com/atlas-14/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92021,
+            "login": "atlas-14",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92021?v=4",
+            "html_url": "https://github.com/atlas-14"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-15/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93022,
+          "name": "core",
+          "full_name": "atlas-15/core",
+          "description": "Deterministic mock repository atlas-15/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Rust",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 54,
+          "subscribers_count": 2,
+          "forks_count": 5,
+          "open_issues_count": 2,
+          "html_url": "https://github.com/atlas-15/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92022,
+            "login": "atlas-15",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92022?v=4",
+            "html_url": "https://github.com/atlas-15"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-15/tools" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93023,
+          "name": "tools",
+          "full_name": "atlas-15/tools",
+          "description": "Deterministic mock repository atlas-15/tools for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Rust",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 59,
+          "subscribers_count": 2,
+          "forks_count": 5,
+          "open_issues_count": 2,
+          "html_url": "https://github.com/atlas-15/tools",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92023,
+            "login": "atlas-15",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92023?v=4",
+            "html_url": "https://github.com/atlas-15"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-16/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93024,
+          "name": "core",
+          "full_name": "atlas-16/core",
+          "description": "Deterministic mock repository atlas-16/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Java",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 57,
+          "subscribers_count": 2,
+          "forks_count": 1,
+          "open_issues_count": 3,
+          "html_url": "https://github.com/atlas-16/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92024,
+            "login": "atlas-16",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92024?v=4",
+            "html_url": "https://github.com/atlas-16"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-17/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93025,
+          "name": "core",
+          "full_name": "atlas-17/core",
+          "description": "Deterministic mock repository atlas-17/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Go",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 60,
+          "subscribers_count": 2,
+          "forks_count": 2,
+          "open_issues_count": 0,
+          "html_url": "https://github.com/atlas-17/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92025,
+            "login": "atlas-17",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92025?v=4",
+            "html_url": "https://github.com/atlas-17"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-17/tools" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93026,
+          "name": "tools",
+          "full_name": "atlas-17/tools",
+          "description": "Deterministic mock repository atlas-17/tools for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Go",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 65,
+          "subscribers_count": 2,
+          "forks_count": 2,
+          "open_issues_count": 0,
+          "html_url": "https://github.com/atlas-17/tools",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92026,
+            "login": "atlas-17",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92026?v=4",
+            "html_url": "https://github.com/atlas-17"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-18/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93027,
+          "name": "core",
+          "full_name": "atlas-18/core",
+          "description": "Deterministic mock repository atlas-18/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Python",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 63,
+          "subscribers_count": 2,
+          "forks_count": 3,
+          "open_issues_count": 1,
+          "html_url": "https://github.com/atlas-18/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92027,
+            "login": "atlas-18",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92027?v=4",
+            "html_url": "https://github.com/atlas-18"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-19/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93028,
+          "name": "core",
+          "full_name": "atlas-19/core",
+          "description": "Deterministic mock repository atlas-19/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "TypeScript",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 66,
+          "subscribers_count": 2,
+          "forks_count": 4,
+          "open_issues_count": 2,
+          "html_url": "https://github.com/atlas-19/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92028,
+            "login": "atlas-19",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92028?v=4",
+            "html_url": "https://github.com/atlas-19"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-19/tools" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93029,
+          "name": "tools",
+          "full_name": "atlas-19/tools",
+          "description": "Deterministic mock repository atlas-19/tools for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "TypeScript",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 71,
+          "subscribers_count": 2,
+          "forks_count": 4,
+          "open_issues_count": 2,
+          "html_url": "https://github.com/atlas-19/tools",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92029,
+            "login": "atlas-19",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92029?v=4",
+            "html_url": "https://github.com/atlas-19"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-20/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93030,
+          "name": "core",
+          "full_name": "atlas-20/core",
+          "description": "Deterministic mock repository atlas-20/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Rust",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 69,
+          "subscribers_count": 2,
+          "forks_count": 5,
+          "open_issues_count": 3,
+          "html_url": "https://github.com/atlas-20/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92030,
+            "login": "atlas-20",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92030?v=4",
+            "html_url": "https://github.com/atlas-20"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-21/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93031,
+          "name": "core",
+          "full_name": "atlas-21/core",
+          "description": "Deterministic mock repository atlas-21/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Java",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 72,
+          "subscribers_count": 2,
+          "forks_count": 1,
+          "open_issues_count": 0,
+          "html_url": "https://github.com/atlas-21/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92031,
+            "login": "atlas-21",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92031?v=4",
+            "html_url": "https://github.com/atlas-21"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-21/tools" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93032,
+          "name": "tools",
+          "full_name": "atlas-21/tools",
+          "description": "Deterministic mock repository atlas-21/tools for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Java",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 77,
+          "subscribers_count": 2,
+          "forks_count": 1,
+          "open_issues_count": 0,
+          "html_url": "https://github.com/atlas-21/tools",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92032,
+            "login": "atlas-21",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92032?v=4",
+            "html_url": "https://github.com/atlas-21"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-22/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93033,
+          "name": "core",
+          "full_name": "atlas-22/core",
+          "description": "Deterministic mock repository atlas-22/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Go",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 75,
+          "subscribers_count": 2,
+          "forks_count": 2,
+          "open_issues_count": 1,
+          "html_url": "https://github.com/atlas-22/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92033,
+            "login": "atlas-22",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92033?v=4",
+            "html_url": "https://github.com/atlas-22"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-23/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93034,
+          "name": "core",
+          "full_name": "atlas-23/core",
+          "description": "Deterministic mock repository atlas-23/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Python",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 78,
+          "subscribers_count": 2,
+          "forks_count": 3,
+          "open_issues_count": 2,
+          "html_url": "https://github.com/atlas-23/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92034,
+            "login": "atlas-23",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92034?v=4",
+            "html_url": "https://github.com/atlas-23"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-23/tools" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93035,
+          "name": "tools",
+          "full_name": "atlas-23/tools",
+          "description": "Deterministic mock repository atlas-23/tools for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Python",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 83,
+          "subscribers_count": 2,
+          "forks_count": 3,
+          "open_issues_count": 2,
+          "html_url": "https://github.com/atlas-23/tools",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92035,
+            "login": "atlas-23",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92035?v=4",
+            "html_url": "https://github.com/atlas-23"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-24/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93036,
+          "name": "core",
+          "full_name": "atlas-24/core",
+          "description": "Deterministic mock repository atlas-24/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "TypeScript",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 81,
+          "subscribers_count": 2,
+          "forks_count": 4,
+          "open_issues_count": 3,
+          "html_url": "https://github.com/atlas-24/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92036,
+            "login": "atlas-24",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92036?v=4",
+            "html_url": "https://github.com/atlas-24"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-25/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93037,
+          "name": "core",
+          "full_name": "atlas-25/core",
+          "description": "Deterministic mock repository atlas-25/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Rust",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 84,
+          "subscribers_count": 2,
+          "forks_count": 5,
+          "open_issues_count": 0,
+          "html_url": "https://github.com/atlas-25/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92037,
+            "login": "atlas-25",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92037?v=4",
+            "html_url": "https://github.com/atlas-25"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-25/tools" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93038,
+          "name": "tools",
+          "full_name": "atlas-25/tools",
+          "description": "Deterministic mock repository atlas-25/tools for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Rust",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 89,
+          "subscribers_count": 2,
+          "forks_count": 5,
+          "open_issues_count": 0,
+          "html_url": "https://github.com/atlas-25/tools",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92038,
+            "login": "atlas-25",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92038?v=4",
+            "html_url": "https://github.com/atlas-25"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-26/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93039,
+          "name": "core",
+          "full_name": "atlas-26/core",
+          "description": "Deterministic mock repository atlas-26/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Java",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 87,
+          "subscribers_count": 2,
+          "forks_count": 1,
+          "open_issues_count": 1,
+          "html_url": "https://github.com/atlas-26/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92039,
+            "login": "atlas-26",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92039?v=4",
+            "html_url": "https://github.com/atlas-26"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-27/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93040,
+          "name": "core",
+          "full_name": "atlas-27/core",
+          "description": "Deterministic mock repository atlas-27/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Go",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 90,
+          "subscribers_count": 2,
+          "forks_count": 2,
+          "open_issues_count": 2,
+          "html_url": "https://github.com/atlas-27/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92040,
+            "login": "atlas-27",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92040?v=4",
+            "html_url": "https://github.com/atlas-27"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-27/tools" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93041,
+          "name": "tools",
+          "full_name": "atlas-27/tools",
+          "description": "Deterministic mock repository atlas-27/tools for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Go",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 95,
+          "subscribers_count": 2,
+          "forks_count": 2,
+          "open_issues_count": 2,
+          "html_url": "https://github.com/atlas-27/tools",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92041,
+            "login": "atlas-27",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92041?v=4",
+            "html_url": "https://github.com/atlas-27"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-28/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93042,
+          "name": "core",
+          "full_name": "atlas-28/core",
+          "description": "Deterministic mock repository atlas-28/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Python",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 93,
+          "subscribers_count": 2,
+          "forks_count": 3,
+          "open_issues_count": 3,
+          "html_url": "https://github.com/atlas-28/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92042,
+            "login": "atlas-28",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92042?v=4",
+            "html_url": "https://github.com/atlas-28"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-29/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93043,
+          "name": "core",
+          "full_name": "atlas-29/core",
+          "description": "Deterministic mock repository atlas-29/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "TypeScript",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 96,
+          "subscribers_count": 2,
+          "forks_count": 4,
+          "open_issues_count": 0,
+          "html_url": "https://github.com/atlas-29/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92043,
+            "login": "atlas-29",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92043?v=4",
+            "html_url": "https://github.com/atlas-29"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-29/tools" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93044,
+          "name": "tools",
+          "full_name": "atlas-29/tools",
+          "description": "Deterministic mock repository atlas-29/tools for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "TypeScript",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 101,
+          "subscribers_count": 2,
+          "forks_count": 4,
+          "open_issues_count": 0,
+          "html_url": "https://github.com/atlas-29/tools",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92044,
+            "login": "atlas-29",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92044?v=4",
+            "html_url": "https://github.com/atlas-29"
+          }
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/repos/atlas-30/core" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": 93045,
+          "name": "core",
+          "full_name": "atlas-30/core",
+          "description": "Deterministic mock repository atlas-30/core for RGM UI regression",
+          "private": false,
+          "visibility": "public",
+          "default_branch": "main",
+          "language": "Rust",
+          "fork": false,
+          "archived": false,
+          "stargazers_count": 99,
+          "subscribers_count": 2,
+          "forks_count": 5,
+          "open_issues_count": 1,
+          "html_url": "https://github.com/atlas-30/core",
+          "topics": ["mock", "atlas"],
+          "created_at": "2024-01-15T10:00:00Z",
+          "updated_at": "2026-11-01T12:00:00Z",
+          "pushed_at": "2026-11-01T08:00:00Z",
+          "owner": {
+            "id": 92045,
+            "login": "atlas-30",
+            "type": "User",
+            "avatar_url": "https://avatars.githubusercontent.com/u/92045?v=4",
+            "html_url": "https://github.com/atlas-30"
+          }
+        }
+      }
+    }
+  ]
+}
