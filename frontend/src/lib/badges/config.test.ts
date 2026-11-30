@@ -3,6 +3,7 @@ import {
   defaultConfig,
   isBadgePeriod,
   isBadgeTheme,
+  kitChildConfigs,
   toggleMetric,
   usesDisplayOptions,
   usesKitOptions,
@@ -12,6 +13,7 @@ import {
   usesRepository,
   usesTopOptions,
 } from "./config";
+import type { ProfileKitConfig } from "./types";
 
 describe("badges config", () => {
   it("builds typed defaults per badge type", () => {
@@ -66,5 +68,41 @@ describe("badges config", () => {
     expect(toggleMetric(["STARS"], "FORKS")).toEqual(["STARS", "FORKS"]);
     expect(toggleMetric(["STARS", "FORKS"], "STARS")).toEqual(["FORKS"]);
     expect(toggleMetric(["STARS"], "STARS")).toEqual(["STARS"]);
+  });
+
+  it("maps enabled kit blocks to child badge configs in README order", () => {
+    const kit = defaultConfig("PROFILE_KIT") as ProfileKitConfig;
+    expect(kitChildConfigs(kit).map((item) => item.type)).toEqual([
+      "PROFILE",
+      "PROFILE",
+      "PORTFOLIO_GROWTH",
+      "TOP_REPOSITORIES",
+    ]);
+    const compactOnly = kitChildConfigs({
+      ...kit,
+      blocks: {
+        compactProfile: true,
+        repositoryTraffic: false,
+        portfolioGrowth: false,
+        topRepositories: false,
+      },
+    });
+    expect(compactOnly).toHaveLength(1);
+    expect(compactOnly[0]).toMatchObject({
+      type: "PROFILE",
+      format: "COMPACT",
+      metrics: kit.compactMetrics,
+    });
+    expect(
+      kitChildConfigs({
+        ...kit,
+        blocks: {
+          compactProfile: false,
+          repositoryTraffic: false,
+          portfolioGrowth: false,
+          topRepositories: false,
+        },
+      }),
+    ).toEqual([]);
   });
 });

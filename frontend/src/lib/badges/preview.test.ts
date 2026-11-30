@@ -113,4 +113,47 @@ describe("badges preview race", () => {
     await loadPreview(1, defaultConfig("PROFILE"), 9, (_g, state) => states.push(state.status));
     expect(states.at(-1)).toBe("error");
   });
+
+  it("composes profile kit preview from enabled child badge previews", async () => {
+    previewBadge
+      .mockResolvedValueOnce("<svg>compact</svg>")
+      .mockResolvedValueOnce("<svg>traffic</svg>")
+      .mockResolvedValueOnce('<svg data-status="partial">growth</svg>')
+      .mockResolvedValueOnce("<svg>top</svg>");
+
+    const states: { status: string; svg: string | null }[] = [];
+    await loadPreview(1, defaultConfig("PROFILE_KIT"), 1, (_g, state) => {
+      states.push({ status: state.status, svg: state.svg });
+    });
+    expect(previewBadge).toHaveBeenCalledTimes(4);
+    expect(previewBadge.mock.calls.map((call) => call[1].type)).toEqual([
+      "PROFILE",
+      "PROFILE",
+      "PORTFOLIO_GROWTH",
+      "TOP_REPOSITORIES",
+    ]);
+    const ready = states.at(-1);
+    expect(ready?.status).toBe("partial");
+    expect(ready?.svg).toContain("<svg>compact</svg>");
+    expect(ready?.svg).toContain("<svg>top</svg>");
+
+    previewBadge.mockClear();
+    const emptyStates: string[] = [];
+    await loadPreview(
+      1,
+      {
+        ...defaultConfig("PROFILE_KIT"),
+        blocks: {
+          compactProfile: false,
+          repositoryTraffic: false,
+          portfolioGrowth: false,
+          topRepositories: false,
+        },
+      },
+      2,
+      (_g, state) => emptyStates.push(state.status),
+    );
+    expect(previewBadge).not.toHaveBeenCalled();
+    expect(emptyStates.at(-1)).toBe("empty");
+  });
 });

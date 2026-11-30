@@ -1,6 +1,7 @@
 import { ApiError } from "../api";
 import { previewBadge } from "./api";
-import type { BadgeConfig, PreviewStatus } from "./types";
+import { kitChildConfigs } from "./config";
+import type { BadgeConfig, PreviewStatus, ProfileKitConfig } from "./types";
 
 export type PreviewState = {
   status: PreviewStatus;
@@ -20,9 +21,37 @@ export function loadingPreview(previous: PreviewState | null = null): PreviewSta
   };
 }
 
+function isPartialSvg(svg: string): boolean {
+  return svg.includes('data-status="partial"') || svg.includes("data-partial=");
+}
+
+/** Compose kit preview by calling the same badge-preview API used for each child type. */
+async function loadKitPreviewSvg(
+  ownerId: string | number,
+  kit: ProfileKitConfig,
+  signal?: AbortSignal,
+): Promise<string> {
+  const children = kitChildConfigs(kit);
+  if (children.length === 0) {
+    return "";
+  }
+  const svgs: string[] = [];
+  for (const child of children) {
+    const svg = await previewBadge(ownerId, child, signal);
+    if (signal?.aborted) {
+      return "";
+    }
+    if (svg.trim()) {
+      svgs.push(svg);
+    }
+  }
+  return svgs.join("\n");
+}
+
 /**
  * Loads a preview and ignores stale responses via AbortSignal + generation token.
  * Callers bump `generation` on each new request; only the matching generation applies.
+ * Profile kits compose child badge previews in README order (no separate kit SVG API).
  */
 export async function loadPreview(
   ownerId: string | number,
@@ -33,7 +62,10 @@ export async function loadPreview(
 ): Promise<void> {
   apply(generation, loadingPreview());
   try {
-    const svg = await previewBadge(ownerId, config, signal);
+    const svg =
+      config.type === "PROFILE_KIT"
+        ? await loadKitPreviewSvg(ownerId, config, signal)
+        : await previewBadge(ownerId, config, signal);
     if (signal?.aborted) {
       return;
     }
@@ -41,11 +73,14 @@ export async function loadPreview(
       apply(generation, {
         status: "empty",
         svg: null,
-        message: "No preview available for this configuration.",
+        message:
+          config.type === "PROFILE_KIT"
+            ? "Enable at least one kit block to preview."
+            : "No preview available for this configuration.",
       });
       return;
     }
-    const partial = svg.includes('data-status="partial"') || svg.includes("data-partial=");
+    const partial = isPartialSvg(svg);
     apply(generation, {
       status: partial ? "partial" : "ready",
       svg,

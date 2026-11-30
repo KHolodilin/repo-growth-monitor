@@ -45,9 +45,10 @@ export function BadgePreview({
       )}
       {svg && (status === "ready" || status === "partial" || status === "loading") && (
         <div
-          className="max-w-full overflow-hidden rounded-md border bg-card p-4 [&_svg]:block [&_svg]:h-auto [&_svg]:max-w-full"
+          className="flex max-w-full flex-col gap-4 overflow-hidden rounded-md border bg-card p-4 [&_svg]:block [&_svg]:h-auto [&_svg]:max-w-full"
           // SVG comes from the admin preview pipeline (trusted same-origin response).
           // Constrained for constructor preview; embed/README export keeps intrinsic width.
+          // Profile kit may inject multiple child SVGs in README order.
           dangerouslySetInnerHTML={{ __html: svg }}
         />
       )}

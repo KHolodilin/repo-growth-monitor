@@ -137,13 +137,15 @@ describe("BadgesPage extra flows", () => {
     await waitFor(() => expect(previewBadge).toHaveBeenCalled());
     const callsBeforeKit = previewBadge.mock.calls.length;
     await user.click(screen.getByRole("tab", { name: "Profile kit" }));
-    expect(
-      await screen.findByText("Save the kit to generate embed codes for its blocks."),
-    ).toBeInTheDocument();
-    await waitFor(() => expect(previewBadge.mock.calls.length).toBe(callsBeforeKit));
+    // Default kit enables 4 blocks → 4 child badge-preview calls (PROFILE×2, PORTFOLIO, TOP).
+    await waitFor(() => expect(previewBadge.mock.calls.length).toBe(callsBeforeKit + 4));
+    expect(screen.queryByText(/Save the kit to generate embed codes/i)).not.toBeInTheDocument();
+    expect((await screen.findAllByText("ok")).length).toBe(4);
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(createBadgeKit).toHaveBeenCalled());
     expect(await screen.findByText("![kit](x)")).toBeInTheDocument();
+    // Preview images remain after Save (embed markdown is additive).
+    expect(screen.getAllByText("ok").length).toBe(4);
     await user.click(screen.getByRole("button", { name: "Kit click statistics" }));
     expect(await screen.findByText(/Click statistics/)).toBeInTheDocument();
     deleteBadgeKit.mockResolvedValue(undefined);
@@ -609,9 +611,8 @@ describe("BadgesPage extra flows", () => {
       "true",
     );
     await user.click(screen.getByRole("tab", { name: "Profile kit" }));
-    expect(
-      await screen.findByText("Save the kit to generate embed codes for its blocks."),
-    ).toBeInTheDocument();
+    await waitFor(() => expect(previewBadge).toHaveBeenCalled());
+    expect(screen.queryByText(/Save the kit to generate embed codes/i)).not.toBeInTheDocument();
     resolveRepos({ items: [repoCard], nextCursor: null });
     await waitFor(() => expect(api).toHaveBeenCalled());
     await user.click(screen.getByRole("tab", { name: "Repository" }));

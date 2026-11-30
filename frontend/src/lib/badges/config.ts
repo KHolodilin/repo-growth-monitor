@@ -160,6 +160,64 @@ export function usesKitOptions(config: BadgeConfig): boolean {
   return config.type === "PROFILE_KIT";
 }
 
+/**
+ * Maps enabled Profile kit blocks to child badge configs in README order.
+ * Reuses the same shapes previewed/rendered for standalone badges — no kit SVG path.
+ */
+export function kitChildConfigs(
+  kit: ProfileKitConfig,
+): Exclude<BadgeConfig, ProfileKitConfig>[] {
+  const common = { theme: kit.theme, period: kit.period };
+  const children: Exclude<BadgeConfig, ProfileKitConfig>[] = [];
+
+  if (kit.blocks.compactProfile) {
+    children.push({
+      ...common,
+      type: "PROFILE",
+      format: "COMPACT",
+      metrics: [...kit.compactMetrics],
+      showChange: false,
+      showMiniCharts: false,
+      includeProfileViews: kit.compactMetrics.includes("PROFILE_VIEWS"),
+    });
+  }
+  if (kit.blocks.repositoryTraffic) {
+    children.push({
+      ...common,
+      type: "PROFILE",
+      format: "STATISTICS_CARD",
+      metrics: [...kit.trafficMetrics],
+      showChange: true,
+      showMiniCharts: true,
+      includeProfileViews: false,
+    });
+  }
+  if (kit.blocks.portfolioGrowth) {
+    children.push({
+      ...common,
+      type: "PORTFOLIO_GROWTH",
+      mode: kit.growthMode,
+    });
+  }
+  if (kit.blocks.topRepositories) {
+    children.push({
+      ...common,
+      type: "TOP_REPOSITORIES",
+      count: kit.topCount,
+      ranking: "STARS",
+      selection: "AUTO",
+      repositoryIds: [],
+      showDescription: true,
+      showLanguage: true,
+      excludeArchived: true,
+      excludeForks: true,
+      showMiniCharts: true,
+      exportLayout: "IMAGE",
+    });
+  }
+  return children;
+}
+
 export function usesPeriod(config: BadgeConfig): boolean {
   return config.type !== "VIEW_COUNTER";
 }
