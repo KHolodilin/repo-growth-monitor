@@ -146,5 +146,7 @@ describe("badges components", () => {
     const iframe = screen.getByTitle("Top repositories widget preview");
     expect(iframe).toHaveStyle({ minWidth: "680px" });
     expect(iframe.parentElement?.className).toMatch(/overflow-x-auto/);
+    expect(iframe.getAttribute("srcdoc") ?? "").toContain('<base href="about:blank">');
+    expect(iframe.getAttribute("srcdoc") ?? "").toContain('data-rgm-top-repos="1"');
   });
 });

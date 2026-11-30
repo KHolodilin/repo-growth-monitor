@@ -111,6 +111,11 @@ public class SecurityConfig {
               .access(adminAuthorizationManager)
               .requestMatchers(HttpMethod.GET, "/api/v1/me")
               .permitAll()
+              // Public Top repos HTML widget (iframe embed) — never require a session.
+              .requestMatchers(HttpMethod.GET, "/api/v1/badges/*/widget.html")
+              .permitAll()
+              .requestMatchers(HttpMethod.HEAD, "/api/v1/badges/*/widget.html")
+              .permitAll()
               .requestMatchers(HttpMethod.GET, "/api/v1/**")
               .permitAll()
               .requestMatchers(HttpMethod.HEAD, "/api/v1/**")

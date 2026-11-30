@@ -14,6 +14,32 @@ function isHtmlMarkup(markup: string, contentType: string | null): boolean {
   );
 }
 
+/**
+ * srcDoc inherits the parent document base URL (/admin/...), so relative resolution can
+ * hit secured admin routes and surface "Authentication required" inside the preview.
+ * An explicit about:blank base keeps the widget self-contained. Public widget.html is unchanged.
+ */
+export function wrapHtmlPreviewDocument(markup: string): string {
+  const trimmed = markup.trimStart();
+  if (/^<!DOCTYPE/i.test(trimmed) || /^<html[\s>]/i.test(trimmed)) {
+    if (/<base\s/i.test(trimmed)) {
+      return markup;
+    }
+    if (/<head[^>]*>/i.test(trimmed)) {
+      return trimmed.replace(/<head([^>]*)>/i, '<head$1><base href="about:blank">');
+    }
+    return trimmed.replace(
+      /<html([^>]*)>/i,
+      '<html$1><head><meta charset="utf-8"><base href="about:blank"></head>',
+    );
+  }
+  return (
+    '<!DOCTYPE html><html><head><meta charset="utf-8"><base href="about:blank"></head><body>' +
+    markup +
+    "</body></html>"
+  );
+}
+
 export function BadgePreview({
   status,
   svg,
@@ -26,6 +52,9 @@ export function BadgePreview({
   message: string | null;
 }) {
   const html = Boolean(svg && isHtmlMarkup(svg, contentType));
+  const showHtmlFrame = Boolean(
+    svg && (status === "ready" || status === "partial" || status === "loading") && html,
+  );
 
   return (
     <section className="space-y-3" aria-label="Badge preview">
@@ -60,14 +89,14 @@ export function BadgePreview({
           {message}
         </p>
       )}
-      {svg && (status === "ready" || status === "partial" || status === "loading") && html && (
+      {showHtmlFrame && svg && (
         <div className="max-w-full overflow-x-auto rounded-md border bg-card p-4">
           <iframe
             title="Top repositories widget preview"
             className="block border-0 bg-transparent"
             style={{ minHeight: 280, height: 420, width: "100%", minWidth: 680 }}
             sandbox="allow-popups allow-popups-to-escape-sandbox"
-            srcDoc={svg}
+            srcDoc={wrapHtmlPreviewDocument(svg)}
           />
         </div>
       )}
