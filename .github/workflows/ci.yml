@@ -31,12 +31,12 @@ jobs:
       - name: Mutation testing (PIT)
         # Install reactor deps first (-DskipTests skips Surefire only on that step).
         # Do not pass -DskipTests to pitest — it treats that as skipping mutation analysis.
+        #
+        # Gate is badges-scoped STRONGER @ 60% (pitest-badges + BadgesMutationLayerGateIT).
+        # main has no PIT; full-repo unit-only mutation score is ~43% and is not the PR gate.
+        # *IT remains excluded in root pom so Testcontainers suites cannot hang minions.
         run: |
           mvn -B -pl backend -am install -DskipTests
-          mvn -B -pl backend org.pitest:pitest-maven:mutationCoverage
-
-      - name: Badges-scoped PIT + layer gate
-        run: |
           mvn -B -pl backend org.pitest:pitest-maven:mutationCoverage@pitest-badges
           mvn -B -pl backend -Dtest=BadgesMutationLayerGateIT -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true test
 

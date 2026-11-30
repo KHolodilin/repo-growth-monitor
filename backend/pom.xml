@@ -347,8 +347,9 @@
                 <artifactId>pitest-maven</artifactId>
                 <executions>
                     <!--
-                      Optional badges-scoped PIT (explicit: ... mutationCoverage@pitest-badges).
-                      Global pitest-mutation (verify / CLI mutationCoverage) stays enabled.
+                      Badges-scoped PIT for CI (explicit: ... mutationCoverage@pitest-badges).
+                      Global pitest-mutation (verify / CLI mutationCoverage) stays available locally;
+                      CI gates on this execution + BadgesMutationLayerGateIT, not full-repo score.
                     -->
                     <execution>
                         <id>pitest-badges</id>
