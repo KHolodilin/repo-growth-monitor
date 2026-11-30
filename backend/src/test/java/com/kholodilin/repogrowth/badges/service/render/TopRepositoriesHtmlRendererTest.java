@@ -3,8 +3,10 @@ package com.kholodilin.repogrowth.badges.service.render;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
+import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
 import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
+import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -50,7 +52,45 @@ class TopRepositoriesHtmlRendererTest {
         .contains("First repo")
         .contains("Java")
         .contains("310")
-        .contains("28");
+        .contains("28")
+        .doesNotContain("class=\"rgm-top__spark\"");
+  }
+
+  @Test
+  void miniChartsRenderSparklinesFromSeries() {
+    List<ChartPoint> spark =
+        List.of(
+            new ChartPoint(LocalDate.of(2026, 1, 1), 10),
+            new ChartPoint(LocalDate.of(2026, 1, 2), 20),
+            new ChartPoint(LocalDate.of(2026, 1, 3), 15));
+    String html =
+        renderer.renderFragment(
+            new TopRepositoriesModel(
+                BadgeTheme.LIGHT,
+                "Top repositories",
+                "30d",
+                "northstar",
+                true,
+                true,
+                true,
+                List.of(
+                    new TopRepoItem(
+                        1L,
+                        "alpha",
+                        "First repo",
+                        "Java",
+                        "#b07219",
+                        310,
+                        28,
+                        310L,
+                        "Stars",
+                        spark))));
+
+    assertThat(html)
+        .contains("class=\"rgm-top__spark\"")
+        .contains("viewBox=\"0 0 90 20\"")
+        .contains("<path d=\"")
+        .contains("stroke:var(--accent)");
   }
 
   @Test

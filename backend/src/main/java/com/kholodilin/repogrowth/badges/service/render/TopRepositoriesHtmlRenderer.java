@@ -106,7 +106,9 @@ public class TopRepositoriesHtmlRenderer {
             + "margin-top:auto;font-size:12px;color:var(--muted)}"
             + ".rgm-top__lang,.rgm-top__stat{display:inline-flex;align-items:center;gap:4px}"
             + ".rgm-top__dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}"
-            + ".rgm-top__stat svg{display:block}");
+            + ".rgm-top__stat svg{display:block}"
+            + ".rgm-top__spark{display:block;margin-left:auto;flex:0 0 auto;overflow:visible}"
+            + ".rgm-top__spark path{fill:none;stroke:var(--accent);stroke-width:1.5}");
     css.append("</style>");
     return css.toString();
   }
@@ -154,6 +156,14 @@ public class TopRepositoriesHtmlRenderer {
           .append(FORK_ICON)
           .append(SvgEscape.text(NumberFormat.format(item.forks())))
           .append("</span>");
+      if (model.showMiniCharts() && !item.sparkline().isEmpty()) {
+        String path = SparklinePath.path(item.sparkline(), 90, 20);
+        body.append("<svg class=\"rgm-top__spark\" width=\"90\" height=\"20\" viewBox=\"0 0 90 20\"")
+            .append(" aria-hidden=\"true\" focusable=\"false\">")
+            .append("<path d=\"")
+            .append(path)
+            .append("\"/></svg>");
+      }
       body.append("</div></article>");
     }
     body.append("</div></div>");

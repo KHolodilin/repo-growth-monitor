@@ -133,4 +133,18 @@ describe("badges components", () => {
     expect(frame?.className).toMatch(/\[&_svg\]:max-w-full/);
     expect(frame?.className).not.toMatch(/overflow-x-auto/);
   });
+
+  it("keeps Top repos HTML preview wide enough for two columns", () => {
+    render(
+      <BadgePreview
+        status="ready"
+        contentType="text/html"
+        svg={'<style>.rgm-top{}</style><div data-rgm-top-repos="1">top</div>'}
+        message={null}
+      />,
+    );
+    const iframe = screen.getByTitle("Top repositories widget preview");
+    expect(iframe).toHaveStyle({ minWidth: "680px" });
+    expect(iframe.parentElement?.className).toMatch(/overflow-x-auto/);
+  });
 });

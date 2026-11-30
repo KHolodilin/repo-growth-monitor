@@ -61,11 +61,11 @@ export function BadgePreview({
         </p>
       )}
       {svg && (status === "ready" || status === "partial" || status === "loading") && html && (
-        <div className="max-w-full overflow-hidden rounded-md border bg-card p-4">
+        <div className="max-w-full overflow-x-auto rounded-md border bg-card p-4">
           <iframe
             title="Top repositories widget preview"
-            className="block w-full border-0 bg-transparent"
-            style={{ minHeight: 280, height: 420 }}
+            className="block border-0 bg-transparent"
+            style={{ minHeight: 280, height: 420, width: "100%", minWidth: 680 }}
             sandbox="allow-popups allow-popups-to-escape-sandbox"
             srcDoc={svg}
           />
