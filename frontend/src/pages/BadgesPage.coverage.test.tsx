@@ -385,9 +385,9 @@ describe("BadgesPage coverage", () => {
     const setTimeoutSpy = vi.spyOn(window, "setTimeout").mockImplementation((handler, timeout) => {
       if (timeout === 2500 || timeout === 2000) {
         if (typeof handler === "function") {
-          handler();
+          (handler as () => void)();
         }
-        return 0 as unknown as ReturnType<typeof setTimeout>;
+        return 0;
       }
       return originalSetTimeout(handler, timeout);
     });
@@ -456,9 +456,9 @@ describe("BadgesPage coverage", () => {
     const copyTimerSpy = vi.spyOn(window, "setTimeout").mockImplementation((handler, timeout) => {
       if (timeout === 2000) {
         if (typeof handler === "function") {
-          handler();
+          (handler as () => void)();
         }
-        return 0 as unknown as ReturnType<typeof setTimeout>;
+        return 0;
       }
       return originalSetTimeout(handler, timeout);
     });
@@ -606,6 +606,27 @@ describe("BadgesPage coverage", () => {
     await screen.findByRole("tab", { name: "Profile" });
     unmount();
     resolveRepos({ items: [repoCard], nextCursor: null });
+  });
+
+  it("ignores saved-list results after unmount and surfaces list failures", async () => {
+    let resolveList: (value: unknown) => void = () => undefined;
+    findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
+    api.mockResolvedValue({ items: [repoCard], nextCursor: null });
+    listOwnerBadges.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveList = resolve;
+        }),
+    );
+    previewBadge.mockResolvedValue({ markup: "<svg/>", contentType: "image/svg+xml" });
+    const { unmount } = renderAt("/admin/owners/Alpha/badges");
+    await screen.findByRole("tab", { name: "Profile" });
+    unmount();
+    resolveList({ items: [], nextCursor: null });
+
+    listOwnerBadges.mockRejectedValueOnce(new Error("saved list down"));
+    renderAt("/admin/owners/Alpha/badges");
+    expect(await screen.findByRole("alert")).toHaveTextContent("saved list down");
   });
 
   it("retries preview errors and reports copy failures", async () => {

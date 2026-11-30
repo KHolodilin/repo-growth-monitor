@@ -158,7 +158,9 @@ describe("badges api client", () => {
       points: [],
       blocks: undefined,
     });
-    expect(toClickStatsResponse({ blocks: "not-an-array" }).blocks).toBeUndefined();
+    expect(
+      toClickStatsResponse({ blocks: "not-an-array" as unknown as never }).blocks,
+    ).toBeUndefined();
     expect(
       toClickStatsResponse({
         period: "30d",

@@ -192,7 +192,7 @@ describe("badges coverage edges", () => {
   it("covers theme auto preview, embed copy failure, portfolio growth, and kit layout", async () => {
     const user = userEvent.setup();
     const onPreviewAs = vi.fn();
-    const { rerender } = render(
+    render(
       <ThemeSelector theme="AUTO" onTheme={vi.fn()} previewAs="DARK" onPreviewAs={onPreviewAs} />,
     );
     await user.click(screen.getByRole("button", { name: "View as Light" }));

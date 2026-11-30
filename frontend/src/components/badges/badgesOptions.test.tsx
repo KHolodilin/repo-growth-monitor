@@ -165,7 +165,6 @@ describe("badges option panels", () => {
 
   it("covers top ranking legacy labels, over-limit, and move boundaries", async () => {
     const user = userEvent.setup();
-    const top = defaultConfig("TOP_REPOSITORIES") as TopRepositoriesConfig;
     const onRepositoryIds = vi.fn();
     const onCount = vi.fn();
     const onRanking = vi.fn();

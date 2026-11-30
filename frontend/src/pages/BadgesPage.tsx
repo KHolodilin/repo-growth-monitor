@@ -229,7 +229,26 @@ export function BadgesPage() {
     if (!ownerCard || ownerStatus !== "ready") {
       return;
     }
-    void refreshSavedList(ownerCard.ownerId);
+    let cancelled = false;
+    const ownerId = ownerCard.ownerId;
+    void listOwnerBadges(ownerId)
+      .then((page) => {
+        if (cancelled) {
+          return;
+        }
+        setSavedListError(null);
+        setSavedList(page.items);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) {
+          return;
+        }
+        setSavedList([]);
+        setSavedListError(err instanceof Error ? err.message : "Failed to load saved badges");
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [ownerCard, ownerStatus]);
 
   function mergeSavedBadge(badge: BadgeRecord) {
@@ -836,11 +855,16 @@ function ConstructorBreadcrumb({ owner, ownerTo }: { owner: string | null; owner
 }
 
 function normalizeLoadedConfig(badge: BadgeRecord): BadgeConfig {
-  const raw = badge.config as BadgeConfig & {
+  const raw = badge.config as Record<string, unknown> & {
     selectionMode?: string;
+    selection?: string;
     rankBy?: string;
+    ranking?: string;
     count?: number;
     showOwner?: boolean;
+    showPortfolioTotal?: boolean;
+    showComparisonBars?: boolean;
+    name?: string;
   };
   const base = defaultConfig(badge.type, badge.repositoryId);
   const merged = {
@@ -854,7 +878,8 @@ function normalizeLoadedConfig(badge: BadgeRecord): BadgeConfig {
   } as BadgeConfig;
 
   if (merged.type === "TOP_REPOSITORIES") {
-    const selection = raw.selection ?? (raw.selectionMode === "MANUAL" ? "MANUAL" : "AUTO");
+    const selection = (raw.selection ??
+      (raw.selectionMode === "MANUAL" ? "MANUAL" : "AUTO")) as typeof merged.selection;
     const ranking = (raw.ranking ??
       (raw.rankBy === "UNIQUE_CONTRIBUTORS" ? "CONTRIBUTORS" : raw.rankBy) ??
       "STARS") as typeof merged.ranking;
@@ -863,8 +888,8 @@ function normalizeLoadedConfig(badge: BadgeRecord): BadgeConfig {
       selection,
       ranking,
       count: (raw.count as typeof merged.count) ?? merged.count,
-      showPortfolioTotal: (raw as { showPortfolioTotal?: boolean }).showPortfolioTotal ?? true,
-      showComparisonBars: (raw as { showComparisonBars?: boolean }).showComparisonBars ?? true,
+      showPortfolioTotal: raw.showPortfolioTotal ?? true,
+      showComparisonBars: raw.showComparisonBars ?? true,
     };
   }
   return merged;

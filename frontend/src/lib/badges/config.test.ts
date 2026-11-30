@@ -15,7 +15,7 @@ import {
   usesRepository,
   usesTopOptions,
 } from "./config";
-import type { ProfileKitConfig } from "./types";
+import type { BadgeConfig, ProfileKitConfig } from "./types";
 
 describe("badges config", () => {
   it("builds typed defaults per badge type", () => {
@@ -90,39 +90,39 @@ describe("badges config", () => {
       usesPeriod({
         ...top,
         ranking: "STARS_GAINED",
-      }),
+      } as BadgeConfig),
     ).toBe(true);
     expect(
       usesPeriod({
         ...top,
         ranking: "CLONES",
-      }),
+      } as BadgeConfig),
     ).toBe(true);
     expect(
       usesPeriod({
         ...top,
         ranking: "UNIQUE_CLONERS",
-      }),
+      } as BadgeConfig),
     ).toBe(true);
     expect(
       usesPeriod({
         ...defaultConfig("PROFILE"),
         metrics: ["CLONES"],
-      }),
+      } as BadgeConfig),
     ).toBe(true);
     expect(
       usesPeriod({
         ...defaultConfig("PROFILE"),
         metrics: ["STARS"],
         showChange: true,
-      }),
+      } as BadgeConfig),
     ).toBe(true);
     expect(
       usesPeriod({
         ...defaultConfig("REPOSITORY", 1),
         metrics: ["VIEWS"],
         showMiniCharts: true,
-      }),
+      } as BadgeConfig),
     ).toBe(true);
 
     const kit = defaultConfig("PROFILE_KIT");

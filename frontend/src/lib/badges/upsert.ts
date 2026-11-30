@@ -1,7 +1,7 @@
-import type { BadgeConfig, BadgeMetric, ProfileKitConfig } from "./types";
+import type { BadgeConfig, BadgeMetric, ProfileKitConfig, TopRankingMetric } from "./types";
 
 /** Wire metric names expected by BadgeUpsertRequest / BadgeConfigFactory. */
-export function toWireMetric(metric: BadgeMetric | string): string {
+export function toWireMetric(metric: BadgeMetric | TopRankingMetric): string {
   if (metric === "CONTRIBUTORS") {
     return "UNIQUE_CONTRIBUTORS";
   }

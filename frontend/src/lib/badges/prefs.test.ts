@@ -42,7 +42,11 @@ describe("badges UI prefs", () => {
   });
 
   it("keeps per-type configs when switching tabs", () => {
-    writeBadgesUiConfig({ ...defaultConfig("PROFILE"), showChange: false, theme: "DARK" });
+    writeBadgesUiConfig({
+      ...defaultConfig("PROFILE"),
+      showChange: false,
+      theme: "DARK",
+    } as ReturnType<typeof defaultConfig>);
     writeBadgesUiConfig(defaultConfig("TOP_REPOSITORIES"));
     const profile = configForUiType("PROFILE");
     expect(profile.type).toBe("PROFILE");
@@ -54,8 +58,9 @@ describe("badges UI prefs", () => {
   });
 
   it("ignores writes for non-UI badge types", () => {
-    writeBadgesUiConfig(defaultConfig("VIEW_COUNTER") as never);
-    expect(readBadgesUiPrefs().configs.VIEW_COUNTER).toBeUndefined();
+    writeBadgesUiConfig(defaultConfig("VIEW_COUNTER"));
+    const configs: Partial<Record<string, unknown>> = readBadgesUiPrefs().configs;
+    expect(configs.VIEW_COUNTER).toBeUndefined();
   });
 
   it("falls back to the saved repository id when none is passed", () => {
@@ -127,5 +132,54 @@ describe("badges UI prefs", () => {
       JSON.stringify({ type: "VIEW_COUNTER", configs: { VIEW_COUNTER: { type: "VIEW_COUNTER" } } }),
     )}; path=/`;
     expect(initialBadgeConfig(null).type).toBe("TOP_REPOSITORIES");
+  });
+
+  it("falls back theme and period for typed configs with invalid values", () => {
+    const top = defaultConfig("TOP_REPOSITORIES");
+    document.cookie = `${BADGES_UI_COOKIE}=${encodeURIComponent(
+      JSON.stringify({
+        type: "TOP_REPOSITORIES",
+        configs: {
+          TOP_REPOSITORIES: {
+            ...top,
+            theme: "NOPE",
+            period: "13m",
+          },
+        },
+      }),
+    )}; path=/`;
+    const restored = initialBadgeConfig(null);
+    expect(restored.type).toBe("TOP_REPOSITORIES");
+    if (restored.type !== "TOP_REPOSITORIES") {
+      throw new Error("expected top");
+    }
+    expect(restored.theme).toBe(top.theme);
+    expect(restored.period).toBe(top.period);
+  });
+
+  it("treats array and mismatched repository cookies as defaults", () => {
+    document.cookie = `${BADGES_UI_COOKIE}=${encodeURIComponent(
+      JSON.stringify({
+        type: "TOP_REPOSITORIES",
+        configs: { TOP_REPOSITORIES: [] },
+      }),
+    )}; path=/`;
+    expect(initialBadgeConfig(null).type).toBe("TOP_REPOSITORIES");
+
+    writeBadgesUiConfig(defaultConfig("PROFILE"));
+    document.cookie = `${BADGES_UI_COOKIE}=${encodeURIComponent(
+      JSON.stringify({
+        type: "REPOSITORY",
+        configs: {
+          REPOSITORY: { ...defaultConfig("PROFILE"), type: "PROFILE" },
+        },
+      }),
+    )}; path=/`;
+    const next = configForUiType("REPOSITORY", 5);
+    expect(next.type).toBe("REPOSITORY");
+    if (next.type !== "REPOSITORY") {
+      throw new Error("expected repository");
+    }
+    expect(next.repositoryId).toBe(5);
   });
 });

@@ -159,12 +159,12 @@ describe("badges preview race", () => {
       states.push({ status: state.status, svg: state.svg, contentType: state.contentType });
     });
     expect(previewBadge).toHaveBeenCalledTimes(4);
-    expect(previewBadge.mock.calls.map((call) => call[1].type)).toEqual([
-      "PROFILE",
-      "PROFILE",
-      "PORTFOLIO_GROWTH",
-      "TOP_REPOSITORIES",
-    ]);
+    expect(
+      previewBadge.mock.calls.map((call) => {
+        const body = call[1] as { type: string };
+        return body.type;
+      }),
+    ).toEqual(["PROFILE", "PROFILE", "PORTFOLIO_GROWTH", "TOP_REPOSITORIES"]);
     const ready = states.at(-1);
     expect(ready?.status).toBe("partial");
     expect(ready?.contentType).toBe("text/html");
@@ -183,7 +183,7 @@ describe("badges preview race", () => {
           portfolioGrowth: false,
           topRepositories: false,
         },
-      },
+      } as ReturnType<typeof defaultConfig>,
       2,
       (_g, state) => emptyStates.push(state.status),
     );
@@ -204,7 +204,7 @@ describe("badges preview race", () => {
           portfolioGrowth: false,
           topRepositories: false,
         },
-      },
+      } as ReturnType<typeof defaultConfig>,
       3,
       (_g, state) => svgOnly.push(state.status),
     );
