@@ -56,7 +56,8 @@ services:
       RGM_MOCK_SEED_NORTHSTAR: "true"
       # Vault + orchestration + dummy token for collector status (WireMock).
       # Map keys must use JSON — RGM_CREDENTIALS_ENCRYPTION_KEYS_MOCK does not bind encryption-keys.mock.
-      SPRING_APPLICATION_JSON: '{"rgm":{"credentials":{"enabled":true,"active-key-id":"mock","encryption-keys":{"mock":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="},"default-ref":"mock-github"},"orchestration":{"enabled":true,"allow-http":true,"nodes":[{"key":"mock-collector","pool":"default","endpoint":"http://collector:8080","enabled":true,"service-token":"mock-collector-service-token-32chars!!","resolve-token":"mock-collector-resolve-token-32chars!!!"}]}}}'
+      # recovery.enabled: reclaim ACCEPTED work lost when the in-memory collector restarts (single-node same-node reassign).
+      SPRING_APPLICATION_JSON: '{"rgm":{"credentials":{"enabled":true,"active-key-id":"mock","encryption-keys":{"mock":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="},"default-ref":"mock-github"},"orchestration":{"enabled":true,"allow-http":true,"recovery":{"enabled":true,"node-interval":"5s","stalled-after":"2m","failure-threshold":2,"minimum-age":"10s"},"nodes":[{"key":"mock-collector","pool":"default","endpoint":"http://collector:8080","enabled":true,"service-token":"mock-collector-service-token-32chars!!","resolve-token":"mock-collector-resolve-token-32chars!!!"}]}}}'
       RGM_MOCK_GITHUB_TOKEN: mock-token
       # Account menu / login land on this owner (directory atlas-* owners stay public-only fixtures).
       RGM_MOCK_ADMIN_OWNER: northstar

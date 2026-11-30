@@ -76,12 +76,11 @@ public class AssignmentRecovery {
               .filter(n ->
                   n.enabled()
                       && n.key().equals(targetNode)
-                      && n.pool().equals(prior.get("pool"))
-                      && !n.key().equals(prior.get("node_key")))
+                      && n.pool().equals(prior.get("pool")))
               .findFirst()
               .orElseThrow(() ->
                   new IllegalArgumentException(
-                      "Reassignment requires another configured node in the same pool"));
+                      "Reassignment requires an enabled configured node in the same pool"));
       Long nodeId =
           recovery.upsertCollectorNode(
               target.key(), target.pool(), OrchestrationSettings.endpoint(target));

@@ -148,15 +148,23 @@ public class CollectorNodeMonitor {
             && (eligible(node)
                 || (!health.isEmpty() && health.getFirst() >= policy.failureThreshold()));
     if (!confirmed) return;
-    nodes.nodes().stream()
-        .filter(n ->
-            n.enabled()
-                && n.pool().equals(attempt.get("pool"))
-                && !n.key().equals(node)
-                && eligible(n.key()))
-        .sorted(Comparator.comparing(OrchestrationSettings.Node::key))
-        .findFirst()
-        .ifPresent(target -> recovery.reassign(job, id, target.key()));
+    var other =
+        nodes.nodes().stream()
+            .filter(n ->
+                n.enabled()
+                    && n.pool().equals(attempt.get("pool"))
+                    && !n.key().equals(node)
+                    && eligible(n.key()))
+            .sorted(Comparator.comparing(OrchestrationSettings.Node::key))
+            .findFirst();
+    // Single-node pools (mock stack): re-dispatch to the same collector after in-memory queue loss.
+    var target =
+        other.or(() ->
+            nodes.nodes().stream()
+                .filter(n ->
+                    n.enabled() && n.key().equals(node) && eligible(n.key()))
+                .findFirst());
+    target.ifPresent(n -> recovery.reassign(job, id, n.key()));
   }
 
   private void remember(JobStatus status) {
