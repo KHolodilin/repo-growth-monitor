@@ -88,9 +88,16 @@ class TopRepositoriesHtmlRendererTest {
 
     assertThat(html)
         .contains("class=\"rgm-top__spark\"")
-        .contains("viewBox=\"0 0 90 20\"")
+        .contains("viewBox=\"0 0 240 40\"")
+        .contains("width=\"100%\"")
+        .contains("height=\"40\"")
         .contains("<path d=\"")
         .contains("stroke:var(--accent)");
+    int sparkAt = html.indexOf("class=\"rgm-top__spark\"");
+    int metaAt = html.indexOf("class=\"rgm-top__meta\"");
+    int descAt = html.indexOf("class=\"rgm-top__desc\"");
+    assertThat(descAt).isLessThan(sparkAt);
+    assertThat(sparkAt).isLessThan(metaAt);
   }
 
   @Test
