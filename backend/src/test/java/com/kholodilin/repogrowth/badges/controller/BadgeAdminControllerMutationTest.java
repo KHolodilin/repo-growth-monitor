@@ -32,7 +32,6 @@ import com.kholodilin.repogrowth.badges.service.BadgeManagementService;
 import com.kholodilin.repogrowth.badges.service.BadgePreviewService;
 import com.kholodilin.repogrowth.badges.service.BadgePublicationService;
 import com.kholodilin.repogrowth.badges.service.export.EmbedCodeExporter;
-import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshotService;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.GlobalExceptionHandler;
 import com.kholodilin.repogrowth.common.model.period.Period;
@@ -79,7 +78,6 @@ class BadgeAdminControllerMutationTest {
                     embeds,
                     configs,
                     validator,
-                    mock(BadgeMetricsSnapshotService.class),
                     mock(RepositoryService.class)))
             .setControllerAdvice(new GlobalExceptionHandler())
             .build();
@@ -247,7 +245,7 @@ class BadgeAdminControllerMutationTest {
   @Test
   void previewPublicProjectionDefaultsAndKitClicksBody() throws Exception {
     when(previews.preview(anyLong(), any(), any(), any(), any(), any(), eq(true)))
-        .thenReturn(new BadgePreviewService.PreviewResult("<svg/>", true));
+        .thenReturn(new BadgePreviewService.PreviewResult("<svg/>", "image/svg+xml", true));
     mockMvc
         .perform(
             post("/api/v1/admin/owners/1/badge-previews")
@@ -259,7 +257,7 @@ class BadgeAdminControllerMutationTest {
     verify(previews).preview(eq(1L), any(), any(), any(), any(), any(), eq(true));
 
     when(previews.preview(anyLong(), any(), any(), any(), any(), any(), eq(false)))
-        .thenReturn(new BadgePreviewService.PreviewResult("<svg2/>", false));
+        .thenReturn(new BadgePreviewService.PreviewResult("<svg2/>", "image/svg+xml", false));
     mockMvc
         .perform(
             post("/api/v1/admin/owners/1/badge-previews")

@@ -7,7 +7,6 @@ import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.BadgeConfig;
 import com.kholodilin.repogrowth.badges.model.config.BadgeKitConfig;
-import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.service.BadgeClickStatsService;
 import com.kholodilin.repogrowth.badges.service.BadgeConfigFactory;
 import com.kholodilin.repogrowth.badges.service.BadgeConfigValidator;
@@ -16,8 +15,6 @@ import com.kholodilin.repogrowth.badges.service.BadgeManagementService;
 import com.kholodilin.repogrowth.badges.service.BadgePreviewService;
 import com.kholodilin.repogrowth.badges.service.BadgePublicationService;
 import com.kholodilin.repogrowth.badges.service.export.EmbedCodeExporter;
-import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshot;
-import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshotService;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.page.CursorPage;
@@ -52,7 +49,6 @@ public class BadgeAdminController {
   private final EmbedCodeExporter embeds;
   private final BadgeConfigFactory configs;
   private final BadgeConfigValidator validator;
-  private final BadgeMetricsSnapshotService snapshots;
   private final RepositoryService repositories;
 
   public BadgeAdminController(
@@ -64,7 +60,6 @@ public class BadgeAdminController {
       EmbedCodeExporter embeds,
       BadgeConfigFactory configs,
       BadgeConfigValidator validator,
-      BadgeMetricsSnapshotService snapshots,
       RepositoryService repositories) {
     this.management = management;
     this.kits = kits;
@@ -74,7 +69,6 @@ public class BadgeAdminController {
     this.embeds = embeds;
     this.configs = configs;
     this.validator = validator;
-    this.snapshots = snapshots;
     this.repositories = repositories;
   }
 
@@ -137,30 +131,12 @@ public class BadgeAdminController {
     var result =
         previews.preview(
             ownerId, type, theme, period, request.repositoryId(), config, publicProjection);
-    return new PreviewResponse(result.svg(), "image/svg+xml", result.publicProjection());
+    return new PreviewResponse(result.markup(), result.contentType(), result.publicProjection());
   }
 
   @GetMapping("/badges/{badgeId}/embed-code")
-  public EmbedCodeResponse embedCode(
-      @PathVariable long badgeId, @RequestParam(defaultValue = "markdown") String layout) {
-    BadgeRecord badge = management.get(badgeId);
-    if ("text".equalsIgnoreCase(layout) && badge.badgeType() == BadgeType.TOP_REPOSITORIES) {
-      BadgeConfig config = management.configOf(badge);
-      BadgeMetricsSnapshot snapshot =
-          snapshots.build(
-              badge.badgeType(),
-              config,
-              badge.theme(),
-              badge.period(),
-              badge.ownerId(),
-              badge.repositoryId(),
-              badge.loadCount(),
-              false);
-      String ownerLogin = repositories.owner(badge.ownerId()).login();
-      List<TopRepoItem> items = snapshot.topRepositories();
-      return new EmbedCodeResponse(embeds.topRepositoriesTextLayout(badge, items, ownerLogin));
-    }
-    return new EmbedCodeResponse(embeds.markdown(badge));
+  public EmbedCodeResponse embedCode(@PathVariable long badgeId) {
+    return new EmbedCodeResponse(embeds.markdown(management.get(badgeId)));
   }
 
   @PutMapping("/badges/{badgeId}/publication")

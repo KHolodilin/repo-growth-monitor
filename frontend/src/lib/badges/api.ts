@@ -62,6 +62,11 @@ export type BadgePreviewResponse = {
   publicProjection?: boolean;
 };
 
+export type BadgePreviewMarkup = {
+  markup: string;
+  contentType: string;
+};
+
 export async function listOwnerBadges(ownerId: string | number): Promise<BadgeListResponse> {
   const body = await api<BadgeListResponse | BadgeRecord[]>(
     `/api/v1/admin/owners/${encodeURIComponent(ownerId)}/badges`,
@@ -109,7 +114,7 @@ export async function previewBadge(
   ownerId: string | number,
   config: BadgeConfig,
   signal?: AbortSignal,
-): Promise<string> {
+): Promise<BadgePreviewMarkup> {
   if (config.type === "PROFILE_KIT") {
     throw new Error("Preview is not available for profile kits");
   }
@@ -121,7 +126,10 @@ export async function previewBadge(
       signal,
     },
   );
-  return response?.svg ?? "";
+  return {
+    markup: response?.svg ?? "",
+    contentType: response?.contentType ?? "image/svg+xml",
+  };
 }
 
 export async function getBadgeEmbedCode(badgeId: number): Promise<EmbedCodeResponse> {

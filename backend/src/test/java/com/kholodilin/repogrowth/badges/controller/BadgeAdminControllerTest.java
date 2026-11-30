@@ -24,8 +24,6 @@ import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.BadgeKitConfig;
 import com.kholodilin.repogrowth.badges.model.config.ProfileBadgeConfig;
-import com.kholodilin.repogrowth.badges.model.config.TopRepositoriesConfig;
-import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.service.BadgeClickStatsService;
 import com.kholodilin.repogrowth.badges.service.BadgeConfigFactory;
 import com.kholodilin.repogrowth.badges.service.BadgeConfigValidator;
@@ -34,8 +32,6 @@ import com.kholodilin.repogrowth.badges.service.BadgeManagementService;
 import com.kholodilin.repogrowth.badges.service.BadgePreviewService;
 import com.kholodilin.repogrowth.badges.service.BadgePublicationService;
 import com.kholodilin.repogrowth.badges.service.export.EmbedCodeExporter;
-import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshot;
-import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshotService;
 import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
 import com.kholodilin.repogrowth.catalog.model.OwnerType;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
@@ -45,7 +41,6 @@ import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -61,7 +56,6 @@ class BadgeAdminControllerTest {
   EmbedCodeExporter embeds;
   BadgeConfigFactory configs;
   BadgeConfigValidator validator;
-  BadgeMetricsSnapshotService snapshots;
   RepositoryService repositories;
   MockMvc mockMvc;
 
@@ -75,7 +69,6 @@ class BadgeAdminControllerTest {
     embeds = mock(EmbedCodeExporter.class);
     configs = mock(BadgeConfigFactory.class);
     validator = mock(BadgeConfigValidator.class);
-    snapshots = mock(BadgeMetricsSnapshotService.class);
     repositories = mock(RepositoryService.class);
     mockMvc =
         standaloneSetup(
@@ -88,7 +81,6 @@ class BadgeAdminControllerTest {
                     embeds,
                     configs,
                     validator,
-                    snapshots,
                     repositories))
             .setControllerAdvice(new GlobalExceptionHandler())
             .build();
@@ -125,7 +117,7 @@ class BadgeAdminControllerTest {
     when(management.update(eq(5L), eq(0L), eq(BadgeTheme.DARK), eq(Period.D7), isNull(), any()))
         .thenReturn(badge);
     when(previews.preview(anyLong(), any(), any(), any(), any(), any(), anyBoolean()))
-        .thenReturn(new BadgePreviewService.PreviewResult("<svg/>", true));
+        .thenReturn(new BadgePreviewService.PreviewResult("<svg/>", "image/svg+xml", true));
     when(publication.setPublished(5L, false)).thenReturn(badge);
     when(clicks.badgeStats(5L, "90d"))
         .thenReturn(
@@ -189,7 +181,7 @@ class BadgeAdminControllerTest {
   }
 
   @Test
-  void embedCodeMarkdownAndTopTextLayout() throws Exception {
+  void embedCodeMarkdownUsesIframeForTopRepositories() throws Exception {
     BadgeRecord profile = sampleBadge(BadgeType.PROFILE);
     when(management.get(5L)).thenReturn(profile);
     when(embeds.markdown(profile)).thenReturn("md");
@@ -216,32 +208,14 @@ class BadgeAdminControllerTest {
             Instant.EPOCH,
             Instant.EPOCH);
     when(management.get(6L)).thenReturn(top);
-    when(management.configOf(top)).thenReturn(TopRepositoriesConfig.defaults());
-    when(repositories.owner(1L)).thenReturn(owner());
-    when(snapshots.build(any(), any(), any(), any(), anyLong(), any(), anyLong(), eq(false)))
+    when(embeds.markdown(top))
         .thenReturn(
-            new BadgeMetricsSnapshot(
-                BadgeType.TOP_REPOSITORIES,
-                BadgeTheme.LIGHT,
-                Period.D30,
-                "owner",
-                null,
-                TopRepositoriesConfig.defaults(),
-                Map.of(),
-                Map.of(),
-                List.of(),
-                null,
-                null,
-                List.of(
-                    new TopRepoItem(
-                        1L, "demo", "d", "Java", "#b07219", 1, 0, 1L, "Stars", List.of())),
-                0L,
-                false));
-    when(embeds.topRepositoriesTextLayout(eq(top), any(), eq("owner"))).thenReturn("text-layout");
+            "<iframe src=\"https://app.example/api/v1/badges/top/widget.html?theme=light\""
+                + " title=\"Top repositories\" width=\"100%\" height=\"420\"></iframe>");
     mockMvc
-        .perform(get("/api/v1/admin/badges/6/embed-code").param("layout", "text"))
+        .perform(get("/api/v1/admin/badges/6/embed-code"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.markdown").value("text-layout"));
+        .andExpect(jsonPath("$.markdown").value(org.hamcrest.Matchers.containsString("widget.html")));
   }
 
   @Test

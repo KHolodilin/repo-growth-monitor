@@ -11,12 +11,29 @@ vi.mock("./api", () => ({
   previewBadge,
 }));
 
+function markup(svg: string, contentType = "image/svg+xml") {
+  return { markup: svg, contentType };
+}
+
 describe("badges preview race", () => {
   it("starts idle and loading states", () => {
-    expect(idlePreview()).toEqual({ status: "empty", svg: null, message: null });
-    expect(loadingPreview({ status: "ready", svg: "<svg/>", message: null })).toEqual({
+    expect(idlePreview()).toEqual({
+      status: "empty",
+      svg: null,
+      contentType: null,
+      message: null,
+    });
+    expect(
+      loadingPreview({
+        status: "ready",
+        svg: "<svg/>",
+        contentType: "image/svg+xml",
+        message: null,
+      }),
+    ).toEqual({
       status: "loading",
       svg: "<svg/>",
+      contentType: "image/svg+xml",
       message: null,
     });
   });
@@ -26,7 +43,7 @@ describe("badges preview race", () => {
     previewBadge.mockImplementation(
       () =>
         new Promise((resolve) => {
-          window.setTimeout(() => resolve('<svg data-status="partial"/>'), 20);
+          window.setTimeout(() => resolve(markup('<svg data-status="partial"/>')), 20);
         }),
     );
 
@@ -46,21 +63,31 @@ describe("badges preview race", () => {
       false,
     );
 
-    previewBadge.mockResolvedValueOnce("<svg>ok</svg>");
+    previewBadge.mockResolvedValueOnce(markup("<svg>ok</svg>"));
     await loadPreview(1, defaultConfig("PROFILE"), 2, (gen, state) => {
       applied.push({ gen, status: state.status });
     });
     expect(applied.some((item) => item.gen === 2 && item.status === "ready")).toBe(true);
 
     const states: string[] = [];
-    applyIfCurrent(3, 2, { status: "ready", svg: "x", message: null }, () => states.push("stale"));
-    applyIfCurrent(3, 3, { status: "ready", svg: "x", message: null }, () => states.push("ok"));
+    applyIfCurrent(
+      3,
+      2,
+      { status: "ready", svg: "x", contentType: "image/svg+xml", message: null },
+      () => states.push("stale"),
+    );
+    applyIfCurrent(
+      3,
+      3,
+      { status: "ready", svg: "x", contentType: "image/svg+xml", message: null },
+      () => states.push("ok"),
+    );
     expect(states).toEqual(["ok"]);
   });
 
   it("maps empty, forbidden, and error responses", async () => {
     const states: string[] = [];
-    previewBadge.mockResolvedValueOnce("   ");
+    previewBadge.mockResolvedValueOnce(markup("   "));
     await loadPreview(1, defaultConfig("PROFILE"), 1, (_g, state) => states.push(state.status));
     expect(states.at(-1)).toBe("empty");
 
@@ -78,7 +105,7 @@ describe("badges preview race", () => {
     expect(states.length).toBe(before + 1); // loading only
     expect(states.at(-1)).toBe("loading");
 
-    previewBadge.mockResolvedValueOnce('<svg data-partial="1"/>');
+    previewBadge.mockResolvedValueOnce(markup('<svg data-partial="1"/>'));
     await loadPreview(1, defaultConfig("PROFILE"), 5, (_g, state) => states.push(state.status));
     expect(states.at(-1)).toBe("partial");
 
@@ -116,14 +143,16 @@ describe("badges preview race", () => {
 
   it("composes profile kit preview from enabled child badge previews", async () => {
     previewBadge
-      .mockResolvedValueOnce("<svg>compact</svg>")
-      .mockResolvedValueOnce("<svg>traffic</svg>")
-      .mockResolvedValueOnce('<svg data-status="partial">growth</svg>')
-      .mockResolvedValueOnce("<svg>top</svg>");
+      .mockResolvedValueOnce(markup("<svg>compact</svg>"))
+      .mockResolvedValueOnce(markup("<svg>traffic</svg>"))
+      .mockResolvedValueOnce(markup('<svg data-status="partial">growth</svg>'))
+      .mockResolvedValueOnce(
+        markup('<div data-rgm-top-repos="1">top</div>', "text/html"),
+      );
 
-    const states: { status: string; svg: string | null }[] = [];
+    const states: { status: string; svg: string | null; contentType: string | null }[] = [];
     await loadPreview(1, defaultConfig("PROFILE_KIT"), 1, (_g, state) => {
-      states.push({ status: state.status, svg: state.svg });
+      states.push({ status: state.status, svg: state.svg, contentType: state.contentType });
     });
     expect(previewBadge).toHaveBeenCalledTimes(4);
     expect(previewBadge.mock.calls.map((call) => call[1].type)).toEqual([
@@ -134,8 +163,9 @@ describe("badges preview race", () => {
     ]);
     const ready = states.at(-1);
     expect(ready?.status).toBe("partial");
+    expect(ready?.contentType).toBe("text/html");
     expect(ready?.svg).toContain("<svg>compact</svg>");
-    expect(ready?.svg).toContain("<svg>top</svg>");
+    expect(ready?.svg).toContain("data-rgm-top-repos");
 
     previewBadge.mockClear();
     const emptyStates: string[] = [];

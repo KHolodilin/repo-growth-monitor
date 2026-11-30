@@ -18,6 +18,7 @@ import com.kholodilin.repogrowth.badges.service.BadgeConfigValidator;
 import com.kholodilin.repogrowth.badges.service.BadgeImageService;
 import com.kholodilin.repogrowth.badges.service.BadgeRateLimitedException;
 import com.kholodilin.repogrowth.badges.service.BadgeRedirectService;
+import com.kholodilin.repogrowth.badges.service.BadgeWidgetService;
 import com.kholodilin.repogrowth.common.api.GlobalExceptionHandler;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import java.net.URI;
@@ -27,6 +28,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 class BadgePublicControllerTest {
   BadgeImageService images;
+  BadgeWidgetService widgets;
   BadgeRedirectService redirects;
   BadgeConfigValidator validator;
   MockMvc mockMvc;
@@ -34,9 +36,11 @@ class BadgePublicControllerTest {
   @BeforeEach
   void setUp() {
     images = mock(BadgeImageService.class);
+    widgets = mock(BadgeWidgetService.class);
     redirects = mock(BadgeRedirectService.class);
     validator = mock(BadgeConfigValidator.class);
-    BadgePublicController controller = new BadgePublicController(images, redirects, validator);
+    BadgePublicController controller =
+        new BadgePublicController(images, widgets, redirects, validator);
     mockMvc =
         standaloneSetup(controller)
             .setControllerAdvice(new GlobalExceptionHandler(), controller)
@@ -85,6 +89,20 @@ class BadgePublicControllerTest {
     mockMvc
         .perform(get("/api/v1/badges/abc/image.svg").param("theme", "dark").param("period", "7d"))
         .andExpect(status().isOk());
+  }
+
+  @Test
+  void widgetHtmlServesTopRepositoriesDocument() throws Exception {
+    when(widgets.widget(eq("top"), isNull(), isNull(), eq(true)))
+        .thenReturn(
+            new BadgeWidgetService.WidgetResult(
+                "<!DOCTYPE html><html><body>Top repositories (30d)</body></html>", "\"w1\""));
+    mockMvc
+        .perform(get("/api/v1/badges/top/widget.html"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Content-Type", org.hamcrest.Matchers.containsString("text/html")))
+        .andExpect(header().string("ETag", "\"w1\""));
+    verify(widgets).widget("top", null, null, true);
   }
 
   @Test

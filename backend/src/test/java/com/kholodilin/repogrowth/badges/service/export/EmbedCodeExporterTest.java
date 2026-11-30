@@ -6,17 +6,15 @@ import com.kholodilin.repogrowth.badges.model.BadgeRecord;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.BadgesSettings;
-import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.common.model.AppSettings;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class EmbedCodeExporterTest {
   @Test
-  void buildsAutoPicturePortfolioWidthAndTextLayout() {
+  void buildsAutoPicturePortfolioWidthAndTopIframe() {
     EmbedCodeExporter exporter =
         new EmbedCodeExporter(
             new AppSettings("UTC", "https://app.example", null),
@@ -53,22 +51,19 @@ class EmbedCodeExporterTest {
                 + "https://app.example/api/v1/badges/pf/image.svg?theme=dark\" "
                 + "alt=\"Portfolio star growth\" width=\"100%\"></a>");
 
-    String text =
-        exporter.topRepositoriesTextLayout(
-            badge(BadgeType.TOP_REPOSITORIES, BadgeTheme.LIGHT, "top"),
-            List.of(
-                new TopRepoItem(
-                    1L, "demo", "Nice", "Java", "#b07219", 3, 1, 3L, "Stars", List.of()),
-                new TopRepoItem(2L, "empty", "  ", "Go", "#00add8", 1, 0, 1L, "Stars", List.of()),
-                new TopRepoItem(
-                    3L, "nullDesc", null, "Rust", "#dea584", 2, 0, 2L, "Stars", List.of())),
-            "owner");
-    assertThat(text)
-        .contains("#### [demo](https://app.example/owner/demo)\n\nNice\n\n")
-        .contains("Stars: 3 · Forks: 1")
-        .contains("#### [empty](https://app.example/owner/empty)\n\nStars:")
-        .doesNotContain("#### [empty](https://app.example/owner/empty)\n\n  \n\n")
-        .contains("[View analytics](https://app.example/go/top)");
+    String top = exporter.markdown(badge(BadgeType.TOP_REPOSITORIES, BadgeTheme.LIGHT, "top"));
+    assertThat(top)
+        .contains("<iframe")
+        .contains("https://app.example/api/v1/badges/top/widget.html?theme=light")
+        .contains("title=\"Top repositories\"")
+        .contains("width=\"100%\"")
+        .doesNotContain("image.svg");
+
+    String topAuto = exporter.markdown(badge(BadgeType.TOP_REPOSITORIES, BadgeTheme.AUTO, "top2"));
+    assertThat(topAuto)
+        .contains("/widget.html\"")
+        .doesNotContain("theme=")
+        .doesNotContain("image.svg");
   }
 
   @Test
@@ -81,6 +76,8 @@ class EmbedCodeExporterTest {
     assertThat(blankApp.redirectUrl("abc")).isEqualTo("/go/abc");
     assertThat(blankApp.imageUrl("abc", BadgeTheme.AUTO)).isEqualTo("/api/v1/badges/abc/image.svg");
     assertThat(blankApp.imageUrl("abc", null)).isEqualTo("/api/v1/badges/abc/image.svg");
+    assertThat(blankApp.widgetUrl("abc", BadgeTheme.LIGHT))
+        .isEqualTo("/api/v1/badges/abc/widget.html?theme=light");
 
     EmbedCodeExporter overridden =
         new EmbedCodeExporter(
@@ -90,6 +87,8 @@ class EmbedCodeExporterTest {
     assertThat(overridden.redirectUrl("xyz")).isEqualTo("https://cdn.example/go/xyz");
     assertThat(overridden.imageUrl("xyz", BadgeTheme.LIGHT))
         .isEqualTo("https://cdn.example/api/v1/badges/xyz/image.svg?theme=light");
+    assertThat(overridden.widgetUrl("xyz", BadgeTheme.DARK))
+        .isEqualTo("https://cdn.example/api/v1/badges/xyz/widget.html?theme=dark");
 
     EmbedCodeExporter blankOverride =
         new EmbedCodeExporter(

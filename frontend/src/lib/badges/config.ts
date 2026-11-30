@@ -103,7 +103,6 @@ export function defaultConfig(type: BadgeType, repositoryId: number | null = nul
         excludeArchived: true,
         excludeForks: true,
         showMiniCharts: false,
-        exportLayout: "IMAGE",
       } satisfies TopRepositoriesConfig;
     case "VIEW_COUNTER":
       return {
@@ -212,7 +211,6 @@ export function kitChildConfigs(
       excludeArchived: true,
       excludeForks: true,
       showMiniCharts: true,
-      exportLayout: "IMAGE",
     });
   }
   return children;

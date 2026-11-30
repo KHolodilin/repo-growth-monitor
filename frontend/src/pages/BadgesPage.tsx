@@ -82,6 +82,7 @@ export function BadgesPage() {
     ? {
         status: "empty",
         svg: null,
+        contentType: null,
         message: "Select a repository to preview.",
       }
     : preview;
@@ -458,6 +459,7 @@ export function BadgesPage() {
           <BadgePreview
             status={displayPreview.status}
             svg={displayPreview.svg}
+            contentType={displayPreview.contentType}
             message={displayPreview.message}
           />
           <EmbedCodePanel markdown={embedMarkdown} loading={embedLoading} />

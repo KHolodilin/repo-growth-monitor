@@ -1,15 +1,32 @@
 import type { PreviewStatus } from "../../lib/badges/types";
 import { Skeleton } from "../ui";
 
+function isHtmlMarkup(markup: string, contentType: string | null): boolean {
+  if (contentType?.includes("text/html")) {
+    return true;
+  }
+  const trimmed = markup.trimStart();
+  return (
+    trimmed.startsWith("<!DOCTYPE") ||
+    trimmed.startsWith("<html") ||
+    trimmed.includes("data-rgm-top-repos") ||
+    (trimmed.startsWith("<style") && trimmed.includes("rgm-top"))
+  );
+}
+
 export function BadgePreview({
   status,
   svg,
+  contentType = null,
   message,
 }: {
   status: PreviewStatus;
   svg: string | null;
+  contentType?: string | null;
   message: string | null;
 }) {
+  const html = Boolean(svg && isHtmlMarkup(svg, contentType));
+
   return (
     <section className="space-y-3" aria-label="Badge preview">
       <h2 className="text-sm font-medium text-foreground">Preview</h2>
@@ -43,7 +60,18 @@ export function BadgePreview({
           {message}
         </p>
       )}
-      {svg && (status === "ready" || status === "partial" || status === "loading") && (
+      {svg && (status === "ready" || status === "partial" || status === "loading") && html && (
+        <div className="max-w-full overflow-hidden rounded-md border bg-card p-4">
+          <iframe
+            title="Top repositories widget preview"
+            className="block w-full border-0 bg-transparent"
+            style={{ minHeight: 280, height: 420 }}
+            sandbox="allow-popups allow-popups-to-escape-sandbox"
+            srcDoc={svg}
+          />
+        </div>
+      )}
+      {svg && (status === "ready" || status === "partial" || status === "loading") && !html && (
         <div
           className="flex max-w-full flex-col gap-4 overflow-hidden rounded-md border bg-card p-4 [&_svg]:block [&_svg]:h-auto [&_svg]:max-w-full"
           // SVG comes from the admin preview pipeline (trusted same-origin response).

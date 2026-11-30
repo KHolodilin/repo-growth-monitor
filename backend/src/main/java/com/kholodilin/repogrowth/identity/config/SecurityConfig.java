@@ -22,7 +22,6 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
@@ -158,8 +157,8 @@ public class SecurityConfig {
       http.formLogin(form -> form.disable());
     }
 
-    // Keep default security headers (incl. cache control); CSRF cookie must be readable by SPA.
-    http.headers(Customizer.withDefaults());
+    // Keep default security headers; disable X-Frame-Options so Top repos HTML widgets can iframe.
+    http.headers(headers -> headers.frameOptions(frame -> frame.disable()));
     return http.build();
   }
 

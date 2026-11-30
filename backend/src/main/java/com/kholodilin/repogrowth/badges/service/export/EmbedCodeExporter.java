@@ -4,9 +4,7 @@ import com.kholodilin.repogrowth.badges.model.BadgeRecord;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.BadgesSettings;
-import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.common.model.AppSettings;
-import java.util.List;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
 
@@ -32,6 +30,9 @@ public class EmbedCodeExporter {
   }
 
   public String markdown(BadgeRecord badge) {
+    if (badge.badgeType() == BadgeType.TOP_REPOSITORIES) {
+      return topRepositoriesIframe(badge);
+    }
     String link = redirectUrl(badge.publicId());
     String alt = altText(badge.badgeType());
     if (badge.theme() == BadgeTheme.AUTO) {
@@ -63,29 +64,27 @@ public class EmbedCodeExporter {
     return "[![" + alt + "](" + image + ")](" + link + ")";
   }
 
-  public String topRepositoriesTextLayout(
-      BadgeRecord badge, List<TopRepoItem> items, String ownerLogin) {
-    StringBuilder md = new StringBuilder();
-    md.append("### Top repositories\n\n");
-    String root = baseUrl();
-    for (TopRepoItem item : items) {
-      String absolute = root + "/" + ownerLogin + "/" + item.name();
-      md.append("#### [").append(item.name()).append("](").append(absolute).append(")\n\n");
-      if (item.description() != null && !item.description().isBlank()) {
-        md.append(item.description()).append("\n\n");
-      }
-      md.append("Stars: ")
-          .append(item.stars())
-          .append(" · Forks: ")
-          .append(item.forks())
-          .append("\n\n");
-    }
-    md.append("[View analytics](").append(redirectUrl(badge.publicId())).append(")\n");
-    return md.toString();
+  /** README / HTML embed for Top repositories — responsive HTML widget via iframe. */
+  public String topRepositoriesIframe(BadgeRecord badge) {
+    String src = widgetUrl(badge.publicId(), badge.theme());
+    return "<iframe src=\""
+        + src
+        + "\" title=\""
+        + altText(BadgeType.TOP_REPOSITORIES)
+        + "\" width=\"100%\" height=\"420\" style=\"border:0;overflow:hidden;max-width:100%\""
+        + " loading=\"lazy\" referrerpolicy=\"no-referrer-when-downgrade\"></iframe>";
   }
 
   public String imageUrl(String publicId, BadgeTheme theme) {
     String url = baseUrl() + "/api/v1/badges/" + publicId + "/image.svg";
+    if (theme != null && theme != BadgeTheme.AUTO) {
+      url += "?theme=" + theme.name().toLowerCase(Locale.ROOT);
+    }
+    return url;
+  }
+
+  public String widgetUrl(String publicId, BadgeTheme theme) {
+    String url = baseUrl() + "/api/v1/badges/" + publicId + "/widget.html";
     if (theme != null && theme != BadgeTheme.AUTO) {
       url += "?theme=" + theme.name().toLowerCase(Locale.ROOT);
     }

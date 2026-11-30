@@ -103,7 +103,6 @@ describe("badges option panels", () => {
       onExcludeArchived: vi.fn(),
       onExcludeForks: vi.fn(),
       onShowMiniCharts: vi.fn(),
-      onExportLayout: vi.fn(),
     };
     const { rerender } = render(<TopRepositoriesOptions {...props} />);
     await user.click(screen.getByLabelText("Include one"));

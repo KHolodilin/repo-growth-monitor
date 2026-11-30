@@ -104,7 +104,7 @@ function mockOwnerReady(saved: unknown[] = []) {
     return Promise.resolve({ items: [], nextCursor: null });
   });
   listOwnerBadges.mockResolvedValue({ items: saved, nextCursor: null });
-  previewBadge.mockResolvedValue("<svg>ok</svg>");
+  previewBadge.mockResolvedValue({ markup: "<svg>ok</svg>", contentType: "image/svg+xml" });
 }
 
 describe("BadgesPage extra flows", () => {
@@ -325,7 +325,7 @@ describe("BadgesPage extra flows", () => {
     findRepositoryByName.mockResolvedValue(repoCard);
     api.mockResolvedValue({ items: [], nextCursor: null });
     listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
-    previewBadge.mockResolvedValue("<svg/>");
+    previewBadge.mockResolvedValue({ markup: "<svg/>", contentType: "image/svg+xml" });
 
     renderAt("/admin/owners/Alpha/badges?repository=demo");
     await waitFor(() => expect(findRepositoryByName).toHaveBeenCalled());
@@ -354,7 +354,7 @@ describe("BadgesPage extra flows", () => {
     findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
     api.mockResolvedValue({ items: [], nextCursor: null });
     listOwnerBadges.mockRejectedValueOnce(new Error("list failed"));
-    previewBadge.mockResolvedValue("<svg/>");
+    previewBadge.mockResolvedValue({ markup: "<svg/>", contentType: "image/svg+xml" });
     renderAt("/admin/owners/Alpha/badges");
     expect(await screen.findByRole("tab", { name: "Profile" })).toBeInTheDocument();
     await waitFor(() => expect(listOwnerBadges).toHaveBeenCalled());
@@ -366,7 +366,7 @@ describe("BadgesPage extra flows", () => {
     findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
     api.mockResolvedValue({ items: [], nextCursor: null });
     listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
-    previewBadge.mockResolvedValue("");
+    previewBadge.mockResolvedValue({ markup: "", contentType: "image/svg+xml" });
 
     renderAt("/admin/owners/Alpha/badges");
     await screen.findByRole("tab", { name: "Profile" });
@@ -385,7 +385,7 @@ describe("BadgesPage extra flows", () => {
       })
       .mockResolvedValueOnce({ items: [], nextCursor: null });
     listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
-    previewBadge.mockResolvedValue("<svg>q</svg>");
+    previewBadge.mockResolvedValue({ markup: "<svg>q</svg>", contentType: "image/svg+xml" });
 
     renderAt("/admin/owners/Alpha/badges?repository=demo");
     await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
@@ -451,7 +451,7 @@ describe("BadgesPage extra flows", () => {
   it("auto-resolves bare /admin/badges to the admin owner", async () => {
     findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
     listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
-    previewBadge.mockResolvedValue("<svg/>");
+    previewBadge.mockResolvedValue({ markup: "<svg/>", contentType: "image/svg+xml" });
     api.mockResolvedValue({ items: [], nextCursor: null });
     render(
       <MemoryRouter initialEntries={["/admin/badges"]}>
@@ -468,7 +468,7 @@ describe("BadgesPage extra flows", () => {
     findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
     api.mockResolvedValue({ items: [repoCard], nextCursor: null });
     listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
-    previewBadge.mockResolvedValue("<svg/>");
+    previewBadge.mockResolvedValue({ markup: "<svg/>", contentType: "image/svg+xml" });
     renderAt("/admin/badges?repository=demo");
     expect(await screen.findByRole("tab", { name: "Repository" })).toHaveAttribute(
       "aria-selected",
@@ -566,7 +566,7 @@ describe("BadgesPage extra flows", () => {
     api.mockResolvedValue({ items: [repoCard], nextCursor: null });
     findRepositoryByName.mockResolvedValueOnce(null);
     listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
-    previewBadge.mockResolvedValue("<svg/>");
+    previewBadge.mockResolvedValue({ markup: "<svg/>", contentType: "image/svg+xml" });
 
     renderAt("/admin/owners/Alpha/badges?repository=missing");
     await waitFor(() => expect(findRepositoryByName).toHaveBeenCalled());
@@ -607,7 +607,7 @@ describe("BadgesPage extra flows", () => {
         }),
     );
     listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
-    previewBadge.mockResolvedValue("<svg/>");
+    previewBadge.mockResolvedValue({ markup: "<svg/>", contentType: "image/svg+xml" });
 
     renderAt("/admin/owners/Alpha/badges?repository=demo");
     expect(await screen.findByRole("tab", { name: "Repository" })).toHaveAttribute(

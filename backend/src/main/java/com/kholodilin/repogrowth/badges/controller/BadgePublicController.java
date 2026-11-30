@@ -5,6 +5,7 @@ import com.kholodilin.repogrowth.badges.service.BadgeConfigValidator;
 import com.kholodilin.repogrowth.badges.service.BadgeImageService;
 import com.kholodilin.repogrowth.badges.service.BadgeRateLimitedException;
 import com.kholodilin.repogrowth.badges.service.BadgeRedirectService;
+import com.kholodilin.repogrowth.badges.service.BadgeWidgetService;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import java.net.URI;
 import org.springframework.http.HttpHeaders;
@@ -23,12 +24,17 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/badges")
 public class BadgePublicController {
   private final BadgeImageService images;
+  private final BadgeWidgetService widgets;
   private final BadgeRedirectService redirects;
   private final BadgeConfigValidator validator;
 
   public BadgePublicController(
-      BadgeImageService images, BadgeRedirectService redirects, BadgeConfigValidator validator) {
+      BadgeImageService images,
+      BadgeWidgetService widgets,
+      BadgeRedirectService redirects,
+      BadgeConfigValidator validator) {
     this.images = images;
+    this.widgets = widgets;
     this.redirects = redirects;
     this.validator = validator;
   }
@@ -56,6 +62,33 @@ public class BadgePublicController {
         .cacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofMinutes(5)))
         .header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
         .body(isGet() ? result.svg() : null);
+  }
+
+  @RequestMapping(
+      value = "/{publicId}/widget.html",
+      method = {RequestMethod.GET, RequestMethod.HEAD})
+  public ResponseEntity<String> widget(
+      @PathVariable String publicId,
+      @RequestParam(required = false) String theme,
+      @RequestParam(required = false) String period,
+      @RequestHeader(value = "If-None-Match", required = false) String ifNoneMatch,
+      @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String userAgent) {
+    BadgeTheme themeValue = theme == null ? null : validator.requireTheme(theme);
+    Period periodValue = period == null ? null : validator.requirePeriod(period);
+    boolean trackLoad = isGet() && !isBot(userAgent);
+    BadgeWidgetService.WidgetResult result =
+        widgets.widget(publicId, themeValue, periodValue, trackLoad && isGet());
+    if (ifNoneMatch != null && ifNoneMatch.equals(result.etag())) {
+      return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(result.etag()).build();
+    }
+    return ResponseEntity.ok()
+        .contentType(MediaType.TEXT_HTML)
+        .eTag(result.etag())
+        .cacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofMinutes(5)))
+        .header(
+            "Content-Security-Policy",
+            "frame-ancestors *; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src 'none'")
+        .body(isGet() ? result.html() : null);
   }
 
   @RequestMapping(

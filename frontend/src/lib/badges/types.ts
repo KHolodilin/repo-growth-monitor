@@ -36,8 +36,6 @@ export type TopCount = 4 | 6 | 10;
 
 export type TopSelectionMode = "AUTO" | "MANUAL";
 
-export type TopExportLayout = "IMAGE" | "TEXT";
-
 export type CommonBadgeSettings = {
   theme: BadgeTheme;
   period: BadgePeriod;
@@ -77,7 +75,6 @@ export type TopRepositoriesConfig = CommonBadgeSettings & {
   excludeArchived: boolean;
   excludeForks: boolean;
   showMiniCharts: boolean;
-  exportLayout: TopExportLayout;
 };
 
 export type ViewCounterConfig = CommonBadgeSettings & {

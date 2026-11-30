@@ -1,9 +1,4 @@
-import type {
-  TopCount,
-  TopExportLayout,
-  TopRankingMetric,
-  TopSelectionMode,
-} from "../../lib/badges/types";
+import type { TopCount, TopRankingMetric, TopSelectionMode } from "../../lib/badges/types";
 import { cn } from "../../lib/utils";
 import type { RepoOption } from "./RepositorySelection";
 
@@ -27,7 +22,6 @@ export function TopRepositoriesOptions({
   excludeArchived,
   excludeForks,
   showMiniCharts,
-  exportLayout,
   onCount,
   onRanking,
   onSelection,
@@ -37,7 +31,6 @@ export function TopRepositoriesOptions({
   onExcludeArchived,
   onExcludeForks,
   onShowMiniCharts,
-  onExportLayout,
 }: {
   count: TopCount;
   ranking: TopRankingMetric;
@@ -49,7 +42,6 @@ export function TopRepositoriesOptions({
   excludeArchived: boolean;
   excludeForks: boolean;
   showMiniCharts: boolean;
-  exportLayout: TopExportLayout;
   onCount: (count: TopCount) => void;
   onRanking: (ranking: TopRankingMetric) => void;
   onSelection: (selection: TopSelectionMode) => void;
@@ -59,7 +51,6 @@ export function TopRepositoriesOptions({
   onExcludeArchived: (value: boolean) => void;
   onExcludeForks: (value: boolean) => void;
   onShowMiniCharts: (value: boolean) => void;
-  onExportLayout: (layout: TopExportLayout) => void;
 }) {
   function toggleRepo(id: number) {
     if (repositoryIds.includes(id)) {
@@ -250,37 +241,6 @@ export function TopRepositoriesOptions({
           />
           Mini charts
         </label>
-      </div>
-
-      <div className="space-y-2">
-        <p className="text-sm font-medium text-foreground">Export layout</p>
-        <div
-          className="inline-flex rounded-lg border bg-muted p-1"
-          role="group"
-          aria-label="Export layout"
-        >
-          {(
-            [
-              ["IMAGE", "Image"],
-              ["TEXT", "Text + images"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              className={cn(
-                "rounded-md px-3 py-1.5 text-sm font-medium",
-                exportLayout === value
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-              aria-pressed={exportLayout === value}
-              onClick={() => onExportLayout(value)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
       </div>
     </div>
   );

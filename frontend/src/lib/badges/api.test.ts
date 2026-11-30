@@ -68,7 +68,10 @@ describe("badges api client", () => {
     );
 
     api.mockResolvedValue({ svg: "<svg/>", contentType: "image/svg+xml" });
-    await expect(previewBadge(7, defaultConfig("PROFILE"))).resolves.toBe("<svg/>");
+    await expect(previewBadge(7, defaultConfig("PROFILE"))).resolves.toEqual({
+      markup: "<svg/>",
+      contentType: "image/svg+xml",
+    });
     expect(api).toHaveBeenCalledWith(
       "/api/v1/admin/owners/7/badge-previews",
       expect.objectContaining({
@@ -91,7 +94,10 @@ describe("badges api client", () => {
     ).not.toHaveProperty("config");
 
     api.mockResolvedValueOnce({});
-    await expect(previewBadge(7, defaultConfig("PROFILE"))).resolves.toBe("");
+    await expect(previewBadge(7, defaultConfig("PROFILE"))).resolves.toEqual({
+      markup: "",
+      contentType: "image/svg+xml",
+    });
     await expect(previewBadge(7, defaultConfig("PROFILE_KIT"))).rejects.toThrow(
       /not available for profile kits/i,
     );

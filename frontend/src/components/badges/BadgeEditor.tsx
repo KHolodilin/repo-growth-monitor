@@ -108,7 +108,6 @@ export function BadgeEditor({
           excludeArchived={config.excludeArchived}
           excludeForks={config.excludeForks}
           showMiniCharts={config.showMiniCharts}
-          exportLayout={config.exportLayout}
           onCount={(count) => patch({ ...config, count })}
           onRanking={(ranking) => patch({ ...config, ranking })}
           onSelection={(selection) => patch({ ...config, selection })}
@@ -118,7 +117,6 @@ export function BadgeEditor({
           onExcludeArchived={(excludeArchived) => patch({ ...config, excludeArchived })}
           onExcludeForks={(excludeForks) => patch({ ...config, excludeForks })}
           onShowMiniCharts={(showMiniCharts) => patch({ ...config, showMiniCharts })}
-          onExportLayout={(exportLayout) => patch({ ...config, exportLayout })}
         />
       )}
 

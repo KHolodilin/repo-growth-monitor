@@ -17,6 +17,7 @@ import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.service.BadgeConfigValidator;
 import com.kholodilin.repogrowth.badges.service.BadgeImageService;
 import com.kholodilin.repogrowth.badges.service.BadgeRedirectService;
+import com.kholodilin.repogrowth.badges.service.BadgeWidgetService;
 import com.kholodilin.repogrowth.common.api.GlobalExceptionHandler;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import java.net.URI;
@@ -38,7 +39,9 @@ class BadgePublicControllerMutationTest {
     redirects = mock(BadgeRedirectService.class);
     validator = mock(BadgeConfigValidator.class);
     mockMvc =
-        standaloneSetup(new BadgePublicController(images, redirects, validator))
+        standaloneSetup(
+                new BadgePublicController(
+                    images, mock(BadgeWidgetService.class), redirects, validator))
             .setControllerAdvice(new GlobalExceptionHandler())
             .build();
   }

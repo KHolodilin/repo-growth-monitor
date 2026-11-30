@@ -79,7 +79,6 @@ describe("BadgeEditor", () => {
     await user.click(screen.getByLabelText("Exclude archived"));
     await user.click(screen.getByLabelText("Exclude forks"));
     await user.click(screen.getByLabelText("Mini charts"));
-    await user.click(screen.getByRole("button", { name: "Text + images" }));
 
     await user.click(screen.getByRole("button", { name: "Use kit" }));
     await user.click(screen.getByRole("button", { name: "Forks" }));

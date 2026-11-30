@@ -74,7 +74,7 @@ describe("BadgesPage", () => {
     findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
     api.mockResolvedValue({ items: [], nextCursor: null });
     listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
-    previewBadge.mockResolvedValue("<svg/>");
+    previewBadge.mockResolvedValue({ markup: "<svg/>", contentType: "image/svg+xml" });
     renderAt("/admin/badges");
     expect(await screen.findByRole("tab", { name: "Profile" })).toBeInTheDocument();
     cleanup();
@@ -112,7 +112,7 @@ describe("BadgesPage", () => {
       return Promise.resolve({ items: [], nextCursor: null });
     });
     listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
-    previewBadge.mockResolvedValue("<svg><text>preview</text></svg>");
+    previewBadge.mockResolvedValue({ markup: "<svg><text>preview</text></svg>", contentType: "image/svg+xml" });
     createBadge.mockResolvedValue({
       id: 5,
       publicId: "abc",
@@ -163,22 +163,22 @@ describe("BadgesPage", () => {
     api.mockResolvedValue({ items: [], nextCursor: null });
     listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
 
-    let resolveFirst: (value: string) => void = () => undefined;
+    let resolveFirst: (value: { markup: string; contentType: string }) => void = () => undefined;
     previewBadge
       .mockImplementationOnce(
         () =>
-          new Promise<string>((resolve) => {
+          new Promise<{ markup: string; contentType: string }>((resolve) => {
             resolveFirst = resolve;
           }),
       )
-      .mockResolvedValueOnce("<svg>second</svg>");
+      .mockResolvedValueOnce({ markup: "<svg>second</svg>", contentType: "image/svg+xml" });
 
     const user = userEvent.setup();
     renderAt("/admin/owners/Alpha/badges");
     await waitFor(() => expect(previewBadge).toHaveBeenCalledTimes(1));
     await user.click(screen.getByRole("tab", { name: "Portfolio growth chart" }));
     await waitFor(() => expect(previewBadge).toHaveBeenCalledTimes(2));
-    resolveFirst("<svg>first-stale</svg>");
+    resolveFirst({ markup: "<svg>first-stale</svg>", contentType: "image/svg+xml" });
     await waitFor(() => expect(screen.getByText("second")).toBeInTheDocument());
     expect(screen.queryByText("first-stale")).not.toBeInTheDocument();
   });

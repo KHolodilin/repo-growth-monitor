@@ -188,7 +188,6 @@ describe("badges coverage edges", () => {
         onExcludeArchived={vi.fn()}
         onExcludeForks={vi.fn()}
         onShowMiniCharts={vi.fn()}
-        onExportLayout={vi.fn()}
       />,
     );
     await user.click(screen.getByRole("button", { name: "Move one up" }));
