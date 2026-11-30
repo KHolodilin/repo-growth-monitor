@@ -484,17 +484,18 @@ describe("BadgesPage extra flows", () => {
         ownerLogin: null,
       },
       loading: false,
-      refresh: async () => ({
-        authenticated: true,
-        userId: "0",
-        displayName: "Test Admin",
-        roles: ["USER", "ADMIN"],
-        actions: ["MUTATE"],
-        loginUrl: "/login",
-        logoutUrl: "/logout",
-        ownerLogin: null,
-      }),
-      logout: async () => undefined,
+      refresh: () =>
+        Promise.resolve({
+          authenticated: true,
+          userId: "0",
+          displayName: "Test Admin",
+          roles: ["USER", "ADMIN"],
+          actions: ["MUTATE"],
+          loginUrl: "/login",
+          logoutUrl: "/logout",
+          ownerLogin: null,
+        }),
+      logout: () => Promise.resolve(),
     });
     renderAt("/admin/badges");
     expect(await screen.findByRole("alert")).toHaveTextContent("Admin owner is not configured");

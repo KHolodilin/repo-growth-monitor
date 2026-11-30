@@ -200,6 +200,16 @@
             <mutator>STRONGER</mutator>
           </mutators>
           <threads>4</threads>
+          <!--
+            Integration tests (*IT) pull Testcontainers/Docker. Under PIT they hang or
+            TIMED_OUT every unit and blow the CI job; unit *Test classes kill mutants.
+          -->
+          <excludedTestClasses>
+            <param>*IT</param>
+            <param>*IT$*</param>
+          </excludedTestClasses>
+          <timeoutConstant>8000</timeoutConstant>
+          <timeoutFactor>2.0</timeoutFactor>
           <outputFormats>
             <param>HTML</param>
             <param>XML</param>
