@@ -65,6 +65,16 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
             .append(colors.border())
             .append("\"/>");
       }
+      String githubUrl =
+          "https://github.com/"
+              + SvgEscape.attr(top.ownerLogin())
+              + "/"
+              + SvgEscape.attr(item.name());
+      body.append("<a href=\"")
+          .append(githubUrl)
+          .append("\" xlink:href=\"")
+          .append(githubUrl)
+          .append("\">");
       body.append("<text x=\"")
           .append(x)
           .append("\" y=\"")
@@ -75,6 +85,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
           .append("\">")
           .append(SvgEscape.text(item.name()))
           .append("</text>");
+      body.append("</a>");
       int textY = y + 34;
       if (top.showDescription() && item.description() != null && !item.description().isBlank()) {
         List<String> lines =
@@ -145,7 +156,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
             .append(")\"/>");
       }
     }
-    return "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\""
+    return "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\""
         + width
         + "\" height=\""
         + height

@@ -224,6 +224,7 @@ describe("BadgesPage extra flows", () => {
 
     renderAt("/admin/owners/Alpha/badges");
     expect(await screen.findByText(/abc/)).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Profile" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText(/!\[abc\]/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Click statistics" }));
@@ -399,7 +400,8 @@ describe("BadgesPage extra flows", () => {
     mockOwnerReady();
     createBadge.mockRejectedValueOnce(new Error("save exploded"));
     renderAt("/admin/owners/Alpha/badges");
-    await screen.findByRole("tab", { name: "Profile" });
+    await screen.findByRole("tab", { name: "Profile kit" });
+    await user.click(screen.getByRole("tab", { name: "Profile" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("save exploded");
     cleanup();
@@ -433,6 +435,7 @@ describe("BadgesPage extra flows", () => {
     });
     renderAt("/admin/owners/Alpha/badges");
     await screen.findByText(/abc/);
+    await user.click(screen.getByRole("tab", { name: "Profile" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.getByText("md")).toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Unpublish" }));
@@ -538,6 +541,7 @@ describe("BadgesPage extra flows", () => {
 
     renderAt("/admin/owners/Alpha/badges");
     expect(await screen.findByText(/abc/)).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Profile" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(createBadge).toHaveBeenCalled());
     expect(await screen.findByText("![other](x)")).toBeInTheDocument();

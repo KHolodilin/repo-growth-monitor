@@ -123,6 +123,7 @@ public class BadgeRenderModelFactory {
         snapshot.theme(),
         "Top repositories",
         BadgePeriods.wire(snapshot.period()),
+        snapshot.ownerLogin(),
         config.showDescription(),
         config.showLanguage(),
         config.showMiniCharts(),

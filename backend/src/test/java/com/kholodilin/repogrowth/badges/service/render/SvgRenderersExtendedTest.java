@@ -136,6 +136,7 @@ class SvgRenderersExtendedTest {
                 BadgeTheme.DARK,
                 "Top repositories",
                 "30d",
+                "acme",
                 true,
                 true,
                 true,
@@ -158,7 +159,9 @@ class SvgRenderersExtendedTest {
         .contains("x".repeat(48))
         .doesNotContain(longDesc)
         .contains("one")
-        .contains("two");
+        .contains("two")
+        .contains("href=\"https://github.com/acme/one\"")
+        .contains("xlink:href=\"https://github.com/acme/two\"");
 
     assertThat(
             portfolio.render(

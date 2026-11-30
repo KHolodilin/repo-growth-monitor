@@ -1,0 +1,121 @@
+import { readJsonCookie, writeJsonCookie } from "../cookies";
+import { defaultConfig } from "./config";
+import {
+  BADGE_PERIODS,
+  BADGE_THEMES,
+  type BadgeConfig,
+  type BadgePeriod,
+  type BadgeTheme,
+  type BadgeType,
+} from "./types";
+
+/** Tabs shown in the Badges UI (View counter lives under Profile). */
+export const BADGE_UI_TYPES = [
+  "PROFILE_KIT",
+  "PROFILE",
+  "REPOSITORY",
+  "PORTFOLIO_GROWTH",
+  "TOP_REPOSITORIES",
+] as const satisfies readonly BadgeType[];
+
+export type BadgeUiType = (typeof BADGE_UI_TYPES)[number];
+
+export const BADGES_UI_COOKIE = "rgm-badges-ui-v1";
+
+export const DEFAULT_BADGE_UI_TYPE: BadgeUiType = BADGE_UI_TYPES[0];
+
+type BadgesUiPrefs = {
+  type: BadgeUiType;
+  configs: Partial<Record<BadgeUiType, BadgeConfig>>;
+};
+
+function isUiType(value: unknown): value is BadgeUiType {
+  return typeof value === "string" && (BADGE_UI_TYPES as readonly string[]).includes(value);
+}
+
+function isTheme(value: unknown): value is BadgeTheme {
+  return typeof value === "string" && (BADGE_THEMES as readonly string[]).includes(value);
+}
+
+function isPeriod(value: unknown): value is BadgePeriod {
+  return typeof value === "string" && (BADGE_PERIODS as readonly string[]).includes(value);
+}
+
+function sanitizeConfig(type: BadgeUiType, raw: unknown): BadgeConfig {
+  const base = defaultConfig(type);
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return base;
+  }
+  const record = raw as Record<string, unknown>;
+  if (record.type !== type) {
+    return base;
+  }
+  const theme = isTheme(record.theme) ? record.theme : base.theme;
+  const period = isPeriod(record.period) ? record.period : base.period;
+  return { ...base, ...(record as object), type, theme, period } as BadgeConfig;
+}
+
+function parsePrefs(value: unknown): BadgesUiPrefs | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return null;
+  }
+  const record = value as { type?: unknown; configs?: unknown };
+  const type = isUiType(record.type) ? record.type : DEFAULT_BADGE_UI_TYPE;
+  const configs: Partial<Record<BadgeUiType, BadgeConfig>> = {};
+  if (record.configs && typeof record.configs === "object" && !Array.isArray(record.configs)) {
+    for (const key of BADGE_UI_TYPES) {
+      const item = (record.configs as Record<string, unknown>)[key];
+      if (item != null) {
+        configs[key] = sanitizeConfig(key, item);
+      }
+    }
+  }
+  return { type, configs };
+}
+
+export function readBadgesUiPrefs(): BadgesUiPrefs {
+  return (
+    readJsonCookie(BADGES_UI_COOKIE, parsePrefs) ?? {
+      type: DEFAULT_BADGE_UI_TYPE,
+      configs: {},
+    }
+  );
+}
+
+export function writeBadgesUiConfig(config: BadgeConfig) {
+  if (!isUiType(config.type)) {
+    return;
+  }
+  const current = readBadgesUiPrefs();
+  current.type = config.type;
+  current.configs[config.type] = config;
+  writeJsonCookie(BADGES_UI_COOKIE, current);
+}
+
+/** Initial editor config: repository deep-link wins, else last cookie choice, else Profile kit. */
+export function initialBadgeConfig(repositoryQuery: string | null): BadgeConfig {
+  if (repositoryQuery) {
+    const saved = readBadgesUiPrefs().configs.REPOSITORY;
+    return saved ? sanitizeConfig("REPOSITORY", { ...saved, repositoryId: null }) : defaultConfig("REPOSITORY");
+  }
+  const prefs = readBadgesUiPrefs();
+  const saved = prefs.configs[prefs.type];
+  return saved ? saved : defaultConfig(prefs.type);
+}
+
+export function configForUiType(
+  type: BadgeUiType,
+  repositoryId: number | null = null,
+): BadgeConfig {
+  const saved = readBadgesUiPrefs().configs[type];
+  if (saved) {
+    if (type === "REPOSITORY") {
+      return sanitizeConfig("REPOSITORY", {
+        ...saved,
+        repositoryId: repositoryId ?? (saved.type === "REPOSITORY" ? saved.repositoryId : null),
+      });
+    }
+    return saved;
+  }
+  return defaultConfig(type, repositoryId);
+}

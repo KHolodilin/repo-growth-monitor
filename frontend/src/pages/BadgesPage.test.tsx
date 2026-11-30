@@ -133,7 +133,12 @@ describe("BadgesPage", () => {
     });
 
     renderAt("/admin/owners/Alpha/badges");
-    expect(await screen.findByRole("tab", { name: "Profile" })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: "Profile kit" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.queryByRole("tab", { name: "View counter" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Profile" }));
     await waitFor(() => expect(previewBadge).toHaveBeenCalled());
     expect(await screen.findByText("preview")).toBeInTheDocument();
 
@@ -171,7 +176,7 @@ describe("BadgesPage", () => {
     const user = userEvent.setup();
     renderAt("/admin/owners/Alpha/badges");
     await waitFor(() => expect(previewBadge).toHaveBeenCalledTimes(1));
-    await user.click(screen.getByRole("tab", { name: "View counter" }));
+    await user.click(screen.getByRole("tab", { name: "Portfolio growth chart" }));
     await waitFor(() => expect(previewBadge).toHaveBeenCalledTimes(2));
     resolveFirst("<svg>first-stale</svg>");
     await waitFor(() => expect(screen.getByText("second")).toBeInTheDocument());

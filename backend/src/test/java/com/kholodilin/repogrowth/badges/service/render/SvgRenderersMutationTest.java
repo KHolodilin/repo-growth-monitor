@@ -196,6 +196,7 @@ class SvgRenderersMutationTest {
                 BadgeTheme.LIGHT,
                 "Top repositories",
                 "30d",
+                "acme",
                 true,
                 true,
                 true,
@@ -216,7 +217,9 @@ class SvgRenderersMutationTest {
         .contains("Stars 10")
         .contains("transform=\"translate(240,") // x + cellW - 120 = 20+340-120
         .contains(">two</text>")
-        .contains("★ 5");
+        .contains("★ 5")
+        .contains("href=\"https://github.com/acme/one\"")
+        .contains("xlink:href=\"https://github.com/acme/two\"");
 
     String threeNoExtras =
         top.render(
@@ -224,6 +227,7 @@ class SvgRenderersMutationTest {
                 BadgeTheme.DARK,
                 "Top repositories",
                 "7d",
+                "acme",
                 false,
                 false,
                 false,

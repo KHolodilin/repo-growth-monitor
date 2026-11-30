@@ -7,6 +7,7 @@ public record TopRepositoriesModel(
     BadgeTheme theme,
     String title,
     String periodWire,
+    String ownerLogin,
     boolean showDescription,
     boolean showLanguage,
     boolean showMiniCharts,
@@ -15,5 +16,8 @@ public record TopRepositoriesModel(
 
   public TopRepositoriesModel {
     items = items == null ? List.of() : List.copyOf(items);
+    if (ownerLogin == null) {
+      ownerLogin = "";
+    }
   }
 }

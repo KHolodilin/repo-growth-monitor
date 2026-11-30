@@ -22,12 +22,17 @@ import {
   type BadgeListResponse,
 } from "../lib/badges/api";
 import { BADGE_TYPE_LABELS, defaultConfig } from "../lib/badges/config";
+import {
+  configForUiType,
+  initialBadgeConfig,
+  writeBadgesUiConfig,
+  type BadgeUiType,
+} from "../lib/badges/prefs";
 import { applyIfCurrent, idlePreview, loadPreview, type PreviewState } from "../lib/badges/preview";
 import type {
   BadgeConfig,
   BadgeKitRecord,
   BadgeRecord,
-  BadgeType,
   SavedBadgeRef,
 } from "../lib/badges/types";
 import {
@@ -53,9 +58,7 @@ export function BadgesPage() {
   >(ownerParam ? "loading" : "pick");
   const [ownerMessage, setOwnerMessage] = useState<string | null>(null);
 
-  const [config, setConfig] = useState<BadgeConfig>(() =>
-    defaultConfig(repositoryQuery ? "REPOSITORY" : "PROFILE"),
-  );
+  const [config, setConfig] = useState<BadgeConfig>(() => initialBadgeConfig(repositoryQuery));
   const [repositories, setRepositories] = useState<RepoOption[]>([]);
   const repoLoadKey = ownerCard?.ownerId ?? "";
   const [seenRepoLoadKey, setSeenRepoLoadKey] = useState(repoLoadKey);
@@ -242,12 +245,20 @@ export function BadgesPage() {
     };
   }, [ownerCard, ownerStatus, config, needsRepository]);
 
-  function onTypeChange(type: BadgeType) {
+  useEffect(() => {
+    writeBadgesUiConfig(config);
+  }, [config]);
+
+  function onTypeChange(type: BadgeUiType) {
     const repoId =
       config.type === "REPOSITORY" ? config.repositoryId : (repositories[0]?.id ?? null);
     setSavedKit(null);
     setEmbedMarkdown(null);
-    setConfig(defaultConfig(type, type === "REPOSITORY" ? repoId : null));
+    setConfig(configForUiType(type, type === "REPOSITORY" ? repoId : null));
+  }
+
+  function onConfigChange(next: BadgeConfig) {
+    setConfig(next);
   }
 
   async function onSave() {
@@ -418,7 +429,10 @@ export function BadgesPage() {
         items={[{ label: "Home", to: "/" }, { label: login, to: `/${login}` }, { label: "Badges" }]}
       />
 
-      <BadgeTypeSelector value={config.type} onChange={onTypeChange} />
+      <BadgeTypeSelector
+        value={config.type === "VIEW_COUNTER" ? "PROFILE" : config.type}
+        onChange={onTypeChange}
+      />
 
       <div className="grid gap-8 lg:grid-cols-2">
         <section className="space-y-4" aria-label="Badge settings">
@@ -426,7 +440,7 @@ export function BadgesPage() {
             config={config}
             repositories={repositories}
             repositoriesLoading={reposLoading}
-            onChange={setConfig}
+            onChange={onConfigChange}
           />
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" disabled={saving} onClick={() => void onSave()}>

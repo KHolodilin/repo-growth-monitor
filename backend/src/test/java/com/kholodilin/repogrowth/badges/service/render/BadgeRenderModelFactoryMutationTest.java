@@ -174,6 +174,7 @@ class BadgeRenderModelFactoryMutationTest {
     assertThat(top.showDescription()).isTrue();
     assertThat(top.showLanguage()).isFalse();
     assertThat(top.showMiniCharts()).isTrue();
+    assertThat(top.ownerLogin()).isEqualTo("owner");
 
     StatisticsCardModel repo =
         (StatisticsCardModel)

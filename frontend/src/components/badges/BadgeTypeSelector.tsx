@@ -1,13 +1,13 @@
 import { BADGE_TYPE_LABELS } from "../../lib/badges/config";
-import { BADGE_TYPES, type BadgeType } from "../../lib/badges/types";
+import { BADGE_UI_TYPES, type BadgeUiType } from "../../lib/badges/prefs";
 import { cn } from "../../lib/utils";
 
 export function BadgeTypeSelector({
   value,
   onChange,
 }: {
-  value: BadgeType;
-  onChange: (type: BadgeType) => void;
+  value: BadgeUiType;
+  onChange: (type: BadgeUiType) => void;
 }) {
   return (
     <div
@@ -15,7 +15,7 @@ export function BadgeTypeSelector({
       role="tablist"
       aria-label="Badge type"
     >
-      {BADGE_TYPES.map((type) => (
+      {BADGE_UI_TYPES.map((type) => (
         <button
           key={type}
           type="button"

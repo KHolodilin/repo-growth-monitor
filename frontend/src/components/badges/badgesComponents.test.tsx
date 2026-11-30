@@ -26,6 +26,7 @@ describe("badges components", () => {
     render(<BadgeTypeSelector value="PROFILE" onChange={onChange} />);
     const tabs = screen.getAllByRole("tab");
     expect(tabs[0]).toHaveAccessibleName("Profile kit");
+    expect(screen.queryByRole("tab", { name: "View counter" })).not.toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Profile" })).toHaveAttribute("aria-selected", "true");
     await user.click(screen.getByRole("tab", { name: "Profile kit" }));
     expect(onChange).toHaveBeenCalledWith("PROFILE_KIT");

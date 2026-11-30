@@ -83,6 +83,7 @@ class SvgRenderersTest {
                     BadgeTheme.LIGHT,
                     "Top repositories",
                     "30d",
+                    "acme",
                     true,
                     true,
                     true,
@@ -90,7 +91,8 @@ class SvgRenderersTest {
                         new TopRepoItem(
                             1L, "demo", "desc", "Java", "#b07219", 10, 2, 10L, "Stars",
                             List.of())))))
-        .contains("demo");
+        .contains("demo")
+        .contains("href=\"https://github.com/acme/demo\"");
 
     assertThat(
             registry.render(
