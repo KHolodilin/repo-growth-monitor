@@ -492,9 +492,8 @@ class BadgeMetricsSnapshotServiceExtendedTest {
     when(filter.filterDashboard(anyList())).thenReturn(List.of(a, b));
     when(filter.filterForMetric(anyList(), any())).thenAnswer(inv -> inv.getArgument(0));
     when(filter.ids(anyList()))
-        .thenAnswer(
-            inv ->
-                ((List<?>) inv.getArgument(0)).stream().map(r -> ((Repository) r).id()).toList());
+        .thenAnswer(inv ->
+            ((List<?>) inv.getArgument(0)).stream().map(r -> ((Repository) r).id()).toList());
     when(traffic.totalsInRange(eq(1L), any(), any())).thenReturn(new TrafficTotals(1, 1, 50, 1));
     when(traffic.totalsInRange(eq(2L), any(), any())).thenReturn(new TrafficTotals(1, 1, 10, 1));
 
@@ -606,11 +605,7 @@ class BadgeMetricsSnapshotServiceExtendedTest {
     when(traffic.repositoryKpi(eq(10L), eq("90d"))).thenReturn(null);
     RepositoryBadgeConfig config =
         new RepositoryBadgeConfig(
-            BadgeFormat.COMPACT,
-            List.of(BadgeMetric.STARS, BadgeMetric.VIEWS),
-            false,
-            false,
-            true);
+            BadgeFormat.COMPACT, List.of(BadgeMetric.STARS, BadgeMetric.VIEWS), false, false, true);
     BadgeMetricsSnapshot snap =
         service.build(
             BadgeType.REPOSITORY, config, BadgeTheme.LIGHT, Period.D90, 1L, 10L, 0L, false);

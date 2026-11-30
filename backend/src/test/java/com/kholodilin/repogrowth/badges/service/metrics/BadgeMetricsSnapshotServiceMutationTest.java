@@ -338,7 +338,8 @@ class BadgeMetricsSnapshotServiceMutationTest {
     BadgeMetricsSnapshot noRepo =
         service.build(
             BadgeType.REPOSITORY,
-            new RepositoryBadgeConfig(BadgeFormat.COMPACT, List.of(BadgeMetric.STARS), true, true, true),
+            new RepositoryBadgeConfig(
+                BadgeFormat.COMPACT, List.of(BadgeMetric.STARS), true, true, true),
             BadgeTheme.LIGHT,
             Period.D30,
             1L,

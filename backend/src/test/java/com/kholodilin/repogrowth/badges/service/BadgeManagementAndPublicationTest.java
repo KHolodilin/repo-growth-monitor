@@ -77,15 +77,7 @@ class BadgeManagementAndPublicationTest {
     assertThat(management.list(1L)).containsExactly(created);
     assertThat(
             management.create(
-                1L,
-                7L,
-                null,
-                BadgeType.PROFILE,
-                BadgeTheme.LIGHT,
-                Period.D30,
-                null,
-                config,
-                null))
+                1L, 7L, null, BadgeType.PROFILE, BadgeTheme.LIGHT, Period.D30, null, config, null))
         .isEqualTo(created);
     assertThat(management.configOf(created)).isInstanceOf(ProfileBadgeConfig.class);
     assertThat(management.nameOf(created)).isNull();

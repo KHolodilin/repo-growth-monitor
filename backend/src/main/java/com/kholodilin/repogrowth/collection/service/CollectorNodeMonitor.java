@@ -161,8 +161,7 @@ public class CollectorNodeMonitor {
     var target =
         other.or(() ->
             nodes.nodes().stream()
-                .filter(n ->
-                    n.enabled() && n.key().equals(node) && eligible(n.key()))
+                .filter(n -> n.enabled() && n.key().equals(node) && eligible(n.key()))
                 .findFirst());
     target.ifPresent(n -> recovery.reassign(job, id, n.key()));
   }

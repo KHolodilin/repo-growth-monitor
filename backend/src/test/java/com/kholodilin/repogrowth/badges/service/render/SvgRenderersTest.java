@@ -52,7 +52,10 @@ class SvgRenderersTest {
                         false,
                         "30d",
                         List.of(new ChartPoint(LocalDate.of(2024, 1, 1), 8))))));
-    assertThat(card).contains("&lt;script&gt;").doesNotContain("<script>").contains("width=\"360\"");
+    assertThat(card)
+        .contains("&lt;script&gt;")
+        .doesNotContain("<script>")
+        .contains("width=\"360\"");
 
     String compactSvg =
         registry.render(

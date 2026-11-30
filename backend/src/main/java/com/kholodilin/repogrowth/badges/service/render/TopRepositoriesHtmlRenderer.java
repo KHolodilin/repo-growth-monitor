@@ -8,8 +8,8 @@ import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
 import org.springframework.stereotype.Component;
 
 /**
- * GitHub Pinned–like responsive HTML widget for Top repositories badges.
- * Used for public embed (iframe) and admin preview — not SVG.
+ * GitHub Pinned–like responsive HTML widget for Top repositories badges. Used for public embed
+ * (iframe) and admin preview — not SVG.
  */
 @Component
 public class TopRepositoriesHtmlRenderer {
@@ -51,8 +51,7 @@ public class TopRepositoriesHtmlRenderer {
     BadgeThemeColors light = BadgeThemeColors.of(BadgeTheme.LIGHT);
     BadgeThemeColors dark = BadgeThemeColors.of(BadgeTheme.DARK);
     boolean auto = theme == BadgeTheme.AUTO;
-    BadgeThemeColors primary =
-        theme == BadgeTheme.DARK ? dark : light;
+    BadgeThemeColors primary = theme == BadgeTheme.DARK ? dark : light;
     StringBuilder css = new StringBuilder();
     css.append("<style>");
     css.append(
@@ -133,16 +132,15 @@ public class TopRepositoriesHtmlRenderer {
           .append("\" target=\"_blank\" rel=\"noopener noreferrer\">")
           .append(SvgEscape.text(item.name()))
           .append("</a>");
-      if (model.showDescription()
-          && item.description() != null
-          && !item.description().isBlank()) {
+      if (model.showDescription() && item.description() != null && !item.description().isBlank()) {
         body.append("<p class=\"rgm-top__desc\">")
             .append(SvgEscape.text(item.description()))
             .append("</p>");
       }
       if (model.showMiniCharts() && !item.sparkline().isEmpty()) {
         String path = SparklinePath.path(item.sparkline(), 240, 40);
-        body.append("<svg class=\"rgm-top__spark\" width=\"100%\" height=\"40\" viewBox=\"0 0 240 40\"")
+        body.append(
+                "<svg class=\"rgm-top__spark\" width=\"100%\" height=\"40\" viewBox=\"0 0 240 40\"")
             .append(" preserveAspectRatio=\"none\" aria-hidden=\"true\" focusable=\"false\">")
             .append("<path d=\"")
             .append(path)

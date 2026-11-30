@@ -100,7 +100,8 @@ class BadgePublicControllerTest {
     mockMvc
         .perform(get("/api/v1/badges/top/widget.html"))
         .andExpect(status().isOk())
-        .andExpect(header().string("Content-Type", org.hamcrest.Matchers.containsString("text/html")))
+        .andExpect(
+            header().string("Content-Type", org.hamcrest.Matchers.containsString("text/html")))
         .andExpect(header().string("ETag", "\"w1\""));
     verify(widgets).widget("top", null, null, true);
   }

@@ -93,7 +93,8 @@ class BadgeConfigFactoryTest {
                 null,
                 null,
                 null))
-        .isEqualTo(new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY, true));
+        .isEqualTo(
+            new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY, true));
 
     assertThat(
             factory.create(

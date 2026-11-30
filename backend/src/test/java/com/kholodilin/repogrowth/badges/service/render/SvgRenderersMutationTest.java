@@ -225,8 +225,7 @@ class SvgRenderersMutationTest {
             new TopRepoItem(1L, "one", "", "", "#000", 10, 0, 10L, "Stars", List.of()),
             new TopRepoItem(2L, "two", "", "", "#000", 5, 0, 5L, "Stars", List.of()));
     String svg =
-        top.render(
-            BadgeTestSupport.topModelFlags(BadgeTheme.LIGHT, true, true, true, items));
+        top.render(BadgeTestSupport.topModelFlags(BadgeTheme.LIGHT, true, true, true, items));
     assertThat(svg)
         .contains("width=\"360\"")
         .contains(">1</text>")

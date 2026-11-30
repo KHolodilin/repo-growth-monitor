@@ -74,9 +74,7 @@ public class AssignmentRecovery {
       var target =
           settings.nodes().stream()
               .filter(n ->
-                  n.enabled()
-                      && n.key().equals(targetNode)
-                      && n.pool().equals(prior.get("pool")))
+                  n.enabled() && n.key().equals(targetNode) && n.pool().equals(prior.get("pool")))
               .findFirst()
               .orElseThrow(() ->
                   new IllegalArgumentException(

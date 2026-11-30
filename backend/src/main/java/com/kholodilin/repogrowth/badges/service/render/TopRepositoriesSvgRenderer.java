@@ -71,8 +71,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
       body.append(valueText(NumberFormat.format(top.portfolioTotal()), PAD, y + 24, 30, colors));
       body.append(mutedText(top.rankingMetricLabel(), PAD, y + 44, 13, colors));
       body.append(
-          mutedText(
-              "Across " + top.scopeCount() + " repositories", PAD, y + 60, 12, colors));
+          mutedText("Across " + top.scopeCount() + " repositories", PAD, y + 60, 12, colors));
       y += 72;
     }
 
@@ -114,7 +113,11 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
               + SvgEscape.attr(top.ownerLogin())
               + "/"
               + SvgEscape.attr(item.name());
-      body.append("<a href=\"").append(githubUrl).append("\" xlink:href=\"").append(githubUrl).append("\">");
+      body.append("<a href=\"")
+          .append(githubUrl)
+          .append("\" xlink:href=\"")
+          .append(githubUrl)
+          .append("\">");
       for (String nameLine : nameLines) {
         body.append(
             "<text x=\""
@@ -134,7 +137,9 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
       BadgeMetric iconMetric = metricForLabel(item.selectedMetricLabel());
       body.append(MetricIconPaths.icon(iconMetric, colors.barGreen(), valueX, rowTop + 2, 12));
       String valueLabel =
-          item.selectedMetricValue() == null ? "—" : NumberFormat.format(item.selectedMetricValue());
+          item.selectedMetricValue() == null
+              ? "—"
+              : NumberFormat.format(item.selectedMetricValue());
       body.append(valueText(valueLabel, valueX + 16, rowTop + 14, 14, colors));
 
       int barY = rowTop + Math.max(28, nameLines.size() * 16 + 12);

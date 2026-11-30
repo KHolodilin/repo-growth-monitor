@@ -46,7 +46,12 @@ public class BadgeRenderModelFactory {
     return switch (snapshot.config()) {
       case ProfileBadgeConfig config ->
           profileOrRepo(
-              snapshot, config.format(), config.showChange(), config.showMiniCharts(), config.showOwner(), true);
+              snapshot,
+              config.format(),
+              config.showChange(),
+              config.showMiniCharts(),
+              config.showOwner(),
+              true);
       case RepositoryBadgeConfig config ->
           profileOrRepo(
               snapshot,
@@ -188,7 +193,7 @@ public class BadgeRenderModelFactory {
       return sum > 0 ? sum : null;
     }
     long sum = 0;
-  boolean any = false;
+    boolean any = false;
     for (TopRepoItem item : snapshot.topRepositories()) {
       if (item.selectedMetricValue() != null) {
         sum += item.selectedMetricValue();

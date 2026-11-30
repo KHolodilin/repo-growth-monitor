@@ -16,13 +16,13 @@ import com.kholodilin.repogrowth.badges.model.render.MetricLine;
 import com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel;
 import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
+import com.kholodilin.repogrowth.badges.service.BadgeTestSupport;
 import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
-import com.kholodilin.repogrowth.badges.service.BadgeTestSupport;
 import org.junit.jupiter.api.Test;
 
 class BadgeRenderModelFactoryMutationTest {

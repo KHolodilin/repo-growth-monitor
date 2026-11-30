@@ -67,7 +67,8 @@ public class StatisticsCardSvgRenderer {
         .append("\">")
         .append(SvgEscape.text(card.subtitle()));
     if (card.periodWire() != null && !card.periodWire().isBlank()) {
-      svg.append(" · ").append(SvgEscape.text(BadgeRenderModelFactory.periodLabelFromWire(card.periodWire())));
+      svg.append(" · ")
+          .append(SvgEscape.text(BadgeRenderModelFactory.periodLabelFromWire(card.periodWire())));
     }
     svg.append("</text>");
 

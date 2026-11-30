@@ -45,7 +45,8 @@ class BadgeConfigCodecTest {
     assertThat(codec.read(BadgeType.REPOSITORY, codec.write(repo))).isEqualTo(repo);
 
     assertThat(codec.read(BadgeType.PORTFOLIO_GROWTH, "{\"mode\":\"STARS_GAINED_PER_DAY\"}"))
-        .isEqualTo(new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY, true));
+        .isEqualTo(
+            new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY, true));
 
     TopRepositoriesConfig top =
         new TopRepositoriesConfig(

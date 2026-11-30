@@ -90,8 +90,7 @@ class SvgRenderersExtendedTest {
                 false,
                 false,
                 List.of(
-                    new TopRepoItem(
-                        1L, longName, "", "", "#000", 10, 0, 10L, "Stars", List.of()),
+                    new TopRepoItem(1L, longName, "", "", "#000", 10, 0, 10L, "Stars", List.of()),
                     new TopRepoItem(2L, "two", "", "", "#000", 5, 0, 5L, "Stars", List.of()))));
     assertThat(topSvg)
         .contains("width=\"360\"")
@@ -133,11 +132,10 @@ class SvgRenderersExtendedTest {
         .contains("acme")
         .contains("—");
 
-    assertThatThrownBy(
-            () ->
-                cards.render(
-                    new CompactBadgeModel(
-                        BadgeType.PROFILE, BadgeTheme.LIGHT, "30d", true, "o", List.of())))
+    assertThatThrownBy(() ->
+            cards.render(
+                new CompactBadgeModel(
+                    BadgeType.PROFILE, BadgeTheme.LIGHT, "30d", true, "o", List.of())))
         .isInstanceOf(IllegalArgumentException.class);
 
     String manualTop =

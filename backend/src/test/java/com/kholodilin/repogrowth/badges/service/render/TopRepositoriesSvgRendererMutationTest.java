@@ -88,9 +88,7 @@ class TopRepositoriesSvgRendererMutationTest {
                 "Forks",
                 null,
                 2,
-                List.of(
-                    item("one", 9, null, ""),
-                    item("two", 3, 0L, "Forks"))));
+                List.of(item("one", 9, null, ""), item("two", 3, 0L, "Forks"))));
 
     assertThat(svg)
         .contains("fill=\"#0d1117\"")

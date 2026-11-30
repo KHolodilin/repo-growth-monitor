@@ -56,7 +56,9 @@ public class BadgePreviewService {
   }
 
   public record PreviewResult(String markup, String contentType, boolean publicProjection) {
-    /** @deprecated use {@link #markup()} — kept for older call sites that still say svg. */
+    /**
+     * @deprecated use {@link #markup()} — kept for older call sites that still say svg.
+     */
     public String svg() {
       return markup;
     }

@@ -218,7 +218,8 @@ class BadgeAdminControllerTest {
     mockMvc
         .perform(get("/api/v1/admin/badges/6/embed-code"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.markdown").value(org.hamcrest.Matchers.containsString("widget.html")));
+        .andExpect(
+            jsonPath("$.markdown").value(org.hamcrest.Matchers.containsString("widget.html")));
   }
 
   @Test

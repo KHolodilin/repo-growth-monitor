@@ -169,8 +169,7 @@ class BadgeWidgetServiceTest {
 
     Bucket empty =
         Bucket.builder()
-            .addLimit(
-                Bandwidth.builder().capacity(1).refillGreedy(1, Duration.ofHours(1)).build())
+            .addLimit(Bandwidth.builder().capacity(1).refillGreedy(1, Duration.ofHours(1)).build())
             .build();
     empty.tryConsume(1);
     BadgeWidgetService throttled =

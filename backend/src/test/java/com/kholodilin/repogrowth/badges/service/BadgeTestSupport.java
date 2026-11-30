@@ -64,7 +64,10 @@ public final class BadgeTestSupport {
       boolean showLanguage,
       boolean showMiniCharts,
       List<TopRepoItem> items) {
-    long total = items.stream().mapToLong(i -> i.selectedMetricValue() != null ? i.selectedMetricValue() : i.stars()).sum();
+    long total =
+        items.stream()
+            .mapToLong(i -> i.selectedMetricValue() != null ? i.selectedMetricValue() : i.stars())
+            .sum();
     return new TopRepositoriesModel(
         theme,
         title,
@@ -91,7 +94,7 @@ public final class BadgeTestSupport {
       boolean showPortfolioTotal,
       boolean showComparisonBars,
       List<TopRepoItem> items) {
-  return new TopRepositoriesModel(
+    return new TopRepositoriesModel(
         theme,
         "Top repositories",
         "30d",
