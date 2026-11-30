@@ -16,7 +16,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
   private static final int CARD_GAP = 16;
   private static final int CARD_PAD = 16;
   private static final int CARD_RX = 6;
-  private static final int HEADER_H = 52;
+  private static final int HEADER_H = 36;
   private static final int DESC_CHARS_PER_LINE = 48;
   private static final int DESC_MAX_LINES = 2;
   private static final int DESC_LINE_HEIGHT = 14;
@@ -38,18 +38,13 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     int rows = Math.max(1, (int) Math.ceil(top.items().size() / (double) COLUMNS));
     int width = COLUMNS * CARD_W + (COLUMNS - 1) * CARD_GAP;
     int height = HEADER_H + rows * cardH + Math.max(0, rows - 1) * CARD_GAP;
+    String heading = top.title() + " (" + top.periodWire() + ")";
     StringBuilder body = new StringBuilder();
     body.append(
             "<text x=\"0\" y=\"20\" font-family=\"Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"16\" font-weight=\"600\" fill=\"")
         .append(colors.title())
         .append("\">")
-        .append(SvgEscape.text(top.title()))
-        .append("</text>");
-    body.append(
-            "<text x=\"0\" y=\"40\" font-family=\"Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"12\" fill=\"")
-        .append(colors.muted())
-        .append("\">")
-        .append(SvgEscape.text(top.periodWire()))
+        .append(SvgEscape.text(heading))
         .append("</text>");
     for (int i = 0; i < top.items().size(); i++) {
       TopRepoItem item = top.items().get(i);
@@ -137,7 +132,9 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
       }
       String metrics =
           "★ " + NumberFormat.format(item.stars()) + "  ⑂ " + NumberFormat.format(item.forks());
-      if (item.selectedMetricValue() != null) {
+      if (item.selectedMetricValue() != null
+          && !"Stars".equals(item.selectedMetricLabel())
+          && !"Forks".equals(item.selectedMetricLabel())) {
         metrics +=
             "  "
                 + item.selectedMetricLabel()

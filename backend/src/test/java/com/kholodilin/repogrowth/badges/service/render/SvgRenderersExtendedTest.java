@@ -155,6 +155,7 @@ class SvgRenderersExtendedTest {
                     new TopRepoItem(
                         2L, "two", "short", "Go", "#00add8", 5, 0, null, "Stars", List.of()))));
     assertThat(topSvg)
+        .contains("Top repositories (30d)")
         .contains("...")
         .contains("x".repeat(48))
         .doesNotContain(longDesc)

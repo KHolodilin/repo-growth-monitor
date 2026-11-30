@@ -91,6 +91,7 @@ class SvgRenderersTest {
                         new TopRepoItem(
                             1L, "demo", "desc", "Java", "#b07219", 10, 2, 10L, "Stars",
                             List.of())))))
+        .contains("Top repositories (30d)")
         .contains("demo")
         .contains("href=\"https://github.com/acme/demo\"")
         .contains("fill=\"#0969da\"")

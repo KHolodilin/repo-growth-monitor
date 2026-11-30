@@ -207,7 +207,8 @@ class SvgRenderersMutationTest {
                         2L, "two", "short", "Go", "#00add8", 5, 0, null, "Stars", List.of()))));
     assertThat(two)
         .contains("width=\"696\"") // 2*340 + 16 gap
-        .contains("height=\"188\"") // 52 + 1*(16+72+32+16)
+        .contains("height=\"172\"") // 36 + 1*(16+72+32+16)
+        .contains("Top repositories (30d)")
         .contains("rx=\"6\"")
         .contains("fill=\"#0969da\"")
         .contains("x".repeat(48))
@@ -216,7 +217,7 @@ class SvgRenderersMutationTest {
         .contains("circle cx=\"21\"") // cardPad 16 + 5
         .contains(">Java</text>")
         .contains("★ 10")
-        .contains("Stars 10")
+        .doesNotContain("Stars 10")
         .contains("transform=\"translate(234,") // cardX + cardW - pad - 90
         .contains(">two</text>")
         .contains("★ 5")
@@ -237,7 +238,8 @@ class SvgRenderersMutationTest {
                 List.of(item("a", null, null), item("b", "  ", ""), item("c", "ok", "Rust"))));
     assertThat(threeNoExtras)
         .contains("width=\"696\"")
-        .contains("height=\"240\"") // 52 + 2*86 + 16 gap
+        .contains("height=\"224\"") // 36 + 2*86 + 16 gap
+        .contains("Top repositories (7d)")
         .contains("rx=\"6\"")
         .contains("fill=\"#58a6ff\"")
         .doesNotContain("<circle")
