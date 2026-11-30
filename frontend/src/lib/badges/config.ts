@@ -76,7 +76,8 @@ export const DEFAULT_BADGE_NAMES: Record<BadgeType, string> = {
 
 export function defaultNameForType(type: BadgeType, ranking?: string): string {
   if (type === "TOP_REPOSITORIES" && ranking && ranking !== "STARS") {
-    const label = METRIC_LABELS[ranking as BadgeMetric] ?? ranking.toLowerCase().replaceAll("_", " ");
+    const label =
+      METRIC_LABELS[ranking as BadgeMetric] ?? ranking.toLowerCase().replaceAll("_", " ");
     return `Top repositories by ${label.toLowerCase()}`;
   }
   return DEFAULT_BADGE_NAMES[type];
@@ -192,9 +193,7 @@ export function usesKitOptions(config: BadgeConfig): boolean {
  * Maps enabled Profile kit blocks to child badge configs in README order.
  * Reuses the same shapes previewed/rendered for standalone badges — no kit SVG path.
  */
-export function kitChildConfigs(
-  kit: ProfileKitConfig,
-): Exclude<BadgeConfig, ProfileKitConfig>[] {
+export function kitChildConfigs(kit: ProfileKitConfig): Exclude<BadgeConfig, ProfileKitConfig>[] {
   const common = {
     name: kit.name,
     theme: kit.theme,
@@ -267,8 +266,8 @@ export function usesPeriod(config: BadgeConfig): boolean {
     );
   }
   if (config.type === "PROFILE" || config.type === "REPOSITORY") {
-    const hasTraffic = config.metrics.some((m) =>
-      m === "VIEWS" || m === "VISITORS" || m === "CLONES" || m === "UNIQUE_CLONERS",
+    const hasTraffic = config.metrics.some(
+      (m) => m === "VIEWS" || m === "VISITORS" || m === "CLONES" || m === "UNIQUE_CLONERS",
     );
     return hasTraffic || config.showChange || config.showMiniCharts;
   }

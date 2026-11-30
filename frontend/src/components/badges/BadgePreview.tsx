@@ -59,7 +59,10 @@ export function BadgePreview({
   );
 
   return (
-    <section className="space-y-3 rounded-xl border bg-card p-5 shadow-xs" aria-label="Live preview">
+    <section
+      className="space-y-3 rounded-xl border bg-card p-5 shadow-xs"
+      aria-label="Live preview"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-medium text-foreground">Live preview</h2>
         <p className="text-xs text-muted-foreground">Actual size · 360 px</p>

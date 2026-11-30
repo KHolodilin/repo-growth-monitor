@@ -16,12 +16,7 @@ const BLOCK_LABELS: { key: keyof ProfileKitBlocks; label: string }[] = [
   { key: "topRepositories", label: "Top repositories" },
 ];
 
-const COMPACT_AVAILABLE: BadgeMetric[] = [
-  "STARS",
-  "FORKS",
-  "WATCHERS",
-  "CONTRIBUTORS",
-];
+const COMPACT_AVAILABLE: BadgeMetric[] = ["STARS", "FORKS", "WATCHERS", "CONTRIBUTORS"];
 const TRAFFIC_AVAILABLE: BadgeMetric[] = [...KIT_TRAFFIC_DEFAULT, "CLONES"];
 
 export function ProfileKitOptions({

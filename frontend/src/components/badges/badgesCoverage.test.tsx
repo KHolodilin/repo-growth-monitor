@@ -258,14 +258,7 @@ describe("badges coverage edges", () => {
     cleanup();
 
     const onRetry = vi.fn();
-    render(
-      <BadgePreview
-        status="error"
-        svg={null}
-        message="Preview down"
-        onRetry={onRetry}
-      />,
-    );
+    render(<BadgePreview status="error" svg={null} message="Preview down" onRetry={onRetry} />);
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(onRetry).toHaveBeenCalled();
     cleanup();
@@ -308,7 +301,12 @@ describe("badges coverage edges", () => {
     const onCompactMetrics = vi.fn();
     const { rerender } = render(
       <ProfileKitOptions
-        blocks={{ compactProfile: true, repositoryTraffic: false, portfolioGrowth: false, topRepositories: false }}
+        blocks={{
+          compactProfile: true,
+          repositoryTraffic: false,
+          portfolioGrowth: false,
+          topRepositories: false,
+        }}
         compactMetrics={["STARS", "FORKS", "WATCHERS"]}
         trafficMetrics={kit.trafficMetrics}
         topCount={kit.topCount}

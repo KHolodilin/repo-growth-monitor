@@ -123,17 +123,13 @@ describe("badges components", () => {
   });
 
   it("shows live preview states without desktop/mobile toggle", () => {
-    const { rerender } = render(
-      <BadgePreview status="loading" svg={null} message={null} />,
-    );
+    const { rerender } = render(<BadgePreview status="loading" svg={null} message={null} />);
     expect(screen.getByText("Live preview")).toBeInTheDocument();
     expect(screen.getByText("Actual size · 360 px")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Desktop" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Mobile" })).not.toBeInTheDocument();
 
-    rerender(
-      <BadgePreview status="ready" svg={"<svg><text>ok</text></svg>"} message={null} />,
-    );
+    rerender(<BadgePreview status="ready" svg={"<svg><text>ok</text></svg>"} message={null} />);
     expect(screen.getByText("ok")).toBeInTheDocument();
     cleanup();
   });

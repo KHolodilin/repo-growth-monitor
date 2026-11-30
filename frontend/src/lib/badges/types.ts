@@ -195,5 +195,4 @@ export type ClickStatsResponse = {
 export type PreviewStatus = "loading" | "empty" | "partial" | "ready" | "error" | "forbidden";
 
 export type SavedBadgeRef =
-  | { kind: "badge"; id: number; label: string }
-  | { kind: "kit"; id: number; label: string };
+  { kind: "badge"; id: number; label: string } | { kind: "kit"; id: number; label: string };

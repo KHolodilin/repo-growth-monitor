@@ -97,7 +97,9 @@ export function writeBadgesUiConfig(config: BadgeConfig) {
 export function initialBadgeConfig(repositoryQuery: string | null): BadgeConfig {
   if (repositoryQuery) {
     const saved = readBadgesUiPrefs().configs.REPOSITORY;
-    return saved ? sanitizeConfig("REPOSITORY", { ...saved, repositoryId: null }) : defaultConfig("REPOSITORY");
+    return saved
+      ? sanitizeConfig("REPOSITORY", { ...saved, repositoryId: null })
+      : defaultConfig("REPOSITORY");
   }
   const prefs = readBadgesUiPrefs();
   const saved = prefs.configs[prefs.type];

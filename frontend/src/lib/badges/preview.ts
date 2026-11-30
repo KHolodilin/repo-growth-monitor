@@ -27,9 +27,10 @@ function isPartialMarkup(markup: string): boolean {
   return markup.includes('data-status="partial"') || markup.includes("data-partial=");
 }
 
-function joinKitPreview(
-  parts: { markup: string; contentType: string }[],
-): { markup: string; contentType: string } {
+function joinKitPreview(parts: { markup: string; contentType: string }[]): {
+  markup: string;
+  contentType: string;
+} {
   if (parts.length === 0) {
     return { markup: "", contentType: "image/svg+xml" };
   }

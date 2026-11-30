@@ -57,9 +57,7 @@ describe("badges config", () => {
 
   it("builds default names from non-star top rankings", () => {
     expect(defaultNameForType("TOP_REPOSITORIES", "STARS")).toBe("Top repositories by stars");
-    expect(defaultNameForType("TOP_REPOSITORIES", "VISITORS")).toBe(
-      "Top repositories by visitors",
-    );
+    expect(defaultNameForType("TOP_REPOSITORIES", "VISITORS")).toBe("Top repositories by visitors");
     expect(defaultNameForType("TOP_REPOSITORIES", "UNIQUE_CONTRIBUTORS")).toBe(
       "Top repositories by unique contributors",
     );

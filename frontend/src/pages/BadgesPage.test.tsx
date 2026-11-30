@@ -112,7 +112,10 @@ describe("BadgesPage", () => {
       return Promise.resolve({ items: [], nextCursor: null });
     });
     listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
-    previewBadge.mockResolvedValue({ markup: "<svg><text>preview</text></svg>", contentType: "image/svg+xml" });
+    previewBadge.mockResolvedValue({
+      markup: "<svg><text>preview</text></svg>",
+      contentType: "image/svg+xml",
+    });
     createBadge.mockResolvedValue({
       id: 5,
       publicId: "abc",
@@ -133,7 +136,9 @@ describe("BadgesPage", () => {
     });
 
     renderAt("/admin/owners/Alpha/badges");
-    expect(await screen.findByRole("heading", { name: "Create a README badge" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Create a README badge" }),
+    ).toBeInTheDocument();
     expect(await screen.findByRole("tab", { name: "Top repositories" })).toHaveAttribute(
       "aria-selected",
       "true",

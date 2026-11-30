@@ -124,7 +124,9 @@ export function BadgeEditor({
         <PeriodSelector
           period={config.period}
           onPeriod={(period) => patch({ ...config, period })}
-          disabled={!periodActive && config.type !== "PORTFOLIO_GROWTH" && config.type !== "PROFILE_KIT"}
+          disabled={
+            !periodActive && config.type !== "PORTFOLIO_GROWTH" && config.type !== "PROFILE_KIT"
+          }
           caption={
             config.type === "TOP_REPOSITORIES" && !periodActive
               ? periodCaption

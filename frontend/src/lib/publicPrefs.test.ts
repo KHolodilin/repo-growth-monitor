@@ -55,12 +55,13 @@ describe("publicPrefs", () => {
   });
 
   it("drops invalid stored values on read", () => {
-    localStorage.setItem(
-      "rgm-public-preferences-v1",
-      JSON.stringify({ "scope:period": 7 }),
-    );
+    localStorage.setItem("rgm-public-preferences-v1", JSON.stringify({ "scope:period": 7 }));
     expect(
-      readPublicPreference("scope", "period", (value): value is string => typeof value === "string"),
+      readPublicPreference(
+        "scope",
+        "period",
+        (value): value is string => typeof value === "string",
+      ),
     ).toBeUndefined();
   });
 });

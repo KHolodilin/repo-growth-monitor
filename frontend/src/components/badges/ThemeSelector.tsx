@@ -38,7 +38,10 @@ export function ThemeSelector({
           </p>
           {onPreviewAs && previewAs && (
             <SegmentedGroup label="View as">
-              <SegmentedOption selected={previewAs === "LIGHT"} onClick={() => onPreviewAs("LIGHT")}>
+              <SegmentedOption
+                selected={previewAs === "LIGHT"}
+                onClick={() => onPreviewAs("LIGHT")}
+              >
                 View as Light
               </SegmentedOption>
               <SegmentedOption selected={previewAs === "DARK"} onClick={() => onPreviewAs("DARK")}>

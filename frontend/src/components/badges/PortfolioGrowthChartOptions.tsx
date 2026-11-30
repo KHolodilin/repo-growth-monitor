@@ -17,10 +17,7 @@ export function PortfolioGrowthChartOptions({
       <div className="space-y-2">
         <p className="text-sm font-medium text-foreground">Chart mode</p>
         <SegmentedGroup label="Portfolio growth mode">
-          <SegmentedOption
-            selected={mode === "TOTAL_STARS"}
-            onClick={() => onMode("TOTAL_STARS")}
-          >
+          <SegmentedOption selected={mode === "TOTAL_STARS"} onClick={() => onMode("TOTAL_STARS")}>
             Total over time
           </SegmentedOption>
           <SegmentedOption

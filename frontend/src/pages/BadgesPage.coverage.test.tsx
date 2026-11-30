@@ -557,7 +557,9 @@ describe("BadgesPage coverage", () => {
     renderAt("/admin/owners/Alpha/badges");
     expect(await screen.findByText(/VISITORS/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Copy Markdown" }));
-    await waitFor(() => expect(copyText).toHaveBeenCalledWith("![inline](https://example/inline.svg)"));
+    await waitFor(() =>
+      expect(copyText).toHaveBeenCalledWith("![inline](https://example/inline.svg)"),
+    );
     expect(getBadgeEmbedCode).not.toHaveBeenCalled();
   });
 

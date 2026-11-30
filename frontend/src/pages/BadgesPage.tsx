@@ -33,12 +33,7 @@ import {
   type BadgeUiType,
 } from "../lib/badges/prefs";
 import { applyIfCurrent, idlePreview, loadPreview, type PreviewState } from "../lib/badges/preview";
-import type {
-  BadgeConfig,
-  BadgeKitRecord,
-  BadgeRecord,
-  SavedBadgeRef,
-} from "../lib/badges/types";
+import type { BadgeConfig, BadgeKitRecord, BadgeRecord, SavedBadgeRef } from "../lib/badges/types";
 import {
   findOwnerByLogin,
   findRepositoryByName,
@@ -100,12 +95,7 @@ export function BadgesPage() {
     config.selection === "MANUAL" &&
     config.repositoryIds.length === 0;
   const canSave =
-    Boolean(ownerCard) &&
-    nameOk &&
-    !needsRepository &&
-    !manualOverLimit &&
-    !manualEmpty &&
-    !saving;
+    Boolean(ownerCard) && nameOk && !needsRepository && !manualOverLimit && !manualEmpty && !saving;
 
   const displayPreview: PreviewState = needsRepository
     ? {
@@ -263,8 +253,7 @@ export function BadgesPage() {
     const generation = previewGen.current + 1;
     previewGen.current = generation;
 
-    const previewConfig =
-      config.theme === "AUTO" ? { ...config, theme: previewAs } : config;
+    const previewConfig = config.theme === "AUTO" ? { ...config, theme: previewAs } : config;
 
     void loadPreview(
       ownerCard.ownerId,
@@ -444,9 +433,7 @@ export function BadgesPage() {
   async function onDeleteBadge(badge: BadgeRecord) {
     setMenuBadgeId(null);
     const label = badge.name?.trim() || badge.publicId;
-    const ok = window.confirm(
-      `Delete “${label}”? Public image URLs will stop working.`,
-    );
+    const ok = window.confirm(`Delete “${label}”? Public image URLs will stop working.`);
     if (!ok) {
       return;
     }
@@ -559,9 +546,7 @@ export function BadgesPage() {
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           Create a README badge
         </h1>
-        <p className="text-sm text-muted-foreground">
-          A live image of your repository portfolio.
-        </p>
+        <p className="text-sm text-muted-foreground">A live image of your repository portfolio.</p>
       </div>
 
       <BadgeTypeSelector
@@ -692,7 +677,9 @@ export function BadgesPage() {
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {BADGE_TYPE_LABELS[badge.type]}
-                    {badge.config && "ranking" in badge.config && (badge.config as { ranking?: string }).ranking
+                    {badge.config &&
+                    "ranking" in badge.config &&
+                    (badge.config as { ranking?: string }).ranking
                       ? ` · ${String((badge.config as { ranking?: string }).ranking)}`
                       : ""}
                     {` · ${badge.publicId}`}
@@ -802,7 +789,10 @@ export function BadgesPage() {
       )}
 
       {toast && (
-        <p role="status" className="fixed right-4 bottom-4 z-20 rounded-md bg-foreground px-3 py-2 text-sm text-background shadow-lg">
+        <p
+          role="status"
+          className="fixed right-4 bottom-4 z-20 rounded-md bg-foreground px-3 py-2 text-sm text-background shadow-lg"
+        >
           {toast}
         </p>
       )}
@@ -814,15 +804,12 @@ export function BadgesPage() {
   );
 }
 
-function ConstructorBreadcrumb({
-  owner,
-  ownerTo,
-}: {
-  owner: string | null;
-  ownerTo?: string;
-}) {
+function ConstructorBreadcrumb({ owner, ownerTo }: { owner: string | null; ownerTo?: string }) {
   return (
-    <nav className="flex flex-wrap items-center text-sm text-muted-foreground" aria-label="Breadcrumb">
+    <nav
+      className="flex flex-wrap items-center text-sm text-muted-foreground"
+      aria-label="Breadcrumb"
+    >
       <Link className="hover:text-foreground" to="/">
         Home
       </Link>
@@ -867,9 +854,7 @@ function normalizeLoadedConfig(badge: BadgeRecord): BadgeConfig {
   } as BadgeConfig;
 
   if (merged.type === "TOP_REPOSITORIES") {
-    const selection =
-      raw.selection ??
-      (raw.selectionMode === "MANUAL" ? "MANUAL" : "AUTO");
+    const selection = raw.selection ?? (raw.selectionMode === "MANUAL" ? "MANUAL" : "AUTO");
     const ranking = (raw.ranking ??
       (raw.rankBy === "UNIQUE_CONTRIBUTORS" ? "CONTRIBUTORS" : raw.rankBy) ??
       "STARS") as typeof merged.ranking;

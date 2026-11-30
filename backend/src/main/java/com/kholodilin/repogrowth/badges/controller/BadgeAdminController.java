@@ -170,13 +170,6 @@ public class BadgeAdminController {
       @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
     BadgeTheme theme = validator.requireTheme(request.theme());
     Period period = validator.requirePeriod(request.period());
-    BadgeKitConfig config =
-        new BadgeKitConfig(
-            request.includeCompactProfile() == null || request.includeCompactProfile(),
-            request.includeRepositoryTraffic() == null || request.includeRepositoryTraffic(),
-            request.includePortfolioGrowth() == null || request.includePortfolioGrowth(),
-            request.includeTopRepositories() == null || request.includeTopRepositories(),
-            request.showOwner() == null || request.showOwner());
     BadgeKitRecord created =
         kits.create(
             ownerId,
@@ -185,7 +178,7 @@ public class BadgeAdminController {
             theme,
             period,
             request.trafficRepositoryId(),
-            config);
+            kitConfigFrom(request));
     return ResponseEntity.created(URI.create("/api/v1/admin/badge-kits/" + created.id()))
         .body(toKitResponse(created));
   }
@@ -200,13 +193,7 @@ public class BadgeAdminController {
     BadgeKitRecord existing = kits.get(kitId);
     BadgeTheme theme = validator.requireTheme(request.theme());
     Period period = validator.requirePeriod(request.period());
-    BadgeKitConfig config =
-        new BadgeKitConfig(
-            request.includeCompactProfile() == null || request.includeCompactProfile(),
-            request.includeRepositoryTraffic() == null || request.includeRepositoryTraffic(),
-            request.includePortfolioGrowth() == null || request.includePortfolioGrowth(),
-            request.includeTopRepositories() == null || request.includeTopRepositories(),
-            request.showOwner() == null || request.showOwner());
+    BadgeKitConfig config = kitConfigFrom(request);
     long version = request.version() == null ? existing.version() : request.version();
     List<BadgeKitBlock> blocks =
         request.blocks() == null
@@ -323,6 +310,15 @@ public class BadgeAdminController {
       throw ApiException.unauthorized("Authentication required");
     }
     return principal.userId();
+  }
+
+  private static BadgeKitConfig kitConfigFrom(KitUpsertRequest request) {
+    return new BadgeKitConfig(
+        request.includeCompactProfile() == null || request.includeCompactProfile(),
+        request.includeRepositoryTraffic() == null || request.includeRepositoryTraffic(),
+        request.includePortfolioGrowth() == null || request.includePortfolioGrowth(),
+        request.includeTopRepositories() == null || request.includeTopRepositories(),
+        request.showOwner() == null || request.showOwner());
   }
 
   public record BadgeUpsertRequest(

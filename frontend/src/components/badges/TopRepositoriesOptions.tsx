@@ -1,8 +1,4 @@
-import {
-  METRIC_LABELS,
-  TOP_STATS_METRICS,
-  TOP_TRAFFIC_METRICS,
-} from "../../lib/badges/config";
+import { METRIC_LABELS, TOP_STATS_METRICS, TOP_TRAFFIC_METRICS } from "../../lib/badges/config";
 import type { TopCount, TopRankingMetric, TopSelectionMode } from "../../lib/badges/types";
 import { SegmentedGroup, SegmentedOption, ToggleRow } from "./segmented";
 import type { RepoOption } from "./RepositorySelection";
@@ -207,7 +203,11 @@ export function TopRepositoriesOptions({
           checked={showComparisonBars}
           onChange={onShowComparisonBars}
         />
-        <ToggleRow label="Exclude archived" checked={excludeArchived} onChange={onExcludeArchived} />
+        <ToggleRow
+          label="Exclude archived"
+          checked={excludeArchived}
+          onChange={onExcludeArchived}
+        />
         <ToggleRow label="Exclude forks" checked={excludeForks} onChange={onExcludeForks} />
         <ToggleRow label="Show owner" checked={showOwner} onChange={onShowOwner} />
       </div>

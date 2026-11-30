@@ -152,9 +152,7 @@ describe("badges preview race", () => {
       .mockResolvedValueOnce(markup("<svg>compact</svg>"))
       .mockResolvedValueOnce(markup("<svg>traffic</svg>"))
       .mockResolvedValueOnce(markup('<svg data-status="partial">growth</svg>'))
-      .mockResolvedValueOnce(
-        markup('<div data-rgm-top-repos="1">top</div>', "text/html"),
-      );
+      .mockResolvedValueOnce(markup('<div data-rgm-top-repos="1">top</div>', "text/html"));
 
     const states: { status: string; svg: string | null; contentType: string | null }[] = [];
     await loadPreview(1, defaultConfig("PROFILE_KIT"), 1, (_g, state) => {
@@ -192,7 +190,9 @@ describe("badges preview race", () => {
     expect(previewBadge).not.toHaveBeenCalled();
     expect(emptyStates.at(-1)).toBe("empty");
 
-    previewBadge.mockResolvedValueOnce(markup("<svg>a</svg>")).mockResolvedValueOnce(markup("<svg>b</svg>"));
+    previewBadge
+      .mockResolvedValueOnce(markup("<svg>a</svg>"))
+      .mockResolvedValueOnce(markup("<svg>b</svg>"));
     const svgOnly: string[] = [];
     await loadPreview(
       1,
