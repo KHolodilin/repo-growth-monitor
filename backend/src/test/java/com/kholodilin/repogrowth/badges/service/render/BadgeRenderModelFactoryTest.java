@@ -14,7 +14,7 @@ import com.kholodilin.repogrowth.badges.model.render.CompactBadgeModel;
 import com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
 import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshot;
-import com.kholodilin.repogrowth.badges.support.BadgeTestSupport;
+import com.kholodilin.repogrowth.badges.service.BadgeTestSupport;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import java.time.LocalDate;
 import java.util.List;

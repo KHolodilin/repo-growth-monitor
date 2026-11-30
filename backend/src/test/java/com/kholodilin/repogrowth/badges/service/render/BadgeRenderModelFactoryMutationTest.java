@@ -22,7 +22,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
-import com.kholodilin.repogrowth.badges.support.BadgeTestSupport;
+import com.kholodilin.repogrowth.badges.service.BadgeTestSupport;
 import org.junit.jupiter.api.Test;
 
 class BadgeRenderModelFactoryMutationTest {

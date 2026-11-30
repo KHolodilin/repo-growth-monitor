@@ -112,6 +112,10 @@ public class BadgeManagementService {
     return codec.read(record.badgeType(), record.configJson());
   }
 
+  public String nameOf(BadgeRecord badge) {
+    return codec.readName(badge.configJson());
+  }
+
   private BadgeRecord insert(
       long ownerId,
       BadgeType type,

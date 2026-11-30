@@ -133,7 +133,7 @@ class BadgeConfigValidatorTest {
             validator.validate(
                 BadgeType.TOP_REPOSITORIES,
                 new TopRepositoriesConfig(
-                    5,
+                    7,
                     TopRepositoriesConfig.SelectionMode.AUTOMATIC,
                     BadgeMetric.STARS,
                     List.of(),
@@ -155,7 +155,7 @@ class BadgeConfigValidatorTest {
                 new TopRepositoriesConfig(
                     6,
                     TopRepositoriesConfig.SelectionMode.AUTOMATIC,
-                    BadgeMetric.FORKS,
+                    BadgeMetric.REPOSITORIES,
                     List.of(),
                     true,
                     true,

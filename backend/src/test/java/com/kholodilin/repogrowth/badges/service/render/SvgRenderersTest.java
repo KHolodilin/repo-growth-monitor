@@ -13,7 +13,7 @@ import com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel;
 import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
 import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.model.render.ViewCounterModel;
-import com.kholodilin.repogrowth.badges.support.BadgeTestSupport;
+import com.kholodilin.repogrowth.badges.service.BadgeTestSupport;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;

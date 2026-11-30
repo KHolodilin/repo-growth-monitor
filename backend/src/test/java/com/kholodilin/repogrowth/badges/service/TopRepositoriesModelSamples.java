@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.badges.support;
+package com.kholodilin.repogrowth.badges.service;
 
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;

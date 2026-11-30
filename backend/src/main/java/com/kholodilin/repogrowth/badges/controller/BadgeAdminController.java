@@ -7,7 +7,6 @@ import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.BadgeConfig;
 import com.kholodilin.repogrowth.badges.model.config.BadgeKitConfig;
-import com.kholodilin.repogrowth.badges.repository.BadgeConfigCodec;
 import com.kholodilin.repogrowth.badges.service.BadgeClickStatsService;
 import com.kholodilin.repogrowth.badges.service.BadgeConfigFactory;
 import com.kholodilin.repogrowth.badges.service.BadgeConfigValidator;
@@ -51,7 +50,6 @@ public class BadgeAdminController {
   private final BadgeConfigFactory configs;
   private final BadgeConfigValidator validator;
   private final RepositoryService repositories;
-  private final BadgeConfigCodec codec;
 
   public BadgeAdminController(
       BadgeManagementService management,
@@ -62,8 +60,7 @@ public class BadgeAdminController {
       EmbedCodeExporter embeds,
       BadgeConfigFactory configs,
       BadgeConfigValidator validator,
-      RepositoryService repositories,
-      BadgeConfigCodec codec) {
+      RepositoryService repositories) {
     this.management = management;
     this.kits = kits;
     this.previews = previews;
@@ -73,7 +70,6 @@ public class BadgeAdminController {
     this.configs = configs;
     this.validator = validator;
     this.repositories = repositories;
-    this.codec = codec;
   }
 
   @GetMapping("/owners/{ownerId}/badges")
@@ -294,7 +290,7 @@ public class BadgeAdminController {
         badge.theme().name(),
         badge.period().wire(),
         management.configOf(badge),
-        codec.readName(badge.configJson()),
+        management.nameOf(badge),
         badge.published(),
         badge.version(),
         badge.loadCount(),

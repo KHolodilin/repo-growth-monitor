@@ -23,12 +23,18 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class BadgeConfigValidator {
-  private static final Set<Integer> TOP_COUNTS = Set.of(4, 6, 10);
+  /** Preferred 3/5/10; legacy 4/6 remain valid until the user changes them. */
+  private static final Set<Integer> TOP_COUNTS = Set.of(3, 4, 5, 6, 10);
+
   private static final Set<BadgeMetric> TOP_RANK =
       EnumSet.of(
           BadgeMetric.STARS,
+          BadgeMetric.FORKS,
+          BadgeMetric.WATCHERS,
+          BadgeMetric.UNIQUE_CONTRIBUTORS,
           BadgeMetric.VIEWS,
           BadgeMetric.VISITORS,
+          BadgeMetric.CLONES,
           BadgeMetric.UNIQUE_CLONERS,
           BadgeMetric.STARS_GAINED);
   private static final Set<BadgeMetric> PROFILE_ALLOWED =
@@ -39,6 +45,7 @@ public class BadgeConfigValidator {
           BadgeMetric.UNIQUE_CONTRIBUTORS,
           BadgeMetric.VIEWS,
           BadgeMetric.VISITORS,
+          BadgeMetric.CLONES,
           BadgeMetric.UNIQUE_CLONERS,
           BadgeMetric.REPOSITORIES,
           BadgeMetric.PROFILE_VIEWS);
@@ -50,6 +57,7 @@ public class BadgeConfigValidator {
           BadgeMetric.UNIQUE_CONTRIBUTORS,
           BadgeMetric.VIEWS,
           BadgeMetric.VISITORS,
+          BadgeMetric.CLONES,
           BadgeMetric.UNIQUE_CLONERS);
 
   private final RepositoryService repositories;
@@ -130,7 +138,7 @@ public class BadgeConfigValidator {
       throw ApiException.validation("Top repositories badge must not bind a single repository");
     }
     if (!TOP_COUNTS.contains(config.count())) {
-      throw ApiException.validation("Top count must be 4, 6, or 10");
+      throw ApiException.validation("Top count must be 3, 5, or 10 (legacy 4 or 6 allowed)");
     }
     if (!TOP_RANK.contains(config.rankBy())) {
       throw ApiException.validation("Unsupported rank metric: " + config.rankBy());
