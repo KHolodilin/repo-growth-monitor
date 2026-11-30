@@ -11,13 +11,14 @@ public enum BadgeMetric {
   UNIQUE_CONTRIBUTORS,
   VIEWS,
   VISITORS,
+  CLONES,
   UNIQUE_CLONERS,
   REPOSITORIES,
   PROFILE_VIEWS,
   STARS_GAINED;
 
   private static final Set<BadgeMetric> STATS = Set.of(STARS, FORKS, WATCHERS, UNIQUE_CONTRIBUTORS);
-  private static final Set<BadgeMetric> TRAFFIC = Set.of(VIEWS, VISITORS, UNIQUE_CLONERS);
+  private static final Set<BadgeMetric> TRAFFIC = Set.of(VIEWS, VISITORS, CLONES, UNIQUE_CLONERS);
 
   public boolean isStats() {
     return STATS.contains(this);
@@ -39,6 +40,7 @@ public enum BadgeMetric {
       case UNIQUE_CONTRIBUTORS -> "Unique Contributors";
       case VIEWS -> "Views";
       case VISITORS -> "Visitors";
+      case CLONES -> "Clones";
       case UNIQUE_CLONERS -> "Unique Cloners";
       case REPOSITORIES -> "Repositories";
       case PROFILE_VIEWS -> "Profile views";

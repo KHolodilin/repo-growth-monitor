@@ -1,47 +1,38 @@
 import type { PortfolioGrowthMode } from "../../lib/badges/types";
-import { cn } from "../../lib/utils";
+import { SegmentedGroup, SegmentedOption, ToggleRow } from "./segmented";
 
 export function PortfolioGrowthChartOptions({
   mode,
+  showOwner,
   onMode,
+  onShowOwner,
 }: {
   mode: PortfolioGrowthMode;
+  showOwner: boolean;
   onMode: (mode: PortfolioGrowthMode) => void;
+  onShowOwner: (value: boolean) => void;
 }) {
   return (
-    <div className="space-y-2">
-      <p className="text-sm font-medium text-foreground">Chart mode</p>
-      <div
-        className="flex max-w-full flex-wrap gap-1 rounded-lg border bg-muted p-1"
-        role="group"
-        aria-label="Portfolio growth mode"
-      >
-        {(
-          [
-            ["TOTAL_STARS", "Total stars over time"],
-            ["STARS_GAINED_PER_DAY", "Stars gained per day"],
-          ] as const
-        ).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            className={cn(
-              "rounded-md px-3 py-1.5 text-sm font-medium",
-              mode === value
-                ? "bg-card text-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-            aria-pressed={mode === value}
-            onClick={() => onMode(value)}
+    <div className="space-y-4">
+      <div className="space-y-2">
+        <p className="text-sm font-medium text-foreground">Chart mode</p>
+        <SegmentedGroup label="Portfolio growth mode">
+          <SegmentedOption
+            selected={mode === "TOTAL_STARS"}
+            onClick={() => onMode("TOTAL_STARS")}
           >
-            {label}
-          </button>
-        ))}
+            Total over time
+          </SegmentedOption>
+          <SegmentedOption
+            selected={mode === "STARS_GAINED_PER_DAY"}
+            onClick={() => onMode("STARS_GAINED_PER_DAY")}
+          >
+            Gained per day
+          </SegmentedOption>
+        </SegmentedGroup>
+        <p className="text-xs text-muted-foreground">All publishable tracked repositories</p>
       </div>
-      <p className="text-xs text-muted-foreground">
-        Uses all publishable tracked repositories for this owner. Not switchable to a single
-        repository.
-      </p>
+      <ToggleRow label="Show owner" checked={showOwner} onChange={onShowOwner} />
     </div>
   );
 }

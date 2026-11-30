@@ -45,11 +45,13 @@ export function BadgePreview({
   svg,
   contentType = null,
   message,
+  onRetry,
 }: {
   status: PreviewStatus;
   svg: string | null;
   contentType?: string | null;
   message: string | null;
+  onRetry?: () => void;
 }) {
   const html = Boolean(svg && isHtmlMarkup(svg, contentType));
   const showHtmlFrame = Boolean(
@@ -57,8 +59,11 @@ export function BadgePreview({
   );
 
   return (
-    <section className="space-y-3" aria-label="Badge preview">
-      <h2 className="text-sm font-medium text-foreground">Preview</h2>
+    <section className="space-y-3 rounded-xl border bg-card p-5 shadow-xs" aria-label="Live preview">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-sm font-medium text-foreground">Live preview</h2>
+        <p className="text-xs text-muted-foreground">Actual size · 360 px</p>
+      </div>
       {status === "loading" && !svg && <Skeleton className="h-28 w-full" />}
       {status === "forbidden" && (
         <p
@@ -69,12 +74,23 @@ export function BadgePreview({
         </p>
       )}
       {status === "error" && (
-        <p
-          role="alert"
-          className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900"
-        >
-          {message ?? "Preview failed."}
-        </p>
+        <div className="space-y-2">
+          <p
+            role="alert"
+            className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900"
+          >
+            {message ?? "Preview unavailable"}
+          </p>
+          {onRetry && (
+            <button
+              type="button"
+              className="text-sm font-medium text-primary hover:underline"
+              onClick={onRetry}
+            >
+              Retry
+            </button>
+          )}
+        </div>
       )}
       {status === "empty" && (
         <p className="rounded-md border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
@@ -90,11 +106,11 @@ export function BadgePreview({
         </p>
       )}
       {showHtmlFrame && svg && (
-        <div className="max-w-full overflow-x-auto rounded-md border bg-card p-4">
+        <div className="max-w-full overflow-x-auto rounded-md border bg-muted/30 p-4">
           <iframe
-            title="Top repositories widget preview"
+            title="Badge preview"
             className="block border-0 bg-transparent"
-            style={{ minHeight: 280, height: 420, width: "100%", minWidth: 680 }}
+            style={{ minHeight: 280, height: 420, width: "100%", maxWidth: 360 }}
             sandbox="allow-popups allow-popups-to-escape-sandbox"
             srcDoc={wrapHtmlPreviewDocument(svg)}
           />
@@ -102,10 +118,8 @@ export function BadgePreview({
       )}
       {svg && (status === "ready" || status === "partial" || status === "loading") && !html && (
         <div
-          className="flex max-w-full flex-col gap-4 overflow-hidden rounded-md border bg-card p-4 [&_svg]:block [&_svg]:h-auto [&_svg]:max-w-full"
+          className="flex max-w-[360px] flex-col gap-4 overflow-hidden rounded-md border bg-muted/30 p-4 [&_svg]:block [&_svg]:h-auto [&_svg]:max-w-full"
           // SVG comes from the admin preview pipeline (trusted same-origin response).
-          // Constrained for constructor preview; embed/README export keeps intrinsic width.
-          // Profile kit may inject multiple child SVGs in README order.
           dangerouslySetInnerHTML={{ __html: svg }}
         />
       )}

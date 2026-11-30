@@ -141,7 +141,7 @@ describe("BadgesPage extra flows", () => {
     await waitFor(() => expect(previewBadge.mock.calls.length).toBe(callsBeforeKit + 4));
     expect(screen.queryByText(/Save the kit to generate embed codes/i)).not.toBeInTheDocument();
     expect((await screen.findAllByText("ok")).length).toBe(4);
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
     await waitFor(() => expect(createBadgeKit).toHaveBeenCalled());
     expect(await screen.findByText("![kit](x)")).toBeInTheDocument();
     // Preview images remain after Save (embed markdown is additive).
@@ -185,10 +185,12 @@ describe("BadgesPage extra flows", () => {
 
     renderAt("/admin/owners/Alpha/badges");
     expect(await screen.findByText(/abc/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /More actions for/ }));
     await user.click(screen.getByRole("button", { name: "Unpublish" }));
     await waitFor(() =>
       expect(updateBadgePublication).toHaveBeenCalledWith(5, { published: false }),
     );
+    await user.click(screen.getByRole("button", { name: /More actions for/ }));
     await user.click(screen.getByRole("button", { name: "Click statistics" }));
     expect(await screen.findByText(/No clicks or loads recorded yet/)).toBeInTheDocument();
   });
@@ -225,10 +227,12 @@ describe("BadgesPage extra flows", () => {
     renderAt("/admin/owners/Alpha/badges");
     expect(await screen.findByText(/abc/)).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Profile" }));
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
     expect(await screen.findByText(/!\[abc\]/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /More actions for/ }));
     await user.click(screen.getByRole("button", { name: "Click statistics" }));
     expect(await screen.findByText(/No clicks or loads recorded yet/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /More actions for/ }));
     await user.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(deleteBadge).toHaveBeenCalledWith(5));
     await waitFor(() => expect(screen.queryByText(/abc/)).not.toBeInTheDocument());
@@ -257,12 +261,14 @@ describe("BadgesPage extra flows", () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     renderAt("/admin/owners/Alpha/badges");
     expect(await screen.findByText(/abc/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /More actions for/ }));
     await user.click(screen.getByRole("button", { name: "Delete" }));
     expect(deleteBadge).not.toHaveBeenCalled();
     expect(screen.getByText(/abc/)).toBeInTheDocument();
 
     confirm.mockReturnValue(true);
     deleteBadge.mockRejectedValue(new Error("boom-delete"));
+    await user.click(screen.getByRole("button", { name: /More actions for/ }));
     await user.click(screen.getByRole("button", { name: "Delete" }));
     expect(await screen.findByText("boom-delete")).toBeInTheDocument();
   });
@@ -288,7 +294,7 @@ describe("BadgesPage extra flows", () => {
 
     renderAt("/admin/owners/Alpha/badges");
     await user.click(await screen.findByRole("tab", { name: "Profile kit" }));
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
     expect(await screen.findByRole("button", { name: "Delete kit" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Delete kit" }));
     await waitFor(() => expect(deleteBadgeKit).toHaveBeenCalledWith(9));
@@ -307,7 +313,7 @@ describe("BadgesPage extra flows", () => {
       config: { type: "PROFILE_KIT" },
       blocks: [],
     });
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
     expect(await screen.findByRole("button", { name: "Delete kit" })).toBeInTheDocument();
     confirm.mockReturnValue(false);
     await user.click(screen.getByRole("button", { name: "Delete kit" }));
@@ -340,7 +346,7 @@ describe("BadgesPage extra flows", () => {
     await user.click(screen.getByRole("tab", { name: "Repository" }));
     // repos load with demo selected as first for REPOSITORY default
     createBadge.mockRejectedValueOnce(new ApiError(403, "Admin role required"));
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Admin role required");
   });
 
@@ -356,9 +362,10 @@ describe("BadgesPage extra flows", () => {
     listOwnerBadges.mockRejectedValueOnce(new Error("list failed"));
     previewBadge.mockResolvedValue({ markup: "<svg/>", contentType: "image/svg+xml" });
     renderAt("/admin/owners/Alpha/badges");
-    expect(await screen.findByRole("tab", { name: "Profile" })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: "Top repositories" })).toBeInTheDocument();
     await waitFor(() => expect(listOwnerBadges).toHaveBeenCalled());
-    expect(screen.queryByText(/list failed/i)).not.toBeInTheDocument();
+    expect(await screen.findByText(/list failed/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 
   it("requires repository before save for repository badges", async () => {
@@ -369,11 +376,10 @@ describe("BadgesPage extra flows", () => {
     previewBadge.mockResolvedValue({ markup: "", contentType: "image/svg+xml" });
 
     renderAt("/admin/owners/Alpha/badges");
-    await screen.findByRole("tab", { name: "Profile" });
+    await screen.findByRole("tab", { name: "Top repositories" });
     await user.click(screen.getByRole("tab", { name: "Repository" }));
-    expect(await screen.findByText(/Select a repository to preview/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Select a repository before saving");
+    expect(await screen.findByText(/Select a repository/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save badge & get Markdown" })).toBeDisabled();
   });
 
   it("matches repository query from loaded list and paginates repos", async () => {
@@ -402,7 +408,7 @@ describe("BadgesPage extra flows", () => {
     renderAt("/admin/owners/Alpha/badges");
     await screen.findByRole("tab", { name: "Profile kit" });
     await user.click(screen.getByRole("tab", { name: "Profile" }));
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("save exploded");
     cleanup();
 
@@ -436,13 +442,16 @@ describe("BadgesPage extra flows", () => {
     renderAt("/admin/owners/Alpha/badges");
     await screen.findByText(/abc/);
     await user.click(screen.getByRole("tab", { name: "Profile" }));
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
     await waitFor(() => expect(screen.getByText("md")).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: /More actions for/ }));
     await user.click(screen.getByRole("button", { name: "Unpublish" }));
     await waitFor(() => expect(updateBadgePublication).toHaveBeenCalled());
-    expect(await screen.findByText("(unpublished)")).toBeInTheDocument();
+    expect(await screen.findByText("Unpublished")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /More actions for/ }));
     await user.click(screen.getByRole("button", { name: "Publish" }));
     expect(await screen.findByText("pub failed")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /More actions for/ }));
     await user.click(screen.getByRole("button", { name: "Click statistics" }));
     await user.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByLabelText(/Click statistics for/)).not.toBeInTheDocument();
@@ -542,21 +551,24 @@ describe("BadgesPage extra flows", () => {
     renderAt("/admin/owners/Alpha/badges");
     expect(await screen.findByText(/abc/)).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Profile" }));
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
     await waitFor(() => expect(createBadge).toHaveBeenCalled());
     expect(await screen.findByText("![other](x)")).toBeInTheDocument();
 
+    await user.click(screen.getByRole("button", { name: /More actions for/ }));
     await user.click(screen.getByRole("button", { name: "Unpublish" }));
     expect(await screen.findByText("Publication update failed")).toBeInTheDocument();
 
+    await user.click(screen.getByRole("button", { name: /More actions for/ }));
     await user.click(screen.getByRole("button", { name: "Delete" }));
     expect(await screen.findByText("Delete failed")).toBeInTheDocument();
     expect(screen.getByText(/abc/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "New badge" }));
+    await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
     expect(await screen.findByText("Admin role required")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
     expect(await screen.findByText("Save failed")).toBeInTheDocument();
   });
 
@@ -590,7 +602,7 @@ describe("BadgesPage extra flows", () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     renderAt("/admin/owners/Alpha/badges");
     await user.click(await screen.findByRole("tab", { name: "Profile kit" }));
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
     expect(await screen.findByRole("button", { name: "Delete kit" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Delete kit" }));
     expect(await screen.findByText("kit boom")).toBeInTheDocument();

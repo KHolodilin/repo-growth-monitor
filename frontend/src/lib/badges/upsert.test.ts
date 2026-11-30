@@ -19,13 +19,15 @@ describe("badge upsert wire mapping", () => {
     const body = toBadgeUpsertBody(config, { version: 3, publicProjection: false });
     expect(body).toMatchObject({
       type: "PROFILE",
-      theme: "LIGHT",
+      theme: "DARK",
       period: "30d",
-      format: "COMPACT",
-      metrics: ["STARS", "FORKS", "PROFILE_VIEWS"],
-      showChange: true,
+      name: "Profile statistics",
+      showOwner: true,
+      format: "STATISTICS_CARD",
+      metrics: ["STARS", "FORKS", "VIEWS"],
+      showChange: false,
       showMiniCharts: false,
-      includeProfileViews: true,
+      includeProfileViews: false,
       version: 3,
       publicProjection: false,
     });
@@ -38,12 +40,15 @@ describe("badge upsert wire mapping", () => {
       type: "REPOSITORY",
       repositoryId: 42,
       format: "STATISTICS_CARD",
-      metrics: ["VIEWS", "VISITORS", "UNIQUE_CLONERS"],
+      metrics: ["STARS", "FORKS", "UNIQUE_CONTRIBUTORS"],
+      showOwner: true,
     });
     expect(toBadgeUpsertBody(defaultConfig("VIEW_COUNTER") as never)).toEqual({
       type: "VIEW_COUNTER",
-      theme: "LIGHT",
+      theme: "DARK",
       period: "30d",
+      name: "Profile view counter",
+      showOwner: true,
     });
   });
 
@@ -51,15 +56,18 @@ describe("badge upsert wire mapping", () => {
     const config = defaultConfig("TOP_REPOSITORIES") as TopRepositoriesConfig;
     expect(toBadgeUpsertBody(config)).toMatchObject({
       type: "TOP_REPOSITORIES",
-      topCount: 6,
+      topCount: 3,
       selectionMode: "AUTOMATIC",
       rankBy: "STARS",
+      showPortfolioTotal: true,
+      showComparisonBars: true,
+      showOwner: true,
     });
     expect(
       toBadgeUpsertBody({
         ...config,
         selection: "MANUAL",
-        ranking: "CONTRIBUTORS" as never,
+        ranking: "CONTRIBUTORS",
         repositoryIds: [1, 2],
       }),
     ).toMatchObject({
@@ -73,13 +81,16 @@ describe("badge upsert wire mapping", () => {
     expect(toBadgeUpsertBody(defaultConfig("PORTFOLIO_GROWTH") as never)).toMatchObject({
       type: "PORTFOLIO_GROWTH",
       portfolioMode: "TOTAL_STARS",
+      showOwner: true,
     });
     const kit = defaultConfig("PROFILE_KIT") as ProfileKitConfig;
     expect(
       toKitUpsertBody(kit, { version: 2, published: true, trafficRepositoryId: 9 }),
     ).toMatchObject({
-      theme: "LIGHT",
+      theme: "DARK",
       period: "30d",
+      name: "My GitHub profile kit",
+      showOwner: true,
       includeCompactProfile: true,
       includeRepositoryTraffic: true,
       includePortfolioGrowth: true,

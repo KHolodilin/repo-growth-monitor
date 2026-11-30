@@ -446,6 +446,24 @@ public class BadgeMetricsSnapshotService {
           rankValues.put(repo.id(), (long) repo.stars());
         }
       }
+      case FORKS -> {
+        for (Repository repo : filtered) {
+          rankValues.put(repo.id(), (long) repo.forks());
+        }
+      }
+      case WATCHERS -> {
+        for (Repository repo : filtered) {
+          Integer watchers = repo.watchers();
+          if (watchers != null) {
+            rankValues.put(repo.id(), watchers.longValue());
+          }
+        }
+      }
+      case UNIQUE_CONTRIBUTORS -> {
+        for (Repository repo : filtered) {
+          rankValues.put(repo.id(), (long) repo.contributors());
+        }
+      }
       case STARS_GAINED -> {
         List<RepositoryStatDay> start =
             stats.latestTrackedDailyStatsOnOrBefore(range.from().minusDays(1));
@@ -461,13 +479,14 @@ public class BadgeMetricsSnapshotService {
           rankValues.put(repo.id(), (long) repo.stars() - before);
         }
       }
-      case VIEWS, VISITORS, UNIQUE_CLONERS -> {
+      case VIEWS, VISITORS, CLONES, UNIQUE_CLONERS -> {
         for (Repository repo : filtered) {
           TrafficTotals totals = traffic.totalsInRange(repo.id(), range.from(), range.to());
           long value =
               switch (config.rankBy()) {
                 case VIEWS -> totals.views();
                 case VISITORS -> totals.uniqueVisitors();
+                case CLONES -> totals.clones();
                 case UNIQUE_CLONERS -> totals.uniqueCloners();
                 default -> 0L;
               };

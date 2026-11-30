@@ -13,7 +13,7 @@ import type {
 } from "./types";
 
 export const DEFAULT_BADGE_PERIOD: BadgePeriod = "30d";
-export const DEFAULT_BADGE_THEME: BadgeTheme = "LIGHT";
+export const DEFAULT_BADGE_THEME: BadgeTheme = "DARK";
 
 export const PROFILE_METRICS: BadgeMetric[] = [
   "STARS",
@@ -22,9 +22,8 @@ export const PROFILE_METRICS: BadgeMetric[] = [
   "CONTRIBUTORS",
   "VIEWS",
   "VISITORS",
+  "CLONES",
   "UNIQUE_CLONERS",
-  "REPOSITORIES",
-  "PROFILE_VIEWS",
 ];
 
 export const REPOSITORY_METRICS: BadgeMetric[] = [
@@ -34,16 +33,20 @@ export const REPOSITORY_METRICS: BadgeMetric[] = [
   "CONTRIBUTORS",
   "VIEWS",
   "VISITORS",
+  "CLONES",
   "UNIQUE_CLONERS",
 ];
 
-export const KIT_COMPACT_DEFAULT: BadgeMetric[] = ["STARS", "FORKS", "PROFILE_VIEWS"];
+export const TOP_STATS_METRICS = ["STARS", "FORKS", "WATCHERS", "CONTRIBUTORS"] as const;
+export const TOP_TRAFFIC_METRICS = ["VIEWS", "VISITORS", "CLONES", "UNIQUE_CLONERS"] as const;
+
+export const KIT_COMPACT_DEFAULT: BadgeMetric[] = ["STARS", "FORKS", "CONTRIBUTORS"];
 export const KIT_TRAFFIC_DEFAULT: BadgeMetric[] = ["VIEWS", "VISITORS", "UNIQUE_CLONERS"];
 
 export const BADGE_TYPE_LABELS: Record<BadgeType, string> = {
   PROFILE: "Profile",
   REPOSITORY: "Repository",
-  PORTFOLIO_GROWTH: "Portfolio growth chart",
+  PORTFOLIO_GROWTH: "Portfolio growth",
   TOP_REPOSITORIES: "Top repositories",
   VIEW_COUNTER: "View counter",
   PROFILE_KIT: "Profile kit",
@@ -53,26 +56,49 @@ export const METRIC_LABELS: Record<BadgeMetric, string> = {
   STARS: "Stars",
   FORKS: "Forks",
   WATCHERS: "Watchers",
-  CONTRIBUTORS: "Unique Contributors",
+  CONTRIBUTORS: "Contributors",
   VIEWS: "Views",
   VISITORS: "Visitors",
-  UNIQUE_CLONERS: "Unique Cloners",
+  CLONES: "Clones",
+  UNIQUE_CLONERS: "Unique cloners",
   REPOSITORIES: "Repositories",
   PROFILE_VIEWS: "Profile views",
 };
 
+export const DEFAULT_BADGE_NAMES: Record<BadgeType, string> = {
+  TOP_REPOSITORIES: "Top repositories by stars",
+  PROFILE: "Profile statistics",
+  REPOSITORY: "Repository statistics",
+  PORTFOLIO_GROWTH: "Portfolio star history",
+  PROFILE_KIT: "My GitHub profile kit",
+  VIEW_COUNTER: "Profile view counter",
+};
+
+export function defaultNameForType(type: BadgeType, ranking?: string): string {
+  if (type === "TOP_REPOSITORIES" && ranking && ranking !== "STARS") {
+    const label = METRIC_LABELS[ranking as BadgeMetric] ?? ranking.toLowerCase().replaceAll("_", " ");
+    return `Top repositories by ${label.toLowerCase()}`;
+  }
+  return DEFAULT_BADGE_NAMES[type];
+}
+
 export function defaultConfig(type: BadgeType, repositoryId: number | null = null): BadgeConfig {
-  const common = { theme: DEFAULT_BADGE_THEME, period: DEFAULT_BADGE_PERIOD };
+  const common = {
+    name: defaultNameForType(type),
+    theme: DEFAULT_BADGE_THEME,
+    period: DEFAULT_BADGE_PERIOD,
+    showOwner: true,
+  };
   switch (type) {
     case "PROFILE":
       return {
         ...common,
         type: "PROFILE",
-        format: "COMPACT",
-        metrics: ["STARS", "FORKS", "PROFILE_VIEWS"],
-        showChange: true,
+        format: "STATISTICS_CARD",
+        metrics: ["STARS", "FORKS", "VIEWS"],
+        showChange: false,
         showMiniCharts: false,
-        includeProfileViews: true,
+        includeProfileViews: false,
       } satisfies ProfileBadgeConfig;
     case "REPOSITORY":
       return {
@@ -80,9 +106,9 @@ export function defaultConfig(type: BadgeType, repositoryId: number | null = nul
         type: "REPOSITORY",
         repositoryId,
         format: "STATISTICS_CARD",
-        metrics: ["VIEWS", "VISITORS", "UNIQUE_CLONERS"],
-        showChange: true,
-        showMiniCharts: true,
+        metrics: ["STARS", "FORKS", "CONTRIBUTORS"],
+        showChange: false,
+        showMiniCharts: false,
       } satisfies RepositoryBadgeConfig;
     case "PORTFOLIO_GROWTH":
       return {
@@ -94,15 +120,17 @@ export function defaultConfig(type: BadgeType, repositoryId: number | null = nul
       return {
         ...common,
         type: "TOP_REPOSITORIES",
-        count: 6,
+        count: 3,
         ranking: "STARS",
         selection: "AUTO",
         repositoryIds: [],
-        showDescription: true,
-        showLanguage: true,
+        showDescription: false,
+        showLanguage: false,
         excludeArchived: true,
         excludeForks: true,
-        showMiniCharts: true,
+        showMiniCharts: false,
+        showPortfolioTotal: true,
+        showComparisonBars: true,
       } satisfies TopRepositoriesConfig;
     case "VIEW_COUNTER":
       return {
@@ -121,8 +149,9 @@ export function defaultConfig(type: BadgeType, repositoryId: number | null = nul
         },
         compactMetrics: [...KIT_COMPACT_DEFAULT],
         trafficMetrics: [...KIT_TRAFFIC_DEFAULT],
-        topCount: 6,
+        topCount: 3,
         growthMode: "TOTAL_STARS",
+        layout: "WRAP",
       } satisfies ProfileKitConfig;
   }
 }
@@ -166,7 +195,12 @@ export function usesKitOptions(config: BadgeConfig): boolean {
 export function kitChildConfigs(
   kit: ProfileKitConfig,
 ): Exclude<BadgeConfig, ProfileKitConfig>[] {
-  const common = { theme: kit.theme, period: kit.period };
+  const common = {
+    name: kit.name,
+    theme: kit.theme,
+    period: kit.period,
+    showOwner: kit.showOwner,
+  };
   const children: Exclude<BadgeConfig, ProfileKitConfig>[] = [];
 
   if (kit.blocks.compactProfile) {
@@ -186,8 +220,8 @@ export function kitChildConfigs(
       type: "PROFILE",
       format: "STATISTICS_CARD",
       metrics: [...kit.trafficMetrics],
-      showChange: true,
-      showMiniCharts: true,
+      showChange: false,
+      showMiniCharts: false,
       includeProfileViews: false,
     });
   }
@@ -206,18 +240,39 @@ export function kitChildConfigs(
       ranking: "STARS",
       selection: "AUTO",
       repositoryIds: [],
-      showDescription: true,
-      showLanguage: true,
+      showDescription: false,
+      showLanguage: false,
       excludeArchived: true,
       excludeForks: true,
-      showMiniCharts: true,
+      showMiniCharts: false,
+      showPortfolioTotal: true,
+      showComparisonBars: true,
     });
   }
   return children;
 }
 
 export function usesPeriod(config: BadgeConfig): boolean {
-  return config.type !== "VIEW_COUNTER";
+  if (config.type === "VIEW_COUNTER") {
+    return false;
+  }
+  if (config.type === "TOP_REPOSITORIES") {
+    const ranking = config.ranking;
+    return (
+      ranking === "VIEWS" ||
+      ranking === "VISITORS" ||
+      ranking === "CLONES" ||
+      ranking === "UNIQUE_CLONERS" ||
+      ranking === "STARS_GAINED"
+    );
+  }
+  if (config.type === "PROFILE" || config.type === "REPOSITORY") {
+    const hasTraffic = config.metrics.some((m) =>
+      m === "VIEWS" || m === "VISITORS" || m === "CLONES" || m === "UNIQUE_CLONERS",
+    );
+    return hasTraffic || config.showChange || config.showMiniCharts;
+  }
+  return true;
 }
 
 /** Compact may include several metrics in one image. */
@@ -229,4 +284,8 @@ export function toggleMetric(metrics: BadgeMetric[], metric: BadgeMetric): Badge
     return metrics.filter((item) => item !== metric);
   }
   return [...metrics, metric];
+}
+
+export function metricLimitForFormat(format: "STATISTICS_CARD" | "COMPACT"): number {
+  return format === "COMPACT" ? 3 : 4;
 }

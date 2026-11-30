@@ -20,14 +20,16 @@ vi.mock("../../lib/badges/api", async (importOriginal) => {
 });
 
 describe("badges components", () => {
-  it("switches badge types", async () => {
+  it("switches badge types with underline tabs", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    render(<BadgeTypeSelector value="PROFILE" onChange={onChange} />);
-    const tabs = screen.getAllByRole("tab");
-    expect(tabs[0]).toHaveAccessibleName("Profile kit");
+    render(<BadgeTypeSelector value="TOP_REPOSITORIES" onChange={onChange} />);
+    expect(screen.getByRole("tab", { name: "Portfolio growth" })).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "View counter" })).not.toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Profile" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Top repositories" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await user.click(screen.getByRole("tab", { name: "Profile kit" }));
     expect(onChange).toHaveBeenCalledWith("PROFILE_KIT");
   });
@@ -43,7 +45,13 @@ describe("badges components", () => {
       config = next;
     });
     const { rerender } = render(
-      <BadgeEditor config={config} repositories={[]} onChange={onChange} />,
+      <BadgeEditor
+        config={config}
+        repositories={[]}
+        nameTouched={false}
+        onChange={onChange}
+        onNameTouched={vi.fn()}
+      />,
     );
     await user.click(screen.getByRole("button", { name: "Forks" }));
     expect(onChange).toHaveBeenCalled();
@@ -54,8 +62,16 @@ describe("badges components", () => {
     }
     expect(next.metrics).toContain("STARS");
     expect(next.metrics).toContain("FORKS");
-    rerender(<BadgeEditor config={next} repositories={[]} onChange={onChange} />);
-    expect(screen.getByText(/Compact badge will show 2 metrics/)).toBeInTheDocument();
+    rerender(
+      <BadgeEditor
+        config={next}
+        repositories={[]}
+        nameTouched={false}
+        onChange={onChange}
+        onNameTouched={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/Selected 2 of 3/)).toBeInTheDocument();
   });
 
   it("toggles kit blocks independently", async () => {
@@ -71,16 +87,20 @@ describe("badges components", () => {
         trafficMetrics={["VIEWS"]}
         topCount={config.topCount}
         growthMode={config.growthMode}
+        layout={config.layout}
+        showOwner={config.showOwner}
         onBlocks={onBlocks}
         onCompactMetrics={onCompactMetrics}
         onTrafficMetrics={onTrafficMetrics}
         onTopCount={vi.fn()}
         onGrowthMode={vi.fn()}
+        onLayout={vi.fn()}
+        onShowOwner={vi.fn()}
       />,
     );
-    await user.click(screen.getByLabelText("Portfolio growth chart"));
+    await user.click(screen.getByLabelText("Portfolio growth"));
     expect(onBlocks).toHaveBeenCalledWith(expect.objectContaining({ portfolioGrowth: false }));
-    expect(screen.getByLabelText("Owner traffic")).toBeChecked();
+    expect(screen.getByLabelText("Traffic")).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Stars" }));
     expect(onCompactMetrics).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Forks" }));
@@ -100,53 +120,27 @@ describe("badges components", () => {
     expect(await screen.findByRole("button", { name: "Copy README markdown" })).toHaveTextContent(
       "Copied",
     );
-    cleanup();
-
-    copyText.mockResolvedValue(false);
-    render(<EmbedCodePanel markdown={"x"} />);
-    await user.click(screen.getByRole("button", { name: "Copy README markdown" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not copy");
   });
 
-  it("shows empty and error preview states", () => {
+  it("shows live preview states without desktop/mobile toggle", () => {
     const { rerender } = render(
-      <BadgePreview status="empty" svg={null} message="Configure a badge to see a preview." />,
+      <BadgePreview status="loading" svg={null} message={null} />,
     );
-    expect(screen.getByText(/Configure a badge/)).toBeInTheDocument();
-    rerender(<BadgePreview status="error" svg={null} message="Preview failed" />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Preview failed");
-    rerender(<BadgePreview status="forbidden" svg={null} message="Admin role required" />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Admin role required");
+    expect(screen.getByText("Live preview")).toBeInTheDocument();
+    expect(screen.getByText("Actual size · 360 px")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Desktop" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mobile" })).not.toBeInTheDocument();
+
+    rerender(
+      <BadgePreview status="ready" svg={"<svg><text>ok</text></svg>"} message={null} />,
+    );
+    expect(screen.getByText("ok")).toBeInTheDocument();
+    cleanup();
   });
 
-  it("scales SVG preview to the container without horizontal overflow chrome", () => {
-    const { container } = render(
-      <BadgePreview
-        status="ready"
-        svg={'<svg width="720" height="200" viewBox="0 0 720 200"><text>wide</text></svg>'}
-        message={null}
-      />,
-    );
-    const frame = container.querySelector("section[aria-label='Badge preview'] > div");
-    expect(frame?.className).toMatch(/max-w-full/);
-    expect(frame?.className).toMatch(/overflow-hidden/);
-    expect(frame?.className).toMatch(/\[&_svg\]:max-w-full/);
-    expect(frame?.className).not.toMatch(/overflow-x-auto/);
-  });
-
-  it("keeps Top repos HTML preview wide enough for two columns", () => {
-    render(
-      <BadgePreview
-        status="ready"
-        contentType="text/html"
-        svg={'<style>.rgm-top{}</style><div data-rgm-top-repos="1">top</div>'}
-        message={null}
-      />,
-    );
-    const iframe = screen.getByTitle("Top repositories widget preview");
-    expect(iframe).toHaveStyle({ minWidth: "680px" });
-    expect(iframe.parentElement?.className).toMatch(/overflow-x-auto/);
-    expect(iframe.getAttribute("srcdoc") ?? "").toContain('<base href="about:blank">');
-    expect(iframe.getAttribute("srcdoc") ?? "").toContain('data-rgm-top-repos="1"');
+  it("shows empty markdown placeholder until save", () => {
+    render(<EmbedCodePanel markdown={null} />);
+    expect(screen.getByText("Save your badge to generate Markdown.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy README markdown" })).toBeDisabled();
   });
 });

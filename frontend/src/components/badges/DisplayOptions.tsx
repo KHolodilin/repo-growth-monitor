@@ -1,16 +1,13 @@
 import type { BadgeFormat } from "../../lib/badges/types";
-import { cn } from "../../lib/utils";
+import { SegmentedGroup, SegmentedOption, ToggleRow } from "./segmented";
 
 export function DisplayOptions({
   format,
   showChange,
   showMiniCharts,
-  includeProfileViews,
-  allowProfileViews = false,
   onFormat,
   onShowChange,
   onShowMiniCharts,
-  onIncludeProfileViews,
 }: {
   format: BadgeFormat;
   showChange: boolean;
@@ -25,59 +22,20 @@ export function DisplayOptions({
   return (
     <div className="space-y-3">
       <p className="text-sm font-medium text-foreground">Display</p>
-      <div className="inline-flex rounded-lg border bg-muted p-1" role="group" aria-label="Format">
-        {(
-          [
-            ["COMPACT", "Compact badge"],
-            ["STATISTICS_CARD", "Statistics card"],
-          ] as const
-        ).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            className={cn(
-              "rounded-md px-3 py-1.5 text-sm font-medium",
-              format === value
-                ? "bg-card text-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-            aria-pressed={format === value}
-            onClick={() => onFormat(value)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <label className="flex items-center gap-2 text-sm text-foreground">
-        <input
-          type="checkbox"
-          className="h-4 w-4 rounded border"
-          checked={showChange}
-          onChange={(event) => onShowChange(event.target.checked)}
-        />
-        Show change
-      </label>
+      <SegmentedGroup label="Format">
+        <SegmentedOption selected={format === "COMPACT"} onClick={() => onFormat("COMPACT")}>
+          Compact badge
+        </SegmentedOption>
+        <SegmentedOption
+          selected={format === "STATISTICS_CARD"}
+          onClick={() => onFormat("STATISTICS_CARD")}
+        >
+          Statistics card
+        </SegmentedOption>
+      </SegmentedGroup>
+      <ToggleRow label="Show change" checked={showChange} onChange={onShowChange} />
       {format === "STATISTICS_CARD" && (
-        <label className="flex items-center gap-2 text-sm text-foreground">
-          <input
-            type="checkbox"
-            className="h-4 w-4 rounded border"
-            checked={showMiniCharts}
-            onChange={(event) => onShowMiniCharts(event.target.checked)}
-          />
-          Mini charts
-        </label>
-      )}
-      {allowProfileViews && onIncludeProfileViews && (
-        <label className="flex items-center gap-2 text-sm text-foreground">
-          <input
-            type="checkbox"
-            className="h-4 w-4 rounded border"
-            checked={includeProfileViews ?? false}
-            onChange={(event) => onIncludeProfileViews(event.target.checked)}
-          />
-          Include Profile views
-        </label>
+        <ToggleRow label="Mini charts" checked={showMiniCharts} onChange={onShowMiniCharts} />
       )}
     </div>
   );

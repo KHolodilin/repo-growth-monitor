@@ -1,8 +1,11 @@
 import type { BadgeConfig, BadgeMetric, ProfileKitConfig } from "./types";
 
 /** Wire metric names expected by BadgeUpsertRequest / BadgeConfigFactory. */
-export function toWireMetric(metric: BadgeMetric): string {
-  return metric === "CONTRIBUTORS" ? "UNIQUE_CONTRIBUTORS" : metric;
+export function toWireMetric(metric: BadgeMetric | string): string {
+  if (metric === "CONTRIBUTORS") {
+    return "UNIQUE_CONTRIBUTORS";
+  }
+  return metric;
 }
 
 /**
@@ -17,6 +20,8 @@ export function toBadgeUpsertBody(
     type: config.type,
     theme: config.theme,
     period: config.period,
+    name: config.name,
+    showOwner: config.showOwner,
   };
   if (extras.version != null) {
     body.version = extras.version;
@@ -46,13 +51,15 @@ export function toBadgeUpsertBody(
     case "TOP_REPOSITORIES":
       body.topCount = config.count;
       body.selectionMode = config.selection === "AUTO" ? "AUTOMATIC" : "MANUAL";
-      body.rankBy = toWireMetric(config.ranking as BadgeMetric);
+      body.rankBy = toWireMetric(config.ranking);
       body.repositoryIds = config.repositoryIds;
       body.showDescription = config.showDescription;
       body.showLanguage = config.showLanguage;
       body.excludeArchived = config.excludeArchived;
       body.excludeForks = config.excludeForks;
       body.showMiniCharts = config.showMiniCharts;
+      body.showPortfolioTotal = config.showPortfolioTotal;
+      body.showComparisonBars = config.showComparisonBars;
       break;
     case "VIEW_COUNTER":
       break;
@@ -68,6 +75,8 @@ export function toKitUpsertBody(
   const body: Record<string, unknown> = {
     theme: config.theme,
     period: config.period,
+    name: config.name,
+    showOwner: config.showOwner,
     includeCompactProfile: config.blocks.compactProfile,
     includeRepositoryTraffic: config.blocks.repositoryTraffic,
     includePortfolioGrowth: config.blocks.portfolioGrowth,

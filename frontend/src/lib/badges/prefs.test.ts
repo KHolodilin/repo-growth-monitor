@@ -15,10 +15,10 @@ beforeEach(() => {
 });
 
 describe("badges UI prefs", () => {
-  it("defaults the first UI tab to Profile kit and omits View counter", () => {
-    expect(DEFAULT_BADGE_UI_TYPE).toBe("PROFILE_KIT");
+  it("defaults the first UI tab to Top repositories and omits View counter", () => {
+    expect(DEFAULT_BADGE_UI_TYPE).toBe("TOP_REPOSITORIES");
     expect(BADGE_UI_TYPES).not.toContain("VIEW_COUNTER");
-    expect(initialBadgeConfig(null).type).toBe("PROFILE_KIT");
+    expect(initialBadgeConfig(null).type).toBe("TOP_REPOSITORIES");
   });
 
   it("persists selected type and toggles across reload helpers", () => {
@@ -60,10 +60,10 @@ describe("badges UI prefs", () => {
 
   it("ignores invalid cookie payloads", () => {
     document.cookie = `${BADGES_UI_COOKIE}=${encodeURIComponent("[]")}; path=/`;
-    expect(initialBadgeConfig(null).type).toBe("PROFILE_KIT");
+    expect(initialBadgeConfig(null).type).toBe("TOP_REPOSITORIES");
     document.cookie = `${BADGES_UI_COOKIE}=${encodeURIComponent(
       JSON.stringify({ type: "VIEW_COUNTER", configs: { VIEW_COUNTER: { type: "VIEW_COUNTER" } } }),
     )}; path=/`;
-    expect(initialBadgeConfig(null).type).toBe("PROFILE_KIT");
+    expect(initialBadgeConfig(null).type).toBe("TOP_REPOSITORIES");
   });
 });

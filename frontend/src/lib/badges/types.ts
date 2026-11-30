@@ -24,21 +24,36 @@ export type BadgeMetric =
   | "CONTRIBUTORS"
   | "VIEWS"
   | "VISITORS"
+  | "CLONES"
   | "UNIQUE_CLONERS"
   | "REPOSITORIES"
   | "PROFILE_VIEWS";
 
 export type PortfolioGrowthMode = "TOTAL_STARS" | "STARS_GAINED_PER_DAY";
 
-export type TopRankingMetric = "STARS" | "VIEWS" | "VISITORS" | "UNIQUE_CLONERS" | "STARS_GAINED";
+export type TopRankingMetric =
+  | "STARS"
+  | "FORKS"
+  | "WATCHERS"
+  | "CONTRIBUTORS"
+  | "VIEWS"
+  | "VISITORS"
+  | "CLONES"
+  | "UNIQUE_CLONERS"
+  | "STARS_GAINED";
 
-export type TopCount = 4 | 6 | 10;
+/** Preferred Top counts; 4/6 remain for legacy saved configs. */
+export type TopCount = 3 | 4 | 5 | 6 | 10;
 
 export type TopSelectionMode = "AUTO" | "MANUAL";
 
+export type KitLayout = "WRAP" | "STACK";
+
 export type CommonBadgeSettings = {
+  name: string;
   theme: BadgeTheme;
   period: BadgePeriod;
+  showOwner: boolean;
 };
 
 export type ProfileBadgeConfig = CommonBadgeSettings & {
@@ -75,6 +90,8 @@ export type TopRepositoriesConfig = CommonBadgeSettings & {
   excludeArchived: boolean;
   excludeForks: boolean;
   showMiniCharts: boolean;
+  showPortfolioTotal: boolean;
+  showComparisonBars: boolean;
 };
 
 export type ViewCounterConfig = CommonBadgeSettings & {
@@ -95,6 +112,7 @@ export type ProfileKitConfig = CommonBadgeSettings & {
   trafficMetrics: BadgeMetric[];
   topCount: TopCount;
   growthMode: PortfolioGrowthMode;
+  layout: KitLayout;
 };
 
 export type BadgeConfig =
@@ -111,6 +129,7 @@ export type BadgeRecord = {
   ownerId: number;
   repositoryId: number | null;
   kitId: number | null;
+  name?: string | null;
   type: Exclude<BadgeType, "PROFILE_KIT">;
   theme: BadgeTheme;
   period: BadgePeriod;
@@ -119,6 +138,7 @@ export type BadgeRecord = {
   loadCount: number;
   clickCount: number;
   config: Exclude<BadgeConfig, ProfileKitConfig>;
+  embedCode?: string;
   createdAt?: string;
   updatedAt?: string;
 };
@@ -135,6 +155,7 @@ export type BadgeKitRecord = {
   id: number;
   publicId: string;
   ownerId: number;
+  name?: string | null;
   theme: BadgeTheme;
   period: BadgePeriod;
   published: boolean;
@@ -174,4 +195,5 @@ export type ClickStatsResponse = {
 export type PreviewStatus = "loading" | "empty" | "partial" | "ready" | "error" | "forbidden";
 
 export type SavedBadgeRef =
-  { kind: "badge"; id: number; label: string } | { kind: "kit"; id: number; label: string };
+  | { kind: "badge"; id: number; label: string }
+  | { kind: "kit"; id: number; label: string };

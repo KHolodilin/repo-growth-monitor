@@ -22,7 +22,8 @@ export type BadgeUiType = (typeof BADGE_UI_TYPES)[number];
 
 export const BADGES_UI_COOKIE = "rgm-badges-ui-v1";
 
-export const DEFAULT_BADGE_UI_TYPE: BadgeUiType = BADGE_UI_TYPES[0];
+/** New visits without a query open Top repositories (Appendix A2). */
+export const DEFAULT_BADGE_UI_TYPE: BadgeUiType = "TOP_REPOSITORIES";
 
 type BadgesUiPrefs = {
   type: BadgeUiType;

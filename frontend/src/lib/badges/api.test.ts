@@ -84,9 +84,9 @@ describe("badges api client", () => {
     expect(JSON.parse(String((previewCall?.[1] as { body?: string })?.body ?? "{}"))).toMatchObject(
       {
         type: "PROFILE",
-        theme: "LIGHT",
+        theme: "DARK",
         period: "30d",
-        format: "COMPACT",
+        format: "STATISTICS_CARD",
       },
     );
     expect(

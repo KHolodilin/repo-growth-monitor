@@ -37,6 +37,7 @@ describe("badges option panels", () => {
     expect(onPeriod).toHaveBeenCalledWith("7d");
     await user.click(screen.getByRole("button", { name: "Auto" }));
     expect(onTheme).toHaveBeenCalledWith("AUTO");
+    expect(screen.getByText("README width: 360 px")).toBeInTheDocument();
   });
 
   it("edits display options and repository selection", async () => {
@@ -47,12 +48,9 @@ describe("badges option panels", () => {
         format="STATISTICS_CARD"
         showChange
         showMiniCharts
-        includeProfileViews
-        allowProfileViews
         onFormat={onFormat}
         onShowChange={vi.fn()}
         onShowMiniCharts={vi.fn()}
-        onIncludeProfileViews={vi.fn()}
       />,
     );
     await user.click(screen.getByRole("button", { name: "Compact badge" }));
@@ -76,7 +74,7 @@ describe("badges option panels", () => {
     expect(screen.getByText(/No repositories available/)).toBeInTheDocument();
   });
 
-  it("configures top repositories manual order", async () => {
+  it("configures top repositories choose mode", async () => {
     const user = userEvent.setup();
     const top = defaultConfig("TOP_REPOSITORIES") as TopRepositoriesConfig;
     let repositoryIds = [1, 2];
@@ -85,72 +83,72 @@ describe("badges option panels", () => {
     });
     const onSelection = vi.fn();
     const props = {
-      ...top,
+      count: top.count,
+      ranking: top.ranking,
+      selection: "MANUAL" as const,
+      repositoryIds,
       repositories: [
         { id: 1, name: "one", fullName: "A/one" },
         { id: 2, name: "two", fullName: "A/two" },
         { id: 3, name: "three", fullName: "A/three" },
       ],
-      repositoryIds,
-      selection: "MANUAL" as const,
-      count: 4 as const,
+      excludeArchived: true,
+      excludeForks: true,
+      showPortfolioTotal: true,
+      showComparisonBars: true,
+      showOwner: true,
       onCount: vi.fn(),
       onRanking: vi.fn(),
       onSelection,
       onRepositoryIds,
-      onShowDescription: vi.fn(),
-      onShowLanguage: vi.fn(),
       onExcludeArchived: vi.fn(),
       onExcludeForks: vi.fn(),
-      onShowMiniCharts: vi.fn(),
+      onShowPortfolioTotal: vi.fn(),
+      onShowComparisonBars: vi.fn(),
+      onShowOwner: vi.fn(),
     };
     const { rerender } = render(<TopRepositoriesOptions {...props} />);
+    expect(screen.getByRole("button", { name: "Choose repositories" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     await user.click(screen.getByLabelText("Include one"));
     expect(onRepositoryIds).toHaveBeenCalledWith([2]);
-    rerender(<TopRepositoriesOptions {...props} repositoryIds={[2]} count={4} />);
+    rerender(<TopRepositoriesOptions {...props} repositoryIds={[2]} count={3} />);
     await user.click(screen.getByLabelText("Include three"));
     expect(onRepositoryIds).toHaveBeenCalledWith([2, 3]);
-    rerender(<TopRepositoriesOptions {...props} repositoryIds={[1, 2, 3]} count={4} />);
-    // At capacity for Top 4 with only three repos listed — adding is fine; capacity with count=4
-    // and four selected is covered by ignoring a fifth when only three exist. Cap via count=4
-    // with four ids:
     rerender(
       <TopRepositoriesOptions
         {...props}
-        count={4}
+        count={3}
         repositoryIds={[1, 2, 3]}
         repositories={[...props.repositories, { id: 4, name: "four", fullName: "A/four" }]}
       />,
     );
+    const callsBeforeCap = onRepositoryIds.mock.calls.length;
     await user.click(screen.getByLabelText("Include four"));
-    expect(onRepositoryIds).toHaveBeenCalledWith([1, 2, 3, 4]);
-    rerender(
-      <TopRepositoriesOptions
-        {...props}
-        count={4}
-        repositoryIds={[1, 2, 3, 4]}
-        repositories={[
-          ...props.repositories,
-          { id: 4, name: "four", fullName: "A/four" },
-          { id: 5, name: "five", fullName: "A/five" },
-        ]}
-      />,
-    );
-    await user.click(screen.getByLabelText("Include five"));
-    expect(onRepositoryIds).toHaveBeenLastCalledWith([1, 2, 3, 4]);
-    rerender(<TopRepositoriesOptions {...props} repositoryIds={[2, 3]} count={4} />);
+    expect(onRepositoryIds.mock.calls.length).toBe(callsBeforeCap);
+    rerender(<TopRepositoriesOptions {...props} repositoryIds={[2, 3]} count={3} />);
     await user.click(screen.getByRole("button", { name: "Move three up" }));
     expect(onRepositoryIds).toHaveBeenCalledWith([3, 2]);
-    await user.click(screen.getByRole("button", { name: "Automatic" }));
+    await user.click(screen.getByRole("button", { name: "Automatic ranking" }));
     expect(onSelection).toHaveBeenCalledWith("AUTO");
   });
 
   it("selects portfolio growth mode", async () => {
     const user = userEvent.setup();
     const onMode = vi.fn();
-    render(<PortfolioGrowthChartOptions mode="TOTAL_STARS" onMode={onMode} />);
-    await user.click(screen.getByRole("button", { name: "Stars gained per day" }));
+    render(
+      <PortfolioGrowthChartOptions
+        mode="TOTAL_STARS"
+        showOwner
+        onMode={onMode}
+        onShowOwner={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Gained per day" }));
     expect(onMode).toHaveBeenCalledWith("STARS_GAINED_PER_DAY");
+    expect(screen.getByText("All publishable tracked repositories")).toBeInTheDocument();
   });
 
   it("loads click statistics for badges and kits", async () => {

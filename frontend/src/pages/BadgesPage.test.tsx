@@ -133,16 +133,22 @@ describe("BadgesPage", () => {
     });
 
     renderAt("/admin/owners/Alpha/badges");
-    expect(await screen.findByRole("tab", { name: "Profile kit" })).toHaveAttribute(
+    expect(await screen.findByRole("heading", { name: "Create a README badge" })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: "Top repositories" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
     expect(screen.queryByRole("tab", { name: "View counter" })).not.toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent(
+      /Home\s*\/\s*Alpha\s*\/\s*Badges/,
+    );
+    expect(screen.getByText("Actual size · 360 px")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Desktop" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Profile" }));
     await waitFor(() => expect(previewBadge).toHaveBeenCalled());
     expect(await screen.findByText("preview")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
     await waitFor(() => expect(createBadge).toHaveBeenCalled());
     expect(await screen.findByText(/!\[Profile\]/)).toBeInTheDocument();
   });
@@ -176,7 +182,7 @@ describe("BadgesPage", () => {
     const user = userEvent.setup();
     renderAt("/admin/owners/Alpha/badges");
     await waitFor(() => expect(previewBadge).toHaveBeenCalledTimes(1));
-    await user.click(screen.getByRole("tab", { name: "Portfolio growth chart" }));
+    await user.click(screen.getByRole("tab", { name: "Portfolio growth" }));
     await waitFor(() => expect(previewBadge).toHaveBeenCalledTimes(2));
     resolveFirst({ markup: "<svg>first-stale</svg>", contentType: "image/svg+xml" });
     await waitFor(() => expect(screen.getByText("second")).toBeInTheDocument());

@@ -1,38 +1,43 @@
 import { BADGE_PERIODS, type BadgePeriod } from "../../lib/badges/types";
-import { cn } from "../../lib/utils";
+import { SegmentedGroup, SegmentedOption } from "./segmented";
+
+const PERIOD_LABELS: Record<BadgePeriod, string> = {
+  "7d": "7d",
+  "30d": "30d",
+  "90d": "90d",
+  all: "All time",
+};
 
 export function PeriodSelector({
   period,
   onPeriod,
+  disabled = false,
+  caption,
 }: {
   period: BadgePeriod;
   onPeriod: (period: BadgePeriod) => void;
+  disabled?: boolean;
+  caption?: string | null;
 }) {
   return (
     <div className="space-y-2">
       <p className="text-sm font-medium text-foreground">Period</p>
-      <div
-        className="inline-flex max-w-full flex-wrap rounded-lg border bg-muted p-1"
-        role="group"
-        aria-label="Badge period"
-      >
+      <SegmentedGroup label="Badge period">
         {BADGE_PERIODS.map((item) => (
-          <button
+          <SegmentedOption
             key={item}
-            type="button"
-            className={cn(
-              "rounded-md px-3 py-1.5 text-sm font-medium",
-              period === item
-                ? "bg-card text-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-            aria-pressed={period === item}
+            selected={period === item}
+            disabled={disabled}
             onClick={() => onPeriod(item)}
           >
-            {item}
-          </button>
+            {PERIOD_LABELS[item]}
+          </SegmentedOption>
         ))}
-      </div>
+      </SegmentedGroup>
+      {caption && <p className="text-xs text-muted-foreground">{caption}</p>}
+      {disabled && !caption && (
+        <p className="text-xs text-muted-foreground">Current totals do not depend on period.</p>
+      )}
     </div>
   );
 }

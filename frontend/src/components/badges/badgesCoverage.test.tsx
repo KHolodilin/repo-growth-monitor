@@ -27,7 +27,7 @@ describe("badges coverage edges", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Admin access required");
     cleanup();
     render(<BadgePreview status="error" svg={null} message={null} />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Preview failed");
+    expect(screen.getByRole("alert")).toHaveTextContent("Preview unavailable");
     cleanup();
     render(<BadgePreview status="empty" svg={null} message={null} />);
     expect(screen.getByText(/Configure a badge/)).toBeInTheDocument();
@@ -133,7 +133,7 @@ describe("badges coverage edges", () => {
     await waitFor(() => expect(getBadgeClicks).toHaveBeenCalled());
   });
 
-  it("covers display options without profile views callback", async () => {
+  it("covers display options mini charts switch", async () => {
     const user = userEvent.setup();
     const { DisplayOptions } = await import("./DisplayOptions");
     const onShowMiniCharts = vi.fn();
@@ -142,31 +142,25 @@ describe("badges coverage edges", () => {
         format="COMPACT"
         showChange={false}
         showMiniCharts={false}
-        includeProfileViews={undefined}
-        allowProfileViews
         onFormat={vi.fn()}
         onShowChange={vi.fn()}
         onShowMiniCharts={onShowMiniCharts}
       />,
     );
-    expect(screen.queryByLabelText("Include Profile views")).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Mini charts" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Statistics card" }));
     rerender(
       <DisplayOptions
         format="STATISTICS_CARD"
         showChange={false}
         showMiniCharts={false}
-        includeProfileViews={undefined}
-        allowProfileViews
         onFormat={vi.fn()}
         onShowChange={vi.fn()}
         onShowMiniCharts={onShowMiniCharts}
-        onIncludeProfileViews={vi.fn()}
       />,
     );
-    await user.click(screen.getByLabelText("Mini charts"));
+    await user.click(screen.getByRole("switch", { name: "Mini charts" }));
     expect(onShowMiniCharts).toHaveBeenCalledWith(true);
-    await user.click(screen.getByLabelText("Include Profile views"));
   });
 
   it("covers top repo move boundaries", async () => {
@@ -175,19 +169,25 @@ describe("badges coverage edges", () => {
     const onRepositoryIds = vi.fn();
     render(
       <TopRepositoriesOptions
-        {...top}
+        count={top.count}
+        ranking={top.ranking}
         selection="MANUAL"
         repositoryIds={[1]}
         repositories={[{ id: 1, name: "one", fullName: "A/one" }]}
+        excludeArchived
+        excludeForks
+        showPortfolioTotal
+        showComparisonBars
+        showOwner
         onCount={vi.fn()}
         onRanking={vi.fn()}
         onSelection={vi.fn()}
         onRepositoryIds={onRepositoryIds}
-        onShowDescription={vi.fn()}
-        onShowLanguage={vi.fn()}
         onExcludeArchived={vi.fn()}
         onExcludeForks={vi.fn()}
-        onShowMiniCharts={vi.fn()}
+        onShowPortfolioTotal={vi.fn()}
+        onShowComparisonBars={vi.fn()}
+        onShowOwner={vi.fn()}
       />,
     );
     await user.click(screen.getByRole("button", { name: "Move one up" }));

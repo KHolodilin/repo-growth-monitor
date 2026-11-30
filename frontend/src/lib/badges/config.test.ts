@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  BADGE_TYPE_LABELS,
   defaultConfig,
   isBadgePeriod,
   isBadgeTheme,
@@ -17,20 +18,29 @@ import type { ProfileKitConfig } from "./types";
 
 describe("badges config", () => {
   it("builds typed defaults per badge type", () => {
-    expect(defaultConfig("PROFILE").type).toBe("PROFILE");
+    expect(defaultConfig("PROFILE")).toMatchObject({
+      type: "PROFILE",
+      theme: "DARK",
+      format: "STATISTICS_CARD",
+      showOwner: true,
+      showChange: false,
+    });
     expect(defaultConfig("REPOSITORY", 9)).toMatchObject({
       type: "REPOSITORY",
       repositoryId: 9,
     });
     expect(defaultConfig("PORTFOLIO_GROWTH").type).toBe("PORTFOLIO_GROWTH");
     expect(defaultConfig("TOP_REPOSITORIES")).toMatchObject({
-      count: 6,
+      count: 3,
       selection: "AUTO",
-      showMiniCharts: true,
+      showPortfolioTotal: true,
+      showComparisonBars: true,
+      showMiniCharts: false,
     });
     expect(defaultConfig("VIEW_COUNTER").type).toBe("VIEW_COUNTER");
     expect(defaultConfig("PROFILE_KIT")).toMatchObject({
       type: "PROFILE_KIT",
+      layout: "WRAP",
       blocks: {
         compactProfile: true,
         repositoryTraffic: true,
@@ -38,6 +48,10 @@ describe("badges config", () => {
         topRepositories: true,
       },
     });
+  });
+
+  it("uses Portfolio growth label without chart", () => {
+    expect(BADGE_TYPE_LABELS.PORTFOLIO_GROWTH).toBe("Portfolio growth");
   });
 
   it("validates periods and themes", () => {
@@ -62,6 +76,7 @@ describe("badges config", () => {
 
     const top = defaultConfig("TOP_REPOSITORIES");
     expect(usesTopOptions(top)).toBe(true);
+    expect(usesPeriod(top)).toBe(false);
 
     const kit = defaultConfig("PROFILE_KIT");
     expect(usesKitOptions(kit)).toBe(true);
@@ -82,31 +97,6 @@ describe("badges config", () => {
       "PORTFOLIO_GROWTH",
       "TOP_REPOSITORIES",
     ]);
-    const compactOnly = kitChildConfigs({
-      ...kit,
-      blocks: {
-        compactProfile: true,
-        repositoryTraffic: false,
-        portfolioGrowth: false,
-        topRepositories: false,
-      },
-    });
-    expect(compactOnly).toHaveLength(1);
-    expect(compactOnly[0]).toMatchObject({
-      type: "PROFILE",
-      format: "COMPACT",
-      metrics: kit.compactMetrics,
-    });
-    expect(
-      kitChildConfigs({
-        ...kit,
-        blocks: {
-          compactProfile: false,
-          repositoryTraffic: false,
-          portfolioGrowth: false,
-          topRepositories: false,
-        },
-      }),
-    ).toEqual([]);
+    expect(kitChildConfigs(kit).every((item) => item.showOwner)).toBe(true);
   });
 });

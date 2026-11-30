@@ -19,7 +19,7 @@ public final class MetricIconPaths {
       case VIEWS, PROFILE_VIEWS ->
           "M1 8s3-5 7-5 7 5 7 5-3 5-7 5-7-5-7-5zm7 2.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z";
       case VISITORS -> "M8 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM3 14a5 5 0 0 1 10 0v1H3v-1z";
-      case UNIQUE_CLONERS -> "M6 2h7v7H6V2zm-3 3h2v7h7v2H3V5z";
+      case CLONES, UNIQUE_CLONERS -> "M6 2h7v7H6V2zm-3 3h2v7h7v2H3V5z";
       case REPOSITORIES -> "M3 2h10v12H3V2zm2 2v2h6V4H5zm0 4v2h6V8H5z";
     };
   }

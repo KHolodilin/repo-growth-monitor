@@ -6,11 +6,13 @@ import { Button } from "../ui";
 export function EmbedCodePanel({
   markdown,
   loading = false,
-  emptyMessage = "Save the badge to get README embed code.",
+  emptyMessage = "Save your badge to generate Markdown.",
+  caption = "One SVG image. The ranking updates automatically.",
 }: {
   markdown: string | null;
   loading?: boolean;
   emptyMessage?: string;
+  caption?: string;
 }) {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
@@ -22,7 +24,7 @@ export function EmbedCodePanel({
     setCopyError(null);
     const ok = await copyText(markdown);
     if (!ok) {
-      setCopyError("Could not copy to clipboard.");
+      setCopyError("Could not copy to clipboard. Select the code and copy manually.");
       return;
     }
     setCopied(true);
@@ -30,12 +32,15 @@ export function EmbedCodePanel({
   }
 
   return (
-    <section className="space-y-3" aria-label="Embed code">
+    <section
+      className="space-y-3 rounded-xl border bg-card p-5 shadow-xs"
+      aria-label="README Markdown"
+    >
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-medium text-foreground">README Markdown</h2>
         <Button
           type="button"
-          className="gap-1.5 bg-muted text-foreground hover:bg-muted/80"
+          className="gap-1.5 border border-border bg-card text-foreground hover:bg-muted"
           disabled={!markdown || loading}
           onClick={() => void onCopy()}
           aria-label="Copy README markdown"
@@ -50,15 +55,16 @@ export function EmbedCodePanel({
         </p>
       )}
       {!loading && !markdown && (
-        <p className="rounded-md border border-dashed px-3 py-4 text-sm text-muted-foreground">
+        <p className="rounded-md border bg-muted/40 px-3 py-4 text-sm text-muted-foreground">
           {emptyMessage}
         </p>
       )}
       {markdown && (
-        <pre className="max-h-64 overflow-auto rounded-md border bg-muted/40 p-3 text-xs whitespace-pre-wrap break-all">
+        <pre className="max-h-64 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs whitespace-pre-wrap break-all">
           {markdown}
         </pre>
       )}
+      <p className="text-xs text-muted-foreground">{caption}</p>
       {copyError && (
         <p role="alert" className="text-sm text-red-700">
           {copyError}
