@@ -92,7 +92,10 @@ class SvgRenderersTest {
                             1L, "demo", "desc", "Java", "#b07219", 10, 2, 10L, "Stars",
                             List.of())))))
         .contains("demo")
-        .contains("href=\"https://github.com/acme/demo\"");
+        .contains("href=\"https://github.com/acme/demo\"")
+        .contains("fill=\"#0969da\"")
+        .contains("rx=\"6\"")
+        .doesNotContain("width=\"100%\"");
 
     assertThat(
             registry.render(

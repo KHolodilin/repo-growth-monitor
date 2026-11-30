@@ -206,20 +206,23 @@ class SvgRenderersMutationTest {
                     new TopRepoItem(
                         2L, "two", "short", "Go", "#00add8", 5, 0, null, "Stars", List.of()))));
     assertThat(two)
-        .contains("width=\"704\"") // 24 + 2*340
-        .contains("height=\"184\"") // 56 + 1*(96 + 2*14 + 4)
+        .contains("width=\"696\"") // 2*340 + 16 gap
+        .contains("height=\"188\"") // 52 + 1*(16+72+32+16)
+        .contains("rx=\"6\"")
+        .contains("fill=\"#0969da\"")
         .contains("x".repeat(48))
         .contains("x".repeat(32))
         .doesNotContain(longDesc)
-        .contains("circle cx=\"25\"") // x=20 for col0
+        .contains("circle cx=\"21\"") // cardPad 16 + 5
         .contains(">Java</text>")
         .contains("★ 10")
         .contains("Stars 10")
-        .contains("transform=\"translate(240,") // x + cellW - 120 = 20+340-120
+        .contains("transform=\"translate(234,") // cardX + cardW - pad - 90
         .contains(">two</text>")
         .contains("★ 5")
         .contains("href=\"https://github.com/acme/one\"")
-        .contains("xlink:href=\"https://github.com/acme/two\"");
+        .contains("xlink:href=\"https://github.com/acme/two\"")
+        .doesNotContain("width=\"100%\"");
 
     String threeNoExtras =
         top.render(
@@ -233,12 +236,15 @@ class SvgRenderersMutationTest {
                 false,
                 List.of(item("a", null, null), item("b", "  ", ""), item("c", "ok", "Rust"))));
     assertThat(threeNoExtras)
-        .contains("width=\"704\"")
-        .contains("height=\"212\"") // 56 + 2*78
+        .contains("width=\"696\"")
+        .contains("height=\"240\"") // 52 + 2*86 + 16 gap
+        .contains("rx=\"6\"")
+        .contains("fill=\"#58a6ff\"")
         .doesNotContain("<circle")
         .doesNotContain("stroke-width=\"1.5\"")
         .doesNotContain(">ok</text>")
-        .doesNotContain(">Rust</text>");
+        .doesNotContain(">Rust</text>")
+        .doesNotContain("width=\"100%\"");
   }
 
   @Test

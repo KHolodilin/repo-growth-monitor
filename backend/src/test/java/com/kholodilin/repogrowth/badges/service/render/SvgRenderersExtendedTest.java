@@ -161,7 +161,10 @@ class SvgRenderersExtendedTest {
         .contains("one")
         .contains("two")
         .contains("href=\"https://github.com/acme/one\"")
-        .contains("xlink:href=\"https://github.com/acme/two\"");
+        .contains("xlink:href=\"https://github.com/acme/two\"")
+        .contains("rx=\"6\"")
+        .contains("fill=\"#58a6ff\"")
+        .doesNotContain("width=\"100%\"");
 
     assertThat(
             portfolio.render(

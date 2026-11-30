@@ -12,7 +12,11 @@ import org.springframework.stereotype.Component;
 @Component
 public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
   private static final int COLUMNS = 2;
-  private static final int CELL_W = 340;
+  private static final int CARD_W = 340;
+  private static final int CARD_GAP = 16;
+  private static final int CARD_PAD = 16;
+  private static final int CARD_RX = 6;
+  private static final int HEADER_H = 52;
   private static final int DESC_CHARS_PER_LINE = 48;
   private static final int DESC_MAX_LINES = 2;
   private static final int DESC_LINE_HEIGHT = 14;
@@ -29,19 +33,20 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     }
     BadgeThemeColors colors = BadgeThemeColors.of(top.theme());
     int descBlockH = top.showDescription() ? DESC_MAX_LINES * DESC_LINE_HEIGHT + 4 : 0;
-    int cellH = (top.showDescription() ? 96 : 78) + descBlockH;
+    int innerH = (top.showDescription() ? 72 : 54) + descBlockH;
+    int cardH = CARD_PAD + innerH + CARD_PAD;
     int rows = Math.max(1, (int) Math.ceil(top.items().size() / (double) COLUMNS));
-    int width = 24 + COLUMNS * CELL_W;
-    int height = 56 + rows * cellH;
+    int width = COLUMNS * CARD_W + (COLUMNS - 1) * CARD_GAP;
+    int height = HEADER_H + rows * cardH + Math.max(0, rows - 1) * CARD_GAP;
     StringBuilder body = new StringBuilder();
     body.append(
-            "<text x=\"20\" y=\"28\" font-family=\"Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"16\" font-weight=\"600\" fill=\"")
+            "<text x=\"0\" y=\"20\" font-family=\"Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"16\" font-weight=\"600\" fill=\"")
         .append(colors.title())
         .append("\">")
         .append(SvgEscape.text(top.title()))
         .append("</text>");
     body.append(
-            "<text x=\"20\" y=\"46\" font-family=\"Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"12\" fill=\"")
+            "<text x=\"0\" y=\"40\" font-family=\"Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"12\" fill=\"")
         .append(colors.muted())
         .append("\">")
         .append(SvgEscape.text(top.periodWire()))
@@ -50,21 +55,25 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
       TopRepoItem item = top.items().get(i);
       int col = i % COLUMNS;
       int row = i / COLUMNS;
-      int x = 20 + col * CELL_W;
-      int y = 58 + row * cellH;
-      if (i > 0) {
-        body.append("<line x1=\"")
-            .append(x)
-            .append("\" y1=\"")
-            .append(y - 8)
-            .append("\" x2=\"")
-            .append(x + CELL_W - 20)
-            .append("\" y2=\"")
-            .append(y - 8)
-            .append("\" stroke=\"")
-            .append(colors.border())
-            .append("\"/>");
-      }
+      int cardX = col * (CARD_W + CARD_GAP);
+      int cardY = HEADER_H + row * (cardH + CARD_GAP);
+      int x = cardX + CARD_PAD;
+      int y = cardY + CARD_PAD;
+      body.append("<rect x=\"")
+          .append(cardX)
+          .append("\" y=\"")
+          .append(cardY)
+          .append("\" width=\"")
+          .append(CARD_W)
+          .append("\" height=\"")
+          .append(cardH)
+          .append("\" rx=\"")
+          .append(CARD_RX)
+          .append("\" fill=\"")
+          .append(colors.background())
+          .append("\" stroke=\"")
+          .append(colors.border())
+          .append("\"/>");
       String githubUrl =
           "https://github.com/"
               + SvgEscape.attr(top.ownerLogin())
@@ -81,7 +90,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
           .append(y + 14)
           .append(
               "\" font-family=\"Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"14\" font-weight=\"600\" fill=\"")
-          .append(colors.title())
+          .append(colors.accent())
           .append("\">")
           .append(SvgEscape.text(item.name()))
           .append("</text>");
@@ -138,7 +147,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
       body.append("<text x=\"")
           .append(x)
           .append("\" y=\"")
-          .append(y + cellH - 18)
+          .append(cardY + cardH - CARD_PAD)
           .append("\" font-family=\"Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"12\" fill=\"")
           .append(colors.value())
           .append("\">")
@@ -150,9 +159,9 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
             .append("\" fill=\"none\" stroke=\"")
             .append(colors.accent())
             .append("\" stroke-width=\"1.5\" transform=\"translate(")
-            .append(x + CELL_W - 120)
+            .append(cardX + CARD_W - CARD_PAD - 90)
             .append(",")
-            .append(y + cellH - 36)
+            .append(cardY + cardH - CARD_PAD - 18)
             .append(")\"/>");
       }
     }
@@ -164,11 +173,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
         + width
         + " "
         + height
-        + "\"><rect width=\"100%\" height=\"100%\" rx=\"8\" fill=\""
-        + colors.background()
-        + "\" stroke=\""
-        + colors.border()
-        + "\"/>"
+        + "\">"
         + body
         + "</svg>";
   }
