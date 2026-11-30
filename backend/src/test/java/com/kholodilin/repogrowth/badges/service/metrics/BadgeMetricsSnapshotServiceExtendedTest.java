@@ -433,6 +433,171 @@ class BadgeMetricsSnapshotServiceExtendedTest {
   }
 
   @Test
+  void topRepositoriesRanksByForksWatchersContributorsAndClones() {
+    Repository a =
+        new Repository(
+            1L,
+            1L,
+            1L,
+            "alpha",
+            "owner/alpha",
+            "desc",
+            "PUBLIC",
+            "main",
+            "Java",
+            false,
+            false,
+            10,
+            8,
+            30,
+            0,
+            4,
+            true,
+            Instant.EPOCH,
+            Instant.EPOCH,
+            Instant.EPOCH,
+            Instant.EPOCH,
+            null,
+            null,
+            Instant.EPOCH,
+            Instant.EPOCH);
+    Repository b =
+        new Repository(
+            2L,
+            2L,
+            1L,
+            "beta",
+            "owner/beta",
+            "desc",
+            "PUBLIC",
+            "main",
+            "Java",
+            false,
+            false,
+            20,
+            null,
+            5,
+            0,
+            9,
+            true,
+            Instant.EPOCH,
+            Instant.EPOCH,
+            Instant.EPOCH,
+            Instant.EPOCH,
+            null,
+            null,
+            Instant.EPOCH,
+            Instant.EPOCH);
+    when(repositories.list(false)).thenReturn(List.of(a, b));
+    when(filter.filterDashboard(anyList())).thenReturn(List.of(a, b));
+    when(filter.filterForMetric(anyList(), any())).thenAnswer(inv -> inv.getArgument(0));
+    when(filter.ids(anyList()))
+        .thenAnswer(
+            inv ->
+                ((List<?>) inv.getArgument(0)).stream().map(r -> ((Repository) r).id()).toList());
+    when(traffic.totalsInRange(eq(1L), any(), any())).thenReturn(new TrafficTotals(1, 1, 50, 1));
+    when(traffic.totalsInRange(eq(2L), any(), any())).thenReturn(new TrafficTotals(1, 1, 10, 1));
+
+    BadgeMetricsSnapshot forks =
+        service.build(
+            BadgeType.TOP_REPOSITORIES,
+            new TopRepositoriesConfig(
+                3,
+                TopRepositoriesConfig.SelectionMode.AUTOMATIC,
+                BadgeMetric.FORKS,
+                List.of(),
+                false,
+                false,
+                false,
+                true,
+                true,
+                true,
+                true,
+                true),
+            BadgeTheme.LIGHT,
+            Period.D30,
+            1L,
+            null,
+            0L,
+            true);
+    assertThat(forks.topRepositories()).extracting(i -> i.name()).containsExactly("alpha", "beta");
+
+    BadgeMetricsSnapshot watchers =
+        service.build(
+            BadgeType.TOP_REPOSITORIES,
+            new TopRepositoriesConfig(
+                3,
+                TopRepositoriesConfig.SelectionMode.AUTOMATIC,
+                BadgeMetric.WATCHERS,
+                List.of(),
+                false,
+                false,
+                false,
+                true,
+                true,
+                true,
+                true,
+                true),
+            BadgeTheme.LIGHT,
+            Period.D30,
+            1L,
+            null,
+            0L,
+            true);
+    assertThat(watchers.topRepositories()).extracting(i -> i.name()).containsExactly("alpha");
+
+    BadgeMetricsSnapshot contributors =
+        service.build(
+            BadgeType.TOP_REPOSITORIES,
+            new TopRepositoriesConfig(
+                3,
+                TopRepositoriesConfig.SelectionMode.AUTOMATIC,
+                BadgeMetric.UNIQUE_CONTRIBUTORS,
+                List.of(),
+                false,
+                false,
+                false,
+                true,
+                true,
+                true,
+                true,
+                true),
+            BadgeTheme.LIGHT,
+            Period.D30,
+            1L,
+            null,
+            0L,
+            true);
+    assertThat(contributors.topRepositories())
+        .extracting(i -> i.name())
+        .containsExactly("beta", "alpha");
+
+    BadgeMetricsSnapshot clones =
+        service.build(
+            BadgeType.TOP_REPOSITORIES,
+            new TopRepositoriesConfig(
+                3,
+                TopRepositoriesConfig.SelectionMode.AUTOMATIC,
+                BadgeMetric.CLONES,
+                List.of(),
+                false,
+                false,
+                false,
+                true,
+                true,
+                true,
+                true,
+                true),
+            BadgeTheme.LIGHT,
+            Period.D30,
+            1L,
+            null,
+            0L,
+            true);
+    assertThat(clones.topRepositories().getFirst().selectedMetricValue()).isEqualTo(50L);
+  }
+
+  @Test
   void privateRepositoryPathWithoutPublicFilterAndNullKpi() {
     Repository repo = repo(10, "demo", 5, false, false);
     when(repositories.list(false)).thenReturn(List.of(repo));

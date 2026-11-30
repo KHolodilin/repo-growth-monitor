@@ -194,4 +194,55 @@ class BadgeConfigFactoryTest {
                 null))
         .isInstanceOf(ApiException.class);
   }
+
+  @Test
+  void nullMetricsListBecomesEmptyAndTopDefaultsCount() {
+    ProfileBadgeConfig profile =
+        (ProfileBadgeConfig)
+            factory.create(
+                BadgeType.PROFILE,
+                "STATISTICS_CARD",
+                null,
+                true,
+                true,
+                false,
+                true,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
+    assertThat(profile.metrics()).isEmpty();
+
+    TopRepositoriesConfig top =
+        (TopRepositoriesConfig)
+            factory.create(
+                BadgeType.TOP_REPOSITORIES,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
+    assertThat(top.count()).isEqualTo(TopRepositoriesConfig.DEFAULT_COUNT);
+  }
 }

@@ -55,7 +55,8 @@ public class StatisticsCardSvgRenderer {
                   + "\" font-family=\"Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"12\" fill=\"")
           .append(colors.muted())
           .append("\">")
-          .append(SvgEscape.text(card.ownerLogin()));
+          .append(SvgEscape.text(card.ownerLogin()))
+          .append("</text>");
       metaY += 18;
     }
     svg.append(

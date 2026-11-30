@@ -24,11 +24,13 @@ class BadgePublicFilterTest {
 
     assertThat(filter.filterDashboard(List.of(a, b))).containsExactly(a);
     assertThat(filter.filterForMetric(List.of(a, b), BadgeMetric.VIEWS)).isEmpty();
+    when(publication.allows(1L, PublicationService.Module.TRAFFIC)).thenReturn(true);
+    assertThat(filter.filterForMetric(List.of(a, b), BadgeMetric.VIEWS)).containsExactly(a);
     assertThat(filter.filterForMetric(List.of(a, b), BadgeMetric.STARS)).containsExactly(a);
     assertThat(filter.filterForMetric(List.of(a, b), null)).containsExactly(a);
     assertThat(filter.ids(List.of(a, b))).containsExactly(1L, 2L);
     assertThat(filter.allowsDashboard(1L)).isTrue();
-    assertThat(filter.allowsTraffic(1L)).isFalse();
+    assertThat(filter.allowsTraffic(1L)).isTrue();
   }
 
   private static Repository repo(long id) {

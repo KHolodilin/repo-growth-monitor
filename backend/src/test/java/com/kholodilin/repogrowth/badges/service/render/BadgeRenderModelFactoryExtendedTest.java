@@ -9,10 +9,13 @@ import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
 import com.kholodilin.repogrowth.badges.model.config.ProfileBadgeConfig;
 import com.kholodilin.repogrowth.badges.model.config.RepositoryBadgeConfig;
+import com.kholodilin.repogrowth.badges.model.config.TopRepositoriesConfig;
 import com.kholodilin.repogrowth.badges.model.config.ViewCounterConfig;
 import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
 import com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel;
 import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
+import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
+import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
 import com.kholodilin.repogrowth.badges.model.render.ViewCounterModel;
 import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.badges.service.BadgeTestSupport;
@@ -143,5 +146,97 @@ class BadgeRenderModelFactoryExtendedTest {
     assertThat(BadgeRenderModelFactory.xLabels(Period.D90, many)).isNotEmpty();
     assertThat(BadgeRenderModelFactory.xLabels(Period.ALL, many)).isNotEmpty();
     assertThat(BadgeRenderModelFactory.xLabels(Period.Y1, many)).isNotEmpty();
+  }
+
+  @Test
+  void topTitlesPeriodLabelsAndNonStarsPortfolioTotal() {
+    assertThat(BadgeRenderModelFactory.topTitle(BadgeMetric.STARS)).isEqualTo("Top repositories");
+    assertThat(BadgeRenderModelFactory.topTitle(BadgeMetric.VISITORS))
+        .isEqualTo("Repository visitors");
+    assertThat(BadgeRenderModelFactory.topTitle(BadgeMetric.FORKS)).contains("Forks");
+
+    assertThat(BadgeRenderModelFactory.periodLabel(Period.D7)).isEqualTo("Last 7 days");
+    assertThat(BadgeRenderModelFactory.periodLabel(Period.D90)).isEqualTo("Last 90 days");
+    assertThat(BadgeRenderModelFactory.periodLabel(Period.ALL)).isEqualTo("All time");
+
+    assertThat(BadgeRenderModelFactory.periodLabelFromWire(null)).isEmpty();
+    assertThat(BadgeRenderModelFactory.periodLabelFromWire("  ")).isEmpty();
+    assertThat(BadgeRenderModelFactory.periodLabelFromWire("all")).isEqualTo("All time");
+    assertThat(BadgeRenderModelFactory.periodLabelFromWire("weird")).isEqualTo("weird");
+
+    BadgeRenderModelFactory factory = new BadgeRenderModelFactory(BadgeTestSupport.FIXED_CLOCK);
+    TopRepositoriesModel byForks =
+        (TopRepositoriesModel)
+            factory.from(
+                new BadgeMetricsSnapshot(
+                    BadgeType.TOP_REPOSITORIES,
+                    BadgeTheme.LIGHT,
+                    Period.D30,
+                    "owner",
+                    null,
+                    new TopRepositoriesConfig(
+                        3,
+                        TopRepositoriesConfig.SelectionMode.AUTOMATIC,
+                        BadgeMetric.FORKS,
+                        List.of(),
+                        true,
+                        true,
+                        false,
+                        true,
+                        true,
+                        true,
+                        true,
+                        true),
+                    Map.of(),
+                    Map.of(),
+                    List.of(),
+                    null,
+                    null,
+                    List.of(
+                        new TopRepoItem(
+                            1L, "a", "d", "Java", "#b07219", 1, 0, 4L, "Forks", List.of()),
+                        new TopRepoItem(
+                            2L, "b", "d", "Java", "#b07219", 1, 0, null, "Forks", List.of())),
+                    2,
+                    0L,
+                    true));
+    assertThat(byForks.portfolioTotal()).isEqualTo(4L);
+    assertThat(byForks.title()).contains("Forks");
+    assertThat(byForks.periodLabel()).isEqualTo("Last 30 days");
+
+    TopRepositoriesModel emptyMetricSum =
+        (TopRepositoriesModel)
+            factory.from(
+                new BadgeMetricsSnapshot(
+                    BadgeType.TOP_REPOSITORIES,
+                    BadgeTheme.LIGHT,
+                    Period.D30,
+                    "owner",
+                    null,
+                    new TopRepositoriesConfig(
+                        3,
+                        TopRepositoriesConfig.SelectionMode.AUTOMATIC,
+                        BadgeMetric.CLONES,
+                        List.of(),
+                        true,
+                        true,
+                        false,
+                        true,
+                        true,
+                        true,
+                        true,
+                        true),
+                    Map.of(),
+                    Map.of(),
+                    List.of(),
+                    null,
+                    null,
+                    List.of(
+                        new TopRepoItem(
+                            1L, "a", "d", "Java", "#b07219", 9, 0, null, "Clones", List.of())),
+                    1,
+                    0L,
+                    true));
+    assertThat(emptyMetricSum.portfolioTotal()).isNull();
   }
 }

@@ -69,7 +69,8 @@ class SvgRenderersMutationTest {
         .contains("Views —")
         .contains("fill=\"#3fb950\"")
         .contains("width=\"360\"")
-        .contains("height=\"32\"");
+        .contains("height=\"32\"")
+        .contains("translate(30.0,8.0)");
   }
 
   @Test
@@ -95,10 +96,12 @@ class SvgRenderersMutationTest {
                     MetricLine.of(BadgeMetric.FORKS, null, null, false, "30d"))));
     assertThat(svg)
         .contains("width=\"360\"")
+        .contains("height=\"152\"")
         .contains("Profile · Last 30 days")
         .contains("Stars · 30d")
         .contains(">10</text>")
         .contains(">+2</text>")
+        .contains(">—</text>")
         .contains("fill=\"#3fb950\"")
         .contains("fill=\"#0d1117\"");
   }
@@ -118,7 +121,31 @@ class SvgRenderersMutationTest {
                 false,
                 "owner",
                 List.of(MetricLine.of(BadgeMetric.STARS, 4L, 9L, false, "30d"))));
-    assertThat(svg).contains(">Repository</text>").doesNotContain("+9");
+    assertThat(svg)
+        .contains("height=\"112\"")
+        .contains(">Repository</text>")
+        .doesNotContain("+9")
+        .doesNotContain(">owner</text>");
+
+    String withOwner =
+        cards.render(
+            new StatisticsCardModel(
+                BadgeType.REPOSITORY,
+                BadgeTheme.LIGHT,
+                "demo",
+                "Repository",
+                "7d",
+                true,
+                false,
+                true,
+                "acme",
+                List.of(MetricLine.of(BadgeMetric.STARS, 4L, -1L, true, "7d"))));
+    assertThat(withOwner)
+        .contains("height=\"128\"")
+        .contains(">acme</text>")
+        .contains("Repository · Last 7 days")
+        .contains("Stars · 7d")
+        .contains(">-1</text>");
   }
 
   @Test
@@ -139,6 +166,8 @@ class SvgRenderersMutationTest {
                 List.of("ignored")));
     assertThat(empty)
         .contains("width=\"360\"")
+        .contains("height=\"260\"")
+        .contains("owner · Portfolio star growth")
         .contains("total —")
         .contains("gained —")
         .contains("stroke=\"#3fb950\"");
@@ -158,12 +187,35 @@ class SvgRenderersMutationTest {
                 List.of(
                     new ChartPoint(LocalDate.of(2024, 1, 1), 10),
                     new ChartPoint(LocalDate.of(2024, 1, 2), 20)),
-                List.of("1 Jan", "2 Jan")));
+                List.of("1 Jan", "", "2 Jan")));
     assertThat(labeled)
+        .contains("height=\"240\"")
+        .contains(">Portfolio stars gained</text>")
+        .doesNotContain("owner ·")
         .contains("total 100")
         .contains("gained +5")
         .contains(">1 Jan</text>")
+        .contains(">2 Jan</text>")
+        .contains("x=\"30.0\"")
+        .contains("x=\"330.0\"")
+        .contains("y=\"222\"")
         .contains("fill=\"#0d1117\"");
+
+    String single =
+        portfolio.render(
+            new PortfolioGrowthModel(
+                BadgeTheme.LIGHT,
+                "Portfolio star growth",
+                "7d",
+                "Last 7 days",
+                "",
+                true,
+                1L,
+                0L,
+                PortfolioGrowthConfig.Mode.TOTAL_STARS,
+                List.of(new ChartPoint(LocalDate.of(2024, 1, 1), 1)),
+                List.of("1 Jan")));
+    assertThat(single).contains("height=\"240\"").contains("x=\"30.0\"").contains(">1 Jan</text>");
   }
 
   @Test

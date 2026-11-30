@@ -118,6 +118,54 @@ class SvgRenderersExtendedTest {
         .contains("Portfolio stars gained");
 
     assertThat(
+            cards.render(
+                new StatisticsCardModel(
+                    BadgeType.REPOSITORY,
+                    BadgeTheme.LIGHT,
+                    "demo",
+                    "Repository",
+                    "30d",
+                    false,
+                    false,
+                    true,
+                    "acme",
+                    List.of(MetricLine.of(BadgeMetric.STARS, null, null, false, "30d")))))
+        .contains("acme")
+        .contains("—");
+
+    assertThatThrownBy(
+            () ->
+                cards.render(
+                    new CompactBadgeModel(
+                        BadgeType.PROFILE, BadgeTheme.LIGHT, "30d", true, "o", List.of())))
+        .isInstanceOf(IllegalArgumentException.class);
+
+    String manualTop =
+        top.render(
+            new com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel(
+                BadgeTheme.LIGHT,
+                "Selected repositories",
+                "30d",
+                "Last 30 days",
+                "acme",
+                true,
+                true,
+                true,
+                true,
+                "Forks",
+                12L,
+                2,
+                "30 Nov 2026",
+                false,
+                false,
+                false,
+                List.of(
+                    new TopRepoItem(1L, "one", "", "Java", "#b07219", 9, 1, null, "", List.of()),
+                    new TopRepoItem(
+                        2L, "two", "", "Java", "#b07219", 3, 1, 3L, "not-a-metric", List.of()))));
+    assertThat(manualTop).contains("Selected repositories").contains("one").contains("two");
+
+    assertThat(
             registry.render(BadgeType.VIEW_COUNTER, new ViewCounterModel(BadgeTheme.LIGHT, "x", 1)))
         .contains("x");
   }

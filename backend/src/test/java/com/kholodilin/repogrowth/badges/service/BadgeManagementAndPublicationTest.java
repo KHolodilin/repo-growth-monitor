@@ -88,6 +88,7 @@ class BadgeManagementAndPublicationTest {
                 null))
         .isEqualTo(created);
     assertThat(management.configOf(created)).isInstanceOf(ProfileBadgeConfig.class);
+    assertThat(management.nameOf(created)).isNull();
 
     when(idempotency.operation("CREATE_BADGE")).thenReturn(call);
     when(call.key(anyString())).thenReturn(call);
