@@ -53,9 +53,71 @@ describe("badges UI prefs", () => {
     expect(profile.theme).toBe("DARK");
   });
 
+  it("ignores writes for non-UI badge types", () => {
+    writeBadgesUiConfig(defaultConfig("VIEW_COUNTER") as never);
+    expect(readBadgesUiPrefs().configs.VIEW_COUNTER).toBeUndefined();
+  });
+
+  it("falls back to the saved repository id when none is passed", () => {
+    writeBadgesUiConfig(defaultConfig("REPOSITORY", 77));
+    const next = configForUiType("REPOSITORY");
+    expect(next.type).toBe("REPOSITORY");
+    if (next.type !== "REPOSITORY") {
+      throw new Error("expected repository");
+    }
+    expect(next.repositoryId).toBe(77);
+  });
+
+  it("reuses saved repository selection when switching back to Repository", () => {
+    writeBadgesUiConfig(defaultConfig("REPOSITORY", 42));
+    const next = configForUiType("REPOSITORY", 99);
+    expect(next.type).toBe("REPOSITORY");
+    if (next.type !== "REPOSITORY") {
+      throw new Error("expected repository");
+    }
+    expect(next.repositoryId).toBe(99);
+    writeBadgesUiConfig(defaultConfig("REPOSITORY", 42));
+    expect(initialBadgeConfig("demo").type).toBe("REPOSITORY");
+  });
+
   it("prefers repository deep-link over stored tab", () => {
     writeBadgesUiConfig(defaultConfig("PROFILE_KIT"));
     expect(initialBadgeConfig("edge-cache").type).toBe("REPOSITORY");
+  });
+
+  it("sanitizes malformed stored configs when reading cookies", () => {
+    const messy = defaultConfig("TOP_REPOSITORIES");
+    document.cookie = `${BADGES_UI_COOKIE}=${encodeURIComponent(
+      JSON.stringify({
+        type: "TOP_REPOSITORIES",
+        configs: {
+          TOP_REPOSITORIES: {
+            ...messy,
+            theme: "NOPE",
+            period: "13m",
+            type: "PROFILE",
+          },
+          PROFILE: null,
+        },
+      }),
+    )}; path=/`;
+    const restored = initialBadgeConfig(null);
+    expect(restored.type).toBe("TOP_REPOSITORIES");
+    if (restored.type !== "TOP_REPOSITORIES") {
+      throw new Error("expected top");
+    }
+    expect(restored.period).toBe("30d");
+    expect(restored.theme).toBe(messy.theme);
+  });
+
+  it("skips null stored configs when parsing cookies", () => {
+    document.cookie = `${BADGES_UI_COOKIE}=${encodeURIComponent(
+      JSON.stringify({
+        type: "PROFILE",
+        configs: { PROFILE: defaultConfig("PROFILE"), TOP_REPOSITORIES: null },
+      }),
+    )}; path=/`;
+    expect(initialBadgeConfig(null).type).toBe("PROFILE");
   });
 
   it("ignores invalid cookie payloads", () => {

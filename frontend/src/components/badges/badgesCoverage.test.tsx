@@ -5,6 +5,7 @@ import { BadgeClickStatistics } from "./BadgeClickStatistics";
 import { BadgePreview } from "./BadgePreview";
 import { EmbedCodePanel } from "./EmbedCodePanel";
 import { ThemeSelector } from "./ThemeSelector";
+import { ProfileKitOptions } from "./ProfileKitOptions";
 import { TopRepositoriesOptions } from "./TopRepositoriesOptions";
 import { defaultConfig } from "../../lib/badges/config";
 import type { TopRepositoriesConfig } from "../../lib/badges/types";
@@ -79,6 +80,31 @@ describe("badges coverage edges", () => {
     expect(await screen.findByText("2026-01-02")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "7d" }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("stats down"));
+  });
+
+  it("ignores click stats after unmount", async () => {
+    let resolve: (value: unknown) => void = () => undefined;
+    getBadgeClicks.mockImplementationOnce(
+      () =>
+        new Promise((r) => {
+          resolve = r;
+        }),
+    );
+    const { unmount } = render(
+      <BadgeClickStatistics
+        target={{ kind: "badge", id: 8, label: "Profile" }}
+        onClose={vi.fn()}
+      />,
+    );
+    unmount();
+    resolve({
+      period: "30d",
+      totalClicks: 1,
+      totalLoads: 1,
+      points: [],
+    });
+    await waitFor(() => expect(getBadgeClicks).toHaveBeenCalled());
+    cleanup();
   });
 
   it("covers click stats non-array points, generic errors, and abort", async () => {
@@ -161,6 +187,168 @@ describe("badges coverage edges", () => {
     );
     await user.click(screen.getByRole("switch", { name: "Mini charts" }));
     expect(onShowMiniCharts).toHaveBeenCalledWith(true);
+  });
+
+  it("covers theme auto preview, embed copy failure, portfolio growth, and kit layout", async () => {
+    const user = userEvent.setup();
+    const onPreviewAs = vi.fn();
+    const { rerender } = render(
+      <ThemeSelector theme="AUTO" onTheme={vi.fn()} previewAs="DARK" onPreviewAs={onPreviewAs} />,
+    );
+    await user.click(screen.getByRole("button", { name: "View as Light" }));
+    expect(onPreviewAs).toHaveBeenCalledWith("LIGHT");
+    cleanup();
+
+    copyText.mockResolvedValueOnce(false);
+    render(<EmbedCodePanel markdown="![x](y)" />);
+    await user.click(screen.getByRole("button", { name: "Copy README markdown" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Could not copy to clipboard/);
+    cleanup();
+
+    const { PortfolioGrowthChartOptions } = await import("./PortfolioGrowthChartOptions");
+    const onMode = vi.fn();
+    const onShowOwner = vi.fn();
+    render(
+      <PortfolioGrowthChartOptions
+        mode="TOTAL_STARS"
+        showOwner
+        onMode={onMode}
+        onShowOwner={onShowOwner}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Gained per day" }));
+    expect(onMode).toHaveBeenCalledWith("STARS_GAINED_PER_DAY");
+    await user.click(screen.getByRole("switch", { name: "Show owner" }));
+    expect(onShowOwner).toHaveBeenCalledWith(false);
+    cleanup();
+
+    const kit = defaultConfig("PROFILE_KIT");
+    if (kit.type !== "PROFILE_KIT") {
+      throw new Error("expected kit");
+    }
+    const onLayout = vi.fn();
+    const onGrowthMode = vi.fn();
+    const onTopCount = vi.fn();
+    const { ProfileKitOptions } = await import("./ProfileKitOptions");
+    render(
+      <ProfileKitOptions
+        blocks={kit.blocks}
+        compactMetrics={kit.compactMetrics}
+        trafficMetrics={kit.trafficMetrics}
+        topCount={kit.topCount}
+        growthMode={kit.growthMode}
+        layout={kit.layout}
+        showOwner={kit.showOwner}
+        onBlocks={vi.fn()}
+        onCompactMetrics={vi.fn()}
+        onTrafficMetrics={vi.fn()}
+        onTopCount={onTopCount}
+        onGrowthMode={onGrowthMode}
+        onLayout={onLayout}
+        onShowOwner={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Move Portfolio growth up" }));
+    await user.click(screen.getByRole("button", { name: "Stack vertically" }));
+    expect(onLayout).toHaveBeenCalledWith("STACK");
+    await user.click(screen.getByRole("button", { name: "Gained per day" }));
+    expect(onGrowthMode).toHaveBeenCalledWith("STARS_GAINED_PER_DAY");
+    await user.click(screen.getByRole("button", { name: "3" }));
+    expect(onTopCount).toHaveBeenCalledWith(3);
+    cleanup();
+
+    const onRetry = vi.fn();
+    render(
+      <BadgePreview
+        status="error"
+        svg={null}
+        message="Preview down"
+        onRetry={onRetry}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onRetry).toHaveBeenCalled();
+    cleanup();
+
+    render(
+      <BadgePreview
+        status="ready"
+        svg={'<html><body data-rgm-top-repos="1">kit</body></html>'}
+        contentType="text/html"
+        message={null}
+      />,
+    );
+    expect(screen.getByTitle("Badge preview")).toBeInTheDocument();
+    cleanup();
+
+    render(
+      <BadgePreview
+        status="ready"
+        svg={'<svg data-rgm-top-repos="1"><text>t</text></svg>'}
+        contentType="image/svg+xml"
+        message={null}
+      />,
+    );
+    expect(screen.getByTitle("Badge preview")).toBeInTheDocument();
+  });
+
+  it("covers profile kit block reorder and metric caps", async () => {
+    const user = userEvent.setup();
+    const kit = defaultConfig("PROFILE_KIT");
+    if (kit.type !== "PROFILE_KIT") {
+      throw new Error("expected kit");
+    }
+    const blocks = {
+      compactProfile: true,
+      repositoryTraffic: true,
+      portfolioGrowth: false,
+      topRepositories: false,
+    };
+    const onBlocks = vi.fn();
+    const onCompactMetrics = vi.fn();
+    const { rerender } = render(
+      <ProfileKitOptions
+        blocks={{ compactProfile: true, repositoryTraffic: false, portfolioGrowth: false, topRepositories: false }}
+        compactMetrics={["STARS", "FORKS", "WATCHERS"]}
+        trafficMetrics={kit.trafficMetrics}
+        topCount={kit.topCount}
+        growthMode={kit.growthMode}
+        layout={kit.layout}
+        showOwner={kit.showOwner}
+        onBlocks={onBlocks}
+        onCompactMetrics={onCompactMetrics}
+        onTrafficMetrics={vi.fn()}
+        onTopCount={vi.fn()}
+        onGrowthMode={vi.fn()}
+        onLayout={vi.fn()}
+        onShowOwner={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByLabelText("Summary"));
+    expect(onBlocks).not.toHaveBeenCalled();
+    rerender(
+      <ProfileKitOptions
+        blocks={blocks}
+        compactMetrics={["STARS", "FORKS", "WATCHERS"]}
+        trafficMetrics={kit.trafficMetrics}
+        topCount={kit.topCount}
+        growthMode={kit.growthMode}
+        layout={kit.layout}
+        showOwner={kit.showOwner}
+        onBlocks={onBlocks}
+        onCompactMetrics={onCompactMetrics}
+        onTrafficMetrics={vi.fn()}
+        onTopCount={vi.fn()}
+        onGrowthMode={vi.fn()}
+        onLayout={vi.fn()}
+        onShowOwner={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Contributors" }));
+    expect(onCompactMetrics).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Move Summary down" }));
+    await user.click(screen.getByRole("button", { name: "Move Summary up" }));
+    await user.click(screen.getByRole("button", { name: "Move Traffic down" }));
   });
 
   it("covers top repo move boundaries", async () => {

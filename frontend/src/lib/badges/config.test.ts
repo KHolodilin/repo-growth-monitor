@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   BADGE_TYPE_LABELS,
   defaultConfig,
+  defaultNameForType,
   isBadgePeriod,
   isBadgeTheme,
   kitChildConfigs,
@@ -54,6 +55,16 @@ describe("badges config", () => {
     expect(BADGE_TYPE_LABELS.PORTFOLIO_GROWTH).toBe("Portfolio growth");
   });
 
+  it("builds default names from non-star top rankings", () => {
+    expect(defaultNameForType("TOP_REPOSITORIES", "STARS")).toBe("Top repositories by stars");
+    expect(defaultNameForType("TOP_REPOSITORIES", "VISITORS")).toBe(
+      "Top repositories by visitors",
+    );
+    expect(defaultNameForType("TOP_REPOSITORIES", "UNIQUE_CONTRIBUTORS")).toBe(
+      "Top repositories by unique contributors",
+    );
+  });
+
   it("validates periods and themes", () => {
     expect(isBadgePeriod("30d")).toBe(true);
     expect(isBadgePeriod("1d")).toBe(false);
@@ -77,6 +88,44 @@ describe("badges config", () => {
     const top = defaultConfig("TOP_REPOSITORIES");
     expect(usesTopOptions(top)).toBe(true);
     expect(usesPeriod(top)).toBe(false);
+    expect(
+      usesPeriod({
+        ...top,
+        ranking: "STARS_GAINED",
+      }),
+    ).toBe(true);
+    expect(
+      usesPeriod({
+        ...top,
+        ranking: "CLONES",
+      }),
+    ).toBe(true);
+    expect(
+      usesPeriod({
+        ...top,
+        ranking: "UNIQUE_CLONERS",
+      }),
+    ).toBe(true);
+    expect(
+      usesPeriod({
+        ...defaultConfig("PROFILE"),
+        metrics: ["CLONES"],
+      }),
+    ).toBe(true);
+    expect(
+      usesPeriod({
+        ...defaultConfig("PROFILE"),
+        metrics: ["STARS"],
+        showChange: true,
+      }),
+    ).toBe(true);
+    expect(
+      usesPeriod({
+        ...defaultConfig("REPOSITORY", 1),
+        metrics: ["VIEWS"],
+        showMiniCharts: true,
+      }),
+    ).toBe(true);
 
     const kit = defaultConfig("PROFILE_KIT");
     expect(usesKitOptions(kit)).toBe(true);

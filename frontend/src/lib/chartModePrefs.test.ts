@@ -66,4 +66,30 @@ describe("chartModePrefs", () => {
     expect(readChartAxis("repository:1:stats")).toBe("calendar");
     expect(readChartAxis("repository:2:traffic")).toBe("calendar");
   });
+
+  it("persists public dashboard chart mode and accepts axis-only cookie entries", () => {
+    localStorage.clear();
+    writeChartEventFilter("public:owner:acme", "promotion");
+    writeChartAxis("public:owner:acme", "timeline");
+    expect(readChartEventFilter("public:owner:acme")).toBe("promotion");
+    expect(readChartAxis("public:owner:acme")).toBe("timeline");
+
+    document.cookie = `${CHART_MODE_COOKIE}=${encodeURIComponent(
+      JSON.stringify({ "repository:5:traffic": { axis: "timeline" } }),
+    )}; path=/`;
+    expect(readChartEventFilter("repository:5:traffic")).toBe("off");
+    expect(readChartAxis("repository:5:traffic")).toBe("timeline");
+  });
+
+  it("notifies subscribers only after they are registered", () => {
+    const seen: string[] = [];
+    writeChartEventFilter("owner:stats", "github");
+    expect(seen).toEqual([]);
+    const stop = subscribeChartMode("owner:stats", () => {
+      seen.push(readChartEventFilter("owner:stats"));
+    });
+    writeChartEventFilter("owner:stats", "all");
+    expect(seen).toEqual(["all"]);
+    stop();
+  });
 });

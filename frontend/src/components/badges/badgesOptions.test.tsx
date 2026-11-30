@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../lib/api";
@@ -27,6 +27,16 @@ describe("badges option panels", () => {
     const user = userEvent.setup();
     const onPeriod = vi.fn();
     const onTheme = vi.fn();
+    render(
+      <>
+        <PeriodSelector period="30d" onPeriod={onPeriod} />
+        <ThemeSelector theme="LIGHT" onTheme={onTheme} />
+      </>,
+    );
+    cleanup();
+    render(<PeriodSelector period="30d" onPeriod={vi.fn()} disabled />);
+    expect(screen.getByText("Current totals do not depend on period.")).toBeInTheDocument();
+    cleanup();
     render(
       <>
         <PeriodSelector period="30d" onPeriod={onPeriod} />
@@ -140,15 +150,70 @@ describe("badges option panels", () => {
     const onMode = vi.fn();
     render(
       <PortfolioGrowthChartOptions
-        mode="TOTAL_STARS"
+        mode="STARS_GAINED_PER_DAY"
         showOwner
         onMode={onMode}
         onShowOwner={vi.fn()}
       />,
     );
+    await user.click(screen.getByRole("button", { name: "Total over time" }));
+    expect(onMode).toHaveBeenCalledWith("TOTAL_STARS");
     await user.click(screen.getByRole("button", { name: "Gained per day" }));
     expect(onMode).toHaveBeenCalledWith("STARS_GAINED_PER_DAY");
     expect(screen.getByText("All publishable tracked repositories")).toBeInTheDocument();
+  });
+
+  it("covers top ranking legacy labels, over-limit, and move boundaries", async () => {
+    const user = userEvent.setup();
+    const top = defaultConfig("TOP_REPOSITORIES") as TopRepositoriesConfig;
+    const onRepositoryIds = vi.fn();
+    const onCount = vi.fn();
+    const onRanking = vi.fn();
+    const onSelection = vi.fn();
+    const props = {
+      count: 4 as TopRepositoriesConfig["count"],
+      ranking: "STARS_GAINED" as const,
+      selection: "MANUAL" as const,
+      repositoryIds: [1, 2, 3, 4, 5],
+      repositories: [
+        { id: 1, name: "one", fullName: "A/one" },
+        { id: 2, name: "two", fullName: "A/two" },
+        { id: 3, name: "three", fullName: "A/three" },
+        { id: 4, name: "four", fullName: "A/four" },
+        { id: 5, name: "five", fullName: "A/five" },
+      ],
+      excludeArchived: true,
+      excludeForks: true,
+      showPortfolioTotal: true,
+      showComparisonBars: true,
+      showOwner: true,
+      onCount,
+      onRanking,
+      onSelection,
+      onRepositoryIds,
+      onExcludeArchived: vi.fn(),
+      onExcludeForks: vi.fn(),
+      onShowPortfolioTotal: vi.fn(),
+      onShowComparisonBars: vi.fn(),
+      onShowOwner: vi.fn(),
+    };
+    const { rerender } = render(<TopRepositoriesOptions {...props} />);
+    expect(screen.getByRole("button", { name: "Legacy: Top 4" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByText(/Legacy: Stars gained/)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(/Remove 1 repositories/);
+    rerender(<TopRepositoriesOptions {...props} selection="AUTO" repositoryIds={[]} />);
+    expect(screen.getByText(/Highest values first/)).toBeInTheDocument();
+    rerender(<TopRepositoriesOptions {...props} selection="MANUAL" />);
+    await user.click(screen.getByRole("button", { name: "Clones" }));
+    expect(onRanking).toHaveBeenCalledWith("CLONES");
+    await user.click(screen.getByRole("button", { name: "5" }));
+    expect(onCount).toHaveBeenCalledWith(5);
+    await user.click(screen.getByRole("button", { name: "Move five up" }));
+    await user.click(screen.getByRole("button", { name: "Move one down" }));
+    expect(onRepositoryIds).toHaveBeenCalled();
   });
 
   it("loads click statistics for badges and kits", async () => {

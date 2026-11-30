@@ -16,9 +16,12 @@ describe("auth helpers", () => {
       actions: [],
     };
     expect(mutationBlockedReason(user)).toContain("Admin role");
+    expect(canMutate({ ...user, actions: ["MUTATE"] })).toBe(true);
 
     const admin: Me = { ...user, roles: ["USER", "ADMIN"], actions: ["MUTATE"] };
     expect(canMutate(admin)).toBe(true);
     expect(mutationBlockedReason(admin)).toBeNull();
+    expect(canMutate(undefined)).toBe(false);
+    expect(mutationBlockedReason(undefined)).toContain("Checking");
   });
 });

@@ -47,7 +47,20 @@ describe("publicPrefs", () => {
     ).toBe("stats");
 
     expect(publicContext("public:owner:1")).toBe(true);
+    expect(publicContext("public:repository:1:demo")).toBe(true);
     expect(publicContext("admin")).toBe(false);
+    expect(publicContext("portfolio")).toBe(false);
     expect(publicContext(undefined)).toBe(false);
+    expect(publicContext("")).toBe(false);
+  });
+
+  it("drops invalid stored values on read", () => {
+    localStorage.setItem(
+      "rgm-public-preferences-v1",
+      JSON.stringify({ "scope:period": 7 }),
+    );
+    expect(
+      readPublicPreference("scope", "period", (value): value is string => typeof value === "string"),
+    ).toBeUndefined();
   });
 });

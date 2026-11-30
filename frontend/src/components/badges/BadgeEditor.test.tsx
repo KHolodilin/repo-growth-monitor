@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { defaultConfig } from "../../lib/badges/config";
 import type { BadgeConfig } from "../../lib/badges/types";
 import { BadgeEditor } from "./BadgeEditor";
@@ -11,9 +11,15 @@ const repos = [
   { id: 2, name: "two", fullName: "A/two" },
 ];
 
-function EditorHarness({ initial }: { initial: BadgeConfig }) {
+function EditorHarness({
+  initial,
+  startNameTouched = false,
+}: {
+  initial: BadgeConfig;
+  startNameTouched?: boolean;
+}) {
   const [config, setConfig] = useState(initial);
-  const [nameTouched, setNameTouched] = useState(false);
+  const [nameTouched, setNameTouched] = useState(startNameTouched);
   return (
     <div>
       <button type="button" onClick={() => setConfig(defaultConfig("REPOSITORY", 1))}>
@@ -96,5 +102,49 @@ describe("BadgeEditor", () => {
 
     await user.click(screen.getByRole("button", { name: "Use counter" }));
     expect(screen.getByText(/View counter tracks profile image loads/)).toBeInTheDocument();
+  });
+
+  it("validates badge name, period captions, ranking labels, and metric limits", async () => {
+    const user = userEvent.setup();
+    render(<EditorHarness initial={defaultConfig("PROFILE")} />);
+    await user.click(screen.getByRole("button", { name: "Compact badge" }));
+    await user.click(screen.getByRole("button", { name: "Stars" }));
+    await user.click(screen.getByRole("button", { name: "Forks" }));
+    await user.click(screen.getByRole("button", { name: "Watchers" }));
+    await user.click(screen.getByRole("button", { name: "Contributors" }));
+    expect(screen.getByText(/Selected 3 of 3/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Use top" }));
+    expect(screen.getByText(/Stars show the current total/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Visitors" }));
+    expect(screen.getByLabelText("Name")).toHaveValue("Top repositories by visitors");
+    await user.click(screen.getByRole("switch", { name: "Show owner" }));
+    await user.click(screen.getByRole("switch", { name: "Show comparison bars" }));
+    await user.click(screen.getByRole("switch", { name: "Show portfolio total" }));
+
+    await user.click(screen.getByRole("button", { name: "Use top manual" }));
+    await user.click(screen.getByLabelText("Include two"));
+    await user.click(screen.getByLabelText("Include two"));
+    await user.click(screen.getByRole("button", { name: "Automatic ranking" }));
+    await user.click(screen.getByRole("switch", { name: "Exclude forks" }));
+
+    await user.click(screen.getByRole("button", { name: "Use kit" }));
+    await user.click(screen.getByRole("button", { name: "Wrap automatically" }));
+    await user.click(screen.getByRole("switch", { name: "Show owner" }));
+
+    await user.click(screen.getByRole("button", { name: "Use growth" }));
+    await user.click(screen.getByRole("button", { name: "7d" }));
+    await user.click(screen.getByRole("button", { name: "Use repository" }));
+    await user.clear(screen.getByLabelText("Name"));
+    expect(screen.getByRole("alert")).toHaveTextContent(/Enter a name/);
+  });
+
+  it("keeps a custom top name after ranking changes when the name was edited", async () => {
+    const user = userEvent.setup();
+    render(<EditorHarness initial={defaultConfig("TOP_REPOSITORIES")} startNameTouched />);
+    await user.clear(screen.getByLabelText("Name"));
+    await user.type(screen.getByLabelText("Name"), "Custom top title");
+    await user.click(screen.getByRole("button", { name: "Forks" }));
+    expect(screen.getByLabelText("Name")).toHaveValue("Custom top title");
   });
 });

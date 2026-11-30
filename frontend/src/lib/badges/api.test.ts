@@ -39,6 +39,8 @@ describe("badges api client", () => {
   it("calls management endpoints", async () => {
     api.mockResolvedValue({ items: [], nextCursor: null });
     await listOwnerBadges(7);
+    api.mockResolvedValueOnce({ items: null, nextCursor: "next" });
+    await expect(listOwnerBadges(7)).resolves.toEqual({ items: [], nextCursor: "next" });
     expect(api).toHaveBeenCalledWith("/api/v1/admin/owners/7/badges");
     api.mockResolvedValueOnce([{ id: 1 }]);
     await expect(listOwnerBadges(7)).resolves.toEqual({ items: [{ id: 1 }], nextCursor: null });
@@ -156,6 +158,7 @@ describe("badges api client", () => {
       points: [],
       blocks: undefined,
     });
+    expect(toClickStatsResponse({ blocks: "not-an-array" }).blocks).toBeUndefined();
     expect(
       toClickStatsResponse({
         period: "30d",

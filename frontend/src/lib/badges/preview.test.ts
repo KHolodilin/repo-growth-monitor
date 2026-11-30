@@ -23,6 +23,12 @@ describe("badges preview race", () => {
       contentType: null,
       message: null,
     });
+    expect(loadingPreview()).toEqual({
+      status: "loading",
+      svg: null,
+      contentType: null,
+      message: null,
+    });
     expect(
       loadingPreview({
         status: "ready",
@@ -185,5 +191,23 @@ describe("badges preview race", () => {
     );
     expect(previewBadge).not.toHaveBeenCalled();
     expect(emptyStates.at(-1)).toBe("empty");
+
+    previewBadge.mockResolvedValueOnce(markup("<svg>a</svg>")).mockResolvedValueOnce(markup("<svg>b</svg>"));
+    const svgOnly: string[] = [];
+    await loadPreview(
+      1,
+      {
+        ...defaultConfig("PROFILE_KIT"),
+        blocks: {
+          compactProfile: true,
+          repositoryTraffic: true,
+          portfolioGrowth: false,
+          topRepositories: false,
+        },
+      },
+      3,
+      (_g, state) => svgOnly.push(state.status),
+    );
+    expect(svgOnly.at(-1)).toBe("ready");
   });
 });

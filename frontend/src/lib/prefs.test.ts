@@ -66,6 +66,14 @@ describe("chart and table prefs", () => {
     expect(readChartSelection("bad")).toBeNull();
     document.cookie = `rgm-chart-legend=${encodeURIComponent(JSON.stringify({ a: 1, b: { ok: true, n: 2 } }))}; path=/`;
     expect(readChartSelection("b")).toEqual({ ok: true });
+
+    localStorage.clear();
+    writeChartSelection("public:owner:9:traffic", { Views: true, Visitors: false });
+    expect(readChartSelection("public:owner:9:traffic")).toEqual({ Views: true, Visitors: false });
+    pruneChartSelection("public:owner:9:traffic", ["Views"]);
+    expect(readChartSelection("public:owner:9:traffic")).toEqual({ Views: true });
+    writeChartSelection("public:owner:9:traffic", {});
+    expect(readChartSelection("public:owner:9:traffic")).toEqual({});
   });
 
   it("stores snapshot chart prefs", () => {

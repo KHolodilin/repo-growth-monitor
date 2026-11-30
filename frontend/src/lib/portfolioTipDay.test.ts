@@ -29,6 +29,23 @@ describe("portfolioTipDay", () => {
     ]);
   });
 
+  it("keeps incomplete days that are not calendar T−1", () => {
+    vi.setSystemTime(new Date("2026-11-20T12:00:00Z"));
+    expect(
+      withoutIncompletePortfolioTipDay([
+        { date: "2026-11-18", views: 1, missingRepositories: 5 },
+        { date: "2026-11-19", views: 2, missingRepositories: 1 },
+      ]),
+    ).toEqual([{ date: "2026-11-18", views: 1, missingRepositories: 5 }]);
+  });
+
+  it("uses the live UTC date when today is omitted", () => {
+    vi.setSystemTime(new Date("2026-11-18T12:00:00Z"));
+    expect(
+      withoutIncompletePortfolioTipDay([{ date: "2026-11-17", views: 5, missingRepositories: 1 }]),
+    ).toEqual([]);
+  });
+
   it("keeps complete T−1 and days without missingRepositories", () => {
     vi.setSystemTime(new Date("2026-11-18T12:00:00Z"));
     expect(
