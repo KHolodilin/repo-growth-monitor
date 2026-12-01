@@ -31,8 +31,8 @@ public class EmbedCodeExporter {
 
   /**
    * README Markdown for every badge type: linked {@code image.svg} (or {@code <img>}/{@code
-   * <picture>} for portfolio width / AUTO). Never iframe / {@code widget.html} — GitHub READMEs do
-   * not open those.
+   * <picture>} for portfolio / AUTO). Never iframe / {@code widget.html} — GitHub READMEs do not
+   * open those. Images never set {@code width="100%"} — native SVG dimensions only.
    */
   public String markdown(BadgeRecord badge) {
     String link = redirectUrl(badge.publicId());
@@ -40,28 +40,22 @@ public class EmbedCodeExporter {
     if (badge.theme() == BadgeTheme.AUTO) {
       String light = imageUrl(badge.publicId(), BadgeTheme.LIGHT);
       String dark = imageUrl(badge.publicId(), BadgeTheme.DARK);
-      String img =
-          badge.badgeType() == BadgeType.PORTFOLIO_GROWTH
-              ? "<img src=\"" + light + "\" alt=\"" + alt + "\" width=\"100%\">"
-              : "<img src=\"" + light + "\" alt=\"" + alt + "\">";
       return "<a href=\""
           + link
           + "\"><picture>"
           + "<source media=\"(prefers-color-scheme: dark)\" srcset=\""
           + dark
           + "\">"
-          + img
+          + "<img src=\""
+          + light
+          + "\" alt=\""
+          + alt
+          + "\">"
           + "</picture></a>";
     }
     String image = imageUrl(badge.publicId(), badge.theme());
     if (badge.badgeType() == BadgeType.PORTFOLIO_GROWTH) {
-      return "<a href=\""
-          + link
-          + "\"><img src=\""
-          + image
-          + "\" alt=\""
-          + alt
-          + "\" width=\"100%\"></a>";
+      return "<a href=\"" + link + "\"><img src=\"" + image + "\" alt=\"" + alt + "\"></a>";
     }
     return "[![" + alt + "](" + image + ")](" + link + ")";
   }

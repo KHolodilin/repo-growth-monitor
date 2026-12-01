@@ -104,4 +104,40 @@ describe("MetricSelector groups", () => {
     expect(screen.getByRole("button", { name: "Views" })).not.toBeDisabled();
     expect(screen.getByRole("button", { name: "Repositories" })).not.toBeDisabled();
   });
+
+  it("picks Profile metrics in single-select mode and honors disabled clicks", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const single = render(
+      <MetricSelector
+        mode="single"
+        value="STARS"
+        available={[...PROFILE_METRICS]}
+        onChange={onChange}
+      />,
+    );
+    expect(screen.getByText("Profile:")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Profile views" }));
+    expect(onChange).toHaveBeenCalledWith("PROFILE_VIEWS");
+    await user.click(screen.getByRole("button", { name: "Repositories" }));
+    expect(onChange).toHaveBeenCalledWith("REPOSITORIES");
+    single.unmount();
+
+    const onPick = vi.fn();
+    render(
+      <ProfileMetricGroup
+        metrics={["PROFILE_VIEWS", "REPOSITORIES"]}
+        isSelected={(metric) => metric === "PROFILE_VIEWS"}
+        isDisabled={(metric) => metric === "REPOSITORIES"}
+        onPick={onPick}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Profile views" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Repositories" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Profile views" }));
+    expect(onPick).toHaveBeenCalledWith("PROFILE_VIEWS");
+  });
 });

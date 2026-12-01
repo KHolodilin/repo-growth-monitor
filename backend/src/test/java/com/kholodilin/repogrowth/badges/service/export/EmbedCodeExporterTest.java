@@ -31,7 +31,8 @@ class EmbedCodeExporterTest {
           .as("%s %s", type, theme)
           .contains("image.svg")
           .doesNotContain("<iframe")
-          .doesNotContain("widget.html");
+          .doesNotContain("widget.html")
+          .doesNotContain("width=\"100%\"");
       assertThat(md.contains("<img") || md.contains("!["))
           .as("%s %s must use img or markdown image", type, theme)
           .isTrue();
@@ -59,7 +60,7 @@ class EmbedCodeExporterTest {
   }
 
   @Test
-  void buildsAutoPicturePortfolioWidthAndTopImageMarkdown() {
+  void buildsAutoPicturePortfolioAndTopImageMarkdownWithoutWidthPercent() {
     String autoProfile = exporter.markdown(badge(BadgeType.PROFILE, BadgeTheme.AUTO, "abc"));
     assertThat(autoProfile)
         .isEqualTo(
@@ -67,15 +68,19 @@ class EmbedCodeExporterTest {
                 + "<source media=\"(prefers-color-scheme: dark)\" srcset=\""
                 + "https://app.example/api/v1/badges/abc/image.svg?theme=dark\">"
                 + "<img src=\"https://app.example/api/v1/badges/abc/image.svg?theme=light\" "
-                + "alt=\"Profile stats\"></picture></a>");
+                + "alt=\"Profile stats\"></picture></a>")
+        .doesNotContain("width=\"100%\"");
 
     String autoPortfolio =
         exporter.markdown(badge(BadgeType.PORTFOLIO_GROWTH, BadgeTheme.AUTO, "pf"));
     assertThat(autoPortfolio)
-        .contains("width=\"100%\"")
-        .contains("theme=light")
-        .contains("theme=dark")
-        .contains("Portfolio star growth");
+        .isEqualTo(
+            "<a href=\"https://app.example/go/pf\"><picture>"
+                + "<source media=\"(prefers-color-scheme: dark)\" srcset=\""
+                + "https://app.example/api/v1/badges/pf/image.svg?theme=dark\">"
+                + "<img src=\"https://app.example/api/v1/badges/pf/image.svg?theme=light\" "
+                + "alt=\"Portfolio star growth\"></picture></a>")
+        .doesNotContain("width=\"100%\"");
 
     String lightProfile = exporter.markdown(badge(BadgeType.PROFILE, BadgeTheme.LIGHT, "abc"));
     assertThat(lightProfile)
@@ -83,13 +88,23 @@ class EmbedCodeExporterTest {
             "[![Profile stats](https://app.example/api/v1/badges/abc/image.svg?theme=light)]"
                 + "(https://app.example/go/abc)");
 
-    String portfolioLight =
+    String portfolioDark =
         exporter.markdown(badge(BadgeType.PORTFOLIO_GROWTH, BadgeTheme.DARK, "pf"));
-    assertThat(portfolioLight)
+    assertThat(portfolioDark)
         .isEqualTo(
             "<a href=\"https://app.example/go/pf\"><img src=\""
                 + "https://app.example/api/v1/badges/pf/image.svg?theme=dark\" "
-                + "alt=\"Portfolio star growth\" width=\"100%\"></a>");
+                + "alt=\"Portfolio star growth\"></a>")
+        .doesNotContain("width=\"100%\"");
+
+    String portfolioLight =
+        exporter.markdown(badge(BadgeType.PORTFOLIO_GROWTH, BadgeTheme.LIGHT, "pf2"));
+    assertThat(portfolioLight)
+        .isEqualTo(
+            "<a href=\"https://app.example/go/pf2\"><img src=\""
+                + "https://app.example/api/v1/badges/pf2/image.svg?theme=light\" "
+                + "alt=\"Portfolio star growth\"></a>")
+        .doesNotContain("width=\"100%\"");
 
     String top = exporter.markdown(badge(BadgeType.TOP_REPOSITORIES, BadgeTheme.LIGHT, "top"));
     assertThat(top)
@@ -97,7 +112,8 @@ class EmbedCodeExporterTest {
             "[![Top repositories](https://app.example/api/v1/badges/top/image.svg?theme=light)]"
                 + "(https://app.example/go/top)")
         .doesNotContain("<iframe")
-        .doesNotContain("widget.html");
+        .doesNotContain("widget.html")
+        .doesNotContain("width=\"100%\"");
 
     String topAuto = exporter.markdown(badge(BadgeType.TOP_REPOSITORIES, BadgeTheme.AUTO, "top2"));
     assertThat(topAuto)
@@ -105,7 +121,8 @@ class EmbedCodeExporterTest {
         .contains("srcset=\"https://app.example/api/v1/badges/top2/image.svg?theme=dark\"")
         .contains("alt=\"Top repositories\"")
         .doesNotContain("<iframe")
-        .doesNotContain("widget.html");
+        .doesNotContain("widget.html")
+        .doesNotContain("width=\"100%\"");
 
     String repo = exporter.markdown(badge(BadgeType.REPOSITORY, BadgeTheme.DARK, "repo"));
     assertThat(repo)

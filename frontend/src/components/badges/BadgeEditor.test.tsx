@@ -148,4 +148,42 @@ describe("BadgeEditor", () => {
     await user.click(screen.getByRole("button", { name: "Forks" }));
     expect(screen.getByLabelText("Name")).toHaveValue("Custom top title");
   });
+
+  it("surfaces legacy Profile views, enforces Profile cap, and toggles repository metrics", async () => {
+    const user = userEvent.setup();
+    const base = defaultConfig("PROFILE");
+    if (base.type !== "PROFILE") {
+      throw new Error("expected PROFILE");
+    }
+    const legacyProfile: BadgeConfig = {
+      ...base,
+      metrics: ["STARS", "FORKS"],
+      includeProfileViews: true,
+    };
+    render(<EditorHarness initial={legacyProfile} />);
+    expect(screen.getByRole("button", { name: "Profile views" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await user.click(screen.getByRole("button", { name: "Profile views" }));
+    expect(screen.getByRole("button", { name: "Profile views" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Compact badge" }));
+    expect(screen.getByText(/Selected 2 of 3/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Watchers" }));
+    expect(screen.getByText(/Selected 3 of 3/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Repositories" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Repositories" }));
+    expect(screen.getByText(/Selected 3 of 3/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Use repository" }));
+    await user.click(screen.getByRole("button", { name: "Watchers" }));
+    expect(screen.getByRole("button", { name: "Watchers" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
 });
