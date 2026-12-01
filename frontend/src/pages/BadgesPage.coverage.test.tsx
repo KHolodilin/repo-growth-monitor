@@ -375,7 +375,7 @@ describe("BadgesPage coverage", () => {
     await user.click(await screen.findByRole("tab", { name: "Profile kit" }));
     await user.click(screen.getByRole("switch", { name: "Show owner" }));
     await user.click(screen.getByRole("button", { name: "Stack vertically" }));
-    await user.click(screen.getByRole("button", { name: "Total stars" }));
+    await user.click(screen.getByRole("button", { name: "Total over time" }));
     await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
     expect(await screen.findByRole("status")).toHaveTextContent(/Could not load Markdown/);
     expect(screen.getByText(/One Markdown snippet/)).toBeInTheDocument();
@@ -391,7 +391,7 @@ describe("BadgesPage coverage", () => {
     await user.click(screen.getByRole("switch", { name: "Show owner" }));
   });
 
-  it("loads a saved portfolio growth badge with single metric from wire fields", async () => {
+  it("loads a saved portfolio growth badge as stars-only Star gains mode", async () => {
     const user = userEvent.setup();
     const saved = {
       id: 21,
@@ -411,7 +411,7 @@ describe("BadgesPage coverage", () => {
       config: {
         type: "PORTFOLIO_GROWTH" as const,
         portfolioMode: "STARS_GAINED_PER_DAY",
-        metrics: ["UNIQUE_CONTRIBUTORS"],
+        metrics: ["STARS"],
       },
     };
     mockOwnerReady([saved]);
@@ -420,20 +420,20 @@ describe("BadgesPage coverage", () => {
     renderAt("/admin/owners/Alpha/badges");
     await user.click(await screen.findByRole("button", { name: "Edit" }));
     await waitFor(() => expect(getBadge).toHaveBeenCalled());
-    expect(screen.getByRole("button", { name: "Contributors" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    expect(screen.getByRole("button", { name: "Stars" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText("Metric")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Star gains" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    await user.click(screen.getByRole("button", { name: "Views" }));
-    expect(screen.getByRole("button", { name: "Views" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Contributors" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Total over time" })).toHaveAttribute(
       "aria-pressed",
       "false",
+    );
+    expect(screen.getByText("Daily")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Total over time" }));
+    expect(screen.getByRole("button", { name: "Total over time" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
     );
   });
 

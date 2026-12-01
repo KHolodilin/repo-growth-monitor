@@ -78,7 +78,8 @@ describe("BadgeEditor", () => {
 
     await user.click(screen.getByRole("button", { name: "Use growth" }));
     await user.click(screen.getByRole("button", { name: "Star gains" }));
-    expect(screen.getByText("All publishable tracked repositories")).toBeInTheDocument();
+    expect(screen.getByText(/All publishable tracked repositories/)).toBeInTheDocument();
+    expect(screen.getByText("Daily")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Use top" }));
     await user.click(screen.getByRole("button", { name: "5" }));
