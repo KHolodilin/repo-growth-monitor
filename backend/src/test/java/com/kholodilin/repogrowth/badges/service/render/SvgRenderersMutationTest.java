@@ -97,7 +97,7 @@ class SvgRenderersMutationTest {
                     MetricLine.of(BadgeMetric.FORKS, null, null, false, "30d"))));
     assertThat(svg)
         .contains("width=\"360\"")
-        .contains("height=\"164\"")
+        .contains("height=\"184\"")
         .contains("href=\"http://localhost:8082/owner\"")
         .contains("Profile · Last 30 days")
         .contains("Stars · 30d")
@@ -105,7 +105,8 @@ class SvgRenderersMutationTest {
         .contains(">+2</text>")
         .contains(">—</text>")
         .contains("fill=\"#3fb950\"")
-        .contains("fill=\"#0d1117\"");
+        .contains("fill=\"#0d1117\"")
+        .contains("stroke=\"#ffffff\" stroke-width=\"1\"");
   }
 
   @Test
@@ -125,9 +126,10 @@ class SvgRenderersMutationTest {
                 "http://localhost:8082/owner/demo",
                 List.of(MetricLine.of(BadgeMetric.STARS, 4L, 9L, false, "30d"))));
     assertThat(svg)
-        .contains("height=\"124\"")
+        .contains("height=\"144\"")
         .contains("href=\"http://localhost:8082/owner/demo\"")
         .contains(">Repository</text>")
+        .contains("stroke=\"#000000\" stroke-width=\"1\"")
         .doesNotContain("+9")
         .doesNotContain(">owner</text>");
 
@@ -136,7 +138,7 @@ class SvgRenderersMutationTest {
             new StatisticsCardModel(
                 BadgeType.REPOSITORY,
                 BadgeTheme.LIGHT,
-                "demo",
+                "acme/demo",
                 "Repository",
                 "7d",
                 true,
@@ -146,12 +148,41 @@ class SvgRenderersMutationTest {
                 "http://localhost:8082/acme/demo",
                 List.of(MetricLine.of(BadgeMetric.STARS, 4L, -1L, true, "7d"))));
     assertThat(withOwner)
-        .contains("height=\"140\"")
+        .contains("height=\"144\"")
         .contains("href=\"http://localhost:8082/acme/demo\"")
-        .contains(">acme</text>")
+        .contains(">acme/demo</text>")
+        .doesNotContain(">acme</text>")
         .contains("Repository · Last 7 days")
         .contains("Stars · 7d")
         .contains(">-1</text>");
+  }
+
+  @Test
+  void repositoryCardTruncatesLongTitleAndUsesEdgeDividersWithoutOwnerLine() {
+    String longTitle =
+        "northstar/long-named-northstar-primary-leaderboard-fixture-repository-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    String svg =
+        cards.render(
+            new StatisticsCardModel(
+                BadgeType.REPOSITORY,
+                BadgeTheme.DARK,
+                longTitle,
+                "Repository",
+                "30d",
+                false,
+                false,
+                true,
+                "northstar",
+                "http://localhost:8082/northstar/long",
+                List.of(
+                    MetricLine.of(BadgeMetric.VIEWS, 7888L, null, true, "30d"),
+                    MetricLine.of(BadgeMetric.VISITORS, 3144L, null, true, "30d"))));
+    assertThat(svg)
+        .contains("...")
+        .contains("stroke=\"#ffffff\" stroke-width=\"1\"")
+        .contains("Repository · Last 30 days")
+        .doesNotContain(">northstar</text>")
+        .doesNotContain(longTitle);
   }
 
   @Test
