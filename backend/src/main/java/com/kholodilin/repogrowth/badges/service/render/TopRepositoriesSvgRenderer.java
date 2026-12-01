@@ -29,8 +29,8 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
 
   private static final int BAR_RX = 2;
 
-  /** Clearly thicker first and last comparison strips (visible at 360px vs middle 5px). */
-  private static final int BAR_H_EDGE = 10;
+  /** Unmistakably thicker first/last comparison strips at 360px (middle stays 5px). */
+  private static final int BAR_H_EDGE = 16;
 
   private static final int BAR_GAP = 8;
   private static final int ROW_GAP = 8;

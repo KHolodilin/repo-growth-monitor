@@ -52,10 +52,10 @@ class TopRepositoriesSvgRendererMutationTest {
         .contains(">33</text>")
         .contains(">21</text>")
         .contains(">19</text>")
-        .contains("width=\"102\" height=\"10\" rx=\"2\" fill=\"#21262d\"")
-        .contains("width=\"102\" height=\"10\" rx=\"2\" fill=\"#3fb950\"")
+        .contains("width=\"102\" height=\"16\" rx=\"2\" fill=\"#21262d\"")
+        .contains("width=\"102\" height=\"16\" rx=\"2\" fill=\"#3fb950\"")
         .contains("width=\"65\" height=\"5\" rx=\"2\" fill=\"#3fb950\"")
-        .contains("width=\"59\" height=\"10\" rx=\"2\" fill=\"#3fb950\"")
+        .contains("width=\"59\" height=\"16\" rx=\"2\" fill=\"#3fb950\"")
         .contains(">Nov 30, 2026</text>")
         .contains(">Repo Growth Monitor ↗</text>")
         .contains("href=\"http://localhost:8082/KHolodilin\"")
@@ -70,7 +70,7 @@ class TopRepositoriesSvgRendererMutationTest {
 
     // Same-row bars: first green bar y sits near the first name baseline, not far below it.
     int nameY = firstYAfter(svg, "spring-transactional");
-    int barY = firstAttrY(svg, "width=\"102\" height=\"10\" rx=\"2\" fill=\"#3fb950\"");
+    int barY = firstAttrY(svg, "width=\"102\" height=\"16\" rx=\"2\" fill=\"#3fb950\"");
     assertThat(Math.abs(barY - (nameY - 6))).isLessThanOrEqualTo(6);
 
     int height = Integer.parseInt(attr(svg, "height=\"(\\d+)\""));
@@ -106,7 +106,7 @@ class TopRepositoriesSvgRendererMutationTest {
         .contains(">Across 3 repositories</text>")
         .contains(">Top 3 by stars</text>")
         .contains("fill=\"#eaeef2\"")
-        .contains("width=\"102\" height=\"10\" rx=\"2\" fill=\"#3fb950\"")
+        .contains("width=\"102\" height=\"16\" rx=\"2\" fill=\"#3fb950\"")
         .contains("width=\"51\" height=\"5\" rx=\"2\" fill=\"#3fb950\"")
         .contains(">—</text>")
         .contains(">Repo Growth Monitor ↗</text>")
@@ -137,7 +137,7 @@ class TopRepositoriesSvgRendererMutationTest {
         .doesNotContain("Across ")
         .contains("fill=\"#21262d\"")
         .doesNotContain("fill=\"#eaeef2\"")
-        .contains("width=\"102\" height=\"10\" rx=\"2\" fill=\"#21262d\"")
+        .contains("width=\"102\" height=\"16\" rx=\"2\" fill=\"#21262d\"")
         .contains(">—</text>")
         .contains(">0</text>")
         .contains("href=\"https://github.com/acme/one\"")
@@ -167,7 +167,7 @@ class TopRepositoriesSvgRendererMutationTest {
         .contains(">Top repositories by unique cloners</text>")
         .contains(">across the whole portfolio</text>")
         .contains("> total unique cloners</tspan>")
-        .contains("width=\"102\" height=\"10\" rx=\"2\" fill=\"#3fb950\"");
+        .contains("width=\"102\" height=\"16\" rx=\"2\" fill=\"#3fb950\"");
     assertThat(svg).containsPattern("super-long-repository-name");
     int height = Integer.parseInt(attr(svg, "height=\"(\\d+)\""));
     assertThat(height).isGreaterThan(260);
@@ -191,8 +191,8 @@ class TopRepositoriesSvgRendererMutationTest {
                 List.of(item("zero", 0, 0L, "Stars"))));
     assertThat(svg)
         .contains("fill=\"#eaeef2\"")
-        .contains("width=\"102\" height=\"10\" rx=\"2\" fill=\"#eaeef2\"")
-        .doesNotContain("height=\"10\" rx=\"2\" fill=\"#3fb950\"")
+        .contains("width=\"102\" height=\"16\" rx=\"2\" fill=\"#eaeef2\"")
+        .doesNotContain("height=\"16\" rx=\"2\" fill=\"#3fb950\"")
         .doesNotContain("height=\"5\" rx=\"2\" fill=\"#3fb950\"")
         .contains(">0</text>");
   }
