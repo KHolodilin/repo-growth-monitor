@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultConfig } from "./config";
 import {
   BADGES_UI_COOKIE,
@@ -201,15 +201,14 @@ describe("badges UI prefs", () => {
     localStorage.setItem(BADGES_UI_STORAGE_KEY, JSON.stringify([]));
     expect(initialBadgeConfig(null).type).toBe("TOP_REPOSITORIES");
 
-    const setItem = Storage.prototype.setItem;
-    Storage.prototype.setItem = () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("quota");
-    };
+    });
     try {
       writeBadgesUiConfig(defaultConfig("PROFILE"));
       expect(readBadgesUiPrefs().type).toBe("TOP_REPOSITORIES");
     } finally {
-      Storage.prototype.setItem = setItem;
+      setItem.mockRestore();
     }
   });
 
