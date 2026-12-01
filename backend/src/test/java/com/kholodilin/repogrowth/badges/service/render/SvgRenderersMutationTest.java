@@ -242,8 +242,8 @@ class SvgRenderersMutationTest {
         .contains(">2</text>")
         .contains("acme · Last 30 days")
         .contains("Across 5 repositories")
-        .contains("fill=\"#ffffff\"")
-        .doesNotContain("rx=\"2\" fill=\"#3fb950\"")
+        .contains("fill=\"#3fb950\"")
+        .contains("stroke-width=\"2\"")
         .contains("href=\"https://github.com/acme/one\"");
 
     String noOwner =

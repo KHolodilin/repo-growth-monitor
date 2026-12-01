@@ -24,19 +24,19 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
   private static final int VALUE_CLUSTER = 40;
   private static final int BAR_W = 102;
 
-  /** Comparison strip height (Appendix A6 5px) — same for every row (no edge thickness hack). */
+  /** Comparison strips (Appendix A6): uniform green {@code #3fb950}, height 5px. */
   private static final int BAR_H = 5;
 
   private static final int BAR_RX = 2;
 
-  /**
-   * First and last comparison fills (white). Middle rows keep normative Dark green {@code
-   * #3fb950} via {@link BadgeThemeColors#barGreen()}; height stays {@link #BAR_H} for every row.
-   */
-  private static final String BAR_FILL_EDGE = "#ffffff";
-
   private static final int BAR_GAP = 8;
   private static final int ROW_GAP = 8;
+
+  /** Section dividers under title/summary and above footer (row dividers stay 1). */
+  private static final int DIVIDER_STROKE = 1;
+
+  private static final int DIVIDER_STROKE_EDGE = 2;
+
   private static final String FONT = "Segoe UI,Helvetica,Arial,sans-serif";
 
   @Override
@@ -108,7 +108,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     }
 
     y += 6;
-    body.append(divider(y, colors));
+    body.append(divider(y, colors, DIVIDER_STROKE_EDGE));
     y += 16;
 
     String sectionLabel =
@@ -124,7 +124,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     int rank = 1;
     for (TopRepoItem item : top.items()) {
       y += ROW_GAP;
-      body.append(divider(y, colors));
+      body.append(divider(y, colors, DIVIDER_STROKE));
       y += ROW_GAP;
 
       int rowTop = y;
@@ -181,7 +181,6 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
       body.append(valueText(valueLabel, valueX + 16, rowTop + 13, 14, colors));
 
       if (bars) {
-        int last = top.items().size();
         // Keep strip centered on the value/icon cluster (~rowTop+9.5).
         int barY = rowTop + 9 - BAR_H / 2;
         body.append("<rect x=\"")
@@ -210,7 +209,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
               .append("\" rx=\"")
               .append(BAR_RX)
               .append("\" fill=\"")
-              .append(barFillColor(rank, last, colors))
+              .append(colors.barGreen())
               .append("\"/>");
         }
       }
@@ -220,7 +219,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     }
 
     y += ROW_GAP;
-    body.append(divider(y, colors));
+    body.append(divider(y, colors, DIVIDER_STROKE_EDGE));
     y += 16;
     body.append(mutedText(top.dataDate(), PAD, y, 11, colors));
     body.append(BadgeBrandLinks.footerLink(top.brandHref(), WIDTH - PAD, y, colors.muted(), FONT));
@@ -269,14 +268,6 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     return colors.background().equalsIgnoreCase("#0d1117") ? "#21262d" : "#eaeef2";
   }
 
-  /** Comparison bar fill: first+last white; middle = normative green {@code #3fb950}. */
-  private static String barFillColor(int rank, int last, BadgeThemeColors colors) {
-    if (rank == 1 || rank == last) {
-      return BAR_FILL_EDGE;
-    }
-    return colors.barGreen();
-  }
-
   private static long maxDisplayedValue(List<TopRepoItem> items) {
     long max = 0;
     for (TopRepoItem item : items) {
@@ -299,7 +290,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     return BadgeMetric.tryParse(label).orElse(BadgeMetric.STARS);
   }
 
-  private static String divider(int y, BadgeThemeColors colors) {
+  private static String divider(int y, BadgeThemeColors colors, int strokeWidth) {
     return "<line x1=\""
         + PAD
         + "\" y1=\""
@@ -310,7 +301,9 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
         + y
         + "\" stroke=\""
         + colors.border()
-        + "\" stroke-width=\"1\"/>";
+        + "\" stroke-width=\""
+        + strokeWidth
+        + "\"/>";
   }
 
   private static String titleText(String text, int x, int y, BadgeThemeColors colors) {

@@ -109,8 +109,7 @@ class SvgRenderersTest {
         .contains("demo")
         .contains("href=\"https://github.com/acme/demo\"")
         .contains("fill=\"#0969da\"")
-        .contains("fill=\"#ffffff\"")
-        .doesNotContain("fill=\"#3fb950\"")
+        .contains("fill=\"#3fb950\"")
         .doesNotContain("desc");
 
     assertThat(
