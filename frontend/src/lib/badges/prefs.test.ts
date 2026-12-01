@@ -194,6 +194,16 @@ describe("badges UI prefs", () => {
     expect(document.cookie.includes(`${BADGES_UI_COOKIE}=`)).toBe(false);
   });
 
+  it("clears leftover legacy cookie when localStorage already has prefs", () => {
+    localStorage.setItem(
+      BADGES_UI_STORAGE_KEY,
+      JSON.stringify({ type: "PROFILE", configs: { PROFILE: defaultConfig("PROFILE") } }),
+    );
+    document.cookie = `${BADGES_UI_COOKIE}=stale-leftover; path=/`;
+    expect(initialBadgeConfig(null).type).toBe("PROFILE");
+    expect(document.cookie.includes(`${BADGES_UI_COOKIE}=`)).toBe(false);
+  });
+
   it("recovers from corrupt localStorage and write failures", () => {
     localStorage.setItem(BADGES_UI_STORAGE_KEY, "{not-json");
     expect(initialBadgeConfig(null).type).toBe("TOP_REPOSITORIES");
