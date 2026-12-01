@@ -564,13 +564,6 @@ export function BadgesPage() {
     <div className="-mx-4 space-y-6 bg-[#f4f5f7] px-4 py-4 sm:-mx-6 sm:px-6 md:rounded-xl">
       <ConstructorBreadcrumb owner={login} ownerTo={`/${login}`} />
 
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-          Create a README badge
-        </h1>
-        <p className="text-sm text-muted-foreground">A live image of your repository portfolio.</p>
-      </div>
-
       <BadgeTypeSelector value={activeUiType} onChange={onTypeChange} />
 
       {editing && (
