@@ -8,6 +8,7 @@ import { BadgePreview } from "../components/badges/BadgePreview";
 import { BadgeTypeSelector } from "../components/badges/BadgeTypeSelector";
 import { EmbedCodePanel } from "../components/badges/EmbedCodePanel";
 import type { RepoOption } from "../components/badges/RepositorySelection";
+import { PageBreadcrumb } from "../components/PageBreadcrumb";
 import { Button, Card } from "../components/ui";
 import { ApiError } from "../lib/api";
 import {
@@ -807,34 +808,12 @@ export function BadgesPage() {
 }
 
 function ConstructorBreadcrumb({ owner, ownerTo }: { owner: string | null; ownerTo?: string }) {
-  return (
-    <nav
-      className="flex flex-wrap items-center text-sm text-muted-foreground"
-      aria-label="Breadcrumb"
-    >
-      <Link className="hover:text-foreground" to="/">
-        Home
-      </Link>
-      {owner != null && (
-        <>
-          <span className="mx-2" aria-hidden="true">
-            /
-          </span>
-          {ownerTo ? (
-            <Link className="hover:text-foreground" to={ownerTo}>
-              {owner}
-            </Link>
-          ) : (
-            <span>{owner}</span>
-          )}
-        </>
-      )}
-      <span className="mx-2" aria-hidden="true">
-        /
-      </span>
-      <span className="text-foreground">Badges</span>
-    </nav>
-  );
+  const items: { label: string; to?: string }[] = [{ label: "Home", to: "/" }];
+  if (owner != null) {
+    items.push(ownerTo ? { label: owner, to: ownerTo } : { label: owner });
+  }
+  items.push({ label: "Badges" });
+  return <PageBreadcrumb items={items} />;
 }
 
 function normalizeLoadedConfig(badge: BadgeRecord): BadgeConfig {

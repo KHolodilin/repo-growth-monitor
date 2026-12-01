@@ -61,7 +61,15 @@ describe("owner portfolio route", () => {
     expect(screen.getByRole("columnheader", { name: "Activity" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Disc\./ })).toBeInTheDocument();
     expect(screen.getByText("12")).toBeInTheDocument();
+    const crumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(crumb).toHaveTextContent(/Home/);
+    expect(crumb).toHaveTextContent("KHolodilin");
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("heading", { name: "KHolodilin" })).toBeInTheDocument();
+    const controls = screen.getByTestId("portfolio-controls");
+    expect(controls.parentElement?.className).toContain("md:flex");
+    expect(controls.parentElement?.className).toContain("md:flex-nowrap");
+    expect(controls.className).toContain("shrink-0");
     expect(
       screen.getByRole("link", { name: ownerDashboard.repositories[0].fullName.split("/")[1] }),
     ).toBeInTheDocument();

@@ -155,7 +155,7 @@ describe("BadgesPage", () => {
     );
     expect(screen.queryByRole("tab", { name: "View counter" })).not.toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent(
-      /Home\s*\/\s*Alpha\s*\/\s*Badges/,
+      /Home\s*›\s*Alpha\s*›\s*Badges/,
     );
     expect(screen.getByText("Actual size · 360 px")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Desktop" })).not.toBeInTheDocument();

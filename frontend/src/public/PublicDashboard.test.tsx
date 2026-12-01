@@ -537,7 +537,9 @@ describe("public dashboards", () => {
       return Promise.resolve(respond(url));
     });
     const view = page("/Alpha");
-    expect(await screen.findByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent("Beta");
+    expect(await screen.findByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent(
+      /Home\s*›\s*Beta/,
+    );
     view.unmount();
   });
 

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError, type GrowthEvent } from "../lib/api";
 import { DashboardPresentation } from "../pages/DashboardPage";
 import type { DashboardViewData } from "../lib/dashboardViewData";
 import { DashboardViewContext, useDashboardView } from "../lib/dashboardView";
 import { PERIODS, type Period } from "../components/PeriodSelector";
+import { PageBreadcrumb } from "../components/PageBreadcrumb";
 import { readPublicPreference, writePublicPreference } from "../lib/publicPrefs";
 import { findOwnerByLogin } from "../lib/catalogApi";
 import { publicScope } from "../lib/publicDashboard";
@@ -154,13 +155,7 @@ export function PublicScopePage() {
 
   const heading = about.login;
   const breadcrumb = (
-    <nav aria-label="Breadcrumb" className="flex min-w-0 flex-wrap gap-2 text-sm">
-      <Link to="/" className="text-primary">
-        Home
-      </Link>
-      <span aria-hidden="true">›</span>
-      <span aria-current="page">{about.login}</span>
-    </nav>
+    <PageBreadcrumb items={[{ label: "Home", to: "/" }, { label: about.login }]} />
   );
   const href = (id: number | string) => {
     const row = model?.repositories.find((item) => String(item.id) === String(id));

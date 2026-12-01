@@ -48,6 +48,7 @@ import {
   repositoryLabel,
 } from "../lib/dashboardView";
 import type { DashboardViewData } from "../lib/dashboardViewData";
+import { PageBreadcrumb } from "../components/PageBreadcrumb";
 
 type Dashboard = DashboardViewData;
 
@@ -211,7 +212,12 @@ export function DashboardPage() {
   }
   return (
     <DashboardViewContext.Provider
-      value={{ heading: owner, scopeKey: `admin-owner:${owner}`, omitOwnerPrefix: true }}
+      value={{
+        heading: owner,
+        scopeKey: `admin-owner:${owner}`,
+        omitOwnerPrefix: true,
+        headerLeading: <PageBreadcrumb items={[{ label: "Home", to: "/" }, { label: owner }]} />,
+      }}
     >
       {body}
     </DashboardViewContext.Provider>
@@ -429,8 +435,7 @@ function DashboardHeader({
     <div
       className={cn(
         "space-y-3",
-        view.headerLeading &&
-          "md:flex md:flex-wrap md:items-center md:justify-between md:gap-3 md:space-y-0",
+        "md:flex md:flex-nowrap md:items-center md:justify-between md:gap-3 md:space-y-0",
       )}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-3">
@@ -441,7 +446,7 @@ function DashboardHeader({
           </h1>
         )}
         {problems.length > 0 && (
-          <div ref={rootRef} className="relative">
+          <div ref={rootRef} className="relative shrink-0">
             <button
               type="button"
               className="text-sm text-amber-700"
@@ -479,7 +484,7 @@ function DashboardHeader({
       </div>
       <div
         className={cn(
-          "flex gap-3",
+          "flex shrink-0 gap-3",
           tab != null && onTab != null
             ? "flex-col md:flex-row md:items-center md:justify-end md:gap-2"
             : null,
