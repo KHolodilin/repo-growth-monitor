@@ -115,6 +115,13 @@ function mockOwnerReady(saved: unknown[] = [], repos: unknown[] = [repoCard]) {
   previewBadge.mockResolvedValue({ markup: "<svg>ok</svg>", contentType: "image/svg+xml" });
 }
 
+/** Saved list is tab-scoped; open constructor on the tab that owns the fixture rows. */
+function seedConstructorTab(
+  type: "PROFILE" | "TOP_REPOSITORIES" | "REPOSITORY" | "PORTFOLIO_GROWTH" | "PROFILE_KIT",
+) {
+  localStorage.setItem(BADGES_UI_STORAGE_KEY, JSON.stringify({ type, configs: {} }));
+}
+
 describe("BadgesPage coverage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -151,6 +158,7 @@ describe("BadgesPage coverage", () => {
     });
     getBadgeEmbedCode.mockResolvedValue({ markdown: "![abc-v2](https://example/abc.svg)" });
 
+    seedConstructorTab("PROFILE");
     renderAt("/admin/owners/Alpha/badges");
     expect(await screen.findByText(/abc/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Edit" }));
@@ -235,6 +243,7 @@ describe("BadgesPage coverage", () => {
     copyText.mockResolvedValue(true);
     getBadgeEmbedCode.mockResolvedValue({ markdown: "![copy](https://example/x.svg)" });
 
+    seedConstructorTab("PROFILE");
     renderAt("/admin/owners/Alpha/badges");
     await screen.findByText(/copy-me/);
     await user.click(screen.getByRole("button", { name: "Auto" }));
@@ -291,6 +300,7 @@ describe("BadgesPage coverage", () => {
     getBadge.mockResolvedValue(saved);
     const confirm = vi.spyOn(window, "confirm");
 
+    seedConstructorTab("PROFILE");
     renderAt("/admin/owners/Alpha/badges");
     await user.click(await screen.findByRole("button", { name: "Edit" }));
     confirm.mockReturnValueOnce(false);
@@ -466,6 +476,7 @@ describe("BadgesPage coverage", () => {
       return originalSetTimeout(handler, timeout);
     });
     copyText.mockResolvedValue(true);
+    seedConstructorTab("PROFILE");
     renderAt("/admin/owners/Alpha/badges");
     await user.click(await screen.findByRole("button", { name: "Copy Markdown" }));
     await waitFor(() => expect(copyText).toHaveBeenCalledWith("![inline](y)"));
@@ -514,6 +525,7 @@ describe("BadgesPage coverage", () => {
     cleanup();
     mockOwnerReady([saved]);
     getBadge.mockResolvedValue(saved);
+    seedConstructorTab("PROFILE");
     renderAt("/admin/owners/Alpha/badges");
     await user.click(await screen.findByRole("button", { name: "Edit" }));
     await user.click(screen.getByRole("button", { name: /More actions for/ }));
@@ -655,6 +667,7 @@ describe("BadgesPage coverage", () => {
     getBadgeEmbedCode.mockResolvedValue({ markdown: "![saved](x)" });
     previewBadge.mockRejectedValueOnce(new Error("preview down"));
 
+    seedConstructorTab("PROFILE");
     renderAt("/admin/owners/Alpha/badges");
     await waitFor(() => expect(previewBadge).toHaveBeenCalled());
     await user.click(await screen.findByRole("button", { name: "Retry" }));
@@ -699,6 +712,7 @@ describe("BadgesPage coverage", () => {
     updateBadge.mockResolvedValue({ ...saved, version: 2, embedCode: "![fallback](x)" });
     getBadgeEmbedCode.mockRejectedValueOnce(new Error("still no embed"));
 
+    seedConstructorTab("PROFILE");
     renderAt("/admin/owners/Alpha/badges");
     await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
     await user.click(await screen.findByRole("button", { name: "Edit" }));
@@ -706,6 +720,7 @@ describe("BadgesPage coverage", () => {
     cleanup();
 
     mockOwnerReady([{ ...saved, embedCode: "![abc](x)" }]);
+    seedConstructorTab("PROFILE");
     renderAt("/admin/owners/Alpha/badges");
     await user.click(await screen.findByRole("button", { name: "Copy Markdown" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Could not copy");
@@ -713,6 +728,7 @@ describe("BadgesPage coverage", () => {
 
     mockOwnerReady([saved]);
     getBadge.mockResolvedValue(saved);
+    seedConstructorTab("PROFILE");
     renderAt("/admin/owners/Alpha/badges");
     await user.click(await screen.findByRole("button", { name: "Edit" }));
     await user.click(screen.getByRole("button", { name: "Save changes" }));

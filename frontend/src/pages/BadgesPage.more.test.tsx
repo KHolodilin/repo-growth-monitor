@@ -108,6 +108,13 @@ function mockOwnerReady(saved: unknown[] = []) {
   previewBadge.mockResolvedValue({ markup: "<svg>ok</svg>", contentType: "image/svg+xml" });
 }
 
+/** Saved list is tab-scoped; open constructor on the tab that owns the fixture rows. */
+function seedConstructorTab(
+  type: "PROFILE" | "TOP_REPOSITORIES" | "REPOSITORY" | "PORTFOLIO_GROWTH" | "PROFILE_KIT",
+) {
+  localStorage.setItem(BADGES_UI_STORAGE_KEY, JSON.stringify({ type, configs: {} }));
+}
+
 describe("BadgesPage extra flows", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -190,6 +197,7 @@ describe("BadgesPage extra flows", () => {
       points: [],
     });
 
+    seedConstructorTab("PROFILE");
     renderAt("/admin/owners/Alpha/badges");
     expect(await screen.findByText(/abc/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /More actions for/ }));
@@ -231,9 +239,9 @@ describe("BadgesPage extra flows", () => {
     createBadge.mockResolvedValue(saved);
     vi.spyOn(window, "confirm").mockReturnValue(true);
 
+    seedConstructorTab("PROFILE");
     renderAt("/admin/owners/Alpha/badges");
     expect(await screen.findByText(/abc/)).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "Profile" }));
     await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
     expect(await screen.findByText(/!\[abc\]/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /More actions for/ }));
@@ -266,6 +274,7 @@ describe("BadgesPage extra flows", () => {
     };
     mockOwnerReady([saved]);
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    seedConstructorTab("PROFILE");
     renderAt("/admin/owners/Alpha/badges");
     expect(await screen.findByText(/abc/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /More actions for/ }));
@@ -446,9 +455,9 @@ describe("BadgesPage extra flows", () => {
       totalLoads: 0,
       points: [],
     });
+    seedConstructorTab("PROFILE");
     renderAt("/admin/owners/Alpha/badges");
     await screen.findByText(/abc/);
-    await user.click(screen.getByRole("tab", { name: "Profile" }));
     await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
     await waitFor(() => expect(screen.getByText("md")).toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: /More actions for/ }));
@@ -555,9 +564,9 @@ describe("BadgesPage extra flows", () => {
     deleteBadge.mockRejectedValueOnce("del-down");
     vi.spyOn(window, "confirm").mockReturnValue(true);
 
+    seedConstructorTab("PROFILE");
     renderAt("/admin/owners/Alpha/badges");
     expect(await screen.findByText(/abc/)).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "Profile" }));
     await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
     await waitFor(() => expect(createBadge).toHaveBeenCalled());
     expect(await screen.findByText("![other](x)")).toBeInTheDocument();
