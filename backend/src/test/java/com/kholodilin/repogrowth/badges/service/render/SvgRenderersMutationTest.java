@@ -344,6 +344,104 @@ class SvgRenderersMutationTest {
   }
 
   @Test
+  void portfolioGrowthCoversRangeCaptionAxesAndSignedBars() {
+    String withAxes =
+        portfolio.render(
+            new com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel(
+                BadgeTheme.LIGHT,
+                "Weekly star gains",
+                "90d",
+                "Last 90 days",
+                "Jan–Mar",
+                "acme",
+                true,
+                "http://localhost:8082/acme",
+                "",
+                50L,
+                -12L,
+                PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY,
+                com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthGrouping.WEEKLY,
+                "Weekly change.",
+                List.of(
+                    new ChartPoint(LocalDate.of(2024, 1, 1), -5),
+                    new ChartPoint(LocalDate.of(2024, 1, 8), 0),
+                    new ChartPoint(LocalDate.of(2024, 1, 15), 8)),
+                List.of("1 Jan", "", "15 Jan"),
+                List.of("8", "", "-5")));
+    assertThat(withAxes)
+        .contains(">Weekly star gains</text>")
+        .contains(">acme</text>")
+        .contains(">Last 90 days</text>")
+        .contains(">Jan–Mar</text>")
+        .contains(">Weekly change.</text>")
+        .contains(">8</text>")
+        .contains(">-5</text>")
+        .contains(">1 Jan</text>")
+        .contains(">15 Jan</text>")
+        .contains("net stars")
+        .doesNotContain("Dec 1, 2026");
+
+    String allNegative =
+        portfolio.render(
+            new com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel(
+                BadgeTheme.DARK,
+                "Daily star gains",
+                "7d",
+                "",
+                "this week",
+                "owner",
+                false,
+                "http://localhost:8082/owner",
+                "Dec 2, 2026",
+                null,
+                null,
+                PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY,
+                com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthGrouping.DAILY,
+                "Daily change.",
+                List.of(
+                    new ChartPoint(LocalDate.of(2024, 2, 1), -3),
+                    new ChartPoint(LocalDate.of(2024, 2, 2), -1)),
+                List.of("1 Feb", "2 Feb"),
+                List.of("0")));
+    assertThat(allNegative)
+        .contains(">Daily star gains</text>")
+        .contains(">this week</text>")
+        .contains(">0</text>")
+        .contains(">—</text>")
+        .contains(">Dec 2, 2026</text>")
+        .doesNotContain(">owner</text>");
+
+    String negativeTotal =
+        portfolio.render(
+            new com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel(
+                BadgeTheme.LIGHT,
+                "Portfolio star growth",
+                "30d",
+                "Last 30 days",
+                "",
+                "solo",
+                true,
+                "http://localhost:8082/solo",
+                "Dec 3, 2026",
+                9L,
+                -4L,
+                PortfolioGrowthConfig.Mode.TOTAL_STARS,
+                com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthGrouping.DAILY,
+                "",
+                List.of(
+                    new ChartPoint(LocalDate.of(2024, 3, 1), 5),
+                    new ChartPoint(LocalDate.of(2024, 3, 2), 9),
+                    new ChartPoint(LocalDate.of(2024, 3, 3), 9)),
+                List.of("1 Mar", "2 Mar", "3 Mar"),
+                List.of()));
+    assertThat(negativeTotal)
+        .contains("total stars")
+        .contains("net change")
+        .contains(">-4</text>")
+        .contains("text-anchor=\"middle\"");
+  }
+
+  @Test
   void topRepositoriesA6LayoutAndToggleFlags() {
     List<TopRepoItem> items =
         List.of(
