@@ -25,7 +25,6 @@ public class StatisticsCardSvgRenderer {
   private static final int SPARK_H = 20;
   private static final int ICON = 16;
   private static final int CHANGE_COL = 58;
-  private static final String FONT = "Segoe UI,Helvetica,Arial,sans-serif";
 
   public String render(BadgeRenderModel model) {
     if (!(model instanceof StatisticsCardModel card)) {
@@ -59,29 +58,11 @@ public class StatisticsCardSvgRenderer {
 
     StringBuilder svg = new StringBuilder();
     svg.append(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"")
-        .append(WIDTH)
-        .append("\" height=\"")
-        .append(height)
-        .append("\" viewBox=\"0 0 ")
-        .append(WIDTH)
-        .append(' ')
-        .append(height)
-        .append("\">");
-    svg.append("<rect x=\"0.5\" y=\"0.5\" width=\"")
-        .append(WIDTH - 1)
-        .append("\" height=\"")
-        .append(height - 1)
-        .append("\" rx=\"")
-        .append(RX)
-        .append("\" fill=\"")
-        .append(colors.background())
-        .append("\" stroke=\"")
-        .append(colors.border())
-        .append("\"/>");
+        BadgeSvgPrimitives.openCard(
+            WIDTH, height, RX, colors.background(), colors.border()));
 
-    svg.append(text(PAD, headerY, 16, "700", colors.title(), card.title()));
-    svg.append(text(PAD, headerY + 18, 12, null, colors.muted(), ownerPeriod));
+    svg.append(BadgeSvgPrimitives.text(PAD, headerY, 16, "700", colors.title(), card.title()));
+    svg.append(BadgeSvgPrimitives.text(PAD, headerY + 18, 12, null, colors.muted(), ownerPeriod));
     if (hasRepo) {
       svg.append(
           linkedText(card.brandHref(), PAD, headerY + 36, 13, "600", colors.accent(), repoText));
@@ -90,14 +71,16 @@ public class StatisticsCardSvgRenderer {
     svg.append(BadgeSvgDividers.edge(headerDividerY, colors, WIDTH));
 
     int colY = headerDividerY + 8 + 12;
-    svg.append(text(PAD, colY, 11, null, colors.muted(), "Metric"));
-    svg.append(endText(totalRight, colY, 11, null, colors.muted(), "Total"));
+    svg.append(BadgeSvgPrimitives.text(PAD, colY, 11, null, colors.muted(), "Metric"));
+    svg.append(BadgeSvgPrimitives.endText(totalRight, colY, 11, null, colors.muted(), "Total"));
     if (card.showChange()) {
       svg.append(
-          endText(changeRight, colY, 11, null, colors.muted(), changeHeader(card.periodWire())));
+          BadgeSvgPrimitives.endText(
+              changeRight, colY, 11, null, colors.muted(), changeHeader(card.periodWire())));
     }
     if (card.showMiniCharts()) {
-      svg.append(endText(sparkRight, colY, 11, null, colors.muted(), "Trend"));
+      svg.append(
+          BadgeSvgPrimitives.endText(sparkRight, colY, 11, null, colors.muted(), "Trend"));
     }
 
     int rowY = tableTop;
@@ -110,13 +93,17 @@ public class StatisticsCardSvgRenderer {
       }
       int baseline = rowY + 24;
       svg.append(MetricIconPaths.icon(line.metric(), colors.barGreen(), PAD, rowY + 12, ICON));
-      svg.append(text(metricLabelX, baseline, 13, "600", colors.value(), line.label()));
+      svg.append(
+          BadgeSvgPrimitives.text(
+              metricLabelX, baseline, 13, "600", colors.value(), line.label()));
 
       String valueText =
           line.valueMissing() || line.value() == null
               ? "—"
               : NumberFormat.formatExact(line.value());
-      svg.append(endText(totalRight, baseline, 14, "700", colors.value(), valueText));
+      svg.append(
+          BadgeSvgPrimitives.endText(
+              totalRight, baseline, 14, "700", colors.value(), valueText));
 
       if (card.showChange()) {
         String changeText;
@@ -128,7 +115,9 @@ public class StatisticsCardSvgRenderer {
           changeText = NumberFormat.formatPercentChange(line.changePercent());
           changeFill = changeFill(line.changePercent(), colors);
         }
-        svg.append(endText(changeRight, baseline, 13, "600", changeFill, changeText));
+        svg.append(
+            BadgeSvgPrimitives.endText(
+                changeRight, baseline, 13, "600", changeFill, changeText));
       }
 
       if (card.showMiniCharts() && !line.sparkline().isEmpty()) {
@@ -153,10 +142,12 @@ public class StatisticsCardSvgRenderer {
     svg.append(BadgeSvgDividers.edge(footerDividerY, colors, WIDTH));
     int footerY = height - 12;
     if (card.dataDate() != null && !card.dataDate().isBlank()) {
-      svg.append(text(PAD, footerY, 11, null, colors.muted(), card.dataDate()));
+      svg.append(
+          BadgeSvgPrimitives.text(PAD, footerY, 11, null, colors.muted(), card.dataDate()));
     }
     svg.append(
-        BadgeBrandLinks.footerLink(card.brandHref(), WIDTH - PAD, footerY, colors.accent(), FONT));
+        BadgeBrandLinks.footerLink(
+            card.brandHref(), WIDTH - PAD, footerY, colors.accent(), BadgeSvgPrimitives.FONT));
     svg.append("</svg>");
     return svg.toString();
   }
@@ -190,51 +181,6 @@ public class StatisticsCardSvgRenderer {
     return percent > 0.0d ? colors.changePositive() : colors.changeNegative();
   }
 
-  private static String text(int x, int y, int size, String weight, String fill, String content) {
-    StringBuilder sb = new StringBuilder();
-    sb.append("<text x=\"")
-        .append(x)
-        .append("\" y=\"")
-        .append(y)
-        .append("\" font-family=\"")
-        .append(FONT)
-        .append("\" font-size=\"")
-        .append(size)
-        .append('"');
-    if (weight != null) {
-      sb.append(" font-weight=\"").append(weight).append('"');
-    }
-    sb.append(" fill=\"")
-        .append(fill)
-        .append("\">")
-        .append(SvgEscape.text(content == null ? "" : content))
-        .append("</text>");
-    return sb.toString();
-  }
-
-  private static String endText(
-      int x, int y, int size, String weight, String fill, String content) {
-    StringBuilder sb = new StringBuilder();
-    sb.append("<text x=\"")
-        .append(x)
-        .append("\" y=\"")
-        .append(y)
-        .append("\" text-anchor=\"end\" font-family=\"")
-        .append(FONT)
-        .append("\" font-size=\"")
-        .append(size)
-        .append('"');
-    if (weight != null) {
-      sb.append(" font-weight=\"").append(weight).append('"');
-    }
-    sb.append(" fill=\"")
-        .append(fill)
-        .append("\">")
-        .append(SvgEscape.text(content == null ? "" : content))
-        .append("</text>");
-    return sb.toString();
-  }
-
   private static String linkedText(
       String href, int x, int y, int size, String weight, String fill, String content) {
     String safeHref = SvgEscape.attr(href == null ? "" : href);
@@ -243,7 +189,7 @@ public class StatisticsCardSvgRenderer {
         + "\" xlink:href=\""
         + safeHref
         + "\" target=\"_blank\" rel=\"noopener noreferrer\">"
-        + text(x, y, size, weight, fill, content)
+        + BadgeSvgPrimitives.text(x, y, size, weight, fill, content)
         + "</a>";
   }
 }

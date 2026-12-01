@@ -24,7 +24,6 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
   private static final int CHART_H = 110;
   private static final int FOOTER = 28;
   private static final int RX = 10;
-  private static final String FONT = "Segoe UI,Helvetica,Arial,sans-serif";
   private static final String GRID = "#d0d7de";
   private static final String GRID_DARK = "#30363d";
 
@@ -65,42 +64,26 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
 
     StringBuilder svg = new StringBuilder();
     svg.append(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"")
-        .append(WIDTH)
-        .append("\" height=\"")
-        .append(height)
-        .append("\" viewBox=\"0 0 ")
-        .append(WIDTH)
-        .append(' ')
-        .append(height)
-        .append("\">");
-    svg.append("<rect x=\"0.5\" y=\"0.5\" width=\"")
-        .append(WIDTH - 1)
-        .append("\" height=\"")
-        .append(height - 1)
-        .append("\" rx=\"")
-        .append(RX)
-        .append("\" fill=\"")
-        .append(colors.background())
-        .append("\" stroke=\"")
-        .append(colors.border())
-        .append("\"/>");
+        BadgeSvgPrimitives.openCard(
+            WIDTH, height, RX, colors.background(), colors.border()));
 
-    svg.append(text(PAD, titleY, 15, "700", colors.title(), chart.title()));
+    svg.append(BadgeSvgPrimitives.text(PAD, titleY, 15, "700", colors.title(), chart.title()));
     svg.append(metaLine(chart, hasOwner, colors, metaY));
     svg.append(summary(chart, gains, colors, summaryY));
 
     svg.append(BadgeSvgDividers.edge(firstDividerY, colors, WIDTH));
 
     if (showPlotCaption) {
-      svg.append(text(PAD, plotCaptionY, 11, null, colors.muted(), chart.plotCaption()));
+      svg.append(
+          BadgeSvgPrimitives.text(PAD, plotCaptionY, 11, null, colors.muted(), chart.plotCaption()));
     }
 
     svg.append(grid(chartTop, colors));
     svg.append(yAxis(chart, colors, chartTop));
     if (chart.points().isEmpty()) {
       svg.append(
-          text(CHART_X + 8, chartTop + CHART_H / 2, 12, null, colors.muted(), "No history yet"));
+          BadgeSvgPrimitives.text(
+              CHART_X + 8, chartTop + CHART_H / 2, 12, null, colors.muted(), "No history yet"));
     } else if (gains) {
       svg.append(bars(chart.points(), colors, chartTop));
     } else {
@@ -120,10 +103,12 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
     svg.append(BadgeSvgDividers.edge(secondDividerY, colors, WIDTH));
     int footerY = height - 10;
     if (chart.dataDate() != null && !chart.dataDate().isBlank()) {
-      svg.append(text(PAD, footerY, 11, null, colors.muted(), chart.dataDate()));
+      svg.append(
+          BadgeSvgPrimitives.text(PAD, footerY, 11, null, colors.muted(), chart.dataDate()));
     }
     svg.append(
-        BadgeBrandLinks.footerLink(chart.brandHref(), WIDTH - PAD, footerY, colors.accent(), FONT));
+        BadgeBrandLinks.footerLink(
+            chart.brandHref(), WIDTH - PAD, footerY, colors.accent(), BadgeSvgPrimitives.FONT));
     svg.append("</svg>");
     return svg.toString();
   }
@@ -133,20 +118,20 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
     StringBuilder sb = new StringBuilder();
     int x = PAD;
     if (hasOwner) {
-      sb.append(text(x, y, 12, "600", colors.accent(), chart.ownerLogin()));
+      sb.append(BadgeSvgPrimitives.text(x, y, 12, "600", colors.accent(), chart.ownerLogin()));
       x += estimate(chart.ownerLogin(), 12) + 6;
-      sb.append(text(x, y, 12, null, colors.muted(), "·"));
+      sb.append(BadgeSvgPrimitives.text(x, y, 12, null, colors.muted(), "·"));
       x += 10;
     }
     String period = chart.periodLabel() == null ? "" : chart.periodLabel();
     if (!period.isBlank()) {
-      sb.append(text(x, y, 12, null, colors.muted(), period));
+      sb.append(BadgeSvgPrimitives.text(x, y, 12, null, colors.muted(), period));
       x += estimate(period, 12) + 6;
     }
     if (chart.rangeLabel() != null && !chart.rangeLabel().isBlank()) {
-      sb.append(text(x, y, 12, null, colors.muted(), "·"));
+      sb.append(BadgeSvgPrimitives.text(x, y, 12, null, colors.muted(), "·"));
       x += 10;
-      sb.append(text(x, y, 12, null, colors.muted(), chart.rangeLabel()));
+      sb.append(BadgeSvgPrimitives.text(x, y, 12, null, colors.muted(), chart.rangeLabel()));
     }
     return sb.toString();
   }
@@ -162,19 +147,19 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
               : chart.gained() > 0
                   ? colors.changePositive()
                   : chart.gained() < 0 ? colors.changeNegative() : colors.muted();
-      sb.append(text(PAD, y, 24, "700", primaryFill, primary));
+      sb.append(BadgeSvgPrimitives.text(PAD, y, 24, "700", primaryFill, primary));
       int x = PAD + estimate(primary, 24) + 8;
-      sb.append(text(x, y, 12, null, colors.muted(), "net stars"));
+      sb.append(BadgeSvgPrimitives.text(x, y, 12, null, colors.muted(), "net stars"));
       x += estimate("net stars", 12) + 16;
       String secondary = chart.total() == null ? "—" : NumberFormat.formatExact(chart.total());
-      sb.append(text(x, y, 14, "700", colors.value(), secondary));
+      sb.append(BadgeSvgPrimitives.text(x, y, 14, "700", colors.value(), secondary));
       x += estimate(secondary, 14) + 6;
-      sb.append(text(x, y, 12, null, colors.muted(), "total stars"));
+      sb.append(BadgeSvgPrimitives.text(x, y, 12, null, colors.muted(), "total stars"));
     } else {
       String primary = chart.total() == null ? "—" : NumberFormat.formatExact(chart.total());
-      sb.append(text(PAD, y, 24, "700", colors.value(), primary));
+      sb.append(BadgeSvgPrimitives.text(PAD, y, 24, "700", colors.value(), primary));
       int x = PAD + estimate(primary, 24) + 8;
-      sb.append(text(x, y, 12, null, colors.muted(), "total stars"));
+      sb.append(BadgeSvgPrimitives.text(x, y, 12, null, colors.muted(), "total stars"));
       x += estimate("total stars", 12) + 16;
       String secondary = chart.gained() == null ? "—" : NumberFormat.formatChange(chart.gained());
       String secondaryFill =
@@ -183,9 +168,9 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
               : chart.gained() > 0
                   ? colors.changePositive()
                   : chart.gained() < 0 ? colors.changeNegative() : colors.muted();
-      sb.append(text(x, y, 14, "700", secondaryFill, secondary));
+      sb.append(BadgeSvgPrimitives.text(x, y, 14, "700", secondaryFill, secondary));
       x += estimate(secondary, 14) + 6;
-      sb.append(text(x, y, 12, null, colors.muted(), "net change"));
+      sb.append(BadgeSvgPrimitives.text(x, y, 12, null, colors.muted(), "net change"));
     }
     return sb.toString();
   }
@@ -229,7 +214,7 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
           chartTop
               + CHART_H
               - (labels.size() == 1 ? CHART_H / 2 : CHART_H * i / (labels.size() - 1));
-      sb.append(text(PAD, ty + 4, 10, null, colors.muted(), label));
+      sb.append(BadgeSvgPrimitives.text(PAD, ty + 4, 10, null, colors.muted(), label));
     }
     return sb.toString();
   }
@@ -256,7 +241,7 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
           .append("\" text-anchor=\"")
           .append(anchor)
           .append("\" font-family=\"")
-          .append(FONT)
+          .append(BadgeSvgPrimitives.FONT)
           .append("\" font-size=\"10\" fill=\"")
           .append(colors.muted())
           .append("\">")
@@ -314,27 +299,5 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
       return 0;
     }
     return Math.max(fontSize, (int) Math.round(text.length() * fontSize * 0.58));
-  }
-
-  private static String text(int x, int y, int size, String weight, String fill, String content) {
-    StringBuilder sb = new StringBuilder();
-    sb.append("<text x=\"")
-        .append(x)
-        .append("\" y=\"")
-        .append(y)
-        .append("\" font-family=\"")
-        .append(FONT)
-        .append("\" font-size=\"")
-        .append(size)
-        .append('"');
-    if (weight != null) {
-      sb.append(" font-weight=\"").append(weight).append('"');
-    }
-    sb.append(" fill=\"")
-        .append(fill)
-        .append("\">")
-        .append(SvgEscape.text(content == null ? "" : content))
-        .append("</text>");
-    return sb.toString();
   }
 }
