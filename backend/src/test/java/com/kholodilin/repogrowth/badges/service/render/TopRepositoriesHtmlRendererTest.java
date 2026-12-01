@@ -43,7 +43,7 @@ class TopRepositoriesHtmlRendererTest {
     assertThat(html)
         .startsWith("<!DOCTYPE html>")
         .contains("Top repositories (30d)")
-        .contains("href=\"https://github.com/northstar/alpha\"")
+        .contains("href=\"http://localhost:8082/northstar/alpha?tab=stats\"")
         .contains("alpha")
         .contains("310");
   }

@@ -98,7 +98,7 @@ class SvgRenderersExtendedTest {
         .contains("...")
         .contains("two")
         .contains("fill=\"#58a6ff\"")
-        .contains("href=\"https://github.com/acme/" + longName + "\"")
+        .contains("href=\"http://localhost:8082/acme/" + longName + "?tab=stats\"")
         .doesNotContain("fill=\"#58a6ff\">" + longName);
 
     assertThat(

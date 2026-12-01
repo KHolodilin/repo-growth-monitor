@@ -244,7 +244,7 @@ class SvgRenderersMutationTest {
         .contains("Across 5 repositories")
         .contains("fill=\"#3fb950\"")
         .contains("stroke=\"#000000\" stroke-width=\"1\"")
-        .contains("href=\"https://github.com/acme/one\"");
+        .contains("href=\"http://localhost:8082/acme/one?tab=stats\"");
 
     String noOwner =
         top.render(BadgeTestSupport.topModelFlags(BadgeTheme.DARK, false, true, true, items));
@@ -259,7 +259,7 @@ class SvgRenderersMutationTest {
     assertThat(noBars)
         .doesNotContain("rx=\"3\" fill=\"#eaeef2\"")
         .doesNotContain("rx=\"3\" fill=\"#3fb950\"")
-        .contains("href=\"https://github.com/acme/one\"");
+        .contains("href=\"http://localhost:8082/acme/one?tab=stats\"");
   }
 
   @Test

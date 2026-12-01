@@ -107,7 +107,7 @@ class SvgRenderersTest {
         .contains("width=\"360\"")
         .contains("Top repositories")
         .contains("demo")
-        .contains("href=\"https://github.com/acme/demo\"")
+        .contains("href=\"http://localhost:8082/acme/demo?tab=stats\"")
         .contains("fill=\"#0969da\"")
         .contains("fill=\"#3fb950\"")
         .doesNotContain("desc");

@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.badges.service.render;
 
+import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.NumberFormat;
 import com.kholodilin.repogrowth.badges.model.SvgEscape;
@@ -120,12 +121,15 @@ public class TopRepositoriesHtmlRenderer {
         .append(SvgEscape.text(heading(model)))
         .append("</h2>");
     body.append("<div class=\"rgm-top__grid\">");
+    String publicBase =
+        BadgeBrandLinks.publicBaseFromOwnerPage(model.brandHref(), model.ownerLogin());
     for (TopRepoItem item : model.items()) {
+      BadgeMetric metric =
+          BadgeMetric.tryParse(item.selectedMetricLabel()).orElse(BadgeMetric.STARS);
       String href =
-          "https://github.com/"
-              + SvgEscape.attr(model.ownerLogin())
-              + "/"
-              + SvgEscape.attr(item.name());
+          SvgEscape.attr(
+              BadgeBrandLinks.repositoryTabPage(
+                  publicBase, model.ownerLogin(), item.name(), metric));
       body.append("<article class=\"rgm-top__card\">");
       body.append("<a class=\"rgm-top__name\" href=\"")
           .append(href)

@@ -67,7 +67,8 @@ class TopRepositoriesSvgRendererMutationTest {
         .contains(">1</text>")
         .contains(">2</text>")
         .contains(">3</text>")
-        .contains("href=\"https://github.com/KHolodilin/spring-transactional-outbox-kafka\"")
+        .contains(
+            "href=\"http://localhost:8082/KHolodilin/spring-transactional-outbox-kafka?tab=stats\"")
         .contains("fill=\"#f0f6fc\"");
 
     // Same-row bars: first green bar y sits near the first name baseline, not far below it.
@@ -78,6 +79,8 @@ class TopRepositoriesSvgRendererMutationTest {
     int height = Integer.parseInt(attr(svg, "height=\"(\\d+)\""));
     assertThat(height).isBetween(280, 400);
     assertThat(svg).contains("height=\"" + height + "\"");
+    // Card chrome inset: bottom stroke under footer must remain inside the viewBox.
+    assertThat(svg).contains("x=\"0.5\" y=\"0.5\" width=\"359\" height=\"" + (height - 1) + "\"");
   }
 
   @Test
@@ -115,6 +118,8 @@ class TopRepositoriesSvgRendererMutationTest {
         .contains(">—</text>")
         .contains(">Repo Growth Monitor ↗</text>")
         .contains("href=\"http://localhost:8082/acme\"");
+    int height = Integer.parseInt(attr(svg, "height=\"(\\d+)\""));
+    assertThat(svg).contains("x=\"0.5\" y=\"0.5\" width=\"359\" height=\"" + (height - 1) + "\"");
   }
 
   @Test
@@ -144,7 +149,7 @@ class TopRepositoriesSvgRendererMutationTest {
         .contains("width=\"102\" height=\"5\" rx=\"2\" fill=\"#21262d\"")
         .contains(">—</text>")
         .contains(">0</text>")
-        .contains("href=\"https://github.com/acme/one\"")
+        .contains("href=\"http://localhost:8082/acme/one?tab=stats\"")
         .contains("fill=\"#58a6ff\"");
   }
 
@@ -175,6 +180,34 @@ class TopRepositoriesSvgRendererMutationTest {
     assertThat(svg).containsPattern("super-long-repository-name");
     int height = Integer.parseInt(attr(svg, "height=\"(\\d+)\""));
     assertThat(height).isGreaterThan(260);
+  }
+
+  @Test
+  void wideViewCountsKeepBarsAfterDigitsAndLinkToTrafficTab() {
+    String svg =
+        renderer.render(
+            model(
+                BadgeTheme.LIGHT,
+                "Top repositories by Views",
+                "Last 30 days",
+                true,
+                true,
+                true,
+                false,
+                "Views",
+                32500L,
+                9,
+                List.of(
+                    item("audit-ledger", 7635, 7635L, "Views"),
+                    item("rank-engine", 7065, 7065L, "Views"))));
+
+    // "7,635" → value cluster 61; value text at 189; bar track stays at 242.
+    assertThat(svg)
+        .contains(">7,635</text>")
+        .contains("x=\"189\"")
+        .contains("x=\"242\"")
+        .contains("href=\"http://localhost:8082/acme/audit-ledger?tab=traffic\"")
+        .doesNotContain("github.com");
   }
 
   @Test

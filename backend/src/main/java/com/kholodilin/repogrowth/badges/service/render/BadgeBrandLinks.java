@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.badges.service.render;
 
+import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.SvgEscape;
 
 /**
@@ -32,6 +33,33 @@ public final class BadgeBrandLinks {
       return ownerPage(publicBase, login);
     }
     return join(publicBase, login + "/" + repo);
+  }
+
+  /**
+   * Repository page deep-link with the matching public tab: traffic metrics → {@code ?tab=traffic},
+   * everything else (stars/forks/…) → {@code ?tab=stats}.
+   */
+  public static String repositoryTabPage(
+      String publicBase, String ownerLogin, String repositoryName, BadgeMetric metric) {
+    String page = repositoryPage(publicBase, ownerLogin, repositoryName);
+    String tab = metric != null && metric.isTraffic() ? "traffic" : "stats";
+    return page + "?tab=" + tab;
+  }
+
+  /** Strip {@code /{owner}} from an owner brand href to recover the public site base. */
+  public static String publicBaseFromOwnerPage(String ownerPageHref, String ownerLogin) {
+    String href = ownerPageHref == null ? "" : ownerPageHref.trim();
+    String login = ownerLogin == null ? "" : ownerLogin.trim();
+    if (href.isEmpty()) {
+      return "";
+    }
+    if (!login.isEmpty()) {
+      String suffix = "/" + login;
+      if (href.endsWith(suffix)) {
+        return href.substring(0, href.length() - suffix.length());
+      }
+    }
+    return trimSlash(href);
   }
 
   /** Footer brand text wrapped in a working product link (href + xlink:href). */

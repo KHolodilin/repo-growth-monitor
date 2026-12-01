@@ -21,7 +21,12 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
   private static final int PAD = 16;
   private static final int RX = 11;
   private static final int TITLE_CHARS = 34;
-  private static final int VALUE_CLUSTER = 40;
+
+  /** Minimum icon+value column width; grows for wide labels like {@code 7,635}. */
+  private static final int VALUE_CLUSTER_MIN = 40;
+
+  private static final int VALUE_ICON_SLOT = 16;
+  private static final int VALUE_DIGIT_W = 9;
   private static final int BAR_W = 102;
 
   /** Comparison strips (Appendix A6): uniform green {@code #3fb950}, height 5px. */
@@ -55,14 +60,16 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     BadgeThemeColors colors = BadgeThemeColors.of(top.theme());
     long maxValue = maxDisplayedValue(top.items());
     boolean bars = top.showComparisonBars();
-    int nameChars = nameChars(bars);
+    int valueCluster = valueClusterWidth(top.items());
+    int nameChars = nameChars(bars, valueCluster);
 
     Layout layout = layout(top, nameChars);
     StringBuilder body = new StringBuilder();
+    // Inset by 0.5 so the 1px card stroke (incl. bottom under the footer) stays inside viewBox.
     body.append("<rect x=\"0.5\" y=\"0.5\" width=\"")
         .append(WIDTH - 1)
         .append("\" height=\"")
-        .append(layout.height)
+        .append(layout.height - 1)
         .append("\" rx=\"")
         .append(RX)
         .append("\" fill=\"")
@@ -147,15 +154,18 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
           .append(SvgEscape.text(String.valueOf(rank)))
           .append("</text>");
 
-      String githubUrl =
-          "https://github.com/"
-              + SvgEscape.attr(top.ownerLogin())
-              + "/"
-              + SvgEscape.attr(item.name());
+      BadgeMetric iconMetric = metricForLabel(item.selectedMetricLabel());
+      String repoHref =
+          SvgEscape.attr(
+              BadgeBrandLinks.repositoryTabPage(
+                  BadgeBrandLinks.publicBaseFromOwnerPage(top.brandHref(), top.ownerLogin()),
+                  top.ownerLogin(),
+                  item.name(),
+                  iconMetric));
       body.append("<a href=\"")
-          .append(githubUrl)
+          .append(repoHref)
           .append("\" xlink:href=\"")
-          .append(githubUrl)
+          .append(repoHref)
           .append("\">");
       for (String nameLine : nameLines) {
         body.append("<text x=\"")
@@ -174,14 +184,13 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
       body.append("</a>");
 
       int barX = WIDTH - PAD - (bars ? BAR_W : 0);
-      int valueX = bars ? barX - BAR_GAP - VALUE_CLUSTER : WIDTH - PAD - VALUE_CLUSTER;
-      BadgeMetric iconMetric = metricForLabel(item.selectedMetricLabel());
+      int valueX = bars ? barX - BAR_GAP - valueCluster : WIDTH - PAD - valueCluster;
       body.append(MetricIconPaths.icon(iconMetric, colors.value(), valueX, rowTop + 1, 12));
       String valueLabel =
           item.selectedMetricValue() == null
               ? "—"
               : NumberFormat.format(item.selectedMetricValue());
-      body.append(valueText(valueLabel, valueX + 16, rowTop + 13, 14, colors));
+      body.append(valueText(valueLabel, valueX + VALUE_ICON_SLOT, rowTop + 13, 14, colors));
 
       if (bars) {
         // Keep strip centered on the value/icon cluster (~rowTop+9.5).
@@ -261,10 +270,23 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
 
   private record Layout(List<String> titleLines, int height) {}
 
-  private static int nameChars(boolean bars) {
-    int rightReserve = bars ? BAR_W + BAR_GAP + VALUE_CLUSTER : VALUE_CLUSTER;
+  private static int nameChars(boolean bars, int valueCluster) {
+    int rightReserve = bars ? BAR_W + BAR_GAP + valueCluster : valueCluster;
     int available = WIDTH - PAD * 2 - rightReserve - 4;
-    return Math.max(22, available / 6);
+    return Math.max(18, available / 6);
+  }
+
+  /** Icon + digits column wide enough that comparison bars start after the value text. */
+  private static int valueClusterWidth(List<TopRepoItem> items) {
+    int maxLabel = 1;
+    for (TopRepoItem item : items) {
+      String label =
+          item.selectedMetricValue() == null
+              ? "—"
+              : NumberFormat.format(item.selectedMetricValue());
+      maxLabel = Math.max(maxLabel, label.length());
+    }
+    return Math.max(VALUE_CLUSTER_MIN, VALUE_ICON_SLOT + maxLabel * VALUE_DIGIT_W);
   }
 
   private static String trackColor(BadgeThemeColors colors) {
