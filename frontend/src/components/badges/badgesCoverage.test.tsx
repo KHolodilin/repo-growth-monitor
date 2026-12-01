@@ -191,12 +191,10 @@ describe("badges coverage edges", () => {
 
   it("covers theme auto preview, embed copy failure, portfolio growth, and kit layout", async () => {
     const user = userEvent.setup();
-    const onPreviewAs = vi.fn();
-    render(
-      <ThemeSelector theme="AUTO" onTheme={vi.fn()} previewAs="DARK" onPreviewAs={onPreviewAs} />,
-    );
-    await user.click(screen.getByRole("button", { name: "View as Light" }));
-    expect(onPreviewAs).toHaveBeenCalledWith("LIGHT");
+    render(<ThemeSelector theme="AUTO" onTheme={vi.fn()} />);
+    expect(screen.getByText(/GitHub README picture markup/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "View as Light" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "View as Dark" })).not.toBeInTheDocument();
     cleanup();
 
     copyText.mockResolvedValueOnce(false);

@@ -10,13 +10,9 @@ const THEME_LABELS: Record<BadgeTheme, string> = {
 export function ThemeSelector({
   theme,
   onTheme,
-  previewAs,
-  onPreviewAs,
 }: {
   theme: BadgeTheme;
   onTheme: (theme: BadgeTheme) => void;
-  previewAs?: "LIGHT" | "DARK";
-  onPreviewAs?: (theme: "LIGHT" | "DARK") => void;
 }) {
   return (
     <div className="flex flex-col gap-2">
@@ -29,24 +25,9 @@ export function ThemeSelector({
         ))}
       </SegmentedGroup>
       {theme === "AUTO" && (
-        <div className="flex flex-col gap-2">
-          <p className="text-xs text-muted-foreground">
-            Auto uses GitHub README picture markup for light and dark themes.
-          </p>
-          {onPreviewAs && previewAs && (
-            <SegmentedGroup label="View as">
-              <SegmentedOption
-                selected={previewAs === "LIGHT"}
-                onClick={() => onPreviewAs("LIGHT")}
-              >
-                View as Light
-              </SegmentedOption>
-              <SegmentedOption selected={previewAs === "DARK"} onClick={() => onPreviewAs("DARK")}>
-                View as Dark
-              </SegmentedOption>
-            </SegmentedGroup>
-          )}
-        </div>
+        <p className="text-xs text-muted-foreground">
+          Auto uses GitHub README picture markup for light and dark themes.
+        </p>
       )}
     </div>
   );

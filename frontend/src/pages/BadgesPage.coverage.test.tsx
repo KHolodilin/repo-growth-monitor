@@ -248,10 +248,8 @@ describe("BadgesPage coverage", () => {
     await screen.findByText(/copy-me/);
     await user.click(screen.getByRole("button", { name: "Auto" }));
     expect(screen.getByText(/GitHub README picture markup/)).toBeInTheDocument();
-    const callsBefore = previewBadge.mock.calls.length;
-    await user.click(screen.getByRole("button", { name: "View as Light" }));
-    await waitFor(() => expect(previewBadge.mock.calls.length).toBeGreaterThan(callsBefore));
-    await user.click(screen.getByRole("button", { name: "View as Dark" }));
+    expect(screen.queryByRole("button", { name: "View as Light" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "View as Dark" })).not.toBeInTheDocument();
 
     const nameInput = screen.getByLabelText("Name");
     await user.clear(nameInput);

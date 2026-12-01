@@ -70,7 +70,6 @@ export function BadgesPage() {
   const [preview, setPreview] = useState<PreviewState>(idlePreview());
   const previewGen = useRef(0);
   const previewAbort = useRef<AbortController | null>(null);
-  const [previewAs, setPreviewAs] = useState<"LIGHT" | "DARK">("DARK");
 
   const [savedKit, setSavedKit] = useState<BadgeKitRecord | null>(null);
   const [editTarget, setEditTarget] = useState<EditTarget>(null);
@@ -274,7 +273,8 @@ export function BadgesPage() {
     const generation = previewGen.current + 1;
     previewGen.current = generation;
 
-    const previewConfig = config.theme === "AUTO" ? { ...config, theme: previewAs } : config;
+    // AUTO embeds both themes in README markup; constructor preview shows Dark.
+    const previewConfig = config.theme === "AUTO" ? { ...config, theme: "DARK" as const } : config;
 
     void loadPreview(
       ownerCard.ownerId,
@@ -287,7 +287,7 @@ export function BadgesPage() {
     return () => {
       controller.abort();
     };
-  }, [ownerCard, ownerStatus, config, needsRepository, previewAs]);
+  }, [ownerCard, ownerStatus, config, needsRepository]);
 
   useEffect(() => {
     writeBadgesUiConfig(config);
@@ -591,6 +591,10 @@ export function BadgesPage() {
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <Card aria-label="Badge details" className="flex flex-col gap-3 pb-4">
+          <ThemeSelector
+            theme={config.theme}
+            onTheme={(theme) => setConfig({ ...config, theme })}
+          />
           <BadgeEditor
             config={config}
             repositories={repositories}
@@ -599,40 +603,35 @@ export function BadgesPage() {
             onChange={onConfigChange}
             onNameTouched={() => setNameTouched(true)}
           />
-          <div aria-label="Appearance" className="flex flex-col gap-2">
-            <ThemeSelector
-              theme={config.theme}
-              onTheme={(theme) => setConfig({ ...config, theme })}
-              previewAs={previewAs}
-              onPreviewAs={setPreviewAs}
-            />
-            <div className="flex flex-col gap-1.5 border-t border-border pt-3">
+          <div
+            aria-label="Save badge"
+            className="flex flex-col gap-1.5 border-t border-border pt-3"
+          >
+            <Button
+              type="button"
+              className="w-full"
+              disabled={!canSave}
+              onClick={() => void onSave()}
+            >
+              {saving ? "Saving…" : editing ? "Save changes" : "Save badge & get Markdown"}
+            </Button>
+            {editing && (
               <Button
                 type="button"
-                className="w-full"
-                disabled={!canSave}
-                onClick={() => void onSave()}
+                className="w-full border border-border bg-card text-foreground hover:bg-muted"
+                onClick={onCancelEdit}
               >
-                {saving ? "Saving…" : editing ? "Save changes" : "Save badge & get Markdown"}
+                Cancel
               </Button>
-              {editing && (
-                <Button
-                  type="button"
-                  className="w-full border border-border bg-card text-foreground hover:bg-muted"
-                  onClick={onCancelEdit}
-                >
-                  Cancel
-                </Button>
-              )}
-              <p className="text-xs text-muted-foreground">
-                Saves a stable image URL for your README.
+            )}
+            <p className="text-xs text-muted-foreground">
+              Saves a stable image URL for your README.
+            </p>
+            {saveError && (
+              <p role="alert" className="text-sm text-red-700">
+                {saveError}
               </p>
-              {saveError && (
-                <p role="alert" className="text-sm text-red-700">
-                  {saveError}
-                </p>
-              )}
-            </div>
+            )}
           </div>
         </Card>
 
