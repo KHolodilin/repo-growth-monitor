@@ -8,8 +8,9 @@ final class SvgTextWrap {
   private SvgTextWrap() {}
 
   /**
-   * Wraps {@code text} into at most {@code maxLines} lines that fit {@code maxCharsPerLine}. Long
-   * tokens are hard-split. When content does not fit, the last line ends with {@code ...}.
+   * Wraps {@code text} into at most {@code maxLines} lines that fit {@code maxCharsPerLine}. Prefers
+   * breaks on spaces and hyphens; long tokens are hard-split. When content does not fit, the last
+   * line ends with {@code ...}.
    */
   static List<String> wrap(String text, int maxCharsPerLine, int maxLines) {
     if (text == null || text.isBlank() || maxCharsPerLine < 1 || maxLines < 1) {
@@ -27,8 +28,13 @@ final class SvgTextWrap {
         tokenIndex++;
         continue;
       }
-      if (current.length() + 1 + token.length() <= maxCharsPerLine) {
-        current.append(' ').append(token);
+      boolean glue = token.startsWith("-") || current.toString().endsWith("-");
+      int extra = glue ? 0 : 1;
+      if (current.length() + extra + token.length() <= maxCharsPerLine) {
+        if (!glue) {
+          current.append(' ');
+        }
+        current.append(token);
         tokenIndex++;
         continue;
       }
@@ -54,17 +60,31 @@ final class SvgTextWrap {
   private static List<String> tokenize(String text, int maxCharsPerLine) {
     List<String> tokens = new ArrayList<>();
     for (String raw : text.split(" ")) {
-      if (raw.length() <= maxCharsPerLine) {
-        tokens.add(raw);
-        continue;
+      int start = 0;
+      for (int i = 0; i < raw.length(); i++) {
+        if (raw.charAt(i) == '-' && i + 1 < raw.length()) {
+          String part = raw.substring(start, i + 1);
+          addParts(tokens, part, maxCharsPerLine);
+          start = i + 1;
+        }
       }
-      int i = 0;
-      while (i < raw.length()) {
-        int end = Math.min(raw.length(), i + maxCharsPerLine);
-        tokens.add(raw.substring(i, end));
-        i = end;
+      if (start < raw.length()) {
+        addParts(tokens, raw.substring(start), maxCharsPerLine);
       }
     }
     return tokens;
+  }
+
+  private static void addParts(List<String> tokens, String raw, int maxCharsPerLine) {
+    if (raw.length() <= maxCharsPerLine) {
+      tokens.add(raw);
+      return;
+    }
+    int i = 0;
+    while (i < raw.length()) {
+      int end = Math.min(raw.length(), i + maxCharsPerLine);
+      tokens.add(raw.substring(i, end));
+      i = end;
+    }
   }
 }

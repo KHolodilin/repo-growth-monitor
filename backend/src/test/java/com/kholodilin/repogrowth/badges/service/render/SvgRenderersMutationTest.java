@@ -245,7 +245,10 @@ class SvgRenderersMutationTest {
 
     String noBars =
         top.render(BadgeTestSupport.topModelFlags(BadgeTheme.LIGHT, true, true, false, items));
-    assertThat(noBars).contains("fill=\"#3fb950\"").doesNotContain("rx=\"3\" fill=\"#eaeef2\"");
+    assertThat(noBars)
+        .doesNotContain("rx=\"3\" fill=\"#eaeef2\"")
+        .doesNotContain("rx=\"3\" fill=\"#3fb950\"")
+        .contains("href=\"https://github.com/acme/one\"");
   }
 
   @Test

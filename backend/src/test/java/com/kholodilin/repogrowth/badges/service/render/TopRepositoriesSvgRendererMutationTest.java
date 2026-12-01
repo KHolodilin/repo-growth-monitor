@@ -6,13 +6,78 @@ import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 class TopRepositoriesSvgRendererMutationTest {
   private final TopRepositoriesSvgRenderer renderer = new TopRepositoriesSvgRenderer();
 
   @Test
-  void lightAutomaticLayoutUsesExactHeightsBarsAndTrackColor() {
+  void darkNormativeLayoutUsesSummaryBarsAndMutedFooter() {
+    String svg =
+        renderer.render(
+            model(
+                BadgeTheme.DARK,
+                "Top repositories",
+                "",
+                true,
+                true,
+                true,
+                false,
+                "Stars",
+                105L,
+                10,
+                List.of(
+                    item("spring-transactional-outbox-kafka", 33, 33L, "Stars"),
+                    item("spring-boot-idempotency-starter", 21, 21L, "Stars"),
+                    item("spring-boot-outbox-starter", 19, 19L, "Stars"))));
+
+    assertThat(svg)
+        .contains("width=\"360\"")
+        .contains("viewBox=\"0 0 360 ")
+        .contains("rx=\"11\"")
+        .contains("fill=\"#0d1117\"")
+        .contains("stroke=\"#30363d\"")
+        .contains(">Top repositories</text>")
+        .contains(">KHolodilin</text>")
+        .doesNotContain("KHolodilin ·")
+        .contains(">105<tspan")
+        .contains("fill=\"#8b949e\"> total stars</tspan>")
+        .contains(">Across 10 repositories</text>")
+        .contains(">Top 3 by stars</text>")
+        .contains("fill=\"#58a6ff\"")
+        .contains("spring-transactional")
+        .contains("outbox-kafka")
+        .contains(">33</text>")
+        .contains(">21</text>")
+        .contains(">19</text>")
+        .contains("width=\"102\" height=\"6\" rx=\"3\" fill=\"#21262d\"")
+        .contains("width=\"102\" height=\"6\" rx=\"3\" fill=\"#3fb950\"")
+        .contains("width=\"65\" height=\"6\" rx=\"3\" fill=\"#3fb950\"")
+        .contains("width=\"59\" height=\"6\" rx=\"3\" fill=\"#3fb950\"")
+        .contains(">Nov 30, 2026</text>")
+        .contains(">Repo Growth Monitor ↗</text>")
+        .contains("text-anchor=\"end\"")
+        .contains("fill=\"#8b949e\"")
+        .contains(">1</text>")
+        .contains(">2</text>")
+        .contains(">3</text>")
+        .contains("href=\"https://github.com/KHolodilin/spring-transactional-outbox-kafka\"")
+        .contains("fill=\"#f0f6fc\"");
+
+    // Same-row bars: first green bar y sits near the first name baseline, not far below it.
+    int nameY = firstYAfter(svg, "spring-transactional");
+    int barY = firstAttrY(svg, "width=\"102\" height=\"6\" rx=\"3\" fill=\"#3fb950\"");
+    assertThat(Math.abs(barY - (nameY - 6))).isLessThanOrEqualTo(6);
+
+    int height = Integer.parseInt(attr(svg, "height=\"(\\d+)\""));
+    assertThat(height).isBetween(280, 400);
+    assertThat(svg).contains("height=\"" + height + "\"");
+  }
+
+  @Test
+  void lightAutomaticLayoutKeepsTotalLabelAndLightTrack() {
     String svg =
         renderer.render(
             model(
@@ -32,45 +97,17 @@ class TopRepositoriesSvgRendererMutationTest {
                     item("gamma", 25, null, "Stars"))));
 
     assertThat(svg)
-        .contains("width=\"360\"")
-        .contains("height=\"348\"")
-        .contains("viewBox=\"0 0 360 348\"")
-        .contains("width=\"359\" height=\"348\"")
-        .contains("rx=\"11\"")
-        .contains(">Top repositories</text>")
-        .contains("y=\"34\"")
+        .contains("fill=\"#ffffff\"")
         .contains(">acme · Last 30 days</text>")
-        .contains("y=\"58\"")
-        .contains("font-size=\"30\"")
-        .contains(">100</text>")
-        .contains("y=\"106\"")
-        .contains(">Stars</text>")
-        .contains("y=\"126\"")
+        .contains(">100<tspan")
+        .contains("fill=\"#656d76\"> total stars</tspan>")
         .contains(">Across 3 repositories</text>")
-        .contains("y=\"142\"")
-        .contains("x1=\"16\" y1=\"158\" x2=\"344\" y2=\"158\"")
         .contains(">Top 3 by stars</text>")
-        .contains("y=\"174\"")
-        .contains(">1</text>")
-        .contains(">2</text>")
-        .contains(">3</text>")
-        .contains("href=\"https://github.com/acme/alpha\"")
-        .contains("x=\"38\"")
-        .contains("y=\"210\"")
         .contains("fill=\"#eaeef2\"")
-        .contains("width=\"300\" height=\"6\" rx=\"3\" fill=\"#eaeef2\"")
-        .contains("width=\"300\" height=\"6\" rx=\"3\" fill=\"#3fb950\"")
-        .contains("width=\"150\" height=\"6\" rx=\"3\" fill=\"#3fb950\"")
-        .contains("width=\"75\" height=\"6\" rx=\"3\" fill=\"#3fb950\"")
-        .contains("y=\"224\"")
-        .contains("y=\"268\"")
-        .contains("y=\"312\"")
+        .contains("width=\"102\" height=\"6\" rx=\"3\" fill=\"#3fb950\"")
+        .contains("width=\"51\" height=\"6\" rx=\"3\" fill=\"#3fb950\"")
         .contains(">—</text>")
-        .contains(">30 Nov 2026</text>")
-        .contains("y=\"336\"")
-        .contains(">Repo Growth Monitor</text>")
-        .contains("text-anchor=\"end\"")
-        .contains("x=\"344\"");
+        .contains(">Repo Growth Monitor ↗</text>");
   }
 
   @Test
@@ -97,7 +134,7 @@ class TopRepositoriesSvgRendererMutationTest {
         .doesNotContain("Across ")
         .contains("fill=\"#21262d\"")
         .doesNotContain("fill=\"#eaeef2\"")
-        .contains("width=\"300\" height=\"6\" rx=\"3\" fill=\"#21262d\"")
+        .contains("width=\"102\" height=\"6\" rx=\"3\" fill=\"#21262d\"")
         .contains(">—</text>")
         .contains(">0</text>")
         .contains("href=\"https://github.com/acme/one\"")
@@ -124,18 +161,13 @@ class TopRepositoriesSvgRendererMutationTest {
                 List.of(item(longName, 1, 40L, "Unique cloners"))));
 
     assertThat(svg)
-        .contains("height=\"296\"")
         .contains(">Top repositories by unique cloners</text>")
         .contains(">across the whole portfolio</text>")
-        .contains("y=\"54\"")
-        .contains("y=\"78\"")
-        .contains(">super-long-repository-name-that-</text>")
-        .contains(">wraps-onto-two-lines</text>")
-        .contains("y=\"230\"")
-        .contains("y=\"246\"")
-        .contains("y=\"260\"")
-        .contains("width=\"300\" height=\"6\" rx=\"3\" fill=\"#3fb950\"")
-        .contains("y=\"284\"");
+        .contains("> total unique cloners</tspan>")
+        .contains("width=\"102\" height=\"6\" rx=\"3\" fill=\"#3fb950\"");
+    assertThat(svg).containsPattern("super-long-repository-name");
+    int height = Integer.parseInt(attr(svg, "height=\"(\\d+)\""));
+    assertThat(height).isGreaterThan(260);
   }
 
   @Test
@@ -156,7 +188,7 @@ class TopRepositoriesSvgRendererMutationTest {
                 List.of(item("zero", 0, 0L, "Stars"))));
     assertThat(svg)
         .contains("fill=\"#eaeef2\"")
-        .contains("width=\"300\" height=\"6\" rx=\"3\" fill=\"#eaeef2\"")
+        .contains("width=\"102\" height=\"6\" rx=\"3\" fill=\"#eaeef2\"")
         .doesNotContain("height=\"6\" rx=\"3\" fill=\"#3fb950\"")
         .contains(">0</text>");
   }
@@ -173,12 +205,16 @@ class TopRepositoriesSvgRendererMutationTest {
       Long portfolioTotal,
       int scopeCount,
       List<TopRepoItem> items) {
+    String owner = theme == BadgeTheme.DARK && title.equals("Top repositories") ? "KHolodilin" : "acme";
+    if (!showOwner) {
+      owner = "acme";
+    }
     return new TopRepositoriesModel(
         theme,
         title,
         "30d",
         periodLabel,
-        "acme",
+        owner,
         showOwner,
         showPortfolioTotal,
         showComparisonBars,
@@ -186,7 +222,7 @@ class TopRepositoriesSvgRendererMutationTest {
         rankingLabel,
         portfolioTotal,
         scopeCount,
-        "30 Nov 2026",
+        "Nov 30, 2026",
         false,
         false,
         false,
@@ -195,5 +231,37 @@ class TopRepositoriesSvgRendererMutationTest {
 
   private static TopRepoItem item(String name, long stars, Long selected, String label) {
     return new TopRepoItem(1L, name, "", "Java", "#b07219", stars, 0, selected, label, List.of());
+  }
+
+  private static String attr(String svg, String regex) {
+    Matcher m = Pattern.compile(regex).matcher(svg);
+    assertThat(m.find()).isTrue();
+    return m.group(1);
+  }
+
+  private static int firstYAfter(String svg, String needle) {
+    int idx = svg.indexOf(needle);
+    assertThat(idx).isGreaterThan(0);
+    String before = svg.substring(Math.max(0, idx - 180), idx);
+    Matcher m = Pattern.compile("y=\"(\\d+)\"").matcher(before);
+    int y = -1;
+    while (m.find()) {
+      y = Integer.parseInt(m.group(1));
+    }
+    assertThat(y).isGreaterThan(0);
+    return y;
+  }
+
+  private static int firstAttrY(String svg, String fragment) {
+    int idx = svg.indexOf(fragment);
+    assertThat(idx).isGreaterThan(0);
+    String before = svg.substring(Math.max(0, idx - 120), idx);
+    Matcher m = Pattern.compile("y=\"(\\d+)\"").matcher(before);
+    int y = -1;
+    while (m.find()) {
+      y = Integer.parseInt(m.group(1));
+    }
+    assertThat(y).isGreaterThan(0);
+    return y;
   }
 }

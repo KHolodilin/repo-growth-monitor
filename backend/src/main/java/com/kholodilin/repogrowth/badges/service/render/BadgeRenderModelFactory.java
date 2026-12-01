@@ -34,7 +34,7 @@ public class BadgeRenderModelFactory {
   private static final DateTimeFormatter MONTH =
       DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH);
   private static final DateTimeFormatter DATA_DAY =
-      DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH);
+      DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH);
 
   private final Clock clock;
 

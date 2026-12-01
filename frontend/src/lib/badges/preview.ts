@@ -83,7 +83,7 @@ async function loadKitPreview(
  * Loads a preview and ignores stale responses via AbortSignal + generation token.
  * Callers bump `generation` on each new request; only the matching generation applies.
  * Profile kits compose child badge previews in README order (no separate kit SVG API).
- * Top repositories previews are HTML widgets (iframe in admin UI).
+ * Top repositories Live preview uses the Appendix A6 SVG (public widget.html stays HTML).
  */
 export async function loadPreview(
   ownerId: string | number,

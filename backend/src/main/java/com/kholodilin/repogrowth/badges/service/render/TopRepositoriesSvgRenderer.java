@@ -11,17 +11,22 @@ import java.util.List;
 import java.util.Locale;
 import org.springframework.stereotype.Component;
 
+/**
+ * Appendix A6 Top repositories SVG: 360px ranked list with summary, same-row comparison bars, and
+ * footer. Normative Dark card: constructor-normative-top.png.
+ */
 @Component
 public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
   private static final int WIDTH = 360;
   private static final int PAD = 16;
   private static final int RX = 11;
-  private static final int VALUE_COL_W = 64;
   private static final int TITLE_CHARS = 34;
-  private static final int NAME_CHARS = 32;
-  private static final int ROW_GAP = 10;
+  private static final int VALUE_CLUSTER = 40;
+  private static final int BAR_W = 102;
   private static final int BAR_H = 6;
-  private static final int BAR_TRACK_W = WIDTH - PAD * 2 - 28;
+  private static final int BAR_GAP = 8;
+  private static final int ROW_GAP = 8;
+  private static final String FONT = "Segoe UI,Helvetica,Arial,sans-serif";
 
   @Override
   public BadgeType type() {
@@ -35,8 +40,10 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     }
     BadgeThemeColors colors = BadgeThemeColors.of(top.theme());
     long maxValue = maxDisplayedValue(top.items());
+    boolean bars = top.showComparisonBars();
+    int nameChars = nameChars(bars);
 
-    Layout layout = layout(top);
+    Layout layout = layout(top, nameChars);
     StringBuilder body = new StringBuilder();
     body.append("<rect x=\"0.5\" y=\"0.5\" width=\"")
         .append(WIDTH - 1)
@@ -55,7 +62,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
       body.append(titleText(line, PAD, titleY, colors));
       titleY += 20;
     }
-    int y = titleY + 4;
+    int y = titleY + 2;
 
     if (top.showOwner() && !top.ownerLogin().isBlank()) {
       String ownerLine = top.ownerLogin();
@@ -63,31 +70,34 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
         ownerLine += " · " + top.periodLabel();
       }
       body.append(mutedText(ownerLine, PAD, y, 12, colors));
-      y += 20;
+      y += 18;
     }
 
     if (top.showPortfolioTotal() && top.portfolioTotal() != null) {
-      y += 4;
-      body.append(valueText(NumberFormat.format(top.portfolioTotal()), PAD, y + 24, 30, colors));
-      body.append(mutedText(top.rankingMetricLabel(), PAD, y + 44, 13, colors));
+      y += 6;
+      String totalLabel = "total " + top.rankingMetricLabel().toLowerCase(Locale.ROOT);
+      body.append("<text x=\"")
+          .append(PAD)
+          .append("\" y=\"")
+          .append(y + 22)
+          .append("\" font-family=\"")
+          .append(FONT)
+          .append("\" font-size=\"30\" font-weight=\"600\" fill=\"")
+          .append(colors.value())
+          .append("\">")
+          .append(SvgEscape.text(NumberFormat.format(top.portfolioTotal())))
+          .append("<tspan font-size=\"14\" font-weight=\"400\" fill=\"")
+          .append(colors.muted())
+          .append("\"> ")
+          .append(SvgEscape.text(totalLabel))
+          .append("</tspan></text>");
       body.append(
-          mutedText("Across " + top.scopeCount() + " repositories", PAD, y + 60, 12, colors));
-      y += 72;
+          mutedText("Across " + top.scopeCount() + " repositories", PAD, y + 42, 12, colors));
+      y += 52;
     }
 
-    y += 4;
-    body.append(
-        "<line x1=\""
-            + PAD
-            + "\" y1=\""
-            + y
-            + "\" x2=\""
-            + (WIDTH - PAD)
-            + "\" y2=\""
-            + y
-            + "\" stroke=\""
-            + colors.border()
-            + "\"/>");
+    y += 6;
+    body.append(divider(y, colors));
     y += 16;
 
     String sectionLabel =
@@ -97,17 +107,32 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
                 + top.items().size()
                 + " by "
                 + top.rankingMetricLabel().toLowerCase(Locale.ROOT);
-    body.append(mutedText(sectionLabel, PAD, y, 12, colors));
-    y += 22;
+    body.append(sectionText(sectionLabel, PAD, y, colors));
+    y += 8;
 
     int rank = 1;
     for (TopRepoItem item : top.items()) {
+      y += ROW_GAP;
+      body.append(divider(y, colors));
+      y += ROW_GAP;
+
       int rowTop = y;
       long value = metricValue(item);
-      body.append(mutedText(String.valueOf(rank), PAD, rowTop + 14, 12, colors));
+      List<String> nameLines = SvgTextWrap.wrap(item.name(), nameChars, 2);
+      int nameY = rowTop + 13;
 
-      List<String> nameLines = SvgTextWrap.wrap(item.name(), NAME_CHARS, 2);
-      int nameY = rowTop + 14;
+      body.append("<text x=\"")
+          .append(PAD)
+          .append("\" y=\"")
+          .append(nameY)
+          .append("\" font-family=\"")
+          .append(FONT)
+          .append("\" font-size=\"9\" fill=\"")
+          .append(colors.border())
+          .append("\">")
+          .append(SvgEscape.text(String.valueOf(rank)))
+          .append("</text>");
+
       String githubUrl =
           "https://github.com/"
               + SvgEscape.attr(top.ownerLogin())
@@ -119,79 +144,79 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
           .append(githubUrl)
           .append("\">");
       for (String nameLine : nameLines) {
-        body.append(
-            "<text x=\""
-                + (PAD + 22)
-                + "\" y=\""
-                + nameY
-                + "\" font-family=\"Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"13\" font-weight=\"600\" fill=\""
-                + colors.accent()
-                + "\">"
-                + SvgEscape.text(nameLine)
-                + "</text>");
-        nameY += 16;
+        body.append("<text x=\"")
+            .append(PAD)
+            .append("\" y=\"")
+            .append(nameY)
+            .append("\" font-family=\"")
+            .append(FONT)
+            .append("\" font-size=\"13\" font-weight=\"600\" fill=\"")
+            .append(colors.accent())
+            .append("\">")
+            .append(SvgEscape.text(nameLine))
+            .append("</text>");
+        nameY += 15;
       }
       body.append("</a>");
 
-      int valueX = WIDTH - PAD - VALUE_COL_W;
+      int barX = WIDTH - PAD - (bars ? BAR_W : 0);
+      int valueX = bars ? barX - BAR_GAP - VALUE_CLUSTER : WIDTH - PAD - VALUE_CLUSTER;
       BadgeMetric iconMetric = metricForLabel(item.selectedMetricLabel());
-      body.append(MetricIconPaths.icon(iconMetric, colors.barGreen(), valueX, rowTop + 2, 12));
+      body.append(MetricIconPaths.icon(iconMetric, colors.value(), valueX, rowTop + 1, 12));
       String valueLabel =
           item.selectedMetricValue() == null
               ? "—"
               : NumberFormat.format(item.selectedMetricValue());
-      body.append(valueText(valueLabel, valueX + 16, rowTop + 14, 14, colors));
+      body.append(valueText(valueLabel, valueX + 16, rowTop + 13, 14, colors));
 
-      int barY = rowTop + Math.max(28, nameLines.size() * 16 + 12);
-      if (top.showComparisonBars()) {
-        body.append(
-            "<rect x=\""
-                + (PAD + 22)
-                + "\" y=\""
-                + barY
-                + "\" width=\""
-                + BAR_TRACK_W
-                + "\" height=\""
-                + BAR_H
-                + "\" rx=\"3\" fill=\""
-                + trackColor(colors)
-                + "\"/>");
+      if (bars) {
+        int barY = rowTop + 7;
+        body.append("<rect x=\"")
+            .append(barX)
+            .append("\" y=\"")
+            .append(barY)
+            .append("\" width=\"")
+            .append(BAR_W)
+            .append("\" height=\"")
+            .append(BAR_H)
+            .append("\" rx=\"3\" fill=\"")
+            .append(trackColor(colors))
+            .append("\"/>");
         if (maxValue > 0 && value > 0) {
-          int barW = (int) Math.round(BAR_TRACK_W * (value / (double) maxValue));
-          body.append(
-              "<rect x=\""
-                  + (PAD + 22)
-                  + "\" y=\""
-                  + barY
-                  + "\" width=\""
-                  + barW
-                  + "\" height=\""
-                  + BAR_H
-                  + "\" rx=\"3\" fill=\""
-                  + colors.barGreen()
-                  + "\"/>");
+          int barFill = (int) Math.round(BAR_W * (value / (double) maxValue));
+          body.append("<rect x=\"")
+              .append(barX)
+              .append("\" y=\"")
+              .append(barY)
+              .append("\" width=\"")
+              .append(barFill)
+              .append("\" height=\"")
+              .append(BAR_H)
+              .append("\" rx=\"3\" fill=\"")
+              .append(colors.barGreen())
+              .append("\"/>");
         }
-        y = barY + BAR_H + ROW_GAP;
-      } else {
-        y = barY + ROW_GAP;
       }
+
+      y = rowTop + Math.max(20, nameLines.size() * 15 + 4);
       rank++;
     }
 
-    y += 8;
+    y += ROW_GAP;
+    body.append(divider(y, colors));
+    y += 16;
     body.append(mutedText(top.dataDate(), PAD, y, 11, colors));
-    body.append("<a href=\"https://github.com\" xlink:href=\"https://github.com\">");
-    body.append(
-        "<text x=\""
-            + (WIDTH - PAD)
-            + "\" y=\""
-            + y
-            + "\" text-anchor=\"end\" font-family=\"Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"11\" fill=\""
-            + colors.accent()
-            + "\">"
-            + SvgEscape.text("Repo Growth Monitor")
-            + "</text>");
-    body.append("</a>");
+    body.append("<text x=\"")
+        .append(WIDTH - PAD)
+        .append("\" y=\"")
+        .append(y)
+        .append("\" text-anchor=\"end\" font-family=\"")
+        .append(FONT)
+        .append("\" font-size=\"11\" fill=\"")
+        .append(colors.muted())
+        .append("\">")
+        .append(SvgEscape.text("Repo Growth Monitor ↗"))
+        .append("</text>");
 
     return "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\""
         + WIDTH
@@ -206,30 +231,32 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
         + "</svg>";
   }
 
-  private static Layout layout(TopRepositoriesModel top) {
+  private static Layout layout(TopRepositoriesModel top, int nameChars) {
     List<String> titleLines = SvgTextWrap.wrap(top.title(), TITLE_CHARS, 2);
-    int y = PAD + titleLines.size() * 20 + 22;
+    int y = PAD + titleLines.size() * 20 + 20;
     if (top.showOwner() && !top.ownerLogin().isBlank()) {
-      y += 20;
+      y += 18;
     }
     if (top.showPortfolioTotal() && top.portfolioTotal() != null) {
-      y += 72;
+      y += 6 + 52;
     }
-    y += 4 + 16 + 22;
+    y += 6 + 16 + 8;
     for (TopRepoItem item : top.items()) {
-      List<String> nameLines = SvgTextWrap.wrap(item.name(), NAME_CHARS, 2);
-      int barY = y + Math.max(28, nameLines.size() * 16 + 12);
-      if (top.showComparisonBars()) {
-        y = barY + BAR_H + ROW_GAP;
-      } else {
-        y = barY + ROW_GAP;
-      }
+      y += ROW_GAP + ROW_GAP;
+      List<String> nameLines = SvgTextWrap.wrap(item.name(), nameChars, 2);
+      y += Math.max(20, nameLines.size() * 15 + 4);
     }
-    y += 8 + PAD;
+    y += ROW_GAP + 16 + PAD;
     return new Layout(titleLines, Math.max(y, PAD * 2 + 80));
   }
 
   private record Layout(List<String> titleLines, int height) {}
+
+  private static int nameChars(boolean bars) {
+    int rightReserve = bars ? BAR_W + BAR_GAP + VALUE_CLUSTER : VALUE_CLUSTER;
+    int available = WIDTH - PAD * 2 - rightReserve - 4;
+    return Math.max(22, available / 6);
+  }
 
   private static String trackColor(BadgeThemeColors colors) {
     return colors.background().equalsIgnoreCase("#0d1117") ? "#21262d" : "#eaeef2";
@@ -257,12 +284,42 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     return BadgeMetric.tryParse(label).orElse(BadgeMetric.STARS);
   }
 
+  private static String divider(int y, BadgeThemeColors colors) {
+    return "<line x1=\""
+        + PAD
+        + "\" y1=\""
+        + y
+        + "\" x2=\""
+        + (WIDTH - PAD)
+        + "\" y2=\""
+        + y
+        + "\" stroke=\""
+        + colors.border()
+        + "\"/>";
+  }
+
   private static String titleText(String text, int x, int y, BadgeThemeColors colors) {
     return "<text x=\""
         + x
         + "\" y=\""
         + y
-        + "\" font-family=\"Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"16\" font-weight=\"600\" fill=\""
+        + "\" font-family=\""
+        + FONT
+        + "\" font-size=\"16\" font-weight=\"600\" fill=\""
+        + colors.title()
+        + "\">"
+        + SvgEscape.text(text)
+        + "</text>";
+  }
+
+  private static String sectionText(String text, int x, int y, BadgeThemeColors colors) {
+    return "<text x=\""
+        + x
+        + "\" y=\""
+        + y
+        + "\" font-family=\""
+        + FONT
+        + "\" font-size=\"12\" font-weight=\"600\" fill=\""
         + colors.title()
         + "\">"
         + SvgEscape.text(text)
@@ -274,7 +331,9 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
         + x
         + "\" y=\""
         + y
-        + "\" font-family=\"Segoe UI,Helvetica,Arial,sans-serif\" font-size=\""
+        + "\" font-family=\""
+        + FONT
+        + "\" font-size=\""
         + size
         + "\" fill=\""
         + colors.muted()
@@ -288,7 +347,9 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
         + x
         + "\" y=\""
         + y
-        + "\" font-family=\"Segoe UI,Helvetica,Arial,sans-serif\" font-size=\""
+        + "\" font-family=\""
+        + FONT
+        + "\" font-size=\""
         + size
         + "\" font-weight=\"600\" fill=\""
         + colors.value()
