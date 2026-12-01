@@ -399,6 +399,86 @@
           }
         ]
       }
+    },
+    {
+      "priority": 1,
+      "request": {
+        "method": "GET",
+        "urlPath": "/repos/northstar/long-named-northstar-primary-leaderboard-fixture-repository-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/traffic/popular/referrers"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "jsonBody": [
+          {
+            "referrer": "github.com",
+            "count": 70,
+            "uniques": 30
+          },
+          {
+            "referrer": "google.com",
+            "count": 45,
+            "uniques": 22
+          },
+          {
+            "referrer": "chatgpt.com",
+            "count": 20,
+            "uniques": 8
+          },
+          {
+            "referrer": "reddit.com",
+            "count": 5,
+            "uniques": 3
+          },
+          {
+            "referrer": "Other",
+            "count": 18,
+            "uniques": 4
+          }
+        ]
+      }
+    },
+    {
+      "priority": 1,
+      "request": {
+        "method": "GET",
+        "urlPath": "/repos/northstar/long-named-northstar-secondary-leaderboard-fixture-repository-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/traffic/popular/referrers"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "jsonBody": [
+          {
+            "referrer": "github.com",
+            "count": 73,
+            "uniques": 31
+          },
+          {
+            "referrer": "google.com",
+            "count": 47,
+            "uniques": 23
+          },
+          {
+            "referrer": "chatgpt.com",
+            "count": 21,
+            "uniques": 9
+          },
+          {
+            "referrer": "reddit.com",
+            "count": 6,
+            "uniques": 3
+          },
+          {
+            "referrer": "Other",
+            "count": 19,
+            "uniques": 4
+          }
+        ]
+      }
     }
   ]
 }

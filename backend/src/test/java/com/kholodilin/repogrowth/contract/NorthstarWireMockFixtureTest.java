@@ -24,9 +24,9 @@ class NorthstarWireMockFixtureTest {
     Path manifestPath = locate("northstar-fixture-manifest.json");
     JsonNode manifest = json.readTree(Files.readString(manifestPath));
     assertThat(manifest.get("owner").stringValue()).isEqualTo("northstar");
-    assertThat(manifest.get("repositoryCount").intValue()).isEqualTo(10);
+    assertThat(manifest.get("repositoryCount").intValue()).isEqualTo(12);
     assertThat(manifest.get("trafficDays").intValue()).isEqualTo(30);
-    assertThat(manifest.get("repositories")).hasSize(10);
+    assertThat(manifest.get("repositories")).hasSize(12);
     assertThat(manifest.get("scenarios").toString())
         .contains("onboarding")
         .contains("collect")
@@ -37,7 +37,7 @@ class NorthstarWireMockFixtureTest {
   void northstarTrafficMappingsExposeThirtyDailyPoints() throws Exception {
     JsonNode views =
         json.readTree(Files.readString(locate("mappings/northstar-traffic-views.json")));
-    assertThat(views.get("mappings")).hasSize(10);
+    assertThat(views.get("mappings")).hasSize(12);
     JsonNode firstViews = views.get("mappings").get(0).at("/response/jsonBody/views");
     assertThat(firstViews).hasSize(30);
     JsonNode clones =
@@ -55,7 +55,31 @@ class NorthstarWireMockFixtureTest {
         northstar++;
       }
     }
-    assertThat(northstar).isEqualTo(10);
+    assertThat(northstar).isEqualTo(12);
+  }
+
+  @Test
+  void northstarIncludesTwoOneHundredCharLeaderboardNames() throws Exception {
+    JsonNode manifest = json.readTree(Files.readString(locate("northstar-fixture-manifest.json")));
+    int longNames = 0;
+    for (JsonNode repo : manifest.get("repositories")) {
+      String name = repo.get("name").stringValue();
+      if (name.length() == 100) {
+        longNames++;
+        assertThat(repo.get("stars").intValue()).isGreaterThanOrEqualTo(400);
+      }
+    }
+    assertThat(longNames).isEqualTo(2);
+  }
+
+  @Test
+  void manifestDocumentsMaxLengthLoginOwnerForVisualTruncation() throws Exception {
+    JsonNode manifest = json.readTree(Files.readString(locate("northstar-fixture-manifest.json")));
+    JsonNode longLogin = manifest.get("longLoginOwner");
+    assertThat(longLogin.get("login").stringValue()).hasSize(39);
+    assertThat(longLogin.get("loginLength").intValue()).isEqualTo(39);
+    assertThat(longLogin.get("repositoryCount").intValue()).isEqualTo(10);
+    assertThat(longLogin.get("repositoryNameLength").intValue()).isEqualTo(100);
   }
 
   private Path locate(String relative) {

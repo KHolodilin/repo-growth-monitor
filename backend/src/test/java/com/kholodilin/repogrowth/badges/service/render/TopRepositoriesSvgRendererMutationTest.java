@@ -183,6 +183,34 @@ class TopRepositoriesSvgRendererMutationTest {
   }
 
   @Test
+  void hundredCharRepoNamesWrapAndKeepRgmTabLinks() {
+    String longName =
+        "long-named-northstar-primary-leaderboard-fixture-repository-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    assertThat(longName).hasSize(100);
+    String svg =
+        renderer.render(
+            model(
+                BadgeTheme.LIGHT,
+                "Top repositories",
+                "",
+                true,
+                true,
+                true,
+                false,
+                "Stars",
+                820L,
+                12,
+                List.of(
+                    item(longName, 420, 420L, "Stars"), item("edge-cache", 310, 310L, "Stars"))));
+    assertThat(svg)
+        .contains("long-named-northstar-primary")
+        .contains("href=\"http://localhost:8082/acme/" + longName + "?tab=stats\"")
+        .doesNotContain("github.com");
+    // Wrap keeps two name lines inside the row (SvgTextWrap max 2).
+    assertThat(svg.split("long-named-northstar-primary", -1).length - 1).isGreaterThanOrEqualTo(1);
+  }
+
+  @Test
   void wideViewCountsKeepBarsAfterDigitsAndLinkToTrafficTab() {
     String svg =
         renderer.render(

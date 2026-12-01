@@ -34,6 +34,16 @@ public class NorthstarMockSeed implements ApplicationRunner {
   public static final long OWNER_GITHUB_ID = 90_042L;
   public static final int TRAFFIC_DAYS = 30;
 
+  /**
+   * Max GitHub login length (39) owner used for visual truncation of owner chrome + long repo
+   * names.
+   */
+  public static final String LONG_LOGIN_OWNER = "visual-truncation-owner-aaaaaaaaaaaaaaa";
+
+  public static final long LONG_LOGIN_OWNER_GITHUB_ID = 91_100L;
+  public static final long LONG_LOGIN_REPO_GITHUB_ID_BASE = 91_101L;
+  public static final int LONG_LOGIN_REPO_COUNT = 10;
+
   /** Extra published owners for public homepage directory pagination tests. */
   public static final int DIRECTORY_OWNER_COUNT = 30;
 
@@ -110,17 +120,32 @@ public class NorthstarMockSeed implements ApplicationRunner {
           northstarRepo(
               91_009L, "rank-engine", false, "Java", 205, 20, 17, 3, "search", "ranking", "topics"),
           northstarRepo(
-              91_010L,
-              "audit-ledger",
+              91_010L, "audit-ledger", false, "Java", 73, 7, 5, 1, "audit", "ledger", "compliance"),
+          // 100-char names: must rank Top 5 by stars (high stars) and by traffic (high ordinal).
+          northstarRepo(
+              91_011L,
+              "long-named-northstar-primary-leaderboard-fixture-repository-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
               false,
               "Java",
-              73,
-              7,
-              5,
-              1,
-              "audit",
-              "ledger",
-              "compliance"));
+              420,
+              42,
+              38,
+              4,
+              "truncation",
+              "layout",
+              "primary"),
+          northstarRepo(
+              91_012L,
+              "long-named-northstar-secondary-leaderboard-fixture-repository-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              false,
+              "TypeScript",
+              400,
+              40,
+              36,
+              3,
+              "truncation",
+              "layout",
+              "secondary"));
 
   private final JdbcClient jdbc;
   private final Clock clock;
@@ -141,14 +166,46 @@ public class NorthstarMockSeed implements ApplicationRunner {
       seedRichRepository(ownerId, spec, ordinal, today, now);
       ordinal++;
     }
+    int longLoginRepos = seedLongLoginOwner(today, now, ordinal);
+    ordinal += longLoginRepos;
     int directoryRepos = seedDirectoryOwners(today, now, ordinal);
     log.info(
-        "Seeded northstar mock fixture: owner={} repos={} trafficDays={} directoryOwners={} directoryRepos={} (full metrics)",
+        "Seeded northstar mock fixture: owner={} repos={} longLoginOwner={} longLoginRepos={} trafficDays={} directoryOwners={} directoryRepos={} (full metrics)",
         OWNER_LOGIN,
         REPOS.size(),
+        LONG_LOGIN_OWNER,
+        longLoginRepos,
         TRAFFIC_DAYS,
         DIRECTORY_OWNER_COUNT,
         directoryRepos);
+  }
+
+  /**
+   * Published owner with a 39-char login and ten 100-char repository names for badge/UI truncation
+   * screenshots (separate from northstar Top-5 long-name leaders).
+   */
+  private int seedLongLoginOwner(LocalDate today, Instant now, int startingOrdinal) {
+    long ownerId = upsertOwner(LONG_LOGIN_OWNER_GITHUB_ID, LONG_LOGIN_OWNER);
+    int ordinal = startingOrdinal;
+    for (int index = 0; index < LONG_LOGIN_REPO_COUNT; index++) {
+      String language = DIRECTORY_LANGUAGES.get(index % DIRECTORY_LANGUAGES.size());
+      int stars = 500 - index * 17;
+      RepoSpec spec =
+          new RepoSpec(
+              LONG_LOGIN_REPO_GITHUB_ID_BASE + index,
+              LONG_LOGIN_OWNER,
+              longLoginRepoName(index),
+              false,
+              language,
+              stars,
+              20 + index,
+              15 + index,
+              index % 4,
+              directoryTopics(index, 0));
+      seedRichRepository(ownerId, spec, ordinal, today, now);
+      ordinal++;
+    }
+    return LONG_LOGIN_REPO_COUNT;
   }
 
   /**
@@ -210,7 +267,7 @@ public class NorthstarMockSeed implements ApplicationRunner {
    * login collection. Seed ~30% of atlas owners (and northstar) so those cards show 1..20.
    */
   static boolean seedContributorsForOwner(String ownerLogin) {
-    if (OWNER_LOGIN.equals(ownerLogin)) {
+    if (OWNER_LOGIN.equals(ownerLogin) || LONG_LOGIN_OWNER.equals(ownerLogin)) {
       return true;
     }
     if (ownerLogin != null && ownerLogin.startsWith("atlas-")) {
@@ -218,6 +275,13 @@ public class NorthstarMockSeed implements ApplicationRunner {
       return n % 3 == 1;
     }
     return false;
+  }
+
+  /** Exactly 100-char deterministic repo names for {@link #LONG_LOGIN_OWNER}. */
+  static String longLoginRepoName(int index) {
+    char pad = (index % 2 == 0) ? 'x' : 'y';
+    String prefix = "visual-truncation-repo-%02d-".formatted(index);
+    return prefix + String.valueOf(pad).repeat(100 - prefix.length());
   }
 
   /** Deterministic contributor headcount in 1..20. */

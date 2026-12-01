@@ -1,7 +1,7 @@
 {
   "owner": "northstar",
   "ownerId": 90042,
-  "repositoryCount": 10,
+  "repositoryCount": 12,
   "trafficDays": 30,
   "repositories": [
     {
@@ -73,6 +73,20 @@
       "private": false,
       "language": "Java",
       "stars": 73
+    },
+    {
+      "id": 91011,
+      "name": "long-named-northstar-primary-leaderboard-fixture-repository-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "private": false,
+      "language": "Java",
+      "stars": 420
+    },
+    {
+      "id": 91012,
+      "name": "long-named-northstar-secondary-leaderboard-fixture-repository-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "private": false,
+      "language": "TypeScript",
+      "stars": 400
     }
   ],
   "scenarios": [
@@ -94,6 +108,16 @@
     "loginPattern": "atlas-01..atlas-30",
     "reposPerOwner": "1 or 2",
     "metrics": "full (~30d traffic/stats, referrers/paths, search, topics, events)",
+    "seededBy": "NorthstarMockSeed"
+  },
+  "longLoginOwner": {
+    "login": "visual-truncation-owner-aaaaaaaaaaaaaaa",
+    "loginLength": 39,
+    "githubId": 91100,
+    "repositoryCount": 10,
+    "repositoryNameLength": 100,
+    "namePattern": "visual-truncation-repo-00..09 + pad to 100",
+    "purpose": "visual truncation of max-length GitHub login + long repo names",
     "seededBy": "NorthstarMockSeed"
   }
 }

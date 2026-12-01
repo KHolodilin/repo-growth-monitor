@@ -389,6 +389,84 @@
           }
         ]
       }
+    },
+    {
+      "priority": 1,
+      "request": {
+        "method": "GET",
+        "urlPath": "/repos/northstar/long-named-northstar-primary-leaderboard-fixture-repository-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/traffic/popular/paths"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "jsonBody": [
+          {
+            "path": "/northstar/long-named-northstar-primary-leaderboard-fixture-repository-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "title": "long-named-northstar-primary-leaderboard",
+            "count": 90,
+            "uniques": 32
+          },
+          {
+            "path": "/northstar/long-named-northstar-primary-leaderboard-fixture-repository-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/blob/main/README.md",
+            "title": "README",
+            "count": 28,
+            "uniques": 10
+          },
+          {
+            "path": "/northstar/long-named-northstar-primary-leaderboard-fixture-repository-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/issues",
+            "title": "Issues",
+            "count": 17,
+            "uniques": 5
+          },
+          {
+            "path": "/northstar/long-named-northstar-primary-leaderboard-fixture-repository-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/graphs/traffic",
+            "title": "Traffic",
+            "count": 3,
+            "uniques": 2
+          }
+        ]
+      }
+    },
+    {
+      "priority": 1,
+      "request": {
+        "method": "GET",
+        "urlPath": "/repos/northstar/long-named-northstar-secondary-leaderboard-fixture-repository-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/traffic/popular/paths"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "jsonBody": [
+          {
+            "path": "/northstar/long-named-northstar-secondary-leaderboard-fixture-repository-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "title": "long-named-northstar-secondary-leaderboa",
+            "count": 94,
+            "uniques": 33
+          },
+          {
+            "path": "/northstar/long-named-northstar-secondary-leaderboard-fixture-repository-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/blob/main/README.md",
+            "title": "README",
+            "count": 29,
+            "uniques": 10
+          },
+          {
+            "path": "/northstar/long-named-northstar-secondary-leaderboard-fixture-repository-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/issues",
+            "title": "Issues",
+            "count": 18,
+            "uniques": 5
+          },
+          {
+            "path": "/northstar/long-named-northstar-secondary-leaderboard-fixture-repository-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/graphs/traffic",
+            "title": "Traffic",
+            "count": 3,
+            "uniques": 2
+          }
+        ]
+      }
     }
   ]
 }

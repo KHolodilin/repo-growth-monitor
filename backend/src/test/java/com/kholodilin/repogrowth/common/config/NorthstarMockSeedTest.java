@@ -15,7 +15,7 @@ class NorthstarMockSeedTest {
     assertThat(NorthstarMockSeed.viewsFor(1, 0)).isEqualTo(59);
     assertThat(NorthstarMockSeed.clonesFor(0, 0)).isEqualTo(2);
     assertThat(NorthstarMockSeed.clonesFor(2, 4)).isEqualTo(8);
-    for (int repo = 0; repo < 10; repo++) {
+    for (int repo = 0; repo < 12; repo++) {
       for (int day = 0; day < NorthstarMockSeed.TRAFFIC_DAYS; day++) {
         assertThat(NorthstarMockSeed.viewsFor(repo, day)).isPositive();
         assertThat(NorthstarMockSeed.clonesFor(repo, day)).isPositive();
@@ -29,7 +29,7 @@ class NorthstarMockSeedTest {
     assertThat(NorthstarMockSeed.referrerViews(9, 0, 0)).isEqualTo(67);
     assertThat(NorthstarMockSeed.pathViews(0, 0, 0)).isEqualTo(50);
     assertThat(NorthstarMockSeed.pathViews(9, 0, 0)).isEqualTo(86);
-    for (int repo = 0; repo < 10; repo++) {
+    for (int repo = 0; repo < 12; repo++) {
       for (int day = 0; day < NorthstarMockSeed.TRAFFIC_DAYS; day++) {
         for (int referrer = 0; referrer < 5; referrer++) {
           assertThat(NorthstarMockSeed.referrerViews(repo, day, referrer)).isPositive();
@@ -49,7 +49,7 @@ class NorthstarMockSeedTest {
 
   @Test
   void rankHistoryStaysInsideTopFifty() {
-    for (int repo = 0; repo < 10; repo++) {
+    for (int repo = 0; repo < 12; repo++) {
       for (int day = 0; day < NorthstarMockSeed.TRAFFIC_DAYS; day++) {
         assertThat(NorthstarMockSeed.rankFor(repo, day, 0)).isBetween(1, 50);
         assertThat(NorthstarMockSeed.rankFor(repo, day, 1)).isBetween(1, 50);
@@ -84,6 +84,8 @@ class NorthstarMockSeedTest {
   @Test
   void contributorSeedingCoversAboutThirtyPercentOfAtlasOwners() {
     assertThat(NorthstarMockSeed.seedContributorsForOwner("northstar")).isTrue();
+    assertThat(NorthstarMockSeed.seedContributorsForOwner(NorthstarMockSeed.LONG_LOGIN_OWNER))
+        .isTrue();
     assertThat(NorthstarMockSeed.seedContributorsForOwner("atlas-01")).isTrue();
     assertThat(NorthstarMockSeed.seedContributorsForOwner("atlas-02")).isFalse();
     assertThat(NorthstarMockSeed.seedContributorsForOwner("atlas-04")).isTrue();
@@ -95,5 +97,18 @@ class NorthstarMockSeedTest {
     assertThat(seeded).isBetween(8L, 12L);
     assertThat(NorthstarMockSeed.contributorCount(91_010L)).isBetween(1, 20);
     assertThat(NorthstarMockSeed.contributorCount(93_001L)).isBetween(1, 20);
+  }
+
+  @Test
+  void longLoginOwnerUsesMaxGithubLoginAndHundredCharRepos() {
+    assertThat(NorthstarMockSeed.LONG_LOGIN_OWNER).hasSize(39);
+    assertThat(NorthstarMockSeed.LONG_LOGIN_REPO_COUNT).isEqualTo(10);
+    for (int i = 0; i < NorthstarMockSeed.LONG_LOGIN_REPO_COUNT; i++) {
+      assertThat(NorthstarMockSeed.longLoginRepoName(i))
+          .hasSize(100)
+          .startsWith("visual-truncation-repo-");
+    }
+    assertThat(NorthstarMockSeed.longLoginRepoName(0))
+        .isNotEqualTo(NorthstarMockSeed.longLoginRepoName(1));
   }
 }

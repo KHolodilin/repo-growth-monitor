@@ -1719,6 +1719,350 @@
           ]
         }
       }
+    },
+    {
+      "priority": 1,
+      "request": {
+        "method": "GET",
+        "urlPath": "/repos/northstar/long-named-northstar-primary-leaderboard-fixture-repository-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/traffic/clones"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "transformers": [
+          "response-template"
+        ],
+        "jsonBody": {
+          "count": 420,
+          "uniques": 270,
+          "clones": [
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-29 days'}}T00:00:00Z",
+              "count": 12,
+              "uniques": 8
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-28 days'}}T00:00:00Z",
+              "count": 13,
+              "uniques": 8
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-27 days'}}T00:00:00Z",
+              "count": 14,
+              "uniques": 9
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-26 days'}}T00:00:00Z",
+              "count": 15,
+              "uniques": 10
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-25 days'}}T00:00:00Z",
+              "count": 16,
+              "uniques": 10
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-24 days'}}T00:00:00Z",
+              "count": 12,
+              "uniques": 8
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-23 days'}}T00:00:00Z",
+              "count": 13,
+              "uniques": 8
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-22 days'}}T00:00:00Z",
+              "count": 14,
+              "uniques": 9
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-21 days'}}T00:00:00Z",
+              "count": 15,
+              "uniques": 10
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-20 days'}}T00:00:00Z",
+              "count": 16,
+              "uniques": 10
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-19 days'}}T00:00:00Z",
+              "count": 12,
+              "uniques": 8
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-18 days'}}T00:00:00Z",
+              "count": 13,
+              "uniques": 8
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-17 days'}}T00:00:00Z",
+              "count": 14,
+              "uniques": 9
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-16 days'}}T00:00:00Z",
+              "count": 15,
+              "uniques": 10
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-15 days'}}T00:00:00Z",
+              "count": 16,
+              "uniques": 10
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-14 days'}}T00:00:00Z",
+              "count": 12,
+              "uniques": 8
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-13 days'}}T00:00:00Z",
+              "count": 13,
+              "uniques": 8
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-12 days'}}T00:00:00Z",
+              "count": 14,
+              "uniques": 9
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-11 days'}}T00:00:00Z",
+              "count": 15,
+              "uniques": 10
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-10 days'}}T00:00:00Z",
+              "count": 16,
+              "uniques": 10
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-9 days'}}T00:00:00Z",
+              "count": 12,
+              "uniques": 8
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-8 days'}}T00:00:00Z",
+              "count": 13,
+              "uniques": 8
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-7 days'}}T00:00:00Z",
+              "count": 14,
+              "uniques": 9
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-6 days'}}T00:00:00Z",
+              "count": 15,
+              "uniques": 10
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-5 days'}}T00:00:00Z",
+              "count": 16,
+              "uniques": 10
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-4 days'}}T00:00:00Z",
+              "count": 12,
+              "uniques": 8
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-3 days'}}T00:00:00Z",
+              "count": 13,
+              "uniques": 8
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-2 days'}}T00:00:00Z",
+              "count": 14,
+              "uniques": 9
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-1 days'}}T00:00:00Z",
+              "count": 15,
+              "uniques": 10
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd'}}T00:00:00Z",
+              "count": 16,
+              "uniques": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "priority": 1,
+      "request": {
+        "method": "GET",
+        "urlPath": "/repos/northstar/long-named-northstar-secondary-leaderboard-fixture-repository-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/traffic/clones"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "transformers": [
+          "response-template"
+        ],
+        "jsonBody": {
+          "count": 450,
+          "uniques": 288,
+          "clones": [
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-29 days'}}T00:00:00Z",
+              "count": 13,
+              "uniques": 8
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-28 days'}}T00:00:00Z",
+              "count": 14,
+              "uniques": 9
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-27 days'}}T00:00:00Z",
+              "count": 15,
+              "uniques": 10
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-26 days'}}T00:00:00Z",
+              "count": 16,
+              "uniques": 10
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-25 days'}}T00:00:00Z",
+              "count": 17,
+              "uniques": 11
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-24 days'}}T00:00:00Z",
+              "count": 13,
+              "uniques": 8
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-23 days'}}T00:00:00Z",
+              "count": 14,
+              "uniques": 9
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-22 days'}}T00:00:00Z",
+              "count": 15,
+              "uniques": 10
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-21 days'}}T00:00:00Z",
+              "count": 16,
+              "uniques": 10
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-20 days'}}T00:00:00Z",
+              "count": 17,
+              "uniques": 11
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-19 days'}}T00:00:00Z",
+              "count": 13,
+              "uniques": 8
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-18 days'}}T00:00:00Z",
+              "count": 14,
+              "uniques": 9
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-17 days'}}T00:00:00Z",
+              "count": 15,
+              "uniques": 10
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-16 days'}}T00:00:00Z",
+              "count": 16,
+              "uniques": 10
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-15 days'}}T00:00:00Z",
+              "count": 17,
+              "uniques": 11
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-14 days'}}T00:00:00Z",
+              "count": 13,
+              "uniques": 8
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-13 days'}}T00:00:00Z",
+              "count": 14,
+              "uniques": 9
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-12 days'}}T00:00:00Z",
+              "count": 15,
+              "uniques": 10
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-11 days'}}T00:00:00Z",
+              "count": 16,
+              "uniques": 10
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-10 days'}}T00:00:00Z",
+              "count": 17,
+              "uniques": 11
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-9 days'}}T00:00:00Z",
+              "count": 13,
+              "uniques": 8
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-8 days'}}T00:00:00Z",
+              "count": 14,
+              "uniques": 9
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-7 days'}}T00:00:00Z",
+              "count": 15,
+              "uniques": 10
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-6 days'}}T00:00:00Z",
+              "count": 16,
+              "uniques": 10
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-5 days'}}T00:00:00Z",
+              "count": 17,
+              "uniques": 11
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-4 days'}}T00:00:00Z",
+              "count": 13,
+              "uniques": 8
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-3 days'}}T00:00:00Z",
+              "count": 14,
+              "uniques": 9
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-2 days'}}T00:00:00Z",
+              "count": 15,
+              "uniques": 10
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd' offset='-1 days'}}T00:00:00Z",
+              "count": 16,
+              "uniques": 10
+            },
+            {
+              "timestamp": "{{now timezone='UTC' format='yyyy-MM-dd'}}T00:00:00Z",
+              "count": 17,
+              "uniques": 11
+            }
+          ]
+        }
+      }
     }
   ]
 }
