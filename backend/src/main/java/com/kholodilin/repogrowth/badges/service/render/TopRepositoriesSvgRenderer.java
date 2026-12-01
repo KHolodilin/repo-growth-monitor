@@ -206,17 +206,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     body.append(divider(y, colors));
     y += 16;
     body.append(mutedText(top.dataDate(), PAD, y, 11, colors));
-    body.append("<text x=\"")
-        .append(WIDTH - PAD)
-        .append("\" y=\"")
-        .append(y)
-        .append("\" text-anchor=\"end\" font-family=\"")
-        .append(FONT)
-        .append("\" font-size=\"11\" fill=\"")
-        .append(colors.muted())
-        .append("\">")
-        .append(SvgEscape.text("Repo Growth Monitor ↗"))
-        .append("</text>");
+    body.append(BadgeBrandLinks.footerLink(WIDTH - PAD, y, colors.muted(), FONT));
 
     return "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\""
         + WIDTH
