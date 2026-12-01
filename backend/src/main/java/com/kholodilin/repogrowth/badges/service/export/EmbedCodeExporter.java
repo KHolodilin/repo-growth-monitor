@@ -29,10 +29,12 @@ public class EmbedCodeExporter {
     return trimSlash(base);
   }
 
+  /**
+   * README Markdown for every badge type: linked {@code image.svg} (or {@code <img>}/{@code
+   * <picture>} for portfolio width / AUTO). Never iframe / {@code widget.html} — GitHub READMEs
+   * do not open those.
+   */
   public String markdown(BadgeRecord badge) {
-    if (badge.badgeType() == BadgeType.TOP_REPOSITORIES) {
-      return topRepositoriesIframe(badge);
-    }
     String link = redirectUrl(badge.publicId());
     String alt = altText(badge.badgeType());
     if (badge.theme() == BadgeTheme.AUTO) {
@@ -64,17 +66,6 @@ public class EmbedCodeExporter {
     return "[![" + alt + "](" + image + ")](" + link + ")";
   }
 
-  /** README / HTML embed for Top repositories — responsive HTML widget via iframe. */
-  public String topRepositoriesIframe(BadgeRecord badge) {
-    String src = widgetUrl(badge.publicId(), badge.theme());
-    return "<iframe src=\""
-        + src
-        + "\" title=\""
-        + altText(BadgeType.TOP_REPOSITORIES)
-        + "\" width=\"100%\" height=\"420\" style=\"border:0;overflow:hidden;max-width:100%\""
-        + " loading=\"lazy\" referrerpolicy=\"no-referrer-when-downgrade\"></iframe>";
-  }
-
   public String imageUrl(String publicId, BadgeTheme theme) {
     String url = baseUrl() + "/api/v1/badges/" + publicId + "/image.svg";
     if (theme != null && theme != BadgeTheme.AUTO) {
@@ -83,6 +74,7 @@ public class EmbedCodeExporter {
     return url;
   }
 
+  /** Public HTML widget URL (not used in README Markdown). */
   public String widgetUrl(String publicId, BadgeTheme theme) {
     String url = baseUrl() + "/api/v1/badges/" + publicId + "/widget.html";
     if (theme != null && theme != BadgeTheme.AUTO) {

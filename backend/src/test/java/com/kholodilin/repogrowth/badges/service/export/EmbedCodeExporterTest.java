@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 
 class EmbedCodeExporterTest {
   @Test
-  void buildsAutoPicturePortfolioWidthAndTopIframe() {
+  void buildsAutoPicturePortfolioWidthAndTopImageMarkdown() {
     EmbedCodeExporter exporter =
         new EmbedCodeExporter(
             new AppSettings("UTC", "https://app.example", null),
@@ -53,17 +53,25 @@ class EmbedCodeExporterTest {
 
     String top = exporter.markdown(badge(BadgeType.TOP_REPOSITORIES, BadgeTheme.LIGHT, "top"));
     assertThat(top)
-        .contains("<iframe")
-        .contains("https://app.example/api/v1/badges/top/widget.html?theme=light")
-        .contains("title=\"Top repositories\"")
-        .contains("width=\"100%\"")
-        .doesNotContain("image.svg");
+        .isEqualTo(
+            "[![Top repositories](https://app.example/api/v1/badges/top/image.svg?theme=light)]"
+                + "(https://app.example/go/top)")
+        .doesNotContain("<iframe")
+        .doesNotContain("widget.html");
 
     String topAuto = exporter.markdown(badge(BadgeType.TOP_REPOSITORIES, BadgeTheme.AUTO, "top2"));
     assertThat(topAuto)
-        .contains("/widget.html\"")
-        .doesNotContain("theme=")
-        .doesNotContain("image.svg");
+        .contains("<img src=\"https://app.example/api/v1/badges/top2/image.svg?theme=light\"")
+        .contains("srcset=\"https://app.example/api/v1/badges/top2/image.svg?theme=dark\"")
+        .contains("alt=\"Top repositories\"")
+        .doesNotContain("<iframe")
+        .doesNotContain("widget.html");
+
+    String repo = exporter.markdown(badge(BadgeType.REPOSITORY, BadgeTheme.DARK, "repo"));
+    assertThat(repo)
+        .isEqualTo(
+            "[![Repository stats](https://app.example/api/v1/badges/repo/image.svg?theme=dark)]"
+                + "(https://app.example/go/repo)");
   }
 
   @Test

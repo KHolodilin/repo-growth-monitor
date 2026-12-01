@@ -213,13 +213,14 @@ class BadgeAdminControllerTest {
     when(management.get(6L)).thenReturn(top);
     when(embeds.markdown(top))
         .thenReturn(
-            "<iframe src=\"https://app.example/api/v1/badges/top/widget.html?theme=light\""
-                + " title=\"Top repositories\" width=\"100%\" height=\"420\"></iframe>");
+            "[![Top repositories](https://app.example/api/v1/badges/top/image.svg?theme=light)]"
+                + "(https://app.example/go/top)");
     mockMvc
         .perform(get("/api/v1/admin/badges/6/embed-code"))
         .andExpect(status().isOk())
+        .andExpect(jsonPath("$.markdown").value(org.hamcrest.Matchers.containsString("image.svg")))
         .andExpect(
-            jsonPath("$.markdown").value(org.hamcrest.Matchers.containsString("widget.html")));
+            jsonPath("$.markdown").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("iframe"))));
   }
 
   @Test
