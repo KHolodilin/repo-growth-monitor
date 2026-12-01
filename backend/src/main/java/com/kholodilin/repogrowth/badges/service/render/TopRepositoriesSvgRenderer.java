@@ -23,7 +23,9 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
   private static final int TITLE_CHARS = 34;
   private static final int VALUE_CLUSTER = 40;
   private static final int BAR_W = 102;
-  private static final int BAR_H = 6;
+  /** Appendix A6 comparison strip: 5–6px; keep the thinner end so Live matches normative/local. */
+  private static final int BAR_H = 5;
+  private static final int BAR_RX = 2;
   private static final int BAR_GAP = 8;
   private static final int ROW_GAP = 8;
   private static final String FONT = "Segoe UI,Helvetica,Arial,sans-serif";
@@ -179,7 +181,9 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
             .append(BAR_W)
             .append("\" height=\"")
             .append(BAR_H)
-            .append("\" rx=\"3\" fill=\"")
+            .append("\" rx=\"")
+            .append(BAR_RX)
+            .append("\" fill=\"")
             .append(trackColor(colors))
             .append("\"/>");
         if (maxValue > 0 && value > 0) {
@@ -192,7 +196,9 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
               .append(barFill)
               .append("\" height=\"")
               .append(BAR_H)
-              .append("\" rx=\"3\" fill=\"")
+              .append("\" rx=\"")
+              .append(BAR_RX)
+              .append("\" fill=\"")
               .append(colors.barGreen())
               .append("\"/>");
         }
@@ -286,7 +292,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
         + y
         + "\" stroke=\""
         + colors.border()
-        + "\"/>";
+        + "\" stroke-width=\"1\"/>";
   }
 
   private static String titleText(String text, int x, int y, BadgeThemeColors colors) {
