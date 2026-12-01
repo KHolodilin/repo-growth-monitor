@@ -78,9 +78,6 @@ function parsePrefs(value: unknown): BadgesUiPrefs | null {
 }
 
 function clearLegacyCookie() {
-  if (typeof document === "undefined") {
-    return;
-  }
   document.cookie = `${BADGES_UI_COOKIE}=; path=/; max-age=0; SameSite=Lax`;
 }
 

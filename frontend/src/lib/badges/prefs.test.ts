@@ -193,4 +193,43 @@ describe("badges UI prefs", () => {
     expect(localStorage.getItem(BADGES_UI_STORAGE_KEY)).toContain("PROFILE");
     expect(document.cookie.includes(`${BADGES_UI_COOKIE}=`)).toBe(false);
   });
+
+  it("recovers from corrupt localStorage and write failures", () => {
+    localStorage.setItem(BADGES_UI_STORAGE_KEY, "{not-json");
+    expect(initialBadgeConfig(null).type).toBe("TOP_REPOSITORIES");
+
+    localStorage.setItem(BADGES_UI_STORAGE_KEY, JSON.stringify([]));
+    expect(initialBadgeConfig(null).type).toBe("TOP_REPOSITORIES");
+
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = () => {
+      throw new Error("quota");
+    };
+    try {
+      writeBadgesUiConfig(defaultConfig("PROFILE"));
+      expect(readBadgesUiPrefs().type).toBe("TOP_REPOSITORIES");
+    } finally {
+      Storage.prototype.setItem = setItem;
+    }
+  });
+
+  it("falls back when localStorage is unavailable", () => {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: undefined,
+    });
+    try {
+      document.cookie = `${BADGES_UI_COOKIE}=${encodeURIComponent(
+        JSON.stringify({ type: "PROFILE", configs: { PROFILE: defaultConfig("PROFILE") } }),
+      )}; path=/`;
+      expect(initialBadgeConfig(null).type).toBe("PROFILE");
+      writeBadgesUiConfig(defaultConfig("TOP_REPOSITORIES"));
+      expect(initialBadgeConfig(null).type).toBe("TOP_REPOSITORIES");
+    } finally {
+      if (descriptor) {
+        Object.defineProperty(globalThis, "localStorage", descriptor);
+      }
+    }
+  });
 });

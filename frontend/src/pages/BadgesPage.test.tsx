@@ -1,8 +1,9 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../lib/api";
+import { BADGES_UI_COOKIE, BADGES_UI_STORAGE_KEY } from "../lib/badges/prefs";
 import { BadgesPage } from "./BadgesPage";
 
 const {
@@ -70,6 +71,12 @@ function renderAt(path: string) {
 }
 
 describe("BadgesPage", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.removeItem(BADGES_UI_STORAGE_KEY);
+    document.cookie = `${BADGES_UI_COOKIE}=; path=/; max-age=0`;
+  });
+
   it("redirects bare /admin/badges to the signed-in admin owner", async () => {
     findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
     api.mockResolvedValue({ items: [], nextCursor: null });
@@ -170,11 +177,16 @@ describe("BadgesPage", () => {
   });
 
   it("never shows an empty owner error banner", async () => {
-    findOwnerByLogin.mockRejectedValueOnce(new ApiError(500, ""));
+    findOwnerByLogin.mockRejectedValueOnce(new ApiError(500, "   "));
     renderAt("/admin/owners/northstar/badges");
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Failed to load owner");
     expect(alert.textContent?.trim()).not.toBe("");
+    cleanup();
+
+    findOwnerByLogin.mockRejectedValueOnce(new ApiError(403, ""));
+    renderAt("/admin/owners/Secret/badges");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Admin role required");
   });
 
   it("ignores stale preview responses", async () => {

@@ -1,8 +1,9 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../lib/api";
+import { BADGES_UI_COOKIE, BADGES_UI_STORAGE_KEY } from "../lib/badges/prefs";
 import { BadgesPage } from "./BadgesPage";
 
 const {
@@ -108,6 +109,12 @@ function mockOwnerReady(saved: unknown[] = []) {
 }
 
 describe("BadgesPage extra flows", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.removeItem(BADGES_UI_STORAGE_KEY);
+    document.cookie = `${BADGES_UI_COOKIE}=; path=/; max-age=0`;
+  });
+
   it("saves a profile kit and opens kit click statistics", async () => {
     const user = userEvent.setup();
     mockOwnerReady();

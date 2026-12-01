@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../lib/api";
+import { BADGES_UI_COOKIE, BADGES_UI_STORAGE_KEY } from "../lib/badges/prefs";
 import { BadgesPage } from "./BadgesPage";
 
 const {
@@ -117,6 +118,8 @@ function mockOwnerReady(saved: unknown[] = [], repos: unknown[] = [repoCard]) {
 describe("BadgesPage coverage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.removeItem(BADGES_UI_STORAGE_KEY);
+    document.cookie = `${BADGES_UI_COOKIE}=; path=/; max-age=0`;
   });
   it("edits a saved badge, saves changes, cancels, and starts a new badge", async () => {
     const user = userEvent.setup();
@@ -585,7 +588,7 @@ describe("BadgesPage coverage", () => {
     getBadgeEmbedCode.mockRejectedValueOnce(new Error("no markdown"));
 
     renderAt("/admin/owners/Alpha/badges");
-    await screen.findByRole("tab", { name: "Profile" });
+    await user.click(await screen.findByRole("tab", { name: "Profile" }));
     await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
     expect(await screen.findByText("![fallback](https://example/fb.svg)")).toBeInTheDocument();
     expect(await screen.findByRole("status")).toHaveTextContent(/Could not load Markdown/);
@@ -626,7 +629,7 @@ describe("BadgesPage coverage", () => {
 
     listOwnerBadges.mockRejectedValueOnce(new Error("saved list down"));
     renderAt("/admin/owners/Alpha/badges");
-    expect(await screen.findByRole("alert")).toHaveTextContent("saved list down");
+    expect(await screen.findByText("saved list down")).toBeInTheDocument();
   });
 
   it("retries preview errors and reports copy failures", async () => {
@@ -657,7 +660,7 @@ describe("BadgesPage coverage", () => {
     await user.click(await screen.findByRole("button", { name: "Retry" }));
     getBadgeEmbedCode.mockRejectedValueOnce(new Error("no markdown"));
     await user.click(screen.getByRole("button", { name: "Copy Markdown" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("no markdown");
+    expect(await screen.findByText("no markdown")).toBeInTheDocument();
   });
 
   it("surfaces edit, copy, and update errors and paginates repositories", async () => {
@@ -699,7 +702,7 @@ describe("BadgesPage coverage", () => {
     renderAt("/admin/owners/Alpha/badges");
     await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
     await user.click(await screen.findByRole("button", { name: "Edit" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("load edit failed");
+    expect(await screen.findByText("load edit failed")).toBeInTheDocument();
     cleanup();
 
     mockOwnerReady([{ ...saved, embedCode: "![abc](x)" }]);

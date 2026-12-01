@@ -530,13 +530,6 @@ export function BadgesPage() {
   }
 
   if (ownerStatus === "forbidden" || ownerStatus === "error" || ownerStatus === "missing") {
-    const alertText =
-      ownerMessage?.trim() ||
-      (ownerStatus === "forbidden"
-        ? "Admin role required"
-        : ownerStatus === "missing"
-          ? `Owner “${ownerParam ?? "unknown"}” was not found.`
-          : "Failed to load owner");
     return (
       <div className="space-y-6">
         <ConstructorBreadcrumb owner={ownerParam ?? "Owner"} />
@@ -548,7 +541,7 @@ export function BadgesPage() {
               : "rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900"
           }
         >
-          {alertText}
+          {ownerMessage?.trim() || "Failed to load owner"}
         </p>
         {me.ownerLogin && (
           <Link
