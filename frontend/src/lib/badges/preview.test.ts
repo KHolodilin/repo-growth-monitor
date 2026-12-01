@@ -268,9 +268,9 @@ describe("badges preview race", () => {
 
   it("returns empty kit markup when aborted between child previews", async () => {
     const controller = new AbortController();
-    previewBadge.mockImplementationOnce(async () => {
+    previewBadge.mockImplementationOnce(() => {
       controller.abort();
-      return markup("<svg>compact</svg>");
+      return Promise.resolve(markup("<svg>compact</svg>"));
     });
 
     const states: string[] = [];

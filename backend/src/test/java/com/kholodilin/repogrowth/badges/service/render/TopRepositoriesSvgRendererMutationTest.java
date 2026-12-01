@@ -208,7 +208,8 @@ class TopRepositoriesSvgRendererMutationTest {
       Long portfolioTotal,
       int scopeCount,
       List<TopRepoItem> items) {
-    String owner = theme == BadgeTheme.DARK && title.equals("Top repositories") ? "KHolodilin" : "acme";
+    String owner =
+        theme == BadgeTheme.DARK && title.equals("Top repositories") ? "KHolodilin" : "acme";
     if (!showOwner) {
       owner = "acme";
     }

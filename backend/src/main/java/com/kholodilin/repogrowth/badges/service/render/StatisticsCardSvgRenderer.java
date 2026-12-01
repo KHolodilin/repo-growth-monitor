@@ -25,7 +25,8 @@ public class StatisticsCardSvgRenderer {
     int headerLines = card.showOwner() && card.badgeType() == BadgeType.REPOSITORY ? 72 : 56;
     int height = headerLines + rows * 40 + FOOTER;
     StringBuilder svg = new StringBuilder();
-    svg.append("<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"")
+    svg.append(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"")
         .append(WIDTH)
         .append("\" height=\"")
         .append(height)

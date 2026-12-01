@@ -6,6 +6,7 @@ import com.kholodilin.repogrowth.badges.model.BadgeFormat;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
+import com.kholodilin.repogrowth.badges.model.BadgesSettings;
 import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
 import com.kholodilin.repogrowth.badges.model.config.ProfileBadgeConfig;
 import com.kholodilin.repogrowth.badges.model.config.RepositoryBadgeConfig;
@@ -17,11 +18,10 @@ import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
 import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
 import com.kholodilin.repogrowth.badges.model.render.ViewCounterModel;
-import com.kholodilin.repogrowth.badges.model.BadgesSettings;
 import com.kholodilin.repogrowth.badges.service.BadgeTestSupport;
 import com.kholodilin.repogrowth.badges.service.export.EmbedCodeExporter;
-import com.kholodilin.repogrowth.common.model.AppSettings;
 import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshot;
+import com.kholodilin.repogrowth.common.model.AppSettings;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import java.time.LocalDate;
 import java.util.List;
@@ -32,7 +32,8 @@ import org.junit.jupiter.api.Test;
 class BadgeRenderModelFactoryExtendedTest {
   @Test
   void mapsRepositoryCardViewCounterGainedLabelsAndNullRepoName() {
-    BadgeRenderModelFactory factory = new BadgeRenderModelFactory(BadgeTestSupport.FIXED_CLOCK, testEmbeds());
+    BadgeRenderModelFactory factory =
+        new BadgeRenderModelFactory(BadgeTestSupport.FIXED_CLOCK, testEmbeds());
 
     RepositoryBadgeConfig repo =
         new RepositoryBadgeConfig(
@@ -167,7 +168,8 @@ class BadgeRenderModelFactoryExtendedTest {
     assertThat(BadgeRenderModelFactory.periodLabelFromWire("all")).isEqualTo("All time");
     assertThat(BadgeRenderModelFactory.periodLabelFromWire("weird")).isEqualTo("weird");
 
-    BadgeRenderModelFactory factory = new BadgeRenderModelFactory(BadgeTestSupport.FIXED_CLOCK, testEmbeds());
+    BadgeRenderModelFactory factory =
+        new BadgeRenderModelFactory(BadgeTestSupport.FIXED_CLOCK, testEmbeds());
     TopRepositoriesModel byForks =
         (TopRepositoriesModel)
             factory.from(
@@ -248,5 +250,4 @@ class BadgeRenderModelFactoryExtendedTest {
         new AppSettings("UTC", "http://localhost:8082", null),
         new BadgesSettings(null, 100, java.time.Duration.ofMinutes(1), 1000, 30));
   }
-
 }

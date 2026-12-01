@@ -69,7 +69,8 @@ public class BadgeRedirectService {
       case PROFILE, VIEW_COUNTER, TOP_REPOSITORIES ->
           URI.create(BadgeBrandLinks.ownerPage(base, owner.login()));
       case PORTFOLIO_GROWTH ->
-          URI.create(BadgeBrandLinks.ownerPage(base, owner.login()) + "?tab=stats&period=" + period);
+          URI.create(
+              BadgeBrandLinks.ownerPage(base, owner.login()) + "?tab=stats&period=" + period);
       case REPOSITORY -> {
         if (badge.repositoryId() == null) {
           yield URI.create(BadgeBrandLinks.ownerPage(base, owner.login()));

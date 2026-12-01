@@ -88,7 +88,8 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
         + colors.barGreen()
         + "\" stroke-width=\"2\" transform=\"translate(30,72)\"/>"
         + labels
-        + BadgeBrandLinks.footerLink(chart.brandHref(), WIDTH - 16, height - 12, colors.muted(), FONT)
+        + BadgeBrandLinks.footerLink(
+            chart.brandHref(), WIDTH - 16, height - 12, colors.muted(), FONT)
         + "</svg>";
   }
 }

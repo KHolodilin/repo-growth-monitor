@@ -23,8 +23,10 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
   private static final int TITLE_CHARS = 34;
   private static final int VALUE_CLUSTER = 40;
   private static final int BAR_W = 102;
+
   /** Appendix A6 comparison strip: 5–6px; keep the thinner end so Live matches normative/local. */
   private static final int BAR_H = 5;
+
   private static final int BAR_RX = 2;
   private static final int BAR_GAP = 8;
   private static final int ROW_GAP = 8;
@@ -212,8 +214,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     body.append(divider(y, colors));
     y += 16;
     body.append(mutedText(top.dataDate(), PAD, y, 11, colors));
-    body.append(
-        BadgeBrandLinks.footerLink(top.brandHref(), WIDTH - PAD, y, colors.muted(), FONT));
+    body.append(BadgeBrandLinks.footerLink(top.brandHref(), WIDTH - PAD, y, colors.muted(), FONT));
 
     return "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\""
         + WIDTH
