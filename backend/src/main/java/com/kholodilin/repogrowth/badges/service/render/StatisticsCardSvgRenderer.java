@@ -139,7 +139,8 @@ public class StatisticsCardSvgRenderer {
             .append(path)
             .append("\" fill=\"none\" stroke=\"")
             .append(colors.barGreen())
-            .append("\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\" transform=\"translate(")
+            .append(
+                "\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\" transform=\"translate(")
             .append(sparkX)
             .append(',')
             .append(sparkY)
@@ -189,8 +190,7 @@ public class StatisticsCardSvgRenderer {
     return percent > 0.0d ? colors.changePositive() : colors.changeNegative();
   }
 
-  private static String text(
-      int x, int y, int size, String weight, String fill, String content) {
+  private static String text(int x, int y, int size, String weight, String fill, String content) {
     StringBuilder sb = new StringBuilder();
     sb.append("<text x=\"")
         .append(x)

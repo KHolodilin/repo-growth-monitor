@@ -146,8 +146,7 @@ class SvgRenderersMutationTest {
                 "Dec 1, 2026",
                 "http://localhost:8082/owner",
                 List.of(
-                    MetricLine.withSparkline(
-                        BadgeMetric.STARS, 10L, 2L, 12.4d, true, "30d", spark),
+                    MetricLine.withSparkline(BadgeMetric.STARS, 10L, 2L, 12.4d, true, "30d", spark),
                     MetricLine.of(BadgeMetric.FORKS, null, null, false, "30d"))));
     assertThat(svg)
         .contains("width=\"360\"")

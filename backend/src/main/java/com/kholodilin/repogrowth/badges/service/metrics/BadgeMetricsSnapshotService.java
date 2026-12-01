@@ -318,10 +318,7 @@ public class BadgeMetricsSnapshotService {
   }
 
   private PortfolioSeries portfolioSeries(
-      List<Repository> scoped,
-      Period period,
-      PortfolioGrowthConfig.Mode mode,
-      BadgeMetric metric) {
+      List<Repository> scoped, Period period, PortfolioGrowthConfig.Mode mode, BadgeMetric metric) {
     if (scoped.isEmpty()) {
       return new PortfolioSeries(List.of(), null, null);
     }
@@ -333,10 +330,7 @@ public class BadgeMetricsSnapshotService {
   }
 
   private PortfolioSeries portfolioStatsSeries(
-      List<Repository> scoped,
-      Period period,
-      PortfolioGrowthConfig.Mode mode,
-      BadgeMetric metric) {
+      List<Repository> scoped, Period period, PortfolioGrowthConfig.Mode mode, BadgeMetric metric) {
     LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
     List<Long> scopedIds = publicFilter.ids(scoped);
     Set<Long> ids = new HashSet<>(scopedIds);
@@ -370,10 +364,7 @@ public class BadgeMetricsSnapshotService {
   }
 
   private PortfolioSeries portfolioTrafficSeries(
-      List<Repository> scoped,
-      Period period,
-      PortfolioGrowthConfig.Mode mode,
-      BadgeMetric metric) {
+      List<Repository> scoped, Period period, PortfolioGrowthConfig.Mode mode, BadgeMetric metric) {
     LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
     Set<String> names = new HashSet<>();
     for (Repository repo : scoped) {

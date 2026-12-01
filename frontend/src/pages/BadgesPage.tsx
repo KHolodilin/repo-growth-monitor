@@ -858,7 +858,7 @@ function normalizeLoadedConfig(badge: BadgeRecord): BadgeConfig {
     const wireMetric =
       (raw as { metric?: string }).metric ??
       (Array.isArray((raw as { metrics?: unknown }).metrics)
-        ? String(((raw as { metrics: string[] }).metrics)[0] ?? "STARS")
+        ? String((raw as { metrics: string[] }).metrics[0] ?? "STARS")
         : "STARS");
     const metric = (
       wireMetric === "UNIQUE_CONTRIBUTORS" ? "CONTRIBUTORS" : wireMetric
