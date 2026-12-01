@@ -1,4 +1,9 @@
-import type { BadgeMetric, TopCount, TopRankingMetric, TopSelectionMode } from "../../lib/badges/types";
+import type {
+  BadgeMetric,
+  TopCount,
+  TopRankingMetric,
+  TopSelectionMode,
+} from "../../lib/badges/types";
 import { MetricSelector } from "./MetricSelector";
 import { SegmentedGroup, SegmentedOption, ToggleRow } from "./segmented";
 import type { RepoOption } from "./RepositorySelection";

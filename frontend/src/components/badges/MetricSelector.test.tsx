@@ -19,11 +19,7 @@ describe("MetricSelector groups", () => {
 
   it("hides empty metric groups", () => {
     const { container: stats } = render(
-      <RepositoryStatsMetricGroup
-        metrics={["VIEWS"]}
-        isSelected={() => false}
-        onPick={vi.fn()}
-      />,
+      <RepositoryStatsMetricGroup metrics={["VIEWS"]} isSelected={() => false} onPick={vi.fn()} />,
     );
     expect(stats).toBeEmptyDOMElement();
 
