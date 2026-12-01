@@ -47,6 +47,7 @@ export function toBadgeUpsertBody(
       break;
     case "PORTFOLIO_GROWTH":
       body.portfolioMode = config.mode;
+      body.metrics = [toWireMetric(config.metric)];
       break;
     case "TOP_REPOSITORIES":
       body.topCount = config.count;

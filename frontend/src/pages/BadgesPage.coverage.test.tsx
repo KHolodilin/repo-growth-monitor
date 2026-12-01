@@ -391,6 +391,52 @@ describe("BadgesPage coverage", () => {
     await user.click(screen.getByRole("switch", { name: "Show owner" }));
   });
 
+  it("loads a saved portfolio growth badge with single metric from wire fields", async () => {
+    const user = userEvent.setup();
+    const saved = {
+      id: 21,
+      publicId: "pf-views",
+      ownerId: 1,
+      repositoryId: null,
+      kitId: null,
+      type: "PORTFOLIO_GROWTH" as const,
+      theme: "DARK" as const,
+      period: "30d" as const,
+      published: true,
+      version: 2,
+      loadCount: 0,
+      clickCount: 0,
+      name: "Portfolio views history",
+      embedCode: "![p](https://example/p.svg)",
+      config: {
+        type: "PORTFOLIO_GROWTH" as const,
+        portfolioMode: "STARS_GAINED_PER_DAY",
+        metrics: ["UNIQUE_CONTRIBUTORS"],
+      },
+    };
+    mockOwnerReady([saved]);
+    getBadge.mockResolvedValue(saved);
+    seedConstructorTab("PORTFOLIO_GROWTH");
+    renderAt("/admin/owners/Alpha/badges");
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    await waitFor(() => expect(getBadge).toHaveBeenCalled());
+    expect(screen.getByRole("button", { name: "Contributors" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Stars" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Gained per day" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await user.click(screen.getByRole("button", { name: "Views" }));
+    expect(screen.getByRole("button", { name: "Views" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Contributors" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
   it("runs toast cleanup timers after save and copy", async () => {
     const originalSetTimeout = window.setTimeout.bind(window);
     const setTimeoutSpy = vi.spyOn(window, "setTimeout").mockImplementation((handler, timeout) => {

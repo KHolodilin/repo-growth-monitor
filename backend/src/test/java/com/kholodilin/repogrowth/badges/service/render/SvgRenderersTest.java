@@ -37,13 +37,14 @@ class SvgRenderersTest {
             new StatisticsCardModel(
                 BadgeType.PROFILE,
                 BadgeTheme.LIGHT,
+                "Profile statistics",
                 "owner<script>",
-                "Profile",
                 "30d",
                 true,
                 true,
                 true,
                 "owner<script>",
+                "Dec 1, 2026",
                 "http://localhost:8082/owner<script>",
                 List.of(
                     MetricLine.withSparkline(

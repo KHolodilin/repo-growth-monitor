@@ -1,6 +1,7 @@
 import {
   PROFILE_METRICS,
   REPOSITORY_METRICS,
+  defaultNameForType,
   metricLimitForFormat,
   toggleMetric,
   usesDisplayOptions,
@@ -142,8 +143,16 @@ export function BadgeEditor({
 
       {usesPortfolioOptions(config) && config.type === "PORTFOLIO_GROWTH" && (
         <PortfolioGrowthChartOptions
+          metric={config.metric}
           mode={config.mode}
           showOwner={config.showOwner}
+          onMetric={(metric) => {
+            const next = { ...config, metric };
+            if (!nameTouched) {
+              next.name = defaultNameForType("PORTFOLIO_GROWTH", metric);
+            }
+            patch(next);
+          }}
           onMode={(mode) => patch({ ...config, mode })}
           onShowOwner={(showOwner) => patch({ ...config, showOwner })}
         />

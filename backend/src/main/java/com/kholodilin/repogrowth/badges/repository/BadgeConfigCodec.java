@@ -95,7 +95,10 @@ public final class BadgeConfigCodec {
               bool(node, "showMiniCharts", true),
               bool(node, "showOwner", true));
       case PORTFOLIO_GROWTH ->
-          new PortfolioGrowthConfig(portfolioMode(node), bool(node, "showOwner", true));
+          new PortfolioGrowthConfig(
+              portfolioMode(node),
+              bool(node, "showOwner", true),
+              metricOr(node, "metric", BadgeMetric.STARS));
       case TOP_REPOSITORIES ->
           new TopRepositoriesConfig(
               intVal(node, "count", TopRepositoriesConfig.DEFAULT_COUNT),
@@ -146,6 +149,7 @@ public final class BadgeConfigCodec {
       case PortfolioGrowthConfig c -> {
         map.put("mode", c.mode().name());
         map.put("showOwner", c.showOwner());
+        map.put("metric", c.metric().name());
       }
       case TopRepositoriesConfig c -> {
         map.put("count", c.count());

@@ -46,6 +46,22 @@ public final class NumberFormat {
     return "0";
   }
 
+  /** Signed percent for Statistics card deltas ({@code +12.4%}, {@code -4.2%}, {@code 0%}). */
+  public static String formatPercentChange(Double percent) {
+    if (percent == null) {
+      return "";
+    }
+    if (percent == 0.0d) {
+      return "0%";
+    }
+    BigDecimal scaled = BigDecimal.valueOf(percent).setScale(1, RoundingMode.HALF_UP);
+    String body = trim(scaled);
+    if (percent > 0.0d) {
+      return "+" + body + "%";
+    }
+    return body + "%";
+  }
+
   private static String trim(BigDecimal value) {
     String plain = value.stripTrailingZeros().toPlainString();
     return plain.equals("0.0") ? "0" : plain;

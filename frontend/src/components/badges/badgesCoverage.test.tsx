@@ -208,8 +208,10 @@ describe("badges coverage edges", () => {
     const onShowOwner = vi.fn();
     render(
       <PortfolioGrowthChartOptions
+        metric="VIEWS"
         mode="TOTAL_STARS"
         showOwner
+        onMetric={vi.fn()}
         onMode={onMode}
         onShowOwner={onShowOwner}
       />,

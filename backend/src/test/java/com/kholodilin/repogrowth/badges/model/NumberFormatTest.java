@@ -17,5 +17,9 @@ class NumberFormatTest {
     assertThat(NumberFormat.formatChange(-3L)).isEqualTo("-3");
     assertThat(NumberFormat.formatChange(0L)).isEqualTo("0");
     assertThat(NumberFormat.formatChange(null)).isEmpty();
+    assertThat(NumberFormat.formatPercentChange(12.4d)).isEqualTo("+12.4%");
+    assertThat(NumberFormat.formatPercentChange(-4.2d)).isEqualTo("-4.2%");
+    assertThat(NumberFormat.formatPercentChange(0.0d)).isEqualTo("0%");
+    assertThat(NumberFormat.formatPercentChange(null)).isEmpty();
   }
 }

@@ -19,10 +19,22 @@ public record BadgeThemeColors(
     return BAR_GREEN;
   }
 
+  /** Positive delta text (Light {@code #1a7f37}, Dark {@code #3fb950}). */
+  public String changePositive() {
+    return isDark() ? "#3fb950" : "#1a7f37";
+  }
+
+  /** Negative delta text (Light {@code #cf222e}, Dark {@code #f85149}). */
+  public String changeNegative() {
+    return isDark() ? "#f85149" : "#cf222e";
+  }
+
+  public boolean isDark() {
+    return background().equalsIgnoreCase("#0d1117");
+  }
+
   /** GitHub mark fill on badge cards (white on dark canvas). */
   public String githubMark() {
-    BadgeTheme concrete =
-        background().equalsIgnoreCase("#0d1117") ? BadgeTheme.DARK : BadgeTheme.LIGHT;
-    return concrete == BadgeTheme.DARK ? "#ffffff" : "#24292f";
+    return isDark() ? "#ffffff" : "#24292f";
   }
 }

@@ -84,34 +84,24 @@ public class BadgeRenderModelFactory {
       return new CompactBadgeModel(
           snapshot.badgeType(), snapshot.theme(), periodWire, showOwner, ownerLogin, lines);
     }
-    String title;
-    String subtitle;
-    String brandHref;
-    if (profile) {
-      title = showOwner ? ownerLogin : "Profile";
-      subtitle = showOwner ? "Profile" : "";
-      brandHref = BadgeBrandLinks.ownerPage(embeds.baseUrl(), ownerLogin);
-    } else {
-      title =
-          ownerLogin
-              + (snapshot.repositoryName() == null || snapshot.repositoryName().isBlank()
-                  ? ""
-                  : "/" + snapshot.repositoryName());
-      subtitle = "Repository";
-      brandHref =
-          BadgeBrandLinks.repositoryPage(
-              embeds.baseUrl(), ownerLogin, nullToEmpty(snapshot.repositoryName()));
-    }
+    String title = profile ? "Profile statistics" : "Repository statistics";
+    String repositoryName = profile ? "" : nullToEmpty(snapshot.repositoryName());
+    String brandHref =
+        profile
+            ? BadgeBrandLinks.ownerPage(embeds.baseUrl(), ownerLogin)
+            : BadgeBrandLinks.repositoryPage(embeds.baseUrl(), ownerLogin, repositoryName);
+    String dataDate = LocalDate.now(clock.withZone(ZoneOffset.UTC)).format(DATA_DAY);
     return new StatisticsCardModel(
         snapshot.badgeType(),
         snapshot.theme(),
         title,
-        subtitle,
+        repositoryName,
         periodWire,
         showChange,
         showMiniCharts,
         showOwner,
         ownerLogin,
+        dataDate,
         brandHref,
         lines);
   }
@@ -139,17 +129,20 @@ public class BadgeRenderModelFactory {
           miniCharts ? snapshot.sparklines().getOrDefault(metric, List.of()) : List.of();
       lines.add(
           MetricLine.withSparkline(
-              metric, value.value(), value.change(), showPeriod, periodWire, spark));
+              metric,
+              value.value(),
+              value.change(),
+              value.changePercent(),
+              showPeriod,
+              periodWire,
+              spark));
     }
     return lines;
   }
 
   private PortfolioGrowthModel portfolio(
       BadgeMetricsSnapshot snapshot, PortfolioGrowthConfig config) {
-    String title =
-        config.mode() == PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY
-            ? "Portfolio stars gained"
-            : "Portfolio star growth";
+    String title = portfolioTitle(config.metric(), config.mode());
     List<String> labels = xLabels(snapshot.period(), snapshot.portfolioPoints());
     String ownerLogin = nullToEmpty(snapshot.ownerLogin());
     return new PortfolioGrowthModel(
@@ -165,6 +158,16 @@ public class BadgeRenderModelFactory {
         config.mode(),
         snapshot.portfolioPoints(),
         labels);
+  }
+
+  static String portfolioTitle(BadgeMetric metric, PortfolioGrowthConfig.Mode mode) {
+    BadgeMetric effective = metric == null ? BadgeMetric.STARS : metric;
+    boolean gained = mode == PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY;
+    if (effective == BadgeMetric.STARS) {
+      return gained ? "Portfolio stars gained" : "Portfolio star growth";
+    }
+    String label = effective.label().toLowerCase(Locale.ROOT);
+    return gained ? "Portfolio " + label + " gained" : "Portfolio " + label + " growth";
   }
 
   private TopRepositoriesModel top(BadgeMetricsSnapshot snapshot, TopRepositoriesConfig config) {

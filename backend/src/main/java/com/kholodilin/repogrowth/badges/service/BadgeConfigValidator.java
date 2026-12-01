@@ -100,7 +100,7 @@ public class BadgeConfigValidator {
     switch (config) {
       case ProfileBadgeConfig c -> validateProfile(c, repositoryId);
       case RepositoryBadgeConfig c -> validateRepository(c, ownerId, repositoryId);
-      case PortfolioGrowthConfig c -> validatePortfolio(repositoryId);
+      case PortfolioGrowthConfig c -> validatePortfolio(c, repositoryId);
       case TopRepositoriesConfig c -> validateTop(c, ownerId, repositoryId);
       case ViewCounterConfig c -> validateViewCounter(repositoryId);
     }
@@ -127,9 +127,12 @@ public class BadgeConfigValidator {
     validateMetrics(config.metrics(), REPOSITORY_ALLOWED, config.format());
   }
 
-  private void validatePortfolio(Long repositoryId) {
+  private void validatePortfolio(PortfolioGrowthConfig config, Long repositoryId) {
     if (repositoryId != null) {
       throw ApiException.validation("Portfolio growth badge must not bind a repository");
+    }
+    if (!REPOSITORY_ALLOWED.contains(config.metric())) {
+      throw ApiException.validation("Unsupported portfolio metric: " + config.metric());
     }
   }
 

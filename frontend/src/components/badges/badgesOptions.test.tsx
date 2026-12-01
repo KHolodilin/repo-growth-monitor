@@ -146,22 +146,30 @@ describe("badges option panels", () => {
     expect(onSelection).toHaveBeenCalledWith("AUTO");
   });
 
-  it("selects portfolio growth mode", async () => {
+  it("selects portfolio growth mode and a single metric", async () => {
     const user = userEvent.setup();
     const onMode = vi.fn();
+    const onMetric = vi.fn();
     render(
       <PortfolioGrowthChartOptions
+        metric="STARS"
         mode="STARS_GAINED_PER_DAY"
         showOwner
+        onMetric={onMetric}
         onMode={onMode}
         onShowOwner={vi.fn()}
       />,
     );
+    expect(screen.getByRole("button", { name: "Stars" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "Views" }));
+    expect(onMetric).toHaveBeenCalledWith("VIEWS");
     await user.click(screen.getByRole("button", { name: "Total over time" }));
     expect(onMode).toHaveBeenCalledWith("TOTAL_STARS");
     await user.click(screen.getByRole("button", { name: "Gained per day" }));
     expect(onMode).toHaveBeenCalledWith("STARS_GAINED_PER_DAY");
     expect(screen.getByText("All publishable tracked repositories")).toBeInTheDocument();
+    expect(screen.getByText("Repository stats:")).toBeInTheDocument();
+    expect(screen.getByText("Traffic:")).toBeInTheDocument();
   });
 
   it("covers top ranking legacy labels, over-limit, and move boundaries", async () => {

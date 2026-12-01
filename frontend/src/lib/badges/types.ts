@@ -77,6 +77,7 @@ export type RepositoryBadgeConfig = CommonBadgeSettings & {
 export type PortfolioGrowthConfig = CommonBadgeSettings & {
   type: "PORTFOLIO_GROWTH";
   mode: PortfolioGrowthMode;
+  metric: BadgeMetric;
 };
 
 export type TopRepositoriesConfig = CommonBadgeSettings & {

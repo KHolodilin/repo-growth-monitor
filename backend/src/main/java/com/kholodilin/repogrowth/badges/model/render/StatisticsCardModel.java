@@ -8,20 +8,27 @@ public record StatisticsCardModel(
     BadgeType badgeType,
     BadgeTheme theme,
     String title,
-    String subtitle,
+    String repositoryName,
     String periodWire,
     boolean showChange,
     boolean showMiniCharts,
     boolean showOwner,
     String ownerLogin,
+    String dataDate,
     String brandHref,
     List<MetricLine> metrics)
     implements BadgeRenderModel {
 
   public StatisticsCardModel {
     metrics = metrics == null ? List.of() : List.copyOf(metrics);
+    if (repositoryName == null) {
+      repositoryName = "";
+    }
     if (ownerLogin == null) {
       ownerLogin = "";
+    }
+    if (dataDate == null) {
+      dataDate = "";
     }
     if (brandHref == null) {
       brandHref = "";

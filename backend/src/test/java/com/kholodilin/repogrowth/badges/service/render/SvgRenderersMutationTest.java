@@ -33,11 +33,63 @@ class SvgRenderersMutationTest {
   void themeColorsAreConcreteHexForLightDarkAndNull() {
     assertThat(BadgeThemeColors.of(BadgeTheme.LIGHT).background()).isEqualTo("#ffffff");
     assertThat(BadgeThemeColors.of(BadgeTheme.LIGHT).accent()).isEqualTo("#0969da");
+    assertThat(BadgeThemeColors.of(BadgeTheme.LIGHT).changePositive()).isEqualTo("#1a7f37");
+    assertThat(BadgeThemeColors.of(BadgeTheme.LIGHT).changeNegative()).isEqualTo("#cf222e");
     assertThat(BadgeThemeColors.of(BadgeTheme.DARK).background()).isEqualTo("#0d1117");
     assertThat(BadgeThemeColors.of(BadgeTheme.DARK).accent()).isEqualTo("#58a6ff");
     assertThat(BadgeThemeColors.of(BadgeTheme.DARK).barGreen()).isEqualTo("#3fb950");
+    assertThat(BadgeThemeColors.of(BadgeTheme.DARK).changePositive()).isEqualTo("#3fb950");
+    assertThat(BadgeThemeColors.of(BadgeTheme.DARK).changeNegative()).isEqualTo("#f85149");
     assertThat(BadgeThemeColors.of(null).background()).isEqualTo("#ffffff");
     assertThat(BadgeThemeColors.of(BadgeTheme.AUTO).background()).isEqualTo("#ffffff");
+  }
+
+  @Test
+  void statisticsCardCoversOwnerPeriodAndZeroChangeBranches() {
+    String ownerOnly =
+        cards.render(
+            new StatisticsCardModel(
+                BadgeType.PROFILE,
+                BadgeTheme.LIGHT,
+                "Profile statistics",
+                "",
+                null,
+                true,
+                true,
+                true,
+                "acme",
+                "",
+                "http://localhost:8082/acme",
+                List.of(
+                    MetricLine.of(BadgeMetric.STARS, 1L, 0L, 0.0d, false, null),
+                    MetricLine.withSparkline(
+                        BadgeMetric.VIEWS, 2L, null, null, true, "30d", List.of()))));
+    assertThat(ownerOnly)
+        .contains(">acme</text>")
+        .contains(">0%</text>")
+        .contains("vs prev.")
+        .contains(">Trend</text>")
+        .doesNotContain("Dec 1");
+
+    String periodOnly =
+        cards.render(
+            new StatisticsCardModel(
+                BadgeType.REPOSITORY,
+                BadgeTheme.DARK,
+                "Repository statistics",
+                "demo",
+                "30d",
+                false,
+                false,
+                false,
+                "acme",
+                "Dec 1, 2026",
+                "http://localhost:8082/acme/demo",
+                List.of()));
+    assertThat(periodOnly)
+        .contains("Last 30 days")
+        .contains(">demo</text>")
+        .doesNotContain(">acme</text>");
   }
 
   @Test
@@ -84,29 +136,35 @@ class SvgRenderersMutationTest {
             new StatisticsCardModel(
                 BadgeType.PROFILE,
                 BadgeTheme.DARK,
-                "owner",
-                "Profile",
+                "Profile statistics",
+                "",
                 "30d",
                 true,
                 true,
                 true,
                 "owner",
+                "Dec 1, 2026",
                 "http://localhost:8082/owner",
                 List.of(
-                    MetricLine.withSparkline(BadgeMetric.STARS, 10L, 2L, true, "30d", spark),
+                    MetricLine.withSparkline(
+                        BadgeMetric.STARS, 10L, 2L, 12.4d, true, "30d", spark),
                     MetricLine.of(BadgeMetric.FORKS, null, null, false, "30d"))));
     assertThat(svg)
         .contains("width=\"360\"")
-        .contains("height=\"184\"")
+        .contains("height=\"202\"")
         .contains("href=\"http://localhost:8082/owner\"")
-        .contains("Profile · Last 30 days")
-        .contains("Stars · 30d")
+        .contains("Profile statistics")
+        .contains("owner · Last 30 days")
+        .contains(">Stars</text>")
         .contains(">10</text>")
-        .contains(">+2</text>")
+        .contains(">+12.4%</text>")
         .contains(">—</text>")
         .contains("fill=\"#3fb950\"")
         .contains("fill=\"#0d1117\"")
-        .contains("stroke=\"#ffffff\" stroke-width=\"1\"");
+        .contains("stroke=\"#30363d\" stroke-width=\"2\"")
+        .contains(">Dec 1, 2026</text>")
+        .contains("vs prev. 30d")
+        .contains(">Trend</text>");
   }
 
   @Test
@@ -116,21 +174,25 @@ class SvgRenderersMutationTest {
             new StatisticsCardModel(
                 BadgeType.REPOSITORY,
                 BadgeTheme.LIGHT,
-                "owner/demo",
-                "Repository",
+                "Repository statistics",
+                "demo",
                 null,
                 false,
                 false,
                 false,
                 "owner",
+                "Dec 1, 2026",
                 "http://localhost:8082/owner/demo",
                 List.of(MetricLine.of(BadgeMetric.STARS, 4L, 9L, false, "30d"))));
     assertThat(svg)
-        .contains("height=\"144\"")
+        .contains("height=\"180\"")
         .contains("href=\"http://localhost:8082/owner/demo\"")
-        .contains(">Repository</text>")
-        .contains("stroke=\"#000000\" stroke-width=\"1\"")
+        .contains(">Repository statistics</text>")
+        .contains(">demo</text>")
+        .contains("stroke=\"#d0d7de\" stroke-width=\"2\"")
         .doesNotContain("+9")
+        .doesNotContain("vs prev.")
+        .doesNotContain(">Trend</text>")
         .doesNotContain(">owner</text>");
 
     String withOwner =
@@ -138,50 +200,54 @@ class SvgRenderersMutationTest {
             new StatisticsCardModel(
                 BadgeType.REPOSITORY,
                 BadgeTheme.LIGHT,
-                "acme/demo",
-                "Repository",
+                "Repository statistics",
+                "demo",
                 "7d",
                 true,
                 false,
                 true,
                 "acme",
+                "Dec 1, 2026",
                 "http://localhost:8082/acme/demo",
-                List.of(MetricLine.of(BadgeMetric.STARS, 4L, -1L, true, "7d"))));
+                List.of(MetricLine.of(BadgeMetric.STARS, 4L, -1L, -4.2d, true, "7d"))));
     assertThat(withOwner)
-        .contains("height=\"144\"")
+        .contains("height=\"180\"")
         .contains("href=\"http://localhost:8082/acme/demo\"")
-        .contains(">acme/demo</text>")
-        .doesNotContain(">acme</text>")
-        .contains("Repository · Last 7 days")
-        .contains("Stars · 7d")
-        .contains(">-1</text>");
+        .contains(">demo</text>")
+        .contains("acme · Last 7 days")
+        .contains(">Stars</text>")
+        .contains(">-4.2%</text>")
+        .contains("fill=\"#cf222e\"")
+        .doesNotContain(">Trend</text>");
   }
 
   @Test
   void repositoryCardTruncatesLongTitleAndUsesEdgeDividersWithoutOwnerLine() {
     String longTitle =
-        "northstar/long-named-northstar-primary-leaderboard-fixture-repository-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        "long-named-northstar-primary-leaderboard-fixture-repository-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     String svg =
         cards.render(
             new StatisticsCardModel(
                 BadgeType.REPOSITORY,
                 BadgeTheme.DARK,
+                "Repository statistics",
                 longTitle,
-                "Repository",
                 "30d",
                 false,
                 false,
                 true,
                 "northstar",
+                "Dec 1, 2026",
                 "http://localhost:8082/northstar/long",
                 List.of(
                     MetricLine.of(BadgeMetric.VIEWS, 7888L, null, true, "30d"),
                     MetricLine.of(BadgeMetric.VISITORS, 3144L, null, true, "30d"))));
     assertThat(svg)
         .contains("...")
-        .contains("stroke=\"#ffffff\" stroke-width=\"1\"")
-        .contains("Repository · Last 30 days")
-        .doesNotContain(">northstar</text>")
+        .contains("stroke=\"#30363d\" stroke-width=\"2\"")
+        .contains("Repository statistics")
+        .contains("northstar · Last 30 days")
+        .contains("fill=\"#58a6ff\"")
         .doesNotContain(longTitle);
   }
 
@@ -313,13 +379,14 @@ class SvgRenderersMutationTest {
         new StatisticsCardModel(
             BadgeType.PROFILE,
             BadgeTheme.LIGHT,
-            "owner",
-            "Profile",
+            "Profile statistics",
+            "",
             "30d",
             false,
             false,
             true,
             "owner",
+            "Dec 1, 2026",
             "http://localhost:8082/owner",
             List.of(MetricLine.of(BadgeMetric.STARS, 2L, null, false, "30d")));
     assertThat(profile.render(compactModel)).contains("height=\"32\"");
@@ -339,13 +406,14 @@ class SvgRenderersMutationTest {
             new StatisticsCardModel(
                 BadgeType.PROFILE,
                 BadgeTheme.LIGHT,
-                "owner",
-                "Profile",
+                "Profile statistics",
+                "",
                 "30d",
                 true,
                 false,
                 true,
                 "owner",
+                "Dec 1, 2026",
                 "http://localhost:8082/owner",
                 lines));
     for (BadgeMetric metric : BadgeMetric.values()) {

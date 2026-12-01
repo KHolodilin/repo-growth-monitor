@@ -35,13 +35,17 @@ public record BadgeMetricsSnapshot(
     topRepositories = topRepositories == null ? List.of() : List.copyOf(topRepositories);
   }
 
-  public record MetricValue(Long value, Long change, boolean missing) {
+  public record MetricValue(Long value, Long change, Double changePercent, boolean missing) {
     public static MetricValue of(Long value, Long change) {
-      return new MetricValue(value, change, value == null);
+      return of(value, change, null);
+    }
+
+    public static MetricValue of(Long value, Long change, Double changePercent) {
+      return new MetricValue(value, change, changePercent, value == null);
     }
 
     public static MetricValue absent() {
-      return new MetricValue(null, null, true);
+      return new MetricValue(null, null, null, true);
     }
   }
 }

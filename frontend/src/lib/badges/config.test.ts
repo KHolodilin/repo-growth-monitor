@@ -6,6 +6,7 @@ import {
   isBadgePeriod,
   isBadgeTheme,
   kitChildConfigs,
+  portfolioDefaultName,
   toggleMetric,
   usesDisplayOptions,
   usesKitOptions,
@@ -61,6 +62,15 @@ describe("badges config", () => {
     expect(defaultNameForType("TOP_REPOSITORIES", "UNIQUE_CONTRIBUTORS")).toBe(
       "Top repositories by unique contributors",
     );
+  });
+
+  it("builds portfolio names from the single selected metric", () => {
+    expect(defaultNameForType("PORTFOLIO_GROWTH", "STARS")).toBe("Portfolio star history");
+    expect(defaultNameForType("PORTFOLIO_GROWTH", "VIEWS")).toBe("Portfolio views history");
+    expect(defaultNameForType("PORTFOLIO_GROWTH", "SOME_NEW_METRIC")).toBe(
+      "Portfolio some new metric history",
+    );
+    expect(portfolioDefaultName("FORKS")).toBe("Portfolio forks history");
   });
 
   it("validates periods and themes", () => {

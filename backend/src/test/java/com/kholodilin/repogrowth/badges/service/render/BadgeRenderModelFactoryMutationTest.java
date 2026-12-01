@@ -153,6 +153,23 @@ class BadgeRenderModelFactoryMutationTest {
                     List.of(),
                     0L));
     assertThat(gained.title()).isEqualTo("Portfolio stars gained");
+
+    PortfolioGrowthModel views =
+        (PortfolioGrowthModel)
+            factory.from(
+                snapshot(
+                    BadgeType.PORTFOLIO_GROWTH,
+                    Period.D30,
+                    new PortfolioGrowthConfig(
+                        PortfolioGrowthConfig.Mode.TOTAL_STARS, true, BadgeMetric.VIEWS),
+                    Map.of(),
+                    Map.of(),
+                    List.of(),
+                    null,
+                    null,
+                    List.of(),
+                    0L));
+    assertThat(views.title()).isEqualTo("Portfolio views growth");
     assertThat(gained.xLabels()).isEmpty();
 
     TopRepositoriesModel top =
@@ -207,7 +224,9 @@ class BadgeRenderModelFactoryMutationTest {
                     0L,
                     "owner",
                     null));
-    assertThat(repo.title()).isEqualTo("owner");
+    assertThat(repo.title()).isEqualTo("Repository statistics");
+    assertThat(repo.repositoryName()).isEmpty();
+    assertThat(repo.ownerLogin()).isEqualTo("owner");
   }
 
   private static List<Integer> nonEmptyIndexes(List<String> labels) {

@@ -82,6 +82,7 @@ describe("badge upsert wire mapping", () => {
       type: "PORTFOLIO_GROWTH",
       portfolioMode: "TOTAL_STARS",
       showOwner: true,
+      metrics: ["STARS"],
     });
     const kit = defaultConfig("PROFILE_KIT") as ProfileKitConfig;
     expect(

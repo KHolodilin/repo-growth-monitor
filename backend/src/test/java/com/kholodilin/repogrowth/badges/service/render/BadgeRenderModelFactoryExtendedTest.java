@@ -61,8 +61,10 @@ class BadgeRenderModelFactoryExtendedTest {
                     0,
                     0L,
                     false));
-    assertThat(card.title()).isEqualTo("owner");
-    assertThat(card.subtitle()).isEqualTo("Repository");
+    assertThat(card.title()).isEqualTo("Repository statistics");
+    assertThat(card.repositoryName()).isEmpty();
+    assertThat(card.ownerLogin()).isEqualTo("owner");
+    assertThat(card.dataDate()).isNotBlank();
 
     ProfileBadgeConfig profile =
         new ProfileBadgeConfig(

@@ -40,6 +40,7 @@ import com.kholodilin.repogrowth.stats.service.StatsReadService.StatsHistoryPoin
 import com.kholodilin.repogrowth.stats.service.StatsReadService.StatsHistoryResponse;
 import com.kholodilin.repogrowth.stats.service.StatsReadService.StatsMetricTotal;
 import com.kholodilin.repogrowth.stats.service.StatsReadService.StatsTotals;
+import com.kholodilin.repogrowth.traffic.model.RepositoryDayTotals;
 import com.kholodilin.repogrowth.traffic.model.TrafficTotals;
 import com.kholodilin.repogrowth.traffic.service.TrafficReadService;
 import java.math.BigDecimal;
@@ -306,6 +307,100 @@ class BadgeMetricsSnapshotServiceMutationTest {
     // total = sum of positive point values only
     assertThat(snap.portfolioTotal()).isEqualTo(5L);
     assertThat(snap.portfolioGained()).isEqualTo(5L);
+  }
+
+  @Test
+  void portfolioForksMetricUsesStatsDayForks() {
+    Repository a = repo(1, "alpha", 10, false, false);
+    when(repositories.list(false)).thenReturn(List.of(a));
+    when(filter.filterDashboard(anyList())).thenReturn(List.of(a));
+    when(filter.ids(List.of(a))).thenReturn(List.of(1L));
+    when(stats.trackedDailyStats(any(), any()))
+        .thenReturn(
+            List.of(
+                new RepositoryStatDay(1L, "owner/alpha", LocalDate.of(2024, 2, 1), 10, 2, 0, 0),
+                new RepositoryStatDay(1L, "owner/alpha", LocalDate.of(2024, 2, 2), 10, 5, 0, 0)));
+
+    BadgeMetricsSnapshot snap =
+        service.build(
+            BadgeType.PORTFOLIO_GROWTH,
+            new PortfolioGrowthConfig(
+                PortfolioGrowthConfig.Mode.TOTAL_STARS, true, BadgeMetric.FORKS),
+            BadgeTheme.LIGHT,
+            Period.D30,
+            1L,
+            null,
+            0L,
+            true);
+    assertThat(snap.portfolioPoints()).extracting(p -> p.value()).containsExactly(2L, 5L);
+    assertThat(snap.portfolioTotal()).isEqualTo(5L);
+    assertThat(snap.portfolioGained()).isEqualTo(3L);
+  }
+
+  @Test
+  void portfolioViewsMetricAccumulatesTrafficDailyTotals() {
+    Repository a = repo(1, "alpha", 10, false, false);
+    when(repositories.list(false)).thenReturn(List.of(a));
+    when(filter.filterDashboard(anyList())).thenReturn(List.of(a));
+    when(traffic.dailyByRepository(any(), any()))
+        .thenReturn(
+            List.of(
+                new RepositoryDayTotals(LocalDate.of(2024, 2, 1), "owner/alpha", 10, 1, 0, 0),
+                new RepositoryDayTotals(LocalDate.of(2024, 2, 2), "owner/alpha", 5, 1, 0, 0)));
+
+    BadgeMetricsSnapshot total =
+        service.build(
+            BadgeType.PORTFOLIO_GROWTH,
+            new PortfolioGrowthConfig(
+                PortfolioGrowthConfig.Mode.TOTAL_STARS, true, BadgeMetric.VIEWS),
+            BadgeTheme.DARK,
+            Period.D30,
+            1L,
+            null,
+            0L,
+            true);
+    assertThat(total.portfolioPoints()).extracting(p -> p.value()).containsExactly(10L, 15L);
+    assertThat(total.portfolioTotal()).isEqualTo(15L);
+    assertThat(total.portfolioGained()).isEqualTo(15L);
+
+    BadgeMetricsSnapshot gained =
+        service.build(
+            BadgeType.PORTFOLIO_GROWTH,
+            new PortfolioGrowthConfig(
+                PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY, true, BadgeMetric.VIEWS),
+            BadgeTheme.DARK,
+            Period.D30,
+            1L,
+            null,
+            0L,
+            true);
+    assertThat(gained.portfolioPoints()).extracting(p -> p.value()).containsExactly(10L, 5L);
+    assertThat(gained.portfolioTotal()).isEqualTo(15L);
+    assertThat(gained.portfolioGained()).isEqualTo(15L);
+  }
+
+  @Test
+  void portfolioTrafficAllTimeUsesEarliestTrackedTrafficDate() {
+    Repository a = repo(1, "alpha", 10, false, false);
+    when(repositories.list(false)).thenReturn(List.of(a));
+    when(filter.filterDashboard(anyList())).thenReturn(List.of(a));
+    when(traffic.earliestTrackedTrafficDate()).thenReturn(Optional.of(LocalDate.of(2024, 1, 5)));
+    when(traffic.dailyByRepository(any(), any())).thenReturn(List.of());
+
+    service.build(
+        BadgeType.PORTFOLIO_GROWTH,
+        new PortfolioGrowthConfig(
+            PortfolioGrowthConfig.Mode.TOTAL_STARS, true, BadgeMetric.VISITORS),
+        BadgeTheme.LIGHT,
+        Period.ALL,
+        1L,
+        null,
+        0L,
+        true);
+
+    ArgumentCaptor<LocalDate> fromCap = ArgumentCaptor.forClass(LocalDate.class);
+    verify(traffic).dailyByRepository(fromCap.capture(), any());
+    assertThat(fromCap.getValue()).isEqualTo(LocalDate.of(2024, 1, 5));
   }
 
   @Test

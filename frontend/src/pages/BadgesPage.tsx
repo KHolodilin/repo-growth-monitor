@@ -854,6 +854,23 @@ function normalizeLoadedConfig(badge: BadgeRecord): BadgeConfig {
       showComparisonBars: raw.showComparisonBars ?? true,
     };
   }
+  if (merged.type === "PORTFOLIO_GROWTH") {
+    const wireMetric =
+      (raw as { metric?: string }).metric ??
+      (Array.isArray((raw as { metrics?: unknown }).metrics)
+        ? String(((raw as { metrics: string[] }).metrics)[0] ?? "STARS")
+        : "STARS");
+    const metric = (
+      wireMetric === "UNIQUE_CONTRIBUTORS" ? "CONTRIBUTORS" : wireMetric
+    ) as typeof merged.metric;
+    return {
+      ...merged,
+      metric,
+      mode: ((raw as { mode?: string }).mode ??
+        (raw as { portfolioMode?: string }).portfolioMode ??
+        merged.mode) as typeof merged.mode,
+    };
+  }
   return merged;
 }
 

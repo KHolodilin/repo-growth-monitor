@@ -42,13 +42,14 @@ class SvgRenderersExtendedTest {
             new StatisticsCardModel(
                 BadgeType.PROFILE,
                 BadgeTheme.DARK,
-                "owner",
-                "Profile",
+                "Profile statistics",
+                "",
                 "30d",
                 true,
                 true,
                 true,
                 "owner",
+                "Dec 1, 2026",
                 "http://localhost:8082/owner",
                 allMetrics));
     assertThat(card).contains("path").contains("fill=\"#3fb950\"");
@@ -123,13 +124,14 @@ class SvgRenderersExtendedTest {
                 new StatisticsCardModel(
                     BadgeType.REPOSITORY,
                     BadgeTheme.LIGHT,
+                    "Repository statistics",
                     "demo",
-                    "Repository",
                     "30d",
                     false,
                     false,
                     true,
                     "acme",
+                    "Dec 1, 2026",
                     "http://localhost:8082/acme/demo",
                     List.of(MetricLine.of(BadgeMetric.STARS, null, null, false, "30d")))))
         .contains("acme")

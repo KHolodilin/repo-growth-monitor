@@ -80,7 +80,16 @@ export function defaultNameForType(type: BadgeType, ranking?: string): string {
       METRIC_LABELS[ranking as BadgeMetric] ?? ranking.toLowerCase().replaceAll("_", " ");
     return `Top repositories by ${label.toLowerCase()}`;
   }
+  if (type === "PORTFOLIO_GROWTH" && ranking && ranking !== "STARS") {
+    const label =
+      METRIC_LABELS[ranking as BadgeMetric] ?? ranking.toLowerCase().replaceAll("_", " ");
+    return `Portfolio ${label.toLowerCase()} history`;
+  }
   return DEFAULT_BADGE_NAMES[type];
+}
+
+export function portfolioDefaultName(metric: BadgeMetric): string {
+  return defaultNameForType("PORTFOLIO_GROWTH", metric);
 }
 
 export function defaultConfig(type: BadgeType, repositoryId: number | null = null): BadgeConfig {
@@ -116,6 +125,7 @@ export function defaultConfig(type: BadgeType, repositoryId: number | null = nul
         ...common,
         type: "PORTFOLIO_GROWTH",
         mode: "TOTAL_STARS",
+        metric: "STARS",
       } satisfies PortfolioGrowthConfig;
     case "TOP_REPOSITORIES":
       return {
@@ -229,6 +239,7 @@ export function kitChildConfigs(kit: ProfileKitConfig): Exclude<BadgeConfig, Pro
       ...common,
       type: "PORTFOLIO_GROWTH",
       mode: kit.growthMode,
+      metric: "STARS",
     });
   }
   if (kit.blocks.topRepositories) {
