@@ -8,7 +8,6 @@ import { BadgePreview } from "../components/badges/BadgePreview";
 import { BadgeTypeSelector } from "../components/badges/BadgeTypeSelector";
 import { EmbedCodePanel } from "../components/badges/EmbedCodePanel";
 import type { RepoOption } from "../components/badges/RepositorySelection";
-import { ThemeSelector } from "../components/badges/ThemeSelector";
 import { Button, Card } from "../components/ui";
 import { ApiError } from "../lib/api";
 import {
@@ -591,10 +590,6 @@ export function BadgesPage() {
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <Card aria-label="Badge details" className="flex flex-col gap-3 pb-4">
-          <ThemeSelector
-            theme={config.theme}
-            onTheme={(theme) => setConfig({ ...config, theme })}
-          />
           <BadgeEditor
             config={config}
             repositories={repositories}

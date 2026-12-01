@@ -19,6 +19,7 @@ import { PortfolioGrowthChartOptions } from "./PortfolioGrowthChartOptions";
 import { ProfileKitOptions } from "./ProfileKitOptions";
 import { RepositorySelection, type RepoOption } from "./RepositorySelection";
 import { ToggleRow } from "./segmented";
+import { ThemeSelector } from "./ThemeSelector";
 import { TopRepositoriesOptions } from "./TopRepositoriesOptions";
 
 export function BadgeEditor({
@@ -76,6 +77,8 @@ export function BadgeEditor({
         )}
         {nameTouched ? null : null}
       </div>
+
+      <ThemeSelector theme={config.theme} onTheme={(theme) => patch({ ...config, theme })} />
 
       {usesRepository(config) && config.type === "REPOSITORY" && (
         <RepositorySelection
