@@ -88,6 +88,9 @@ function readStoredPrefs(): BadgesUiPrefs | null {
       if (raw) {
         const parsed = parsePrefs(JSON.parse(raw));
         if (parsed) {
+          // Always drop the legacy cookie — even when localStorage already wins —
+          // so a leftover bloated Cookie header cannot keep blocking Tomcat.
+          clearLegacyCookie();
           return parsed;
         }
       }
@@ -98,9 +101,9 @@ function readStoredPrefs(): BadgesUiPrefs | null {
   const fromCookie = readJsonCookie(BADGES_UI_COOKIE, parsePrefs);
   if (fromCookie) {
     writeStoredPrefs(fromCookie);
-    clearLegacyCookie();
     return fromCookie;
   }
+  clearLegacyCookie();
   return null;
 }
 

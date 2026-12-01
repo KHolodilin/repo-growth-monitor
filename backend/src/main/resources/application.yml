@@ -21,6 +21,9 @@ server:
   port: 8080
   shutdown: graceful
   forward-headers-strategy: framework
+  # Allow one-shot load when a legacy bloated badges draft cookie is still present,
+  # so the SPA can migrate drafts to localStorage and clear the cookie.
+  max-http-request-header-size: 64KB
   servlet:
     session:
       cookie:
