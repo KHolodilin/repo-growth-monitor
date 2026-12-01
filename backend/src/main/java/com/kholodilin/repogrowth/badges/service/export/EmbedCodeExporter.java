@@ -31,8 +31,8 @@ public class EmbedCodeExporter {
 
   /**
    * README Markdown for every badge type: linked {@code image.svg} (or {@code <img>}/{@code
-   * <picture>} for portfolio width / AUTO). Never iframe / {@code widget.html} — GitHub READMEs
-   * do not open those.
+   * <picture>} for portfolio width / AUTO). Never iframe / {@code widget.html} — GitHub READMEs do
+   * not open those.
    */
   public String markdown(BadgeRecord badge) {
     String link = redirectUrl(badge.publicId());

@@ -10,16 +10,56 @@ import com.kholodilin.repogrowth.common.model.AppSettings;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class EmbedCodeExporterTest {
+  private final EmbedCodeExporter exporter =
+      new EmbedCodeExporter(
+          new AppSettings("UTC", "https://app.example", null),
+          new BadgesSettings(null, 60, Duration.ofMinutes(1), 1000, 30));
+
+  @ParameterizedTest
+  @EnumSource(BadgeType.class)
+  void readmeMarkdownIsImageSvgNeverIframeOrWidgetHtmlForEveryType(BadgeType type) {
+    for (BadgeTheme theme : new BadgeTheme[] {BadgeTheme.LIGHT, BadgeTheme.DARK, BadgeTheme.AUTO}) {
+      String md = exporter.markdown(badge(type, theme, "id-" + type.name().toLowerCase()));
+      assertThat(md)
+          .as("%s %s", type, theme)
+          .contains("image.svg")
+          .doesNotContain("<iframe")
+          .doesNotContain("widget.html");
+      assertThat(md.contains("<img") || md.contains("!["))
+          .as("%s %s must use img or markdown image", type, theme)
+          .isTrue();
+    }
+  }
+
+  @ParameterizedTest
+  @MethodSource("concreteThemes")
+  void nonAutoTypesUseMarkdownImageExceptPortfolioUsesHtmlImg(BadgeTheme theme) {
+    for (BadgeType type : BadgeType.values()) {
+      if (type == BadgeType.PORTFOLIO_GROWTH) {
+        continue;
+      }
+      String md = exporter.markdown(badge(type, theme, "x"));
+      assertThat(md)
+          .startsWith("[![")
+          .contains("/image.svg?theme=" + theme.name().toLowerCase())
+          .doesNotContain("<iframe")
+          .doesNotContain("widget.html");
+    }
+  }
+
+  static Stream<BadgeTheme> concreteThemes() {
+    return Stream.of(BadgeTheme.LIGHT, BadgeTheme.DARK);
+  }
+
   @Test
   void buildsAutoPicturePortfolioWidthAndTopImageMarkdown() {
-    EmbedCodeExporter exporter =
-        new EmbedCodeExporter(
-            new AppSettings("UTC", "https://app.example", null),
-            new BadgesSettings(null, 60, Duration.ofMinutes(1), 1000, 30));
-
     String autoProfile = exporter.markdown(badge(BadgeType.PROFILE, BadgeTheme.AUTO, "abc"));
     assertThat(autoProfile)
         .isEqualTo(

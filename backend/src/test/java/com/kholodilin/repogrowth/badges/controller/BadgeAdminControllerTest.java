@@ -220,7 +220,8 @@ class BadgeAdminControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.markdown").value(org.hamcrest.Matchers.containsString("image.svg")))
         .andExpect(
-            jsonPath("$.markdown").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("iframe"))));
+            jsonPath("$.markdown")
+                .value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("iframe"))));
   }
 
   @Test
