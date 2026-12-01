@@ -33,7 +33,7 @@ class NorthstarMockSeedIT extends AbstractPostgresTest {
                 .param("login", NorthstarMockSeed.OWNER_LOGIN)
                 .query(Long.class)
                 .single())
-        .isEqualTo(10L);
+        .isEqualTo(12L); // includes two 100-char Top5 seed repos
     assertThat(
             jdbc.sql(
                     """
@@ -45,7 +45,7 @@ class NorthstarMockSeedIT extends AbstractPostgresTest {
                 .param("login", NorthstarMockSeed.OWNER_LOGIN)
                 .query(Long.class)
                 .single())
-        .isEqualTo(10L * NorthstarMockSeed.TRAFFIC_DAYS);
+        .isEqualTo(12L * NorthstarMockSeed.TRAFFIC_DAYS);
     assertThat(
             jdbc.sql(
                     """
@@ -57,7 +57,7 @@ class NorthstarMockSeedIT extends AbstractPostgresTest {
                 .param("login", NorthstarMockSeed.OWNER_LOGIN)
                 .query(Long.class)
                 .single())
-        .isEqualTo(10L * NorthstarMockSeed.TRAFFIC_DAYS);
+        .isEqualTo(12L * NorthstarMockSeed.TRAFFIC_DAYS);
     assertThat(
             jdbc.sql(
                     """
@@ -68,7 +68,7 @@ class NorthstarMockSeedIT extends AbstractPostgresTest {
                 .param("login", NorthstarMockSeed.OWNER_LOGIN)
                 .query(Long.class)
                 .single())
-        .isEqualTo(9L);
+        .isEqualTo(11L); // trust-vault remains private
     assertThat(
             jdbc.sql(
                     """
@@ -80,7 +80,7 @@ class NorthstarMockSeedIT extends AbstractPostgresTest {
                 .param("login", NorthstarMockSeed.OWNER_LOGIN)
                 .query(Long.class)
                 .single())
-        .isEqualTo(10L * NorthstarMockSeed.TRAFFIC_DAYS * 5L);
+        .isEqualTo(12L * NorthstarMockSeed.TRAFFIC_DAYS * 5L);
     assertThat(
             jdbc.sql(
                     """
@@ -92,7 +92,7 @@ class NorthstarMockSeedIT extends AbstractPostgresTest {
                 .param("login", NorthstarMockSeed.OWNER_LOGIN)
                 .query(Long.class)
                 .single())
-        .isEqualTo(10L * NorthstarMockSeed.TRAFFIC_DAYS * 3L);
+        .isEqualTo(12L * NorthstarMockSeed.TRAFFIC_DAYS * 3L);
     assertThat(
             jdbc.sql(
                     """
@@ -104,7 +104,7 @@ class NorthstarMockSeedIT extends AbstractPostgresTest {
                 .param("login", NorthstarMockSeed.OWNER_LOGIN)
                 .query(Long.class)
                 .single())
-        .isEqualTo(9L * 2L);
+        .isEqualTo(11L * 2L);
     assertThat(
             jdbc.sql(
                     """
@@ -116,7 +116,7 @@ class NorthstarMockSeedIT extends AbstractPostgresTest {
                 .param("login", NorthstarMockSeed.OWNER_LOGIN)
                 .query(Long.class)
                 .single())
-        .isEqualTo(10L * 3L);
+        .isEqualTo(12L * 3L);
     assertThat(
             jdbc.sql(
                     """
@@ -260,7 +260,7 @@ class NorthstarMockSeedIT extends AbstractPostgresTest {
                 .param("login", NorthstarMockSeed.OWNER_LOGIN)
                 .query(Long.class)
                 .single())
-        .isEqualTo(10L);
+        .isEqualTo(12L);
     assertThat(
             jdbc.sql(
                     """
