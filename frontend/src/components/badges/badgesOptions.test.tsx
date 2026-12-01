@@ -5,7 +5,10 @@ import { ApiError } from "../../lib/api";
 import { BadgeClickStatistics } from "./BadgeClickStatistics";
 import { DisplayOptions } from "./DisplayOptions";
 import { PeriodSelector } from "./PeriodSelector";
-import { PortfolioGrowthChartOptions } from "./PortfolioGrowthChartOptions";
+import {
+  PortfolioGrowthChartOptions,
+  portfolioGroupingCaption,
+} from "./PortfolioGrowthChartOptions";
 import { RepositorySelection } from "./RepositorySelection";
 import { ThemeSelector } from "./ThemeSelector";
 import { TopRepositoriesOptions } from "./TopRepositoriesOptions";
@@ -23,6 +26,19 @@ vi.mock("../../lib/badges/api", async (importOriginal) => {
 });
 
 describe("badges option panels", () => {
+  it("computes portfolio grouping captions for every period and mode", () => {
+    expect(portfolioGroupingCaption("7d", "STARS_GAINED_PER_DAY")).toBe("Daily");
+    expect(portfolioGroupingCaption("30d", "STARS_GAINED_PER_DAY")).toBe("Daily");
+    expect(portfolioGroupingCaption("90d", "STARS_GAINED_PER_DAY")).toBe("Weekly");
+    expect(portfolioGroupingCaption("1y", "STARS_GAINED_PER_DAY")).toBe("Monthly");
+    expect(portfolioGroupingCaption("all", "STARS_GAINED_PER_DAY")).toBe("Monthly");
+    expect(portfolioGroupingCaption("7d", "TOTAL_STARS")).toBe("Daily");
+    expect(portfolioGroupingCaption("30d", "TOTAL_STARS")).toBe("Daily");
+    expect(portfolioGroupingCaption("90d", "TOTAL_STARS")).toBe("Daily");
+    expect(portfolioGroupingCaption("1y", "TOTAL_STARS")).toBe("Weekly");
+    expect(portfolioGroupingCaption("all", "TOTAL_STARS")).toBe("Monthly");
+  });
+
   it("selects period and theme", async () => {
     const user = userEvent.setup();
     const onPeriod = vi.fn();
@@ -149,7 +165,7 @@ describe("badges option panels", () => {
   it("selects portfolio growth mode and shows computed grouping", async () => {
     const user = userEvent.setup();
     const onMode = vi.fn();
-    render(
+    const { rerender } = render(
       <PortfolioGrowthChartOptions
         period="30d"
         mode="STARS_GAINED_PER_DAY"
@@ -165,6 +181,47 @@ describe("badges option panels", () => {
     await user.click(screen.getByRole("button", { name: "Star gains" }));
     expect(onMode).toHaveBeenCalledWith("STARS_GAINED_PER_DAY");
     expect(screen.getByText(/All publishable tracked repositories/)).toBeInTheDocument();
+
+    rerender(
+      <PortfolioGrowthChartOptions
+        period="90d"
+        mode="STARS_GAINED_PER_DAY"
+        showOwner
+        onMode={onMode}
+        onShowOwner={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Weekly")).toBeInTheDocument();
+    rerender(
+      <PortfolioGrowthChartOptions
+        period="1y"
+        mode="STARS_GAINED_PER_DAY"
+        showOwner
+        onMode={onMode}
+        onShowOwner={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Monthly")).toBeInTheDocument();
+    rerender(
+      <PortfolioGrowthChartOptions
+        period="1y"
+        mode="TOTAL_STARS"
+        showOwner
+        onMode={onMode}
+        onShowOwner={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Weekly")).toBeInTheDocument();
+    rerender(
+      <PortfolioGrowthChartOptions
+        period="all"
+        mode="TOTAL_STARS"
+        showOwner
+        onMode={onMode}
+        onShowOwner={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Monthly")).toBeInTheDocument();
   });
 
   it("covers top ranking legacy labels, over-limit, and move boundaries", async () => {
