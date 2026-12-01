@@ -64,8 +64,7 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
 
     StringBuilder svg = new StringBuilder();
     svg.append(
-        BadgeSvgPrimitives.openCard(
-            WIDTH, height, RX, colors.background(), colors.border()));
+        BadgeSvgPrimitives.openCard(WIDTH, height, RX, colors.background(), colors.border()));
 
     svg.append(BadgeSvgPrimitives.text(PAD, titleY, 15, "700", colors.title(), chart.title()));
     svg.append(metaLine(chart, hasOwner, colors, metaY));
@@ -75,7 +74,8 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
 
     if (showPlotCaption) {
       svg.append(
-          BadgeSvgPrimitives.text(PAD, plotCaptionY, 11, null, colors.muted(), chart.plotCaption()));
+          BadgeSvgPrimitives.text(
+              PAD, plotCaptionY, 11, null, colors.muted(), chart.plotCaption()));
     }
 
     svg.append(grid(chartTop, colors));
@@ -103,8 +103,7 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
     svg.append(BadgeSvgDividers.edge(secondDividerY, colors, WIDTH));
     int footerY = height - 10;
     if (chart.dataDate() != null && !chart.dataDate().isBlank()) {
-      svg.append(
-          BadgeSvgPrimitives.text(PAD, footerY, 11, null, colors.muted(), chart.dataDate()));
+      svg.append(BadgeSvgPrimitives.text(PAD, footerY, 11, null, colors.muted(), chart.dataDate()));
     }
     svg.append(
         BadgeBrandLinks.footerLink(

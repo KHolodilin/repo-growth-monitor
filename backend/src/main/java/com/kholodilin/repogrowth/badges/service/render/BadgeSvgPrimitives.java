@@ -9,8 +9,7 @@ public final class BadgeSvgPrimitives {
   private BadgeSvgPrimitives() {}
 
   /** Opening {@code <svg>} root plus rounded card background/border rect. */
-  public static String openCard(
-      int width, int height, int rx, String background, String border) {
+  public static String openCard(int width, int height, int rx, String background, String border) {
     StringBuilder svg = new StringBuilder();
     svg.append(
             "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"")

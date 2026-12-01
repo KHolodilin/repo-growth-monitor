@@ -58,8 +58,7 @@ public class StatisticsCardSvgRenderer {
 
     StringBuilder svg = new StringBuilder();
     svg.append(
-        BadgeSvgPrimitives.openCard(
-            WIDTH, height, RX, colors.background(), colors.border()));
+        BadgeSvgPrimitives.openCard(WIDTH, height, RX, colors.background(), colors.border()));
 
     svg.append(BadgeSvgPrimitives.text(PAD, headerY, 16, "700", colors.title(), card.title()));
     svg.append(BadgeSvgPrimitives.text(PAD, headerY + 18, 12, null, colors.muted(), ownerPeriod));
@@ -79,8 +78,7 @@ public class StatisticsCardSvgRenderer {
               changeRight, colY, 11, null, colors.muted(), changeHeader(card.periodWire())));
     }
     if (card.showMiniCharts()) {
-      svg.append(
-          BadgeSvgPrimitives.endText(sparkRight, colY, 11, null, colors.muted(), "Trend"));
+      svg.append(BadgeSvgPrimitives.endText(sparkRight, colY, 11, null, colors.muted(), "Trend"));
     }
 
     int rowY = tableTop;
@@ -94,16 +92,14 @@ public class StatisticsCardSvgRenderer {
       int baseline = rowY + 24;
       svg.append(MetricIconPaths.icon(line.metric(), colors.barGreen(), PAD, rowY + 12, ICON));
       svg.append(
-          BadgeSvgPrimitives.text(
-              metricLabelX, baseline, 13, "600", colors.value(), line.label()));
+          BadgeSvgPrimitives.text(metricLabelX, baseline, 13, "600", colors.value(), line.label()));
 
       String valueText =
           line.valueMissing() || line.value() == null
               ? "—"
               : NumberFormat.formatExact(line.value());
       svg.append(
-          BadgeSvgPrimitives.endText(
-              totalRight, baseline, 14, "700", colors.value(), valueText));
+          BadgeSvgPrimitives.endText(totalRight, baseline, 14, "700", colors.value(), valueText));
 
       if (card.showChange()) {
         String changeText;
@@ -116,8 +112,7 @@ public class StatisticsCardSvgRenderer {
           changeFill = changeFill(line.changePercent(), colors);
         }
         svg.append(
-            BadgeSvgPrimitives.endText(
-                changeRight, baseline, 13, "600", changeFill, changeText));
+            BadgeSvgPrimitives.endText(changeRight, baseline, 13, "600", changeFill, changeText));
       }
 
       if (card.showMiniCharts() && !line.sparkline().isEmpty()) {
@@ -142,8 +137,7 @@ public class StatisticsCardSvgRenderer {
     svg.append(BadgeSvgDividers.edge(footerDividerY, colors, WIDTH));
     int footerY = height - 12;
     if (card.dataDate() != null && !card.dataDate().isBlank()) {
-      svg.append(
-          BadgeSvgPrimitives.text(PAD, footerY, 11, null, colors.muted(), card.dataDate()));
+      svg.append(BadgeSvgPrimitives.text(PAD, footerY, 11, null, colors.muted(), card.dataDate()));
     }
     svg.append(
         BadgeBrandLinks.footerLink(
