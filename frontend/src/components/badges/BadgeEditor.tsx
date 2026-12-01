@@ -1,7 +1,6 @@
 import {
   PROFILE_METRICS,
   REPOSITORY_METRICS,
-  defaultNameForType,
   metricLimitForFormat,
   toggleMetric,
   usesDisplayOptions,

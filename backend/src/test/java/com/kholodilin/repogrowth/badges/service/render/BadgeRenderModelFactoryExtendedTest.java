@@ -139,7 +139,7 @@ class BadgeRenderModelFactoryExtendedTest {
                     0,
                     0L,
                     true));
-    assertThat(gained.title()).contains("gained");
+    assertThat(gained.title()).containsIgnoringCase("star gains");
     assertThat(gained.xLabels()).isNotEmpty();
 
     assertThat(BadgeRenderModelFactory.xLabels(Period.D7, List.of())).isEmpty();

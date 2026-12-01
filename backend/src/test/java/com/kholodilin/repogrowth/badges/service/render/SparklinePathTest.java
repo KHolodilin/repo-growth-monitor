@@ -20,14 +20,14 @@ class SparklinePathTest {
     assertThat(SparklinePath.path(List.of(point(1, 0), point(2, 10)), 100, 20))
         .isEqualTo("M0.00,19.50 L100.00,0.50");
 
-    // Flat series uses range floor of 1.0 so y stays at bottom clamp.
+    // Positive flat series baselines at 0, so y sits at the top clamp.
     assertThat(SparklinePath.path(List.of(point(1, 5), point(2, 5)), 100, 20))
-        .isEqualTo("M0.00,19.50 L100.00,19.50");
+        .isEqualTo("M0.00,0.50 L100.00,0.50");
 
     String three = SparklinePath.path(List.of(point(1, 1), point(2, 5), point(3, 3)), 100, 20);
-    // x at 0, 50, 100; y uses min=1 max=5 range=4
-    // y for value 3: 20 - ((3-1)/4)*20 = 10.00
-    assertThat(three).isEqualTo("M0.00,19.50 L50.00,0.50 L100.00,10.00");
+    // x at 0, 50, 100; y uses min=0 max=5 range=5 (zero baseline)
+    // y for value 1: 20 - (1/5)*20 = 16.00; value 3: 20 - (3/5)*20 = 8.00
+    assertThat(three).isEqualTo("M0.00,16.00 L50.00,0.50 L100.00,8.00");
     assertThat(SparklinePath.path(List.of(point(1, 1), point(2, 5), point(3, 3)), 100, 20))
         .isEqualTo(three);
   }
