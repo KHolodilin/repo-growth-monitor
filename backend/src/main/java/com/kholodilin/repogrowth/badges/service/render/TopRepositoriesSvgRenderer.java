@@ -32,7 +32,6 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
   /** Slightly thicker first and last comparison strips. */
   private static final int BAR_H_EDGE = 7;
 
-  private static final int BAR_RX_EDGE = 2;
   private static final int BAR_GAP = 8;
   private static final int ROW_GAP = 8;
   private static final String FONT = "Segoe UI,Helvetica,Arial,sans-serif";
@@ -179,9 +178,8 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
       body.append(valueText(valueLabel, valueX + 16, rowTop + 13, 14, colors));
 
       if (bars) {
-        boolean edge = rank == 1 || rank == top.items().size();
-        int barH = edge ? BAR_H_EDGE : BAR_H;
-        int barRx = edge ? BAR_RX_EDGE : BAR_RX;
+        int last = top.items().size();
+        int barH = rank == 1 || rank == last ? BAR_H_EDGE : BAR_H;
         // Keep strip centered on the value/icon cluster (~rowTop+9.5).
         int barY = rowTop + 9 - barH / 2;
         body.append("<rect x=\"")
@@ -193,7 +191,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
             .append("\" height=\"")
             .append(barH)
             .append("\" rx=\"")
-            .append(barRx)
+            .append(BAR_RX)
             .append("\" fill=\"")
             .append(trackColor(colors))
             .append("\"/>");
@@ -208,7 +206,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
               .append("\" height=\"")
               .append(barH)
               .append("\" rx=\"")
-              .append(barRx)
+              .append(BAR_RX)
               .append("\" fill=\"")
               .append(colors.barGreen())
               .append("\"/>");
