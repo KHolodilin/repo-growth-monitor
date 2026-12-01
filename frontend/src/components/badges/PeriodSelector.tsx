@@ -5,6 +5,7 @@ const PERIOD_LABELS: Record<BadgePeriod, string> = {
   "7d": "7d",
   "30d": "30d",
   "90d": "90d",
+  "1y": "1y",
   all: "All time",
 };
 

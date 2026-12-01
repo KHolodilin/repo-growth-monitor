@@ -6,11 +6,11 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 
-/** Badge period subset: 7d / 30d / 90d / all. Product default is 30d. */
+/** Badge period subset: 7d / 30d / 90d / 1y / all. Product default is 30d. */
 public final class BadgePeriods {
   public static final Period DEFAULT = Period.D30;
   public static final Set<Period> ALLOWED =
-      EnumSet.of(Period.D7, Period.D30, Period.D90, Period.ALL);
+      EnumSet.of(Period.D7, Period.D30, Period.D90, Period.Y1, Period.ALL);
 
   private BadgePeriods() {}
 

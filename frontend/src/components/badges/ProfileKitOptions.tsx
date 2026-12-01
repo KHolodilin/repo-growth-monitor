@@ -169,13 +169,13 @@ export function ProfileKitOptions({
               selected={growthMode === "TOTAL_STARS"}
               onClick={() => onGrowthMode("TOTAL_STARS")}
             >
-              Total stars
+              Total over time
             </SegmentedOption>
             <SegmentedOption
               selected={growthMode === "STARS_GAINED_PER_DAY"}
               onClick={() => onGrowthMode("STARS_GAINED_PER_DAY")}
             >
-              Gained per day
+              Star gains
             </SegmentedOption>
           </SegmentedGroup>
         </div>

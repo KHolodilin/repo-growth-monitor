@@ -123,7 +123,8 @@ public class BadgeMetricsSnapshotService {
         }
       }
       case PortfolioGrowthConfig c -> {
-        PortfolioSeries series = portfolioSeries(scoped, period, c.mode(), c.metric());
+        // Portfolio growth TZ is stars-only; legacy metric field is ignored for series.
+        PortfolioSeries series = portfolioSeries(scoped, period, c.mode(), BadgeMetric.STARS);
         portfolioPoints = series.points();
         portfolioTotal = series.total();
         portfolioGained = series.gained();
@@ -322,11 +323,8 @@ public class BadgeMetricsSnapshotService {
     if (scoped.isEmpty()) {
       return new PortfolioSeries(List.of(), null, null);
     }
-    BadgeMetric effective = metric == null ? BadgeMetric.STARS : metric;
-    if (effective.isTraffic()) {
-      return portfolioTrafficSeries(scoped, period, mode, effective);
-    }
-    return portfolioStatsSeries(scoped, period, mode, effective);
+    // Stars-only portfolio series (TZ). Metric argument retained for call-site clarity.
+    return portfolioStatsSeries(scoped, period, mode, BadgeMetric.STARS);
   }
 
   private PortfolioSeries portfolioStatsSeries(
@@ -360,53 +358,9 @@ public class BadgeMetricsSnapshotService {
       totals.merge(day.date(), statsDayValue(day, metric), Long::sum);
       observed.computeIfAbsent(day.date(), d -> new HashSet<>()).add(day.repositoryId());
     }
-    return buildPortfolioSeries(totals, observed, ids.size(), mode, false);
-  }
-
-  private PortfolioSeries portfolioTrafficSeries(
-      List<Repository> scoped, Period period, PortfolioGrowthConfig.Mode mode, BadgeMetric metric) {
-    LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
-    Set<String> names = new HashSet<>();
-    for (Repository repo : scoped) {
-      if (repo.fullName() != null && !repo.fullName().isBlank()) {
-        names.add(repo.fullName());
-      }
-    }
-    if (names.isEmpty()) {
-      return new PortfolioSeries(List.of(), null, null);
-    }
-    LocalDate earliest = null;
-    if (period.allTime()) {
-      earliest = traffic.earliestTrackedTrafficDate().orElse(today);
-    }
-    var range = PeriodRanges.resolve(period, today, earliest);
-    TreeMap<LocalDate, Long> totals = new TreeMap<>();
-    Map<LocalDate, Set<String>> observed = new HashMap<>();
-    for (var day : traffic.dailyByRepository(range.from(), range.to())) {
-      if (!names.contains(day.fullName())) {
-        continue;
-      }
-      totals.merge(day.date(), trafficDayValue(day, metric), Long::sum);
-      observed.computeIfAbsent(day.date(), d -> new HashSet<>()).add(day.fullName());
-    }
-    TreeMap<LocalDate, Long> complete = new TreeMap<>();
-    for (var entry : totals.entrySet()) {
-      if (observed.getOrDefault(entry.getKey(), Set.of()).size() != names.size()) {
-        continue;
-      }
-      complete.put(entry.getKey(), entry.getValue());
-    }
-    // Traffic rows are already daily increments — TOTAL accumulates; GAINED keeps daily values.
-    if (mode == PortfolioGrowthConfig.Mode.TOTAL_STARS) {
-      TreeMap<LocalDate, Long> cumulative = new TreeMap<>();
-      long running = 0L;
-      for (var entry : complete.entrySet()) {
-        running += entry.getValue();
-        cumulative.put(entry.getKey(), running);
-      }
-      return buildPortfolioSeries(cumulative, null, 0, mode, true);
-    }
-    return buildPortfolioSeries(complete, null, 0, mode, true);
+    PortfolioGrowthAggregator.Series series =
+        PortfolioGrowthAggregator.aggregate(totals, observed, ids.size(), period, mode);
+    return new PortfolioSeries(series.points(), series.total(), series.gained());
   }
 
   private static long statsDayValue(RepositoryStatDay day, BadgeMetric metric) {
@@ -416,73 +370,6 @@ public class BadgeMetricsSnapshotService {
       case UNIQUE_CONTRIBUTORS -> day.contributors();
       default -> day.stars();
     };
-  }
-
-  private static long trafficDayValue(
-      com.kholodilin.repogrowth.traffic.model.RepositoryDayTotals day, BadgeMetric metric) {
-    return switch (metric) {
-      case VISITORS -> day.uniqueVisitors();
-      case CLONES -> day.clones();
-      case UNIQUE_CLONERS -> day.uniqueCloners();
-      default -> day.views();
-    };
-  }
-
-  private static PortfolioSeries buildPortfolioSeries(
-      TreeMap<LocalDate, Long> totals,
-      Map<LocalDate, Set<Long>> observed,
-      int scopedCount,
-      PortfolioGrowthConfig.Mode mode,
-      boolean trafficDaily) {
-    List<ChartPoint> points = new ArrayList<>();
-    Long previous = null;
-    long gained = 0L;
-    boolean anyGain = false;
-    for (var entry : totals.entrySet()) {
-      // Incomplete portfolio days stay omitted (missing ≠ zero).
-      if (observed != null
-          && observed.getOrDefault(entry.getKey(), Set.of()).size() != scopedCount) {
-        continue;
-      }
-      long total = entry.getValue();
-      if (mode == PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY) {
-        if (trafficDaily) {
-          points.add(new ChartPoint(entry.getKey(), total));
-          if (total > 0) {
-            gained += total;
-            anyGain = true;
-          }
-        } else if (previous != null) {
-          long delta = total - previous;
-          points.add(new ChartPoint(entry.getKey(), delta));
-          gained += Math.max(0L, delta);
-          anyGain = true;
-        }
-      } else {
-        points.add(new ChartPoint(entry.getKey(), total));
-      }
-      if (previous != null) {
-        long delta = total - previous;
-        if (mode == PortfolioGrowthConfig.Mode.TOTAL_STARS) {
-          gained += Math.max(0L, delta);
-          anyGain = true;
-        }
-      } else if (mode == PortfolioGrowthConfig.Mode.TOTAL_STARS && trafficDaily && total > 0) {
-        // First cumulative traffic point is itself the period gain so far.
-        gained += total;
-        anyGain = true;
-      }
-      previous = total;
-    }
-    Long total = points.isEmpty() ? null : previous;
-    Long gainedValue = anyGain ? gained : null;
-    if (mode == PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY) {
-      total = points.stream().mapToLong(ChartPoint::value).filter(v -> v > 0).sum();
-      if (points.isEmpty()) {
-        total = null;
-      }
-    }
-    return new PortfolioSeries(points, total, gainedValue);
   }
 
   private List<TopRepoItem> topRepositories(

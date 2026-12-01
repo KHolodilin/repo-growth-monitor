@@ -168,7 +168,7 @@ export function defaultConfig(type: BadgeType, repositoryId: number | null = nul
 }
 
 export function isBadgePeriod(value: string): value is BadgePeriod {
-  return (["7d", "30d", "90d", "all"] as const).includes(value as BadgePeriod);
+  return (["7d", "30d", "90d", "1y", "all"] as const).includes(value as BadgePeriod);
 }
 
 export function isBadgeTheme(value: string): value is BadgeTheme {

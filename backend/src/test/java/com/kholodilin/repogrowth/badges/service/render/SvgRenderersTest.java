@@ -9,7 +9,6 @@ import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
 import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
 import com.kholodilin.repogrowth.badges.model.render.CompactBadgeModel;
 import com.kholodilin.repogrowth.badges.model.render.MetricLine;
-import com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel;
 import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
 import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.model.render.ViewCounterModel;
@@ -74,7 +73,7 @@ class SvgRenderersTest {
     assertThat(
             registry.render(
                 BadgeType.PORTFOLIO_GROWTH,
-                new PortfolioGrowthModel(
+                PortfolioGrowthModels.model(
                     BadgeTheme.LIGHT,
                     "Portfolio star growth",
                     "30d",

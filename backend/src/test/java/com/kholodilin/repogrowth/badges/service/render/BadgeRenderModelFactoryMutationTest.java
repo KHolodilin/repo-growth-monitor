@@ -152,16 +152,16 @@ class BadgeRenderModelFactoryMutationTest {
                     null,
                     List.of(),
                     0L));
-    assertThat(gained.title()).isEqualTo("Portfolio stars gained");
+    assertThat(gained.title()).isEqualTo("Daily star gains");
 
     PortfolioGrowthModel views =
         (PortfolioGrowthModel)
             factory.from(
                 snapshot(
                     BadgeType.PORTFOLIO_GROWTH,
-                    Period.D30,
+                    Period.ALL,
                     new PortfolioGrowthConfig(
-                        PortfolioGrowthConfig.Mode.TOTAL_STARS, true, BadgeMetric.VIEWS),
+                        PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY, true, BadgeMetric.STARS),
                     Map.of(),
                     Map.of(),
                     List.of(),
@@ -169,7 +169,7 @@ class BadgeRenderModelFactoryMutationTest {
                     null,
                     List.of(),
                     0L));
-    assertThat(views.title()).isEqualTo("Portfolio views growth");
+    assertThat(views.title()).isEqualTo("Monthly star gains");
     assertThat(gained.xLabels()).isEmpty();
 
     TopRepositoriesModel top =

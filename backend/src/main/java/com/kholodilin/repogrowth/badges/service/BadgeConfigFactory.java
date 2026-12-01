@@ -62,7 +62,7 @@ public class BadgeConfigFactory {
                     ? PortfolioGrowthConfig.Mode.TOTAL_STARS
                     : PortfolioGrowthConfig.Mode.valueOf(portfolioMode.toUpperCase(Locale.ROOT)),
                 showOwner == null || showOwner,
-                firstMetricOr(metrics, BadgeMetric.STARS));
+                BadgeMetric.STARS);
         case TOP_REPOSITORIES ->
             new TopRepositoriesConfig(
                 topCount == null ? TopRepositoriesConfig.DEFAULT_COUNT : topCount,

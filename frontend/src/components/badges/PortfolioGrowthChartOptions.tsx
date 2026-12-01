@@ -1,32 +1,44 @@
-import type { BadgeMetric, PortfolioGrowthMode } from "../../lib/badges/types";
-import { REPOSITORY_METRICS } from "../../lib/badges/config";
-import { MetricSelector } from "./MetricSelector";
+import type { BadgePeriod, PortfolioGrowthMode } from "../../lib/badges/types";
 import { SegmentedGroup, SegmentedOption, ToggleRow } from "./segmented";
 
+export function portfolioGroupingCaption(
+  period: BadgePeriod,
+  mode: PortfolioGrowthMode,
+): "Daily" | "Weekly" | "Monthly" {
+  if (mode === "STARS_GAINED_PER_DAY") {
+    if (period === "7d" || period === "30d") {
+      return "Daily";
+    }
+    if (period === "90d") {
+      return "Weekly";
+    }
+    return "Monthly";
+  }
+  if (period === "1y") {
+    return "Weekly";
+  }
+  if (period === "all") {
+    return "Monthly";
+  }
+  return "Daily";
+}
+
 export function PortfolioGrowthChartOptions({
-  metric,
+  period,
   mode,
   showOwner,
-  onMetric,
   onMode,
   onShowOwner,
 }: {
-  metric: BadgeMetric;
+  period: BadgePeriod;
   mode: PortfolioGrowthMode;
   showOwner: boolean;
-  onMetric: (metric: BadgeMetric) => void;
   onMode: (mode: PortfolioGrowthMode) => void;
   onShowOwner: (value: boolean) => void;
 }) {
+  const grouping = portfolioGroupingCaption(period, mode);
   return (
     <div className="space-y-4">
-      <MetricSelector
-        mode="single"
-        label="Metric"
-        value={metric}
-        available={[...REPOSITORY_METRICS]}
-        onChange={onMetric}
-      />
       <div className="space-y-2">
         <p className="text-sm font-medium text-foreground">Chart mode</p>
         <SegmentedGroup label="Portfolio growth mode">
@@ -37,10 +49,13 @@ export function PortfolioGrowthChartOptions({
             selected={mode === "STARS_GAINED_PER_DAY"}
             onClick={() => onMode("STARS_GAINED_PER_DAY")}
           >
-            Gained per day
+            Star gains
           </SegmentedOption>
         </SegmentedGroup>
-        <p className="text-xs text-muted-foreground">All publishable tracked repositories</p>
+        <p className="text-xs text-muted-foreground">{grouping}</p>
+        <p className="text-xs text-muted-foreground">
+          All publishable tracked repositories · Stars
+        </p>
       </div>
       <ToggleRow label="Show owner" checked={showOwner} onChange={onShowOwner} />
     </div>

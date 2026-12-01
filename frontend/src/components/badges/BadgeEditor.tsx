@@ -143,17 +143,10 @@ export function BadgeEditor({
 
       {usesPortfolioOptions(config) && config.type === "PORTFOLIO_GROWTH" && (
         <PortfolioGrowthChartOptions
-          metric={config.metric}
+          period={config.period}
           mode={config.mode}
           showOwner={config.showOwner}
-          onMetric={(metric) => {
-            const next = { ...config, metric };
-            if (!nameTouched) {
-              next.name = defaultNameForType("PORTFOLIO_GROWTH", metric);
-            }
-            patch(next);
-          }}
-          onMode={(mode) => patch({ ...config, mode })}
+          onMode={(mode) => patch({ ...config, mode, metric: "STARS" })}
           onShowOwner={(showOwner) => patch({ ...config, showOwner })}
         />
       )}

@@ -77,7 +77,7 @@ describe("BadgeEditor", () => {
     await user.selectOptions(screen.getByLabelText("Repository"), "2");
 
     await user.click(screen.getByRole("button", { name: "Use growth" }));
-    await user.click(screen.getByRole("button", { name: "Gained per day" }));
+    await user.click(screen.getByRole("button", { name: "Star gains" }));
     expect(screen.getByText("All publishable tracked repositories")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Use top" }));
@@ -96,7 +96,7 @@ describe("BadgeEditor", () => {
     await user.click(screen.getByRole("button", { name: "Use kit" }));
     await user.click(screen.getByRole("button", { name: "Forks" }));
     await user.click(screen.getByRole("button", { name: "Visitors" }));
-    await user.click(screen.getByRole("button", { name: "Gained per day" }));
+    await user.click(screen.getByRole("button", { name: "Star gains" }));
     await user.click(screen.getByRole("button", { name: "10" }));
     await user.click(screen.getByLabelText("Top repositories"));
 

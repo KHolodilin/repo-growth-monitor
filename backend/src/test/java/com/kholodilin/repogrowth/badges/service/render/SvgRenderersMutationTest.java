@@ -9,7 +9,6 @@ import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
 import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
 import com.kholodilin.repogrowth.badges.model.render.CompactBadgeModel;
 import com.kholodilin.repogrowth.badges.model.render.MetricLine;
-import com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel;
 import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
 import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.model.render.ViewCounterModel;
@@ -276,7 +275,7 @@ class SvgRenderersMutationTest {
   void portfolioGrowthExactFrameMissingTotalsAndLabels() {
     String empty =
         portfolio.render(
-            new PortfolioGrowthModel(
+            PortfolioGrowthModels.model(
                 BadgeTheme.LIGHT,
                 "Portfolio star growth",
                 "30d",
@@ -291,18 +290,19 @@ class SvgRenderersMutationTest {
                 List.of("ignored")));
     assertThat(empty)
         .contains("width=\"360\"")
-        .contains("height=\"284\"")
         .contains("href=\"http://localhost:8082/owner\"")
-        .contains("owner · Portfolio star growth")
-        .contains("total —")
-        .contains("gained —")
-        .contains("stroke=\"#3fb950\"");
+        .contains(">Portfolio star growth</text>")
+        .contains(">owner</text>")
+        .contains("total stars")
+        .contains("net change")
+        .contains("No history yet")
+        .contains("stroke=\"#000000\" stroke-width=\"1\"");
 
     String labeled =
         portfolio.render(
-            new PortfolioGrowthModel(
+            PortfolioGrowthModels.model(
                 BadgeTheme.DARK,
-                "Portfolio stars gained",
+                "Daily star gains",
                 "all",
                 "All time",
                 "owner",
@@ -314,23 +314,20 @@ class SvgRenderersMutationTest {
                 List.of(
                     new ChartPoint(LocalDate.of(2024, 1, 1), 10),
                     new ChartPoint(LocalDate.of(2024, 1, 2), 20)),
-                List.of("1 Jan", "", "2 Jan")));
+                List.of("1 Jan", "2 Jan")));
     assertThat(labeled)
-        .contains("height=\"264\"")
-        .contains(">Portfolio stars gained</text>")
-        .doesNotContain("owner ·")
-        .contains("total 100")
-        .contains("gained +5")
+        .contains(">Daily star gains</text>")
+        .doesNotContain(">owner</text>")
+        .contains("net stars")
+        .contains("total stars")
         .contains(">1 Jan</text>")
         .contains(">2 Jan</text>")
-        .contains("x=\"30.0\"")
-        .contains("x=\"330.0\"")
-        .contains("y=\"222\"")
-        .contains("fill=\"#0d1117\"");
+        .contains("fill=\"#0d1117\"")
+        .contains("stroke=\"#ffffff\" stroke-width=\"1\"");
 
     String single =
         portfolio.render(
-            new PortfolioGrowthModel(
+            PortfolioGrowthModels.model(
                 BadgeTheme.LIGHT,
                 "Portfolio star growth",
                 "7d",
@@ -343,7 +340,7 @@ class SvgRenderersMutationTest {
                 PortfolioGrowthConfig.Mode.TOTAL_STARS,
                 List.of(new ChartPoint(LocalDate.of(2024, 1, 1), 1)),
                 List.of("1 Jan")));
-    assertThat(single).contains("height=\"264\"").contains("x=\"30.0\"").contains(">1 Jan</text>");
+    assertThat(single).contains("width=\"360\"").contains(">1 Jan</text>");
   }
 
   @Test

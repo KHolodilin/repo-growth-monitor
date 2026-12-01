@@ -1,7 +1,6 @@
 package com.kholodilin.repogrowth.badges.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.kholodilin.repogrowth.common.model.period.Period;
 import org.junit.jupiter.api.Test;
@@ -15,6 +14,6 @@ class BadgePeriodsTest {
     assertThat(BadgePeriods.parse("all")).isEqualTo(Period.ALL);
     assertThat(BadgePeriods.wire(Period.D30)).isEqualTo("30d");
     assertThat(BadgePeriods.tryParse("1d")).isEmpty();
-    assertThatThrownBy(() -> BadgePeriods.parse("1y")).isInstanceOf(IllegalArgumentException.class);
+    assertThat(BadgePeriods.parse("1y")).isEqualTo(Period.Y1);
   }
 }

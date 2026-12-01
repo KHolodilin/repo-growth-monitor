@@ -12,6 +12,7 @@ import com.kholodilin.repogrowth.badges.model.render.BadgeRenderModel;
 import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
 import com.kholodilin.repogrowth.badges.model.render.CompactBadgeModel;
 import com.kholodilin.repogrowth.badges.model.render.MetricLine;
+import com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthGrouping;
 import com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel;
 import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
 import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
@@ -142,32 +143,56 @@ public class BadgeRenderModelFactory {
 
   private PortfolioGrowthModel portfolio(
       BadgeMetricsSnapshot snapshot, PortfolioGrowthConfig config) {
-    String title = portfolioTitle(config.metric(), config.mode());
-    List<String> labels = xLabels(snapshot.period(), snapshot.portfolioPoints());
+    boolean gains = config.mode() == PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY;
+    PortfolioGrowthGrouping grouping =
+        gains
+            ? PortfolioGrowthGrouping.forGains(snapshot.period())
+            : PortfolioGrowthGrouping.forTotal(snapshot.period());
+    String title = portfolioTitle(grouping, config.mode());
+    List<ChartPoint> points = snapshot.portfolioPoints();
+    List<String> labels = portfolioXLabels(snapshot.period(), grouping, points);
     String ownerLogin = nullToEmpty(snapshot.ownerLogin());
+    String dataDate = LocalDate.now(clock.withZone(ZoneOffset.UTC)).format(DATA_DAY);
+    String plotCaption = gains ? grouping.label() + " change." : "";
     return new PortfolioGrowthModel(
         snapshot.theme(),
         title,
         BadgePeriods.wire(snapshot.period()),
         periodLabel(snapshot.period()),
+        portfolioRangeLabel(snapshot.period(), points),
         ownerLogin,
         config.showOwner(),
         BadgeBrandLinks.ownerPage(embeds.baseUrl(), ownerLogin),
+        dataDate,
         snapshot.portfolioTotal(),
         snapshot.portfolioGained(),
         config.mode(),
-        snapshot.portfolioPoints(),
-        labels);
+        grouping,
+        plotCaption,
+        points,
+        labels,
+        portfolioYLabels(points, gains));
   }
 
-  static String portfolioTitle(BadgeMetric metric, PortfolioGrowthConfig.Mode mode) {
-    BadgeMetric effective = metric == null ? BadgeMetric.STARS : metric;
-    boolean gained = mode == PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY;
-    if (effective == BadgeMetric.STARS) {
-      return gained ? "Portfolio stars gained" : "Portfolio star growth";
+  static String portfolioTitle(PortfolioGrowthGrouping grouping, PortfolioGrowthConfig.Mode mode) {
+    if (mode == PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY) {
+      return grouping.label() + " star gains";
     }
-    String label = effective.label().toLowerCase(Locale.ROOT);
-    return gained ? "Portfolio " + label + " gained" : "Portfolio " + label + " growth";
+    return "Portfolio star growth";
+  }
+
+  /** Legacy helper kept for older tests that pass a metric. */
+  static String portfolioTitle(BadgeMetric metric, PortfolioGrowthConfig.Mode mode) {
+    PortfolioGrowthGrouping grouping =
+        mode == PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY
+            ? PortfolioGrowthGrouping.DAILY
+            : PortfolioGrowthGrouping.DAILY;
+    if (metric != null && metric != BadgeMetric.STARS) {
+      boolean gained = mode == PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY;
+      String label = metric.label().toLowerCase(Locale.ROOT);
+      return gained ? "Portfolio " + label + " gained" : "Portfolio " + label + " growth";
+    }
+    return portfolioTitle(grouping, mode);
   }
 
   private TopRepositoriesModel top(BadgeMetricsSnapshot snapshot, TopRepositoriesConfig config) {
@@ -232,6 +257,7 @@ public class BadgeRenderModelFactory {
       case D7 -> "Last 7 days";
       case D30 -> "Last 30 days";
       case D90 -> "Last 90 days";
+      case Y1 -> "Last year";
       case ALL -> "All time";
       default -> BadgePeriods.wire(period);
     };
@@ -245,9 +271,109 @@ public class BadgeRenderModelFactory {
       case "7d" -> "Last 7 days";
       case "30d" -> "Last 30 days";
       case "90d" -> "Last 90 days";
+      case "1y" -> "Last year";
       case "all" -> "All time";
       default -> wire;
     };
+  }
+
+  static String portfolioRangeLabel(Period period, List<ChartPoint> points) {
+    if (period != Period.ALL && period != Period.Y1) {
+      return "";
+    }
+    if (points == null || points.isEmpty()) {
+      return "";
+    }
+    DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH);
+    LocalDate first = points.getFirst().date();
+    LocalDate last = points.getLast().date();
+    if (first.getYear() == last.getYear() && first.getMonth() == last.getMonth()) {
+      return first.format(fmt);
+    }
+    return first.format(fmt) + " – " + last.format(fmt);
+  }
+
+  static List<String> portfolioYLabels(List<ChartPoint> points, boolean gains) {
+    if (points == null || points.isEmpty()) {
+      return List.of();
+    }
+    long min = points.stream().mapToLong(ChartPoint::value).min().orElse(0L);
+    long max = points.stream().mapToLong(ChartPoint::value).max().orElse(0L);
+    if (!gains && min > 0) {
+      min = 0;
+    }
+    if (gains) {
+      if (min > 0) {
+        min = 0;
+      }
+      if (max < 0) {
+        max = 0;
+      }
+    }
+    if (min == max) {
+      return List.of(formatAxis(min), formatAxis(max == 0 ? 1 : max));
+    }
+    long mid = min + (max - min) / 2;
+    return List.of(formatAxis(min), formatAxis(mid), formatAxis(max));
+  }
+
+  private static String formatAxis(long value) {
+    long abs = Math.abs(value);
+    if (abs >= 1000) {
+      double k = value / 1000.0;
+      if (Math.abs(k - Math.rint(k)) < 0.05) {
+        return String.format(Locale.US, "%.0fk", k);
+      }
+      return String.format(Locale.US, "%.1fk", k);
+    }
+    return Long.toString(value);
+  }
+
+  static List<String> portfolioXLabels(
+      Period period, PortfolioGrowthGrouping grouping, List<ChartPoint> points) {
+    if (points == null || points.isEmpty()) {
+      return List.of();
+    }
+    DateTimeFormatter dayFmt = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH);
+    DateTimeFormatter monthYearFmt = DateTimeFormatter.ofPattern("MMM ''yy", Locale.ENGLISH);
+    DateTimeFormatter formatter =
+        switch (grouping) {
+          case DAILY -> period == Period.D7 || period == Period.D30 ? dayFmt : monthYearFmt;
+          case WEEKLY, MONTHLY -> monthYearFmt;
+        };
+    int targetLabels =
+        switch (period) {
+          case D7, D30 -> 3;
+          case D90 -> 4;
+          case Y1 -> 5;
+          case ALL -> 4;
+          default -> 4;
+        };
+    int n = points.size();
+    List<String> labels = new ArrayList<>(n);
+    for (int i = 0; i < n; i++) {
+      labels.add("");
+    }
+    if (n == 1) {
+      labels.set(0, points.getFirst().date().format(formatter));
+      return labels;
+    }
+    labels.set(0, points.getFirst().date().format(formatter));
+    labels.set(n - 1, points.getLast().date().format(formatter));
+    int inner = Math.max(0, targetLabels - 2);
+    if (inner > 0 && n > 2) {
+      for (int k = 1; k <= inner; k++) {
+        int idx = Math.round(k * (n - 1) / (float) (inner + 1));
+        if (idx <= 0 || idx >= n - 1) {
+          continue;
+        }
+        String candidate = points.get(idx).date().format(formatter);
+        if (!candidate.equals(labels.get(0)) && !candidate.equals(labels.get(n - 1))) {
+          labels.set(idx, candidate);
+        }
+      }
+    }
+    return labels;
   }
 
   private static String periodLabelForTop(BadgeMetric rankBy, Period period) {

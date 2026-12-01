@@ -208,15 +208,14 @@ describe("badges coverage edges", () => {
     const onShowOwner = vi.fn();
     render(
       <PortfolioGrowthChartOptions
-        metric="VIEWS"
+        period="30d"
         mode="TOTAL_STARS"
         showOwner
-        onMetric={vi.fn()}
         onMode={onMode}
         onShowOwner={onShowOwner}
       />,
     );
-    await user.click(screen.getByRole("button", { name: "Gained per day" }));
+    await user.click(screen.getByRole("button", { name: "Star gains" }));
     expect(onMode).toHaveBeenCalledWith("STARS_GAINED_PER_DAY");
     await user.click(screen.getByRole("switch", { name: "Show owner" }));
     expect(onShowOwner).toHaveBeenCalledWith(false);
@@ -251,7 +250,7 @@ describe("badges coverage edges", () => {
     await user.click(screen.getByRole("button", { name: "Move Portfolio growth up" }));
     await user.click(screen.getByRole("button", { name: "Stack vertically" }));
     expect(onLayout).toHaveBeenCalledWith("STACK");
-    await user.click(screen.getByRole("button", { name: "Gained per day" }));
+    await user.click(screen.getByRole("button", { name: "Star gains" }));
     expect(onGrowthMode).toHaveBeenCalledWith("STARS_GAINED_PER_DAY");
     await user.click(screen.getByRole("button", { name: "3" }));
     expect(onTopCount).toHaveBeenCalledWith(3);

@@ -1,5 +1,5 @@
 /** Badge calendar periods (product subset; default 30d). */
-export const BADGE_PERIODS = ["7d", "30d", "90d", "all"] as const;
+export const BADGE_PERIODS = ["7d", "30d", "90d", "1y", "all"] as const;
 export type BadgePeriod = (typeof BADGE_PERIODS)[number];
 
 export const BADGE_THEMES = ["LIGHT", "DARK", "AUTO"] as const;

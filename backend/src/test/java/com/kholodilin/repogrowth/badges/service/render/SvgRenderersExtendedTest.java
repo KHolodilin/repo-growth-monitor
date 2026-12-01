@@ -10,7 +10,6 @@ import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
 import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
 import com.kholodilin.repogrowth.badges.model.render.CompactBadgeModel;
 import com.kholodilin.repogrowth.badges.model.render.MetricLine;
-import com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel;
 import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
 import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.model.render.ViewCounterModel;
@@ -104,9 +103,9 @@ class SvgRenderersExtendedTest {
 
     assertThat(
             portfolio.render(
-                new PortfolioGrowthModel(
+                PortfolioGrowthModels.model(
                     BadgeTheme.DARK,
-                    "Portfolio stars gained",
+                    "Monthly star gains",
                     "all",
                     "All time",
                     "owner",
@@ -117,7 +116,7 @@ class SvgRenderersExtendedTest {
                     PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY,
                     List.of(),
                     List.of())))
-        .contains("Portfolio stars gained");
+        .contains("Monthly star gains");
 
     assertThat(
             cards.render(

@@ -425,7 +425,7 @@ describe("BadgesPage coverage", () => {
       "true",
     );
     expect(screen.getByRole("button", { name: "Stars" })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("button", { name: "Gained per day" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Star gains" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );

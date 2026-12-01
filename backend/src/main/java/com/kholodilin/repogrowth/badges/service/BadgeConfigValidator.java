@@ -131,8 +131,8 @@ public class BadgeConfigValidator {
     if (repositoryId != null) {
       throw ApiException.validation("Portfolio growth badge must not bind a repository");
     }
-    if (!REPOSITORY_ALLOWED.contains(config.metric())) {
-      throw ApiException.validation("Unsupported portfolio metric: " + config.metric());
+    if (config.metric() != BadgeMetric.STARS) {
+      throw ApiException.validation("Portfolio growth supports stars only");
     }
   }
 
