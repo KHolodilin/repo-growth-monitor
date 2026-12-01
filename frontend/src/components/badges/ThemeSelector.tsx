@@ -19,7 +19,7 @@ export function ThemeSelector({
   onPreviewAs?: (theme: "LIGHT" | "DARK") => void;
 }) {
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-2">
       <p className="text-sm font-medium text-foreground">Theme</p>
       <SegmentedGroup label="Badge theme">
         {BADGE_THEMES.map((item) => (
@@ -29,7 +29,7 @@ export function ThemeSelector({
         ))}
       </SegmentedGroup>
       {theme === "AUTO" && (
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
           <p className="text-xs text-muted-foreground">
             Auto uses GitHub README picture markup for light and dark themes.
           </p>

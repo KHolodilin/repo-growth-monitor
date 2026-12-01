@@ -590,7 +590,7 @@ export function BadgesPage() {
       )}
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        <Card aria-label="Badge details" className="space-y-4">
+        <Card aria-label="Badge details" className="flex flex-col gap-3 pb-4">
           <BadgeEditor
             config={config}
             repositories={repositories}
@@ -599,33 +599,31 @@ export function BadgesPage() {
             onChange={onConfigChange}
             onNameTouched={() => setNameTouched(true)}
           />
-          <div aria-label="Appearance" className="!mt-0 space-y-3 border-t border-border pt-3">
+          <div aria-label="Appearance" className="flex flex-col gap-2">
             <ThemeSelector
               theme={config.theme}
               onTheme={(theme) => setConfig({ ...config, theme })}
               previewAs={previewAs}
               onPreviewAs={setPreviewAs}
             />
-            <div className="space-y-2">
-              <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col gap-1.5">
+              <Button
+                type="button"
+                className="w-full"
+                disabled={!canSave}
+                onClick={() => void onSave()}
+              >
+                {saving ? "Saving…" : editing ? "Save changes" : "Save badge & get Markdown"}
+              </Button>
+              {editing && (
                 <Button
                   type="button"
-                  className="w-full"
-                  disabled={!canSave}
-                  onClick={() => void onSave()}
+                  className="w-full border border-border bg-card text-foreground hover:bg-muted"
+                  onClick={onCancelEdit}
                 >
-                  {saving ? "Saving…" : editing ? "Save changes" : "Save badge & get Markdown"}
+                  Cancel
                 </Button>
-                {editing && (
-                  <Button
-                    type="button"
-                    className="w-full border border-border bg-card text-foreground hover:bg-muted"
-                    onClick={onCancelEdit}
-                  >
-                    Cancel
-                  </Button>
-                )}
-              </div>
+              )}
               <p className="text-xs text-muted-foreground">
                 Saves a stable image URL for your README.
               </p>
