@@ -58,8 +58,8 @@ class TopRepositoriesSvgRendererMutationTest {
         .contains("width=\"59\" height=\"6\" rx=\"3\" fill=\"#3fb950\"")
         .contains(">Nov 30, 2026</text>")
         .contains(">Repo Growth Monitor ↗</text>")
-        .contains("href=\"https://github.com/KHolodilin/repo-growth-monitor\"")
-        .contains("xlink:href=\"https://github.com/KHolodilin/repo-growth-monitor\"")
+        .contains("href=\"http://localhost:8082/KHolodilin\"")
+        .contains("xlink:href=\"http://localhost:8082/KHolodilin\"")
         .contains("text-anchor=\"end\"")
         .contains("fill=\"#8b949e\"")
         .contains(">1</text>")
@@ -110,7 +110,7 @@ class TopRepositoriesSvgRendererMutationTest {
         .contains("width=\"51\" height=\"6\" rx=\"3\" fill=\"#3fb950\"")
         .contains(">—</text>")
         .contains(">Repo Growth Monitor ↗</text>")
-        .contains("href=\"https://github.com/KHolodilin/repo-growth-monitor\"");
+        .contains("href=\"http://localhost:8082/acme\"");
   }
 
   @Test
@@ -226,6 +226,7 @@ class TopRepositoriesSvgRendererMutationTest {
         portfolioTotal,
         scopeCount,
         "Nov 30, 2026",
+        "http://localhost:8082/" + owner,
         false,
         false,
         false,

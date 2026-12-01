@@ -17,6 +17,7 @@ import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
 import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
 import com.kholodilin.repogrowth.badges.model.render.ViewCounterModel;
+import com.kholodilin.repogrowth.badges.service.export.EmbedCodeExporter;
 import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import java.time.Clock;
@@ -37,9 +38,11 @@ public class BadgeRenderModelFactory {
       DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH);
 
   private final Clock clock;
+  private final EmbedCodeExporter embeds;
 
-  public BadgeRenderModelFactory(Clock clock) {
+  public BadgeRenderModelFactory(Clock clock, EmbedCodeExporter embeds) {
     this.clock = clock;
+    this.embeds = embeds;
   }
 
   public BadgeRenderModel from(BadgeMetricsSnapshot snapshot) {
@@ -83,9 +86,11 @@ public class BadgeRenderModelFactory {
     }
     String title;
     String subtitle;
+    String brandHref;
     if (profile) {
       title = showOwner ? ownerLogin : "Profile";
       subtitle = showOwner ? "Profile" : "";
+      brandHref = BadgeBrandLinks.ownerPage(embeds.baseUrl(), ownerLogin);
     } else {
       title =
           ownerLogin
@@ -93,6 +98,9 @@ public class BadgeRenderModelFactory {
                   ? ""
                   : "/" + snapshot.repositoryName());
       subtitle = "Repository";
+      brandHref =
+          BadgeBrandLinks.repositoryPage(
+              embeds.baseUrl(), ownerLogin, nullToEmpty(snapshot.repositoryName()));
     }
     return new StatisticsCardModel(
         snapshot.badgeType(),
@@ -104,6 +112,7 @@ public class BadgeRenderModelFactory {
         showMiniCharts,
         showOwner,
         ownerLogin,
+        brandHref,
         lines);
   }
 
@@ -142,13 +151,15 @@ public class BadgeRenderModelFactory {
             ? "Portfolio stars gained"
             : "Portfolio star growth";
     List<String> labels = xLabels(snapshot.period(), snapshot.portfolioPoints());
+    String ownerLogin = nullToEmpty(snapshot.ownerLogin());
     return new PortfolioGrowthModel(
         snapshot.theme(),
         title,
         BadgePeriods.wire(snapshot.period()),
         periodLabel(snapshot.period()),
-        snapshot.ownerLogin(),
+        ownerLogin,
         config.showOwner(),
+        BadgeBrandLinks.ownerPage(embeds.baseUrl(), ownerLogin),
         snapshot.portfolioTotal(),
         snapshot.portfolioGained(),
         config.mode(),
@@ -163,12 +174,13 @@ public class BadgeRenderModelFactory {
     boolean manual = config.selectionMode() == TopRepositoriesConfig.SelectionMode.MANUAL;
     Long portfolioTotal = resolveTopPortfolioTotal(snapshot, config);
     String dataDate = LocalDate.now(clock.withZone(ZoneOffset.UTC)).format(DATA_DAY);
+    String ownerLogin = nullToEmpty(snapshot.ownerLogin());
     return new TopRepositoriesModel(
         snapshot.theme(),
         title,
         periodWire,
         periodLabel,
-        snapshot.ownerLogin(),
+        ownerLogin,
         config.showOwner(),
         config.showPortfolioTotal(),
         config.showComparisonBars(),
@@ -177,6 +189,7 @@ public class BadgeRenderModelFactory {
         portfolioTotal,
         Math.max(snapshot.topScopeCount(), snapshot.topRepositories().size()),
         dataDate,
+        BadgeBrandLinks.ownerPage(embeds.baseUrl(), ownerLogin),
         config.showDescription(),
         config.showLanguage(),
         config.showMiniCharts(),

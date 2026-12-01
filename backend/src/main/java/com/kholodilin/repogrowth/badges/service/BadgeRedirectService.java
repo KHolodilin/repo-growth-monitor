@@ -3,6 +3,7 @@ package com.kholodilin.repogrowth.badges.service;
 import com.kholodilin.repogrowth.badges.model.BadgeRecord;
 import com.kholodilin.repogrowth.badges.model.BadgesSettings;
 import com.kholodilin.repogrowth.badges.repository.BadgeJdbcRepository;
+import com.kholodilin.repogrowth.badges.service.render.BadgeBrandLinks;
 import com.kholodilin.repogrowth.badges.service.tracking.BadgeClickTracker;
 import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
 import com.kholodilin.repogrowth.catalog.model.Repository;
@@ -65,18 +66,19 @@ public class BadgeRedirectService {
     String base = publicBase();
     String period = badge.period().wire();
     return switch (badge.badgeType()) {
-      case PROFILE, VIEW_COUNTER, TOP_REPOSITORIES -> URI.create(base + "/" + owner.login());
+      case PROFILE, VIEW_COUNTER, TOP_REPOSITORIES ->
+          URI.create(BadgeBrandLinks.ownerPage(base, owner.login()));
       case PORTFOLIO_GROWTH ->
-          URI.create(base + "/" + owner.login() + "?tab=stats&period=" + period);
+          URI.create(BadgeBrandLinks.ownerPage(base, owner.login()) + "?tab=stats&period=" + period);
       case REPOSITORY -> {
         if (badge.repositoryId() == null) {
-          yield URI.create(base + "/" + owner.login());
+          yield URI.create(BadgeBrandLinks.ownerPage(base, owner.login()));
         }
         Repository repo = repositories.get(badge.repositoryId());
         if (!PublicRoutes.repository(repo.name())) {
           throw ApiException.notFound("Badge not found");
         }
-        yield URI.create(base + "/" + owner.login() + "/" + repo.name());
+        yield URI.create(BadgeBrandLinks.repositoryPage(base, owner.login(), repo.name()));
       }
     };
   }

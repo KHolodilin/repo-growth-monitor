@@ -11,6 +11,7 @@ public record PortfolioGrowthModel(
     String periodLabel,
     String ownerLogin,
     boolean showOwner,
+    String brandHref,
     Long total,
     Long gained,
     PortfolioGrowthConfig.Mode mode,
@@ -26,6 +27,9 @@ public record PortfolioGrowthModel(
     }
     if (periodLabel == null) {
       periodLabel = "";
+    }
+    if (brandHref == null) {
+      brandHref = "";
     }
   }
 }

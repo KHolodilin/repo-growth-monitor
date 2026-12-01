@@ -2,20 +2,45 @@ package com.kholodilin.repogrowth.badges.service.render;
 
 import com.kholodilin.repogrowth.badges.model.SvgEscape;
 
-/** Shared product URLs for badge SVG chrome (matches frontend {@code PROJECT_GITHUB}). */
+/**
+ * Shared RGM site URLs and SVG footer chrome for badge brand links. Paths match public pretty
+ * routes {@code /{owner}} and {@code /{owner}/{repo}} (same destinations as badge redirects /
+ * markdown embeds).
+ */
 public final class BadgeBrandLinks {
-  public static final String PROJECT_GITHUB = "https://github.com/KHolodilin/repo-growth-monitor";
   public static final String FOOTER_LABEL = "Repo Growth Monitor ↗";
 
   private BadgeBrandLinks() {}
 
+  /** Public owner profile / dashboard page on the RGM site. */
+  public static String ownerPage(String publicBase, String ownerLogin) {
+    String login = ownerLogin == null ? "" : ownerLogin.trim();
+    if (login.isEmpty()) {
+      return trimSlash(publicBase);
+    }
+    return join(publicBase, login);
+  }
+
+  /** Public repository page on the RGM site. */
+  public static String repositoryPage(String publicBase, String ownerLogin, String repositoryName) {
+    String login = ownerLogin == null ? "" : ownerLogin.trim();
+    String repo = repositoryName == null ? "" : repositoryName.trim();
+    if (login.isEmpty()) {
+      return trimSlash(publicBase);
+    }
+    if (repo.isEmpty()) {
+      return ownerPage(publicBase, login);
+    }
+    return join(publicBase, login + "/" + repo);
+  }
+
   /** Footer brand text wrapped in a working product link (href + xlink:href). */
-  public static String footerLink(int x, int y, String fill, String fontFamily) {
-    String href = SvgEscape.attr(PROJECT_GITHUB);
+  public static String footerLink(String href, int x, int y, String fill, String fontFamily) {
+    String safeHref = SvgEscape.attr(href == null ? "" : href);
     return "<a href=\""
-        + href
+        + safeHref
         + "\" xlink:href=\""
-        + href
+        + safeHref
         + "\" target=\"_blank\" rel=\"noopener noreferrer\">"
         + "<text x=\""
         + x
@@ -28,5 +53,20 @@ public final class BadgeBrandLinks {
         + "\">"
         + SvgEscape.text(FOOTER_LABEL)
         + "</text></a>";
+  }
+
+  private static String join(String publicBase, String path) {
+    String base = trimSlash(publicBase);
+    if (base.isEmpty()) {
+      return "/" + path;
+    }
+    return base + "/" + path;
+  }
+
+  private static String trimSlash(String value) {
+    if (value == null || value.isBlank()) {
+      return "";
+    }
+    return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
   }
 }

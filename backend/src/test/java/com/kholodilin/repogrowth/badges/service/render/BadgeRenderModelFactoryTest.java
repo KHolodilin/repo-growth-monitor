@@ -13,7 +13,10 @@ import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
 import com.kholodilin.repogrowth.badges.model.render.CompactBadgeModel;
 import com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
+import com.kholodilin.repogrowth.badges.model.BadgesSettings;
 import com.kholodilin.repogrowth.badges.service.BadgeTestSupport;
+import com.kholodilin.repogrowth.badges.service.export.EmbedCodeExporter;
+import com.kholodilin.repogrowth.common.model.AppSettings;
 import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import java.time.LocalDate;
@@ -24,7 +27,7 @@ import org.junit.jupiter.api.Test;
 class BadgeRenderModelFactoryTest {
   @Test
   void mapsSnapshotVariantsAndXLabels() {
-    BadgeRenderModelFactory factory = new BadgeRenderModelFactory(BadgeTestSupport.FIXED_CLOCK);
+    BadgeRenderModelFactory factory = new BadgeRenderModelFactory(BadgeTestSupport.FIXED_CLOCK, testEmbeds());
     ProfileBadgeConfig compact =
         new ProfileBadgeConfig(
             BadgeFormat.COMPACT, List.of(BadgeMetric.STARS), false, false, true, true);
@@ -95,4 +98,11 @@ class BadgeRenderModelFactoryTest {
                     new ChartPoint(LocalDate.of(2024, 1, 3), 3))))
         .isNotEmpty();
   }
+
+  private static EmbedCodeExporter testEmbeds() {
+    return new EmbedCodeExporter(
+        new AppSettings("UTC", "http://localhost:8082", null),
+        new BadgesSettings(null, 100, java.time.Duration.ofMinutes(1), 1000, 30));
+  }
+
 }

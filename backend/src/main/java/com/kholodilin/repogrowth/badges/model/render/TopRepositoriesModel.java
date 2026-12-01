@@ -17,6 +17,7 @@ public record TopRepositoriesModel(
     Long portfolioTotal,
     int scopeCount,
     String dataDate,
+    String brandHref,
     boolean showDescription,
     boolean showLanguage,
     boolean showMiniCharts,
@@ -36,6 +37,9 @@ public record TopRepositoriesModel(
     }
     if (dataDate == null) {
       dataDate = "";
+    }
+    if (brandHref == null) {
+      brandHref = "";
     }
   }
 }

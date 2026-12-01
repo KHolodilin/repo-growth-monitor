@@ -49,6 +49,7 @@ class SvgRenderersExtendedTest {
                 true,
                 true,
                 "owner",
+                "http://localhost:8082/owner",
                 allMetrics));
     assertThat(card).contains("path").contains("fill=\"#3fb950\"");
 
@@ -109,6 +110,7 @@ class SvgRenderersExtendedTest {
                     "All time",
                     "owner",
                     true,
+                    "http://localhost:8082/owner",
                     null,
                     null,
                     PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY,
@@ -128,6 +130,7 @@ class SvgRenderersExtendedTest {
                     false,
                     true,
                     "acme",
+                    "http://localhost:8082/acme/demo",
                     List.of(MetricLine.of(BadgeMetric.STARS, null, null, false, "30d")))))
         .contains("acme")
         .contains("—");
@@ -154,6 +157,7 @@ class SvgRenderersExtendedTest {
                 12L,
                 2,
                 "30 Nov 2026",
+                "http://localhost:8082/acme",
                 false,
                 false,
                 false,

@@ -44,6 +44,7 @@ class SvgRenderersTest {
                 true,
                 true,
                 "owner<script>",
+                "http://localhost:8082/owner<script>",
                 List.of(
                     MetricLine.withSparkline(
                         BadgeMetric.STARS,
@@ -79,6 +80,7 @@ class SvgRenderersTest {
                     "Last 30 days",
                     "owner",
                     true,
+                    "http://localhost:8082/owner",
                     100L,
                     5L,
                     PortfolioGrowthConfig.Mode.TOTAL_STARS,

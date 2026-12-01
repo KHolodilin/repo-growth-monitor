@@ -12,6 +12,8 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
   private static final int WIDTH = 360;
   private static final int CHART_W = 300;
   private static final int CHART_H = 120;
+  private static final int FOOTER = 24;
+  private static final String FONT = "Segoe UI,Helvetica,Arial,sans-serif";
 
   @Override
   public BadgeType type() {
@@ -24,7 +26,7 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
       throw new IllegalArgumentException("PortfolioGrowthModel required");
     }
     BadgeThemeColors colors = BadgeThemeColors.of(chart.theme());
-    int height = chart.showOwner() && !chart.ownerLogin().isBlank() ? 260 : 240;
+    int height = (chart.showOwner() && !chart.ownerLogin().isBlank() ? 260 : 240) + FOOTER;
     String path = SparklinePath.path(chart.points(), CHART_W, CHART_H);
     String total = chart.total() == null ? "—" : NumberFormat.formatExact(chart.total());
     String gained = chart.gained() == null ? "—" : NumberFormat.formatChange(chart.gained());
@@ -42,7 +44,7 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
             .append(String.format(java.util.Locale.US, "%.1f", x))
             .append(
                 "\" y=\""
-                    + (height - 18)
+                    + (height - 18 - FOOTER)
                     + "\" text-anchor=\"middle\" font-family=\"Segoe UI,Helvetica,Arial,sans-serif\" font-size=\"10\" fill=\"")
             .append(colors.muted())
             .append("\">")
@@ -56,7 +58,7 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
       heading = chart.ownerLogin() + " · " + chart.title();
     }
 
-    return "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\""
+    return "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\""
         + WIDTH
         + "\" height=\""
         + height
@@ -86,6 +88,7 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
         + colors.barGreen()
         + "\" stroke-width=\"2\" transform=\"translate(30,72)\"/>"
         + labels
+        + BadgeBrandLinks.footerLink(chart.brandHref(), WIDTH - 16, height - 12, colors.muted(), FONT)
         + "</svg>";
   }
 }

@@ -91,12 +91,14 @@ class SvgRenderersMutationTest {
                 true,
                 true,
                 "owner",
+                "http://localhost:8082/owner",
                 List.of(
                     MetricLine.withSparkline(BadgeMetric.STARS, 10L, 2L, true, "30d", spark),
                     MetricLine.of(BadgeMetric.FORKS, null, null, false, "30d"))));
     assertThat(svg)
         .contains("width=\"360\"")
-        .contains("height=\"152\"")
+        .contains("height=\"164\"")
+        .contains("href=\"http://localhost:8082/owner\"")
         .contains("Profile · Last 30 days")
         .contains("Stars · 30d")
         .contains(">10</text>")
@@ -120,9 +122,11 @@ class SvgRenderersMutationTest {
                 false,
                 false,
                 "owner",
+                "http://localhost:8082/owner/demo",
                 List.of(MetricLine.of(BadgeMetric.STARS, 4L, 9L, false, "30d"))));
     assertThat(svg)
-        .contains("height=\"112\"")
+        .contains("height=\"124\"")
+        .contains("href=\"http://localhost:8082/owner/demo\"")
         .contains(">Repository</text>")
         .doesNotContain("+9")
         .doesNotContain(">owner</text>");
@@ -139,9 +143,11 @@ class SvgRenderersMutationTest {
                 false,
                 true,
                 "acme",
+                "http://localhost:8082/acme/demo",
                 List.of(MetricLine.of(BadgeMetric.STARS, 4L, -1L, true, "7d"))));
     assertThat(withOwner)
-        .contains("height=\"128\"")
+        .contains("height=\"140\"")
+        .contains("href=\"http://localhost:8082/acme/demo\"")
         .contains(">acme</text>")
         .contains("Repository · Last 7 days")
         .contains("Stars · 7d")
@@ -159,6 +165,7 @@ class SvgRenderersMutationTest {
                 "Last 30 days",
                 "owner",
                 true,
+                "http://localhost:8082/owner",
                 null,
                 null,
                 PortfolioGrowthConfig.Mode.TOTAL_STARS,
@@ -166,7 +173,8 @@ class SvgRenderersMutationTest {
                 List.of("ignored")));
     assertThat(empty)
         .contains("width=\"360\"")
-        .contains("height=\"260\"")
+        .contains("height=\"284\"")
+        .contains("href=\"http://localhost:8082/owner\"")
         .contains("owner · Portfolio star growth")
         .contains("total —")
         .contains("gained —")
@@ -181,6 +189,7 @@ class SvgRenderersMutationTest {
                 "All time",
                 "owner",
                 false,
+                "http://localhost:8082/owner",
                 100L,
                 5L,
                 PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY,
@@ -189,7 +198,7 @@ class SvgRenderersMutationTest {
                     new ChartPoint(LocalDate.of(2024, 1, 2), 20)),
                 List.of("1 Jan", "", "2 Jan")));
     assertThat(labeled)
-        .contains("height=\"240\"")
+        .contains("height=\"264\"")
         .contains(">Portfolio stars gained</text>")
         .doesNotContain("owner ·")
         .contains("total 100")
@@ -210,12 +219,13 @@ class SvgRenderersMutationTest {
                 "Last 7 days",
                 "",
                 true,
+                "",
                 1L,
                 0L,
                 PortfolioGrowthConfig.Mode.TOTAL_STARS,
                 List.of(new ChartPoint(LocalDate.of(2024, 1, 1), 1)),
                 List.of("1 Jan")));
-    assertThat(single).contains("height=\"240\"").contains("x=\"30.0\"").contains(">1 Jan</text>");
+    assertThat(single).contains("height=\"264\"").contains("x=\"30.0\"").contains(">1 Jan</text>");
   }
 
   @Test
@@ -278,6 +288,7 @@ class SvgRenderersMutationTest {
             false,
             true,
             "owner",
+            "http://localhost:8082/owner",
             List.of(MetricLine.of(BadgeMetric.STARS, 2L, null, false, "30d")));
     assertThat(profile.render(compactModel)).contains("height=\"32\"");
     assertThat(profile.render(cardModel)).contains("width=\"360\"");
@@ -303,6 +314,7 @@ class SvgRenderersMutationTest {
                 false,
                 true,
                 "owner",
+                "http://localhost:8082/owner",
                 lines));
     for (BadgeMetric metric : BadgeMetric.values()) {
       assertThat(svg).contains(MetricIconPaths.path(metric));

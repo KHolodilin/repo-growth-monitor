@@ -16,7 +16,10 @@ import com.kholodilin.repogrowth.badges.model.render.MetricLine;
 import com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel;
 import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
+import com.kholodilin.repogrowth.badges.model.BadgesSettings;
 import com.kholodilin.repogrowth.badges.service.BadgeTestSupport;
+import com.kholodilin.repogrowth.badges.service.export.EmbedCodeExporter;
+import com.kholodilin.repogrowth.common.model.AppSettings;
 import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import java.time.LocalDate;
@@ -27,7 +30,7 @@ import org.junit.jupiter.api.Test;
 
 class BadgeRenderModelFactoryMutationTest {
   private final BadgeRenderModelFactory factory =
-      new BadgeRenderModelFactory(BadgeTestSupport.FIXED_CLOCK);
+      new BadgeRenderModelFactory(BadgeTestSupport.FIXED_CLOCK, testEmbeds());
 
   @Test
   void xLabelsUseExactStepsPerPeriod() {
@@ -267,4 +270,11 @@ class BadgeRenderModelFactoryMutationTest {
         profileViews,
         true);
   }
+
+  private static EmbedCodeExporter testEmbeds() {
+    return new EmbedCodeExporter(
+        new AppSettings("UTC", "http://localhost:8082", null),
+        new BadgesSettings(null, 100, java.time.Duration.ofMinutes(1), 1000, 30));
+  }
+
 }

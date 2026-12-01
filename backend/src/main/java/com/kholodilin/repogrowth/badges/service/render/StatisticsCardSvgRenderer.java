@@ -12,6 +12,9 @@ import org.springframework.stereotype.Component;
 public class StatisticsCardSvgRenderer {
   private static final int WIDTH = 360;
   private static final int RX = 10;
+  private static final int PAD = 16;
+  private static final int FOOTER = 28;
+  private static final String FONT = "Segoe UI,Helvetica,Arial,sans-serif";
 
   public String render(BadgeRenderModel model) {
     if (!(model instanceof StatisticsCardModel card)) {
@@ -20,9 +23,9 @@ public class StatisticsCardSvgRenderer {
     BadgeThemeColors colors = BadgeThemeColors.of(card.theme());
     int rows = Math.max(1, card.metrics().size());
     int headerLines = card.showOwner() && card.badgeType() == BadgeType.REPOSITORY ? 72 : 56;
-    int height = headerLines + rows * 40 + 16;
+    int height = headerLines + rows * 40 + FOOTER;
     StringBuilder svg = new StringBuilder();
-    svg.append("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"")
+    svg.append("<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"")
         .append(WIDTH)
         .append("\" height=\"")
         .append(height)
@@ -119,6 +122,9 @@ public class StatisticsCardSvgRenderer {
       }
       y += 40;
     }
+    int footerY = height - 12;
+    svg.append(
+        BadgeBrandLinks.footerLink(card.brandHref(), WIDTH - PAD, footerY, colors.muted(), FONT));
     svg.append("</svg>");
     return svg.toString();
   }

@@ -206,7 +206,8 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     body.append(divider(y, colors));
     y += 16;
     body.append(mutedText(top.dataDate(), PAD, y, 11, colors));
-    body.append(BadgeBrandLinks.footerLink(WIDTH - PAD, y, colors.muted(), FONT));
+    body.append(
+        BadgeBrandLinks.footerLink(top.brandHref(), WIDTH - PAD, y, colors.muted(), FONT));
 
     return "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\""
         + WIDTH

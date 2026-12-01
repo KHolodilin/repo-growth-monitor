@@ -14,6 +14,7 @@ public record StatisticsCardModel(
     boolean showMiniCharts,
     boolean showOwner,
     String ownerLogin,
+    String brandHref,
     List<MetricLine> metrics)
     implements BadgeRenderModel {
 
@@ -21,6 +22,9 @@ public record StatisticsCardModel(
     metrics = metrics == null ? List.of() : List.copyOf(metrics);
     if (ownerLogin == null) {
       ownerLogin = "";
+    }
+    if (brandHref == null) {
+      brandHref = "";
     }
   }
 }

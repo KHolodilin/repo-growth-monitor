@@ -33,6 +33,7 @@ public final class TopRepositoriesModelSamples {
             : null,
         Math.max(3, items.size()),
         "30 Nov 2026",
+        "http://localhost:8082/" + ownerLogin,
         showDescription,
         showLanguage,
         showMiniCharts,
