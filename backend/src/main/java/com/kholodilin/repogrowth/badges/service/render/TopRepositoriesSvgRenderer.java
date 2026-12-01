@@ -24,13 +24,16 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
   private static final int VALUE_CLUSTER = 40;
   private static final int BAR_W = 102;
 
-  /** Middle comparison strips (Appendix A6 5px). First/last rows use {@link #BAR_H_EDGE}. */
+  /** Comparison strip height (Appendix A6 5px) — same for every row (no edge thickness hack). */
   private static final int BAR_H = 5;
 
   private static final int BAR_RX = 2;
 
-  /** Unmistakably thicker first/last comparison strips at 360px (middle stays 5px). */
-  private static final int BAR_H_EDGE = 16;
+  /**
+   * First and last comparison fills (white). Middle rows keep normative Dark green {@code
+   * #3fb950} via {@link BadgeThemeColors#barGreen()}; height stays {@link #BAR_H} for every row.
+   */
+  private static final String BAR_FILL_EDGE = "#ffffff";
 
   private static final int BAR_GAP = 8;
   private static final int ROW_GAP = 8;
@@ -179,9 +182,8 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
 
       if (bars) {
         int last = top.items().size();
-        int barH = rank == 1 || rank == last ? BAR_H_EDGE : BAR_H;
         // Keep strip centered on the value/icon cluster (~rowTop+9.5).
-        int barY = rowTop + 9 - barH / 2;
+        int barY = rowTop + 9 - BAR_H / 2;
         body.append("<rect x=\"")
             .append(barX)
             .append("\" y=\"")
@@ -189,7 +191,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
             .append("\" width=\"")
             .append(BAR_W)
             .append("\" height=\"")
-            .append(barH)
+            .append(BAR_H)
             .append("\" rx=\"")
             .append(BAR_RX)
             .append("\" fill=\"")
@@ -204,11 +206,11 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
               .append("\" width=\"")
               .append(barFill)
               .append("\" height=\"")
-              .append(barH)
+              .append(BAR_H)
               .append("\" rx=\"")
               .append(BAR_RX)
               .append("\" fill=\"")
-              .append(colors.barGreen())
+              .append(barFillColor(rank, last, colors))
               .append("\"/>");
         }
       }
@@ -265,6 +267,14 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
 
   private static String trackColor(BadgeThemeColors colors) {
     return colors.background().equalsIgnoreCase("#0d1117") ? "#21262d" : "#eaeef2";
+  }
+
+  /** Comparison bar fill: first+last white; middle = normative green {@code #3fb950}. */
+  private static String barFillColor(int rank, int last, BadgeThemeColors colors) {
+    if (rank == 1 || rank == last) {
+      return BAR_FILL_EDGE;
+    }
+    return colors.barGreen();
   }
 
   private static long maxDisplayedValue(List<TopRepoItem> items) {
