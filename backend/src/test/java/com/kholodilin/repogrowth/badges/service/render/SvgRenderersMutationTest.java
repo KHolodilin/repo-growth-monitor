@@ -45,6 +45,20 @@ class SvgRenderersMutationTest {
   }
 
   @Test
+  void badgeSvgEdgeDividersAreThemeAwareAndFullWidth() {
+    BadgeThemeColors dark = BadgeThemeColors.of(BadgeTheme.DARK);
+    BadgeThemeColors light = BadgeThemeColors.of(BadgeTheme.LIGHT);
+    assertThat(BadgeSvgDividers.edgeStroke(dark)).isEqualTo("#ffffff");
+    assertThat(BadgeSvgDividers.edgeStroke(light)).isEqualTo("#000000");
+    assertThat(BadgeSvgDividers.edge(12, dark, 360))
+        .isEqualTo(
+            "<line x1=\"0\" y1=\"12\" x2=\"360\" y2=\"12\" stroke=\"#ffffff\" stroke-width=\"1\"/>");
+    assertThat(BadgeSvgDividers.edge(20, light, 360))
+        .isEqualTo(
+            "<line x1=\"0\" y1=\"20\" x2=\"360\" y2=\"20\" stroke=\"#000000\" stroke-width=\"1\"/>");
+  }
+
+  @Test
   void statisticsCardCoversOwnerPeriodAndZeroChangeBranches() {
     String ownerOnly =
         cards.render(
@@ -160,7 +174,10 @@ class SvgRenderersMutationTest {
         .contains(">—</text>")
         .contains("fill=\"#3fb950\"")
         .contains("fill=\"#0d1117\"")
-        .contains("stroke=\"#30363d\" stroke-width=\"2\"")
+        .contains("x1=\"0\"")
+        .contains("x2=\"360\"")
+        .contains("stroke=\"#ffffff\" stroke-width=\"1\"")
+        .contains("stroke=\"#30363d\" stroke-width=\"1\"")
         .contains(">Dec 1, 2026</text>")
         .contains("vs prev. 30d")
         .contains(">Trend</text>");
@@ -188,7 +205,9 @@ class SvgRenderersMutationTest {
         .contains("href=\"http://localhost:8082/owner/demo\"")
         .contains(">Repository statistics</text>")
         .contains(">demo</text>")
-        .contains("stroke=\"#d0d7de\" stroke-width=\"2\"")
+        .contains("x1=\"0\"")
+        .contains("x2=\"360\"")
+        .contains("stroke=\"#000000\" stroke-width=\"1\"")
         .doesNotContain("+9")
         .doesNotContain("vs prev.")
         .doesNotContain(">Trend</text>")
@@ -243,7 +262,10 @@ class SvgRenderersMutationTest {
                     MetricLine.of(BadgeMetric.VISITORS, 3144L, null, true, "30d"))));
     assertThat(svg)
         .contains("...")
-        .contains("stroke=\"#30363d\" stroke-width=\"2\"")
+        .contains("x1=\"0\"")
+        .contains("x2=\"360\"")
+        .contains("stroke=\"#ffffff\" stroke-width=\"1\"")
+        .contains("stroke=\"#30363d\" stroke-width=\"1\"")
         .contains("Repository statistics")
         .contains("northstar · Last 30 days")
         .contains("fill=\"#58a6ff\"")

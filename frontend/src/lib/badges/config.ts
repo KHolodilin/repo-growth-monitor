@@ -297,5 +297,5 @@ export function toggleMetric(metrics: BadgeMetric[], metric: BadgeMetric): Badge
 }
 
 export function metricLimitForFormat(format: "STATISTICS_CARD" | "COMPACT"): number {
-  return format === "COMPACT" ? 3 : 4;
+  return format === "COMPACT" ? 3 : 8;
 }

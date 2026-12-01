@@ -58,6 +58,8 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
       heading = chart.ownerLogin() + " · " + chart.title();
     }
 
+    int headerEdgeY = 58;
+    int footerEdgeY = height - FOOTER;
     return "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\""
         + WIDTH
         + "\" height=\""
@@ -66,7 +68,11 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
         + WIDTH
         + " "
         + height
-        + "\"><rect width=\"100%\" height=\"100%\" rx=\"10\" fill=\""
+        + "\"><rect x=\"0.5\" y=\"0.5\" width=\""
+        + (WIDTH - 1)
+        + "\" height=\""
+        + (height - 1)
+        + "\" rx=\"10\" fill=\""
         + colors.background()
         + "\" stroke=\""
         + colors.border()
@@ -82,12 +88,15 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
         + SvgEscape.text(total)
         + " · gained "
         + SvgEscape.text(gained)
-        + "</text><path d=\""
+        + "</text>"
+        + BadgeSvgDividers.edge(headerEdgeY, colors, WIDTH)
+        + "<path d=\""
         + path
         + "\" fill=\"none\" stroke=\""
         + colors.barGreen()
         + "\" stroke-width=\"2\" transform=\"translate(30,72)\"/>"
         + labels
+        + BadgeSvgDividers.edge(footerEdgeY, colors, WIDTH)
         + BadgeBrandLinks.footerLink(
             chart.brandHref(), WIDTH - 16, height - 12, colors.muted(), FONT)
         + "</svg>";

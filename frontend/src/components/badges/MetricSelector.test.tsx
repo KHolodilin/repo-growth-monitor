@@ -44,4 +44,38 @@ describe("MetricSelector groups", () => {
     await user.click(screen.getByRole("button", { name: "Stars" }));
     expect(onToggle).toHaveBeenCalledWith("STARS");
   });
+
+  it("allows selecting all eight repository statistics metrics", () => {
+    const available = [
+      "STARS",
+      "FORKS",
+      "WATCHERS",
+      "CONTRIBUTORS",
+      "VIEWS",
+      "VISITORS",
+      "CLONES",
+      "UNIQUE_CLONERS",
+    ] as const;
+    render(
+      <MetricSelector
+        available={[...available]}
+        selected={[...available]}
+        format="STATISTICS_CARD"
+        onToggle={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Selected 8 of 8")).toBeInTheDocument();
+    for (const name of [
+      "Stars",
+      "Forks",
+      "Watchers",
+      "Contributors",
+      "Views",
+      "Visitors",
+      "Clones",
+      "Unique cloners",
+    ]) {
+      expect(screen.getByRole("button", { name })).not.toBeDisabled();
+    }
+  });
 });

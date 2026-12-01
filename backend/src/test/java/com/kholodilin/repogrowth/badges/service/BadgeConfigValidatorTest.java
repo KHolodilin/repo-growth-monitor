@@ -73,6 +73,25 @@ class BadgeConfigValidatorTest {
         10L,
         Period.D30);
     validator.validate(
+        BadgeType.REPOSITORY,
+        new RepositoryBadgeConfig(
+            BadgeFormat.STATISTICS_CARD,
+            List.of(
+                BadgeMetric.STARS,
+                BadgeMetric.FORKS,
+                BadgeMetric.WATCHERS,
+                BadgeMetric.UNIQUE_CONTRIBUTORS,
+                BadgeMetric.VIEWS,
+                BadgeMetric.VISITORS,
+                BadgeMetric.CLONES,
+                BadgeMetric.UNIQUE_CLONERS),
+            true,
+            true,
+            true),
+        1L,
+        10L,
+        Period.D30);
+    validator.validate(
         BadgeType.PORTFOLIO_GROWTH, PortfolioGrowthConfig.defaults(), 1L, null, Period.ALL);
     validator.validate(
         BadgeType.TOP_REPOSITORIES, TopRepositoriesConfig.defaults(), 1L, null, Period.D30);
@@ -277,6 +296,29 @@ class BadgeConfigValidatorTest {
                     false,
                     false,
                     false,
+                    true),
+                1L,
+                null,
+                Period.D30))
+        .isInstanceOf(ApiException.class);
+    assertThatThrownBy(() ->
+            validator.validate(
+                BadgeType.PROFILE,
+                new ProfileBadgeConfig(
+                    BadgeFormat.STATISTICS_CARD,
+                    List.of(
+                        BadgeMetric.STARS,
+                        BadgeMetric.FORKS,
+                        BadgeMetric.WATCHERS,
+                        BadgeMetric.UNIQUE_CONTRIBUTORS,
+                        BadgeMetric.VIEWS,
+                        BadgeMetric.VISITORS,
+                        BadgeMetric.CLONES,
+                        BadgeMetric.UNIQUE_CLONERS,
+                        BadgeMetric.REPOSITORIES),
+                    false,
+                    false,
+                    true,
                     true),
                 1L,
                 null,

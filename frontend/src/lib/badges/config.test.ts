@@ -7,6 +7,7 @@ import {
   isBadgeTheme,
   kitChildConfigs,
   portfolioDefaultName,
+  metricLimitForFormat,
   toggleMetric,
   usesDisplayOptions,
   usesKitOptions,
@@ -144,6 +145,11 @@ describe("badges config", () => {
     expect(toggleMetric(["STARS"], "FORKS")).toEqual(["STARS", "FORKS"]);
     expect(toggleMetric(["STARS", "FORKS"], "STARS")).toEqual(["FORKS"]);
     expect(toggleMetric(["STARS"], "STARS")).toEqual(["STARS"]);
+  });
+
+  it("limits statistics-card metrics to eight and compact to three", () => {
+    expect(metricLimitForFormat("STATISTICS_CARD")).toBe(8);
+    expect(metricLimitForFormat("COMPACT")).toBe(3);
   });
 
   it("maps enabled kit blocks to child badge configs in README order", () => {

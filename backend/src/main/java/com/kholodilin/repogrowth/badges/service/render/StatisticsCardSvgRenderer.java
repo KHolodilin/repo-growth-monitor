@@ -25,8 +25,6 @@ public class StatisticsCardSvgRenderer {
   private static final int SPARK_H = 20;
   private static final int ICON = 16;
   private static final int CHANGE_COL = 58;
-  private static final int HEADER_SEP = 2;
-  private static final int ROW_SEP = 1;
   private static final String FONT = "Segoe UI,Helvetica,Arial,sans-serif";
 
   public String render(BadgeRenderModel model) {
@@ -89,7 +87,7 @@ public class StatisticsCardSvgRenderer {
           linkedText(card.brandHref(), PAD, headerY + 36, 13, "600", colors.accent(), repoText));
     }
 
-    svg.append(divider(headerDividerY, colors.border(), HEADER_SEP, 0, WIDTH));
+    svg.append(BadgeSvgDividers.edge(headerDividerY, colors, WIDTH));
 
     int colY = headerDividerY + 8 + 12;
     svg.append(text(PAD, colY, 11, null, colors.muted(), "Metric"));
@@ -106,7 +104,9 @@ public class StatisticsCardSvgRenderer {
     for (int i = 0; i < card.metrics().size(); i++) {
       MetricLine line = card.metrics().get(i);
       if (i > 0) {
-        svg.append(divider(rowY, colors.border(), ROW_SEP, PAD, WIDTH - PAD));
+        svg.append(
+            BadgeSvgDividers.horizontal(
+                rowY, colors.border(), BadgeSvgDividers.STROKE, PAD, WIDTH - PAD));
       }
       int baseline = rowY + 24;
       svg.append(MetricIconPaths.icon(line.metric(), colors.barGreen(), PAD, rowY + 12, ICON));
@@ -150,7 +150,7 @@ public class StatisticsCardSvgRenderer {
     }
 
     int footerDividerY = height - FOOTER;
-    svg.append(divider(footerDividerY, colors.border(), ROW_SEP, PAD, WIDTH - PAD));
+    svg.append(BadgeSvgDividers.edge(footerDividerY, colors, WIDTH));
     int footerY = height - 12;
     if (card.dataDate() != null && !card.dataDate().isBlank()) {
       svg.append(text(PAD, footerY, 11, null, colors.muted(), card.dataDate()));
@@ -245,21 +245,5 @@ public class StatisticsCardSvgRenderer {
         + "\" target=\"_blank\" rel=\"noopener noreferrer\">"
         + text(x, y, size, weight, fill, content)
         + "</a>";
-  }
-
-  private static String divider(int y, String stroke, int strokeWidth, int x1, int x2) {
-    return "<line x1=\""
-        + x1
-        + "\" y1=\""
-        + y
-        + "\" x2=\""
-        + x2
-        + "\" y2=\""
-        + y
-        + "\" stroke=\""
-        + stroke
-        + "\" stroke-width=\""
-        + strokeWidth
-        + "\"/>";
   }
 }

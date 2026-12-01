@@ -154,7 +154,10 @@ export function ProfileKitOptions({
           label="Traffic metrics"
           available={TRAFFIC_AVAILABLE}
           selected={trafficMetrics}
-          onToggle={(metric) => toggleMetric(trafficMetrics, metric, onTrafficMetrics, 4)}
+          limit={TRAFFIC_AVAILABLE.length}
+          onToggle={(metric) =>
+            toggleMetric(trafficMetrics, metric, onTrafficMetrics, TRAFFIC_AVAILABLE.length)
+          }
         />
       )}
 

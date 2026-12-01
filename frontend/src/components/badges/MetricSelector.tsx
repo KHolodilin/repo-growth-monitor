@@ -61,7 +61,7 @@ export function MetricSelector(props: MetricSelectorProps) {
   }
 
   const { selected, format, onToggle, limit } = props;
-  const max = limit ?? (format === "COMPACT" ? 3 : 4);
+  const max = limit ?? (format === "COMPACT" ? 3 : 8);
   const atLimit = selected.length >= max;
 
   return (

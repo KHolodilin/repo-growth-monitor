@@ -37,14 +37,6 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
   private static final int BAR_GAP = 8;
   private static final int ROW_GAP = 8;
 
-  /** Row dividers keep theme border gray. */
-  private static final int DIVIDER_STROKE = 1;
-
-  /** First/last section dividers: white on Dark, black on Light. */
-  private static final String DIVIDER_STROKE_EDGE_DARK = "#ffffff";
-
-  private static final String DIVIDER_STROKE_EDGE_LIGHT = "#000000";
-
   private static final String FONT = "Segoe UI,Helvetica,Arial,sans-serif";
 
   @Override
@@ -118,7 +110,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     }
 
     y += 6;
-    body.append(divider(y, edgeDividerStroke(colors), DIVIDER_STROKE));
+    body.append(BadgeSvgDividers.edge(y, colors, WIDTH));
     y += 16;
 
     String sectionLabel =
@@ -134,7 +126,9 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     int rank = 1;
     for (TopRepoItem item : top.items()) {
       y += ROW_GAP;
-      body.append(divider(y, colors.border(), DIVIDER_STROKE));
+      body.append(
+          BadgeSvgDividers.horizontal(
+              y, colors.border(), BadgeSvgDividers.STROKE, PAD, WIDTH - PAD));
       y += ROW_GAP;
 
       int rowTop = y;
@@ -231,7 +225,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     }
 
     y += ROW_GAP;
-    body.append(divider(y, edgeDividerStroke(colors), DIVIDER_STROKE));
+    body.append(BadgeSvgDividers.edge(y, colors, WIDTH));
     y += 16;
     body.append(mutedText(top.dataDate(), PAD, y, 11, colors));
     body.append(BadgeBrandLinks.footerLink(top.brandHref(), WIDTH - PAD, y, colors.muted(), FONT));
@@ -293,13 +287,6 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     return colors.background().equalsIgnoreCase("#0d1117") ? "#21262d" : "#eaeef2";
   }
 
-  /** Dark: white edge dividers; Light: black. */
-  private static String edgeDividerStroke(BadgeThemeColors colors) {
-    return colors.background().equalsIgnoreCase("#0d1117")
-        ? DIVIDER_STROKE_EDGE_DARK
-        : DIVIDER_STROKE_EDGE_LIGHT;
-  }
-
   private static long maxDisplayedValue(List<TopRepoItem> items) {
     long max = 0;
     for (TopRepoItem item : items) {
@@ -320,22 +307,6 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
       return BadgeMetric.STARS;
     }
     return BadgeMetric.tryParse(label).orElse(BadgeMetric.STARS);
-  }
-
-  private static String divider(int y, String stroke, int strokeWidth) {
-    return "<line x1=\""
-        + PAD
-        + "\" y1=\""
-        + y
-        + "\" x2=\""
-        + (WIDTH - PAD)
-        + "\" y2=\""
-        + y
-        + "\" stroke=\""
-        + stroke
-        + "\" stroke-width=\""
-        + strokeWidth
-        + "\"/>";
   }
 
   private static String titleText(String text, int x, int y, BadgeThemeColors colors) {
