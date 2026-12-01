@@ -210,4 +210,85 @@ describe("badges preview race", () => {
     );
     expect(svgOnly.at(-1)).toBe("ready");
   });
+
+  it("wraps mixed SVG+HTML kit children for iframe preview", async () => {
+    previewBadge
+      .mockResolvedValueOnce(markup("<svg>compact</svg>"))
+      .mockResolvedValueOnce(
+        markup('<div data-rgm-top="1">top-html</div>', "text/html;charset=utf-8"),
+      )
+      .mockResolvedValueOnce(markup("   "));
+
+    const states: { status: string; svg: string | null; contentType: string | null }[] = [];
+    await loadPreview(
+      1,
+      {
+        ...defaultConfig("PROFILE_KIT"),
+        blocks: {
+          compactProfile: true,
+          repositoryTraffic: false,
+          portfolioGrowth: false,
+          topRepositories: true,
+        },
+      } as ReturnType<typeof defaultConfig>,
+      1,
+      (_g, state) => {
+        states.push({ status: state.status, svg: state.svg, contentType: state.contentType });
+      },
+    );
+    const ready = states.at(-1);
+    expect(ready?.status).toBe("ready");
+    expect(ready?.contentType).toBe("text/html");
+    expect(ready?.svg).toContain("<!DOCTYPE html>");
+    expect(ready?.svg).toContain('class="rgm-kit-svg"');
+    expect(ready?.svg).toContain("<svg>compact</svg>");
+    expect(ready?.svg).toContain('data-rgm-top="1"');
+  });
+
+  it("joins an empty kit when every child preview is blank", async () => {
+    previewBadge.mockResolvedValueOnce(markup("  ")).mockResolvedValueOnce(markup("\n"));
+    const states: { status: string; message: string | null }[] = [];
+    await loadPreview(
+      1,
+      {
+        ...defaultConfig("PROFILE_KIT"),
+        blocks: {
+          compactProfile: true,
+          repositoryTraffic: true,
+          portfolioGrowth: false,
+          topRepositories: false,
+        },
+      } as ReturnType<typeof defaultConfig>,
+      1,
+      (_g, state) => states.push({ status: state.status, message: state.message }),
+    );
+    expect(states.at(-1)?.status).toBe("empty");
+    expect(states.at(-1)?.message).toBe("Enable at least one kit block to preview.");
+  });
+
+  it("returns empty kit markup when aborted between child previews", async () => {
+    const controller = new AbortController();
+    previewBadge.mockImplementationOnce(async () => {
+      controller.abort();
+      return markup("<svg>compact</svg>");
+    });
+
+    const states: string[] = [];
+    await loadPreview(
+      1,
+      {
+        ...defaultConfig("PROFILE_KIT"),
+        blocks: {
+          compactProfile: true,
+          repositoryTraffic: true,
+          portfolioGrowth: false,
+          topRepositories: false,
+        },
+      } as ReturnType<typeof defaultConfig>,
+      1,
+      (_g, state) => states.push(state.status),
+      controller.signal,
+    );
+    expect(states.at(-1)).toBe("loading");
+  });
 });
