@@ -96,7 +96,9 @@ describe("MetricSelector groups", () => {
         onToggle={vi.fn()}
       />,
     );
-    expect(screen.getByText(`Selected ${PROFILE_METRICS.length} of ${PROFILE_METRICS.length}`)).toBeInTheDocument();
+    expect(
+      screen.getByText(`Selected ${PROFILE_METRICS.length} of ${PROFILE_METRICS.length}`),
+    ).toBeInTheDocument();
     expect(screen.getByText("Profile:")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Profile views" })).not.toBeDisabled();
     expect(screen.getByRole("button", { name: "Views" })).not.toBeDisabled();
