@@ -183,16 +183,12 @@ public class BadgeRenderModelFactory {
 
   /** Legacy helper kept for older tests that pass a metric. */
   static String portfolioTitle(BadgeMetric metric, PortfolioGrowthConfig.Mode mode) {
-    PortfolioGrowthGrouping grouping =
-        mode == PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY
-            ? PortfolioGrowthGrouping.DAILY
-            : PortfolioGrowthGrouping.DAILY;
     if (metric != null && metric != BadgeMetric.STARS) {
       boolean gained = mode == PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY;
       String label = metric.label().toLowerCase(Locale.ROOT);
       return gained ? "Portfolio " + label + " gained" : "Portfolio " + label + " growth";
     }
-    return portfolioTitle(grouping, mode);
+    return portfolioTitle(PortfolioGrowthGrouping.DAILY, mode);
   }
 
   private TopRepositoriesModel top(BadgeMetricsSnapshot snapshot, TopRepositoriesConfig config) {
