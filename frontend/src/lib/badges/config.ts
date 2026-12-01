@@ -15,11 +15,14 @@ import type {
 export const DEFAULT_BADGE_PERIOD: BadgePeriod = "30d";
 export const DEFAULT_BADGE_THEME: BadgeTheme = "DARK";
 
+/** Full Profile statistics-card set (must stay selectable together under the Profile limit). */
 export const PROFILE_METRICS: BadgeMetric[] = [
   "STARS",
   "FORKS",
   "WATCHERS",
   "CONTRIBUTORS",
+  "PROFILE_VIEWS",
+  "REPOSITORIES",
   "VIEWS",
   "VISITORS",
   "CLONES",
@@ -298,4 +301,18 @@ export function toggleMetric(metrics: BadgeMetric[], metric: BadgeMetric): Badge
 
 export function metricLimitForFormat(format: "STATISTICS_CARD" | "COMPACT"): number {
   return format === "COMPACT" ? 3 : 8;
+}
+
+/** Profile offers PROFILE_VIEWS/REPOSITORIES beyond the repository eight; cap to the offered set. */
+export function metricLimitForBadge(
+  format: "STATISTICS_CARD" | "COMPACT",
+  type: BadgeType,
+): number {
+  if (format === "COMPACT") {
+    return metricLimitForFormat(format);
+  }
+  if (type === "PROFILE") {
+    return PROFILE_METRICS.length;
+  }
+  return metricLimitForFormat(format);
 }

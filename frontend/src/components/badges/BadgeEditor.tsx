@@ -1,7 +1,7 @@
 import {
   PROFILE_METRICS,
   REPOSITORY_METRICS,
-  metricLimitForFormat,
+  metricLimitForBadge,
   toggleMetric,
   usesDisplayOptions,
   usesKitOptions,
@@ -11,7 +11,7 @@ import {
   usesRepository,
   usesTopOptions,
 } from "../../lib/badges/config";
-import type { BadgeConfig } from "../../lib/badges/types";
+import type { BadgeConfig, BadgeMetric } from "../../lib/badges/types";
 import { DisplayOptions } from "./DisplayOptions";
 import { MetricSelector } from "./MetricSelector";
 import { PeriodSelector } from "./PeriodSelector";
@@ -110,15 +110,25 @@ export function BadgeEditor({
       {usesMetrics(config) && (config.type === "PROFILE" || config.type === "REPOSITORY") && (
         <MetricSelector
           available={config.type === "PROFILE" ? PROFILE_METRICS : REPOSITORY_METRICS}
-          selected={config.metrics}
+          selected={profileSelectedMetrics(config)}
           format={config.format}
-          limit={metricLimitForFormat(config.format)}
+          limit={metricLimitForBadge(config.format, config.type)}
           onToggle={(metric) => {
-            const limit = metricLimitForFormat(config.format);
-            if (!config.metrics.includes(metric) && config.metrics.length >= limit) {
+            const limit = metricLimitForBadge(config.format, config.type);
+            const current = profileSelectedMetrics(config);
+            if (!current.includes(metric) && current.length >= limit) {
               return;
             }
-            patch({ ...config, metrics: toggleMetric(config.metrics, metric) });
+            const metrics = toggleMetric(current, metric);
+            if (config.type === "PROFILE") {
+              patch({
+                ...config,
+                metrics,
+                includeProfileViews: metrics.includes("PROFILE_VIEWS"),
+              });
+              return;
+            }
+            patch({ ...config, metrics });
           }}
         />
       )}
@@ -219,4 +229,15 @@ export function BadgeEditor({
       )}
     </div>
   );
+}
+
+/** Surface legacy includeProfileViews as a selected PROFILE_VIEWS pill. */
+function profileSelectedMetrics(config: BadgeConfig): BadgeMetric[] {
+  if (config.type !== "PROFILE") {
+    return config.type === "REPOSITORY" ? config.metrics : [];
+  }
+  if (config.includeProfileViews && !config.metrics.includes("PROFILE_VIEWS")) {
+    return [...config.metrics, "PROFILE_VIEWS"];
+  }
+  return config.metrics;
 }

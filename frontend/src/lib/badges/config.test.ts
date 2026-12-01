@@ -7,6 +7,7 @@ import {
   isBadgeTheme,
   kitChildConfigs,
   portfolioDefaultName,
+  metricLimitForBadge,
   metricLimitForFormat,
   toggleMetric,
   usesDisplayOptions,
@@ -150,6 +151,9 @@ describe("badges config", () => {
   it("limits statistics-card metrics to eight and compact to three", () => {
     expect(metricLimitForFormat("STATISTICS_CARD")).toBe(8);
     expect(metricLimitForFormat("COMPACT")).toBe(3);
+    expect(metricLimitForBadge("STATISTICS_CARD", "REPOSITORY")).toBe(8);
+    expect(metricLimitForBadge("STATISTICS_CARD", "PROFILE")).toBe(10);
+    expect(metricLimitForBadge("COMPACT", "PROFILE")).toBe(3);
   });
 
   it("maps enabled kit blocks to child badge configs in README order", () => {

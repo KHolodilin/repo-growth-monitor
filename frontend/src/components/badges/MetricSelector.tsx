@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { BadgeFormat, BadgeMetric } from "../../lib/badges/types";
+import { ProfileMetricGroup } from "./ProfileMetricGroup";
 import { RepositoryStatsMetricGroup } from "./RepositoryStatsMetricGroup";
 import { TrafficMetricGroup } from "./TrafficMetricGroup";
 
@@ -50,6 +51,11 @@ export function MetricSelector(props: MetricSelectorProps) {
           isSelected={(metric) => value === metric}
           onPick={onChange}
         />
+        <ProfileMetricGroup
+          metrics={available}
+          isSelected={(metric) => value === metric}
+          onPick={onChange}
+        />
         <TrafficMetricGroup
           metrics={available}
           isSelected={(metric) => value === metric}
@@ -73,6 +79,12 @@ export function MetricSelector(props: MetricSelectorProps) {
         </p>
       </div>
       <RepositoryStatsMetricGroup
+        metrics={available}
+        isSelected={(metric) => selected.includes(metric)}
+        onPick={onToggle}
+        isDisabled={(metric) => !selected.includes(metric) && atLimit}
+      />
+      <ProfileMetricGroup
         metrics={available}
         isSelected={(metric) => selected.includes(metric)}
         onPick={onToggle}

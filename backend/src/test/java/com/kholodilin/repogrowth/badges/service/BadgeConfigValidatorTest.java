@@ -301,6 +301,28 @@ class BadgeConfigValidatorTest {
                 null,
                 Period.D30))
         .isInstanceOf(ApiException.class);
+    validator.validate(
+        BadgeType.PROFILE,
+        new ProfileBadgeConfig(
+            BadgeFormat.STATISTICS_CARD,
+            List.of(
+                BadgeMetric.STARS,
+                BadgeMetric.FORKS,
+                BadgeMetric.WATCHERS,
+                BadgeMetric.UNIQUE_CONTRIBUTORS,
+                BadgeMetric.PROFILE_VIEWS,
+                BadgeMetric.REPOSITORIES,
+                BadgeMetric.VIEWS,
+                BadgeMetric.VISITORS,
+                BadgeMetric.CLONES,
+                BadgeMetric.UNIQUE_CLONERS),
+            false,
+            false,
+            true,
+            true),
+        1L,
+        null,
+        Period.D30);
     assertThatThrownBy(() ->
             validator.validate(
                 BadgeType.PROFILE,
@@ -311,11 +333,13 @@ class BadgeConfigValidatorTest {
                         BadgeMetric.FORKS,
                         BadgeMetric.WATCHERS,
                         BadgeMetric.UNIQUE_CONTRIBUTORS,
+                        BadgeMetric.PROFILE_VIEWS,
+                        BadgeMetric.REPOSITORIES,
                         BadgeMetric.VIEWS,
                         BadgeMetric.VISITORS,
                         BadgeMetric.CLONES,
                         BadgeMetric.UNIQUE_CLONERS,
-                        BadgeMetric.REPOSITORIES),
+                        BadgeMetric.STARS_GAINED),
                     false,
                     false,
                     true,

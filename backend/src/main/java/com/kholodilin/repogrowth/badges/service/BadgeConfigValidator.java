@@ -180,8 +180,9 @@ public class BadgeConfigValidator {
     if (format == BadgeFormat.COMPACT && metrics.size() > 6) {
       throw ApiException.validation("Compact badge supports at most 6 metrics");
     }
-    if (format == BadgeFormat.STATISTICS_CARD && metrics.size() > 8) {
-      throw ApiException.validation("Statistics card supports at most 8 metrics");
+    // Profile offers 10 (stats + profile extras + traffic); repository offers 8.
+    if (format == BadgeFormat.STATISTICS_CARD && metrics.size() > 10) {
+      throw ApiException.validation("Statistics card supports at most 10 metrics");
     }
     Set<BadgeMetric> seen = EnumSet.noneOf(BadgeMetric.class);
     for (BadgeMetric metric : metrics) {
