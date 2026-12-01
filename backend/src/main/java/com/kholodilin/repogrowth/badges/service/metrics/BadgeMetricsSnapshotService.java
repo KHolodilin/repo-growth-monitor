@@ -124,7 +124,7 @@ public class BadgeMetricsSnapshotService {
       }
       case PortfolioGrowthConfig c -> {
         // Portfolio growth TZ is stars-only; legacy metric field is ignored for series.
-        PortfolioSeries series = portfolioSeries(scoped, period, c.mode(), BadgeMetric.STARS);
+        PortfolioSeries series = portfolioSeries(scoped, period, c.mode());
         portfolioPoints = series.points();
         portfolioTotal = series.total();
         portfolioGained = series.gained();
@@ -319,11 +319,10 @@ public class BadgeMetricsSnapshotService {
   }
 
   private PortfolioSeries portfolioSeries(
-      List<Repository> scoped, Period period, PortfolioGrowthConfig.Mode mode, BadgeMetric metric) {
+      List<Repository> scoped, Period period, PortfolioGrowthConfig.Mode mode) {
     if (scoped.isEmpty()) {
       return new PortfolioSeries(List.of(), null, null);
     }
-    // Stars-only portfolio series (TZ). Metric argument retained for call-site clarity.
     return portfolioStatsSeries(scoped, period, mode, BadgeMetric.STARS);
   }
 

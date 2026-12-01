@@ -101,11 +101,4 @@ public class BadgeConfigFactory {
     }
     return out;
   }
-
-  private static BadgeMetric firstMetricOr(List<String> metrics, BadgeMetric fallback) {
-    if (metrics == null || metrics.isEmpty()) {
-      return fallback;
-    }
-    return BadgeMetric.parse(metrics.getFirst());
-  }
 }
