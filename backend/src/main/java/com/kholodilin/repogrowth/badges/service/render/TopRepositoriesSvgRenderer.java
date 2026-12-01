@@ -32,10 +32,10 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
   private static final int BAR_GAP = 8;
   private static final int ROW_GAP = 8;
 
-  /** Section dividers under title/summary and above footer (row dividers stay 1). */
+  /** Row dividers keep theme border gray; first/last section dividers use white stroke. */
   private static final int DIVIDER_STROKE = 1;
 
-  private static final int DIVIDER_STROKE_EDGE = 2;
+  private static final String DIVIDER_STROKE_EDGE_COLOR = "#ffffff";
 
   private static final String FONT = "Segoe UI,Helvetica,Arial,sans-serif";
 
@@ -108,7 +108,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     }
 
     y += 6;
-    body.append(divider(y, colors, DIVIDER_STROKE_EDGE));
+    body.append(divider(y, DIVIDER_STROKE_EDGE_COLOR, DIVIDER_STROKE));
     y += 16;
 
     String sectionLabel =
@@ -124,7 +124,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     int rank = 1;
     for (TopRepoItem item : top.items()) {
       y += ROW_GAP;
-      body.append(divider(y, colors, DIVIDER_STROKE));
+      body.append(divider(y, colors.border(), DIVIDER_STROKE));
       y += ROW_GAP;
 
       int rowTop = y;
@@ -219,7 +219,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     }
 
     y += ROW_GAP;
-    body.append(divider(y, colors, DIVIDER_STROKE_EDGE));
+    body.append(divider(y, DIVIDER_STROKE_EDGE_COLOR, DIVIDER_STROKE));
     y += 16;
     body.append(mutedText(top.dataDate(), PAD, y, 11, colors));
     body.append(BadgeBrandLinks.footerLink(top.brandHref(), WIDTH - PAD, y, colors.muted(), FONT));
@@ -290,7 +290,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     return BadgeMetric.tryParse(label).orElse(BadgeMetric.STARS);
   }
 
-  private static String divider(int y, BadgeThemeColors colors, int strokeWidth) {
+  private static String divider(int y, String stroke, int strokeWidth) {
     return "<line x1=\""
         + PAD
         + "\" y1=\""
@@ -300,7 +300,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
         + "\" y2=\""
         + y
         + "\" stroke=\""
-        + colors.border()
+        + stroke
         + "\" stroke-width=\""
         + strokeWidth
         + "\"/>";
