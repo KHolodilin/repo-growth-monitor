@@ -24,10 +24,15 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
   private static final int VALUE_CLUSTER = 40;
   private static final int BAR_W = 102;
 
-  /** Appendix A6 comparison strip: 5–6px; keep the thinner end so Live matches normative/local. */
+  /** Middle comparison strips (Appendix A6 5px). First/last rows use {@link #BAR_H_EDGE}. */
   private static final int BAR_H = 5;
 
   private static final int BAR_RX = 2;
+
+  /** Slightly thicker first and last comparison strips. */
+  private static final int BAR_H_EDGE = 7;
+
+  private static final int BAR_RX_EDGE = 2;
   private static final int BAR_GAP = 8;
   private static final int ROW_GAP = 8;
   private static final String FONT = "Segoe UI,Helvetica,Arial,sans-serif";
@@ -174,7 +179,11 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
       body.append(valueText(valueLabel, valueX + 16, rowTop + 13, 14, colors));
 
       if (bars) {
-        int barY = rowTop + 7;
+        boolean edge = rank == 1 || rank == top.items().size();
+        int barH = edge ? BAR_H_EDGE : BAR_H;
+        int barRx = edge ? BAR_RX_EDGE : BAR_RX;
+        // Keep strip centered on the value/icon cluster (~rowTop+9.5).
+        int barY = rowTop + 9 - barH / 2;
         body.append("<rect x=\"")
             .append(barX)
             .append("\" y=\"")
@@ -182,9 +191,9 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
             .append("\" width=\"")
             .append(BAR_W)
             .append("\" height=\"")
-            .append(BAR_H)
+            .append(barH)
             .append("\" rx=\"")
-            .append(BAR_RX)
+            .append(barRx)
             .append("\" fill=\"")
             .append(trackColor(colors))
             .append("\"/>");
@@ -197,9 +206,9 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
               .append("\" width=\"")
               .append(barFill)
               .append("\" height=\"")
-              .append(BAR_H)
+              .append(barH)
               .append("\" rx=\"")
-              .append(BAR_RX)
+              .append(barRx)
               .append("\" fill=\"")
               .append(colors.barGreen())
               .append("\"/>");
