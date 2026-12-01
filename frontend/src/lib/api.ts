@@ -110,7 +110,8 @@ async function request(path: string, init?: RequestInit, allowCsrfRetry = true):
     if (response.status === 403) {
       throw new ApiError(403, message || "Admin role required");
     }
-    throw new ApiError(response.status, message);
+    const detail = message.trim() || `Request failed (${response.status})`;
+    throw new ApiError(response.status, detail);
   }
   return response;
 }

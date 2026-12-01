@@ -173,6 +173,20 @@ describe("api", () => {
       }),
     );
     await expect(api("/api/v1/admin/x")).rejects.toThrow("async body");
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce({
+        ok: false,
+        status: 500,
+        statusText: "Internal Server Error",
+        json: () => ({ message: "" }),
+      }),
+    );
+    await expect(api("/api/v1/admin/x")).rejects.toMatchObject({
+      status: 500,
+      message: "Request failed (500)",
+    });
   });
   it("includes credentials on resource reads", async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, text: () => "{}" });

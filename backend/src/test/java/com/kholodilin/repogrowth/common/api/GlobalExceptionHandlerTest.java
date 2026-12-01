@@ -44,6 +44,18 @@ class GlobalExceptionHandlerTest {
   }
 
   @Test
+  void replacesBlankApiExceptionMessagesWithStableFallbacks() {
+    var blankNotFound = handler.handleApi(ApiException.notFound(""));
+    assertThat(blankNotFound.getBody().message()).isEqualTo("Not found");
+
+    var blankValidation = handler.handleApi(ApiException.validation("   "));
+    assertThat(blankValidation.getBody().message()).isEqualTo("Invalid request");
+
+    var blankForbidden = handler.handleApi(ApiException.forbidden(null));
+    assertThat(blankForbidden.getBody().message()).isEqualTo("ADMIN role required");
+  }
+
+  @Test
   void mapsIdempotencyGitHubAndUnknownFailures() {
     HttpServletRequest request = mock(HttpServletRequest.class);
     when(request.getRequestURI()).thenReturn("/x");

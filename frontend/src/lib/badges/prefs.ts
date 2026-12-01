@@ -1,4 +1,4 @@
-import { readJsonCookie, writeJsonCookie } from "../cookies";
+import { readJsonCookie } from "../cookies";
 import { defaultConfig } from "./config";
 import {
   BADGE_PERIODS,
@@ -20,7 +20,10 @@ export const BADGE_UI_TYPES = [
 
 export type BadgeUiType = (typeof BADGE_UI_TYPES)[number];
 
+/** Legacy cookie name — drafts now live in localStorage to avoid Cookie header bloat. */
 export const BADGES_UI_COOKIE = "rgm-badges-ui-v1";
+
+export const BADGES_UI_STORAGE_KEY = "rgm-badges-ui-v1";
 
 /** New visits without a query open Top repositories (Appendix A2). */
 export const DEFAULT_BADGE_UI_TYPE: BadgeUiType = "TOP_REPOSITORIES";
@@ -74,9 +77,50 @@ function parsePrefs(value: unknown): BadgesUiPrefs | null {
   return { type, configs };
 }
 
+function clearLegacyCookie() {
+  if (typeof document === "undefined") {
+    return;
+  }
+  document.cookie = `${BADGES_UI_COOKIE}=; path=/; max-age=0; SameSite=Lax`;
+}
+
+function readStoredPrefs(): BadgesUiPrefs | null {
+  if (typeof localStorage !== "undefined") {
+    try {
+      const raw = localStorage.getItem(BADGES_UI_STORAGE_KEY);
+      if (raw) {
+        const parsed = parsePrefs(JSON.parse(raw));
+        if (parsed) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Corrupt localStorage — fall through to cookie migration / defaults.
+    }
+  }
+  const fromCookie = readJsonCookie(BADGES_UI_COOKIE, parsePrefs);
+  if (fromCookie) {
+    writeStoredPrefs(fromCookie);
+    clearLegacyCookie();
+    return fromCookie;
+  }
+  return null;
+}
+
+function writeStoredPrefs(prefs: BadgesUiPrefs) {
+  if (typeof localStorage !== "undefined") {
+    try {
+      localStorage.setItem(BADGES_UI_STORAGE_KEY, JSON.stringify(prefs));
+    } catch {
+      // Quota / private mode — drafts are best-effort.
+    }
+  }
+  clearLegacyCookie();
+}
+
 export function readBadgesUiPrefs(): BadgesUiPrefs {
   return (
-    readJsonCookie(BADGES_UI_COOKIE, parsePrefs) ?? {
+    readStoredPrefs() ?? {
       type: DEFAULT_BADGE_UI_TYPE,
       configs: {},
     }
@@ -90,7 +134,7 @@ export function writeBadgesUiConfig(config: BadgeConfig) {
   const current = readBadgesUiPrefs();
   current.type = config.type;
   current.configs[config.type] = config;
-  writeJsonCookie(BADGES_UI_COOKIE, current);
+  writeStoredPrefs(current);
 }
 
 /** Initial editor config: repository deep-link wins, else last cookie choice, else Profile kit. */

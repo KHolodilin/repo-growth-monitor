@@ -151,11 +151,12 @@ export function BadgesPage() {
         }
         if (err instanceof ApiError && err.status === 403) {
           setOwnerStatus("forbidden");
-          setOwnerMessage(err.message);
+          setOwnerMessage(err.message.trim() || "Admin role required");
           return;
         }
         setOwnerStatus("error");
-        setOwnerMessage(err instanceof Error ? err.message : "Failed to load owner");
+        const detail = err instanceof Error ? err.message.trim() : "";
+        setOwnerMessage(detail || "Failed to load owner");
       });
     return () => {
       cancelled = true;
@@ -529,6 +530,13 @@ export function BadgesPage() {
   }
 
   if (ownerStatus === "forbidden" || ownerStatus === "error" || ownerStatus === "missing") {
+    const alertText =
+      ownerMessage?.trim() ||
+      (ownerStatus === "forbidden"
+        ? "Admin role required"
+        : ownerStatus === "missing"
+          ? `Owner “${ownerParam ?? "unknown"}” was not found.`
+          : "Failed to load owner");
     return (
       <div className="space-y-6">
         <ConstructorBreadcrumb owner={ownerParam ?? "Owner"} />
@@ -540,7 +548,7 @@ export function BadgesPage() {
               : "rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900"
           }
         >
-          {ownerMessage}
+          {alertText}
         </p>
         {me.ownerLogin && (
           <Link

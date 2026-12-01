@@ -169,6 +169,14 @@ describe("BadgesPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("was not found");
   });
 
+  it("never shows an empty owner error banner", async () => {
+    findOwnerByLogin.mockRejectedValueOnce(new ApiError(500, ""));
+    renderAt("/admin/owners/northstar/badges");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Failed to load owner");
+    expect(alert.textContent?.trim()).not.toBe("");
+  });
+
   it("ignores stale preview responses", async () => {
     findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
     api.mockResolvedValue({ items: [], nextCursor: null });

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { defaultConfig } from "./config";
 import {
   BADGES_UI_COOKIE,
+  BADGES_UI_STORAGE_KEY,
   BADGE_UI_TYPES,
   DEFAULT_BADGE_UI_TYPE,
   configForUiType,
@@ -12,6 +13,7 @@ import {
 
 beforeEach(() => {
   document.cookie = `${BADGES_UI_COOKIE}=; path=/; max-age=0`;
+  localStorage.removeItem(BADGES_UI_STORAGE_KEY);
 });
 
 describe("badges UI prefs", () => {
@@ -113,6 +115,7 @@ describe("badges UI prefs", () => {
     }
     expect(restored.period).toBe("30d");
     expect(restored.theme).toBe(messy.theme);
+    expect(localStorage.getItem(BADGES_UI_STORAGE_KEY)).toBeTruthy();
   });
 
   it("skips null stored configs when parsing cookies", () => {
@@ -167,6 +170,7 @@ describe("badges UI prefs", () => {
     expect(initialBadgeConfig(null).type).toBe("TOP_REPOSITORIES");
 
     writeBadgesUiConfig(defaultConfig("PROFILE"));
+    localStorage.removeItem(BADGES_UI_STORAGE_KEY);
     document.cookie = `${BADGES_UI_COOKIE}=${encodeURIComponent(
       JSON.stringify({
         type: "REPOSITORY",
@@ -181,5 +185,12 @@ describe("badges UI prefs", () => {
       throw new Error("expected repository");
     }
     expect(next.repositoryId).toBe(5);
+  });
+
+  it("stores drafts in localStorage and clears the legacy cookie", () => {
+    document.cookie = `${BADGES_UI_COOKIE}=stale; path=/`;
+    writeBadgesUiConfig(defaultConfig("PROFILE"));
+    expect(localStorage.getItem(BADGES_UI_STORAGE_KEY)).toContain("PROFILE");
+    expect(document.cookie.includes(`${BADGES_UI_COOKIE}=`)).toBe(false);
   });
 });
