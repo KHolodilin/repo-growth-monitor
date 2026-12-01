@@ -372,7 +372,9 @@ class BadgeImageRedirectExportExtendedTest {
             0,
             Instant.EPOCH,
             Instant.EPOCH);
-    assertThat(slash.markdown(autoPortfolio)).contains("width=\"100%\"").contains("picture");
+    assertThat(slash.markdown(autoPortfolio))
+        .contains("picture")
+        .doesNotContain("width=\"100%\"");
     BadgeRecord repo =
         new BadgeRecord(
             2L,
