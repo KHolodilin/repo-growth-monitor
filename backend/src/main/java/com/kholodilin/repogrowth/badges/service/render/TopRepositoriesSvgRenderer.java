@@ -32,10 +32,13 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
   private static final int BAR_GAP = 8;
   private static final int ROW_GAP = 8;
 
-  /** Row dividers keep theme border gray; first/last section dividers use white stroke. */
+  /** Row dividers keep theme border gray. */
   private static final int DIVIDER_STROKE = 1;
 
-  private static final String DIVIDER_STROKE_EDGE_COLOR = "#ffffff";
+  /** First/last section dividers: white on Dark, black on Light. */
+  private static final String DIVIDER_STROKE_EDGE_DARK = "#ffffff";
+
+  private static final String DIVIDER_STROKE_EDGE_LIGHT = "#000000";
 
   private static final String FONT = "Segoe UI,Helvetica,Arial,sans-serif";
 
@@ -108,7 +111,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     }
 
     y += 6;
-    body.append(divider(y, DIVIDER_STROKE_EDGE_COLOR, DIVIDER_STROKE));
+    body.append(divider(y, edgeDividerStroke(colors), DIVIDER_STROKE));
     y += 16;
 
     String sectionLabel =
@@ -219,7 +222,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     }
 
     y += ROW_GAP;
-    body.append(divider(y, DIVIDER_STROKE_EDGE_COLOR, DIVIDER_STROKE));
+    body.append(divider(y, edgeDividerStroke(colors), DIVIDER_STROKE));
     y += 16;
     body.append(mutedText(top.dataDate(), PAD, y, 11, colors));
     body.append(BadgeBrandLinks.footerLink(top.brandHref(), WIDTH - PAD, y, colors.muted(), FONT));
@@ -266,6 +269,13 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
 
   private static String trackColor(BadgeThemeColors colors) {
     return colors.background().equalsIgnoreCase("#0d1117") ? "#21262d" : "#eaeef2";
+  }
+
+  /** Dark: white edge dividers; Light: black. */
+  private static String edgeDividerStroke(BadgeThemeColors colors) {
+    return colors.background().equalsIgnoreCase("#0d1117")
+        ? DIVIDER_STROKE_EDGE_DARK
+        : DIVIDER_STROKE_EDGE_LIGHT;
   }
 
   private static long maxDisplayedValue(List<TopRepoItem> items) {

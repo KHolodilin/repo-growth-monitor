@@ -110,7 +110,8 @@ class TopRepositoriesSvgRendererMutationTest {
         .contains("fill=\"#eaeef2\"")
         .contains("width=\"102\" height=\"5\" rx=\"2\" fill=\"#3fb950\"")
         .contains("width=\"51\" height=\"5\" rx=\"2\" fill=\"#3fb950\"")
-        .contains("stroke=\"#ffffff\" stroke-width=\"1\"")
+        .contains("stroke=\"#000000\" stroke-width=\"1\"")
+        .contains("stroke=\"#d0d7de\" stroke-width=\"1\"")
         .contains(">—</text>")
         .contains(">Repo Growth Monitor ↗</text>")
         .contains("href=\"http://localhost:8082/acme\"");
