@@ -606,7 +606,7 @@ export function BadgesPage() {
               previewAs={previewAs}
               onPreviewAs={setPreviewAs}
             />
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1.5 border-t border-border pt-3">
               <Button
                 type="button"
                 className="w-full"
