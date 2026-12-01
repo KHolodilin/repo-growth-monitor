@@ -1,22 +1,66 @@
-import { METRIC_LABELS } from "../../lib/badges/config";
+import type { ReactNode } from "react";
 import type { BadgeFormat, BadgeMetric } from "../../lib/badges/types";
-import { cn } from "../../lib/utils";
+import { RepositoryStatsMetricGroup } from "./RepositoryStatsMetricGroup";
+import { TrafficMetricGroup } from "./TrafficMetricGroup";
 
-export function MetricSelector({
-  available,
-  selected,
-  format,
-  onToggle,
-  label = "Metrics",
-  limit,
-}: {
+type MultiProps = {
+  mode?: "multi";
   available: BadgeMetric[];
   selected: BadgeMetric[];
   format?: BadgeFormat;
   onToggle: (metric: BadgeMetric) => void;
   label?: string;
   limit?: number;
-}) {
+};
+
+type SingleProps = {
+  mode: "single";
+  value: BadgeMetric;
+  onChange: (metric: BadgeMetric) => void;
+  available?: BadgeMetric[];
+  label?: string;
+  footer?: ReactNode;
+};
+
+export type MetricSelectorProps = MultiProps | SingleProps;
+
+const DEFAULT_SINGLE_AVAILABLE: BadgeMetric[] = [
+  "STARS",
+  "FORKS",
+  "WATCHERS",
+  "CONTRIBUTORS",
+  "VIEWS",
+  "VISITORS",
+  "CLONES",
+  "UNIQUE_CLONERS",
+];
+
+export function MetricSelector(props: MetricSelectorProps) {
+  const label = props.label ?? (props.mode === "single" ? "Metric" : "Metrics");
+  const available =
+    props.mode === "single" ? (props.available ?? DEFAULT_SINGLE_AVAILABLE) : props.available;
+
+  if (props.mode === "single") {
+    const { value, onChange, footer } = props;
+    return (
+      <div className="space-y-2">
+        <p className="text-sm font-medium text-foreground">{label}</p>
+        <RepositoryStatsMetricGroup
+          metrics={available}
+          isSelected={(metric) => value === metric}
+          onPick={onChange}
+        />
+        <TrafficMetricGroup
+          metrics={available}
+          isSelected={(metric) => value === metric}
+          onPick={onChange}
+        />
+        {footer}
+      </div>
+    );
+  }
+
+  const { selected, format, onToggle, limit } = props;
   const max = limit ?? (format === "COMPACT" ? 3 : 4);
   const atLimit = selected.length >= max;
 
@@ -28,31 +72,18 @@ export function MetricSelector({
           Selected {selected.length} of {max}
         </p>
       </div>
-      <div className="flex flex-wrap gap-2" role="group" aria-label={label}>
-        {available.map((metric) => {
-          const active = selected.includes(metric);
-          const disabled = !active && atLimit;
-          return (
-            <button
-              key={metric}
-              type="button"
-              disabled={disabled}
-              title={disabled ? `Maximum ${max} metrics for this format` : undefined}
-              className={cn(
-                "rounded-full border px-3 py-1.5 text-sm font-medium",
-                active
-                  ? "border-primary bg-primary/15 text-primary"
-                  : "border-border bg-card text-muted-foreground hover:text-foreground",
-                disabled && "opacity-50",
-              )}
-              aria-pressed={active}
-              onClick={() => onToggle(metric)}
-            >
-              {METRIC_LABELS[metric]}
-            </button>
-          );
-        })}
-      </div>
+      <RepositoryStatsMetricGroup
+        metrics={available}
+        isSelected={(metric) => selected.includes(metric)}
+        onPick={onToggle}
+        isDisabled={(metric) => !selected.includes(metric) && atLimit}
+      />
+      <TrafficMetricGroup
+        metrics={available}
+        isSelected={(metric) => selected.includes(metric)}
+        onPick={onToggle}
+        isDisabled={(metric) => !selected.includes(metric) && atLimit}
+      />
     </div>
   );
 }

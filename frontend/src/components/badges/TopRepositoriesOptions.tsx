@@ -1,5 +1,5 @@
-import { METRIC_LABELS, TOP_STATS_METRICS, TOP_TRAFFIC_METRICS } from "../../lib/badges/config";
-import type { TopCount, TopRankingMetric, TopSelectionMode } from "../../lib/badges/types";
+import type { BadgeMetric, TopCount, TopRankingMetric, TopSelectionMode } from "../../lib/badges/types";
+import { MetricSelector } from "./MetricSelector";
 import { SegmentedGroup, SegmentedOption, ToggleRow } from "./segmented";
 import type { RepoOption } from "./RepositorySelection";
 
@@ -79,38 +79,19 @@ export function TopRepositoriesOptions({
 
   return (
     <div className="space-y-4">
-      <div className="space-y-2">
-        <p className="text-sm font-medium text-foreground">Metric</p>
-        <p className="text-xs text-muted-foreground">Repository stats:</p>
-        <SegmentedGroup label="Repository stats">
-          {TOP_STATS_METRICS.map((value) => (
-            <SegmentedOption
-              key={value}
-              selected={ranking === value}
-              onClick={() => onRanking(value)}
-            >
-              {METRIC_LABELS[value]}
-            </SegmentedOption>
-          ))}
-        </SegmentedGroup>
-        <p className="text-xs text-muted-foreground">Traffic:</p>
-        <SegmentedGroup label="Traffic metrics">
-          {TOP_TRAFFIC_METRICS.map((value) => (
-            <SegmentedOption
-              key={value}
-              selected={ranking === value}
-              onClick={() => onRanking(value)}
-            >
-              {METRIC_LABELS[value]}
-            </SegmentedOption>
-          ))}
-        </SegmentedGroup>
-        {ranking === "STARS_GAINED" && (
-          <p className="text-xs text-muted-foreground">
-            Legacy: Stars gained over the selected period.
-          </p>
-        )}
-      </div>
+      <MetricSelector
+        mode="single"
+        label="Metric"
+        value={ranking as BadgeMetric}
+        onChange={(metric) => onRanking(metric as TopRankingMetric)}
+        footer={
+          ranking === "STARS_GAINED" ? (
+            <p className="text-xs text-muted-foreground">
+              Legacy: Stars gained over the selected period.
+            </p>
+          ) : null
+        }
+      />
 
       <div className="space-y-2">
         <p className="text-sm font-medium text-foreground">Top count</p>

@@ -72,6 +72,8 @@ describe("badges components", () => {
       />,
     );
     expect(screen.getByText(/Selected 2 of 3/)).toBeInTheDocument();
+    expect(screen.getByText("Repository stats:")).toBeInTheDocument();
+    expect(screen.getByText("Traffic:")).toBeInTheDocument();
   });
 
   it("toggles kit blocks independently", async () => {
