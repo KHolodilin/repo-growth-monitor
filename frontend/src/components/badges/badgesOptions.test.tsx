@@ -47,7 +47,8 @@ describe("badges option panels", () => {
     expect(onPeriod).toHaveBeenCalledWith("7d");
     await user.click(screen.getByRole("button", { name: "Auto" }));
     expect(onTheme).toHaveBeenCalledWith("AUTO");
-    expect(screen.getByText("README width: 360 px")).toBeInTheDocument();
+    expect(screen.getByText("Theme")).toBeInTheDocument();
+    expect(screen.queryByText(/README width/i)).not.toBeInTheDocument();
   });
 
   it("edits display options and repository selection", async () => {

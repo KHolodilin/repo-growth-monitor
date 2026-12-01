@@ -20,10 +20,7 @@ export function ThemeSelector({
 }) {
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium text-foreground">Theme</p>
-        <p className="text-xs text-muted-foreground">README width: 360 px</p>
-      </div>
+      <p className="text-sm font-medium text-foreground">Theme</p>
       <SegmentedGroup label="Badge theme">
         {BADGE_THEMES.map((item) => (
           <SegmentedOption key={item} selected={theme === item} onClick={() => onTheme(item)}>

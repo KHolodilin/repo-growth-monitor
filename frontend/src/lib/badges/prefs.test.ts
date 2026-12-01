@@ -8,8 +8,29 @@ import {
   configForUiType,
   initialBadgeConfig,
   readBadgesUiPrefs,
+  savedBadgeMatchesUiType,
   writeBadgesUiConfig,
 } from "./prefs";
+import type { BadgeRecord } from "./types";
+
+function stubBadge(partial: Partial<BadgeRecord> & Pick<BadgeRecord, "type">): BadgeRecord {
+  return {
+    id: partial.id ?? 1,
+    publicId: partial.publicId ?? "pub",
+    ownerId: partial.ownerId ?? 1,
+    repositoryId: partial.repositoryId ?? null,
+    kitId: partial.kitId ?? null,
+    name: partial.name ?? "Badge",
+    type: partial.type,
+    theme: partial.theme ?? "DARK",
+    period: partial.period ?? "30d",
+    published: partial.published ?? true,
+    version: partial.version ?? 1,
+    loadCount: partial.loadCount ?? 0,
+    clickCount: partial.clickCount ?? 0,
+    config: partial.config ?? (defaultConfig(partial.type) as BadgeRecord["config"]),
+  };
+}
 
 beforeEach(() => {
   document.cookie = `${BADGES_UI_COOKIE}=; path=/; max-age=0`;
@@ -220,6 +241,23 @@ describe("badges UI prefs", () => {
     } finally {
       setItem.mockRestore();
     }
+  });
+
+  it("filters saved badges to the active constructor tab", () => {
+    const top = stubBadge({ id: 1, type: "TOP_REPOSITORIES" });
+    const profile = stubBadge({ id: 2, type: "PROFILE" });
+    const counter = stubBadge({ id: 3, type: "VIEW_COUNTER" });
+    const kitChild = stubBadge({ id: 4, type: "PROFILE", kitId: 9 });
+    const repo = stubBadge({ id: 5, type: "REPOSITORY", repositoryId: 7 });
+
+    expect(savedBadgeMatchesUiType(top, "TOP_REPOSITORIES")).toBe(true);
+    expect(savedBadgeMatchesUiType(profile, "TOP_REPOSITORIES")).toBe(false);
+    expect(savedBadgeMatchesUiType(profile, "PROFILE")).toBe(true);
+    expect(savedBadgeMatchesUiType(counter, "PROFILE")).toBe(true);
+    expect(savedBadgeMatchesUiType(kitChild, "PROFILE")).toBe(false);
+    expect(savedBadgeMatchesUiType(kitChild, "PROFILE_KIT")).toBe(true);
+    expect(savedBadgeMatchesUiType(repo, "REPOSITORY")).toBe(true);
+    expect(savedBadgeMatchesUiType(top, "PROFILE_KIT")).toBe(false);
   });
 
   it("falls back when localStorage is unavailable", () => {

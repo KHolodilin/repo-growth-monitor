@@ -29,6 +29,7 @@ import { BADGE_TYPE_LABELS, defaultConfig, defaultNameForType } from "../lib/bad
 import {
   configForUiType,
   initialBadgeConfig,
+  savedBadgeMatchesUiType,
   writeBadgesUiConfig,
   type BadgeUiType,
 } from "../lib/badges/prefs";
@@ -557,6 +558,8 @@ export function BadgesPage() {
 
   const login = ownerCard?.login ?? ownerParam ?? "";
   const editing = Boolean(editTarget);
+  const activeUiType: BadgeUiType = config.type === "VIEW_COUNTER" ? "PROFILE" : config.type;
+  const visibleSaved = savedList.filter((badge) => savedBadgeMatchesUiType(badge, activeUiType));
 
   return (
     <div className="-mx-4 space-y-6 bg-[#f4f5f7] px-4 py-4 sm:-mx-6 sm:px-6 md:rounded-xl">
@@ -569,10 +572,7 @@ export function BadgesPage() {
         <p className="text-sm text-muted-foreground">A live image of your repository portfolio.</p>
       </div>
 
-      <BadgeTypeSelector
-        value={config.type === "VIEW_COUNTER" ? "PROFILE" : config.type}
-        onChange={onTypeChange}
-      />
+      <BadgeTypeSelector value={activeUiType} onChange={onTypeChange} />
 
       {editing && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -589,20 +589,17 @@ export function BadgesPage() {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="space-y-4">
-          <Card aria-label="Badge details" className="space-y-4">
-            <BadgeEditor
-              config={config}
-              repositories={repositories}
-              repositoriesLoading={reposLoading}
-              nameTouched={nameTouched}
-              onChange={onConfigChange}
-              onNameTouched={() => setNameTouched(true)}
-            />
-          </Card>
-
-          <Card aria-label="Appearance" className="space-y-4">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <Card aria-label="Badge details" className="space-y-4">
+          <BadgeEditor
+            config={config}
+            repositories={repositories}
+            repositoriesLoading={reposLoading}
+            nameTouched={nameTouched}
+            onChange={onConfigChange}
+            onNameTouched={() => setNameTouched(true)}
+          />
+          <div aria-label="Appearance" className="!mt-0 space-y-3 border-t border-border pt-3">
             <ThemeSelector
               theme={config.theme}
               onTheme={(theme) => setConfig({ ...config, theme })}
@@ -638,8 +635,8 @@ export function BadgesPage() {
                 </p>
               )}
             </div>
-          </Card>
-        </div>
+          </div>
+        </Card>
 
         <div className="space-y-4">
           <BadgePreview
@@ -665,7 +662,7 @@ export function BadgesPage() {
 
       <Card aria-label="Saved badges" className="space-y-3">
         <h2 className="text-sm font-medium text-foreground">
-          Saved badges{savedList.length > 0 ? ` (${savedList.length})` : ""}
+          Saved badges{visibleSaved.length > 0 ? ` (${visibleSaved.length})` : ""}
         </h2>
         {savedListError && (
           <div className="space-y-2">
@@ -681,12 +678,12 @@ export function BadgesPage() {
             </Button>
           </div>
         )}
-        {!savedListError && savedList.length === 0 && (
+        {!savedListError && visibleSaved.length === 0 && (
           <p className="text-sm text-muted-foreground">No saved badges yet.</p>
         )}
-        {savedList.length > 0 && (
+        {visibleSaved.length > 0 && (
           <ul className="space-y-3">
-            {savedList.map((badge) => (
+            {visibleSaved.map((badge) => (
               <li
                 key={badge.id}
                 className="flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-3"

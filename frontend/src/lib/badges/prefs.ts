@@ -5,6 +5,7 @@ import {
   BADGE_THEMES,
   type BadgeConfig,
   type BadgePeriod,
+  type BadgeRecord,
   type BadgeTheme,
   type BadgeType,
 } from "./types";
@@ -19,6 +20,20 @@ export const BADGE_UI_TYPES = [
 ] as const satisfies readonly BadgeType[];
 
 export type BadgeUiType = (typeof BADGE_UI_TYPES)[number];
+
+/** Saved-list rows for the active constructor tab (not the full owner catalog). */
+export function savedBadgeMatchesUiType(badge: BadgeRecord, uiType: BadgeUiType): boolean {
+  if (uiType === "PROFILE_KIT") {
+    return badge.kitId != null;
+  }
+  if (badge.kitId != null) {
+    return false;
+  }
+  if (uiType === "PROFILE") {
+    return badge.type === "PROFILE" || badge.type === "VIEW_COUNTER";
+  }
+  return badge.type === uiType;
+}
 
 /** Legacy cookie name — drafts now live in localStorage to avoid Cookie header bloat. */
 export const BADGES_UI_COOKIE = "rgm-badges-ui-v1";
