@@ -517,7 +517,7 @@ export function BadgesPage() {
   const visibleSaved = savedList.filter((badge) => savedBadgeMatchesUiType(badge, activeUiType));
 
   return (
-    <div className="-mx-4 bg-[#f4f5f7] px-4 pt-0 pb-4 sm:-mx-6 sm:px-6 md:rounded-xl">
+    <div>
       <div className="space-y-4">
         <div className="border-b pb-3">
           <ConstructorBreadcrumb owner={login} ownerTo={`/${login}`} />

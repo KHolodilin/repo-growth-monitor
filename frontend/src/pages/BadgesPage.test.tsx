@@ -101,6 +101,23 @@ describe("BadgesPage", () => {
     expect(tabs.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("keeps Badges flush on the page background without a gray plate", async () => {
+    findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
+    api.mockResolvedValue({ items: [], nextCursor: null });
+    listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
+    previewBadge.mockResolvedValue({ markup: "<svg/>", contentType: "image/svg+xml" });
+
+    const { container } = renderAt("/admin/owners/Alpha/badges");
+    await screen.findByRole("tablist", { name: "Badge type" });
+
+    expect(container.innerHTML).not.toMatch(/f4f5f7/);
+    expect(container.querySelector('[class*="bg-[#f4f5f7]"]')).toBeNull();
+    const root = container.firstElementChild;
+    expect(root?.className ?? "").not.toMatch(/bg-\[#f4f5f7\]/);
+    expect(root?.className ?? "").not.toMatch(/-mx-4/);
+    expect(root?.className ?? "").not.toMatch(/rounded-xl/);
+  });
+
   it("loads owner constructor, previews, and saves", async () => {
     const user = userEvent.setup();
     findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
