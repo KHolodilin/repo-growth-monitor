@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Layers, LogOut, Shield } from "lucide-react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { useAuth } from "../lib/AuthContext";
 import { canMutate, mutationBlockedReason, type Me } from "../lib/auth";
@@ -9,11 +10,6 @@ import {
   headerProgress,
   type ProgressRow,
 } from "../lib/collectProgress";
-
-type CollectionStatus = {
-  lastSyncAt: string | null;
-  repositories: ProgressRow[];
-};
 import {
   collectionBlocked,
   loadGitHubAccess,
@@ -23,9 +19,20 @@ import {
 import { headerSchedule } from "../lib/setupChecklist";
 import { formatSyncTime } from "../lib/utils";
 import { RouteScroll } from "./RouteScroll";
-import { LogoMark, SignInIcon } from "./icons";
+import { GitHubMarkIcon, LogoMark, SignInIcon } from "./icons";
+
+type CollectionStatus = {
+  lastSyncAt: string | null;
+  repositories: ProgressRow[];
+};
 
 const PROJECT_GITHUB = "https://github.com/KHolodilin/repo-growth-monitor";
+
+const accountMenuItemClass =
+  "flex w-full items-center gap-2.5 px-3 py-2 text-left text-muted-foreground hover:bg-muted hover:text-primary";
+const accountMenuItemActiveClass =
+  "flex w-full items-center gap-2.5 px-3 py-2 text-left bg-muted text-primary";
+const accountMenuIconClass = "h-4 w-4 shrink-0";
 
 export type RunAllMenuAction = {
   locationKey: string;
@@ -217,6 +224,7 @@ export function Layout() {
             onLogout={() => void logout()}
             badgesHref={badgesMenuHref(location.pathname, me.ownerLogin)}
             repositoriesHref={repositoriesMenuHref(location.pathname, me.ownerLogin)}
+            githubAccessHref={githubAccessMenuHref(me.ownerLogin)}
             runAll={allowMutations && runAll?.locationKey === location.key ? runAll : null}
             collect={
               allowMutations
@@ -318,6 +326,7 @@ function AuthChrome({
   runAll,
   badgesHref,
   repositoriesHref,
+  githubAccessHref,
 }: {
   me: Me;
   loading: boolean;
@@ -326,6 +335,7 @@ function AuthChrome({
   runAll: RunAllMenuAction | null;
   badgesHref: string;
   repositoriesHref: string;
+  githubAccessHref: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -359,6 +369,8 @@ function AuthChrome({
   const authenticated = me.authenticated;
   const identity = me.displayName?.trim() || me.userId || "Account";
   const initial = identity.charAt(0).toUpperCase();
+  const roleLabel = accountRoleLabel(me);
+  const closeMenu = () => setOpen(false);
 
   return (
     <div className="relative shrink-0" ref={rootRef}>
@@ -385,34 +397,53 @@ function AuthChrome({
             <>
               <div className="border-b px-3 py-2.5">
                 <div className="font-medium text-foreground">{identity}</div>
-                {me.userId && me.userId !== identity && (
-                  <div className="mt-0.5 text-xs text-muted-foreground">{me.userId}</div>
+                {roleLabel && (
+                  <div className="mt-0.5 text-xs text-muted-foreground">{roleLabel}</div>
                 )}
               </div>
-              <Link
+              <NavLink
                 to={repositoriesHref}
                 role="menuitem"
-                className="block w-full px-3 py-2 text-left text-muted-foreground hover:bg-muted hover:text-foreground"
-                onClick={() => setOpen(false)}
+                className={({ isActive }) =>
+                  isActive ? accountMenuItemActiveClass : accountMenuItemClass
+                }
+                onClick={closeMenu}
               >
+                <Layers className={accountMenuIconClass} aria-hidden="true" />
                 Repositories
-              </Link>
-              <Link
+              </NavLink>
+              {githubAccessHref && (
+                <NavLink
+                  to={githubAccessHref}
+                  role="menuitem"
+                  className={({ isActive }) =>
+                    isActive ? accountMenuItemActiveClass : accountMenuItemClass
+                  }
+                  onClick={closeMenu}
+                >
+                  <GitHubMarkIcon className={accountMenuIconClass} />
+                  GitHub access
+                </NavLink>
+              )}
+              <NavLink
                 to={badgesHref}
                 role="menuitem"
-                className="block w-full px-3 py-2 text-left text-muted-foreground hover:bg-muted hover:text-foreground"
-                onClick={() => setOpen(false)}
+                className={({ isActive }) =>
+                  isActive ? accountMenuItemActiveClass : accountMenuItemClass
+                }
+                onClick={closeMenu}
               >
+                <Shield className={accountMenuIconClass} aria-hidden="true" />
                 Badges
-              </Link>
+              </NavLink>
               {collect && (
                 <button
                   type="button"
                   role="menuitem"
-                  className="block w-full px-3 py-2 text-left text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                  className={`${accountMenuItemClass} disabled:cursor-not-allowed disabled:opacity-50`}
                   disabled={collect.disabled}
                   onClick={() => {
-                    setOpen(false);
+                    closeMenu();
                     collect.onCollect();
                   }}
                 >
@@ -423,34 +454,37 @@ function AuthChrome({
                 <button
                   type="button"
                   role="menuitem"
-                  className="block w-full px-3 py-2 text-left text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                  className={`${accountMenuItemClass} disabled:cursor-not-allowed disabled:opacity-50`}
                   disabled={runAll.disabled}
                   onClick={() => {
-                    setOpen(false);
+                    closeMenu();
                     runAll.onRun();
                   }}
                 >
                   {runAll.label}
                 </button>
               )}
-              <button
-                type="button"
-                role="menuitem"
-                className="block w-full px-3 py-2 text-left text-muted-foreground hover:bg-muted hover:text-foreground"
-                onClick={() => {
-                  setOpen(false);
-                  onLogout();
-                }}
-              >
-                Sign out
-              </button>
+              <div className="border-t">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={accountMenuItemClass}
+                  onClick={() => {
+                    closeMenu();
+                    onLogout();
+                  }}
+                >
+                  <LogOut className={accountMenuIconClass} aria-hidden="true" />
+                  Sign out
+                </button>
+              </div>
             </>
           ) : (
             <a
               href={me.loginUrl}
               role="menuitem"
               className="block w-full px-3 py-2 text-left font-medium text-primary hover:bg-muted"
-              onClick={() => setOpen(false)}
+              onClick={closeMenu}
             >
               Sign in
             </a>
@@ -513,6 +547,26 @@ function repositoriesMenuHref(pathname: string, adminOwner: string | null): stri
     return "/admin/repositories";
   }
   return `/admin/owners/${encodeURIComponent(owner)}/repositories`;
+}
+
+/** Account-menu GitHub access: owner portfolio where token checklist lives (admin only). */
+function githubAccessMenuHref(adminOwner: string | null): string | null {
+  if (!adminOwner || !adminOwner.trim()) {
+    return null;
+  }
+  return `/${encodeURIComponent(adminOwner.trim())}`;
+}
+
+/** Subtitle under the account display name (mock: Administrator). */
+function accountRoleLabel(me: Me): string | null {
+  if (me.roles.includes("ADMIN")) {
+    return "Administrator";
+  }
+  const identity = me.displayName?.trim() || me.userId || "Account";
+  if (me.userId && me.userId !== identity) {
+    return me.userId;
+  }
+  return null;
 }
 
 function adminOwnerFrom(pathname: string, adminOwner: string | null): string | null {
