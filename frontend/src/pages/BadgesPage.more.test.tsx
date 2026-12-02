@@ -122,6 +122,8 @@ describe("BadgesPage extra flows", () => {
     ]);
     expect(screen.queryByRole("tab", { name: "Profile kit" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete kit" })).not.toBeInTheDocument();
+    const tablist = screen.getByRole("tablist", { name: "Badge type" });
+    expect(tablist.parentElement).toHaveClass("border-b", "pb-3");
   });
 
   it("lists saved badges, toggles publication, and opens click stats", async () => {

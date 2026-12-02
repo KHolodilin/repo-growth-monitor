@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "../../lib/utils";
 
-/** Outlined stadium pills for form segmented controls (not type tabs). */
+/** Muted-track segmented controls matching Portfolio Traffic/Stats / period chips. */
 export function SegmentedGroup({
   label,
   children,
@@ -13,7 +13,10 @@ export function SegmentedGroup({
 }) {
   return (
     <div
-      className={cn("inline-flex max-w-full flex-wrap gap-1", className)}
+      className={cn(
+        "inline-flex max-w-full flex-wrap gap-0 rounded-lg border bg-muted p-1",
+        className,
+      )}
       role="group"
       aria-label={label}
     >
@@ -39,10 +42,10 @@ export function SegmentedOption({
       disabled={disabled}
       aria-pressed={selected}
       className={cn(
-        "rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
+        "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
         selected
-          ? "border-primary bg-primary/15 text-primary"
-          : "border-border bg-card text-muted-foreground hover:text-foreground",
+          ? "bg-card text-foreground shadow-xs"
+          : "text-muted-foreground hover:text-foreground",
         disabled && "opacity-50",
       )}
       onClick={onClick}

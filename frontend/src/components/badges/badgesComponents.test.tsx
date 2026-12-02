@@ -5,6 +5,7 @@ import { BadgeEditor } from "./BadgeEditor";
 import { BadgePreview } from "./BadgePreview";
 import { BadgeTypeSelector } from "./BadgeTypeSelector";
 import { EmbedCodePanel } from "./EmbedCodePanel";
+import { ThemeSelector } from "./ThemeSelector";
 import { defaultConfig } from "../../lib/badges/config";
 
 const { copyText, getBadgeClicks } = vi.hoisted(() => ({
@@ -44,6 +45,23 @@ describe("badges components", () => {
     expect(onChange).toHaveBeenCalledWith("PROFILE");
     await user.click(screen.getByRole("tab", { name: "Repository" }));
     expect(onChange).toHaveBeenCalledWith("REPOSITORY");
+  });
+
+  it("uses muted-track chips without per-option gray borders", async () => {
+    const user = userEvent.setup();
+    const onTheme = vi.fn();
+    render(<ThemeSelector theme="LIGHT" onTheme={onTheme} />);
+    const group = screen.getByRole("group", { name: "Badge theme" });
+    expect(group).toHaveClass("bg-muted", "rounded-lg", "border");
+    const light = screen.getByRole("button", { name: "Light" });
+    const dark = screen.getByRole("button", { name: "Dark" });
+    expect(light).toHaveClass("bg-card", "shadow-xs");
+    expect(light.className).not.toMatch(/rounded-full/);
+    expect(light.className).not.toMatch(/border-primary/);
+    expect(dark.className).not.toMatch(/\bborder\b/);
+    expect(dark.className).not.toMatch(/border-border/);
+    await user.click(dark);
+    expect(onTheme).toHaveBeenCalledWith("DARK");
   });
 
   it("supports multi-metric compact selection", async () => {

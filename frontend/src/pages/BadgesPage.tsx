@@ -520,7 +520,9 @@ export function BadgesPage() {
     <div className="-mx-4 bg-[#f4f5f7] px-4 pt-0 pb-4 sm:-mx-6 sm:px-6 md:rounded-xl">
       <div className="flex flex-col gap-0.5">
         <ConstructorBreadcrumb owner={login} ownerTo={`/${login}`} />
-        <BadgeTypeSelector value={activeUiType} onChange={onTypeChange} />
+        <div className="border-b pb-3">
+          <BadgeTypeSelector value={activeUiType} onChange={onTypeChange} />
+        </div>
       </div>
 
       <div className="mt-6 space-y-6">
