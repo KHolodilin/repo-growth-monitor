@@ -126,8 +126,12 @@ describe("Layout auth chrome", () => {
       "href",
       "/admin/owners/Alpha/badges",
     );
-    expect(screen.getByRole("menuitem", { name: "Repositories" }).querySelector("svg")).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: "GitHub access" }).querySelector("svg")).toBeTruthy();
+    expect(
+      screen.getByRole("menuitem", { name: "Repositories" }).querySelector("svg"),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("menuitem", { name: "GitHub access" }).querySelector("svg"),
+    ).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Badges" }).querySelector("svg")).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Sign out" }).querySelector("svg")).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /Collect/ })).toBeInTheDocument();
