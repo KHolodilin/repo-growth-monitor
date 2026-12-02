@@ -62,17 +62,20 @@ export function Layout() {
   const showOperationalStatus = !authLoading && me.authenticated;
   const briefState = showOperationalStatus ? collectionBriefState(live, access?.planner) : null;
 
-  const applyStatus = useCallback((status: CollectionStatus | null | undefined, requestId: number) => {
-    if (requestId !== statusRequestId.current) {
-      return;
-    }
-    if (!status?.repositories) {
-      setRows([]);
-      return;
-    }
-    setSync(status.lastSyncAt);
-    setRows(status.repositories);
-  }, []);
+  const applyStatus = useCallback(
+    (status: CollectionStatus | null | undefined, requestId: number) => {
+      if (requestId !== statusRequestId.current) {
+        return;
+      }
+      if (!status?.repositories) {
+        setRows([]);
+        return;
+      }
+      setSync(status.lastSyncAt);
+      setRows(status.repositories);
+    },
+    [],
+  );
 
   const refreshStatus = useCallback(async () => {
     const requestId = ++statusRequestId.current;

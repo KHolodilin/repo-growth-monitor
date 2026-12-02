@@ -552,7 +552,9 @@ describe("components", () => {
     expect(screen.getByText("Collected 0 of 1")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Account menu" }));
     expect(screen.getByRole("menuitem", { name: "Collect 1 repository" })).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Collect 63 repositories" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitem", { name: "Collect 63 repositories" }),
+    ).not.toBeInTheDocument();
     spy.mockRestore();
     clear.mockRestore();
   });
