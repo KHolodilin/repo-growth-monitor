@@ -157,12 +157,12 @@ describe("operational alerts by authentication", () => {
     if (state === "MISSING") expect(document.title).toContain("no token");
   });
 
-  it("hides portfolio collect progress on the home page", async () => {
+  it("shows portfolio collect progress on the home page while a run is active", async () => {
     loadMe.mockResolvedValue(admin);
     tokenState = "OK";
     mount("/");
     expect(await screen.findByText("Stored analytics")).toBeInTheDocument();
-    expect(screen.queryByText(/Collected \d+ of/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Collected \d+ of/)).toBeInTheDocument();
   });
 
   it("does not flash notices while authentication is unresolved", async () => {

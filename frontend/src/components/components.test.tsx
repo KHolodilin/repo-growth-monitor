@@ -128,7 +128,8 @@ describe("components", () => {
     );
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
     await user.click(screen.getByRole("menuitem", { name: "Collect 1 repository" }));
-    expect(screen.queryByText(/Collected \d+ of \d+/)).not.toBeInTheDocument();
+    // Progress stays on home / admin while a manual run is watched (#246).
+    expect(screen.getByText("Collected 0 of 1")).toBeInTheDocument();
     home.unmount();
 
     const pending = render(
@@ -387,6 +388,171 @@ describe("components", () => {
     );
     view.unmount();
     expect(clear).toHaveBeenCalled();
+    spy.mockRestore();
+    clear.mockRestore();
+  });
+
+  it("keeps Collect N stable and shows progress on admin during a multi-owner run", async () => {
+    const user = userEvent.setup();
+    const mixed = {
+      lastSyncAt: "2026-09-23T06:00:00Z",
+      repositories: [
+        {
+          ...dashboardReady.repositories[0],
+          id: 1,
+          fullName: "northstar/alpha",
+          collectionStatus: "RUNNING",
+          jobs: [{ jobType: "TRAFFIC", status: "RUNNING" }],
+        },
+        {
+          ...dashboardReady.repositories[0],
+          id: 2,
+          fullName: "northstar/beta",
+          collectionStatus: "PLANNED",
+          jobs: [],
+        },
+        ...Array.from({ length: 8 }, (_, index) => ({
+          ...dashboardReady.repositories[0],
+          id: 10 + index,
+          fullName: `other-owner/repo-${index}`,
+          collectionStatus: "SUCCESS",
+          jobs: [],
+        })),
+      ],
+    };
+    const statusCalls: string[] = [];
+    api.mockImplementation((path: string) => {
+      const url = String(path);
+      if (url.includes("/collections") || /\/collect(?:\?|$)/.test(url)) {
+        return Promise.resolve({});
+      }
+      if (url.includes("/collection-status")) {
+        statusCalls.push(url);
+        return Promise.resolve(mixed);
+      }
+      return Promise.resolve(mixed);
+    });
+
+    const adminView = render(
+      <MemoryRouter initialEntries={["/admin/owners/northstar/repositories"]}>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path="/admin/owners/:owner/repositories" element={<p>admin-repos</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Account menu" }));
+    expect(screen.getByRole("menuitem", { name: "Collect 10 repositories" })).toBeEnabled();
+    expect(await screen.findByText("Collected 8 of 10")).toBeInTheDocument();
+    expect(statusCalls.every((url) => url === "/api/v1/collection-status")).toBe(true);
+    expect(statusCalls.some((url) => url.includes("owner="))).toBe(false);
+    adminView.unmount();
+
+    const ownerView = render(
+      <MemoryRouter initialEntries={["/northstar"]}>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path="/:owner" element={<p>owner</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Account menu" }));
+    expect(screen.getByRole("menuitem", { name: "Collect 2 repositories" })).toBeEnabled();
+    expect(await screen.findByText("Collected 0 of 2")).toBeInTheDocument();
+    await user.click(screen.getByRole("menuitem", { name: "Collect 2 repositories" }));
+    await waitFor(() => expectCollectionPost(api, 1));
+    expectCollectionPost(api, 2);
+    expect(api).not.toHaveBeenCalledWith("/api/v1/repositories/10/collections", expect.anything());
+    // Same unscoped feed after owner Collect — count stays owner-target size, not all-tracked.
+    await user.click(screen.getByRole("button", { name: "Account menu" }));
+    expect(screen.getByRole("menuitem", { name: "Collect 2 repositories" })).toBeInTheDocument();
+    expect(statusCalls.every((url) => !url.includes("owner="))).toBe(true);
+    ownerView.unmount();
+  });
+
+  it("ignores a stale collection-status response so Collect N cannot flip totals", async () => {
+    const user = userEvent.setup();
+    const timers: Array<() => void> = [];
+    const spy = vi.spyOn(window, "setInterval").mockImplementation((handler) => {
+      timers.push(() => {
+        void (handler as () => void)();
+      });
+      return 1;
+    });
+    const clear = vi.spyOn(window, "clearInterval").mockImplementation(() => undefined);
+    const pollResolvers: Array<(value: unknown) => void> = [];
+    const runningOne = {
+      lastSyncAt: "2026-09-23T06:00:00Z",
+      repositories: [
+        {
+          ...dashboardReady.repositories[0],
+          id: 100,
+          fullName: "northstar/only",
+          collectionStatus: "RUNNING",
+          jobs: [{ jobType: "TRAFFIC", status: "RUNNING" }],
+        },
+      ],
+    };
+    const staleMany = {
+      lastSyncAt: "2026-09-23T05:00:00Z",
+      repositories: Array.from({ length: 63 }, (_, index) => ({
+        ...dashboardReady.repositories[0],
+        id: index + 1,
+        fullName: `bulk/repo-${index}`,
+        collectionStatus: "SUCCESS",
+        jobs: [],
+      })),
+    };
+    let statusCalls = 0;
+    api.mockImplementation((path: string) => {
+      if (!String(path).includes("/collection-status")) {
+        return Promise.resolve({});
+      }
+      statusCalls += 1;
+      if (statusCalls === 1) {
+        return Promise.resolve(runningOne);
+      }
+      return new Promise((resolve) => {
+        pollResolvers.push(resolve);
+      });
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/admin/repositories"]}>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path="/admin/repositories" element={<p>list</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("Collected 0 of 1")).toBeInTheDocument();
+    expect(timers.length).toBeGreaterThan(0);
+    await act(async () => {
+      timers.forEach((run) => run());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await waitFor(() => expect(pollResolvers.length).toBe(1));
+    await act(async () => {
+      timers.forEach((run) => run());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await waitFor(() => expect(pollResolvers.length).toBe(2));
+    // Newer poll wins; older in-flight payload must not overwrite Collect N.
+    pollResolvers[1](runningOne);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    pollResolvers[0](staleMany);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(screen.getByText("Collected 0 of 1")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Account menu" }));
+    expect(screen.getByRole("menuitem", { name: "Collect 1 repository" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Collect 63 repositories" })).not.toBeInTheDocument();
     spy.mockRestore();
     clear.mockRestore();
   });

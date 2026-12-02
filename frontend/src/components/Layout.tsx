@@ -41,6 +41,7 @@ export function Layout() {
   const { me, loading: authLoading, logout } = useAuth();
   const [sync, setSync] = useState<string | null>(null);
   const [rows, setRows] = useState<ProgressRow[] | null>(null);
+  const statusRequestId = useRef(0);
   const ownerScope = ownerLoginFromPath(location.pathname);
   const repositoryId = repositoryIdFromPath(location.pathname, rows);
   const [collecting, setCollecting] = useState(false);
@@ -49,54 +50,51 @@ export function Layout() {
   const [access, setAccess] = useState<GitHubAccess | null>(null);
   const syncTime = formatSyncTime(sync);
   const [aboutOpen, setAboutOpen] = useState(false);
-  const progressRows = ownerScope
-    ? (rows ?? []).filter((row) =>
-        row.fullName.toLowerCase().startsWith(`${ownerScope.toLowerCase()}/`),
-      )
-    : (rows ?? []);
-  const progress =
-    repositoryId != null || ownerScope != null
-      ? headerProgress({ repositoryId, rows: progressRows, watching })
-      : null;
-  const live = watching || progressRows.some((row) => collectionInProgress(row.collectionStatus));
+  // Always poll unscoped status; scope Collect target + banner denominator from the path.
+  const progressRows = rowsForCollectTarget(rows ?? [], ownerScope);
+  const progress = headerProgress({ repositoryId, rows: progressRows, watching });
+  const live =
+    watching ||
+    (rows ?? []).some((row) => collectionInProgress(row.collectionStatus)) ||
+    progressRows.some((row) => collectionInProgress(row.collectionStatus));
   const mutateBlocked = mutationBlockedReason(authLoading ? null : me);
   const allowMutations = canMutate(me) && !authLoading;
   const showOperationalStatus = !authLoading && me.authenticated;
   const briefState = showOperationalStatus ? collectionBriefState(live, access?.planner) : null;
 
-  const refreshStatus = useCallback(async () => {
-    const owner = ownerLoginFromPath(location.pathname);
-    const query = owner ? `?owner=${encodeURIComponent(owner)}` : "";
-    const status = await api<CollectionStatus>(`/api/v1/collection-status${query}`);
+  const applyStatus = useCallback((status: CollectionStatus | null | undefined, requestId: number) => {
+    if (requestId !== statusRequestId.current) {
+      return;
+    }
     if (!status?.repositories) {
       setRows([]);
-      return status;
+      return;
     }
     setSync(status.lastSyncAt);
     setRows(status.repositories);
+  }, []);
+
+  const refreshStatus = useCallback(async () => {
+    const requestId = ++statusRequestId.current;
+    const status = await api<CollectionStatus>("/api/v1/collection-status");
+    applyStatus(status, requestId);
     return status;
-  }, [location.pathname]);
+  }, [applyStatus]);
 
   useEffect(() => {
     let cancelled = false;
     // Promise.resolve keeps mocks that return a bare value (or undefined) on the async path,
     // matching the previous refreshStatus() await semantics.
-    const owner = ownerLoginFromPath(location.pathname);
-    const query = owner ? `?owner=${encodeURIComponent(owner)}` : "";
-    void Promise.resolve(api<CollectionStatus>(`/api/v1/collection-status${query}`))
+    const requestId = ++statusRequestId.current;
+    void Promise.resolve(api<CollectionStatus>("/api/v1/collection-status"))
       .then((status) => {
         if (cancelled) {
           return;
         }
-        if (!status?.repositories) {
-          setRows([]);
-          return;
-        }
-        setSync(status.lastSyncAt);
-        setRows(status.repositories);
+        applyStatus(status, requestId);
       })
       .catch(() => {
-        if (!cancelled) {
+        if (!cancelled && requestId === statusRequestId.current) {
           setSync(null);
           setRows([]);
         }
@@ -109,7 +107,7 @@ export function Layout() {
     return () => {
       cancelled = true;
     };
-  }, [location.pathname]);
+  }, [location.pathname, applyStatus]);
 
   useEffect(() => {
     if (!live) {
@@ -150,7 +148,8 @@ export function Layout() {
         await startCollection(onlyId);
       } else {
         const status = await refreshStatus();
-        const ids = status?.repositories?.map((row) => row.id) ?? [];
+        const owner = ownerLoginFromPath(location.pathname);
+        const ids = rowsForCollectTarget(status?.repositories ?? [], owner).map((row) => row.id);
         await Promise.all(ids.map((id) => startCollection(id)));
       }
       window.dispatchEvent(new Event("repos-collected"));
@@ -173,14 +172,14 @@ export function Layout() {
     }
   }
 
-  const label = collectButtonLabel(rows == null ? null : rows.length, repositoryId != null);
+  const label = collectButtonLabel(rows == null ? null : progressRows.length, repositoryId != null);
   const namedPathUnresolved =
     isNamedRepositoryPath(location.pathname) && repositoryId == null && rows != null;
   const collectDisabled =
     collecting ||
     collectionBlocked(access) ||
     namedPathUnresolved ||
-    (repositoryId == null && rows != null && rows.length === 0);
+    (repositoryId == null && rows != null && progressRows.length === 0);
   const noToken = showOperationalStatus && access?.tokenState === "MISSING";
   const accessBanner = showOperationalStatus ? tokenBanner(access) : null;
   useEffect(() => {
@@ -479,6 +478,15 @@ function ownerLoginFromPath(pathname: string): string | null {
     return null;
   }
   return decodeURIComponent(parts[0]);
+}
+
+/** Repositories Collect will target for the current route (owner filter is client-side). */
+function rowsForCollectTarget(rows: ProgressRow[], ownerScope: string | null): ProgressRow[] {
+  if (!ownerScope) {
+    return rows;
+  }
+  const prefix = `${ownerScope.toLowerCase()}/`;
+  return rows.filter((row) => row.fullName.toLowerCase().startsWith(prefix));
 }
 
 /** Account-menu Badges: always the signed-in admin's owner; repo query when on a repo page. */
