@@ -1,16 +1,13 @@
 import { api } from "../api";
 import type {
   BadgeConfig,
-  BadgeKitRecord,
   BadgePeriod,
   BadgeRecord,
   ClickStatPoint,
-  ClickStatsBlock,
   ClickStatsResponse,
   EmbedCodeResponse,
-  ProfileKitConfig,
 } from "./types";
-import { toBadgeUpsertBody, toKitUpsertBody } from "./upsert";
+import { toBadgeUpsertBody } from "./upsert";
 
 /** Backend ClickStats wire shape (daily/period*) → UI ClickStatsResponse. */
 type ClickStatsWire = {
@@ -21,7 +18,6 @@ type ClickStatsWire = {
   totalLoads?: number;
   daily?: ClickStatPoint[];
   points?: ClickStatPoint[];
-  blocks?: ClickStatsBlock[];
 };
 
 export function toClickStatsResponse(body: ClickStatsWire | null | undefined): ClickStatsResponse {
@@ -35,7 +31,6 @@ export function toClickStatsResponse(body: ClickStatsWire | null | undefined): C
     totalClicks: body?.periodClicks ?? body?.totalClicks ?? 0,
     totalLoads: body?.periodLoads ?? body?.totalLoads ?? 0,
     points,
-    blocks: Array.isArray(body?.blocks) ? body.blocks : undefined,
   };
 }
 
@@ -45,11 +40,7 @@ export type BadgeListResponse = {
 };
 
 export type CreateBadgeRequest = {
-  config: Exclude<BadgeConfig, ProfileKitConfig>;
-};
-
-export type CreateKitRequest = {
-  config: ProfileKitConfig;
+  config: BadgeConfig;
 };
 
 export type PublicationUpdate = {
@@ -115,9 +106,6 @@ export async function previewBadge(
   config: BadgeConfig,
   signal?: AbortSignal,
 ): Promise<BadgePreviewMarkup> {
-  if (config.type === "PROFILE_KIT") {
-    throw new Error("Preview is not available for profile kits");
-  }
   const response = await api<BadgePreviewResponse>(
     `/api/v1/admin/owners/${encodeURIComponent(ownerId)}/badge-previews`,
     {
@@ -136,56 +124,12 @@ export async function getBadgeEmbedCode(badgeId: number): Promise<EmbedCodeRespo
   return api<EmbedCodeResponse>(`/api/v1/admin/badges/${badgeId}/embed-code`);
 }
 
-export async function createBadgeKit(
-  ownerId: string | number,
-  body: CreateKitRequest,
-  idempotencyKey?: string,
-): Promise<BadgeKitRecord> {
-  const headers: HeadersInit = {};
-  if (idempotencyKey) {
-    headers["Idempotency-Key"] = idempotencyKey;
-  }
-  return api<BadgeKitRecord>(`/api/v1/admin/owners/${encodeURIComponent(ownerId)}/badge-kits`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(toKitUpsertBody(body.config)),
-  });
-}
-
-export async function getBadgeKit(kitId: number): Promise<BadgeKitRecord> {
-  return api<BadgeKitRecord>(`/api/v1/admin/badge-kits/${kitId}`);
-}
-
-export async function updateBadgeKit(
-  kitId: number,
-  body: CreateKitRequest & { version: number },
-): Promise<BadgeKitRecord> {
-  return api<BadgeKitRecord>(`/api/v1/admin/badge-kits/${kitId}`, {
-    method: "PUT",
-    body: JSON.stringify(toKitUpsertBody(body.config, { version: body.version })),
-  });
-}
-
-export async function getBadgeKitEmbedCode(kitId: number): Promise<EmbedCodeResponse> {
-  return api<EmbedCodeResponse>(`/api/v1/admin/badge-kits/${kitId}/embed-code`);
-}
-
 export async function getBadgeClicks(
   badgeId: number,
   period: BadgePeriod = "30d",
 ): Promise<ClickStatsResponse> {
   const body = await api<ClickStatsWire>(
     `/api/v1/admin/badges/${badgeId}/clicks?period=${encodeURIComponent(period)}`,
-  );
-  return toClickStatsResponse(body);
-}
-
-export async function getBadgeKitClicks(
-  kitId: number,
-  period: BadgePeriod = "30d",
-): Promise<ClickStatsResponse> {
-  const body = await api<ClickStatsWire>(
-    `/api/v1/admin/badge-kits/${kitId}/clicks?period=${encodeURIComponent(period)}`,
   );
   return toClickStatsResponse(body);
 }
@@ -202,10 +146,6 @@ export async function updateBadgePublication(
 
 export async function deleteBadge(badgeId: number): Promise<void> {
   await api<void>(`/api/v1/admin/badges/${badgeId}`, { method: "DELETE" });
-}
-
-export async function deleteBadgeKit(kitId: number): Promise<void> {
-  await api<void>(`/api/v1/admin/badge-kits/${kitId}`, { method: "DELETE" });
 }
 
 export async function copyText(text: string): Promise<boolean> {

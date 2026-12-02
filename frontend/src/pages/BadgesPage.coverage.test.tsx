@@ -12,10 +12,8 @@ const {
   findRepositoryByName,
   listOwnerBadges,
   createBadge,
-  createBadgeKit,
   getBadge,
   getBadgeEmbedCode,
-  getBadgeKitEmbedCode,
   getBadgeClicks,
   updateBadge,
   updateBadgePublication,
@@ -28,10 +26,8 @@ const {
   findRepositoryByName: vi.fn(),
   listOwnerBadges: vi.fn(),
   createBadge: vi.fn(),
-  createBadgeKit: vi.fn(),
   getBadge: vi.fn(),
   getBadgeEmbedCode: vi.fn(),
-  getBadgeKitEmbedCode: vi.fn(),
   getBadgeClicks: vi.fn(),
   updateBadge: vi.fn(),
   updateBadgePublication: vi.fn(),
@@ -56,10 +52,8 @@ vi.mock("../lib/badges/api", async (importOriginal) => {
     ...actual,
     listOwnerBadges,
     createBadge,
-    createBadgeKit,
     getBadge,
     getBadgeEmbedCode,
-    getBadgeKitEmbedCode,
     getBadgeClicks,
     updateBadge,
     updateBadgePublication,
@@ -117,7 +111,7 @@ function mockOwnerReady(saved: unknown[] = [], repos: unknown[] = [repoCard]) {
 
 /** Saved list is tab-scoped; open constructor on the tab that owns the fixture rows. */
 function seedConstructorTab(
-  type: "PROFILE" | "TOP_REPOSITORIES" | "REPOSITORY" | "PORTFOLIO_GROWTH" | "PROFILE_KIT",
+  type: "PROFILE" | "TOP_REPOSITORIES" | "REPOSITORY" | "PORTFOLIO_GROWTH",
 ) {
   localStorage.setItem(BADGES_UI_STORAGE_KEY, JSON.stringify({ type, configs: {} }));
 }
@@ -135,7 +129,6 @@ describe("BadgesPage coverage", () => {
       publicId: "abc",
       ownerId: 1,
       repositoryId: null,
-      kitId: null,
       type: "PROFILE" as const,
       theme: "LIGHT" as const,
       period: "30d" as const,
@@ -189,7 +182,6 @@ describe("BadgesPage coverage", () => {
       publicId: "top-x",
       ownerId: 1,
       repositoryId: null,
-      kitId: null,
       type: "TOP_REPOSITORIES" as const,
       theme: "LIGHT" as const,
       period: "7d" as const,
@@ -229,7 +221,6 @@ describe("BadgesPage coverage", () => {
       publicId: "copy-me",
       ownerId: 1,
       repositoryId: null,
-      kitId: null,
       type: "PROFILE" as const,
       theme: "LIGHT" as const,
       period: "30d" as const,
@@ -284,7 +275,6 @@ describe("BadgesPage coverage", () => {
       publicId: "abc",
       ownerId: 1,
       repositoryId: null,
-      kitId: null,
       type: "PROFILE" as const,
       theme: "LIGHT" as const,
       period: "30d" as const,
@@ -355,32 +345,6 @@ describe("BadgesPage coverage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/was not found/);
   });
 
-  it("covers kit layout labels and kit embed load failures", async () => {
-    const user = userEvent.setup();
-    mockOwnerReady();
-    createBadgeKit.mockResolvedValue({
-      id: 9,
-      publicId: "kit-1",
-      ownerId: 1,
-      theme: "LIGHT",
-      period: "30d",
-      published: true,
-      version: 0,
-      config: { type: "PROFILE_KIT" },
-      blocks: [],
-    });
-    getBadgeKitEmbedCode.mockRejectedValueOnce(new Error("embed down"));
-
-    renderAt("/admin/owners/Alpha/badges");
-    await user.click(await screen.findByRole("tab", { name: "Profile kit" }));
-    await user.click(screen.getByRole("switch", { name: "Show owner" }));
-    await user.click(screen.getByRole("button", { name: "Stack vertically" }));
-    await user.click(screen.getByRole("button", { name: "Total over time" }));
-    await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
-    expect(await screen.findByRole("status")).toHaveTextContent(/Could not load Markdown/);
-    expect(screen.getByText(/One Markdown snippet/)).toBeInTheDocument();
-  });
-
   it("shows portfolio growth tracked-history period caption and show-owner toggle", async () => {
     const user = userEvent.setup();
     mockOwnerReady();
@@ -391,14 +355,13 @@ describe("BadgesPage coverage", () => {
     await user.click(screen.getByRole("switch", { name: "Show owner" }));
   });
 
-  it("loads a saved portfolio growth badge as stars-only Star gains mode", async () => {
+  it("loads a saved portfolio growth badge with single metric and Star gains mode", async () => {
     const user = userEvent.setup();
     const saved = {
       id: 21,
       publicId: "pf-views",
       ownerId: 1,
       repositoryId: null,
-      kitId: null,
       type: "PORTFOLIO_GROWTH" as const,
       theme: "DARK" as const,
       period: "30d" as const,
@@ -411,7 +374,7 @@ describe("BadgesPage coverage", () => {
       config: {
         type: "PORTFOLIO_GROWTH" as const,
         portfolioMode: "STARS_GAINED_PER_DAY",
-        metrics: ["STARS"],
+        metrics: ["VIEWS"],
       },
     };
     mockOwnerReady([saved]);
@@ -420,7 +383,8 @@ describe("BadgesPage coverage", () => {
     renderAt("/admin/owners/Alpha/badges");
     await user.click(await screen.findByRole("button", { name: "Edit" }));
     await waitFor(() => expect(getBadge).toHaveBeenCalled());
-    expect(screen.queryByText("Metric")).not.toBeInTheDocument();
+    expect(screen.getByText("Metric")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Views" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Star gains" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -455,7 +419,6 @@ describe("BadgesPage coverage", () => {
       publicId: "toast",
       ownerId: 1,
       repositoryId: null,
-      kitId: null,
       type: "PROFILE" as const,
       theme: "LIGHT" as const,
       period: "30d" as const,
@@ -474,7 +437,6 @@ describe("BadgesPage coverage", () => {
           publicId: "toast",
           ownerId: 1,
           repositoryId: null,
-          kitId: null,
           type: "PROFILE" as const,
           theme: "LIGHT" as const,
           period: "30d" as const,
@@ -500,7 +462,6 @@ describe("BadgesPage coverage", () => {
         publicId: "toast",
         ownerId: 1,
         repositoryId: null,
-        kitId: null,
         type: "PROFILE" as const,
         theme: "LIGHT" as const,
         period: "30d" as const,
@@ -556,7 +517,6 @@ describe("BadgesPage coverage", () => {
       publicId: "abc",
       ownerId: 1,
       repositoryId: null,
-      kitId: null,
       type: "PROFILE" as const,
       theme: "LIGHT" as const,
       period: "30d" as const,
@@ -597,7 +557,6 @@ describe("BadgesPage coverage", () => {
         publicId: "inline",
         ownerId: 1,
         repositoryId: null,
-        kitId: null,
         type: "TOP_REPOSITORIES" as const,
         theme: "LIGHT" as const,
         period: "30d" as const,
@@ -630,7 +589,6 @@ describe("BadgesPage coverage", () => {
       publicId: "fallback",
       ownerId: 1,
       repositoryId: null,
-      kitId: null,
       type: "PROFILE" as const,
       theme: "LIGHT" as const,
       period: "30d" as const,
@@ -695,7 +653,6 @@ describe("BadgesPage coverage", () => {
       publicId: "copy-err",
       ownerId: 1,
       repositoryId: null,
-      kitId: null,
       type: "PROFILE" as const,
       theme: "LIGHT" as const,
       period: "30d" as const,
@@ -727,7 +684,6 @@ describe("BadgesPage coverage", () => {
       publicId: "abc",
       ownerId: 1,
       repositoryId: null,
-      kitId: null,
       type: "PROFILE" as const,
       theme: "LIGHT" as const,
       period: "30d" as const,

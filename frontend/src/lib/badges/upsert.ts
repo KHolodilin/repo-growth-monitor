@@ -1,4 +1,4 @@
-import type { BadgeConfig, BadgeMetric, ProfileKitConfig, TopRankingMetric } from "./types";
+import type { BadgeConfig, BadgeMetric, TopRankingMetric } from "./types";
 
 /** Wire metric names expected by BadgeUpsertRequest / BadgeConfigFactory. */
 export function toWireMetric(metric: BadgeMetric | TopRankingMetric): string {
@@ -13,7 +13,7 @@ export function toWireMetric(metric: BadgeMetric | TopRankingMetric): string {
  * Backend does not accept a nested `{ config }` wrapper.
  */
 export function toBadgeUpsertBody(
-  config: Exclude<BadgeConfig, ProfileKitConfig>,
+  config: BadgeConfig,
   extras: { version?: number; publicProjection?: boolean } = {},
 ): Record<string, unknown> {
   const body: Record<string, unknown> = {
@@ -64,33 +64,6 @@ export function toBadgeUpsertBody(
       break;
     case "VIEW_COUNTER":
       break;
-  }
-  return body;
-}
-
-/** Flattens ProfileKitConfig into KitUpsertRequest fields. */
-export function toKitUpsertBody(
-  config: ProfileKitConfig,
-  extras: { version?: number; published?: boolean; trafficRepositoryId?: number | null } = {},
-): Record<string, unknown> {
-  const body: Record<string, unknown> = {
-    theme: config.theme,
-    period: config.period,
-    name: config.name,
-    showOwner: config.showOwner,
-    includeCompactProfile: config.blocks.compactProfile,
-    includeRepositoryTraffic: config.blocks.repositoryTraffic,
-    includePortfolioGrowth: config.blocks.portfolioGrowth,
-    includeTopRepositories: config.blocks.topRepositories,
-  };
-  if (extras.version != null) {
-    body.version = extras.version;
-  }
-  if (extras.published != null) {
-    body.published = extras.published;
-  }
-  if (extras.trafficRepositoryId != null) {
-    body.trafficRepositoryId = extras.trafficRepositoryId;
   }
   return body;
 }

@@ -1,11 +1,9 @@
 package com.kholodilin.repogrowth.badges.service;
 
-import com.kholodilin.repogrowth.badges.model.BadgeKitBlock;
 import com.kholodilin.repogrowth.badges.model.BadgePeriods;
 import com.kholodilin.repogrowth.badges.model.BadgeRecord;
 import com.kholodilin.repogrowth.badges.repository.BadgeAnalyticsJdbcRepository;
 import com.kholodilin.repogrowth.badges.repository.BadgeJdbcRepository;
-import com.kholodilin.repogrowth.badges.repository.BadgeKitJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import com.kholodilin.repogrowth.common.model.period.PeriodRanges;
@@ -18,17 +16,12 @@ import org.springframework.stereotype.Service;
 @Service
 public class BadgeClickStatsService {
   private final BadgeJdbcRepository badges;
-  private final BadgeKitJdbcRepository kits;
   private final BadgeAnalyticsJdbcRepository analytics;
   private final Clock clock;
 
   public BadgeClickStatsService(
-      BadgeJdbcRepository badges,
-      BadgeKitJdbcRepository kits,
-      BadgeAnalyticsJdbcRepository analytics,
-      Clock clock) {
+      BadgeJdbcRepository badges, BadgeAnalyticsJdbcRepository analytics, Clock clock) {
     this.badges = badges;
-    this.kits = kits;
     this.analytics = analytics;
     this.clock = clock;
   }
@@ -55,33 +48,6 @@ public class BadgeClickStatsService {
         clicks,
         badge.loadCount(),
         badge.clickCount(),
-        series);
-  }
-
-  public ClickStats kitStats(long kitId, String periodWire) {
-    kits.findById(kitId).orElseThrow(() -> ApiException.notFound("Badge kit not found"));
-    Period period = BadgePeriods.parse(periodWire);
-    LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
-    var range = PeriodRanges.resolve(period, today, null);
-    List<Long> badgeIds = kits.listBlocks(kitId).stream().map(BadgeKitBlock::badgeId).toList();
-    List<BadgeAnalyticsJdbcRepository.DailyAggregate> series =
-        analytics.rangeForBadges(badgeIds, range.from(), range.to());
-    long loads =
-        series.stream().mapToLong(BadgeAnalyticsJdbcRepository.DailyAggregate::loads).sum();
-    long clicks =
-        series.stream().mapToLong(BadgeAnalyticsJdbcRepository.DailyAggregate::clicks).sum();
-    long totalLoads = badges.listByKit(kitId).stream().mapToLong(BadgeRecord::loadCount).sum();
-    long totalClicks = badges.listByKit(kitId).stream().mapToLong(BadgeRecord::clickCount).sum();
-    return new ClickStats(
-        kitId,
-        null,
-        BadgePeriods.wire(period),
-        range.from(),
-        range.to(),
-        loads,
-        clicks,
-        totalLoads,
-        totalClicks,
         series);
   }
 

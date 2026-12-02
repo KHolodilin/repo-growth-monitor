@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.kholodilin.repogrowth.badges.model.BadgeFormat;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
-import com.kholodilin.repogrowth.badges.model.config.BadgeKitConfig;
 import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
 import com.kholodilin.repogrowth.badges.model.config.ProfileBadgeConfig;
 import com.kholodilin.repogrowth.badges.model.config.RepositoryBadgeConfig;
@@ -66,10 +65,6 @@ class BadgeConfigCodecTest {
 
     ViewCounterConfig views = new ViewCounterConfig("Hits");
     assertThat(codec.read(BadgeType.VIEW_COUNTER, codec.write(views))).isEqualTo(views);
-
-    BadgeKitConfig kit = new BadgeKitConfig(false, true, false, true, false);
-    assertThat(codec.readKit(codec.writeKit(kit))).isEqualTo(kit);
-    assertThat(codec.readKit(null)).isEqualTo(BadgeKitConfig.defaults());
   }
 
   @Test
@@ -78,6 +73,21 @@ class BadgeConfigCodecTest {
     String raw = codec.write(profile, "Widget A");
     assertThat(codec.readName(raw)).isEqualTo("Widget A");
     assertThat(codec.read(BadgeType.PROFILE, raw)).isEqualTo(profile);
+    assertThat(codec.readName(null)).isNull();
+    assertThat(codec.readName(" ")).isNull();
+    assertThat(codec.readName("{\"name\":\"  \"}")).isNull();
+  }
+
+  @Test
+  void roundTripsPortfolioMetricAndBlankDefaults() {
+    PortfolioGrowthConfig views =
+        new PortfolioGrowthConfig(PortfolioGrowthConfig.Mode.TOTAL_STARS, false, BadgeMetric.VIEWS);
+    assertThat(codec.read(BadgeType.PORTFOLIO_GROWTH, codec.write(views))).isEqualTo(views);
+    assertThat(codec.read(BadgeType.PORTFOLIO_GROWTH, null))
+        .isEqualTo(PortfolioGrowthConfig.defaults());
+    assertThat(codec.read(BadgeType.TOP_REPOSITORIES, " "))
+        .isEqualTo(TopRepositoriesConfig.defaults());
+    assertThat(codec.read(BadgeType.VIEW_COUNTER, null)).isEqualTo(ViewCounterConfig.defaults());
   }
 
   @Test
@@ -104,6 +114,5 @@ class BadgeConfigCodecTest {
         .isInstanceOf(TopRepositoriesConfig.class);
     assertThat(codec.read(BadgeType.TOP_REPOSITORIES, "{\"repositoryIds\":[1,2]}"))
         .isInstanceOf(TopRepositoriesConfig.class);
-    assertThat(codec.readKit("{}").includeCompactProfile()).isTrue();
   }
 }

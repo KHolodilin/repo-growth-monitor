@@ -7,7 +7,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -17,17 +16,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
-import com.kholodilin.repogrowth.badges.model.BadgeKitBlock;
-import com.kholodilin.repogrowth.badges.model.BadgeKitRecord;
 import com.kholodilin.repogrowth.badges.model.BadgeRecord;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
-import com.kholodilin.repogrowth.badges.model.config.BadgeKitConfig;
 import com.kholodilin.repogrowth.badges.model.config.ProfileBadgeConfig;
 import com.kholodilin.repogrowth.badges.service.BadgeClickStatsService;
 import com.kholodilin.repogrowth.badges.service.BadgeConfigFactory;
 import com.kholodilin.repogrowth.badges.service.BadgeConfigValidator;
-import com.kholodilin.repogrowth.badges.service.BadgeKitService;
 import com.kholodilin.repogrowth.badges.service.BadgeManagementService;
 import com.kholodilin.repogrowth.badges.service.BadgePreviewService;
 import com.kholodilin.repogrowth.badges.service.BadgePublicationService;
@@ -49,7 +44,6 @@ import org.springframework.test.web.servlet.MockMvc;
 
 class BadgeAdminControllerTest {
   BadgeManagementService management;
-  BadgeKitService kits;
   BadgePreviewService previews;
   BadgePublicationService publication;
   BadgeClickStatsService clicks;
@@ -62,7 +56,6 @@ class BadgeAdminControllerTest {
   @BeforeEach
   void setUp() {
     management = mock(BadgeManagementService.class);
-    kits = mock(BadgeKitService.class);
     previews = mock(BadgePreviewService.class);
     publication = mock(BadgePublicationService.class);
     clicks = mock(BadgeClickStatsService.class);
@@ -74,7 +67,6 @@ class BadgeAdminControllerTest {
         standaloneSetup(
                 new BadgeAdminController(
                     management,
-                    kits,
                     previews,
                     publication,
                     clicks,
@@ -222,140 +214,6 @@ class BadgeAdminControllerTest {
         .andExpect(
             jsonPath("$.markdown")
                 .value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("iframe"))));
-  }
-
-  @Test
-  void kitCreateGetUpdateEmbedAndClicks() throws Exception {
-    BadgeKitRecord kit =
-        new BadgeKitRecord(
-            8L,
-            "kit",
-            1L,
-            BadgeTheme.LIGHT,
-            Period.D30,
-            "{}",
-            true,
-            0,
-            Instant.EPOCH,
-            Instant.EPOCH);
-    BadgeRecord blockBadge = sampleBadge(BadgeType.PROFILE);
-    when(kits.create(eq(1L), eq(7L), isNull(), eq(BadgeTheme.LIGHT), eq(Period.D30), any(), any()))
-        .thenReturn(kit);
-    when(kits.get(8L)).thenReturn(kit);
-    when(kits.configOf(kit)).thenReturn(BadgeKitConfig.defaults());
-    when(kits.blocks(8L))
-        .thenReturn(
-            List.of(new BadgeKitBlock(8L, 5L, 0, true), new BadgeKitBlock(8L, 6L, 1, false)));
-    BadgeRecord secondBlock =
-        new BadgeRecord(
-            6L,
-            "def",
-            1L,
-            null,
-            null,
-            BadgeType.PORTFOLIO_GROWTH,
-            BadgeTheme.LIGHT,
-            Period.D30,
-            "{}",
-            true,
-            0L,
-            0L,
-            0L,
-            Instant.EPOCH,
-            Instant.EPOCH);
-    when(management.get(5L)).thenReturn(blockBadge);
-    when(management.get(6L)).thenReturn(secondBlock);
-    when(management.configOf(blockBadge)).thenReturn(ProfileBadgeConfig.defaults());
-    when(management.configOf(secondBlock)).thenReturn(ProfileBadgeConfig.defaults());
-    when(embeds.markdown(any(BadgeRecord.class))).thenReturn("block");
-    when(kits.update(eq(8L), eq(0L), eq(BadgeTheme.DARK), eq(Period.D7), any(), any()))
-        .thenReturn(kit);
-    when(publication.setKitPublished(8L, false)).thenReturn(kit);
-    when(clicks.kitStats(8L, "30d"))
-        .thenReturn(
-            new BadgeClickStatsService.ClickStats(
-                8L,
-                null,
-                "30d",
-                LocalDate.of(2024, 1, 1),
-                LocalDate.of(2024, 2, 1),
-                1,
-                1,
-                1,
-                1,
-                List.of()));
-
-    mockMvc
-        .perform(
-            post("/api/v1/admin/owners/1/badge-kits")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    "{\"theme\":\"LIGHT\",\"period\":\"30d\",\"trafficRepositoryId\":55,\"includeCompactProfile\":true,\"includeRepositoryTraffic\":true,\"includePortfolioGrowth\":true,\"includeTopRepositories\":true}")
-                .principal(auth()))
-        .andExpect(status().isCreated())
-        .andExpect(header().string("Location", "/api/v1/admin/badge-kits/8"));
-
-    mockMvc
-        .perform(get("/api/v1/admin/badge-kits/8"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.blocks[0].badgeId").value(5));
-
-    mockMvc
-        .perform(
-            put("/api/v1/admin/badge-kits/8")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    "{\"theme\":\"DARK\",\"period\":\"7d\",\"published\":false,\"blocks\":[{\"badgeId\":5,\"sortOrder\":0,\"enabled\":true}]}")
-                .principal(auth()))
-        .andExpect(status().isOk());
-    verify(publication).setKitPublished(8L, false);
-
-    mockMvc
-        .perform(get("/api/v1/admin/badge-kits/8/embed-code"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.markdown").value("block"));
-
-    when(kits.blocks(8L)).thenReturn(List.of(new BadgeKitBlock(8L, 5L, 0, false)));
-    mockMvc
-        .perform(get("/api/v1/admin/badge-kits/8/embed-code"))
-        .andExpect(status().isOk())
-        .andExpect(
-            jsonPath("$.markdown").value(org.hamcrest.Matchers.containsString("no enabled")));
-
-    BadgeRecord unpublished =
-        new BadgeRecord(
-            5L,
-            "abc",
-            1L,
-            null,
-            null,
-            BadgeType.PROFILE,
-            BadgeTheme.LIGHT,
-            Period.D30,
-            "{}",
-            false,
-            0L,
-            0L,
-            0L,
-            Instant.EPOCH,
-            Instant.EPOCH);
-    when(kits.blocks(8L)).thenReturn(List.of(new BadgeKitBlock(8L, 5L, 0, true)));
-    when(management.get(5L)).thenReturn(unpublished);
-    mockMvc
-        .perform(get("/api/v1/admin/badge-kits/8/embed-code"))
-        .andExpect(status().isOk())
-        .andExpect(
-            jsonPath("$.markdown").value(org.hamcrest.Matchers.containsString("no enabled")));
-
-    mockMvc.perform(get("/api/v1/admin/badge-kits/8/clicks")).andExpect(status().isOk());
-
-    mockMvc
-        .perform(
-            post("/api/v1/admin/owners/1/badge-kits")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"theme\":\"LIGHT\",\"period\":\"30d\"}")
-                .principal(auth()))
-        .andExpect(status().isCreated());
   }
 
   @Test

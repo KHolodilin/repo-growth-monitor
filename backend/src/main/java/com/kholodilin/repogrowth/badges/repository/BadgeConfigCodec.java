@@ -4,7 +4,6 @@ import com.kholodilin.repogrowth.badges.model.BadgeFormat;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.BadgeConfig;
-import com.kholodilin.repogrowth.badges.model.config.BadgeKitConfig;
 import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
 import com.kholodilin.repogrowth.badges.model.config.ProfileBadgeConfig;
 import com.kholodilin.repogrowth.badges.model.config.RepositoryBadgeConfig;
@@ -48,29 +47,6 @@ public final class BadgeConfigCodec {
     }
     String text = value.asString();
     return text == null || text.isBlank() ? null : text.trim();
-  }
-
-  public String writeKit(BadgeKitConfig config) {
-    Map<String, Object> map = new LinkedHashMap<>();
-    map.put("includeCompactProfile", config.includeCompactProfile());
-    map.put("includeRepositoryTraffic", config.includeRepositoryTraffic());
-    map.put("includePortfolioGrowth", config.includePortfolioGrowth());
-    map.put("includeTopRepositories", config.includeTopRepositories());
-    map.put("showOwner", config.showOwner());
-    return json.writeValueAsString(map);
-  }
-
-  public BadgeKitConfig readKit(String raw) {
-    if (raw == null || raw.isBlank()) {
-      return BadgeKitConfig.defaults();
-    }
-    JsonNode node = json.readTree(raw);
-    return new BadgeKitConfig(
-        bool(node, "includeCompactProfile", true),
-        bool(node, "includeRepositoryTraffic", true),
-        bool(node, "includePortfolioGrowth", true),
-        bool(node, "includeTopRepositories", true),
-        bool(node, "showOwner", true));
   }
 
   public BadgeConfig read(BadgeType type, String raw) {

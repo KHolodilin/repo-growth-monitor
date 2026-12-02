@@ -119,6 +119,31 @@ class BadgeConfigFactoryTest {
                 null))
         .isEqualTo(PortfolioGrowthConfig.defaults());
 
+    assertThat(
+            factory.create(
+                BadgeType.PORTFOLIO_GROWTH,
+                null,
+                List.of("VIEWS"),
+                null,
+                null,
+                null,
+                null,
+                "TOTAL_STARS",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null))
+        .isEqualTo(
+            new PortfolioGrowthConfig(
+                PortfolioGrowthConfig.Mode.TOTAL_STARS, true, BadgeMetric.VIEWS));
+
     TopRepositoriesConfig top =
         (TopRepositoriesConfig)
             factory.create(

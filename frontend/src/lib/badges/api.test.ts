@@ -3,20 +3,14 @@ import { defaultConfig } from "./config";
 import {
   copyText,
   createBadge,
-  createBadgeKit,
   deleteBadge,
-  deleteBadgeKit,
   getBadge,
   getBadgeClicks,
   getBadgeEmbedCode,
-  getBadgeKit,
-  getBadgeKitClicks,
-  getBadgeKitEmbedCode,
   listOwnerBadges,
   previewBadge,
   toClickStatsResponse,
   updateBadge,
-  updateBadgeKit,
   updateBadgePublication,
 } from "./api";
 
@@ -46,7 +40,7 @@ describe("badges api client", () => {
     await expect(listOwnerBadges(7)).resolves.toEqual({ items: [{ id: 1 }], nextCursor: null });
 
     api.mockResolvedValue({ id: 1 });
-    await createBadge(7, { config: defaultConfig("PROFILE") as never }, "key-1");
+    await createBadge(7, { config: defaultConfig("PROFILE") }, "key-1");
     expect(api).toHaveBeenCalledWith(
       "/api/v1/admin/owners/7/badges",
       expect.objectContaining({
@@ -54,7 +48,7 @@ describe("badges api client", () => {
         headers: { "Idempotency-Key": "key-1" },
       }),
     );
-    await createBadge(7, { config: defaultConfig("PROFILE") as never });
+    await createBadge(7, { config: defaultConfig("PROFILE") });
     expect(api).toHaveBeenCalledWith(
       "/api/v1/admin/owners/7/badges",
       expect.objectContaining({ method: "POST", headers: {} }),
@@ -63,7 +57,7 @@ describe("badges api client", () => {
     await getBadge(3);
     expect(api).toHaveBeenCalledWith("/api/v1/admin/badges/3");
 
-    await updateBadge(3, { config: defaultConfig("PROFILE") as never, version: 1 });
+    await updateBadge(3, { config: defaultConfig("PROFILE"), version: 1 });
     expect(api).toHaveBeenCalledWith(
       "/api/v1/admin/badges/3",
       expect.objectContaining({ method: "PUT" }),
@@ -100,27 +94,10 @@ describe("badges api client", () => {
       markup: "",
       contentType: "image/svg+xml",
     });
-    await expect(previewBadge(7, defaultConfig("PROFILE_KIT"))).rejects.toThrow(
-      /not available for profile kits/i,
-    );
 
     await getBadgeEmbedCode(3);
     expect(api).toHaveBeenCalledWith("/api/v1/admin/badges/3/embed-code");
 
-    await createBadgeKit(7, { config: defaultConfig("PROFILE_KIT") as never }, "kit-1");
-    expect(api).toHaveBeenCalledWith(
-      "/api/v1/admin/owners/7/badge-kits",
-      expect.objectContaining({ method: "POST" }),
-    );
-    await createBadgeKit(7, { config: defaultConfig("PROFILE_KIT") as never });
-    expect(api).toHaveBeenCalledWith(
-      "/api/v1/admin/owners/7/badge-kits",
-      expect.objectContaining({ method: "POST", headers: {} }),
-    );
-
-    await getBadgeKit(9);
-    await updateBadgeKit(9, { config: defaultConfig("PROFILE_KIT") as never, version: 2 });
-    await getBadgeKitEmbedCode(9);
     api.mockResolvedValue({
       period: "7d",
       periodClicks: 2,
@@ -134,10 +111,8 @@ describe("badges api client", () => {
       totalClicks: 2,
       totalLoads: 5,
       points: [{ date: "2026-01-01", clicks: 2, loads: 5 }],
-      blocks: undefined,
     });
     api.mockResolvedValue({ period: "all", totalClicks: 0, totalLoads: 0, daily: [] });
-    await getBadgeKitClicks(9, "all");
     await updateBadgePublication(3, { published: false });
     expect(api).toHaveBeenCalledWith(
       "/api/v1/admin/badges/3/publication",
@@ -145,9 +120,7 @@ describe("badges api client", () => {
     );
     api.mockResolvedValue(undefined);
     await deleteBadge(3);
-    await deleteBadgeKit(9);
     expect(api).toHaveBeenCalledWith("/api/v1/admin/badges/3", { method: "DELETE" });
-    expect(api).toHaveBeenCalledWith("/api/v1/admin/badge-kits/9", { method: "DELETE" });
   });
 
   it("normalizes empty click stats wire payloads", () => {
@@ -156,11 +129,7 @@ describe("badges api client", () => {
       totalClicks: 0,
       totalLoads: 0,
       points: [],
-      blocks: undefined,
     });
-    expect(
-      toClickStatsResponse({ blocks: "not-an-array" as unknown as never }).blocks,
-    ).toBeUndefined();
     expect(
       toClickStatsResponse({
         period: "30d",

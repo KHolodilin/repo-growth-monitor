@@ -12,23 +12,16 @@ import {
 
 /** Tabs shown in the Badges UI (View counter lives under Profile). */
 export const BADGE_UI_TYPES = [
-  "PROFILE_KIT",
   "PROFILE",
-  "REPOSITORY",
   "PORTFOLIO_GROWTH",
   "TOP_REPOSITORIES",
+  "REPOSITORY",
 ] as const satisfies readonly BadgeType[];
 
 export type BadgeUiType = (typeof BADGE_UI_TYPES)[number];
 
 /** Saved-list rows for the active constructor tab (not the full owner catalog). */
 export function savedBadgeMatchesUiType(badge: BadgeRecord, uiType: BadgeUiType): boolean {
-  if (uiType === "PROFILE_KIT") {
-    return badge.kitId != null;
-  }
-  if (badge.kitId != null) {
-    return false;
-  }
   if (uiType === "PROFILE") {
     return badge.type === "PROFILE" || badge.type === "VIEW_COUNTER";
   }
@@ -152,7 +145,7 @@ export function writeBadgesUiConfig(config: BadgeConfig) {
   writeStoredPrefs(current);
 }
 
-/** Initial editor config: repository deep-link wins, else last cookie choice, else Profile kit. */
+/** Initial editor config: repository deep-link wins, else last cookie choice, else Top repositories. */
 export function initialBadgeConfig(repositoryQuery: string | null): BadgeConfig {
   if (repositoryQuery) {
     const saved = readBadgesUiPrefs().configs.REPOSITORY;

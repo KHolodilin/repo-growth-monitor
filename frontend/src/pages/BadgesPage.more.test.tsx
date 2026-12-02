@@ -12,14 +12,10 @@ const {
   findRepositoryByName,
   listOwnerBadges,
   createBadge,
-  createBadgeKit,
   getBadgeEmbedCode,
-  getBadgeKitEmbedCode,
   getBadgeClicks,
-  getBadgeKitClicks,
   updateBadgePublication,
   deleteBadge,
-  deleteBadgeKit,
   previewBadge,
 } = vi.hoisted(() => ({
   api: vi.fn(),
@@ -27,14 +23,10 @@ const {
   findRepositoryByName: vi.fn(),
   listOwnerBadges: vi.fn(),
   createBadge: vi.fn(),
-  createBadgeKit: vi.fn(),
   getBadgeEmbedCode: vi.fn(),
-  getBadgeKitEmbedCode: vi.fn(),
   getBadgeClicks: vi.fn(),
-  getBadgeKitClicks: vi.fn(),
   updateBadgePublication: vi.fn(),
   deleteBadge: vi.fn(),
-  deleteBadgeKit: vi.fn(),
   previewBadge: vi.fn(),
 }));
 
@@ -54,14 +46,10 @@ vi.mock("../lib/badges/api", async (importOriginal) => {
     ...actual,
     listOwnerBadges,
     createBadge,
-    createBadgeKit,
     getBadgeEmbedCode,
-    getBadgeKitEmbedCode,
     getBadgeClicks,
-    getBadgeKitClicks,
     updateBadgePublication,
     deleteBadge,
-    deleteBadgeKit,
     previewBadge,
   };
 });
@@ -110,7 +98,7 @@ function mockOwnerReady(saved: unknown[] = []) {
 
 /** Saved list is tab-scoped; open constructor on the tab that owns the fixture rows. */
 function seedConstructorTab(
-  type: "PROFILE" | "TOP_REPOSITORIES" | "REPOSITORY" | "PORTFOLIO_GROWTH" | "PROFILE_KIT",
+  type: "PROFILE" | "TOP_REPOSITORIES" | "REPOSITORY" | "PORTFOLIO_GROWTH",
 ) {
   localStorage.setItem(BADGES_UI_STORAGE_KEY, JSON.stringify({ type, configs: {} }));
 }
@@ -122,53 +110,18 @@ describe("BadgesPage extra flows", () => {
     document.cookie = `${BADGES_UI_COOKIE}=; path=/; max-age=0`;
   });
 
-  it("saves a profile kit and opens kit click statistics", async () => {
-    const user = userEvent.setup();
+  it("orders tabs Profile, Portfolio growth, Top repositories, Repository without Profile kit", async () => {
     mockOwnerReady();
-    createBadgeKit.mockResolvedValue({
-      id: 9,
-      publicId: "kit-1",
-      ownerId: 1,
-      theme: "LIGHT",
-      period: "30d",
-      published: true,
-      version: 0,
-      config: { type: "PROFILE_KIT" },
-      blocks: [],
-    });
-    getBadgeKitEmbedCode.mockResolvedValue({ markdown: "![kit](x)" });
-    getBadgeKitClicks.mockResolvedValue({
-      period: "30d",
-      totalClicks: 1,
-      totalLoads: 2,
-      points: [],
-      blocks: [{ badgeId: 1, type: "PROFILE", clicks: 1, loads: 2 }],
-    });
-
     renderAt("/admin/owners/Alpha/badges");
     const tabs = await screen.findAllByRole("tab");
-    expect(tabs[0]).toHaveAccessibleName("Profile kit");
-    await waitFor(() => expect(previewBadge).toHaveBeenCalled());
-    const callsBeforeKit = previewBadge.mock.calls.length;
-    await user.click(screen.getByRole("tab", { name: "Profile kit" }));
-    // Default kit enables 4 blocks → 4 child badge-preview calls (PROFILE×2, PORTFOLIO, TOP).
-    await waitFor(() => expect(previewBadge.mock.calls.length).toBe(callsBeforeKit + 4));
-    expect(screen.queryByText(/Save the kit to generate embed codes/i)).not.toBeInTheDocument();
-    expect((await screen.findAllByText("ok")).length).toBe(4);
-    await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
-    await waitFor(() => expect(createBadgeKit).toHaveBeenCalled());
-    expect(await screen.findByText("![kit](x)")).toBeInTheDocument();
-    // Preview images remain after Save (embed markdown is additive).
-    expect(screen.getAllByText("ok").length).toBe(4);
-    await user.click(screen.getByRole("button", { name: "Kit click statistics" }));
-    expect(await screen.findByText(/Click statistics/)).toBeInTheDocument();
-    deleteBadgeKit.mockResolvedValue(undefined);
-    listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
-    vi.spyOn(window, "confirm").mockReturnValue(true);
-    await user.click(screen.getByRole("button", { name: "Delete kit" }));
-    await waitFor(() => expect(deleteBadgeKit).toHaveBeenCalledWith(9));
+    expect(tabs.map((tab) => tab.getAttribute("aria-label") ?? tab.textContent)).toEqual([
+      "Profile",
+      "Portfolio growth",
+      "Top repositories",
+      "Repository",
+    ]);
+    expect(screen.queryByRole("tab", { name: "Profile kit" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete kit" })).not.toBeInTheDocument();
-    expect(screen.queryByText(/Click statistics/)).not.toBeInTheDocument();
   });
 
   it("lists saved badges, toggles publication, and opens click stats", async () => {
@@ -178,7 +131,6 @@ describe("BadgesPage extra flows", () => {
       publicId: "abc",
       ownerId: 1,
       repositoryId: null,
-      kitId: null,
       type: "PROFILE",
       theme: "LIGHT",
       period: "30d",
@@ -217,7 +169,6 @@ describe("BadgesPage extra flows", () => {
       publicId: "abc",
       ownerId: 1,
       repositoryId: null,
-      kitId: null,
       type: "PROFILE" as const,
       theme: "LIGHT" as const,
       period: "30d" as const,
@@ -262,7 +213,6 @@ describe("BadgesPage extra flows", () => {
       publicId: "abc",
       ownerId: 1,
       repositoryId: null,
-      kitId: null,
       type: "PROFILE" as const,
       theme: "LIGHT" as const,
       period: "30d" as const,
@@ -287,58 +237,6 @@ describe("BadgesPage extra flows", () => {
     await user.click(screen.getByRole("button", { name: /More actions for/ }));
     await user.click(screen.getByRole("button", { name: "Delete" }));
     expect(await screen.findByText("boom-delete")).toBeInTheDocument();
-  });
-
-  it("deletes a profile kit after confirm and surfaces kit delete errors", async () => {
-    const user = userEvent.setup();
-    mockOwnerReady();
-    createBadgeKit.mockResolvedValue({
-      id: 9,
-      publicId: "kit-1",
-      ownerId: 1,
-      theme: "LIGHT",
-      period: "30d",
-      published: true,
-      version: 0,
-      config: { type: "PROFILE_KIT" },
-      blocks: [],
-    });
-    getBadgeKitEmbedCode.mockResolvedValue({ markdown: "![kit](x)" });
-    deleteBadgeKit.mockResolvedValue(undefined);
-    listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-
-    renderAt("/admin/owners/Alpha/badges");
-    await user.click(await screen.findByRole("tab", { name: "Profile kit" }));
-    await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
-    expect(await screen.findByRole("button", { name: "Delete kit" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Delete kit" }));
-    await waitFor(() => expect(deleteBadgeKit).toHaveBeenCalledWith(9));
-    await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "Delete kit" })).not.toBeInTheDocument(),
-    );
-
-    createBadgeKit.mockResolvedValue({
-      id: 10,
-      publicId: "kit-2",
-      ownerId: 1,
-      theme: "LIGHT",
-      period: "30d",
-      published: true,
-      version: 0,
-      config: { type: "PROFILE_KIT" },
-      blocks: [],
-    });
-    await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
-    expect(await screen.findByRole("button", { name: "Delete kit" })).toBeInTheDocument();
-    confirm.mockReturnValue(false);
-    await user.click(screen.getByRole("button", { name: "Delete kit" }));
-    expect(deleteBadgeKit).toHaveBeenCalledTimes(1);
-
-    confirm.mockReturnValue(true);
-    deleteBadgeKit.mockRejectedValueOnce("kit-down");
-    await user.click(screen.getByRole("button", { name: "Delete kit" }));
-    expect(await screen.findByText("Delete kit failed")).toBeInTheDocument();
   });
 
   it("prefills repository from query and blocks save without selection", async () => {
@@ -422,7 +320,7 @@ describe("BadgesPage extra flows", () => {
     mockOwnerReady();
     createBadge.mockRejectedValueOnce(new Error("save exploded"));
     renderAt("/admin/owners/Alpha/badges");
-    await screen.findByRole("tab", { name: "Profile kit" });
+    await screen.findByRole("tab", { name: "Profile" });
     await user.click(screen.getByRole("tab", { name: "Profile" }));
     await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("save exploded");
@@ -433,7 +331,6 @@ describe("BadgesPage extra flows", () => {
       publicId: "abc",
       ownerId: 1,
       repositoryId: null,
-      kitId: null,
       type: "PROFILE" as const,
       theme: "LIGHT" as const,
       period: "30d" as const,
@@ -544,7 +441,6 @@ describe("BadgesPage extra flows", () => {
       publicId: "abc",
       ownerId: 1,
       repositoryId: null,
-      kitId: null,
       type: "PROFILE" as const,
       theme: "LIGHT" as const,
       period: "30d" as const,
@@ -588,8 +484,7 @@ describe("BadgesPage extra flows", () => {
     expect(await screen.findByText("Save failed")).toBeInTheDocument();
   });
 
-  it("falls back when repository query is missing and kit delete uses Error", async () => {
-    const user = userEvent.setup();
+  it("falls back when repository query is missing", async () => {
     findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
     api.mockResolvedValue({ items: [repoCard], nextCursor: null });
     findRepositoryByName.mockResolvedValueOnce(null);
@@ -599,29 +494,6 @@ describe("BadgesPage extra flows", () => {
     renderAt("/admin/owners/Alpha/badges?repository=missing");
     await waitFor(() => expect(findRepositoryByName).toHaveBeenCalled());
     expect(await screen.findByRole("tab", { name: "Repository" })).toBeInTheDocument();
-    cleanup();
-
-    mockOwnerReady();
-    createBadgeKit.mockResolvedValue({
-      id: 11,
-      publicId: "kit-err",
-      ownerId: 1,
-      theme: "LIGHT",
-      period: "30d",
-      published: true,
-      version: 0,
-      config: { type: "PROFILE_KIT" },
-      blocks: [],
-    });
-    getBadgeKitEmbedCode.mockResolvedValue({ markdown: "![kit](x)" });
-    deleteBadgeKit.mockRejectedValueOnce(new Error("kit boom"));
-    vi.spyOn(window, "confirm").mockReturnValue(true);
-    renderAt("/admin/owners/Alpha/badges");
-    await user.click(await screen.findByRole("tab", { name: "Profile kit" }));
-    await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
-    expect(await screen.findByRole("button", { name: "Delete kit" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Delete kit" }));
-    expect(await screen.findByText("kit boom")).toBeInTheDocument();
   });
 
   it("applies repository query after switching away from repository type", async () => {
@@ -642,9 +514,8 @@ describe("BadgesPage extra flows", () => {
       "aria-selected",
       "true",
     );
-    await user.click(screen.getByRole("tab", { name: "Profile kit" }));
+    await user.click(screen.getByRole("tab", { name: "Profile" }));
     await waitFor(() => expect(previewBadge).toHaveBeenCalled());
-    expect(screen.queryByText(/Save the kit to generate embed codes/i)).not.toBeInTheDocument();
     resolveRepos({ items: [repoCard], nextCursor: null });
     await waitFor(() => expect(api).toHaveBeenCalled());
     await user.click(screen.getByRole("tab", { name: "Repository" }));

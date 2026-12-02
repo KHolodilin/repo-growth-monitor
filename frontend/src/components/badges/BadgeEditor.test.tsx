@@ -43,9 +43,6 @@ function EditorHarness({
       >
         Use top manual
       </button>
-      <button type="button" onClick={() => setConfig(defaultConfig("PROFILE_KIT"))}>
-        Use kit
-      </button>
       <button type="button" onClick={() => setConfig(defaultConfig("VIEW_COUNTER"))}>
         Use counter
       </button>
@@ -61,7 +58,7 @@ function EditorHarness({
 }
 
 describe("BadgeEditor", () => {
-  it("edits profile, repository, growth, top, kit, and counter configs", async () => {
+  it("edits profile, repository, growth, top, and counter configs", async () => {
     const user = userEvent.setup();
     render(<EditorHarness initial={defaultConfig("PROFILE")} />);
 
@@ -77,8 +74,13 @@ describe("BadgeEditor", () => {
     await user.selectOptions(screen.getByLabelText("Repository"), "2");
 
     await user.click(screen.getByRole("button", { name: "Use growth" }));
+    expect(screen.getByText("Metric")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Unique cloners" }));
+    expect(screen.getByLabelText("Name")).toHaveValue("Portfolio unique cloners history");
     await user.click(screen.getByRole("button", { name: "Star gains" }));
-    expect(screen.getByText(/All publishable tracked repositories/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/All publishable tracked repositories · Unique cloners/),
+    ).toBeInTheDocument();
     expect(screen.getByText("Daily")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Use top" }));
@@ -93,13 +95,6 @@ describe("BadgeEditor", () => {
     await user.click(screen.getByRole("button", { name: "Move one down" }));
     await user.click(screen.getByRole("switch", { name: "Show portfolio total" }));
     await user.click(screen.getByRole("switch", { name: "Exclude archived" }));
-
-    await user.click(screen.getByRole("button", { name: "Use kit" }));
-    await user.click(screen.getByRole("button", { name: "Forks" }));
-    await user.click(screen.getByRole("button", { name: "Visitors" }));
-    await user.click(screen.getByRole("button", { name: "Star gains" }));
-    await user.click(screen.getByRole("button", { name: "10" }));
-    await user.click(screen.getByLabelText("Top repositories"));
 
     await user.click(screen.getByRole("button", { name: "Use counter" }));
     expect(screen.getByText(/View counter tracks profile image loads/)).toBeInTheDocument();
@@ -128,10 +123,6 @@ describe("BadgeEditor", () => {
     await user.click(screen.getByLabelText("Include two"));
     await user.click(screen.getByRole("button", { name: "Automatic ranking" }));
     await user.click(screen.getByRole("switch", { name: "Exclude forks" }));
-
-    await user.click(screen.getByRole("button", { name: "Use kit" }));
-    await user.click(screen.getByRole("button", { name: "Wrap automatically" }));
-    await user.click(screen.getByRole("switch", { name: "Show owner" }));
 
     await user.click(screen.getByRole("button", { name: "Use growth" }));
     await user.click(screen.getByRole("button", { name: "7d" }));

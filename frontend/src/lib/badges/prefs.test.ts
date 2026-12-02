@@ -19,7 +19,6 @@ function stubBadge(partial: Partial<BadgeRecord> & Pick<BadgeRecord, "type">): B
     publicId: partial.publicId ?? "pub",
     ownerId: partial.ownerId ?? 1,
     repositoryId: partial.repositoryId ?? null,
-    kitId: partial.kitId ?? null,
     name: partial.name ?? "Badge",
     type: partial.type,
     theme: partial.theme ?? "DARK",
@@ -28,7 +27,7 @@ function stubBadge(partial: Partial<BadgeRecord> & Pick<BadgeRecord, "type">): B
     version: partial.version ?? 1,
     loadCount: partial.loadCount ?? 0,
     clickCount: partial.clickCount ?? 0,
-    config: partial.config ?? (defaultConfig(partial.type) as BadgeRecord["config"]),
+    config: partial.config ?? defaultConfig(partial.type),
   };
 }
 
@@ -40,28 +39,47 @@ beforeEach(() => {
 describe("badges UI prefs", () => {
   it("defaults the first UI tab to Top repositories and omits View counter", () => {
     expect(DEFAULT_BADGE_UI_TYPE).toBe("TOP_REPOSITORIES");
+    expect(BADGE_UI_TYPES).toEqual([
+      "PROFILE",
+      "PORTFOLIO_GROWTH",
+      "TOP_REPOSITORIES",
+      "REPOSITORY",
+    ]);
     expect(BADGE_UI_TYPES).not.toContain("VIEW_COUNTER");
     expect(initialBadgeConfig(null).type).toBe("TOP_REPOSITORIES");
   });
 
   it("persists selected type and toggles across reload helpers", () => {
-    const kit = defaultConfig("PROFILE_KIT");
-    if (kit.type !== "PROFILE_KIT") {
-      throw new Error("expected kit");
+    const profile = defaultConfig("PROFILE");
+    if (profile.type !== "PROFILE") {
+      throw new Error("expected profile");
     }
-    writeBadgesUiConfig({
-      ...kit,
-      blocks: { ...kit.blocks, portfolioGrowth: false },
-      theme: "DARK",
-    });
+    writeBadgesUiConfig({ ...profile, theme: "LIGHT", format: "COMPACT" });
     const restored = initialBadgeConfig(null);
-    expect(restored.type).toBe("PROFILE_KIT");
-    if (restored.type !== "PROFILE_KIT") {
-      throw new Error("expected kit");
+    expect(restored.type).toBe("PROFILE");
+    if (restored.type !== "PROFILE") {
+      throw new Error("expected profile");
     }
-    expect(restored.theme).toBe("DARK");
-    expect(restored.blocks.portfolioGrowth).toBe(false);
-    expect(readBadgesUiPrefs().type).toBe("PROFILE_KIT");
+    expect(restored.theme).toBe("LIGHT");
+    expect(restored.format).toBe("COMPACT");
+    expect(readBadgesUiPrefs().type).toBe("PROFILE");
+  });
+
+  it("drops legacy Profile kit drafts and falls back to the default tab", () => {
+    localStorage.setItem(
+      BADGES_UI_STORAGE_KEY,
+      JSON.stringify({
+        type: "PROFILE_KIT",
+        configs: {
+          PROFILE_KIT: { type: "PROFILE_KIT", name: "Old kit" },
+          PROFILE: defaultConfig("PROFILE"),
+        },
+      }),
+    );
+    const prefs = readBadgesUiPrefs();
+    expect(prefs.type).toBe(DEFAULT_BADGE_UI_TYPE);
+    expect(Object.keys(prefs.configs)).toEqual(["PROFILE"]);
+    expect(BADGE_UI_TYPES).not.toContain("PROFILE_KIT");
   });
 
   it("keeps per-type configs when switching tabs", () => {
@@ -109,7 +127,7 @@ describe("badges UI prefs", () => {
   });
 
   it("prefers repository deep-link over stored tab", () => {
-    writeBadgesUiConfig(defaultConfig("PROFILE_KIT"));
+    writeBadgesUiConfig(defaultConfig("PROFILE"));
     expect(initialBadgeConfig("edge-cache").type).toBe("REPOSITORY");
   });
 
@@ -247,17 +265,13 @@ describe("badges UI prefs", () => {
     const top = stubBadge({ id: 1, type: "TOP_REPOSITORIES" });
     const profile = stubBadge({ id: 2, type: "PROFILE" });
     const counter = stubBadge({ id: 3, type: "VIEW_COUNTER" });
-    const kitChild = stubBadge({ id: 4, type: "PROFILE", kitId: 9 });
     const repo = stubBadge({ id: 5, type: "REPOSITORY", repositoryId: 7 });
 
     expect(savedBadgeMatchesUiType(top, "TOP_REPOSITORIES")).toBe(true);
     expect(savedBadgeMatchesUiType(profile, "TOP_REPOSITORIES")).toBe(false);
     expect(savedBadgeMatchesUiType(profile, "PROFILE")).toBe(true);
     expect(savedBadgeMatchesUiType(counter, "PROFILE")).toBe(true);
-    expect(savedBadgeMatchesUiType(kitChild, "PROFILE")).toBe(false);
-    expect(savedBadgeMatchesUiType(kitChild, "PROFILE_KIT")).toBe(true);
     expect(savedBadgeMatchesUiType(repo, "REPOSITORY")).toBe(true);
-    expect(savedBadgeMatchesUiType(top, "PROFILE_KIT")).toBe(false);
   });
 
   it("falls back when localStorage is unavailable", () => {

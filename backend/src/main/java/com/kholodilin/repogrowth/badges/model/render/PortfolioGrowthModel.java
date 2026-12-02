@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.badges.model.render;
 
+import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
 import java.util.List;
@@ -16,6 +17,7 @@ public record PortfolioGrowthModel(
     String dataDate,
     Long total,
     Long gained,
+    BadgeMetric metric,
     PortfolioGrowthConfig.Mode mode,
     PortfolioGrowthGrouping grouping,
     String plotCaption,
@@ -48,6 +50,9 @@ public record PortfolioGrowthModel(
     }
     if (grouping == null) {
       grouping = PortfolioGrowthGrouping.DAILY;
+    }
+    if (metric == null) {
+      metric = BadgeMetric.STARS;
     }
   }
 }

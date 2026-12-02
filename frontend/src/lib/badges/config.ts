@@ -6,7 +6,6 @@ import type {
   BadgeType,
   PortfolioGrowthConfig,
   ProfileBadgeConfig,
-  ProfileKitConfig,
   RepositoryBadgeConfig,
   TopRepositoriesConfig,
   ViewCounterConfig,
@@ -43,16 +42,12 @@ export const REPOSITORY_METRICS: BadgeMetric[] = [
 export const TOP_STATS_METRICS = ["STARS", "FORKS", "WATCHERS", "CONTRIBUTORS"] as const;
 export const TOP_TRAFFIC_METRICS = ["VIEWS", "VISITORS", "CLONES", "UNIQUE_CLONERS"] as const;
 
-export const KIT_COMPACT_DEFAULT: BadgeMetric[] = ["STARS", "FORKS", "CONTRIBUTORS"];
-export const KIT_TRAFFIC_DEFAULT: BadgeMetric[] = ["VIEWS", "VISITORS", "UNIQUE_CLONERS"];
-
 export const BADGE_TYPE_LABELS: Record<BadgeType, string> = {
   PROFILE: "Profile",
   REPOSITORY: "Repository",
   PORTFOLIO_GROWTH: "Portfolio growth",
   TOP_REPOSITORIES: "Top repositories",
   VIEW_COUNTER: "View counter",
-  PROFILE_KIT: "Profile kit",
 };
 
 export const METRIC_LABELS: Record<BadgeMetric, string> = {
@@ -73,7 +68,6 @@ export const DEFAULT_BADGE_NAMES: Record<BadgeType, string> = {
   PROFILE: "Profile statistics",
   REPOSITORY: "Repository statistics",
   PORTFOLIO_GROWTH: "Portfolio star history",
-  PROFILE_KIT: "My GitHub profile kit",
   VIEW_COUNTER: "Profile view counter",
 };
 
@@ -151,22 +145,6 @@ export function defaultConfig(type: BadgeType, repositoryId: number | null = nul
         ...common,
         type: "VIEW_COUNTER",
       } satisfies ViewCounterConfig;
-    case "PROFILE_KIT":
-      return {
-        ...common,
-        type: "PROFILE_KIT",
-        blocks: {
-          compactProfile: true,
-          repositoryTraffic: true,
-          portfolioGrowth: true,
-          topRepositories: true,
-        },
-        compactMetrics: [...KIT_COMPACT_DEFAULT],
-        trafficMetrics: [...KIT_TRAFFIC_DEFAULT],
-        topCount: 3,
-        growthMode: "TOTAL_STARS",
-        layout: "WRAP",
-      } satisfies ProfileKitConfig;
   }
 }
 
@@ -196,73 +174,6 @@ export function usesTopOptions(config: BadgeConfig): boolean {
 
 export function usesPortfolioOptions(config: BadgeConfig): boolean {
   return config.type === "PORTFOLIO_GROWTH";
-}
-
-export function usesKitOptions(config: BadgeConfig): boolean {
-  return config.type === "PROFILE_KIT";
-}
-
-/**
- * Maps enabled Profile kit blocks to child badge configs in README order.
- * Reuses the same shapes previewed/rendered for standalone badges — no kit SVG path.
- */
-export function kitChildConfigs(kit: ProfileKitConfig): Exclude<BadgeConfig, ProfileKitConfig>[] {
-  const common = {
-    name: kit.name,
-    theme: kit.theme,
-    period: kit.period,
-    showOwner: kit.showOwner,
-  };
-  const children: Exclude<BadgeConfig, ProfileKitConfig>[] = [];
-
-  if (kit.blocks.compactProfile) {
-    children.push({
-      ...common,
-      type: "PROFILE",
-      format: "COMPACT",
-      metrics: [...kit.compactMetrics],
-      showChange: false,
-      showMiniCharts: false,
-      includeProfileViews: kit.compactMetrics.includes("PROFILE_VIEWS"),
-    });
-  }
-  if (kit.blocks.repositoryTraffic) {
-    children.push({
-      ...common,
-      type: "PROFILE",
-      format: "STATISTICS_CARD",
-      metrics: [...kit.trafficMetrics],
-      showChange: false,
-      showMiniCharts: false,
-      includeProfileViews: false,
-    });
-  }
-  if (kit.blocks.portfolioGrowth) {
-    children.push({
-      ...common,
-      type: "PORTFOLIO_GROWTH",
-      mode: kit.growthMode,
-      metric: "STARS",
-    });
-  }
-  if (kit.blocks.topRepositories) {
-    children.push({
-      ...common,
-      type: "TOP_REPOSITORIES",
-      count: kit.topCount,
-      ranking: "STARS",
-      selection: "AUTO",
-      repositoryIds: [],
-      showDescription: false,
-      showLanguage: false,
-      excludeArchived: true,
-      excludeForks: true,
-      showMiniCharts: false,
-      showPortfolioTotal: true,
-      showComparisonBars: true,
-    });
-  }
-  return children;
 }
 
 export function usesPeriod(config: BadgeConfig): boolean {

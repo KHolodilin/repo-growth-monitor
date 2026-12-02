@@ -14,7 +14,6 @@ import static org.mockito.Mockito.when;
 import com.kholodilin.idempotency.ExecutionResult;
 import com.kholodilin.idempotency.IdempotencyCall;
 import com.kholodilin.idempotency.IdempotencyService;
-import com.kholodilin.repogrowth.badges.model.BadgeKitRecord;
 import com.kholodilin.repogrowth.badges.model.BadgeRecord;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
@@ -22,7 +21,6 @@ import com.kholodilin.repogrowth.badges.model.config.ProfileBadgeConfig;
 import com.kholodilin.repogrowth.badges.repository.BadgeAnalyticsJdbcRepository;
 import com.kholodilin.repogrowth.badges.repository.BadgeConfigCodec;
 import com.kholodilin.repogrowth.badges.repository.BadgeJdbcRepository;
-import com.kholodilin.repogrowth.badges.repository.BadgeKitJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import java.time.Instant;
@@ -120,14 +118,13 @@ class BadgeManagementAndPublicationTest {
   }
 
   @Test
-  void publicationTogglesBadgeAndKitWithCacheInvalidation() {
+  void publicationTogglesBadgeWithCacheInvalidation() {
     BadgeJdbcRepository badges = mock(BadgeJdbcRepository.class);
-    BadgeKitJdbcRepository kits = mock(BadgeKitJdbcRepository.class);
     BadgeAnalyticsJdbcRepository analytics = mock(BadgeAnalyticsJdbcRepository.class);
     BadgeImageService images = mock(BadgeImageService.class);
     AtomicLong revision = new AtomicLong(1);
     BadgePublicationService publication =
-        new BadgePublicationService(badges, kits, analytics, images, revision);
+        new BadgePublicationService(badges, analytics, images, revision);
 
     BadgeRecord badge =
         new BadgeRecord(
@@ -152,42 +149,18 @@ class BadgeManagementAndPublicationTest {
     verify(images).invalidatePublicId("abc");
     assertThat(revision.get()).isEqualTo(2L);
 
-    BadgeKitRecord kit =
-        new BadgeKitRecord(
-            8L,
-            "kit",
-            1L,
-            BadgeTheme.LIGHT,
-            Period.D30,
-            "{}",
-            true,
-            0,
-            Instant.EPOCH,
-            Instant.EPOCH);
-    when(kits.findById(8L)).thenReturn(Optional.of(kit));
-    when(kits.setPublished(8L, false)).thenReturn(Optional.of(kit));
-    when(badges.listByKit(8L)).thenReturn(List.of(badge));
-    publication.setKitPublished(8L, false);
-    verify(badges).setPublishedForKit(8L, false);
-    verify(images).invalidatePublicId("kit");
-    assertThat(revision.get()).isEqualTo(3L);
-
     when(badges.findById(9L)).thenReturn(Optional.empty());
     assertThatThrownBy(() -> publication.setPublished(9L, true)).isInstanceOf(ApiException.class);
-    when(kits.findById(9L)).thenReturn(Optional.empty());
-    assertThatThrownBy(() -> publication.setKitPublished(9L, true))
-        .isInstanceOf(ApiException.class);
   }
 
   @Test
-  void deleteBadgeAndKitHardRemovesRowsAndInvalidatesCache() {
+  void deleteBadgeHardRemovesRowsAndInvalidatesCache() {
     BadgeJdbcRepository badges = mock(BadgeJdbcRepository.class);
-    BadgeKitJdbcRepository kits = mock(BadgeKitJdbcRepository.class);
     BadgeAnalyticsJdbcRepository analytics = mock(BadgeAnalyticsJdbcRepository.class);
     BadgeImageService images = mock(BadgeImageService.class);
     AtomicLong revision = new AtomicLong(1);
     BadgePublicationService publication =
-        new BadgePublicationService(badges, kits, analytics, images, revision);
+        new BadgePublicationService(badges, analytics, images, revision);
 
     BadgeRecord standalone =
         new BadgeRecord(
@@ -210,51 +183,15 @@ class BadgeManagementAndPublicationTest {
     when(badges.deleteById(5L)).thenReturn(true);
     publication.deleteBadge(5L);
     verify(analytics).deleteForBadge(5L);
-    verify(kits).deleteBlocksForBadge(5L);
     verify(images).invalidatePublicId("abc");
     assertThat(revision.get()).isEqualTo(2L);
 
-    BadgeRecord member =
-        new BadgeRecord(
-            6L,
-            "mem",
-            1L,
-            null,
-            8L,
-            BadgeType.PROFILE,
-            BadgeTheme.LIGHT,
-            Period.D30,
-            "{}",
-            true,
-            0,
-            0,
-            0,
-            Instant.EPOCH,
-            Instant.EPOCH);
-    when(badges.findById(6L)).thenReturn(Optional.of(member));
+    when(badges.findById(6L)).thenReturn(Optional.empty());
     assertThatThrownBy(() -> publication.deleteBadge(6L)).isInstanceOf(ApiException.class);
 
-    BadgeKitRecord kit =
-        new BadgeKitRecord(
-            8L,
-            "kit",
-            1L,
-            BadgeTheme.LIGHT,
-            Period.D30,
-            "{}",
-            true,
-            0,
-            Instant.EPOCH,
-            Instant.EPOCH);
-    when(kits.findById(8L)).thenReturn(Optional.of(kit));
-    when(badges.listByKit(8L)).thenReturn(List.of(member));
-    when(kits.deleteById(8L)).thenReturn(true);
-    when(badges.deleteById(6L)).thenReturn(true);
-    publication.deleteKit(8L);
-    verify(kits).deleteBlocks(8L);
-    verify(analytics).deleteForBadge(6L);
-    verify(images).invalidatePublicId("mem");
-    verify(images).invalidatePublicId("kit");
-    assertThat(revision.get()).isEqualTo(3L);
+    when(badges.findById(7L)).thenReturn(Optional.of(standalone));
+    when(badges.deleteById(7L)).thenReturn(false);
+    assertThatThrownBy(() -> publication.deleteBadge(7L)).isInstanceOf(ApiException.class);
+    assertThat(revision.get()).isEqualTo(2L);
   }
 }

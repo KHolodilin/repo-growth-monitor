@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.badges.service.render;
 
+import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
 import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
@@ -37,6 +38,7 @@ final class PortfolioGrowthModels {
         "Dec 1, 2026",
         total,
         gained,
+        BadgeMetric.STARS,
         mode,
         gains ? PortfolioGrowthGrouping.DAILY : PortfolioGrowthGrouping.DAILY,
         gains ? "Daily change." : "",

@@ -15,14 +15,13 @@ import { TopRepositoriesOptions } from "./TopRepositoriesOptions";
 import { defaultConfig } from "../../lib/badges/config";
 import type { TopRepositoriesConfig } from "../../lib/badges/types";
 
-const { getBadgeClicks, getBadgeKitClicks } = vi.hoisted(() => ({
+const { getBadgeClicks } = vi.hoisted(() => ({
   getBadgeClicks: vi.fn(),
-  getBadgeKitClicks: vi.fn(),
 }));
 
 vi.mock("../../lib/badges/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../lib/badges/api")>();
-  return { ...actual, getBadgeClicks, getBadgeKitClicks };
+  return { ...actual, getBadgeClicks };
 });
 
 describe("badges option panels", () => {
@@ -165,38 +164,52 @@ describe("badges option panels", () => {
   it("selects portfolio growth mode and shows computed grouping", async () => {
     const user = userEvent.setup();
     const onMode = vi.fn();
+    const onMetric = vi.fn();
     const { rerender } = render(
       <PortfolioGrowthChartOptions
         period="30d"
+        metric="STARS"
         mode="STARS_GAINED_PER_DAY"
         showOwner
+        onMetric={onMetric}
         onMode={onMode}
         onShowOwner={vi.fn()}
       />,
     );
     expect(screen.getByText("Daily")).toBeInTheDocument();
-    expect(screen.queryByText("Repository stats:")).not.toBeInTheDocument();
+    expect(screen.getByText("Repository stats:")).toBeInTheDocument();
+    expect(screen.getByText("Profile:")).toBeInTheDocument();
+    expect(screen.getByText("Traffic:")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Views" }));
+    expect(onMetric).toHaveBeenCalledWith("VIEWS");
+    await user.click(screen.getByRole("button", { name: "Repositories" }));
+    expect(onMetric).toHaveBeenCalledWith("REPOSITORIES");
     await user.click(screen.getByRole("button", { name: "Total over time" }));
     expect(onMode).toHaveBeenCalledWith("TOTAL_STARS");
     await user.click(screen.getByRole("button", { name: "Star gains" }));
     expect(onMode).toHaveBeenCalledWith("STARS_GAINED_PER_DAY");
-    expect(screen.getByText(/All publishable tracked repositories/)).toBeInTheDocument();
+    expect(screen.getByText(/All publishable tracked repositories · Stars/)).toBeInTheDocument();
 
     rerender(
       <PortfolioGrowthChartOptions
         period="90d"
+        metric="VIEWS"
         mode="STARS_GAINED_PER_DAY"
         showOwner
+        onMetric={onMetric}
         onMode={onMode}
         onShowOwner={vi.fn()}
       />,
     );
     expect(screen.getByText("Weekly")).toBeInTheDocument();
+    expect(screen.getByText(/All publishable tracked repositories · Views/)).toBeInTheDocument();
     rerender(
       <PortfolioGrowthChartOptions
         period="1y"
+        metric="STARS"
         mode="STARS_GAINED_PER_DAY"
         showOwner
+        onMetric={onMetric}
         onMode={onMode}
         onShowOwner={vi.fn()}
       />,
@@ -205,8 +218,10 @@ describe("badges option panels", () => {
     rerender(
       <PortfolioGrowthChartOptions
         period="1y"
+        metric="STARS"
         mode="TOTAL_STARS"
         showOwner
+        onMetric={onMetric}
         onMode={onMode}
         onShowOwner={vi.fn()}
       />,
@@ -215,8 +230,10 @@ describe("badges option panels", () => {
     rerender(
       <PortfolioGrowthChartOptions
         period="all"
+        metric="STARS"
         mode="TOTAL_STARS"
         showOwner
+        onMetric={onMetric}
         onMode={onMode}
         onShowOwner={vi.fn()}
       />,
@@ -276,7 +293,7 @@ describe("badges option panels", () => {
     expect(onRepositoryIds).toHaveBeenCalled();
   });
 
-  it("loads click statistics for badges and kits", async () => {
+  it("loads click statistics for badges", async () => {
     const user = userEvent.setup();
     getBadgeClicks.mockResolvedValue({
       period: "30d",
@@ -296,10 +313,32 @@ describe("badges option panels", () => {
     await user.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalled();
 
-    getBadgeKitClicks.mockRejectedValueOnce(new ApiError(403, "Admin role required"));
+    getBadgeClicks.mockRejectedValueOnce(new ApiError(403, "Admin role required"));
     render(
-      <BadgeClickStatistics target={{ kind: "kit", id: 9, label: "Kit" }} onClose={vi.fn()} />,
+      <BadgeClickStatistics target={{ kind: "badge", id: 9, label: "Other" }} onClose={vi.fn()} />,
     );
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Admin role required"));
+  });
+
+  it("ignores click statistics results after unmount and shows generic load errors", async () => {
+    let rejectLoad: (reason: unknown) => void = () => undefined;
+    getBadgeClicks.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectLoad = reject;
+        }),
+    );
+    const { unmount } = render(
+      <BadgeClickStatistics target={{ kind: "badge", id: 4, label: "Gone" }} onClose={vi.fn()} />,
+    );
+    unmount();
+    rejectLoad(new Error("late failure"));
+    await Promise.resolve();
+
+    getBadgeClicks.mockRejectedValueOnce(new Error("stats down"));
+    render(
+      <BadgeClickStatistics target={{ kind: "badge", id: 5, label: "Broken" }} onClose={vi.fn()} />,
+    );
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("stats down"));
   });
 });

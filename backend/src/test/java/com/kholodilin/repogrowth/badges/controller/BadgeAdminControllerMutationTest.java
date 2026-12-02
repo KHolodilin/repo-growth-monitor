@@ -1,12 +1,10 @@
 package com.kholodilin.repogrowth.badges.controller;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -17,17 +15,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
-import com.kholodilin.repogrowth.badges.model.BadgeKitBlock;
-import com.kholodilin.repogrowth.badges.model.BadgeKitRecord;
 import com.kholodilin.repogrowth.badges.model.BadgeRecord;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
-import com.kholodilin.repogrowth.badges.model.config.BadgeKitConfig;
 import com.kholodilin.repogrowth.badges.model.config.ProfileBadgeConfig;
 import com.kholodilin.repogrowth.badges.service.BadgeClickStatsService;
 import com.kholodilin.repogrowth.badges.service.BadgeConfigFactory;
 import com.kholodilin.repogrowth.badges.service.BadgeConfigValidator;
-import com.kholodilin.repogrowth.badges.service.BadgeKitService;
 import com.kholodilin.repogrowth.badges.service.BadgeManagementService;
 import com.kholodilin.repogrowth.badges.service.BadgePreviewService;
 import com.kholodilin.repogrowth.badges.service.BadgePublicationService;
@@ -41,14 +35,12 @@ import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 
 class BadgeAdminControllerMutationTest {
   BadgeManagementService management;
-  BadgeKitService kits;
   BadgePreviewService previews;
   BadgePublicationService publication;
   BadgeClickStatsService clicks;
@@ -60,7 +52,6 @@ class BadgeAdminControllerMutationTest {
   @BeforeEach
   void setUp() {
     management = mock(BadgeManagementService.class);
-    kits = mock(BadgeKitService.class);
     previews = mock(BadgePreviewService.class);
     publication = mock(BadgePublicationService.class);
     clicks = mock(BadgeClickStatsService.class);
@@ -71,7 +62,6 @@ class BadgeAdminControllerMutationTest {
         standaloneSetup(
                 new BadgeAdminController(
                     management,
-                    kits,
                     previews,
                     publication,
                     clicks,
@@ -148,106 +138,10 @@ class BadgeAdminControllerMutationTest {
         .andExpect(jsonPath("$.periodClicks").value(2));
     mockMvc.perform(delete("/api/v1/admin/badges/5")).andExpect(status().isNoContent());
     verify(publication).deleteBadge(5L);
-    mockMvc.perform(delete("/api/v1/admin/badge-kits/8")).andExpect(status().isNoContent());
-    verify(publication).deleteKit(8L);
   }
 
   @Test
-  void kitCreateDefaultsNullFlagsToTrueAndHonorsExplicitFalse() throws Exception {
-    BadgeKitRecord kit =
-        new BadgeKitRecord(
-            8L,
-            "kit",
-            1L,
-            BadgeTheme.LIGHT,
-            Period.D30,
-            "{}",
-            true,
-            0,
-            Instant.EPOCH,
-            Instant.EPOCH);
-    ArgumentCaptor<BadgeKitConfig> configCaptor = ArgumentCaptor.forClass(BadgeKitConfig.class);
-    when(kits.create(
-            eq(1L),
-            eq(7L),
-            isNull(),
-            eq(BadgeTheme.LIGHT),
-            eq(Period.D30),
-            isNull(),
-            configCaptor.capture()))
-        .thenReturn(kit);
-
-    mockMvc
-        .perform(
-            post("/api/v1/admin/owners/1/badge-kits")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"theme\":\"LIGHT\",\"period\":\"30d\"}")
-                .principal(auth()))
-        .andExpect(status().isCreated());
-    assertThat(configCaptor.getValue()).isEqualTo(new BadgeKitConfig(true, true, true, true, true));
-
-    mockMvc
-        .perform(
-            post("/api/v1/admin/owners/1/badge-kits")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    "{\"theme\":\"LIGHT\",\"period\":\"30d\",\"includeCompactProfile\":false,"
-                        + "\"includeRepositoryTraffic\":false,\"includePortfolioGrowth\":false,"
-                        + "\"includeTopRepositories\":false}")
-                .principal(auth()))
-        .andExpect(status().isCreated());
-    assertThat(configCaptor.getValue())
-        .isEqualTo(new BadgeKitConfig(false, false, false, false, true));
-  }
-
-  @Test
-  void updateKitUsesExistingVersionWhenAbsentAndSkipsPublicationWhenNull() throws Exception {
-    BadgeKitRecord kit =
-        new BadgeKitRecord(
-            8L,
-            "kit",
-            1L,
-            BadgeTheme.LIGHT,
-            Period.D30,
-            "{}",
-            true,
-            3,
-            Instant.EPOCH,
-            Instant.EPOCH);
-    when(kits.get(8L)).thenReturn(kit);
-    when(kits.configOf(kit)).thenReturn(BadgeKitConfig.defaults());
-    when(kits.blocks(8L)).thenReturn(List.of());
-    ArgumentCaptor<BadgeKitConfig> configCaptor = ArgumentCaptor.forClass(BadgeKitConfig.class);
-    ArgumentCaptor<List<BadgeKitBlock>> blocksCaptor = ArgumentCaptor.forClass(List.class);
-    when(kits.update(
-            eq(8L),
-            eq(3L),
-            eq(BadgeTheme.DARK),
-            eq(Period.D7),
-            configCaptor.capture(),
-            blocksCaptor.capture()))
-        .thenReturn(kit);
-
-    mockMvc
-        .perform(
-            put("/api/v1/admin/badge-kits/8")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    "{\"theme\":\"DARK\",\"period\":\"7d\",\"includeCompactProfile\":false,"
-                        + "\"includeRepositoryTraffic\":true,\"includePortfolioGrowth\":false,"
-                        + "\"includeTopRepositories\":true,"
-                        + "\"blocks\":[{\"badgeId\":5,\"sortOrder\":2,\"enabled\":false}]}"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.id").value(8));
-
-    assertThat(configCaptor.getValue())
-        .isEqualTo(new BadgeKitConfig(false, true, false, true, true));
-    assertThat(blocksCaptor.getValue()).containsExactly(new BadgeKitBlock(8L, 5L, 2, false));
-    verify(publication, never()).setKitPublished(anyLong(), any(Boolean.class));
-  }
-
-  @Test
-  void previewPublicProjectionDefaultsAndKitClicksBody() throws Exception {
+  void previewPublicProjectionDefaultsAndBadgeClicksPeriod() throws Exception {
     when(previews.preview(anyLong(), any(), any(), any(), any(), any(), eq(true)))
         .thenReturn(new BadgePreviewService.PreviewResult("<svg/>", "image/svg+xml", true));
     mockMvc
@@ -272,11 +166,11 @@ class BadgeAdminControllerMutationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.publicProjection").value(false));
 
-    when(clicks.kitStats(8L, "7d"))
+    when(clicks.badgeStats(5L, "7d"))
         .thenReturn(
             new BadgeClickStatsService.ClickStats(
-                8L,
-                null,
+                5L,
+                "abc",
                 "7d",
                 LocalDate.of(2024, 1, 1),
                 LocalDate.of(2024, 2, 1),
@@ -286,7 +180,7 @@ class BadgeAdminControllerMutationTest {
                 6,
                 List.of()));
     mockMvc
-        .perform(get("/api/v1/admin/badge-kits/8/clicks").param("period", "7d"))
+        .perform(get("/api/v1/admin/badges/5/clicks").param("period", "7d"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.periodClicks").value(8));
   }

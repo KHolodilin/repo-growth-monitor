@@ -14,12 +14,9 @@ import { ApiError } from "../lib/api";
 import {
   copyText,
   createBadge,
-  createBadgeKit,
   deleteBadge,
-  deleteBadgeKit,
   getBadge,
   getBadgeEmbedCode,
-  getBadgeKitEmbedCode,
   listOwnerBadges,
   updateBadge,
   updateBadgePublication,
@@ -34,7 +31,7 @@ import {
   type BadgeUiType,
 } from "../lib/badges/prefs";
 import { applyIfCurrent, idlePreview, loadPreview, type PreviewState } from "../lib/badges/preview";
-import type { BadgeConfig, BadgeKitRecord, BadgeRecord, SavedBadgeRef } from "../lib/badges/types";
+import type { BadgeConfig, BadgeRecord, SavedBadgeRef } from "../lib/badges/types";
 import {
   findOwnerByLogin,
   findRepositoryByName,
@@ -71,7 +68,6 @@ export function BadgesPage() {
   const previewGen = useRef(0);
   const previewAbort = useRef<AbortController | null>(null);
 
-  const [savedKit, setSavedKit] = useState<BadgeKitRecord | null>(null);
   const [editTarget, setEditTarget] = useState<EditTarget>(null);
   const [embedMarkdown, setEmbedMarkdown] = useState<string | null>(null);
   const [embedLoading, setEmbedLoading] = useState(false);
@@ -113,7 +109,6 @@ export function BadgesPage() {
     setOwnerMessage(null);
     setRepositories([]);
     setSavedList([]);
-    setSavedKit(null);
     setEditTarget(null);
     setEmbedMarkdown(null);
     setPreview(idlePreview());
@@ -302,7 +297,6 @@ export function BadgesPage() {
     }
     const repoId =
       config.type === "REPOSITORY" ? config.repositoryId : (repositories[0]?.id ?? null);
-    setSavedKit(null);
     setEditTarget(null);
     setEmbedMarkdown(null);
     setNameTouched(false);
@@ -315,7 +309,6 @@ export function BadgesPage() {
 
   function startNewBadge() {
     setEditTarget(null);
-    setSavedKit(null);
     setEmbedMarkdown(null);
     setNameTouched(false);
     setConfig(defaultConfig(config.type === "VIEW_COUNTER" ? "PROFILE" : config.type));
@@ -328,20 +321,7 @@ export function BadgesPage() {
     setSaving(true);
     setSaveError(null);
     try {
-      if (config.type === "PROFILE_KIT") {
-        const kit = await createBadgeKit(ownerCard.ownerId, { config }, crypto.randomUUID());
-        setSavedKit(kit);
-        setEditTarget(null);
-        setEmbedLoading(true);
-        try {
-          const embed = await getBadgeKitEmbedCode(kit.id);
-          setEmbedMarkdown(embed.markdown);
-          setToast("Badge saved");
-        } catch {
-          setEmbedMarkdown(null);
-          setToast("Badge saved. Could not load Markdown. Retry.");
-        }
-      } else if (editTarget) {
+      if (editTarget) {
         const badge = await updateBadge(editTarget.id, {
           config,
           version: editTarget.version,
@@ -365,7 +345,6 @@ export function BadgesPage() {
       } else {
         const badge = await createBadge(ownerCard.ownerId, { config }, crypto.randomUUID());
         mergeSavedBadge(badge);
-        setSavedKit(null);
         setEditTarget({
           kind: "badge",
           id: badge.id,
@@ -407,7 +386,6 @@ export function BadgesPage() {
         version: fresh.version,
         publicId: fresh.publicId,
       });
-      setSavedKit(null);
       setEmbedMarkdown(fresh.embedCode ?? null);
       setMenuBadgeId(null);
     } catch (err) {
@@ -471,29 +449,6 @@ export function BadgesPage() {
       }
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : "Delete failed");
-    }
-  }
-
-  async function onDeleteKit() {
-    if (!savedKit) {
-      return;
-    }
-    const ok = window.confirm(
-      `Delete profile kit ${savedKit.publicId}? Public image URLs for kit blocks will return 404.`,
-    );
-    if (!ok) {
-      return;
-    }
-    try {
-      await deleteBadgeKit(savedKit.id);
-      setSavedKit(null);
-      setEmbedMarkdown(null);
-      if (statsTarget?.kind === "kit" && statsTarget.id === savedKit.id) {
-        setStatsTarget(null);
-      }
-      await refreshSavedList(savedKit.ownerId);
-    } catch (err) {
-      setSaveError(err instanceof Error ? err.message : "Delete kit failed");
     }
   }
 
@@ -637,11 +592,7 @@ export function BadgesPage() {
           <EmbedCodePanel
             markdown={embedMarkdown}
             loading={embedLoading}
-            caption={
-              config.type === "PROFILE_KIT"
-                ? "One Markdown snippet, separate images that wrap naturally."
-                : "One SVG image. The ranking updates automatically."
-            }
+            caption="One SVG image. The ranking updates automatically."
           />
         </div>
       </div>
@@ -765,31 +716,6 @@ export function BadgesPage() {
           </ul>
         )}
       </Card>
-
-      {savedKit && (
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            type="button"
-            className="border border-border bg-card text-foreground hover:bg-muted"
-            onClick={() =>
-              setStatsTarget({
-                kind: "kit",
-                id: savedKit.id,
-                label: `Profile kit (${savedKit.publicId})`,
-              })
-            }
-          >
-            Kit click statistics
-          </Button>
-          <Button
-            type="button"
-            className="border border-border bg-card text-foreground hover:bg-muted"
-            onClick={() => void onDeleteKit()}
-          >
-            Delete kit
-          </Button>
-        </div>
-      )}
 
       {toast && (
         <p

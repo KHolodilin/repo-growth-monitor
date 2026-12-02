@@ -69,15 +69,36 @@ public final class PortfolioGrowthAggregator {
     return new Series(points, lastTotal, gainedValue);
   }
 
+  /**
+   * Traffic rows are already daily increments (not cumulative levels). TOTAL accumulates then
+   * groups; GAINS groups the increments. Period gained equals the sum of all increments.
+   */
+  public static Series aggregateTrafficIncrements(
+      TreeMap<LocalDate, Long> dailyIncrements, Period period, PortfolioGrowthConfig.Mode mode) {
+    if (dailyIncrements == null || dailyIncrements.isEmpty()) {
+      return new Series(List.of(), null, null);
+    }
+    long periodTotal = 0L;
+    for (Long value : dailyIncrements.values()) {
+      periodTotal += value;
+    }
+    boolean gainsMode = mode == PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY;
+    if (gainsMode) {
+      PortfolioGrowthGrouping grouping = PortfolioGrowthGrouping.forGains(period);
+      return new Series(groupGains(dailyIncrements, grouping), periodTotal, periodTotal);
+    }
+    TreeMap<LocalDate, Long> cumulative = new TreeMap<>();
+    long running = 0L;
+    for (var entry : dailyIncrements.entrySet()) {
+      running += entry.getValue();
+      cumulative.put(entry.getKey(), running);
+    }
+    PortfolioGrowthGrouping grouping = PortfolioGrowthGrouping.forTotal(period);
+    return new Series(groupTotals(cumulative, grouping), running, periodTotal);
+  }
+
   private static List<ChartPoint> groupTotals(
       TreeMap<LocalDate, Long> dailyTotals, PortfolioGrowthGrouping grouping) {
-    if (grouping == PortfolioGrowthGrouping.DAILY) {
-      List<ChartPoint> out = new ArrayList<>();
-      for (var entry : dailyTotals.entrySet()) {
-        out.add(new ChartPoint(entry.getKey(), entry.getValue()));
-      }
-      return out;
-    }
     TreeMap<LocalDate, Long> buckets = new TreeMap<>();
     for (var entry : dailyTotals.entrySet()) {
       LocalDate key = bucketStart(entry.getKey(), grouping);
@@ -92,13 +113,6 @@ public final class PortfolioGrowthAggregator {
 
   private static List<ChartPoint> groupGains(
       TreeMap<LocalDate, Long> dailyDeltas, PortfolioGrowthGrouping grouping) {
-    if (grouping == PortfolioGrowthGrouping.DAILY) {
-      List<ChartPoint> out = new ArrayList<>();
-      for (var entry : dailyDeltas.entrySet()) {
-        out.add(new ChartPoint(entry.getKey(), entry.getValue()));
-      }
-      return out;
-    }
     TreeMap<LocalDate, Long> buckets = new TreeMap<>();
     for (var entry : dailyDeltas.entrySet()) {
       LocalDate key = bucketStart(entry.getKey(), grouping);

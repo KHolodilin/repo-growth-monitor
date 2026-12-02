@@ -3,6 +3,7 @@ package com.kholodilin.repogrowth.badges.service.render;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
@@ -44,6 +45,7 @@ class PortfolioGrowthSvgRendererMutationTest {
                 "Dec 1, 2026",
                 40L,
                 7L,
+                BadgeMetric.STARS,
                 PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY,
                 PortfolioGrowthGrouping.DAILY,
                 "Daily change.",
@@ -98,6 +100,7 @@ class PortfolioGrowthSvgRendererMutationTest {
                 "Mar 3",
                 9L,
                 -4L,
+                BadgeMetric.STARS,
                 PortfolioGrowthConfig.Mode.TOTAL_STARS,
                 PortfolioGrowthGrouping.DAILY,
                 "",
@@ -143,6 +146,7 @@ class PortfolioGrowthSvgRendererMutationTest {
                 null,
                 null,
                 null,
+                BadgeMetric.STARS,
                 PortfolioGrowthConfig.Mode.TOTAL_STARS,
                 PortfolioGrowthGrouping.DAILY,
                 null,
@@ -172,6 +176,7 @@ class PortfolioGrowthSvgRendererMutationTest {
                 " ",
                 12L,
                 0L,
+                BadgeMetric.STARS,
                 PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY,
                 PortfolioGrowthGrouping.DAILY,
                 "Daily change.",
@@ -211,6 +216,7 @@ class PortfolioGrowthSvgRendererMutationTest {
                 "d",
                 1L,
                 1L,
+                BadgeMetric.STARS,
                 PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY,
                 PortfolioGrowthGrouping.DAILY,
                 "",
@@ -239,6 +245,7 @@ class PortfolioGrowthSvgRendererMutationTest {
                 "d",
                 null,
                 -3L,
+                BadgeMetric.STARS,
                 PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY,
                 PortfolioGrowthGrouping.DAILY,
                 "Daily change.",
@@ -270,6 +277,7 @@ class PortfolioGrowthSvgRendererMutationTest {
                 "d",
                 3L,
                 3L,
+                BadgeMetric.STARS,
                 PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY,
                 PortfolioGrowthGrouping.DAILY,
                 "Daily change.",

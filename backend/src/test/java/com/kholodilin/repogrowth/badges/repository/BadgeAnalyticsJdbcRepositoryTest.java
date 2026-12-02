@@ -56,5 +56,7 @@ class BadgeAnalyticsJdbcRepositoryTest {
 
     when(jdbc.update(anyString(), eq(day))).thenReturn(2);
     assertThat(repo.deleteOlderThan(day)).isEqualTo(2);
+    when(jdbc.update(anyString(), eq(3L))).thenReturn(1);
+    assertThat(repo.deleteForBadge(3L)).isEqualTo(1);
   }
 }

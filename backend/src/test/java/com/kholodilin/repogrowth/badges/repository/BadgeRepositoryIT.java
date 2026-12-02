@@ -1,10 +1,7 @@
 package com.kholodilin.repogrowth.badges.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.kholodilin.repogrowth.badges.model.BadgeKitBlock;
-import com.kholodilin.repogrowth.badges.model.BadgeKitRecord;
 import com.kholodilin.repogrowth.badges.model.BadgeRecord;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
@@ -20,7 +17,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 class BadgeRepositoryIT extends AbstractPostgresTest {
@@ -28,7 +24,6 @@ class BadgeRepositoryIT extends AbstractPostgresTest {
   private static final long OWNER_ID = 9001L;
 
   @Autowired BadgeJdbcRepository badges;
-  @Autowired BadgeKitJdbcRepository kits;
   @Autowired BadgeAnalyticsJdbcRepository analytics;
   @Autowired JdbcClient jdbc;
 
@@ -153,51 +148,6 @@ class BadgeRepositoryIT extends AbstractPostgresTest {
     // Half the threads (4) do loads, half do clicks.
     assertThat(after.loadCount()).isEqualTo(4L * perThread);
     assertThat(after.clickCount()).isEqualTo(4L * perThread);
-  }
-
-  @Test
-  void kitReplaceBlocksRollsBackOnConflict() {
-    BadgeKitRecord kit = kits.insert("kit-tx", OWNER_ID, BadgeTheme.LIGHT, "30d", "{}", true);
-    BadgeRecord badgeA =
-        badges.insert(
-            "block-a",
-            OWNER_ID,
-            null,
-            kit.id(),
-            BadgeType.PROFILE,
-            BadgeTheme.LIGHT,
-            "30d",
-            "{}",
-            true);
-    BadgeRecord badgeB =
-        badges.insert(
-            "block-b",
-            OWNER_ID,
-            null,
-            kit.id(),
-            BadgeType.PROFILE,
-            BadgeTheme.LIGHT,
-            "30d",
-            "{}",
-            true);
-    kits.insertBlock(kit.id(), badgeA.id(), 0, true);
-    kits.insertBlock(kit.id(), badgeB.id(), 1, true);
-    assertThat(kits.listBlocks(kit.id())).hasSize(2);
-
-    // Duplicate (kit_id, badge_id) after DELETE should abort the @Transactional replace.
-    assertThatThrownBy(() ->
-            kits.replaceBlocks(
-                kit.id(),
-                List.of(
-                    new BadgeKitBlock(kit.id(), badgeA.id(), 0, true),
-                    new BadgeKitBlock(kit.id(), badgeA.id(), 1, false))))
-        .isInstanceOf(DataIntegrityViolationException.class);
-
-    List<BadgeKitBlock> restored = kits.listBlocks(kit.id());
-    assertThat(restored).hasSize(2);
-    assertThat(restored)
-        .extracting(BadgeKitBlock::badgeId)
-        .containsExactlyInAnyOrder(badgeA.id(), badgeB.id());
   }
 
   @Test

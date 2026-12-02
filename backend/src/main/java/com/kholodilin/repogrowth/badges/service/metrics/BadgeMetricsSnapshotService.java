@@ -123,8 +123,7 @@ public class BadgeMetricsSnapshotService {
         }
       }
       case PortfolioGrowthConfig c -> {
-        // Portfolio growth TZ is stars-only; legacy metric field is ignored for series.
-        PortfolioSeries series = portfolioSeries(scoped, period, c.mode());
+        PortfolioSeries series = portfolioSeries(scoped, period, c.mode(), c.metric());
         portfolioPoints = series.points();
         portfolioTotal = series.total();
         portfolioGained = series.gained();
@@ -319,11 +318,23 @@ public class BadgeMetricsSnapshotService {
   }
 
   private PortfolioSeries portfolioSeries(
-      List<Repository> scoped, Period period, PortfolioGrowthConfig.Mode mode) {
+      List<Repository> scoped, Period period, PortfolioGrowthConfig.Mode mode, BadgeMetric metric) {
     if (scoped.isEmpty()) {
       return new PortfolioSeries(List.of(), null, null);
     }
-    return portfolioStatsSeries(scoped, period, mode, BadgeMetric.STARS);
+    BadgeMetric effective = metric == null ? BadgeMetric.STARS : metric;
+    if (effective.isTraffic()) {
+      return portfolioTrafficSeries(scoped, period, mode, effective);
+    }
+    if (effective.isStats()) {
+      return portfolioStatsSeries(scoped, period, mode, effective);
+    }
+    // Profile extras (PROFILE_VIEWS / REPOSITORIES) have no daily portfolio series yet.
+    if (effective == BadgeMetric.REPOSITORIES) {
+      long count = scoped.size();
+      return new PortfolioSeries(List.of(), count, null);
+    }
+    return new PortfolioSeries(List.of(), null, null);
   }
 
   private PortfolioSeries portfolioStatsSeries(
@@ -362,12 +373,60 @@ public class BadgeMetricsSnapshotService {
     return new PortfolioSeries(series.points(), series.total(), series.gained());
   }
 
+  private PortfolioSeries portfolioTrafficSeries(
+      List<Repository> scoped, Period period, PortfolioGrowthConfig.Mode mode, BadgeMetric metric) {
+    LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
+    Set<String> names = new HashSet<>();
+    for (Repository repo : scoped) {
+      if (repo.fullName() != null && !repo.fullName().isBlank()) {
+        names.add(repo.fullName());
+      }
+    }
+    if (names.isEmpty()) {
+      return new PortfolioSeries(List.of(), null, null);
+    }
+    LocalDate earliest = null;
+    if (period.allTime()) {
+      earliest = traffic.earliestTrackedTrafficDate().orElse(today);
+    }
+    var range = PeriodRanges.resolve(period, today, earliest);
+    TreeMap<LocalDate, Long> totals = new TreeMap<>();
+    Map<LocalDate, Set<String>> observed = new HashMap<>();
+    for (var day : traffic.dailyByRepository(range.from(), range.to())) {
+      if (!names.contains(day.fullName())) {
+        continue;
+      }
+      totals.merge(day.date(), trafficDayValue(day, metric), Long::sum);
+      observed.computeIfAbsent(day.date(), d -> new HashSet<>()).add(day.fullName());
+    }
+    TreeMap<LocalDate, Long> complete = new TreeMap<>();
+    for (var entry : totals.entrySet()) {
+      if (observed.getOrDefault(entry.getKey(), Set.of()).size() != names.size()) {
+        continue;
+      }
+      complete.put(entry.getKey(), entry.getValue());
+    }
+    PortfolioGrowthAggregator.Series series =
+        PortfolioGrowthAggregator.aggregateTrafficIncrements(complete, period, mode);
+    return new PortfolioSeries(series.points(), series.total(), series.gained());
+  }
+
   private static long statsDayValue(RepositoryStatDay day, BadgeMetric metric) {
     return switch (metric) {
       case FORKS -> day.forks();
       case WATCHERS -> day.watchers();
       case UNIQUE_CONTRIBUTORS -> day.contributors();
       default -> day.stars();
+    };
+  }
+
+  private static long trafficDayValue(
+      com.kholodilin.repogrowth.traffic.model.RepositoryDayTotals day, BadgeMetric metric) {
+    return switch (metric) {
+      case VISITORS -> day.uniqueVisitors();
+      case CLONES -> day.clones();
+      case UNIQUE_CLONERS -> day.uniqueCloners();
+      default -> day.views();
     };
   }
 

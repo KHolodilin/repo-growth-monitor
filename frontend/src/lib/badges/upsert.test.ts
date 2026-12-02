@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultConfig } from "./config";
-import { toBadgeUpsertBody, toKitUpsertBody, toWireMetric } from "./upsert";
-import type {
-  ProfileBadgeConfig,
-  ProfileKitConfig,
-  RepositoryBadgeConfig,
-  TopRepositoriesConfig,
-} from "./types";
+import { toBadgeUpsertBody, toWireMetric } from "./upsert";
+import type { ProfileBadgeConfig, RepositoryBadgeConfig, TopRepositoriesConfig } from "./types";
 
 describe("badge upsert wire mapping", () => {
   it("maps CONTRIBUTORS to UNIQUE_CONTRIBUTORS", () => {
@@ -77,28 +72,12 @@ describe("badge upsert wire mapping", () => {
     });
   });
 
-  it("maps portfolio mode and kit blocks to backend field names", () => {
+  it("maps portfolio mode to backend field names", () => {
     expect(toBadgeUpsertBody(defaultConfig("PORTFOLIO_GROWTH") as never)).toMatchObject({
       type: "PORTFOLIO_GROWTH",
       portfolioMode: "TOTAL_STARS",
       showOwner: true,
       metrics: ["STARS"],
-    });
-    const kit = defaultConfig("PROFILE_KIT") as ProfileKitConfig;
-    expect(
-      toKitUpsertBody(kit, { version: 2, published: true, trafficRepositoryId: 9 }),
-    ).toMatchObject({
-      theme: "DARK",
-      period: "30d",
-      name: "My GitHub profile kit",
-      showOwner: true,
-      includeCompactProfile: true,
-      includeRepositoryTraffic: true,
-      includePortfolioGrowth: true,
-      includeTopRepositories: true,
-      version: 2,
-      published: true,
-      trafficRepositoryId: 9,
     });
   });
 });

@@ -1,11 +1,11 @@
 package com.kholodilin.repogrowth.badges.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.kholodilin.repogrowth.badges.model.BadgeRecord;
@@ -82,8 +82,6 @@ class BadgeJdbcRepositoryTest {
 
     when(jdbc.query(anyString(), any(RowMapper.class), eq(9L))).thenReturn(List.of(mapped));
     assertThat(repo.listByOwner(9L)).containsExactly(mapped);
-    when(jdbc.query(anyString(), any(RowMapper.class), eq(8L))).thenReturn(List.of(mapped));
-    assertThat(repo.listByKit(8L)).containsExactly(mapped);
 
     when(jdbc.update(anyString(), any(), any(), any(), any(), any(), any())).thenReturn(0);
     assertThat(repo.update(5L, 1L, BadgeTheme.LIGHT, "30d", "{}", null)).isEmpty();
@@ -92,10 +90,6 @@ class BadgeJdbcRepositoryTest {
 
     when(jdbc.update(anyString(), eq(false), eq(5L))).thenReturn(1);
     assertThat(repo.setPublished(5L, false)).contains(mapped);
-    repo.setPublishedForKit(8L, true);
-    verify(jdbc).update(anyString(), eq(true), eq(8L));
-    repo.attachKit(5L, 8L);
-    verify(jdbc).update("UPDATE badge SET kit_id=? WHERE id=?", 8L, 5L);
 
     when(jdbc.queryForObject(anyString(), eq(Long.class), eq(5L))).thenReturn(null);
     assertThat(repo.incrementLoadCount(5L)).isEqualTo(0L);
@@ -109,6 +103,33 @@ class BadgeJdbcRepositoryTest {
     assertThat(repo.findById(5L)).isEmpty();
     when(jdbc.update(anyString(), eq(false), eq(5L))).thenReturn(1);
     assertThat(repo.setPublished(5L, false)).isEmpty();
+  }
+
+  @Test
+  void insertRejectsNullIdAndDeleteByIdReportsRows() {
+    when(jdbc.queryForObject(
+            anyString(),
+            eq(Long.class),
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            any()))
+        .thenReturn(null);
+    assertThatThrownBy(() ->
+            repo.insert(
+                "abc", 9L, null, null, BadgeType.PROFILE, BadgeTheme.LIGHT, "30d", "{}", true))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("no id");
+
+    when(jdbc.update(anyString(), eq(5L))).thenReturn(1);
+    assertThat(repo.deleteById(5L)).isTrue();
+    when(jdbc.update(anyString(), eq(6L))).thenReturn(0);
+    assertThat(repo.deleteById(6L)).isFalse();
   }
 
   @Test

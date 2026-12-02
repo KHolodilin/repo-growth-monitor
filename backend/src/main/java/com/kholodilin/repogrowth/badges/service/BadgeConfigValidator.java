@@ -60,6 +60,20 @@ public class BadgeConfigValidator {
           BadgeMetric.CLONES,
           BadgeMetric.UNIQUE_CLONERS);
 
+  /** Portfolio growth single-select: Stats + Traffic + Profile extras. */
+  private static final Set<BadgeMetric> PORTFOLIO_ALLOWED =
+      EnumSet.of(
+          BadgeMetric.STARS,
+          BadgeMetric.FORKS,
+          BadgeMetric.WATCHERS,
+          BadgeMetric.UNIQUE_CONTRIBUTORS,
+          BadgeMetric.VIEWS,
+          BadgeMetric.VISITORS,
+          BadgeMetric.CLONES,
+          BadgeMetric.UNIQUE_CLONERS,
+          BadgeMetric.PROFILE_VIEWS,
+          BadgeMetric.REPOSITORIES);
+
   private final RepositoryService repositories;
 
   public BadgeConfigValidator(RepositoryService repositories) {
@@ -131,8 +145,8 @@ public class BadgeConfigValidator {
     if (repositoryId != null) {
       throw ApiException.validation("Portfolio growth badge must not bind a repository");
     }
-    if (config.metric() != BadgeMetric.STARS) {
-      throw ApiException.validation("Portfolio growth supports stars only");
+    if (!PORTFOLIO_ALLOWED.contains(config.metric())) {
+      throw ApiException.validation("Unsupported portfolio metric: " + config.metric());
     }
   }
 

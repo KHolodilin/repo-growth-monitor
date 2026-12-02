@@ -5,20 +5,18 @@ import {
   defaultNameForType,
   isBadgePeriod,
   isBadgeTheme,
-  kitChildConfigs,
   portfolioDefaultName,
   metricLimitForBadge,
   metricLimitForFormat,
   toggleMetric,
   usesDisplayOptions,
-  usesKitOptions,
   usesMetrics,
   usesPeriod,
   usesPortfolioOptions,
   usesRepository,
   usesTopOptions,
 } from "./config";
-import type { BadgeConfig, ProfileKitConfig } from "./types";
+import type { BadgeConfig } from "./types";
 
 describe("badges config", () => {
   it("builds typed defaults per badge type", () => {
@@ -42,16 +40,6 @@ describe("badges config", () => {
       showMiniCharts: false,
     });
     expect(defaultConfig("VIEW_COUNTER").type).toBe("VIEW_COUNTER");
-    expect(defaultConfig("PROFILE_KIT")).toMatchObject({
-      type: "PROFILE_KIT",
-      layout: "WRAP",
-      blocks: {
-        compactProfile: true,
-        repositoryTraffic: true,
-        portfolioGrowth: true,
-        topRepositories: true,
-      },
-    });
   });
 
   it("uses Portfolio growth label without chart", () => {
@@ -137,9 +125,6 @@ describe("badges config", () => {
       } as BadgeConfig),
     ).toBe(true);
 
-    const kit = defaultConfig("PROFILE_KIT");
-    expect(usesKitOptions(kit)).toBe(true);
-
     const counter = defaultConfig("VIEW_COUNTER");
     expect(usesPeriod(counter)).toBe(false);
 
@@ -154,16 +139,5 @@ describe("badges config", () => {
     expect(metricLimitForBadge("STATISTICS_CARD", "REPOSITORY")).toBe(8);
     expect(metricLimitForBadge("STATISTICS_CARD", "PROFILE")).toBe(10);
     expect(metricLimitForBadge("COMPACT", "PROFILE")).toBe(3);
-  });
-
-  it("maps enabled kit blocks to child badge configs in README order", () => {
-    const kit = defaultConfig("PROFILE_KIT") as ProfileKitConfig;
-    expect(kitChildConfigs(kit).map((item) => item.type)).toEqual([
-      "PROFILE",
-      "PROFILE",
-      "PORTFOLIO_GROWTH",
-      "TOP_REPOSITORIES",
-    ]);
-    expect(kitChildConfigs(kit).every((item) => item.showOwner)).toBe(true);
   });
 });

@@ -62,7 +62,7 @@ public class BadgeConfigFactory {
                     ? PortfolioGrowthConfig.Mode.TOTAL_STARS
                     : PortfolioGrowthConfig.Mode.valueOf(portfolioMode.toUpperCase(Locale.ROOT)),
                 showOwner == null || showOwner,
-                BadgeMetric.STARS);
+                firstMetricOr(metrics, BadgeMetric.STARS));
         case TOP_REPOSITORIES ->
             new TopRepositoriesConfig(
                 topCount == null ? TopRepositoriesConfig.DEFAULT_COUNT : topCount,
@@ -100,5 +100,12 @@ public class BadgeConfigFactory {
       out.add(BadgeMetric.parse(metric));
     }
     return out;
+  }
+
+  private static BadgeMetric firstMetricOr(List<String> metrics, BadgeMetric fallback) {
+    if (metrics == null || metrics.isEmpty()) {
+      return fallback;
+    }
+    return BadgeMetric.parse(metrics.getFirst());
   }
 }

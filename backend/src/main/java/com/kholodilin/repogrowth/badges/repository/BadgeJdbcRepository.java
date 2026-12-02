@@ -77,18 +77,6 @@ public class BadgeJdbcRepository {
         ownerId);
   }
 
-  public List<BadgeRecord> listByKit(long kitId) {
-    return jdbc.query(
-        """
-        SELECT b.* FROM badge b
-        JOIN badge_kit_block k ON k.badge_id=b.id
-        WHERE k.kit_id=?
-        ORDER BY k.sort_order, b.id
-        """,
-        MAPPER,
-        kitId);
-  }
-
   /** Optimistic lock update. Returns empty when version mismatch. */
   public Optional<BadgeRecord> update(
       long id,
@@ -127,21 +115,6 @@ public class BadgeJdbcRepository {
         published,
         id);
     return findById(id);
-  }
-
-  public void setPublishedForKit(long kitId, boolean published) {
-    jdbc.update(
-        """
-        UPDATE badge
-        SET published=?, version=version+1, updated_at=clock_timestamp()
-        WHERE kit_id=?
-        """,
-        published,
-        kitId);
-  }
-
-  public void attachKit(long badgeId, long kitId) {
-    jdbc.update("UPDATE badge SET kit_id=? WHERE id=?", kitId, badgeId);
   }
 
   /** Hard-delete a badge row. Caller must remove dependent stats/blocks first. */

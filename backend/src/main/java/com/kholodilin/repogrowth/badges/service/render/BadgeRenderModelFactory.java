@@ -148,7 +148,8 @@ public class BadgeRenderModelFactory {
         gains
             ? PortfolioGrowthGrouping.forGains(snapshot.period())
             : PortfolioGrowthGrouping.forTotal(snapshot.period());
-    String title = portfolioTitle(grouping, config.mode());
+    BadgeMetric metric = config.metric() == null ? BadgeMetric.STARS : config.metric();
+    String title = portfolioTitle(metric, grouping, config.mode());
     List<ChartPoint> points = snapshot.portfolioPoints();
     List<String> labels = portfolioXLabels(snapshot.period(), grouping, points);
     String ownerLogin = nullToEmpty(snapshot.ownerLogin());
@@ -166,6 +167,7 @@ public class BadgeRenderModelFactory {
         dataDate,
         snapshot.portfolioTotal(),
         snapshot.portfolioGained(),
+        metric,
         config.mode(),
         grouping,
         plotCaption,
@@ -174,21 +176,24 @@ public class BadgeRenderModelFactory {
         portfolioYLabels(points, gains));
   }
 
-  static String portfolioTitle(PortfolioGrowthGrouping grouping, PortfolioGrowthConfig.Mode mode) {
-    if (mode == PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY) {
-      return grouping.label() + " star gains";
+  static String portfolioTitle(
+      BadgeMetric metric, PortfolioGrowthGrouping grouping, PortfolioGrowthConfig.Mode mode) {
+    BadgeMetric effective = metric == null ? BadgeMetric.STARS : metric;
+    boolean gains = mode == PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY;
+    if (effective == BadgeMetric.STARS) {
+      return gains ? grouping.label() + " star gains" : "Portfolio star growth";
     }
-    return "Portfolio star growth";
+    String label = effective.label().toLowerCase(Locale.ROOT);
+    return gains ? "Portfolio " + label + " gained" : "Portfolio " + label + " growth";
+  }
+
+  static String portfolioTitle(PortfolioGrowthGrouping grouping, PortfolioGrowthConfig.Mode mode) {
+    return portfolioTitle(BadgeMetric.STARS, grouping, mode);
   }
 
   /** Legacy helper kept for older tests that pass a metric. */
   static String portfolioTitle(BadgeMetric metric, PortfolioGrowthConfig.Mode mode) {
-    if (metric != null && metric != BadgeMetric.STARS) {
-      boolean gained = mode == PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY;
-      String label = metric.label().toLowerCase(Locale.ROOT);
-      return gained ? "Portfolio " + label + " gained" : "Portfolio " + label + " growth";
-    }
-    return portfolioTitle(PortfolioGrowthGrouping.DAILY, mode);
+    return portfolioTitle(metric, PortfolioGrowthGrouping.DAILY, mode);
   }
 
   private TopRepositoriesModel top(BadgeMetricsSnapshot snapshot, TopRepositoriesConfig config) {

@@ -98,6 +98,7 @@ class RenderLayerMutationKillTest {
                 "Dec 1, 2026",
                 40L,
                 7L,
+                BadgeMetric.STARS,
                 PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY,
                 PortfolioGrowthGrouping.DAILY,
                 "Daily change.",

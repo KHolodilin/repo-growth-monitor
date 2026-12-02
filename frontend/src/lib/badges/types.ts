@@ -6,7 +6,6 @@ export const BADGE_THEMES = ["LIGHT", "DARK", "AUTO"] as const;
 export type BadgeTheme = (typeof BADGE_THEMES)[number];
 
 export const BADGE_TYPES = [
-  "PROFILE_KIT",
   "PROFILE",
   "REPOSITORY",
   "PORTFOLIO_GROWTH",
@@ -46,8 +45,6 @@ export type TopRankingMetric =
 export type TopCount = 3 | 4 | 5 | 6 | 10;
 
 export type TopSelectionMode = "AUTO" | "MANUAL";
-
-export type KitLayout = "WRAP" | "STACK";
 
 export type CommonBadgeSettings = {
   name: string;
@@ -99,70 +96,28 @@ export type ViewCounterConfig = CommonBadgeSettings & {
   type: "VIEW_COUNTER";
 };
 
-export type ProfileKitBlocks = {
-  compactProfile: boolean;
-  repositoryTraffic: boolean;
-  portfolioGrowth: boolean;
-  topRepositories: boolean;
-};
-
-export type ProfileKitConfig = CommonBadgeSettings & {
-  type: "PROFILE_KIT";
-  blocks: ProfileKitBlocks;
-  compactMetrics: BadgeMetric[];
-  trafficMetrics: BadgeMetric[];
-  topCount: TopCount;
-  growthMode: PortfolioGrowthMode;
-  layout: KitLayout;
-};
-
 export type BadgeConfig =
   | ProfileBadgeConfig
   | RepositoryBadgeConfig
   | PortfolioGrowthConfig
   | TopRepositoriesConfig
-  | ViewCounterConfig
-  | ProfileKitConfig;
+  | ViewCounterConfig;
 
 export type BadgeRecord = {
   id: number;
   publicId: string;
   ownerId: number;
   repositoryId: number | null;
-  kitId: number | null;
   name?: string | null;
-  type: Exclude<BadgeType, "PROFILE_KIT">;
+  type: BadgeType;
   theme: BadgeTheme;
   period: BadgePeriod;
   published: boolean;
   version: number;
   loadCount: number;
   clickCount: number;
-  config: Exclude<BadgeConfig, ProfileKitConfig>;
+  config: BadgeConfig;
   embedCode?: string;
-  createdAt?: string;
-  updatedAt?: string;
-};
-
-export type BadgeKitBlock = {
-  badgeId: number;
-  sortOrder: number;
-  enabled: boolean;
-  type: Exclude<BadgeType, "PROFILE_KIT">;
-  publicId?: string;
-};
-
-export type BadgeKitRecord = {
-  id: number;
-  publicId: string;
-  ownerId: number;
-  name?: string | null;
-  theme: BadgeTheme;
-  period: BadgePeriod;
-  published: boolean;
-  version: number;
-  config: ProfileKitConfig;
-  blocks: BadgeKitBlock[];
   createdAt?: string;
   updatedAt?: string;
 };
@@ -178,22 +133,13 @@ export type ClickStatPoint = {
   loads: number;
 };
 
-export type ClickStatsBlock = {
-  badgeId: number;
-  type: string;
-  clicks: number;
-  loads: number;
-};
-
 export type ClickStatsResponse = {
   period: BadgePeriod;
   totalClicks: number;
   totalLoads: number;
   points: ClickStatPoint[];
-  blocks?: ClickStatsBlock[];
 };
 
 export type PreviewStatus = "loading" | "empty" | "partial" | "ready" | "error" | "forbidden";
 
-export type SavedBadgeRef =
-  { kind: "badge"; id: number; label: string } | { kind: "kit"; id: number; label: string };
+export type SavedBadgeRef = { kind: "badge"; id: number; label: string };

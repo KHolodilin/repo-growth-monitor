@@ -13,6 +13,54 @@ import org.junit.jupiter.api.Test;
 class PortfolioGrowthAggregatorTest {
 
   @Test
+  void aggregateReturnsEmptyWhenNoCompleteDays() {
+    TreeMap<LocalDate, Long> daily = new TreeMap<>();
+    daily.put(LocalDate.of(2024, 2, 1), 10L);
+    Map<LocalDate, Set<Long>> observed = Map.of(LocalDate.of(2024, 2, 1), Set.of(1L));
+    PortfolioGrowthAggregator.Series series =
+        PortfolioGrowthAggregator.aggregate(
+            daily, observed, 2, Period.D30, PortfolioGrowthConfig.Mode.TOTAL_STARS);
+    assertThat(series.points()).isEmpty();
+    assertThat(series.total()).isNull();
+    assertThat(series.gained()).isNull();
+  }
+
+  @Test
+  void aggregateTrafficIncrementsHandlesNullAndEmpty() {
+    assertThat(
+            PortfolioGrowthAggregator.aggregateTrafficIncrements(
+                    null, Period.D30, PortfolioGrowthConfig.Mode.TOTAL_STARS)
+                .points())
+        .isEmpty();
+    assertThat(
+            PortfolioGrowthAggregator.aggregateTrafficIncrements(
+                    new TreeMap<>(), Period.D30, PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY)
+                .total())
+        .isNull();
+  }
+
+  @Test
+  void trafficIncrementsAccumulateForTotalAndKeepDailyGains() {
+    TreeMap<LocalDate, Long> daily = new TreeMap<>();
+    daily.put(LocalDate.of(2024, 2, 1), 10L);
+    daily.put(LocalDate.of(2024, 2, 2), 5L);
+
+    PortfolioGrowthAggregator.Series total =
+        PortfolioGrowthAggregator.aggregateTrafficIncrements(
+            daily, Period.D30, PortfolioGrowthConfig.Mode.TOTAL_STARS);
+    assertThat(total.points()).extracting(p -> p.value()).containsExactly(10L, 15L);
+    assertThat(total.total()).isEqualTo(15L);
+    assertThat(total.gained()).isEqualTo(15L);
+
+    PortfolioGrowthAggregator.Series gains =
+        PortfolioGrowthAggregator.aggregateTrafficIncrements(
+            daily, Period.D30, PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY);
+    assertThat(gains.points()).extracting(p -> p.value()).containsExactly(10L, 5L);
+    assertThat(gains.total()).isEqualTo(15L);
+    assertThat(gains.gained()).isEqualTo(15L);
+  }
+
+  @Test
   void allTimeTotalUsesLastOfMonthNotSumOrMax() {
     TreeMap<LocalDate, Long> daily = new TreeMap<>();
     daily.put(LocalDate.of(2024, 1, 1), 10L);

@@ -1,16 +1,12 @@
 package com.kholodilin.repogrowth.badges.controller;
 
-import com.kholodilin.repogrowth.badges.model.BadgeKitBlock;
-import com.kholodilin.repogrowth.badges.model.BadgeKitRecord;
 import com.kholodilin.repogrowth.badges.model.BadgeRecord;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.BadgeConfig;
-import com.kholodilin.repogrowth.badges.model.config.BadgeKitConfig;
 import com.kholodilin.repogrowth.badges.service.BadgeClickStatsService;
 import com.kholodilin.repogrowth.badges.service.BadgeConfigFactory;
 import com.kholodilin.repogrowth.badges.service.BadgeConfigValidator;
-import com.kholodilin.repogrowth.badges.service.BadgeKitService;
 import com.kholodilin.repogrowth.badges.service.BadgeManagementService;
 import com.kholodilin.repogrowth.badges.service.BadgePreviewService;
 import com.kholodilin.repogrowth.badges.service.BadgePublicationService;
@@ -42,7 +38,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/admin")
 public class BadgeAdminController {
   private final BadgeManagementService management;
-  private final BadgeKitService kits;
   private final BadgePreviewService previews;
   private final BadgePublicationService publication;
   private final BadgeClickStatsService clicks;
@@ -53,7 +48,6 @@ public class BadgeAdminController {
 
   public BadgeAdminController(
       BadgeManagementService management,
-      BadgeKitService kits,
       BadgePreviewService previews,
       BadgePublicationService publication,
       BadgeClickStatsService clicks,
@@ -62,7 +56,6 @@ public class BadgeAdminController {
       BadgeConfigValidator validator,
       RepositoryService repositories) {
     this.management = management;
-    this.kits = kits;
     this.previews = previews;
     this.publication = publication;
     this.clicks = clicks;
@@ -162,87 +155,6 @@ public class BadgeAdminController {
     return clicks.badgeStats(badgeId, period);
   }
 
-  @PostMapping("/owners/{ownerId}/badge-kits")
-  public ResponseEntity<KitResponse> createKit(
-      @PathVariable long ownerId,
-      @RequestBody KitUpsertRequest request,
-      Authentication auth,
-      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
-    BadgeTheme theme = validator.requireTheme(request.theme());
-    Period period = validator.requirePeriod(request.period());
-    BadgeKitRecord created =
-        kits.create(
-            ownerId,
-            actorId(auth),
-            idempotencyKey,
-            theme,
-            period,
-            request.trafficRepositoryId(),
-            kitConfigFrom(request));
-    return ResponseEntity.created(URI.create("/api/v1/admin/badge-kits/" + created.id()))
-        .body(toKitResponse(created));
-  }
-
-  @GetMapping("/badge-kits/{kitId}")
-  public KitResponse getKit(@PathVariable long kitId) {
-    return toKitResponse(kits.get(kitId));
-  }
-
-  @PutMapping("/badge-kits/{kitId}")
-  public KitResponse updateKit(@PathVariable long kitId, @RequestBody KitUpsertRequest request) {
-    BadgeKitRecord existing = kits.get(kitId);
-    BadgeTheme theme = validator.requireTheme(request.theme());
-    Period period = validator.requirePeriod(request.period());
-    BadgeKitConfig config = kitConfigFrom(request);
-    long version = request.version() == null ? existing.version() : request.version();
-    List<BadgeKitBlock> blocks =
-        request.blocks() == null
-            ? null
-            : request.blocks().stream()
-                .map(b -> new BadgeKitBlock(kitId, b.badgeId(), b.sortOrder(), b.enabled()))
-                .toList();
-    BadgeKitRecord updated = kits.update(kitId, version, theme, period, config, blocks);
-    if (request.published() != null) {
-      publication.setKitPublished(kitId, request.published());
-      updated = kits.get(kitId);
-    }
-    return toKitResponse(updated);
-  }
-
-  @GetMapping("/badge-kits/{kitId}/embed-code")
-  public EmbedCodeResponse kitEmbed(@PathVariable long kitId) {
-    BadgeKitRecord kit = kits.get(kitId);
-    StringBuilder md = new StringBuilder();
-    for (BadgeKitBlock block : kits.blocks(kitId)) {
-      if (!block.enabled()) {
-        continue;
-      }
-      BadgeRecord badge = management.get(block.badgeId());
-      if (!badge.published()) {
-        continue;
-      }
-      md.append(embeds.markdown(badge)).append("\n\n");
-    }
-    if (md.isEmpty()) {
-      md.append("<!-- badge kit ")
-          .append(kit.publicId())
-          .append(" has no enabled published blocks -->\n");
-    }
-    return new EmbedCodeResponse(md.toString().trim());
-  }
-
-  @DeleteMapping("/badge-kits/{kitId}")
-  @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void deleteKit(@PathVariable long kitId) {
-    publication.deleteKit(kitId);
-  }
-
-  @GetMapping("/badge-kits/{kitId}/clicks")
-  public BadgeClickStatsService.ClickStats kitClicks(
-      @PathVariable long kitId, @RequestParam(defaultValue = "30d") String period) {
-    return clicks.kitStats(kitId, period);
-  }
-
   private BadgeConfig buildConfig(BadgeType type, BadgeUpsertRequest request) {
     return configs.create(
         type,
@@ -285,40 +197,11 @@ public class BadgeAdminController {
         embeds.markdown(badge));
   }
 
-  private KitResponse toKitResponse(BadgeKitRecord kit) {
-    return new KitResponse(
-        kit.id(),
-        kit.publicId(),
-        kit.ownerId(),
-        kit.theme().name(),
-        kit.period().wire(),
-        kits.configOf(kit),
-        kit.published(),
-        kit.version(),
-        kits.blocks(kit.id()).stream()
-            .map(b ->
-                new KitBlockResponse(
-                    b.badgeId(),
-                    b.sortOrder(),
-                    b.enabled(),
-                    toResponse(management.get(b.badgeId()))))
-            .toList());
-  }
-
   private static long actorId(Authentication auth) {
     if (auth == null || !(auth.getPrincipal() instanceof AppUserPrincipal principal)) {
       throw ApiException.unauthorized("Authentication required");
     }
     return principal.userId();
-  }
-
-  private static BadgeKitConfig kitConfigFrom(KitUpsertRequest request) {
-    return new BadgeKitConfig(
-        request.includeCompactProfile() == null || request.includeCompactProfile(),
-        request.includeRepositoryTraffic() == null || request.includeRepositoryTraffic(),
-        request.includePortfolioGrowth() == null || request.includePortfolioGrowth(),
-        request.includeTopRepositories() == null || request.includeTopRepositories(),
-        request.showOwner() == null || request.showOwner());
   }
 
   public record BadgeUpsertRequest(
@@ -350,21 +233,6 @@ public class BadgeAdminController {
 
   public record PublicationRequest(Boolean published) {}
 
-  public record KitUpsertRequest(
-      String theme,
-      String period,
-      Long version,
-      Boolean published,
-      Long trafficRepositoryId,
-      Boolean includeCompactProfile,
-      Boolean includeRepositoryTraffic,
-      Boolean includePortfolioGrowth,
-      Boolean includeTopRepositories,
-      Boolean showOwner,
-      List<KitBlockUpdate> blocks) {}
-
-  public record KitBlockUpdate(long badgeId, int sortOrder, boolean enabled) {}
-
   public record BadgeResponse(
       long id,
       String publicId,
@@ -381,20 +249,6 @@ public class BadgeAdminController {
       long loadCount,
       long clickCount,
       String embedCode) {}
-
-  public record KitResponse(
-      long id,
-      String publicId,
-      long ownerId,
-      String theme,
-      String period,
-      BadgeKitConfig config,
-      boolean published,
-      long version,
-      List<KitBlockResponse> blocks) {}
-
-  public record KitBlockResponse(
-      long badgeId, int sortOrder, boolean enabled, BadgeResponse badge) {}
 
   public record PreviewResponse(String svg, String contentType, boolean publicProjection) {}
 

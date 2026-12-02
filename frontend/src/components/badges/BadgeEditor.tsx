@@ -1,10 +1,10 @@
 import {
   PROFILE_METRICS,
   REPOSITORY_METRICS,
+  defaultNameForType,
   metricLimitForBadge,
   toggleMetric,
   usesDisplayOptions,
-  usesKitOptions,
   usesMetrics,
   usesPeriod,
   usesPortfolioOptions,
@@ -16,7 +16,6 @@ import { DisplayOptions } from "./DisplayOptions";
 import { MetricSelector } from "./MetricSelector";
 import { PeriodSelector } from "./PeriodSelector";
 import { PortfolioGrowthChartOptions } from "./PortfolioGrowthChartOptions";
-import { ProfileKitOptions } from "./ProfileKitOptions";
 import { RepositorySelection, type RepoOption } from "./RepositorySelection";
 import { ToggleRow } from "./segmented";
 import { ThemeSelector } from "./ThemeSelector";
@@ -49,7 +48,6 @@ export function BadgeEditor({
   const periodActive = usesPeriod(config);
   const showPeriodControl =
     config.type === "PORTFOLIO_GROWTH" ||
-    config.type === "PROFILE_KIT" ||
     config.type === "TOP_REPOSITORIES" ||
     config.type === "PROFILE" ||
     config.type === "REPOSITORY";
@@ -107,6 +105,14 @@ export function BadgeEditor({
           />
         )}
 
+      {(config.type === "PROFILE" || config.type === "REPOSITORY") && (
+        <ToggleRow
+          label="Show owner"
+          checked={config.showOwner}
+          onChange={(showOwner) => patch({ ...config, showOwner })}
+        />
+      )}
+
       {usesMetrics(config) && (config.type === "PROFILE" || config.type === "REPOSITORY") && (
         <MetricSelector
           available={config.type === "PROFILE" ? PROFILE_METRICS : REPOSITORY_METRICS}
@@ -137,9 +143,7 @@ export function BadgeEditor({
         <PeriodSelector
           period={config.period}
           onPeriod={(period) => patch({ ...config, period })}
-          disabled={
-            !periodActive && config.type !== "PORTFOLIO_GROWTH" && config.type !== "PROFILE_KIT"
-          }
+          disabled={!periodActive && config.type !== "PORTFOLIO_GROWTH"}
           caption={
             config.type === "TOP_REPOSITORIES" && !periodActive
               ? periodCaption
@@ -153,9 +157,17 @@ export function BadgeEditor({
       {usesPortfolioOptions(config) && config.type === "PORTFOLIO_GROWTH" && (
         <PortfolioGrowthChartOptions
           period={config.period}
+          metric={config.metric}
           mode={config.mode}
           showOwner={config.showOwner}
-          onMode={(mode) => patch({ ...config, mode, metric: "STARS" })}
+          onMetric={(metric) => {
+            const next = { ...config, metric };
+            if (!nameTouched) {
+              next.name = defaultNameForType("PORTFOLIO_GROWTH", metric);
+            }
+            patch(next);
+          }}
+          onMode={(mode) => patch({ ...config, mode })}
           onShowOwner={(showOwner) => patch({ ...config, showOwner })}
         />
       )}
@@ -191,33 +203,6 @@ export function BadgeEditor({
           onShowPortfolioTotal={(showPortfolioTotal) => patch({ ...config, showPortfolioTotal })}
           onShowComparisonBars={(showComparisonBars) => patch({ ...config, showComparisonBars })}
           onShowOwner={(showOwner) => patch({ ...config, showOwner })}
-        />
-      )}
-
-      {usesKitOptions(config) && config.type === "PROFILE_KIT" && (
-        <ProfileKitOptions
-          blocks={config.blocks}
-          compactMetrics={config.compactMetrics}
-          trafficMetrics={config.trafficMetrics}
-          topCount={config.topCount}
-          growthMode={config.growthMode}
-          layout={config.layout}
-          showOwner={config.showOwner}
-          onBlocks={(blocks) => patch({ ...config, blocks })}
-          onCompactMetrics={(compactMetrics) => patch({ ...config, compactMetrics })}
-          onTrafficMetrics={(trafficMetrics) => patch({ ...config, trafficMetrics })}
-          onTopCount={(topCount) => patch({ ...config, topCount })}
-          onGrowthMode={(growthMode) => patch({ ...config, growthMode })}
-          onLayout={(layout) => patch({ ...config, layout })}
-          onShowOwner={(showOwner) => patch({ ...config, showOwner })}
-        />
-      )}
-
-      {(config.type === "PROFILE" || config.type === "REPOSITORY") && (
-        <ToggleRow
-          label="Show owner"
-          checked={config.showOwner}
-          onChange={(showOwner) => patch({ ...config, showOwner })}
         />
       )}
 

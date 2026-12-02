@@ -147,7 +147,7 @@ class BadgesMutationScoreParserTest {
             <mutatedClass>com.kholodilin.repogrowth.badges.repository.BadgeJdbcRepository</mutatedClass>
           </mutation>
           <mutation status="SURVIVED">
-            <mutatedClass>com.kholodilin.repogrowth.badges.repository.BadgeKitJdbcRepository</mutatedClass>
+            <mutatedClass>com.kholodilin.repogrowth.badges.repository.BadgeAnalyticsJdbcRepository</mutatedClass>
           </mutation>
         </mutations>
         """;

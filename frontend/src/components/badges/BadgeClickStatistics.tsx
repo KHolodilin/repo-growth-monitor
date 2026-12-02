@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getBadgeClicks, getBadgeKitClicks } from "../../lib/badges/api";
+import { getBadgeClicks } from "../../lib/badges/api";
 import type { BadgePeriod, ClickStatsResponse, SavedBadgeRef } from "../../lib/badges/types";
 import { ApiError } from "../../lib/api";
 import { formatNumber } from "../../lib/utils";
@@ -30,11 +30,7 @@ export function BadgeClickStatistics({
 
   useEffect(() => {
     let cancelled = false;
-    const load =
-      target.kind === "badge"
-        ? getBadgeClicks(target.id, period)
-        : getBadgeKitClicks(target.id, period);
-    void load
+    void getBadgeClicks(target.id, period)
       .then((response) => {
         if (cancelled) {
           return;
@@ -115,18 +111,6 @@ export function BadgeClickStatistics({
             <p className="text-lg font-medium">{formatNumber(stats.totalLoads)}</p>
           </div>
         </div>
-      )}
-      {status === "ready" && stats?.blocks && stats.blocks.length > 0 && (
-        <ul className="space-y-1 text-sm">
-          {stats.blocks.map((block) => (
-            <li key={block.badgeId} className="flex justify-between gap-2 border-b py-1">
-              <span>{block.type}</span>
-              <span className="text-muted-foreground">
-                {formatNumber(block.clicks)} clicks · {formatNumber(block.loads)} loads
-              </span>
-            </li>
-          ))}
-        </ul>
       )}
       {status === "ready" && stats && stats.points.length > 0 && (
         <div className="overflow-x-auto">

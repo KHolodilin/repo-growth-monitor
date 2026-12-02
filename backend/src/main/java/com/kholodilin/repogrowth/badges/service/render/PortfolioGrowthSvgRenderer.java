@@ -137,6 +137,9 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
 
   private static String summary(
       PortfolioGrowthModel chart, boolean gains, BadgeThemeColors colors, int y) {
+    String unit = metricUnit(chart);
+    String totalLabel = "total " + unit;
+    String netLabel = "net " + unit;
     StringBuilder sb = new StringBuilder();
     if (gains) {
       String primary = chart.gained() == null ? "—" : NumberFormat.formatChange(chart.gained());
@@ -148,18 +151,18 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
                   : chart.gained() < 0 ? colors.changeNegative() : colors.muted();
       sb.append(BadgeSvgPrimitives.text(PAD, y, 24, "700", primaryFill, primary));
       int x = PAD + estimate(primary, 24) + 8;
-      sb.append(BadgeSvgPrimitives.text(x, y, 12, null, colors.muted(), "net stars"));
-      x += estimate("net stars", 12) + 16;
+      sb.append(BadgeSvgPrimitives.text(x, y, 12, null, colors.muted(), netLabel));
+      x += estimate(netLabel, 12) + 16;
       String secondary = chart.total() == null ? "—" : NumberFormat.formatExact(chart.total());
       sb.append(BadgeSvgPrimitives.text(x, y, 14, "700", colors.value(), secondary));
       x += estimate(secondary, 14) + 6;
-      sb.append(BadgeSvgPrimitives.text(x, y, 12, null, colors.muted(), "total stars"));
+      sb.append(BadgeSvgPrimitives.text(x, y, 12, null, colors.muted(), totalLabel));
     } else {
       String primary = chart.total() == null ? "—" : NumberFormat.formatExact(chart.total());
       sb.append(BadgeSvgPrimitives.text(PAD, y, 24, "700", colors.value(), primary));
       int x = PAD + estimate(primary, 24) + 8;
-      sb.append(BadgeSvgPrimitives.text(x, y, 12, null, colors.muted(), "total stars"));
-      x += estimate("total stars", 12) + 16;
+      sb.append(BadgeSvgPrimitives.text(x, y, 12, null, colors.muted(), totalLabel));
+      x += estimate(totalLabel, 12) + 16;
       String secondary = chart.gained() == null ? "—" : NumberFormat.formatChange(chart.gained());
       String secondaryFill =
           chart.gained() == null
@@ -172,6 +175,13 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
       sb.append(BadgeSvgPrimitives.text(x, y, 12, null, colors.muted(), "net change"));
     }
     return sb.toString();
+  }
+
+  private static String metricUnit(PortfolioGrowthModel chart) {
+    if (chart.metric() == null) {
+      return "stars";
+    }
+    return chart.metric().label().toLowerCase(Locale.ROOT);
   }
 
   private static String grid(int chartTop, BadgeThemeColors colors) {
