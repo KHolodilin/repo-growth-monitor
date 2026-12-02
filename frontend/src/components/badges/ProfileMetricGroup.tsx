@@ -21,23 +21,20 @@ export function ProfileMetricGroup({
     return null;
   }
   return (
-    <div className="space-y-2">
-      <p className="text-xs text-muted-foreground">Profile:</p>
-      <SegmentedGroup label="Profile metrics">
-        {available.map((metric) => {
-          const disabled = isDisabled?.(metric) ?? false;
-          return (
-            <SegmentedOption
-              key={metric}
-              selected={isSelected(metric)}
-              disabled={disabled}
-              onClick={() => onPick(metric)}
-            >
-              {METRIC_LABELS[metric]}
-            </SegmentedOption>
-          );
-        })}
-      </SegmentedGroup>
-    </div>
+    <SegmentedGroup label="Profile metrics">
+      {available.map((metric) => {
+        const disabled = isDisabled?.(metric) ?? false;
+        return (
+          <SegmentedOption
+            key={metric}
+            selected={isSelected(metric)}
+            disabled={disabled}
+            onClick={() => onPick(metric)}
+          >
+            {METRIC_LABELS[metric]}
+          </SegmentedOption>
+        );
+      })}
+    </SegmentedGroup>
   );
 }

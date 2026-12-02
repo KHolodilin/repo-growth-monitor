@@ -41,19 +41,25 @@ export function BadgeEditor({
   }
 
   const nameInvalid = !config.name.trim() || config.name.trim().length > 80;
-  const periodCaption =
-    config.type === "TOP_REPOSITORIES"
-      ? `Used for traffic metrics. ${config.ranking === "STARS" ? "Stars" : config.ranking.charAt(0) + config.ranking.slice(1).toLowerCase().replaceAll("_", " ")} show the current total.`
-      : null;
   const periodActive = usesPeriod(config);
   const showPeriodControl =
     config.type === "PORTFOLIO_GROWTH" ||
     config.type === "TOP_REPOSITORIES" ||
     config.type === "PROFILE" ||
     config.type === "REPOSITORY";
+  const showDisplayToggles =
+    usesDisplayOptions(config) &&
+    (config.type === "PROFILE" || config.type === "REPOSITORY") &&
+    config.format === "STATISTICS_CARD";
+  const showOwnerToggle =
+    config.type === "PROFILE" ||
+    config.type === "REPOSITORY" ||
+    config.type === "PORTFOLIO_GROWTH" ||
+    config.type === "TOP_REPOSITORIES";
 
   return (
     <div className="space-y-5">
+      {/* 1. Name */}
       <div className="space-y-2">
         <label className="text-sm font-medium text-foreground" htmlFor="badge-name">
           Name
@@ -73,11 +79,9 @@ export function BadgeEditor({
             Enter a name (max 80 characters).
           </p>
         )}
-        {nameTouched ? null : null}
       </div>
 
-      <ThemeSelector theme={config.theme} onTheme={(theme) => patch({ ...config, theme })} />
-
+      {/* 2. Repository */}
       {usesRepository(config) && config.type === "REPOSITORY" && (
         <RepositorySelection
           repositories={repositories}
@@ -87,12 +91,11 @@ export function BadgeEditor({
         />
       )}
 
+      {/* 3. Display / Chart mode */}
       {usesDisplayOptions(config) &&
         (config.type === "PROFILE" || config.type === "REPOSITORY") && (
           <DisplayOptions
             format={config.format}
-            showChange={config.showChange}
-            showMiniCharts={config.showMiniCharts}
             onFormat={(format) =>
               patch({
                 ...config,
@@ -100,19 +103,28 @@ export function BadgeEditor({
                 showMiniCharts: format === "COMPACT" ? false : config.showMiniCharts,
               })
             }
-            onShowChange={(showChange) => patch({ ...config, showChange })}
-            onShowMiniCharts={(showMiniCharts) => patch({ ...config, showMiniCharts })}
           />
         )}
-
-      {(config.type === "PROFILE" || config.type === "REPOSITORY") && (
-        <ToggleRow
-          label="Show owner"
-          checked={config.showOwner}
-          onChange={(showOwner) => patch({ ...config, showOwner })}
+      {usesPortfolioOptions(config) && config.type === "PORTFOLIO_GROWTH" && (
+        <PortfolioGrowthChartOptions
+          mode={config.mode}
+          onMode={(mode) => patch({ ...config, mode })}
         />
       )}
 
+      {/* 4. Period */}
+      {showPeriodControl && (
+        <PeriodSelector
+          period={config.period}
+          onPeriod={(period) => patch({ ...config, period })}
+          disabled={!periodActive && config.type !== "PORTFOLIO_GROWTH"}
+        />
+      )}
+
+      {/* 5. Theme */}
+      <ThemeSelector theme={config.theme} onTheme={(theme) => patch({ ...config, theme })} />
+
+      {/* 6. Metrics (+ Top count / Repositories for Top) */}
       {usesMetrics(config) && (config.type === "PROFILE" || config.type === "REPOSITORY") && (
         <MetricSelector
           available={config.type === "PROFILE" ? PROFILE_METRICS : REPOSITORY_METRICS}
@@ -138,40 +150,21 @@ export function BadgeEditor({
           }}
         />
       )}
-
-      {showPeriodControl && (
-        <PeriodSelector
-          period={config.period}
-          onPeriod={(period) => patch({ ...config, period })}
-          disabled={!periodActive && config.type !== "PORTFOLIO_GROWTH"}
-          caption={
-            config.type === "TOP_REPOSITORIES" && !periodActive
-              ? periodCaption
-              : config.type === "PORTFOLIO_GROWTH" && config.period === "all"
-                ? "Tracked history"
-                : periodCaption
-          }
-        />
-      )}
-
       {usesPortfolioOptions(config) && config.type === "PORTFOLIO_GROWTH" && (
-        <PortfolioGrowthChartOptions
-          period={config.period}
-          metric={config.metric}
-          mode={config.mode}
-          showOwner={config.showOwner}
-          onMetric={(metric) => {
+        <MetricSelector
+          mode="single"
+          label="Metric"
+          value={config.metric}
+          available={[...PROFILE_METRICS]}
+          onChange={(metric) => {
             const next = { ...config, metric };
             if (!nameTouched) {
               next.name = defaultNameForType("PORTFOLIO_GROWTH", metric);
             }
             patch(next);
           }}
-          onMode={(mode) => patch({ ...config, mode })}
-          onShowOwner={(showOwner) => patch({ ...config, showOwner })}
         />
       )}
-
       {usesTopOptions(config) && config.type === "TOP_REPOSITORIES" && (
         <TopRepositoriesOptions
           count={config.count}
@@ -206,12 +199,37 @@ export function BadgeEditor({
         />
       )}
 
-      {config.type === "VIEW_COUNTER" && (
-        <p className="text-sm text-muted-foreground">
-          View counter tracks profile image loads. Theme changes do not reset the counter; preview
-          and HEAD requests do not increment it.
-        </p>
-      )}
+      {/* 9–10. Show change / Mini charts (Profile + Repository statistics card) */}
+      {usesDisplayOptions(config) &&
+        (config.type === "PROFILE" || config.type === "REPOSITORY") && (
+          <>
+            <ToggleRow
+              label="Show change"
+              checked={config.showChange}
+              onChange={(showChange) => patch({ ...config, showChange })}
+            />
+            {showDisplayToggles && (
+              <ToggleRow
+                label="Mini charts"
+                checked={config.showMiniCharts}
+                onChange={(showMiniCharts) => patch({ ...config, showMiniCharts })}
+              />
+            )}
+          </>
+        )}
+
+      {/* 15. Show owner (Top owns its toggle inside TopRepositoriesOptions) */}
+      {showOwnerToggle &&
+        config.type !== "TOP_REPOSITORIES" &&
+        (config.type === "PROFILE" ||
+          config.type === "REPOSITORY" ||
+          config.type === "PORTFOLIO_GROWTH") && (
+          <ToggleRow
+            label="Show owner"
+            checked={config.showOwner}
+            onChange={(showOwner) => patch({ ...config, showOwner })}
+          />
+        )}
     </div>
   );
 }

@@ -44,9 +44,15 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
 
     int y = 26;
     int titleY = y;
-    y += 18;
-    int metaY = y;
-    y += 22;
+    int ownerY = -1;
+    if (hasOwner) {
+      y += 18;
+      ownerY = y;
+      y += 22;
+    } else {
+      // No subtitle row: keep a compact title→summary gap and drop the empty band.
+      y += 28;
+    }
     int summaryY = y;
     y += 28;
     int firstDividerY = y;
@@ -67,7 +73,10 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
         BadgeSvgPrimitives.openCard(WIDTH, height, RX, colors.background(), colors.border()));
 
     svg.append(BadgeSvgPrimitives.text(PAD, titleY, 15, "700", colors.title(), chart.title()));
-    svg.append(metaLine(chart, hasOwner, colors, metaY));
+    if (hasOwner) {
+      svg.append(
+          BadgeSvgPrimitives.text(PAD, ownerY, 12, "600", colors.accent(), chart.ownerLogin()));
+    }
     svg.append(summary(chart, gains, colors, summaryY));
 
     svg.append(BadgeSvgDividers.edge(firstDividerY, colors, WIDTH));
@@ -102,37 +111,15 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
 
     svg.append(BadgeSvgDividers.edge(secondDividerY, colors, WIDTH));
     int footerY = height - 10;
-    if (chart.dataDate() != null && !chart.dataDate().isBlank()) {
-      svg.append(BadgeSvgPrimitives.text(PAD, footerY, 11, null, colors.muted(), chart.dataDate()));
+    String footerLeft = BadgeFooterTexts.left(chart.periodLabel(), chart.dataDate());
+    if (!footerLeft.isEmpty()) {
+      svg.append(BadgeSvgPrimitives.text(PAD, footerY, 11, null, colors.muted(), footerLeft));
     }
     svg.append(
         BadgeBrandLinks.footerLink(
             chart.brandHref(), WIDTH - PAD, footerY, colors.accent(), BadgeSvgPrimitives.FONT));
     svg.append("</svg>");
     return svg.toString();
-  }
-
-  private static String metaLine(
-      PortfolioGrowthModel chart, boolean hasOwner, BadgeThemeColors colors, int y) {
-    StringBuilder sb = new StringBuilder();
-    int x = PAD;
-    if (hasOwner) {
-      sb.append(BadgeSvgPrimitives.text(x, y, 12, "600", colors.accent(), chart.ownerLogin()));
-      x += estimate(chart.ownerLogin(), 12) + 6;
-      sb.append(BadgeSvgPrimitives.text(x, y, 12, null, colors.muted(), "·"));
-      x += 10;
-    }
-    String period = chart.periodLabel() == null ? "" : chart.periodLabel();
-    if (!period.isBlank()) {
-      sb.append(BadgeSvgPrimitives.text(x, y, 12, null, colors.muted(), period));
-      x += estimate(period, 12) + 6;
-    }
-    if (chart.rangeLabel() != null && !chart.rangeLabel().isBlank()) {
-      sb.append(BadgeSvgPrimitives.text(x, y, 12, null, colors.muted(), "·"));
-      x += 10;
-      sb.append(BadgeSvgPrimitives.text(x, y, 12, null, colors.muted(), chart.rangeLabel()));
-    }
-    return sb.toString();
   }
 
   private static String summary(

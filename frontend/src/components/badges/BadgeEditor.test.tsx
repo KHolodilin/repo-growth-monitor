@@ -57,7 +57,94 @@ function EditorHarness({
   );
 }
 
+function visibleFieldOrder(): string[] {
+  const root = document.body;
+  const nodes = root.querySelectorAll(
+    "label[for='badge-name'], label.flex.items-center, p.text-sm.font-medium, label[for='badge-repository'], select#badge-repository",
+  );
+  const labels: string[] = [];
+  for (const node of nodes) {
+    if (node instanceof HTMLSelectElement) {
+      continue;
+    }
+    const text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+    if (!text || labels[labels.length - 1] === text) {
+      continue;
+    }
+    labels.push(text);
+  }
+  return labels;
+}
+
 describe("BadgeEditor", () => {
+  it("orders profile constructor fields top-to-bottom", () => {
+    render(<EditorHarness initial={defaultConfig("PROFILE")} />);
+    expect(visibleFieldOrder()).toEqual([
+      "Name",
+      "Display",
+      "Period",
+      "Theme",
+      "Metrics",
+      "Show change",
+      "Mini charts",
+      "Show owner",
+    ]);
+  });
+
+  it("orders repository constructor fields with repository after name", () => {
+    render(<EditorHarness initial={defaultConfig("REPOSITORY", 1)} />);
+    expect(visibleFieldOrder()[0]).toBe("Name");
+    expect(visibleFieldOrder()).toContain("Repository");
+    expect(visibleFieldOrder().indexOf("Repository")).toBeLessThan(
+      visibleFieldOrder().indexOf("Display"),
+    );
+    expect(visibleFieldOrder().indexOf("Display")).toBeLessThan(
+      visibleFieldOrder().indexOf("Period"),
+    );
+    expect(visibleFieldOrder().indexOf("Period")).toBeLessThan(
+      visibleFieldOrder().indexOf("Theme"),
+    );
+    expect(visibleFieldOrder().indexOf("Theme")).toBeLessThan(
+      visibleFieldOrder().indexOf("Metrics"),
+    );
+    expect(visibleFieldOrder().indexOf("Metrics")).toBeLessThan(
+      visibleFieldOrder().indexOf("Show change"),
+    );
+    expect(visibleFieldOrder().indexOf("Show owner")).toBe(
+      visibleFieldOrder().length - 1,
+    );
+  });
+
+  it("orders portfolio growth fields with chart mode before period and metric after theme", () => {
+    render(<EditorHarness initial={defaultConfig("PORTFOLIO_GROWTH")} />);
+    const order = visibleFieldOrder();
+    expect(order).toEqual([
+      "Name",
+      "Chart mode",
+      "Period",
+      "Theme",
+      "Metric",
+      "Show owner",
+    ]);
+  });
+
+  it("orders top repositories fields with toggles after repositories", () => {
+    render(<EditorHarness initial={defaultConfig("TOP_REPOSITORIES")} />);
+    const order = visibleFieldOrder();
+    expect(order.indexOf("Name")).toBe(0);
+    expect(order.indexOf("Period")).toBeLessThan(order.indexOf("Theme"));
+    expect(order.indexOf("Theme")).toBeLessThan(order.indexOf("Metric"));
+    expect(order.indexOf("Metric")).toBeLessThan(order.indexOf("Top count"));
+    expect(order.indexOf("Top count")).toBeLessThan(order.indexOf("Repositories"));
+    expect(order.indexOf("Repositories")).toBeLessThan(order.indexOf("Show portfolio total"));
+    expect(order.indexOf("Show portfolio total")).toBeLessThan(
+      order.indexOf("Show comparison bars"),
+    );
+    expect(order.indexOf("Show comparison bars")).toBeLessThan(order.indexOf("Exclude archived"));
+    expect(order.indexOf("Exclude archived")).toBeLessThan(order.indexOf("Exclude forks"));
+    expect(order.indexOf("Exclude forks")).toBeLessThan(order.indexOf("Show owner"));
+  });
+
   it("edits profile, repository, growth, top, and counter configs", async () => {
     const user = userEvent.setup();
     render(<EditorHarness initial={defaultConfig("PROFILE")} />);
@@ -75,13 +162,15 @@ describe("BadgeEditor", () => {
 
     await user.click(screen.getByRole("button", { name: "Use growth" }));
     expect(screen.getByText("Metric")).toBeInTheDocument();
+    expect(screen.getByText("Chart mode")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Unique cloners" }));
     expect(screen.getByLabelText("Name")).toHaveValue("Portfolio unique cloners history");
     await user.click(screen.getByRole("button", { name: "Star gains" }));
     expect(
-      screen.getByText(/All publishable tracked repositories · Unique cloners/),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Daily")).toBeInTheDocument();
+      screen.queryByText(/All publishable tracked repositories · Unique cloners/),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Daily")).not.toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Show owner" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Use top" }));
     await user.click(screen.getByRole("button", { name: "5" }));
@@ -97,10 +186,11 @@ describe("BadgeEditor", () => {
     await user.click(screen.getByRole("switch", { name: "Exclude archived" }));
 
     await user.click(screen.getByRole("button", { name: "Use counter" }));
-    expect(screen.getByText(/View counter tracks profile image loads/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Name")).toBeInTheDocument();
+    expect(screen.queryByText(/View counter tracks profile image loads/)).not.toBeInTheDocument();
   });
 
-  it("validates badge name, period captions, ranking labels, and metric limits", async () => {
+  it("validates badge name, ranking labels, and metric limits", async () => {
     const user = userEvent.setup();
     render(<EditorHarness initial={defaultConfig("PROFILE")} />);
     await user.click(screen.getByRole("button", { name: "Compact badge" }));
@@ -111,7 +201,7 @@ describe("BadgeEditor", () => {
     expect(screen.getByText(/Selected 3 of 3/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Use top" }));
-    expect(screen.getByText(/Stars show the current total/)).toBeInTheDocument();
+    expect(screen.queryByText(/Stars show the current total/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Visitors" }));
     expect(screen.getByLabelText("Name")).toHaveValue("Top repositories by visitors");
     await user.click(screen.getByRole("switch", { name: "Show owner" }));

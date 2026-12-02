@@ -79,8 +79,8 @@ describe("badges components", () => {
       />,
     );
     expect(screen.getByText(/Selected 2 of 3/)).toBeInTheDocument();
-    expect(screen.getByText("Repository stats:")).toBeInTheDocument();
-    expect(screen.getByText("Traffic:")).toBeInTheDocument();
+    expect(screen.queryByText("Repository stats:")).not.toBeInTheDocument();
+    expect(screen.queryByText("Traffic:")).not.toBeInTheDocument();
   });
 
   it("copies embed markdown", async () => {

@@ -21,23 +21,20 @@ export function TrafficMetricGroup({
     return null;
   }
   return (
-    <div className="space-y-2">
-      <p className="text-xs text-muted-foreground">Traffic:</p>
-      <SegmentedGroup label="Traffic metrics">
-        {available.map((metric) => {
-          const disabled = isDisabled?.(metric) ?? false;
-          return (
-            <SegmentedOption
-              key={metric}
-              selected={isSelected(metric)}
-              disabled={disabled}
-              onClick={() => onPick(metric)}
-            >
-              {METRIC_LABELS[metric]}
-            </SegmentedOption>
-          );
-        })}
-      </SegmentedGroup>
-    </div>
+    <SegmentedGroup label="Traffic metrics">
+      {available.map((metric) => {
+        const disabled = isDisabled?.(metric) ?? false;
+        return (
+          <SegmentedOption
+            key={metric}
+            selected={isSelected(metric)}
+            disabled={disabled}
+            onClick={() => onPick(metric)}
+          >
+            {METRIC_LABELS[metric]}
+          </SegmentedOption>
+        );
+      })}
+    </SegmentedGroup>
   );
 }

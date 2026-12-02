@@ -166,7 +166,9 @@ class SvgRenderersMutationTest {
         .contains("height=\"202\"")
         .contains("href=\"http://localhost:8082/owner\"")
         .contains("Profile statistics")
-        .contains("owner · Last 30 days")
+        .contains(">owner</text>")
+        .contains(">Last 30 days · Dec 1, 2026</text>")
+        .doesNotContain("owner · Last 30 days")
         .contains(">Stars</text>")
         .contains(">10</text>")
         .contains(">+12.4%</text>")
@@ -177,7 +179,6 @@ class SvgRenderersMutationTest {
         .contains("x2=\"360\"")
         .contains("stroke=\"#ffffff\" stroke-width=\"1\"")
         .contains("stroke=\"#30363d\" stroke-width=\"1\"")
-        .contains(">Dec 1, 2026</text>")
         .contains("vs prev. 30d")
         .contains(">Trend</text>");
   }
@@ -200,7 +201,7 @@ class SvgRenderersMutationTest {
                 "http://localhost:8082/owner/demo",
                 List.of(MetricLine.of(BadgeMetric.STARS, 4L, 9L, false, "30d"))));
     assertThat(svg)
-        .contains("height=\"180\"")
+        .contains("height=\"162\"")
         .contains("href=\"http://localhost:8082/owner/demo\"")
         .contains(">Repository statistics</text>")
         .contains(">demo</text>")
@@ -231,7 +232,9 @@ class SvgRenderersMutationTest {
         .contains("height=\"180\"")
         .contains("href=\"http://localhost:8082/acme/demo\"")
         .contains(">demo</text>")
-        .contains("acme · Last 7 days")
+        .contains(">acme</text>")
+        .contains(">Last 7 days · Dec 1, 2026</text>")
+        .doesNotContain("acme · Last 7 days")
         .contains(">Stars</text>")
         .contains(">-4.2%</text>")
         .contains("fill=\"#cf222e\"")
@@ -266,7 +269,9 @@ class SvgRenderersMutationTest {
         .contains("stroke=\"#ffffff\" stroke-width=\"1\"")
         .contains("stroke=\"#30363d\" stroke-width=\"1\"")
         .contains("Repository statistics")
-        .contains("northstar · Last 30 days")
+        .contains(">northstar</text>")
+        .contains(">Last 30 days · Dec 1, 2026</text>")
+        .doesNotContain("northstar · Last 30 days")
         .contains("fill=\"#58a6ff\"")
         .doesNotContain(longTitle);
   }
@@ -373,7 +378,7 @@ class SvgRenderersMutationTest {
         .contains(">Weekly star gains</text>")
         .contains(">acme</text>")
         .contains(">Last 90 days</text>")
-        .contains(">Jan–Mar</text>")
+        .doesNotContain(">Jan–Mar</text>")
         .contains(">Weekly change.</text>")
         .contains(">8</text>")
         .contains(">-5</text>")
@@ -407,7 +412,7 @@ class SvgRenderersMutationTest {
                 List.of("0")));
     assertThat(allNegative)
         .contains(">Daily star gains</text>")
-        .contains(">this week</text>")
+        .doesNotContain(">this week</text>")
         .contains(">0</text>")
         .contains(">—</text>")
         .contains(">Dec 2, 2026</text>")
@@ -456,7 +461,9 @@ class SvgRenderersMutationTest {
         .contains("width=\"360\"")
         .contains(">1</text>")
         .contains(">2</text>")
-        .contains("acme · Last 30 days")
+        .contains(">acme</text>")
+        .contains(">Last 30 days · 30 Nov 2026</text>")
+        .doesNotContain("acme · Last 30 days")
         .contains("Across 5 repositories")
         .contains("fill=\"#3fb950\"")
         .contains("stroke=\"#000000\" stroke-width=\"1\"")
@@ -464,7 +471,9 @@ class SvgRenderersMutationTest {
 
     String noOwner =
         top.render(BadgeTestSupport.topModelFlags(BadgeTheme.DARK, false, true, true, items));
-    assertThat(noOwner).doesNotContain("acme ·");
+    assertThat(noOwner)
+        .doesNotContain(">acme</text>")
+        .contains(">Last 30 days · 30 Nov 2026</text>");
 
     String noSummary =
         top.render(BadgeTestSupport.topModelFlags(BadgeTheme.LIGHT, true, false, true, items));

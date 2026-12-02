@@ -105,7 +105,8 @@ class TopRepositoriesSvgRendererMutationTest {
 
     assertThat(svg)
         .contains("fill=\"#ffffff\"")
-        .contains(">acme · Last 30 days</text>")
+        .contains(">acme</text>")
+        .contains(">Last 30 days ·")
         .contains(">100<tspan")
         .contains("fill=\"#656d76\"> total stars</tspan>")
         .contains(">Across 3 repositories</text>")

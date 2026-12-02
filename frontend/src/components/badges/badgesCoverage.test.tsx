@@ -157,34 +157,14 @@ describe("badges coverage edges", () => {
     await waitFor(() => expect(getBadgeClicks).toHaveBeenCalled());
   });
 
-  it("covers display options mini charts switch", async () => {
+  it("covers display options format switch", async () => {
     const user = userEvent.setup();
     const { DisplayOptions } = await import("./DisplayOptions");
-    const onShowMiniCharts = vi.fn();
-    const { rerender } = render(
-      <DisplayOptions
-        format="COMPACT"
-        showChange={false}
-        showMiniCharts={false}
-        onFormat={vi.fn()}
-        onShowChange={vi.fn()}
-        onShowMiniCharts={onShowMiniCharts}
-      />,
-    );
+    const onFormat = vi.fn();
+    render(<DisplayOptions format="COMPACT" onFormat={onFormat} />);
     expect(screen.queryByRole("switch", { name: "Mini charts" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Statistics card" }));
-    rerender(
-      <DisplayOptions
-        format="STATISTICS_CARD"
-        showChange={false}
-        showMiniCharts={false}
-        onFormat={vi.fn()}
-        onShowChange={vi.fn()}
-        onShowMiniCharts={onShowMiniCharts}
-      />,
-    );
-    await user.click(screen.getByRole("switch", { name: "Mini charts" }));
-    expect(onShowMiniCharts).toHaveBeenCalledWith(true);
+    expect(onFormat).toHaveBeenCalledWith("STATISTICS_CARD");
   });
 
   it("covers theme auto preview, embed copy failure, and portfolio growth", async () => {
@@ -203,25 +183,9 @@ describe("badges coverage edges", () => {
 
     const { PortfolioGrowthChartOptions } = await import("./PortfolioGrowthChartOptions");
     const onMode = vi.fn();
-    const onMetric = vi.fn();
-    const onShowOwner = vi.fn();
-    render(
-      <PortfolioGrowthChartOptions
-        period="30d"
-        metric="STARS"
-        mode="TOTAL_STARS"
-        showOwner
-        onMetric={onMetric}
-        onMode={onMode}
-        onShowOwner={onShowOwner}
-      />,
-    );
-    await user.click(screen.getByRole("button", { name: "Forks" }));
-    expect(onMetric).toHaveBeenCalledWith("FORKS");
+    render(<PortfolioGrowthChartOptions mode="TOTAL_STARS" onMode={onMode} />);
     await user.click(screen.getByRole("button", { name: "Star gains" }));
     expect(onMode).toHaveBeenCalledWith("STARS_GAINED_PER_DAY");
-    await user.click(screen.getByRole("switch", { name: "Show owner" }));
-    expect(onShowOwner).toHaveBeenCalledWith(false);
     cleanup();
 
     const onRetry = vi.fn();

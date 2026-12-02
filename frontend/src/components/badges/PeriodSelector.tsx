@@ -13,12 +13,10 @@ export function PeriodSelector({
   period,
   onPeriod,
   disabled = false,
-  caption,
 }: {
   period: BadgePeriod;
   onPeriod: (period: BadgePeriod) => void;
   disabled?: boolean;
-  caption?: string | null;
 }) {
   return (
     <div className="space-y-2">
@@ -35,10 +33,6 @@ export function PeriodSelector({
           </SegmentedOption>
         ))}
       </SegmentedGroup>
-      {caption && <p className="text-xs text-muted-foreground">{caption}</p>}
-      {disabled && !caption && (
-        <p className="text-xs text-muted-foreground">Current totals do not depend on period.</p>
-      )}
     </div>
   );
 }

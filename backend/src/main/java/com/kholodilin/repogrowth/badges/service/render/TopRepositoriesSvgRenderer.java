@@ -78,11 +78,7 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     int y = titleY + 2;
 
     if (top.showOwner() && !top.ownerLogin().isBlank()) {
-      String ownerLine = top.ownerLogin();
-      if (!top.periodLabel().isBlank()) {
-        ownerLine += " · " + top.periodLabel();
-      }
-      body.append(mutedText(ownerLine, PAD, y, 12, colors));
+      body.append(mutedText(top.ownerLogin(), PAD, y, 12, colors));
       y += 18;
     }
 
@@ -227,7 +223,10 @@ public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
     y += ROW_GAP;
     body.append(BadgeSvgDividers.edge(y, colors, WIDTH));
     y += 16;
-    body.append(mutedText(top.dataDate(), PAD, y, 11, colors));
+    String footerLeft = BadgeFooterTexts.left(top.periodLabel(), top.dataDate());
+    if (!footerLeft.isEmpty()) {
+      body.append(mutedText(footerLeft, PAD, y, 11, colors));
+    }
     body.append(BadgeBrandLinks.footerLink(top.brandHref(), WIDTH - PAD, y, colors.muted(), FONT));
 
     return "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\""

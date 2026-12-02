@@ -50,7 +50,7 @@ describe("badges option panels", () => {
     );
     cleanup();
     render(<PeriodSelector period="30d" onPeriod={vi.fn()} disabled />);
-    expect(screen.getByText("Current totals do not depend on period.")).toBeInTheDocument();
+    expect(screen.queryByText("Current totals do not depend on period.")).not.toBeInTheDocument();
     cleanup();
     render(
       <>
@@ -70,14 +70,7 @@ describe("badges option panels", () => {
     const user = userEvent.setup();
     const onFormat = vi.fn();
     render(
-      <DisplayOptions
-        format="STATISTICS_CARD"
-        showChange
-        showMiniCharts
-        onFormat={onFormat}
-        onShowChange={vi.fn()}
-        onShowMiniCharts={vi.fn()}
-      />,
+      <DisplayOptions format="STATISTICS_CARD" onFormat={onFormat} />,
     );
     await user.click(screen.getByRole("button", { name: "Compact badge" }));
     expect(onFormat).toHaveBeenCalledWith("COMPACT");
@@ -161,84 +154,18 @@ describe("badges option panels", () => {
     expect(onSelection).toHaveBeenCalledWith("AUTO");
   });
 
-  it("selects portfolio growth mode and shows computed grouping", async () => {
+  it("selects portfolio growth chart mode without helper captions", async () => {
     const user = userEvent.setup();
     const onMode = vi.fn();
-    const onMetric = vi.fn();
-    const { rerender } = render(
-      <PortfolioGrowthChartOptions
-        period="30d"
-        metric="STARS"
-        mode="STARS_GAINED_PER_DAY"
-        showOwner
-        onMetric={onMetric}
-        onMode={onMode}
-        onShowOwner={vi.fn()}
-      />,
-    );
-    expect(screen.getByText("Daily")).toBeInTheDocument();
-    expect(screen.getByText("Repository stats:")).toBeInTheDocument();
-    expect(screen.getByText("Profile:")).toBeInTheDocument();
-    expect(screen.getByText("Traffic:")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Views" }));
-    expect(onMetric).toHaveBeenCalledWith("VIEWS");
-    await user.click(screen.getByRole("button", { name: "Repositories" }));
-    expect(onMetric).toHaveBeenCalledWith("REPOSITORIES");
+    render(<PortfolioGrowthChartOptions mode="STARS_GAINED_PER_DAY" onMode={onMode} />);
+    expect(screen.getByText("Chart mode")).toBeInTheDocument();
+    expect(screen.queryByText("Daily")).not.toBeInTheDocument();
+    expect(screen.queryByText("Repository stats:")).not.toBeInTheDocument();
+    expect(screen.queryByText(/All publishable tracked repositories/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Total over time" }));
     expect(onMode).toHaveBeenCalledWith("TOTAL_STARS");
     await user.click(screen.getByRole("button", { name: "Star gains" }));
     expect(onMode).toHaveBeenCalledWith("STARS_GAINED_PER_DAY");
-    expect(screen.getByText(/All publishable tracked repositories · Stars/)).toBeInTheDocument();
-
-    rerender(
-      <PortfolioGrowthChartOptions
-        period="90d"
-        metric="VIEWS"
-        mode="STARS_GAINED_PER_DAY"
-        showOwner
-        onMetric={onMetric}
-        onMode={onMode}
-        onShowOwner={vi.fn()}
-      />,
-    );
-    expect(screen.getByText("Weekly")).toBeInTheDocument();
-    expect(screen.getByText(/All publishable tracked repositories · Views/)).toBeInTheDocument();
-    rerender(
-      <PortfolioGrowthChartOptions
-        period="1y"
-        metric="STARS"
-        mode="STARS_GAINED_PER_DAY"
-        showOwner
-        onMetric={onMetric}
-        onMode={onMode}
-        onShowOwner={vi.fn()}
-      />,
-    );
-    expect(screen.getByText("Monthly")).toBeInTheDocument();
-    rerender(
-      <PortfolioGrowthChartOptions
-        period="1y"
-        metric="STARS"
-        mode="TOTAL_STARS"
-        showOwner
-        onMetric={onMetric}
-        onMode={onMode}
-        onShowOwner={vi.fn()}
-      />,
-    );
-    expect(screen.getByText("Weekly")).toBeInTheDocument();
-    rerender(
-      <PortfolioGrowthChartOptions
-        period="all"
-        metric="STARS"
-        mode="TOTAL_STARS"
-        showOwner
-        onMetric={onMetric}
-        onMode={onMode}
-        onShowOwner={vi.fn()}
-      />,
-    );
-    expect(screen.getByText("Monthly")).toBeInTheDocument();
   });
 
   it("covers top ranking legacy labels, over-limit, and move boundaries", async () => {
@@ -279,10 +206,10 @@ describe("badges option panels", () => {
       "aria-pressed",
       "true",
     );
-    expect(screen.getByText(/Legacy: Stars gained/)).toBeInTheDocument();
+    expect(screen.queryByText(/Legacy: Stars gained/)).not.toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(/Remove 1 repositories/);
     rerender(<TopRepositoriesOptions {...props} selection="AUTO" repositoryIds={[]} />);
-    expect(screen.getByText(/Highest values first/)).toBeInTheDocument();
+    expect(screen.queryByText(/Highest values first/)).not.toBeInTheDocument();
     rerender(<TopRepositoriesOptions {...props} selection="MANUAL" />);
     await user.click(screen.getByRole("button", { name: "Clones" }));
     expect(onRanking).toHaveBeenCalledWith("CLONES");

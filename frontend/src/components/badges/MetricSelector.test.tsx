@@ -13,8 +13,8 @@ describe("MetricSelector groups", () => {
     const onChange = vi.fn();
     render(<MetricSelector mode="single" value="STARS" onChange={onChange} />);
     expect(screen.getByText("Metric")).toBeInTheDocument();
-    expect(screen.getByText("Repository stats:")).toBeInTheDocument();
-    expect(screen.getByText("Traffic:")).toBeInTheDocument();
+    expect(screen.queryByText("Repository stats:")).not.toBeInTheDocument();
+    expect(screen.queryByText("Traffic:")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Views" }));
     expect(onChange).toHaveBeenCalledWith("VIEWS");
   });
@@ -99,7 +99,7 @@ describe("MetricSelector groups", () => {
     expect(
       screen.getByText(`Selected ${PROFILE_METRICS.length} of ${PROFILE_METRICS.length}`),
     ).toBeInTheDocument();
-    expect(screen.getByText("Profile:")).toBeInTheDocument();
+    expect(screen.queryByText("Profile:")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Profile views" })).not.toBeDisabled();
     expect(screen.getByRole("button", { name: "Views" })).not.toBeDisabled();
     expect(screen.getByRole("button", { name: "Repositories" })).not.toBeDisabled();
@@ -116,7 +116,7 @@ describe("MetricSelector groups", () => {
         onChange={onChange}
       />,
     );
-    expect(screen.getByText("Profile:")).toBeInTheDocument();
+    expect(screen.queryByText("Profile:")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Profile views" }));
     expect(onChange).toHaveBeenCalledWith("PROFILE_VIEWS");
     await user.click(screen.getByRole("button", { name: "Repositories" }));

@@ -21,23 +21,20 @@ export function RepositoryStatsMetricGroup({
     return null;
   }
   return (
-    <div className="space-y-2">
-      <p className="text-xs text-muted-foreground">Repository stats:</p>
-      <SegmentedGroup label="Repository stats">
-        {available.map((metric) => {
-          const disabled = isDisabled?.(metric) ?? false;
-          return (
-            <SegmentedOption
-              key={metric}
-              selected={isSelected(metric)}
-              disabled={disabled}
-              onClick={() => onPick(metric)}
-            >
-              {METRIC_LABELS[metric]}
-            </SegmentedOption>
-          );
-        })}
-      </SegmentedGroup>
-    </div>
+    <SegmentedGroup label="Repository stats">
+      {available.map((metric) => {
+        const disabled = isDisabled?.(metric) ?? false;
+        return (
+          <SegmentedOption
+            key={metric}
+            selected={isSelected(metric)}
+            disabled={disabled}
+            onClick={() => onPick(metric)}
+          >
+            {METRIC_LABELS[metric]}
+          </SegmentedOption>
+        );
+      })}
+    </SegmentedGroup>
   );
 }

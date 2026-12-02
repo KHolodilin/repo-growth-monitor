@@ -345,13 +345,13 @@ describe("BadgesPage coverage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/was not found/);
   });
 
-  it("shows portfolio growth tracked-history period caption and show-owner toggle", async () => {
+  it("shows portfolio growth show-owner toggle without period helper captions", async () => {
     const user = userEvent.setup();
     mockOwnerReady();
     renderAt("/admin/owners/Alpha/badges");
     await user.click(await screen.findByRole("tab", { name: "Portfolio growth" }));
     await user.click(screen.getByRole("button", { name: "All time" }));
-    expect(screen.getByText("Tracked history")).toBeInTheDocument();
+    expect(screen.queryByText("Tracked history")).not.toBeInTheDocument();
     await user.click(screen.getByRole("switch", { name: "Show owner" }));
   });
 
@@ -393,7 +393,7 @@ describe("BadgesPage coverage", () => {
       "aria-pressed",
       "false",
     );
-    expect(screen.getByText("Daily")).toBeInTheDocument();
+    expect(screen.queryByText("Daily")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Total over time" }));
     expect(screen.getByRole("button", { name: "Total over time" })).toHaveAttribute(
       "aria-pressed",

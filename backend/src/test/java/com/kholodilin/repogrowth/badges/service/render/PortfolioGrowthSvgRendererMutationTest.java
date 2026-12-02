@@ -71,7 +71,8 @@ class PortfolioGrowthSvgRendererMutationTest {
         .contains(">+7</text>")
         .contains("fill=\"#1a7f37\"")
         .contains(">acme</text>")
-        .contains(">Last 7 days</text>")
+        .contains(">Last 7 days · Dec 1, 2026</text>")
+        .doesNotContain("Nov 2026")
         // slot=152, barW=10, x0=111.00, x1=263.00; h for 1=55, for 2=110; top0=177, top1=122
         .contains(
             "<rect x=\"111.00\" y=\"177.00\" width=\"10.00\" height=\"55.00\" fill=\"#1a7f37\"/>")
@@ -122,7 +123,8 @@ class PortfolioGrowthSvgRendererMutationTest {
         .contains("fill=\"#f85149\"")
         .contains(">net change</text>")
         .contains(">solo</text>")
-        .contains(">Jan–Mar</text>")
+        .contains(">Last 30 days · Mar 3</text>")
+        .doesNotContain(">Jan–Mar</text>")
         .contains("stroke=\"#3fb950\"")
         .contains("stroke-width=\"2\"")
         .contains("translate(40,108)")
@@ -186,17 +188,18 @@ class PortfolioGrowthSvgRendererMutationTest {
                     new ChartPoint(LocalDate.of(2024, 4, 3), 3)),
                 List.of("1 Apr", "", "3 Apr"),
                 List.of()));
+    // no owner → collapsed header; chartTop=110 with plot caption
     assertThat(zeroGain)
         .contains(">0</text>")
         .contains("fill=\"#cf222e\"")
         .contains("fill=\"#1a7f37\"")
-        .contains(">range</text>")
+        .doesNotContain(">range</text>")
         .contains(">1 Apr</text>")
         .contains(">3 Apr</text>")
         .contains(
-            "<rect x=\"85.67\" y=\"188.00\" width=\"10.00\" height=\"44.00\" fill=\"#cf222e\"/>")
+            "<rect x=\"85.67\" y=\"176.00\" width=\"10.00\" height=\"44.00\" fill=\"#cf222e\"/>")
         .contains(
-            "<rect x=\"288.33\" y=\"122.00\" width=\"10.00\" height=\"66.00\" fill=\"#1a7f37\"/>")
+            "<rect x=\"288.33\" y=\"110.00\" width=\"10.00\" height=\"66.00\" fill=\"#1a7f37\"/>")
         .doesNotContain("> </text>");
   }
 
@@ -223,13 +226,14 @@ class PortfolioGrowthSvgRendererMutationTest {
                 List.of(new ChartPoint(LocalDate.of(2024, 6, 1), 1)),
                 List.of("1 Jun"),
                 List.of("1")));
+    // no owner / no caption → summaryY=54, chartTop=96, height=252, footerY=242
     assertThat(single)
-        .contains("height=\"264\"")
-        .contains("y=\"167\"")
+        .contains("height=\"252\"")
+        .contains("y=\"155\"")
         .contains(">1 Jun</text>")
         .contains("text-anchor=\"start\"")
         .contains(
-            "<rect x=\"187.00\" y=\"108.00\" width=\"10.00\" height=\"110.00\" fill=\"#1a7f37\"/>");
+            "<rect x=\"187.00\" y=\"96.00\" width=\"10.00\" height=\"110.00\" fill=\"#1a7f37\"/>");
 
     String allNeg =
         portfolio.render(
@@ -254,14 +258,15 @@ class PortfolioGrowthSvgRendererMutationTest {
                     new ChartPoint(LocalDate.of(2024, 7, 2), -1)),
                 List.of("1 Jul", "2 Jul"),
                 List.of("0", "-1", "-3")));
+    // no owner + caption → chartTop=110
     assertThat(allNeg)
         .contains(">-3</text>")
         .contains("fill=\"#f85149\"")
         .contains(">—</text>")
         .contains(
-            "<rect x=\"111.00\" y=\"122.00\" width=\"10.00\" height=\"110.00\" fill=\"#f85149\"/>")
+            "<rect x=\"111.00\" y=\"110.00\" width=\"10.00\" height=\"110.00\" fill=\"#f85149\"/>")
         .contains(
-            "<rect x=\"263.00\" y=\"122.00\" width=\"10.00\" height=\"36.67\" fill=\"#f85149\"/>");
+            "<rect x=\"263.00\" y=\"110.00\" width=\"10.00\" height=\"36.67\" fill=\"#f85149\"/>");
 
     String middleAnchor =
         portfolio.render(

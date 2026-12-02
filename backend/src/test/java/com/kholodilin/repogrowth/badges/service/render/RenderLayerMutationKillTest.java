@@ -109,12 +109,12 @@ class RenderLayerMutationKillTest {
                 List.of("2", "0", "1")));
 
     assertThat(svg)
-        // meta: owner@16, ·@50, period@60
+        // header owner only (period moved to footer; range removed)
         .contains("x=\"16\" y=\"44\"")
         .contains(">acme</text>")
-        .contains("<text x=\"50\" y=\"44\"")
-        .contains("<text x=\"60\" y=\"44\"")
-        .contains(">Last 7 days</text>")
+        .contains(">Last 7 days · Dec 1, 2026</text>")
+        .doesNotContain("<text x=\"50\" y=\"44\"")
+        .doesNotContain("<text x=\"60\" y=\"44\"")
         // summary: +7@16, net stars@52, 40@131, total stars@153
         .contains("<text x=\"16\" y=\"66\"")
         .contains(">+7</text>")
@@ -179,7 +179,9 @@ class RenderLayerMutationKillTest {
         .contains("translate(288.0,112.0)")
         .contains("y1=\"150\"")
         .contains("y=\"168\"")
-        .contains("acme · Last 30 days")
+        .contains(">acme</text>")
+        .contains(">Last 30 days · Dec 1, 2026</text>")
+        .doesNotContain("acme · Last 30 days")
         .contains("vs prev. 30d")
         .contains(">+12.4%</text>")
         .contains("fill=\"#1a7f37\"")

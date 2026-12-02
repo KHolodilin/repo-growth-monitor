@@ -84,20 +84,15 @@ export function TopRepositoriesOptions({
 
   return (
     <div className="space-y-4">
+      {/* 6. Metrics */}
       <MetricSelector
         mode="single"
         label="Metric"
         value={ranking as BadgeMetric}
         onChange={(metric) => onRanking(metric as TopRankingMetric)}
-        footer={
-          ranking === "STARS_GAINED" ? (
-            <p className="text-xs text-muted-foreground">
-              Legacy: Stars gained over the selected period.
-            </p>
-          ) : null
-        }
       />
 
+      {/* 7. Top count */}
       <div className="space-y-2">
         <p className="text-sm font-medium text-foreground">Top count</p>
         <SegmentedGroup label="Top count">
@@ -109,6 +104,7 @@ export function TopRepositoriesOptions({
         </SegmentedGroup>
       </div>
 
+      {/* 8. Repositories */}
       <div className="space-y-2">
         <p className="text-sm font-medium text-foreground">Repositories</p>
         <SegmentedGroup label="Repositories">
@@ -119,11 +115,6 @@ export function TopRepositoriesOptions({
             Choose repositories
           </SegmentedOption>
         </SegmentedGroup>
-        {selection === "AUTO" ? (
-          <p className="text-xs text-muted-foreground">
-            Highest values first. Updates automatically.
-          </p>
-        ) : null}
       </div>
 
       {selection === "MANUAL" && (
@@ -178,6 +169,7 @@ export function TopRepositoriesOptions({
         </div>
       )}
 
+      {/* 11–15 */}
       <div className="space-y-3">
         <ToggleRow
           label="Show portfolio total"
