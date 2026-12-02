@@ -15,7 +15,7 @@ export function ThemeSelector({
   onTheme: (theme: BadgeTheme) => void;
 }) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="space-y-2">
       <p className="text-sm font-medium text-foreground">Theme</p>
       <SegmentedGroup label="Badge theme">
         {BADGE_THEMES.map((item) => (

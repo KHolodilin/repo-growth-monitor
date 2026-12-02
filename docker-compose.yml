@@ -11,10 +11,17 @@ services:
     volumes:
       - ${POSTGRES_DATA:-pgdata_18}:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d repogrowth"]
+      # Require a real query so Liquibase does not race Postgres "starting up"
+      # (pg_isready alone can pass too early after engine/volume restart).
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U postgres -d repogrowth && psql -U postgres -d repogrowth -tAc 'SELECT 1' | grep -qx 1",
+        ]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 20
+      start_period: 10s
 
   # Product web + planner + orchestration + credential vault + result ingestion.
   # GitHub product fetches run only in the standalone collector service.

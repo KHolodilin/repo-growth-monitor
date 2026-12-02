@@ -11,7 +11,7 @@ export function BadgeTypeSelector({
 }) {
   return (
     <div
-      className="inline-flex max-w-full flex-wrap rounded-lg border bg-muted p-1"
+      className="inline-flex w-fit max-w-full flex-wrap self-start rounded-lg border bg-muted p-1"
       role="tablist"
       aria-label="Badge type"
     >

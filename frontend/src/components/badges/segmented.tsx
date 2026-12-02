@@ -14,7 +14,8 @@ export function SegmentedGroup({
   return (
     <div
       className={cn(
-        "inline-flex max-w-full flex-wrap gap-0 rounded-lg border bg-muted p-1",
+        // w-fit/self-start: hug options even inside flex-col parents (Theme used flex-col stretch).
+        "inline-flex w-fit max-w-full flex-wrap gap-0 self-start rounded-lg border bg-muted p-1",
         className,
       )}
       role="group"

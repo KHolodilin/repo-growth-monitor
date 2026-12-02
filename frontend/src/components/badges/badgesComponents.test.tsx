@@ -52,7 +52,7 @@ describe("badges components", () => {
     const onTheme = vi.fn();
     render(<ThemeSelector theme="LIGHT" onTheme={onTheme} />);
     const group = screen.getByRole("group", { name: "Badge theme" });
-    expect(group).toHaveClass("bg-muted", "rounded-lg", "border");
+    expect(group).toHaveClass("bg-muted", "rounded-lg", "border", "w-fit", "self-start");
     const light = screen.getByRole("button", { name: "Light" });
     const dark = screen.getByRole("button", { name: "Dark" });
     expect(light).toHaveClass("bg-card", "shadow-xs");
