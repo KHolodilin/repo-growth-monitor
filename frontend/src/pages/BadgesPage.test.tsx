@@ -81,6 +81,26 @@ describe("BadgesPage", () => {
     cleanup();
   });
 
+  it("places the divider between breadcrumbs and type tabs, not under the tabs", async () => {
+    findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
+    api.mockResolvedValue({ items: [], nextCursor: null });
+    listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
+    previewBadge.mockResolvedValue({ markup: "<svg/>", contentType: "image/svg+xml" });
+
+    renderAt("/admin/owners/Alpha/badges");
+    const tabs = await screen.findByRole("tablist", { name: "Badge type" });
+    const details = screen.getByLabelText("Badge details");
+    const crumbDivider = tabs.previousElementSibling;
+
+    expect(tabs.parentElement?.className).toMatch(/\bspace-y-4\b/);
+    expect(crumbDivider?.className).toMatch(/\bborder-b\b/);
+    expect(crumbDivider?.className).toMatch(/\bpb-3\b/);
+    expect(crumbDivider?.querySelector('[aria-label="Breadcrumb"]')).not.toBeNull();
+    expect(tabs.parentElement?.className).not.toMatch(/\bborder-b\b/);
+    expect(details.closest(".mt-6")).not.toBeNull();
+    expect(tabs.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("loads owner constructor, previews, and saves", async () => {
     const user = userEvent.setup();
     findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
