@@ -110,22 +110,13 @@ describe("BadgeEditor", () => {
     expect(visibleFieldOrder().indexOf("Metrics")).toBeLessThan(
       visibleFieldOrder().indexOf("Show change"),
     );
-    expect(visibleFieldOrder().indexOf("Show owner")).toBe(
-      visibleFieldOrder().length - 1,
-    );
+    expect(visibleFieldOrder().indexOf("Show owner")).toBe(visibleFieldOrder().length - 1);
   });
 
   it("orders portfolio growth fields with chart mode before period and metric after theme", () => {
     render(<EditorHarness initial={defaultConfig("PORTFOLIO_GROWTH")} />);
     const order = visibleFieldOrder();
-    expect(order).toEqual([
-      "Name",
-      "Chart mode",
-      "Period",
-      "Theme",
-      "Metric",
-      "Show owner",
-    ]);
+    expect(order).toEqual(["Name", "Chart mode", "Period", "Theme", "Metric", "Show owner"]);
   });
 
   it("orders top repositories fields with toggles after repositories", () => {

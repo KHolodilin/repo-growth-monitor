@@ -69,9 +69,7 @@ describe("badges option panels", () => {
   it("edits display options and repository selection", async () => {
     const user = userEvent.setup();
     const onFormat = vi.fn();
-    render(
-      <DisplayOptions format="STATISTICS_CARD" onFormat={onFormat} />,
-    );
+    render(<DisplayOptions format="STATISTICS_CARD" onFormat={onFormat} />);
     await user.click(screen.getByRole("button", { name: "Compact badge" }));
     expect(onFormat).toHaveBeenCalledWith("COMPACT");
 
