@@ -233,7 +233,7 @@ describe("Layout auth chrome", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
-  it("shows Administrator under the admin display name", async () => {
+  it("shows Administrator under the Mock Admin display name", async () => {
     const user = userEvent.setup();
     api.mockResolvedValue(dashboardReady);
     loadMe.mockResolvedValue(adminMe);
