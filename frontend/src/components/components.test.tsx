@@ -12,7 +12,14 @@ import {
 } from "../test/fixtures";
 import { GrowthEventSettingsCard } from "./GrowthEventSettingsCard";
 import { EventDetailsDialog, GrowthEventsPanel } from "./GrowthEventsPanel";
-import { DashboardIcon, LogoMark, RepositoriesIcon, SettingsIcon, SignInIcon } from "./icons";
+import {
+  DashboardIcon,
+  GitHubMarkIcon,
+  LogoMark,
+  RepositoriesIcon,
+  SettingsIcon,
+  SignInIcon,
+} from "./icons";
 import { Layout } from "./Layout";
 import { PageBreadcrumb } from "./PageBreadcrumb";
 import { PeriodSelector } from "./PeriodSelector";
@@ -58,6 +65,7 @@ describe("components", () => {
         <RepositoriesIcon />
         <SettingsIcon />
         <SignInIcon />
+        <GitHubMarkIcon />
         <PeriodSelector period="30d" onPeriod={onPeriod} scrollable />
         <ServicePathBadge />
         <ServicePathToggle checked={false} onChange={vi.fn()} />

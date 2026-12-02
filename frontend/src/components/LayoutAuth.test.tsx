@@ -110,20 +110,51 @@ describe("Layout auth chrome", () => {
 
     await user.click(screen.getByRole("button", { name: "Account menu" }));
     expect(screen.getByText("Mock Admin")).toBeInTheDocument();
+    expect(screen.getByText("Administrator")).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Repositories" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "GitHub access" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Badges" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Repositories" })).toHaveAttribute(
       "href",
       "/admin/owners/Alpha/repositories",
     );
+    expect(screen.getByRole("menuitem", { name: "GitHub access" })).toHaveAttribute(
+      "href",
+      "/Alpha",
+    );
     expect(screen.getByRole("menuitem", { name: "Badges" })).toHaveAttribute(
       "href",
       "/admin/owners/Alpha/badges",
     );
+    expect(screen.getByRole("menuitem", { name: "Repositories" }).querySelector("svg")).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "GitHub access" }).querySelector("svg")).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Badges" }).querySelector("svg")).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Sign out" }).querySelector("svg")).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /Collect/ })).toBeInTheDocument();
     signOut.mockResolvedValue(undefined);
     await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
     await waitFor(() => expect(signOut).toHaveBeenCalled());
+  });
+
+  it("hides GitHub access for registered users without an admin owner", async () => {
+    const user = userEvent.setup();
+    api.mockResolvedValue(dashboardReady);
+    loadMe.mockResolvedValue(registeredMe);
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route path="/" element={<p>home</p>} />
+            </Route>
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Account menu" }));
+    expect(screen.getByRole("menuitem", { name: "Repositories" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "GitHub access" })).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Sign out" }).querySelector("svg")).toBeTruthy();
   });
 
   it("shows session expired when collect returns 401", async () => {
@@ -202,7 +233,7 @@ describe("Layout auth chrome", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
-  it("shows the account id under a different display name", async () => {
+  it("shows Administrator under the admin display name", async () => {
     const user = userEvent.setup();
     api.mockResolvedValue(dashboardReady);
     loadMe.mockResolvedValue(adminMe);
@@ -219,7 +250,7 @@ describe("Layout auth chrome", () => {
     );
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
     expect(screen.getByText("Mock Admin")).toBeInTheDocument();
-    expect(screen.getByText("1")).toBeInTheDocument();
+    expect(screen.getByText("Administrator")).toBeInTheDocument();
   });
 
   it("scopes the Badges menu link to the current owner and repository", async () => {
