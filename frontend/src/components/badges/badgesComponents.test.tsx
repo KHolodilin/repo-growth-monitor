@@ -18,10 +18,12 @@ vi.mock("../../lib/badges/api", async (importOriginal) => {
 });
 
 describe("badges components", () => {
-  it("switches badge types with underline tabs in constructor order", async () => {
+  it("switches badge types with segmented tabs in constructor order", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    render(<BadgeTypeSelector value="TOP_REPOSITORIES" onChange={onChange} />);
+    const { container } = render(
+      <BadgeTypeSelector value="TOP_REPOSITORIES" onChange={onChange} />,
+    );
     const tabs = screen.getAllByRole("tab");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Profile",
@@ -29,11 +31,14 @@ describe("badges components", () => {
       "Top repositories",
       "Repository",
     ]);
+    expect(container.firstElementChild).toHaveClass("bg-muted");
     expect(screen.queryByRole("tab", { name: "View counter" })).not.toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Top repositories" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
+    expect(screen.getByRole("tab", { name: "Top repositories" })).toHaveClass("bg-card");
+    expect(screen.getByRole("tab", { name: "Profile" })).not.toHaveClass("bg-card");
     expect(screen.queryByRole("tab", { name: "Profile kit" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Profile" }));
     expect(onChange).toHaveBeenCalledWith("PROFILE");

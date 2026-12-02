@@ -517,205 +517,208 @@ export function BadgesPage() {
   const visibleSaved = savedList.filter((badge) => savedBadgeMatchesUiType(badge, activeUiType));
 
   return (
-    <div className="-mx-4 space-y-6 bg-[#f4f5f7] px-4 py-4 sm:-mx-6 sm:px-6 md:rounded-xl">
-      <ConstructorBreadcrumb owner={login} ownerTo={`/${login}`} />
-
-      <BadgeTypeSelector value={activeUiType} onChange={onTypeChange} />
-
-      {editing && (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <p className="text-muted-foreground">
-            Editing: <span className="font-medium text-foreground">{config.name}</span>
-          </p>
-          <Button
-            type="button"
-            className="border border-border bg-card text-foreground hover:bg-muted"
-            onClick={startNewBadge}
-          >
-            New badge
-          </Button>
-        </div>
-      )}
-
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <Card aria-label="Badge details" className="flex flex-col gap-3 pb-4">
-          <BadgeEditor
-            config={config}
-            repositories={repositories}
-            repositoriesLoading={reposLoading}
-            nameTouched={nameTouched}
-            onChange={onConfigChange}
-            onNameTouched={() => setNameTouched(true)}
-          />
-          <div
-            aria-label="Save badge"
-            className="flex flex-col gap-1.5 border-t border-border pt-3"
-          >
-            <Button
-              type="button"
-              className="w-full"
-              disabled={!canSave}
-              onClick={() => void onSave()}
-            >
-              {saving ? "Saving…" : editing ? "Save changes" : "Save badge & get Markdown"}
-            </Button>
-            {editing && (
-              <Button
-                type="button"
-                className="w-full border border-border bg-card text-foreground hover:bg-muted"
-                onClick={onCancelEdit}
-              >
-                Cancel
-              </Button>
-            )}
-            <p className="text-xs text-muted-foreground">
-              Saves a stable image URL for your README.
-            </p>
-            {saveError && (
-              <p role="alert" className="text-sm text-red-700">
-                {saveError}
-              </p>
-            )}
-          </div>
-        </Card>
-
-        <div className="space-y-4">
-          <BadgePreview
-            status={displayPreview.status}
-            svg={displayPreview.svg}
-            contentType={displayPreview.contentType}
-            message={displayPreview.message}
-            onRetry={() => {
-              setConfig({ ...config });
-            }}
-          />
-          <EmbedCodePanel
-            markdown={embedMarkdown}
-            loading={embedLoading}
-            caption="One SVG image. The ranking updates automatically."
-          />
-        </div>
+    <div className="-mx-4 bg-[#f4f5f7] px-4 pt-0 pb-4 sm:-mx-6 sm:px-6 md:rounded-xl">
+      <div className="flex flex-col gap-0.5">
+        <ConstructorBreadcrumb owner={login} ownerTo={`/${login}`} />
+        <BadgeTypeSelector value={activeUiType} onChange={onTypeChange} />
       </div>
 
-      <Card aria-label="Saved badges" className="space-y-3">
-        <h2 className="text-sm font-medium text-foreground">
-          Saved badges{visibleSaved.length > 0 ? ` (${visibleSaved.length})` : ""}
-        </h2>
-        {savedListError && (
-          <div className="space-y-2">
-            <p role="alert" className="text-sm text-red-700">
-              {savedListError}
+      <div className="mt-6 space-y-6">
+        {editing && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <p className="text-muted-foreground">
+              Editing: <span className="font-medium text-foreground">{config.name}</span>
             </p>
             <Button
               type="button"
               className="border border-border bg-card text-foreground hover:bg-muted"
-              onClick={() => ownerCard && void refreshSavedList(ownerCard.ownerId)}
+              onClick={startNewBadge}
             >
-              Retry
+              New badge
             </Button>
           </div>
         )}
-        {!savedListError && visibleSaved.length === 0 && (
-          <p className="text-sm text-muted-foreground">No saved badges yet.</p>
-        )}
-        {visibleSaved.length > 0 && (
-          <ul className="space-y-3">
-            {visibleSaved.map((badge) => (
-              <li
-                key={badge.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-3"
+
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+          <Card aria-label="Badge details" className="flex flex-col gap-3">
+            <BadgeEditor
+              config={config}
+              repositories={repositories}
+              repositoriesLoading={reposLoading}
+              nameTouched={nameTouched}
+              onChange={onConfigChange}
+              onNameTouched={() => setNameTouched(true)}
+            />
+            <div
+              aria-label="Save badge"
+              className="flex flex-col gap-1.5 border-t border-border pt-3"
+            >
+              <Button
+                type="button"
+                className="w-full"
+                disabled={!canSave}
+                onClick={() => void onSave()}
               >
-                <div className="min-w-0 space-y-1">
-                  <p className="truncate text-sm font-medium text-foreground">
-                    {badge.name?.trim() || defaultNameForType(badge.type)}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {BADGE_TYPE_LABELS[badge.type]}
-                    {badge.config &&
-                    "ranking" in badge.config &&
-                    (badge.config as { ranking?: string }).ranking
-                      ? ` · ${String((badge.config as { ranking?: string }).ranking)}`
-                      : ""}
-                    {` · ${badge.publicId}`}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={
-                      badge.published
-                        ? "rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800"
-                        : "rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
-                    }
-                  >
-                    {badge.published ? "Published" : "Unpublished"}
-                  </span>
-                  <Button
-                    type="button"
-                    className="gap-1.5 border border-border bg-card px-2.5 py-1.5 text-foreground hover:bg-muted"
-                    onClick={() => void onEditBadge(badge)}
-                  >
-                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                    Edit
-                  </Button>
-                  <Button
-                    type="button"
-                    className="gap-1.5 border border-border bg-card px-2.5 py-1.5 text-foreground hover:bg-muted"
-                    onClick={() => void onCopySavedMarkdown(badge)}
-                  >
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    Copy Markdown
-                  </Button>
-                  <div className="relative">
-                    <Button
-                      type="button"
-                      className="border border-border bg-card px-2 py-1.5 text-foreground hover:bg-muted"
-                      aria-label={`More actions for ${badge.publicId}`}
-                      aria-expanded={menuBadgeId === badge.id}
-                      onClick={() =>
-                        setMenuBadgeId((current) => (current === badge.id ? null : badge.id))
+                {saving ? "Saving…" : editing ? "Save changes" : "Save badge & get Markdown"}
+              </Button>
+              {editing && (
+                <Button
+                  type="button"
+                  className="w-full border border-border bg-card text-foreground hover:bg-muted"
+                  onClick={onCancelEdit}
+                >
+                  Cancel
+                </Button>
+              )}
+              <p className="text-xs text-muted-foreground">
+                Saves a stable image URL for your README.
+              </p>
+              {saveError && (
+                <p role="alert" className="text-sm text-red-700">
+                  {saveError}
+                </p>
+              )}
+            </div>
+          </Card>
+
+          <div className="space-y-4">
+            <BadgePreview
+              status={displayPreview.status}
+              svg={displayPreview.svg}
+              contentType={displayPreview.contentType}
+              message={displayPreview.message}
+              onRetry={() => {
+                setConfig({ ...config });
+              }}
+            />
+            <EmbedCodePanel
+              markdown={embedMarkdown}
+              loading={embedLoading}
+              caption="One SVG image. The ranking updates automatically."
+            />
+          </div>
+        </div>
+
+        <Card aria-label="Saved badges" className="space-y-3">
+          <h2 className="text-sm font-medium text-foreground">
+            Saved badges{visibleSaved.length > 0 ? ` (${visibleSaved.length})` : ""}
+          </h2>
+          {savedListError && (
+            <div className="space-y-2">
+              <p role="alert" className="text-sm text-red-700">
+                {savedListError}
+              </p>
+              <Button
+                type="button"
+                className="border border-border bg-card text-foreground hover:bg-muted"
+                onClick={() => ownerCard && void refreshSavedList(ownerCard.ownerId)}
+              >
+                Retry
+              </Button>
+            </div>
+          )}
+          {!savedListError && visibleSaved.length === 0 && (
+            <p className="text-sm text-muted-foreground">No saved badges yet.</p>
+          )}
+          {visibleSaved.length > 0 && (
+            <ul className="space-y-3">
+              {visibleSaved.map((badge) => (
+                <li
+                  key={badge.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-3"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {badge.name?.trim() || defaultNameForType(badge.type)}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {BADGE_TYPE_LABELS[badge.type]}
+                      {badge.config &&
+                      "ranking" in badge.config &&
+                      (badge.config as { ranking?: string }).ranking
+                        ? ` · ${String((badge.config as { ranking?: string }).ranking)}`
+                        : ""}
+                      {` · ${badge.publicId}`}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={
+                        badge.published
+                          ? "rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800"
+                          : "rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
                       }
                     >
-                      <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                      {badge.published ? "Published" : "Unpublished"}
+                    </span>
+                    <Button
+                      type="button"
+                      className="gap-1.5 border border-border bg-card px-2.5 py-1.5 text-foreground hover:bg-muted"
+                      onClick={() => void onEditBadge(badge)}
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      Edit
                     </Button>
-                    {menuBadgeId === badge.id && (
-                      <div className="absolute right-0 z-10 mt-1 min-w-[10rem] rounded-md border bg-card py-1 shadow-md">
-                        <button
-                          type="button"
-                          className="block w-full px-3 py-1.5 text-left text-sm hover:bg-muted"
-                          onClick={() => {
-                            setMenuBadgeId(null);
-                            setStatsTarget({
-                              kind: "badge",
-                              id: badge.id,
-                              label: `${badge.name?.trim() || BADGE_TYPE_LABELS[badge.type]} (${badge.publicId})`,
-                            });
-                          }}
-                        >
-                          Click statistics
-                        </button>
-                        <button
-                          type="button"
-                          className="block w-full px-3 py-1.5 text-left text-sm hover:bg-muted"
-                          onClick={() => void onTogglePublication(badge)}
-                        >
-                          {badge.published ? "Unpublish" : "Publish"}
-                        </button>
-                        <button
-                          type="button"
-                          className="block w-full px-3 py-1.5 text-left text-sm text-red-700 hover:bg-muted"
-                          onClick={() => void onDeleteBadge(badge)}
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    )}
+                    <Button
+                      type="button"
+                      className="gap-1.5 border border-border bg-card px-2.5 py-1.5 text-foreground hover:bg-muted"
+                      onClick={() => void onCopySavedMarkdown(badge)}
+                    >
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      Copy Markdown
+                    </Button>
+                    <div className="relative">
+                      <Button
+                        type="button"
+                        className="border border-border bg-card px-2 py-1.5 text-foreground hover:bg-muted"
+                        aria-label={`More actions for ${badge.publicId}`}
+                        aria-expanded={menuBadgeId === badge.id}
+                        onClick={() =>
+                          setMenuBadgeId((current) => (current === badge.id ? null : badge.id))
+                        }
+                      >
+                        <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                      {menuBadgeId === badge.id && (
+                        <div className="absolute right-0 z-10 mt-1 min-w-[10rem] rounded-md border bg-card py-1 shadow-md">
+                          <button
+                            type="button"
+                            className="block w-full px-3 py-1.5 text-left text-sm hover:bg-muted"
+                            onClick={() => {
+                              setMenuBadgeId(null);
+                              setStatsTarget({
+                                kind: "badge",
+                                id: badge.id,
+                                label: `${badge.name?.trim() || BADGE_TYPE_LABELS[badge.type]} (${badge.publicId})`,
+                              });
+                            }}
+                          >
+                            Click statistics
+                          </button>
+                          <button
+                            type="button"
+                            className="block w-full px-3 py-1.5 text-left text-sm hover:bg-muted"
+                            onClick={() => void onTogglePublication(badge)}
+                          >
+                            {badge.published ? "Unpublish" : "Publish"}
+                          </button>
+                          <button
+                            type="button"
+                            className="block w-full px-3 py-1.5 text-left text-sm text-red-700 hover:bg-muted"
+                            onClick={() => void onDeleteBadge(badge)}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
 
       {toast && (
         <p
