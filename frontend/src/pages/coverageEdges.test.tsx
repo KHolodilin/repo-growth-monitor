@@ -305,7 +305,7 @@ describe("remaining coverage edges", () => {
       </MemoryRouter>,
     );
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
-    expect(screen.getByRole("menuitem", { name: "Repositories" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "My repositories" })).toBeInTheDocument();
     render(
       <MemoryRouter initialEntries={["/admin/repositories"]}>
         <Routes>
