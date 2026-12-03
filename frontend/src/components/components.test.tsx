@@ -50,6 +50,40 @@ function expectCollectionPost(apiMock: typeof api, repositoryId: number) {
   expect(headers.get("Idempotency-Key")).toBeTruthy();
 }
 
+/** Capture Layout's 2500ms collection poll only — not Testing Library waitFor intervals. */
+function mockLayoutCollectionPoll() {
+  const timers: Array<() => void> = [];
+  const realSetInterval = window.setInterval.bind(window);
+  const realClearInterval = window.clearInterval.bind(window);
+  let nextId = 1000;
+  const owned = new Set<number>();
+  const spy = vi.spyOn(window, "setInterval").mockImplementation(((
+    handler: TimerHandler,
+    delay?: number,
+    ...args: unknown[]
+  ) => {
+    if (delay === 2500) {
+      const id = nextId++;
+      owned.add(id);
+      timers.push(() => {
+        void (handler as () => void)();
+      });
+      return id as unknown as ReturnType<typeof setInterval>;
+    }
+    return realSetInterval(handler as never, delay as never, ...(args as never[]));
+  }) as typeof setInterval);
+  const clear = vi.spyOn(window, "clearInterval").mockImplementation(((
+    id: ReturnType<typeof setInterval>,
+  ) => {
+    if (typeof id === "number" && owned.has(id)) {
+      owned.delete(id);
+      return;
+    }
+    realClearInterval(id);
+  }) as typeof clearInterval);
+  return { timers, spy, clear };
+}
+
 describe("components", () => {
   it("renders primitives icons layout and period selector", async () => {
     const user = userEvent.setup();
@@ -315,14 +349,7 @@ describe("components", () => {
 
   it("shows job progress under the header until the run finishes", async () => {
     const user = userEvent.setup();
-    const timers: Array<() => void> = [];
-    const spy = vi.spyOn(window, "setInterval").mockImplementation((handler) => {
-      timers.push(() => {
-        void (handler as () => void)();
-      });
-      return 1;
-    });
-    const clear = vi.spyOn(window, "clearInterval").mockImplementation(() => undefined);
+    const { timers, spy, clear } = mockLayoutCollectionPoll();
     let phase: "running" | "done" = "running";
     let failPoll = false;
     let bare = false;
@@ -374,7 +401,7 @@ describe("components", () => {
     await user.click(screen.getByRole("button", { name: "Account menu" }));
     await user.click(screen.getByRole("menuitem", { name: "Collect this repository" }));
     await waitFor(() => expectCollectionPost(api, 13));
-    expect(timers.length).toBeGreaterThan(0);
+    await waitFor(() => expect(timers.length).toBeGreaterThan(0));
     const fireTimers = async () => {
       await act(async () => {
         timers.forEach((run) => run());
@@ -482,14 +509,7 @@ describe("components", () => {
 
   it("ignores a stale collection-status response so Collect N cannot flip totals", async () => {
     const user = userEvent.setup();
-    const timers: Array<() => void> = [];
-    const spy = vi.spyOn(window, "setInterval").mockImplementation((handler) => {
-      timers.push(() => {
-        void (handler as () => void)();
-      });
-      return 1;
-    });
-    const clear = vi.spyOn(window, "clearInterval").mockImplementation(() => undefined);
+    const { timers, spy, clear } = mockLayoutCollectionPoll();
     const pollResolvers: Array<(value: unknown) => void> = [];
     const runningOne = {
       lastSyncAt: "2026-09-23T06:00:00Z",
@@ -537,7 +557,8 @@ describe("components", () => {
       </MemoryRouter>,
     );
     expect(await screen.findByText("Collected 0 of 1")).toBeInTheDocument();
-    expect(timers.length).toBeGreaterThan(0);
+    // Wait for Layout's 2500ms poll registration (not Testing Library waitFor intervals).
+    await waitFor(() => expect(timers.length).toBeGreaterThan(0));
     await act(async () => {
       timers.forEach((run) => run());
       await new Promise((resolve) => setTimeout(resolve, 0));
