@@ -32,4 +32,24 @@ class GitHubAccessLoginRedirectTest {
     request.setParameter("continue", "/admin/repositories");
     assertThat(GitHubAccessLoginRedirect.allowedTarget(request)).isEmpty();
   }
+
+  @Test
+  void remembersWhitelistedContinueInSessionAcrossFormPost() {
+    MockHttpServletRequest get = new MockHttpServletRequest();
+    GitHubAccessLoginRedirect.remember(get, "/admin/owners/orbit/github-access");
+    assertThat(get.getSession(false).getAttribute(GitHubAccessLoginRedirect.SESSION_CONTINUE_ATTR))
+        .isEqualTo("/admin/owners/orbit/github-access");
+
+    MockHttpServletRequest post = new MockHttpServletRequest();
+    post.setSession(get.getSession(false));
+    assertThat(GitHubAccessLoginRedirect.allowedTarget(post))
+        .contains("/admin/owners/orbit/github-access");
+
+    GitHubAccessLoginRedirect.remember(post, "/admin/repositories");
+    assertThat(post.getSession(false).getAttribute(GitHubAccessLoginRedirect.SESSION_CONTINUE_ATTR))
+        .isEqualTo("/admin/owners/orbit/github-access");
+
+    GitHubAccessLoginRedirect.clear(post);
+    assertThat(GitHubAccessLoginRedirect.allowedTarget(post)).isEmpty();
+  }
 }

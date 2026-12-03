@@ -1,6 +1,7 @@
 package com.kholodilin.repogrowth.identity.security;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
@@ -12,6 +13,8 @@ import org.springframework.security.web.savedrequest.SavedRequest;
  * rejected.
  */
 public final class GitHubAccessLoginRedirect {
+
+  public static final String SESSION_CONTINUE_ATTR = "rgm.login.continue";
 
   private static final Pattern OWNER_ACCESS =
       Pattern.compile("^/admin/owners/[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}/github-access/?$");
@@ -25,6 +28,13 @@ public final class GitHubAccessLoginRedirect {
     if (isAllowed(continueParam)) {
       return Optional.of(normalize(continueParam));
     }
+    HttpSession session = request.getSession(false);
+    if (session != null) {
+      Object stored = session.getAttribute(SESSION_CONTINUE_ATTR);
+      if (stored instanceof String storedContinue && isAllowed(storedContinue)) {
+        return Optional.of(normalize(storedContinue));
+      }
+    }
     SavedRequest saved = REQUEST_CACHE.getRequest(request, null);
     if (saved != null && isAllowed(saved.getRedirectUrl())) {
       return Optional.of(pathOnly(saved.getRedirectUrl()));
@@ -34,6 +44,21 @@ public final class GitHubAccessLoginRedirect {
       return Optional.of(normalize(savedUri));
     }
     return Optional.empty();
+  }
+
+  /** Persist a whitelisted continue path across the mock login form POST. */
+  public static void remember(HttpServletRequest request, String rawContinue) {
+    if (!isAllowed(rawContinue)) {
+      return;
+    }
+    request.getSession(true).setAttribute(SESSION_CONTINUE_ATTR, normalize(rawContinue));
+  }
+
+  public static void clear(HttpServletRequest request) {
+    HttpSession session = request.getSession(false);
+    if (session != null) {
+      session.removeAttribute(SESSION_CONTINUE_ATTR);
+    }
   }
 
   static boolean isAllowed(String raw) {

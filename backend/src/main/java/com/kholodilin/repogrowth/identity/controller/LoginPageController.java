@@ -1,6 +1,8 @@
 package com.kholodilin.repogrowth.identity.controller;
 
 import com.kholodilin.repogrowth.identity.security.AuthProvider;
+import com.kholodilin.repogrowth.identity.security.GitHubAccessLoginRedirect;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -18,10 +20,18 @@ public class LoginPageController {
   }
 
   @GetMapping("/login")
-  public String login(@RequestParam(value = "error", required = false) String error, Model model) {
+  public String login(
+      @RequestParam(value = "error", required = false) String error,
+      @RequestParam(value = "continue", required = false) String continuePath,
+      HttpServletRequest request,
+      Model model) {
+    GitHubAccessLoginRedirect.remember(request, continuePath);
     model.addAttribute("mock", provider == AuthProvider.MOCK);
     model.addAttribute("oidcLoginUrl", "/oauth2/authorization/oidc");
     model.addAttribute("error", error);
+    model.addAttribute(
+        "continuePath",
+        GitHubAccessLoginRedirect.allowedTarget(request).orElse(null));
     return "login";
   }
 }

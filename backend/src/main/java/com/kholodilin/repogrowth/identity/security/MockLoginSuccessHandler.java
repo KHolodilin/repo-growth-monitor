@@ -22,7 +22,7 @@ public class MockLoginSuccessHandler extends SavedRequestAwareAuthenticationSucc
     this.clock = clock;
     this.adminOwners = adminOwners;
     setDefaultTargetUrl("/");
-    setAlwaysUseDefaultTargetUrl(true);
+    setAlwaysUseDefaultTargetUrl(false);
   }
 
   @Override
@@ -43,6 +43,10 @@ public class MockLoginSuccessHandler extends SavedRequestAwareAuthenticationSucc
       throws ServletException, IOException {
     HttpSession session = request.getSession(true);
     session.setAttribute(AbsoluteSessionTimeoutFilter.CREATED_AT_ATTR, Instant.now(clock));
-    super.onAuthenticationSuccess(request, response, authentication);
+    try {
+      super.onAuthenticationSuccess(request, response, authentication);
+    } finally {
+      GitHubAccessLoginRedirect.clear(request);
+    }
   }
 }
