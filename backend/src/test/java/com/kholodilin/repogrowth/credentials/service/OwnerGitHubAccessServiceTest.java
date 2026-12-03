@@ -1,8 +1,12 @@
 package com.kholodilin.repogrowth.credentials.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -10,15 +14,18 @@ import static org.mockito.Mockito.when;
 
 import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.AccessCheckObservation;
+import com.kholodilin.collector.contracts.CollectorProtocol.AuthorizationScope;
 import com.kholodilin.collector.contracts.CollectorProtocol.ErrorCode;
 import com.kholodilin.collector.contracts.CollectorProtocol.Failure;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobState;
 import com.kholodilin.collector.contracts.CollectorProtocol.ResultDelivery;
 import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
+import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.credentials.model.OwnerCredentialMetadata;
 import com.kholodilin.repogrowth.credentials.repository.OwnerGitHubAccessJdbcRepository;
 import com.kholodilin.repogrowth.credentials.repository.OwnerGitHubAccessJdbcRepository.AccessCheckRow;
+import com.kholodilin.repogrowth.credentials.service.AccessCheckJobScheduler.ScheduledJob;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.model.OwnerAdminAssignment;
@@ -30,9 +37,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -60,13 +72,26 @@ class OwnerGitHubAccessServiceTest {
           Instant.now(),
           Instant.now(),
           List.of(AppRole.USER));
+  AppUser disabled =
+      new AppUser(
+          6L,
+          "mock",
+          "blocked",
+          "Blocked",
+          false,
+          Instant.now(),
+          Instant.now(),
+          Instant.now(),
+          List.of(AppRole.USER));
   OwnerAdminAssignment owner = new OwnerAdminAssignment(10L, 90050L, "orbit", "USER", true);
+  OwnerCredentialMetadata credential =
+      new OwnerCredentialMetadata(
+          "owner-10", 10L, "orbit · primary", "desc", 1L, false, Instant.parse("2027-01-01T00:00:00Z"), 5L);
 
   @BeforeEach
   void setUp() {
     lenient().when(tm.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
-    service =
-        new OwnerGitHubAccessService(vault, checks, ownerAdmins, accessCheckJobs, tm, clock);
+    service = new OwnerGitHubAccessService(vault, checks, ownerAdmins, accessCheckJobs, tm, clock);
     lenient().when(ownerAdmins.findOwnerByLogin("orbit")).thenReturn(Optional.of(owner));
     lenient().when(ownerAdmins.isAdmin(5L, 10L)).thenReturn(true);
   }
@@ -81,9 +106,56 @@ class OwnerGitHubAccessServiceTest {
   }
 
   @Test
-  void applyCheckResultIgnoresStaleVersionAndMapsObservation() {
-    UUID taskId = UUID.randomUUID();
-    AccessCheckRow row =
+  void getConnectionIncludesLastCheck() {
+    AccessCheckRow last =
+        new AccessCheckRow(
+            UUID.randomUUID(),
+            10L,
+            "owner-10",
+            1L,
+            "SUCCESS",
+            "SUCCESS",
+            "ok",
+            UUID.randomUUID(),
+            clock.instant(),
+            clock.instant(),
+            clock.instant());
+    when(vault.findActiveOwnerCredential(10L)).thenReturn(Optional.of(credential));
+    when(checks.findLatestForOwnerAndVersion(10L, 1L)).thenReturn(Optional.of(last));
+    var response = service.getConnection("orbit", user);
+    assertThat(response.configured()).isTrue();
+    assertThat(response.credential().name()).isEqualTo("orbit · primary");
+    assertThat(response.credential().lastCheck().state()).isEqualTo("SUCCESS");
+  }
+
+  @Test
+  void addReplaceDeleteTokenRoundTripThroughVault() {
+    when(vault.findActiveOwnerCredential(10L)).thenReturn(Optional.of(credential));
+    when(checks.findLatestForOwnerAndVersion(10L, 1L)).thenReturn(Optional.empty());
+    service.addToken("orbit", user, "n", "d", "ghp_secret", null);
+    verify(vault).putOwnerToken(10L, "n", "d", "ghp_secret", null, 5L);
+    service.replaceToken("orbit", user, "ghp_new", null, 1L);
+    verify(vault).replaceOwnerToken(10L, "ghp_new", null, 1L);
+    service.deleteToken("orbit", user);
+    verify(vault).revokeOwnerToken(10L);
+  }
+
+  @Test
+  void requireOwnerAdminDeniesDisabledOrForeignUsers() {
+    assertThatThrownBy(() -> service.getConnection("orbit", null))
+        .isInstanceOf(ApiException.class);
+    assertThatThrownBy(() -> service.getConnection("orbit", disabled))
+        .isInstanceOf(ApiException.class);
+    when(ownerAdmins.isAdmin(5L, 10L)).thenReturn(false);
+    assertThatThrownBy(() -> service.getConnection("orbit", user)).isInstanceOf(ApiException.class);
+    when(ownerAdmins.findOwnerByLogin("missing")).thenReturn(Optional.empty());
+    assertThatThrownBy(() -> service.getConnection("missing", user))
+        .isInstanceOf(ApiException.class);
+  }
+
+  @Test
+  void startCheckCoalescesInFlightCheck() {
+    AccessCheckRow inFlight =
         new AccessCheckRow(
             UUID.randomUUID(),
             10L,
@@ -92,17 +164,120 @@ class OwnerGitHubAccessServiceTest {
             "PENDING",
             null,
             null,
-            taskId,
+            UUID.randomUUID(),
             null,
             clock.instant(),
             clock.instant());
-    when(checks.findByCollectionTaskId(taskId)).thenReturn(Optional.of(row));
-    when(vault.findActiveOwnerCredential(10L))
-        .thenReturn(
-            Optional.of(
-                new OwnerCredentialMetadata(
-                    "owner-10", 10L, "t", null, 2L, false, null, 5L)));
+    when(vault.findActiveOwnerCredential(10L)).thenReturn(Optional.of(credential));
+    when(checks.findInFlightForOwnerAndVersion(10L, 1L)).thenReturn(Optional.of(inFlight));
+    var response = service.startCheck("orbit", user);
+    assertThat(response.coalesced()).isTrue();
+    assertThat(response.checkId()).isEqualTo(inFlight.id());
+    verify(accessCheckJobs).lockOwnerAccessCheck(10L, 1L);
+    verify(accessCheckJobs, never())
+        .scheduleOwnerAccessCheck(anyLong(), anyString(), anyString(), anyLong(), any());
+  }
 
+  @Test
+  void startCheckSchedulesCollectorJob() {
+    UUID taskId = UUID.randomUUID();
+    UUID checkId = UUID.randomUUID();
+    AuthorizationScope scope = new AuthorizationScope(UUID.randomUUID().toString(), "owner-10");
+    when(vault.findActiveOwnerCredential(10L)).thenReturn(Optional.of(credential));
+    when(checks.findInFlightForOwnerAndVersion(10L, 1L)).thenReturn(Optional.empty());
+    when(vault.discoveryScope("owner-10")).thenReturn(scope);
+    when(accessCheckJobs.scheduleOwnerAccessCheck(10L, "orbit", "owner-10", 1L, scope))
+        .thenReturn(new ScheduledJob(UUID.randomUUID(), taskId, UUID.randomUUID()));
+    when(checks.findById(any())).thenAnswer(invocation -> {
+      UUID id = invocation.getArgument(0);
+      return Optional.of(
+          new AccessCheckRow(
+              id,
+              10L,
+              "owner-10",
+              1L,
+              "PENDING",
+              null,
+              null,
+              taskId,
+              null,
+              clock.instant(),
+              clock.instant()));
+    });
+    var response = service.startCheck("orbit", user);
+    assertThat(response.coalesced()).isFalse();
+    assertThat(response.state()).isEqualTo("PENDING");
+    ArgumentCaptor<AccessCheckRow> inserted = ArgumentCaptor.forClass(AccessCheckRow.class);
+    verify(checks).insert(inserted.capture());
+    assertThat(inserted.getValue().collectionTaskId()).isEqualTo(taskId);
+  }
+
+  @Test
+  void startCheckRecordsUnavailableWhenSchedulerMissingOrThrows() {
+    when(vault.findActiveOwnerCredential(10L)).thenReturn(Optional.of(credential));
+    when(checks.findInFlightForOwnerAndVersion(10L, 1L)).thenReturn(Optional.empty());
+    when(checks.findById(any()))
+        .thenAnswer(
+            invocation ->
+                Optional.of(
+                    new AccessCheckRow(
+                        invocation.getArgument(0),
+                        10L,
+                        "owner-10",
+                        1L,
+                        "UNAVAILABLE",
+                        "UNAVAILABLE",
+                        "Collector is not available to check GitHub access.",
+                        null,
+                        clock.instant(),
+                        clock.instant(),
+                        clock.instant())));
+
+    OwnerGitHubAccessService withoutScheduler =
+        new OwnerGitHubAccessService(vault, checks, ownerAdmins, null, tm, clock);
+    assertThat(withoutScheduler.startCheck("orbit", user).state()).isEqualTo("UNAVAILABLE");
+
+    when(vault.discoveryScope("owner-10"))
+        .thenReturn(new AuthorizationScope(UUID.randomUUID().toString(), "owner-10"));
+    doThrow(new AccessCheckSchedulingUnavailable("down"))
+        .when(accessCheckJobs)
+        .scheduleOwnerAccessCheck(anyLong(), anyString(), anyString(), anyLong(), any());
+    assertThat(service.startCheck("orbit", user).state()).isEqualTo("UNAVAILABLE");
+  }
+
+  @Test
+  void startCheckRequiresConfiguredToken() {
+    when(vault.findActiveOwnerCredential(10L)).thenReturn(Optional.empty());
+    assertThatThrownBy(() -> service.startCheck("orbit", user)).isInstanceOf(ApiException.class);
+  }
+
+  @Test
+  void getCheckReturnsRowOrNotFound() {
+    UUID checkId = UUID.randomUUID();
+    AccessCheckRow row =
+        new AccessCheckRow(
+            checkId,
+            10L,
+            "owner-10",
+            1L,
+            "SUCCESS",
+            "SUCCESS",
+            "ok",
+            null,
+            clock.instant(),
+            clock.instant(),
+            clock.instant());
+    when(checks.findByIdForOwner(checkId, 10L)).thenReturn(Optional.of(row));
+    assertThat(service.getCheck("orbit", checkId, user).state()).isEqualTo("SUCCESS");
+    when(checks.findByIdForOwner(checkId, 10L)).thenReturn(Optional.empty());
+    assertThatThrownBy(() -> service.getCheck("orbit", checkId, user))
+        .isInstanceOf(ApiException.class);
+  }
+
+  @Test
+  void applyCheckResultIgnoresMissingOrStaleRows() {
+    UUID taskId = UUID.randomUUID();
+    when(checks.findByCollectionTaskId(taskId)).thenReturn(Optional.empty());
     service.applyCheckResult(
         taskId,
         new ResultDelivery(
@@ -119,11 +294,13 @@ class OwnerGitHubAccessServiceTest {
             null));
     verify(checks, never()).updateResult(any(), any(), any(), any(), any());
 
+    AccessCheckRow row = pendingRow(taskId);
+    when(checks.findByCollectionTaskId(taskId)).thenReturn(Optional.of(row));
     when(vault.findActiveOwnerCredential(10L))
         .thenReturn(
             Optional.of(
                 new OwnerCredentialMetadata(
-                    "owner-10", 10L, "t", null, 1L, false, null, 5L)));
+                    "owner-10", 10L, "t", null, 2L, false, null, 5L)));
     service.applyCheckResult(
         taskId,
         new ResultDelivery(
@@ -136,39 +313,162 @@ class OwnerGitHubAccessServiceTest {
             TaskType.CHECK_GITHUB_ACCESS,
             null,
             JobState.SUCCEEDED,
-            snapshot("NO_REPOS", "Token accepted. Traffic access has not been checked yet."),
+            snapshot("SUCCESS", "ok"),
+            null));
+    verify(checks, never()).updateResult(any(), any(), any(), any(), any());
+  }
+
+  @ParameterizedTest
+  @MethodSource("observationOutcomes")
+  void applyCheckResultMapsObservations(String outcome, String expectedState, String expectedCode) {
+    UUID taskId = UUID.randomUUID();
+    AccessCheckRow row = pendingRow(taskId);
+    when(checks.findByCollectionTaskId(taskId)).thenReturn(Optional.of(row));
+    when(vault.findActiveOwnerCredential(10L)).thenReturn(Optional.of(credential));
+    service.applyCheckResult(
+        taskId,
+        new ResultDelivery(
+            CollectorProtocol.VERSION,
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            taskId,
+            UUID.randomUUID(),
+            TaskType.CHECK_GITHUB_ACCESS,
+            null,
+            JobState.SUCCEEDED,
+            snapshot(outcome, "summary"),
+            null));
+    verify(checks)
+        .updateResult(eq(row.id()), eq(expectedState), eq(expectedCode), eq("summary"), any());
+  }
+
+  static Stream<Arguments> observationOutcomes() {
+    return Stream.of(
+        Arguments.of("SUCCESS", "SUCCESS", "SUCCESS"),
+        Arguments.of("NO_REPOS", "NO_REPOS", "NO_REPOS"),
+        Arguments.of("TOKEN_REJECTED", "TOKEN_REJECTED", "TOKEN_REJECTED"),
+        Arguments.of("PARTIAL", "PARTIAL", "PARTIAL"),
+        Arguments.of("RATE_LIMITED", "RATE_LIMITED", "RATE_LIMITED"),
+        Arguments.of("UNAVAILABLE", "UNAVAILABLE", "UNAVAILABLE"),
+        Arguments.of("WEIRD", "UNAVAILABLE", "WEIRD"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("failureCodes")
+  void applyCheckResultMapsFailures(ErrorCode code, String expectedState, String expectedResult) {
+    UUID taskId = UUID.randomUUID();
+    AccessCheckRow row = pendingRow(taskId);
+    when(checks.findByCollectionTaskId(taskId)).thenReturn(Optional.of(row));
+    when(vault.findActiveOwnerCredential(10L)).thenReturn(Optional.of(credential));
+    service.applyCheckResult(
+        taskId,
+        new ResultDelivery(
+            CollectorProtocol.VERSION,
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            taskId,
+            UUID.randomUUID(),
+            TaskType.CHECK_GITHUB_ACCESS,
+            null,
+            JobState.FAILED,
+            null,
+            new Failure(code, true, "detail", null)));
+    verify(checks)
+        .updateResult(eq(row.id()), eq(expectedState), eq(expectedResult), any(), any());
+  }
+
+  static Stream<Arguments> failureCodes() {
+    return Stream.of(
+        Arguments.of(ErrorCode.RATE_LIMITED, "RATE_LIMITED", "RATE_LIMITED"),
+        Arguments.of(ErrorCode.AUTHENTICATION_FAILED, "TOKEN_REJECTED", "TOKEN_REJECTED"),
+        Arguments.of(ErrorCode.PERMISSION_DENIED, "TOKEN_REJECTED", "TOKEN_REJECTED"),
+        Arguments.of(ErrorCode.SOURCE_UNAVAILABLE, "UNAVAILABLE", "SOURCE_UNAVAILABLE"),
+        Arguments.of(ErrorCode.DEADLINE_EXCEEDED, "UNAVAILABLE", "DEADLINE_EXCEEDED"),
+        Arguments.of(ErrorCode.INTERNAL_ERROR, "UNAVAILABLE", "INTERNAL_ERROR"),
+        Arguments.of(ErrorCode.INVALID_REQUEST, "UNAVAILABLE", "INVALID_REQUEST"));
+  }
+
+  @Test
+  void applyCheckResultHandlesIncompleteSuccessPayload() {
+    UUID taskId = UUID.randomUUID();
+    AccessCheckRow row = pendingRow(taskId);
+    when(checks.findByCollectionTaskId(taskId)).thenReturn(Optional.of(row));
+    when(vault.findActiveOwnerCredential(10L)).thenReturn(Optional.of(credential));
+    Snapshot emptyAccess =
+        new Snapshot(
+            Instant.parse("2026-12-03T12:00:00Z"),
+            true,
+            Map.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            null,
+            null,
+            null,
+            List.of(),
+            null,
+            null,
+            null,
+            null,
+            false,
+            false,
+            false,
+            null,
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            null,
+            null,
+            0,
+            List.of(),
+            null);
+    service.applyCheckResult(
+        taskId,
+        new ResultDelivery(
+            CollectorProtocol.VERSION,
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            taskId,
+            UUID.randomUUID(),
+            TaskType.CHECK_GITHUB_ACCESS,
+            null,
+            JobState.SUCCEEDED,
+            emptyAccess,
             null));
     verify(checks)
         .updateResult(
             eq(row.id()),
-            eq("NO_REPOS"),
-            eq("NO_REPOS"),
-            eq("Token accepted. Traffic access has not been checked yet."),
+            eq("UNAVAILABLE"),
+            eq("UNAVAILABLE"),
+            eq("Collector did not return an access check observation."),
             any());
-  }
 
-  @Test
-  void applyCheckResultMapsFailureStates() {
-    UUID taskId = UUID.randomUUID();
-    AccessCheckRow row =
-        new AccessCheckRow(
+    service.applyCheckResult(
+        taskId,
+        new ResultDelivery(
+            CollectorProtocol.VERSION,
             UUID.randomUUID(),
-            10L,
-            "owner-10",
-            1L,
-            "PENDING",
-            null,
-            null,
+            UUID.randomUUID(),
+            UUID.randomUUID(),
             taskId,
+            UUID.randomUUID(),
+            TaskType.CHECK_GITHUB_ACCESS,
             null,
-            clock.instant(),
-            clock.instant());
-    when(checks.findByCollectionTaskId(taskId)).thenReturn(Optional.of(row));
-    when(vault.findActiveOwnerCredential(10L))
-        .thenReturn(
-            Optional.of(
-                new OwnerCredentialMetadata(
-                    "owner-10", 10L, "t", null, 1L, false, null, 5L)));
+            JobState.CANCELLED,
+            null,
+            null));
+    verify(checks)
+        .updateResult(
+            eq(row.id()),
+            eq("UNAVAILABLE"),
+            eq("UNAVAILABLE"),
+            eq("Check result was incomplete."),
+            any());
 
     service.applyCheckResult(
         taskId,
@@ -183,8 +483,51 @@ class OwnerGitHubAccessServiceTest {
             null,
             JobState.FAILED,
             null,
-            new Failure(ErrorCode.RATE_LIMITED, true, "rate", null)));
-    verify(checks).updateResult(eq(row.id()), eq("RATE_LIMITED"), eq("RATE_LIMITED"), any(), any());
+            null));
+    verify(checks)
+        .updateResult(
+            eq(row.id()),
+            eq("UNAVAILABLE"),
+            eq("UNAVAILABLE"),
+            eq("Collector failed while checking GitHub access."),
+            any());
+
+    service.applyCheckResult(
+        taskId,
+        new ResultDelivery(
+            CollectorProtocol.VERSION,
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            taskId,
+            UUID.randomUUID(),
+            TaskType.CHECK_GITHUB_ACCESS,
+            null,
+            JobState.FAILED,
+            null,
+            new Failure(ErrorCode.SOURCE_NOT_FOUND, false, "  ", null)));
+    verify(checks)
+        .updateResult(
+            eq(row.id()),
+            eq("UNAVAILABLE"),
+            eq("SOURCE_NOT_FOUND"),
+            eq("Check temporarily unavailable. Try again later."),
+            any());
+  }
+
+  private AccessCheckRow pendingRow(UUID taskId) {
+    return new AccessCheckRow(
+        UUID.randomUUID(),
+        10L,
+        "owner-10",
+        1L,
+        "PENDING",
+        null,
+        null,
+        taskId,
+        null,
+        clock.instant(),
+        clock.instant());
   }
 
   private static Snapshot snapshot(String outcome, String summary) {

@@ -1,0 +1,140 @@
+package com.kholodilin.repogrowth.credentials.configuration;
+
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.kholodilin.repogrowth.common.config.NorthstarMockSeed;
+import com.kholodilin.repogrowth.credentials.model.OwnerCredentialMetadata;
+import com.kholodilin.repogrowth.credentials.service.CredentialVault;
+import com.kholodilin.repogrowth.identity.model.AppRole;
+import com.kholodilin.repogrowth.identity.model.AppUser;
+import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
+import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.DefaultApplicationArguments;
+
+@ExtendWith(MockitoExtension.class)
+class OwnerGitHubAccessMockSeedTest {
+
+  @Mock CredentialVault vault;
+  @Mock OwnerAdminService ownerAdmins;
+  @Mock MockUserCatalog catalog;
+
+  AppUser admin =
+      new AppUser(
+          1L,
+          "mock",
+          "admin",
+          "Admin",
+          true,
+          Instant.now(),
+          Instant.now(),
+          Instant.now(),
+          List.of(AppRole.ADMIN));
+  AppUser admin2 =
+      new AppUser(
+          2L,
+          "mock",
+          "admin2",
+          "Admin2",
+          true,
+          Instant.now(),
+          Instant.now(),
+          Instant.now(),
+          List.of(AppRole.USER));
+
+  @BeforeEach
+  void commonStubs() {
+    when(catalog.requireSynced("admin")).thenReturn(admin);
+    when(catalog.requireSynced("admin2")).thenReturn(admin2);
+    when(ownerAdmins.findOwnerIdByLogin(NorthstarMockSeed.OWNER_LOGIN)).thenReturn(Optional.of(11L));
+    when(ownerAdmins.findOwnerIdByLogin(NorthstarMockSeed.ORBIT_OWNER_LOGIN))
+        .thenReturn(Optional.of(22L));
+  }
+
+  @Test
+  void grantsOwnerAdminsAndLinksNorthstarCredential() {
+    when(vault.findActiveOwnerCredential(11L)).thenReturn(Optional.empty());
+
+    new OwnerGitHubAccessMockSeed(vault, ownerAdmins, catalog, "mock-github")
+        .run(new DefaultApplicationArguments());
+
+    verify(catalog).syncMissingUsers();
+    verify(ownerAdmins).grant(1L, 11L);
+    verify(ownerAdmins).grant(2L, 22L);
+    verify(vault)
+        .attachOwnerToExistingRef(
+            eq(11L),
+            eq("mock-github"),
+            eq("northstar · mock"),
+            eq("Seeded mock vault credential linked after proven northstar ownership"),
+            eq(1L));
+  }
+
+  @Test
+  void blankDefaultRefFallsBackToMockGithub() {
+    when(vault.findActiveOwnerCredential(11L)).thenReturn(Optional.empty());
+
+    new OwnerGitHubAccessMockSeed(vault, ownerAdmins, catalog, "  ")
+        .run(new DefaultApplicationArguments());
+
+    verify(vault)
+        .attachOwnerToExistingRef(
+            eq(11L), eq("mock-github"), anyString(), anyString(), eq(1L));
+  }
+
+  @Test
+  void skipsAttachWhenNorthstarAlreadyHasOwnerCredential() {
+    when(vault.findActiveOwnerCredential(11L))
+        .thenReturn(
+            Optional.of(
+                new OwnerCredentialMetadata(
+                    "owner-11", 11L, "n", null, 1L, false, null, 1L)));
+
+    new OwnerGitHubAccessMockSeed(vault, ownerAdmins, catalog, "mock-github")
+        .run(new DefaultApplicationArguments());
+
+    verify(vault, never())
+        .attachOwnerToExistingRef(anyLong(), anyString(), anyString(), anyString(), anyLong());
+  }
+
+  @Test
+  void attachFailureIsWarnedAndDoesNotAbortSeed() {
+    when(vault.findActiveOwnerCredential(11L)).thenReturn(Optional.empty());
+    doThrow(new RuntimeException("nope"))
+        .when(vault)
+        .attachOwnerToExistingRef(anyLong(), anyString(), anyString(), anyString(), anyLong());
+
+    new OwnerGitHubAccessMockSeed(vault, ownerAdmins, catalog, null)
+        .run(new DefaultApplicationArguments());
+
+    verify(ownerAdmins).grant(1L, 11L);
+    verify(ownerAdmins).grant(2L, 22L);
+  }
+
+  @Test
+  void missingOrbitOwnerFailsFast() {
+    when(ownerAdmins.findOwnerIdByLogin(NorthstarMockSeed.ORBIT_OWNER_LOGIN))
+        .thenReturn(Optional.empty());
+
+    assertThatThrownBy(
+            () ->
+                new OwnerGitHubAccessMockSeed(vault, ownerAdmins, catalog, "mock-github")
+                    .run(new DefaultApplicationArguments()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("orbit owner missing");
+  }
+}
