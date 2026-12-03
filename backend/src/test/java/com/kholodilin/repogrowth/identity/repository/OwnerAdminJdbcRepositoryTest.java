@@ -61,10 +61,8 @@ class OwnerAdminJdbcRepositoryTest {
     when(longQuery.optional()).thenReturn(Optional.of(10L));
     assertThat(repo.findOwnerIdByLogin(" Orbit ")).contains(10L);
 
-    OwnerAdminAssignment listed =
-        new OwnerAdminAssignment(10L, 90050L, "orbit", "USER", true);
-    OwnerAdminAssignment found =
-        new OwnerAdminAssignment(10L, 90050L, "orbit", "USER", false);
+    OwnerAdminAssignment listed = new OwnerAdminAssignment(10L, 90050L, "orbit", "USER", true);
+    OwnerAdminAssignment found = new OwnerAdminAssignment(10L, 90050L, "orbit", "USER", false);
     JdbcClient.MappedQuerySpec<OwnerAdminAssignment> listMapped =
         mock(JdbcClient.MappedQuerySpec.class);
     JdbcClient.MappedQuerySpec<OwnerAdminAssignment> findMapped =
@@ -93,12 +91,11 @@ class OwnerAdminJdbcRepositoryTest {
     when(mappedQuery.list()).thenAnswer(inv -> List.of(captured.get()));
     when(mappedQuery.optional()).thenAnswer(inv -> Optional.ofNullable(captured.get()));
     when(statement.query(ArgumentMatchers.<RowMapper<OwnerAdminAssignment>>any()))
-        .thenAnswer(
-            invocation -> {
-              RowMapper<OwnerAdminAssignment> mapper = invocation.getArgument(0);
-              captured.set(mapper.mapRow(rs, 0));
-              return mappedQuery;
-            });
+        .thenAnswer(invocation -> {
+          RowMapper<OwnerAdminAssignment> mapper = invocation.getArgument(0);
+          captured.set(mapper.mapRow(rs, 0));
+          return mappedQuery;
+        });
 
     assertThat(repo.listForUser(5L))
         .singleElement()

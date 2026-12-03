@@ -14,7 +14,8 @@ class GitHubAccessLoginRedirectTest {
         .isTrue();
     assertThat(GitHubAccessLoginRedirect.isAllowed("/admin/owners/orbit/github-access/")).isTrue();
     assertThat(GitHubAccessLoginRedirect.isAllowed("/admin/repositories")).isTrue();
-    assertThat(GitHubAccessLoginRedirect.isAllowed("/admin/owners/northstar/repositories")).isTrue();
+    assertThat(GitHubAccessLoginRedirect.isAllowed("/admin/owners/northstar/repositories"))
+        .isTrue();
     assertThat(GitHubAccessLoginRedirect.isAllowed("https://evil.example/admin/github-access"))
         .isTrue();
     assertThat(GitHubAccessLoginRedirect.isAllowed("/admin/owners/../github-access")).isFalse();

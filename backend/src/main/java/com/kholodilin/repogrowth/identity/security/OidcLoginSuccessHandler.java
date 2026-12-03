@@ -51,12 +51,11 @@ public class OidcLoginSuccessHandler extends SavedRequestAwareAuthenticationSucc
   protected String determineTargetUrl(
       HttpServletRequest request, HttpServletResponse response, Authentication authentication) {
     return GitHubAccessLoginRedirect.allowedTarget(request)
-        .orElseGet(
-            () ->
-                authentication.getAuthorities().stream()
-                        .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"))
-                    ? adminOwners.adminRepositoriesPath()
-                    : "/");
+        .orElseGet(() ->
+            authentication.getAuthorities().stream()
+                    .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"))
+                ? adminOwners.adminRepositoriesPath()
+                : "/");
   }
 
   @Override

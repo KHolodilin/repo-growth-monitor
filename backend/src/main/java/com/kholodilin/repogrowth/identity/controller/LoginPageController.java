@@ -30,8 +30,7 @@ public class LoginPageController {
     model.addAttribute("oidcLoginUrl", "/oauth2/authorization/oidc");
     model.addAttribute("error", error);
     model.addAttribute(
-        "continuePath",
-        GitHubAccessLoginRedirect.allowedTarget(request).orElse(null));
+        "continuePath", GitHubAccessLoginRedirect.allowedTarget(request).orElse(null));
     return "login";
   }
 }

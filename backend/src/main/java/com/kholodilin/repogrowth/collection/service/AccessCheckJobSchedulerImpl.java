@@ -68,8 +68,7 @@ public class AccessCheckJobSchedulerImpl implements AccessCheckJobScheduler {
     }
     AssignedNode assigned = ensureCollectorNode(settings.defaultPool(), credentialRef);
     UUID requestId = UUID.randomUUID();
-    Long request =
-        requests.insertCredentialRequest(requestId, LocalDate.now(clock), credentialRef);
+    Long request = requests.insertCredentialRequest(requestId, LocalDate.now(clock), credentialRef);
     Instant deadline =
         Instant.now(clock)
             .plus(settings.jobTimeout())
@@ -81,8 +80,7 @@ public class AccessCheckJobSchedulerImpl implements AccessCheckJobScheduler {
     frozenConfiguration.put("growthEventSettings", Map.of());
     String frozen = json.writeValueAsString(frozenConfiguration);
     String targetKey = "check:owner:" + ownerId;
-    long revision =
-        revision(TaskType.CHECK_GITHUB_ACCESS + targetKey + credentialVersion + frozen);
+    long revision = revision(TaskType.CHECK_GITHUB_ACCESS + targetKey + credentialVersion + frozen);
     UUID taskId = UUID.randomUUID();
     UUID attemptId = UUID.randomUUID();
     Long task =
@@ -123,11 +121,10 @@ public class AccessCheckJobSchedulerImpl implements AccessCheckJobScheduler {
     CollectorNodeMonitor monitor = nodeMonitor.getIfAvailable();
     var candidates =
         settings.nodes().stream()
-            .filter(
-                n ->
-                    n.enabled()
-                        && n.pool().equals(pool)
-                        && (monitor == null || monitor.eligible(n.key())))
+            .filter(n ->
+                n.enabled()
+                    && n.pool().equals(pool)
+                    && (monitor == null || monitor.eligible(n.key())))
             .sorted(Comparator.comparing(OrchestrationSettings.Node::key))
             .toList();
     if (candidates.isEmpty()) {

@@ -55,14 +55,13 @@ public class OwnerAdminJdbcRepository {
             ORDER BY lower(o.login)
             """)
         .param("userId", userId)
-        .query(
-            (rs, rowNum) ->
-                new OwnerAdminAssignment(
-                    rs.getLong("owner_id"),
-                    rs.getLong("github_id"),
-                    rs.getString("login"),
-                    rs.getString("owner_type"),
-                    true))
+        .query((rs, rowNum) ->
+            new OwnerAdminAssignment(
+                rs.getLong("owner_id"),
+                rs.getLong("github_id"),
+                rs.getString("login"),
+                rs.getString("owner_type"),
+                true))
         .list();
   }
 
@@ -87,14 +86,13 @@ public class OwnerAdminJdbcRepository {
             WHERE lower(o.login) = lower(:login)
             """)
         .param("login", login.trim())
-        .query(
-            (rs, rowNum) ->
-                new OwnerAdminAssignment(
-                    rs.getLong("owner_id"),
-                    rs.getLong("github_id"),
-                    rs.getString("login"),
-                    rs.getString("owner_type"),
-                    false))
+        .query((rs, rowNum) ->
+            new OwnerAdminAssignment(
+                rs.getLong("owner_id"),
+                rs.getLong("github_id"),
+                rs.getString("login"),
+                rs.getString("owner_type"),
+                false))
         .optional();
   }
 }

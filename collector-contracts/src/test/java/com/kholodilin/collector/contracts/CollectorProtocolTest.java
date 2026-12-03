@@ -77,8 +77,7 @@ class CollectorProtocolTest {
             request(VERSION, TaskType.CHECK_GITHUB_ACCESS, null, Parameters.repository(), null))
         .isInstanceOf(NullPointerException.class);
     assertThatThrownBy(() ->
-            request(
-                VERSION, TaskType.CHECK_GITHUB_ACCESS, null, Parameters.repository(), scope()))
+            request(VERSION, TaskType.CHECK_GITHUB_ACCESS, null, Parameters.repository(), scope()))
         .isInstanceOf(IllegalArgumentException.class);
     var value =
         request(
@@ -245,7 +244,8 @@ class CollectorProtocolTest {
             null,
             null,
             0,
-            List.of(new EventObservation("event1", "RELEASE", at, "Release", null, null)), null);
+            List.of(new EventObservation("event1", "RELEASE", at, "Release", null, null)),
+            null);
     var result =
         new ResultDelivery(
             VERSION,

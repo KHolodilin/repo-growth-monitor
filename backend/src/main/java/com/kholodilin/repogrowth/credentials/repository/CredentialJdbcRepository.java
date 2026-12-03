@@ -68,11 +68,7 @@ public class CredentialJdbcRepository {
   }
 
   public void updateOwnerMetadata(
-      long credentialId,
-      long ownerId,
-      String name,
-      String description,
-      Long createdByUserId) {
+      long credentialId, long ownerId, String name, String description, Long createdByUserId) {
     jdbc.update(
         """
         UPDATE github_credential

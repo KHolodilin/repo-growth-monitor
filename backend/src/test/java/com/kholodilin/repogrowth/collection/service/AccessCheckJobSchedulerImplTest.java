@@ -65,14 +65,13 @@ class AccessCheckJobSchedulerImplTest {
             List.of());
     AccessCheckJobSchedulerImpl scheduler = scheduler(disabled);
 
-    assertThatThrownBy(
-            () ->
-                scheduler.scheduleOwnerAccessCheck(
-                    1L,
-                    "orbit",
-                    "owner-1",
-                    1L,
-                    new AuthorizationScope(UUID.randomUUID().toString(), "owner-1")))
+    assertThatThrownBy(() ->
+            scheduler.scheduleOwnerAccessCheck(
+                1L,
+                "orbit",
+                "owner-1",
+                1L,
+                new AuthorizationScope(UUID.randomUUID().toString(), "owner-1")))
         .isInstanceOf(AccessCheckSchedulingUnavailable.class)
         .hasMessageContaining("Collector is not available");
   }
@@ -80,28 +79,26 @@ class AccessCheckJobSchedulerImplTest {
   @Test
   void nullSettingsThrowSchedulingUnavailable() {
     AccessCheckJobSchedulerImpl scheduler = scheduler(null);
-    assertThatThrownBy(
-            () ->
-                scheduler.scheduleOwnerAccessCheck(
-                    1L,
-                    "orbit",
-                    "owner-1",
-                    1L,
-                    new AuthorizationScope(UUID.randomUUID().toString(), "owner-1")))
+    assertThatThrownBy(() ->
+            scheduler.scheduleOwnerAccessCheck(
+                1L,
+                "orbit",
+                "owner-1",
+                1L,
+                new AuthorizationScope(UUID.randomUUID().toString(), "owner-1")))
         .isInstanceOf(AccessCheckSchedulingUnavailable.class);
   }
 
   @Test
   void emptyPoolThrowsServiceUnavailable() {
     AccessCheckJobSchedulerImpl scheduler = scheduler(enabledSettings(List.of()));
-    assertThatThrownBy(
-            () ->
-                scheduler.scheduleOwnerAccessCheck(
-                    1L,
-                    "orbit",
-                    "owner-1",
-                    1L,
-                    new AuthorizationScope(UUID.randomUUID().toString(), "owner-1")))
+    assertThatThrownBy(() ->
+            scheduler.scheduleOwnerAccessCheck(
+                1L,
+                "orbit",
+                "owner-1",
+                1L,
+                new AuthorizationScope(UUID.randomUUID().toString(), "owner-1")))
         .isInstanceOf(ApiException.class)
         .hasMessageContaining("No collector is configured");
   }
@@ -141,7 +138,8 @@ class AccessCheckJobSchedulerImplTest {
     assertThat(scheduled.attemptId()).isNotNull();
     verify(requests).insertAttempt(eq(scheduled.attemptId()), eq(22L), eq(9L));
     verify(requests)
-        .insertDispatch(eq(scheduled.attemptId()), eq("https://node-a.example"), anyString(), any());
+        .insertDispatch(
+            eq(scheduled.attemptId()), eq("https://node-a.example"), anyString(), any());
   }
 
   private static OrchestrationSettings enabledSettings(List<OrchestrationSettings.Node> nodes) {

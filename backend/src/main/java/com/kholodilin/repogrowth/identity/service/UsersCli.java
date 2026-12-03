@@ -94,16 +94,14 @@ public final class UsersCli {
       long resolvedOwnerId = ownerId != null ? ownerId : requireOwnerId(ownerLogin);
       if (grant) {
         ownerAdmins.grant(userId, resolvedOwnerId);
-        System.out.printf(
-            "Granted owner-admin for user %d on owner %d%n", userId, resolvedOwnerId);
+        System.out.printf("Granted owner-admin for user %d on owner %d%n", userId, resolvedOwnerId);
       } else {
         boolean removed = ownerAdmins.revoke(userId, resolvedOwnerId);
         if (!removed) {
           System.err.println("Owner-admin assignment not found");
           return 1;
         }
-        System.out.printf(
-            "Revoked owner-admin for user %d on owner %d%n", userId, resolvedOwnerId);
+        System.out.printf("Revoked owner-admin for user %d on owner %d%n", userId, resolvedOwnerId);
       }
       return 0;
     } catch (IllegalArgumentException ex) {
@@ -114,8 +112,7 @@ public final class UsersCli {
 
   private long requireOwnerId(String ownerLogin) {
     Optional<Long> id = ownerAdmins.findOwnerIdByLogin(ownerLogin);
-    return id.orElseThrow(
-        () -> new IllegalArgumentException("Owner not found: " + ownerLogin));
+    return id.orElseThrow(() -> new IllegalArgumentException("Owner not found: " + ownerLogin));
   }
 
   private static Long parseLongFlag(String[] args, String flag) {

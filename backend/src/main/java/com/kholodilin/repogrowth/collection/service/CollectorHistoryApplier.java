@@ -71,8 +71,7 @@ public class CollectorHistoryApplier {
     if (job.type() == TaskType.CHECK_GITHUB_ACCESS) {
       if (ownerGitHubAccess != null) {
         Object rawPublicId = task.get("public_id");
-        UUID taskPublicId =
-            rawPublicId instanceof UUID uuid ? uuid : job.jobId();
+        UUID taskPublicId = rawPublicId instanceof UUID uuid ? uuid : job.jobId();
         ownerGitHubAccess.applyCheckResult(taskPublicId, result);
       }
       return;

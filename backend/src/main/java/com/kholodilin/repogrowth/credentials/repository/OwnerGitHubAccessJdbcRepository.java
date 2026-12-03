@@ -81,7 +81,8 @@ public class OwnerGitHubAccessJdbcRepository {
     return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
   }
 
-  public Optional<AccessCheckRow> findLatestForOwnerAndVersion(long ownerId, long credentialVersion) {
+  public Optional<AccessCheckRow> findLatestForOwnerAndVersion(
+      long ownerId, long credentialVersion) {
     var rows =
         jdbc.query(
             """

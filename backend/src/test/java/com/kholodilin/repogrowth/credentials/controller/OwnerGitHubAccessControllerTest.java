@@ -12,9 +12,11 @@ class OwnerGitHubAccessControllerTest {
   @Test
   void tokenRequestToStringNeverLeaksSecrets() {
     AddTokenRequest add =
-        new AddTokenRequest("primary", "desc", "ghp_super_secret_token", Instant.parse("2027-01-01T00:00:00Z"));
+        new AddTokenRequest(
+            "primary", "desc", "ghp_super_secret_token", Instant.parse("2027-01-01T00:00:00Z"));
     ReplaceTokenRequest replace =
-        new ReplaceTokenRequest("ghp_replacement_secret", Instant.parse("2027-02-01T00:00:00Z"), 3L);
+        new ReplaceTokenRequest(
+            "ghp_replacement_secret", Instant.parse("2027-02-01T00:00:00Z"), 3L);
 
     assertThat(add.toString()).isEqualTo("AddTokenRequest[REDACTED]");
     assertThat(replace.toString()).isEqualTo("ReplaceTokenRequest[REDACTED]");

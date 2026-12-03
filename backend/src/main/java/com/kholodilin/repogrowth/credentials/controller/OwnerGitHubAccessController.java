@@ -74,8 +74,7 @@ public class OwnerGitHubAccessController {
       @RequestBody ReplaceTokenRequest body,
       Authentication authentication) {
     AppUser user = ownerAccess.requireAuthenticated(authentication);
-    return access.replaceToken(
-        owner, user, body.token(), body.expiresAt(), body.expectedVersion());
+    return access.replaceToken(owner, user, body.token(), body.expiresAt(), body.expectedVersion());
   }
 
   @DeleteMapping("/token")

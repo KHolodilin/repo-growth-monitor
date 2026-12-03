@@ -87,7 +87,14 @@ class OwnerGitHubAccessServiceTest {
   OwnerAdminAssignment owner = new OwnerAdminAssignment(10L, 90050L, "orbit", "USER", true);
   OwnerCredentialMetadata credential =
       new OwnerCredentialMetadata(
-          "owner-10", 10L, "orbit · primary", "desc", 1L, false, Instant.parse("2027-01-01T00:00:00Z"), 5L);
+          "owner-10",
+          10L,
+          "orbit · primary",
+          "desc",
+          1L,
+          false,
+          Instant.parse("2027-01-01T00:00:00Z"),
+          5L);
 
   @BeforeEach
   void setUp() {
@@ -143,8 +150,7 @@ class OwnerGitHubAccessServiceTest {
 
   @Test
   void requireOwnerAdminDeniesDisabledOrForeignUsers() {
-    assertThatThrownBy(() -> service.getConnection("orbit", null))
-        .isInstanceOf(ApiException.class);
+    assertThatThrownBy(() -> service.getConnection("orbit", null)).isInstanceOf(ApiException.class);
     assertThatThrownBy(() -> service.getConnection("orbit", disabled))
         .isInstanceOf(ApiException.class);
     when(ownerAdmins.isAdmin(5L, 10L)).thenReturn(false);
@@ -189,22 +195,23 @@ class OwnerGitHubAccessServiceTest {
     when(vault.discoveryScope("owner-10")).thenReturn(scope);
     when(accessCheckJobs.scheduleOwnerAccessCheck(10L, "orbit", "owner-10", 1L, scope))
         .thenReturn(new ScheduledJob(UUID.randomUUID(), taskId, UUID.randomUUID()));
-    when(checks.findById(any())).thenAnswer(invocation -> {
-      UUID id = invocation.getArgument(0);
-      return Optional.of(
-          new AccessCheckRow(
-              id,
-              10L,
-              "owner-10",
-              1L,
-              "PENDING",
-              null,
-              null,
-              taskId,
-              null,
-              clock.instant(),
-              clock.instant()));
-    });
+    when(checks.findById(any()))
+        .thenAnswer(invocation -> {
+          UUID id = invocation.getArgument(0);
+          return Optional.of(
+              new AccessCheckRow(
+                  id,
+                  10L,
+                  "owner-10",
+                  1L,
+                  "PENDING",
+                  null,
+                  null,
+                  taskId,
+                  null,
+                  clock.instant(),
+                  clock.instant()));
+        });
     var response = service.startCheck("orbit", user);
     assertThat(response.coalesced()).isFalse();
     assertThat(response.state()).isEqualTo("PENDING");
@@ -218,21 +225,20 @@ class OwnerGitHubAccessServiceTest {
     when(vault.findActiveOwnerCredential(10L)).thenReturn(Optional.of(credential));
     when(checks.findInFlightForOwnerAndVersion(10L, 1L)).thenReturn(Optional.empty());
     when(checks.findById(any()))
-        .thenAnswer(
-            invocation ->
-                Optional.of(
-                    new AccessCheckRow(
-                        invocation.getArgument(0),
-                        10L,
-                        "owner-10",
-                        1L,
-                        "UNAVAILABLE",
-                        "UNAVAILABLE",
-                        "Collector is not available to check GitHub access.",
-                        null,
-                        clock.instant(),
-                        clock.instant(),
-                        clock.instant())));
+        .thenAnswer(invocation ->
+            Optional.of(
+                new AccessCheckRow(
+                    invocation.getArgument(0),
+                    10L,
+                    "owner-10",
+                    1L,
+                    "UNAVAILABLE",
+                    "UNAVAILABLE",
+                    "Collector is not available to check GitHub access.",
+                    null,
+                    clock.instant(),
+                    clock.instant(),
+                    clock.instant())));
 
     OwnerGitHubAccessService withoutScheduler =
         new OwnerGitHubAccessService(vault, checks, ownerAdmins, null, tm, clock);
@@ -300,8 +306,7 @@ class OwnerGitHubAccessServiceTest {
     when(vault.findActiveOwnerCredential(10L))
         .thenReturn(
             Optional.of(
-                new OwnerCredentialMetadata(
-                    "owner-10", 10L, "t", null, 2L, false, null, 5L)));
+                new OwnerCredentialMetadata("owner-10", 10L, "t", null, 2L, false, null, 5L)));
     service.applyCheckResult(
         taskId,
         new ResultDelivery(
@@ -376,8 +381,7 @@ class OwnerGitHubAccessServiceTest {
             JobState.FAILED,
             null,
             new Failure(code, true, "detail", null)));
-    verify(checks)
-        .updateResult(eq(row.id()), eq(expectedState), eq(expectedResult), any(), any());
+    verify(checks).updateResult(eq(row.id()), eq(expectedState), eq(expectedResult), any(), any());
   }
 
   static Stream<Arguments> failureCodes() {

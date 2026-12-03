@@ -124,7 +124,8 @@ class CatalogSnapshotApplyWatchersTest {
             null,
             null,
             0,
-            List.of(), null);
+            List.of(),
+            null);
 
     apply.applyStats(13L, snapshot);
 
@@ -170,7 +171,8 @@ class CatalogSnapshotApplyWatchersTest {
             null,
             null,
             0,
-            List.of(), null);
+            List.of(),
+            null);
 
     apply.applyStats(13L, snapshot);
 

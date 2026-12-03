@@ -75,13 +75,9 @@ public class MeController {
   public List<AdminOwnerResponse> adminOwners(Authentication authentication) {
     AppUser user = ownerAccess.requireAuthenticated(authentication);
     return ownerAdmins.listForUser(user.id()).stream()
-        .map(
-            row ->
-                new AdminOwnerResponse(
-                    row.ownerId(),
-                    row.login(),
-                    row.ownerType(),
-                    row.canManageGitHubAccess()))
+        .map(row ->
+            new AdminOwnerResponse(
+                row.ownerId(), row.login(), row.ownerType(), row.canManageGitHubAccess()))
         .toList();
   }
 

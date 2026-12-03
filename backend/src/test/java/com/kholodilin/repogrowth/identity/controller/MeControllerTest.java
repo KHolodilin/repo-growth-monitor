@@ -39,8 +39,7 @@ class MeControllerTest {
     ownerAccess = mock(OwnerAccessPolicy.class);
     mockMvc =
         standaloneSetup(
-                new MeController(
-                    users, AuthProvider.MOCK, adminOwners, ownerAdmins, ownerAccess))
+                new MeController(users, AuthProvider.MOCK, adminOwners, ownerAdmins, ownerAccess))
             .build();
   }
 

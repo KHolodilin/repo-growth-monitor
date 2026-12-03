@@ -74,9 +74,9 @@ public class OwnerGitHubAccessService {
       String token,
       Instant expiresAt) {
     OwnerAdminAssignment owner = requireOwnerAdmin(ownerLogin, user);
-    String label =
-        name == null || name.isBlank() ? owner.login() + " · primary" : name.trim();
-    vault.putOwnerToken(owner.ownerId(), label, blankToNull(description), token, expiresAt, user.id());
+    String label = name == null || name.isBlank() ? owner.login() + " · primary" : name.trim();
+    vault.putOwnerToken(
+        owner.ownerId(), label, blankToNull(description), token, expiresAt, user.id());
     return getConnection(ownerLogin, user);
   }
 
@@ -88,11 +88,7 @@ public class OwnerGitHubAccessService {
   }
 
   public ConnectionResponse replaceToken(
-      String ownerLogin,
-      AppUser user,
-      String token,
-      Instant expiresAt,
-      long expectedVersion) {
+      String ownerLogin, AppUser user, String token, Instant expiresAt, long expectedVersion) {
     requireOwnerAdmin(ownerLogin, user);
     OwnerAdminAssignment owner =
         ownerAdmins
@@ -112,50 +108,45 @@ public class OwnerGitHubAccessService {
     OwnerCredentialMetadata credential =
         vault
             .findActiveOwnerCredential(owner.ownerId())
-            .orElseThrow(() -> ApiException.validation("Add a GitHub token before checking access"));
-    return tx.execute(
-        status -> {
-          if (accessCheckJobs != null) {
-            accessCheckJobs.lockOwnerAccessCheck(owner.ownerId(), credential.version());
-          }
-          var inFlight =
-              checks.findInFlightForOwnerAndVersion(owner.ownerId(), credential.version());
-          if (inFlight.isPresent()) {
-            return toCheckResponse(inFlight.get(), true);
-          }
-          if (accessCheckJobs == null) {
-            return insertUnavailable(owner.ownerId(), credential);
-          }
-          AuthorizationScope authority = vault.discoveryScope(credential.ref());
-          ScheduledJob scheduled;
-          try {
-            scheduled =
-                accessCheckJobs.scheduleOwnerAccessCheck(
-                    owner.ownerId(),
-                    owner.login(),
-                    credential.ref(),
-                    credential.version(),
-                    authority);
-          } catch (AccessCheckSchedulingUnavailable unavailable) {
-            return insertUnavailable(owner.ownerId(), credential);
-          }
-          Instant now = clock.instant();
-          UUID checkId = UUID.randomUUID();
-          checks.insert(
-              new AccessCheckRow(
-                  checkId,
-                  owner.ownerId(),
-                  credential.ref(),
-                  credential.version(),
-                  "PENDING",
-                  null,
-                  null,
-                  scheduled.taskId(),
-                  null,
-                  now,
-                  now));
-          return toCheckResponse(checks.findById(checkId).orElseThrow(), false);
-        });
+            .orElseThrow(
+                () -> ApiException.validation("Add a GitHub token before checking access"));
+    return tx.execute(status -> {
+      if (accessCheckJobs != null) {
+        accessCheckJobs.lockOwnerAccessCheck(owner.ownerId(), credential.version());
+      }
+      var inFlight = checks.findInFlightForOwnerAndVersion(owner.ownerId(), credential.version());
+      if (inFlight.isPresent()) {
+        return toCheckResponse(inFlight.get(), true);
+      }
+      if (accessCheckJobs == null) {
+        return insertUnavailable(owner.ownerId(), credential);
+      }
+      AuthorizationScope authority = vault.discoveryScope(credential.ref());
+      ScheduledJob scheduled;
+      try {
+        scheduled =
+            accessCheckJobs.scheduleOwnerAccessCheck(
+                owner.ownerId(), owner.login(), credential.ref(), credential.version(), authority);
+      } catch (AccessCheckSchedulingUnavailable unavailable) {
+        return insertUnavailable(owner.ownerId(), credential);
+      }
+      Instant now = clock.instant();
+      UUID checkId = UUID.randomUUID();
+      checks.insert(
+          new AccessCheckRow(
+              checkId,
+              owner.ownerId(),
+              credential.ref(),
+              credential.version(),
+              "PENDING",
+              null,
+              null,
+              scheduled.taskId(),
+              null,
+              now,
+              now));
+      return toCheckResponse(checks.findById(checkId).orElseThrow(), false);
+    });
   }
 
   public CheckResponse getCheck(String ownerLogin, UUID checkId, AppUser user) {
@@ -168,46 +159,40 @@ public class OwnerGitHubAccessService {
   }
 
   public void applyCheckResult(UUID taskPublicId, ResultDelivery result) {
-    tx.executeWithoutResult(
-        status -> {
-          AccessCheckRow row = checks.findByCollectionTaskId(taskPublicId).orElse(null);
-          if (row == null) return;
-          Optional<OwnerCredentialMetadata> active =
-              vault.findActiveOwnerCredential(row.ownerId());
-          if (active.isEmpty() || active.get().version() != row.credentialVersion()) {
-            // Late result for a replaced/deleted token — keep history, do not flip current card.
-            return;
-          }
-          Instant checkedAt = clock.instant();
-          if (result.status() == JobState.FAILED) {
-            Mapped mapped = mapFailure(result.failure());
-            checks.updateResult(
-                row.id(), mapped.state(), mapped.resultCode(), mapped.summary(), checkedAt);
-            return;
-          }
-          if (result.status() != JobState.SUCCEEDED || result.snapshot() == null) {
-            checks.updateResult(
-                row.id(),
-                "UNAVAILABLE",
-                "UNAVAILABLE",
-                "Check result was incomplete.",
-                checkedAt);
-            return;
-          }
-          AccessCheckObservation observation = result.snapshot().accessCheck();
-          if (observation == null) {
-            checks.updateResult(
-                row.id(),
-                "UNAVAILABLE",
-                "UNAVAILABLE",
-                "Collector did not return an access check observation.",
-                checkedAt);
-            return;
-          }
-          Mapped mapped = mapObservation(observation);
-          checks.updateResult(
-              row.id(), mapped.state(), mapped.resultCode(), mapped.summary(), checkedAt);
-        });
+    tx.executeWithoutResult(status -> {
+      AccessCheckRow row = checks.findByCollectionTaskId(taskPublicId).orElse(null);
+      if (row == null) return;
+      Optional<OwnerCredentialMetadata> active = vault.findActiveOwnerCredential(row.ownerId());
+      if (active.isEmpty() || active.get().version() != row.credentialVersion()) {
+        // Late result for a replaced/deleted token — keep history, do not flip current card.
+        return;
+      }
+      Instant checkedAt = clock.instant();
+      if (result.status() == JobState.FAILED) {
+        Mapped mapped = mapFailure(result.failure());
+        checks.updateResult(
+            row.id(), mapped.state(), mapped.resultCode(), mapped.summary(), checkedAt);
+        return;
+      }
+      if (result.status() != JobState.SUCCEEDED || result.snapshot() == null) {
+        checks.updateResult(
+            row.id(), "UNAVAILABLE", "UNAVAILABLE", "Check result was incomplete.", checkedAt);
+        return;
+      }
+      AccessCheckObservation observation = result.snapshot().accessCheck();
+      if (observation == null) {
+        checks.updateResult(
+            row.id(),
+            "UNAVAILABLE",
+            "UNAVAILABLE",
+            "Collector did not return an access check observation.",
+            checkedAt);
+        return;
+      }
+      Mapped mapped = mapObservation(observation);
+      checks.updateResult(
+          row.id(), mapped.state(), mapped.resultCode(), mapped.summary(), checkedAt);
+    });
   }
 
   private CheckResponse insertUnavailable(long ownerId, OwnerCredentialMetadata credential) {

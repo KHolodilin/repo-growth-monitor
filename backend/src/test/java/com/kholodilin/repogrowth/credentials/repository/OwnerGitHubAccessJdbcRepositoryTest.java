@@ -45,15 +45,13 @@ class OwnerGitHubAccessJdbcRepositoryTest {
     when(rs.getTimestamp("created_at")).thenReturn(Timestamp.from(now));
     when(rs.getTimestamp("updated_at")).thenReturn(Timestamp.from(now));
     sample =
-        new AccessCheckRow(
-            id, 10L, "owner-10", 1L, "PENDING", null, null, taskId, now, now, now);
+        new AccessCheckRow(id, 10L, "owner-10", 1L, "PENDING", null, null, taskId, now, now, now);
 
     when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class)))
-        .thenAnswer(
-            invocation -> {
-              RowMapper<?> mapper = invocation.getArgument(1);
-              return List.of(mapper.mapRow(rs, 0));
-            });
+        .thenAnswer(invocation -> {
+          RowMapper<?> mapper = invocation.getArgument(1);
+          return List.of(mapper.mapRow(rs, 0));
+        });
   }
 
   @Test
@@ -76,13 +74,7 @@ class OwnerGitHubAccessJdbcRepositoryTest {
 
     repo.updateResult(sample.id(), "SUCCESS", "SUCCESS", "ok", now);
     verify(jdbc)
-        .update(
-            anyString(),
-            eq("SUCCESS"),
-            eq("SUCCESS"),
-            eq("ok"),
-            any(),
-            eq(sample.id()));
+        .update(anyString(), eq("SUCCESS"), eq("SUCCESS"), eq("ok"), any(), eq(sample.id()));
 
     repo.updateResult(sample.id(), "UNAVAILABLE", "UNAVAILABLE", "gone", null);
     verify(jdbc)

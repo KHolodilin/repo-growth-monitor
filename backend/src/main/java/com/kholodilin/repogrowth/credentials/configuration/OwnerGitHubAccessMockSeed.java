@@ -79,7 +79,8 @@ public class OwnerGitHubAccessMockSeed implements ApplicationRunner {
             "northstar · mock",
             "Seeded mock vault credential linked after proven northstar ownership",
             admin.id());
-        log.info("Linked mock vault credential ref={} to owner={}", ref, NorthstarMockSeed.OWNER_LOGIN);
+        log.info(
+            "Linked mock vault credential ref={} to owner={}", ref, NorthstarMockSeed.OWNER_LOGIN);
       } catch (RuntimeException ex) {
         log.warn(
             "Could not link mock vault credential ref={} to northstar: {}", ref, ex.getMessage());

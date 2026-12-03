@@ -166,8 +166,7 @@ public class CredentialVault {
               .lockActiveOwnerCredential(ownerId)
               .orElseThrow(() -> ApiException.notFound("Active credential not found"));
       long current = ((Number) existing.get("current_version")).longValue();
-      if (current != expectedVersion)
-        throw ApiException.conflict("Credential version conflict");
+      if (current != expectedVersion) throw ApiException.conflict("Credential version conflict");
       String ref = (String) existing.get("ref");
       long id = ((Number) existing.get("id")).longValue();
       long version = current + 1;

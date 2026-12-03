@@ -18,7 +18,6 @@ import com.kholodilin.collector.contracts.CollectorProtocol.ResultDelivery;
 import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
 import com.kholodilin.repogrowth.identity.security.SecurityAuthorities;
@@ -144,7 +143,9 @@ class OwnerGitHubAccessIT extends AbstractPostgresTest {
         .andExpect(jsonPath("$.configured").value(true))
         .andExpect(jsonPath("$.credential.name").value("northstar · primary"))
         .andExpect(jsonPath("$.credential.version").value(1))
-        .andExpect(jsonPath("$.credential").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasKey("token"))));
+        .andExpect(
+            jsonPath("$.credential")
+                .value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasKey("token"))));
 
     assertThat(
             jdbc.queryForObject(
@@ -196,7 +197,8 @@ class OwnerGitHubAccessIT extends AbstractPostgresTest {
             .andExpect(jsonPath("$.state").value("PENDING"))
             .andExpect(jsonPath("$.coalesced").value(false))
             .andReturn();
-    String checkId = json.readTree(check.getResponse().getContentAsString()).get("checkId").asText();
+    String checkId =
+        json.readTree(check.getResponse().getContentAsString()).get("checkId").asText();
 
     mvc.perform(
             post("/api/v1/admin/owners/northstar/github-access/checks")
@@ -265,7 +267,8 @@ class OwnerGitHubAccessIT extends AbstractPostgresTest {
         .andExpect(jsonPath("$.state").value("SUCCESS"));
 
     mvc.perform(
-            get("/api/v1/admin/owners/northstar/github-access/checks/" + checkId).with(user(admin2)))
+            get("/api/v1/admin/owners/northstar/github-access/checks/" + checkId)
+                .with(user(admin2)))
         .andExpect(status().isNotFound());
 
     long activeBefore =
@@ -317,10 +320,8 @@ class OwnerGitHubAccessIT extends AbstractPostgresTest {
             northstarId, "mock-github", "northstar · mock", "linked", admin.id());
     assertThat(linked.ref()).isEqualTo("mock-github");
     assertThat(linked.ownerId()).isEqualTo(northstarId);
-    assertThatThrownBy(
-            () ->
-                vault.putOwnerToken(
-                    northstarId, "other", null, "github_pat_other", null, admin.id()))
+    assertThatThrownBy(() ->
+            vault.putOwnerToken(northstarId, "other", null, "github_pat_other", null, admin.id()))
         .isInstanceOf(ApiException.class);
   }
 

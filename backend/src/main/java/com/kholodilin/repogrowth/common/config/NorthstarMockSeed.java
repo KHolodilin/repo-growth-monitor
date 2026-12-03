@@ -38,14 +38,16 @@ public class NorthstarMockSeed implements ApplicationRunner {
 
   /** Second mock owner for owner-admin UI without a token (admin2 only — not shared). */
   public static final String ORBIT_OWNER_LOGIN = "orbit";
+
   public static final long ORBIT_OWNER_GITHUB_ID = 90_050L;
   public static final long ORBIT_REPO_GITHUB_ID_BASE = 90_051L;
 
   /**
-   * Third mock owner for {@code admin}'s Switch-owner demo. Kept exclusive to admin so orbit's empty
-   * token path for admin2 cannot clear admin's northstar connection.
+   * Third mock owner for {@code admin}'s Switch-owner demo. Kept exclusive to admin so orbit's
+   * empty token path for admin2 cannot clear admin's northstar connection.
    */
   public static final String QUASAR_OWNER_LOGIN = "quasar";
+
   public static final long QUASAR_OWNER_GITHUB_ID = 90_060L;
   public static final long QUASAR_REPO_GITHUB_ID_BASE = 90_061L;
 

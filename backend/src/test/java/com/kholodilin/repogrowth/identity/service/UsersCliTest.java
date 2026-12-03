@@ -44,9 +44,7 @@ class UsersCliTest {
     verify(ownerAdmins).grant(1L, 42L);
     assertThat(
             cli.run(
-                new String[] {
-                  "users", "revoke-owner-admin", "--user-id", "1", "--owner-id", "42"
-                }))
+                new String[] {"users", "revoke-owner-admin", "--user-id", "1", "--owner-id", "42"}))
         .isZero();
     verify(ownerAdmins).revoke(1L, 42L);
   }

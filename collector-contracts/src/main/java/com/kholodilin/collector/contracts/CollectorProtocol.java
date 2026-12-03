@@ -47,15 +47,15 @@ public final class CollectorProtocol {
     /** Discover repositories visible to the credential scope (refresh board). */
     DISCOVER_REPOSITORIES,
     /**
-     * Verify an owner-scoped Fine-grained PAT without importing repositories or changing
-     * credential bindings. Auth + owner-repo visibility + traffic probe.
+     * Verify an owner-scoped Fine-grained PAT without importing repositories or changing credential
+     * bindings. Auth + owner-repo visibility + traffic probe.
      */
     CHECK_GITHUB_ACCESS
   }
 
   /**
-   * Typed outcome of {@link TaskType#CHECK_GITHUB_ACCESS}. Product maps this into owner check state;
-   * never carries secrets or raw GitHub payloads.
+   * Typed outcome of {@link TaskType#CHECK_GITHUB_ACCESS}. Product maps this into owner check
+   * state; never carries secrets or raw GitHub payloads.
    *
    * @param outcome machine code: {@code SUCCESS}, {@code NO_REPOS}, {@code TOKEN_REJECTED}, {@code
    *     PARTIAL}, {@code RATE_LIMITED}, {@code UNAVAILABLE}
