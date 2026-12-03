@@ -338,7 +338,7 @@ public class CredentialVault {
    * Returns the vault ref for callers that still need to rebinding repositories.
    */
   private String advanceLockedCredential(
-      java.util.Map<String, Object> existing,
+      Map<String, Object> existing,
       String token,
       Instant storedExpiry,
       long expectedVersion) {
