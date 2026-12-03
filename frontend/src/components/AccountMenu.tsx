@@ -25,8 +25,8 @@ export function PublicAccountMenu() {
   const [githubAccessHref, setGithubAccessHref] = useState<string | null>(null);
 
   useEffect(() => {
+    // Unauthenticated chrome ignores this href; skip sync setState resets (react-hooks/set-state-in-effect).
     if (loading || !me.authenticated) {
-      setGithubAccessHref(null);
       return;
     }
     let cancelled = false;

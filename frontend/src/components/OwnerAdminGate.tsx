@@ -15,36 +15,38 @@ export function OwnerAdminGate({ children }: { children: React.ReactNode }) {
   const { owner: ownerParam = "" } = useParams<{ owner: string }>();
   const { me, loading } = useAuth();
   const ownerLogin = ownerParam.trim();
-  const [status, setStatus] = useState<"loading" | "ok" | "denied">("loading");
+  const needsAsyncCheck = !loading && me.authenticated && Boolean(ownerLogin);
+  const [asyncStatus, setAsyncStatus] = useState<"loading" | "ok" | "denied">("loading");
 
   useEffect(() => {
-    if (loading) {
-      return;
-    }
-    if (!me.authenticated || !ownerLogin) {
-      setStatus("denied");
+    if (!needsAsyncCheck) {
       return;
     }
     let cancelled = false;
-    setStatus("loading");
-    void listAdminOwners()
-      .then((owners) => {
-        /* v8 ignore next */
-        if (cancelled) return;
-        const allowed = ownersWithGitHubAccess(owners).some(
-          (row) => row.login.toLowerCase() === ownerLogin.toLowerCase(),
-        );
-        setStatus(allowed ? "ok" : "denied");
-      })
-      .catch(() => {
-        /* v8 ignore next */
-        if (cancelled) return;
-        setStatus("denied");
-      });
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      setAsyncStatus("loading");
+      void listAdminOwners()
+        .then((owners) => {
+          /* v8 ignore next */
+          if (cancelled) return;
+          const allowed = ownersWithGitHubAccess(owners).some(
+            (row) => row.login.toLowerCase() === ownerLogin.toLowerCase(),
+          );
+          setAsyncStatus(allowed ? "ok" : "denied");
+        })
+        .catch(() => {
+          /* v8 ignore next */
+          if (cancelled) return;
+          setAsyncStatus("denied");
+        });
+    });
     return () => {
       cancelled = true;
     };
-  }, [loading, me.authenticated, me.userId, ownerLogin]);
+  }, [needsAsyncCheck, me.userId, ownerLogin]);
+
+  const status = needsAsyncCheck ? asyncStatus : loading ? "loading" : "denied";
 
   if (loading || (me.authenticated && status === "loading")) {
     return <p role="status">Checking access…</p>;

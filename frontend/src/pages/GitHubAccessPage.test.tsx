@@ -255,8 +255,12 @@ describe("GitHubAccessPage", () => {
     await screen.findByRole("heading", { name: "Add your GitHub token" });
     await user.type(screen.getByLabelText("Personal access token"), "ghp_secret_value");
     await user.click(screen.getByRole("button", { name: "Save and check" }));
-    await waitFor(() => expect(addOwnerGitHubToken).toHaveBeenCalled());
-    expect(addOwnerGitHubToken.mock.calls[0][1].token).toBe("ghp_secret_value");
+    await waitFor(() =>
+      expect(addOwnerGitHubToken).toHaveBeenCalledWith(
+        "northstar",
+        expect.objectContaining({ token: "ghp_secret_value" }),
+      ),
+    );
     await waitFor(() =>
       expect(screen.getByRole("heading", { name: "GitHub connection" })).toBeInTheDocument(),
     );
@@ -519,8 +523,12 @@ describe("GitHubAccessPage actions", () => {
     await user.click(screen.getByRole("button", { name: "Replace" }));
     await user.type(screen.getByLabelText("Personal access token"), "ghp_replaced");
     await user.click(screen.getByRole("button", { name: "Replace and check" }));
-    await waitFor(() => expect(replaceOwnerGitHubToken).toHaveBeenCalled());
-    expect(replaceOwnerGitHubToken.mock.calls[0][1].expectedVersion).toBe(1);
+    await waitFor(() =>
+      expect(replaceOwnerGitHubToken).toHaveBeenCalledWith(
+        "northstar",
+        expect.objectContaining({ expectedVersion: 1 }),
+      ),
+    );
   });
 
   it("shows check start failure on Check access", async () => {
@@ -733,7 +741,7 @@ describe("GitHubAccessEntryPage routing", () => {
     );
   });
 
-  it("shows entry skeleton while admin-owners is pending", async () => {
+  it("shows entry skeleton while admin-owners is pending", () => {
     listAdminOwners.mockImplementation(() => new Promise(() => undefined));
     mountEntry();
     expect(document.querySelector('[aria-busy="true"]')).toBeTruthy();

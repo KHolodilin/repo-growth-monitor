@@ -57,29 +57,28 @@ export function GitHubAccessEntryPage() {
   const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
-    if (authLoading) {
-      return;
-    }
-    if (!me.authenticated) {
-      setOwners([]);
-      setError(null);
+    // Guest entry UI does not read owners; skip sync resets (react-hooks/set-state-in-effect).
+    if (authLoading || !me.authenticated) {
       return;
     }
     let cancelled = false;
-    setOwners(null);
-    setError(null);
-    void listAdminOwners()
-      .then((rows) => {
-        /* v8 ignore next */
-        if (cancelled) return;
-        setOwners(ownersWithGitHubAccess(rows));
-      })
-      .catch((err: unknown) => {
-        /* v8 ignore next */
-        if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Failed to load owners");
-        setOwners([]);
-      });
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      setOwners(null);
+      setError(null);
+      void listAdminOwners()
+        .then((rows) => {
+          /* v8 ignore next */
+          if (cancelled) return;
+          setOwners(ownersWithGitHubAccess(rows));
+        })
+        .catch((err: unknown) => {
+          /* v8 ignore next */
+          if (cancelled) return;
+          setError(err instanceof Error ? err.message : "Failed to load owners");
+          setOwners([]);
+        });
+    });
     return () => {
       cancelled = true;
     };
@@ -309,8 +308,14 @@ export function GitHubAccessPage() {
       return;
     }
     writeOwnerPref(ownerLogin);
-    void reload();
+    // Defer so reload's loading setState is not synchronous in this effect body.
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      void reload();
+    });
     return () => {
+      cancelled = true;
       requestId.current += 1;
       pollAbort.current?.abort();
     };

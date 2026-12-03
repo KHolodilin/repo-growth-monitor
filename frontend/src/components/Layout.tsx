@@ -204,9 +204,8 @@ export function Layout() {
   }, [noToken]);
 
   useEffect(() => {
+    // Guest chrome does not read these; avoid sync setState resets (react-hooks/set-state-in-effect).
     if (authLoading || !me.authenticated) {
-      setGithubAccessHref(null);
-      setMenuOwnerLogin(null);
       return;
     }
     let cancelled = false;
