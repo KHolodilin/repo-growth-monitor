@@ -244,15 +244,8 @@ public class CredentialVault {
     if (description != null && description.length() > 4000)
       throw ApiException.validation("Description is too long");
     String ref = userRef(userId);
-    final Instant storedExpiry =
-        expiresAt == null ? null : expiresAt.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
-    if (storedExpiry != null && !storedExpiry.isAfter(clock.instant()))
-      throw ApiException.validation("Token expiry must be in the future");
-    if (token == null
-        || token.isBlank()
-        || token.length() > 4096
-        || token.chars().anyMatch(c -> c <= 32 || c == 127))
-      throw ApiException.validation("Invalid credential input");
+    requireValidToken(token);
+    final Instant storedExpiry = requireFutureExpiry(expiresAt);
     return tx.execute(status -> {
       var existing = credentials.lockActiveUserCredential(userId);
       if (existing.isPresent()) {
@@ -273,15 +266,8 @@ public class CredentialVault {
 
   public UserCredentialMetadata replaceUserToken(
       long userId, String token, Instant expiresAt, long expectedVersion) {
-    if (token == null
-        || token.isBlank()
-        || token.length() > 4096
-        || token.chars().anyMatch(c -> c <= 32 || c == 127))
-      throw ApiException.validation("Invalid credential input");
-    final Instant storedExpiry =
-        expiresAt == null ? null : expiresAt.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
-    if (storedExpiry != null && !storedExpiry.isAfter(clock.instant()))
-      throw ApiException.validation("Token expiry must be in the future");
+    requireValidToken(token);
+    final Instant storedExpiry = requireFutureExpiry(expiresAt);
     return tx.execute(status -> {
       var existing =
           credentials

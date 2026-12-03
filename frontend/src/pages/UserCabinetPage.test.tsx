@@ -1,14 +1,18 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../lib/AuthContext";
 import { anonymousMe } from "../lib/auth";
 import UserCabinetPage from "./UserCabinetPage";
 
-const { loadMe, listUserRepositories } = vi.hoisted(() => ({
-  loadMe: vi.fn(),
-  listUserRepositories: vi.fn(),
-}));
+const { loadMe, listUserRepositories, refreshUserRepositories, setUserRepositoryTracking } =
+  vi.hoisted(() => ({
+    loadMe: vi.fn(),
+    listUserRepositories: vi.fn(),
+    refreshUserRepositories: vi.fn(),
+    setUserRepositoryTracking: vi.fn(),
+  }));
 
 vi.mock("../lib/auth", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/auth")>();
@@ -17,7 +21,12 @@ vi.mock("../lib/auth", async (importOriginal) => {
 
 vi.mock("../lib/userGitHubAccessApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/userGitHubAccessApi")>();
-  return { ...actual, listUserRepositories };
+  return {
+    ...actual,
+    listUserRepositories,
+    refreshUserRepositories,
+    setUserRepositoryTracking,
+  };
 });
 
 afterEach(() => cleanup());
@@ -25,6 +34,8 @@ afterEach(() => cleanup());
 beforeEach(() => {
   loadMe.mockReset();
   listUserRepositories.mockReset();
+  refreshUserRepositories.mockReset();
+  setUserRepositoryTracking.mockReset();
 });
 
 describe("UserCabinetPage", () => {
@@ -38,6 +49,27 @@ describe("UserCabinetPage", () => {
       </MemoryRouter>,
     );
     expect(await screen.findByRole("heading", { name: "Sign in required" })).toBeInTheDocument();
+  });
+
+  it("shows list load errors", async () => {
+    loadMe.mockResolvedValue({
+      ...anonymousMe,
+      authenticated: true,
+      userId: "9",
+      displayName: "Newcomer",
+      roles: ["USER"],
+      githubAccessConfigured: true,
+      trackedRepositoryCount: 0,
+    });
+    listUserRepositories.mockRejectedValue(new Error("list boom"));
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <UserCabinetPage />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("list boom");
   });
 
   it("shows empty CTA when no personal token", async () => {
@@ -95,5 +127,55 @@ describe("UserCabinetPage", () => {
     await waitFor(() => expect(listUserRepositories).toHaveBeenCalled());
     expect(await screen.findByText("acme/demo")).toBeInTheDocument();
     expect(screen.getByRole("checkbox")).not.toBeChecked();
+  });
+
+  it("discovers repositories and toggles tracking", async () => {
+    loadMe.mockResolvedValue({
+      ...anonymousMe,
+      authenticated: true,
+      userId: "9",
+      displayName: "Newcomer",
+      roles: ["USER"],
+      githubAccessConfigured: true,
+      trackedRepositoryCount: 0,
+    });
+    listUserRepositories
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        {
+          id: 1,
+          githubId: 11,
+          fullName: "acme/demo",
+          visibility: "PRIVATE",
+          trackingEnabled: false,
+          accountAccessible: true,
+        },
+      ]);
+    refreshUserRepositories.mockResolvedValue({ coalesced: false, credentialRef: "user-9" });
+    setUserRepositoryTracking.mockResolvedValue({
+      id: 1,
+      githubId: 11,
+      fullName: "acme/demo",
+      visibility: "PRIVATE",
+      trackingEnabled: true,
+      accountAccessible: true,
+    });
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <UserCabinetPage />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText(/No repositories discovered yet/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Discover repositories" }));
+    await waitFor(() => expect(refreshUserRepositories).toHaveBeenCalled());
+    expect(await screen.findByText("acme/demo")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("checkbox"));
+    await waitFor(() => expect(setUserRepositoryTracking).toHaveBeenCalledWith(1, true));
+    expect(screen.getByRole("checkbox")).toBeChecked();
   });
 });
