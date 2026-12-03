@@ -114,7 +114,10 @@ export default function UserCabinetPage() {
       ) : (
         <ul className="divide-y rounded-md border">
           {repos.map((repo) => (
-            <li key={repo.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <li
+              key={repo.id}
+              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+            >
               <div>
                 <p className="font-medium">{repo.fullName}</p>
                 <p className="text-xs text-muted-foreground">

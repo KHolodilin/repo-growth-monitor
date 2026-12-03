@@ -14,12 +14,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 /** Personal cabinet: membership list, tracking, scoped refresh, and KPI dashboard (#254). */
 @Service
-@ConditionalOnBean(UserMembershipService.class)
+@ConditionalOnProperty(name = "rgm.credentials.enabled", havingValue = "true")
 public class UserCabinetService {
 
   public record MembershipRepositoryResponse(

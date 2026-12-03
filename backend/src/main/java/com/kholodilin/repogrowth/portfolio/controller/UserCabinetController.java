@@ -7,7 +7,7 @@ import com.kholodilin.repogrowth.portfolio.service.UserCabinetService;
 import com.kholodilin.repogrowth.portfolio.service.UserCabinetService.MembershipRepositoryResponse;
 import com.kholodilin.repogrowth.portfolio.service.UserCabinetService.RefreshResponse;
 import java.util.List;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/me")
-@ConditionalOnBean(UserCabinetService.class)
+@ConditionalOnProperty(name = "rgm.credentials.enabled", havingValue = "true")
 public class UserCabinetController {
 
   public record TrackingRequest(boolean enabled) {}

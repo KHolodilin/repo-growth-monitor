@@ -42,7 +42,11 @@ describe("userGitHubAccessApi", () => {
       body: JSON.stringify({ token: "ghp_x", expiresAt: null }),
     });
 
-    await replaceUserGitHubToken({ token: "ghp_y", expectedVersion: 1, expiresAt: "2027-01-01T00:00:00Z" });
+    await replaceUserGitHubToken({
+      token: "ghp_y",
+      expectedVersion: 1,
+      expiresAt: "2027-01-01T00:00:00Z",
+    });
     expect(api).toHaveBeenCalledWith("/api/v1/me/github-access/token", {
       method: "PUT",
       body: JSON.stringify({

@@ -205,11 +205,7 @@ export default function UserGitHubAccessPage() {
               />
             </label>
             <Button type="submit" disabled={saving}>
-              {saving
-                ? "Saving…"
-                : connection.configured
-                  ? "Replace token"
-                  : "Save token"}
+              {saving ? "Saving…" : connection.configured ? "Replace token" : "Save token"}
             </Button>
           </form>
         </Card>

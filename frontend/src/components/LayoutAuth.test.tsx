@@ -198,7 +198,10 @@ describe("Layout auth chrome", () => {
       </MemoryRouter>,
     );
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
-    expect(screen.getByRole("menuitem", { name: "My repositories" })).toHaveAttribute("href", "/me");
+    expect(screen.getByRole("menuitem", { name: "My repositories" })).toHaveAttribute(
+      "href",
+      "/me",
+    );
     expect(screen.getByRole("menuitem", { name: "My GitHub access" })).toHaveAttribute(
       "href",
       "/me/github-access",

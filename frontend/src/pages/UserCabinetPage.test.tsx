@@ -139,18 +139,16 @@ describe("UserCabinetPage", () => {
       githubAccessConfigured: true,
       trackedRepositoryCount: 0,
     });
-    listUserRepositories
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([
-        {
-          id: 1,
-          githubId: 11,
-          fullName: "acme/demo",
-          visibility: "PRIVATE",
-          trackingEnabled: false,
-          accountAccessible: true,
-        },
-      ]);
+    listUserRepositories.mockResolvedValueOnce([]).mockResolvedValueOnce([
+      {
+        id: 1,
+        githubId: 11,
+        fullName: "acme/demo",
+        visibility: "PRIVATE",
+        trackingEnabled: false,
+        accountAccessible: true,
+      },
+    ]);
     refreshUserRepositories.mockResolvedValue({ coalesced: false, credentialRef: "user-9" });
     setUserRepositoryTracking.mockResolvedValue({
       id: 1,
