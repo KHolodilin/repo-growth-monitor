@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -63,10 +64,14 @@ class OwnerGitHubAccessMockSeedTest {
     when(ownerAdmins.findOwnerIdByLogin(NorthstarMockSeed.OWNER_LOGIN)).thenReturn(Optional.of(11L));
     when(ownerAdmins.findOwnerIdByLogin(NorthstarMockSeed.ORBIT_OWNER_LOGIN))
         .thenReturn(Optional.of(22L));
+    // Lenient: missing-orbit fails before quasar is resolved.
+    lenient()
+        .when(ownerAdmins.findOwnerIdByLogin(NorthstarMockSeed.QUASAR_OWNER_LOGIN))
+        .thenReturn(Optional.of(33L));
   }
 
   @Test
-  void grantsOwnerAdminsAndLinksNorthstarCredential() {
+  void grantsExclusiveOwnersAndLinksNorthstarCredential() {
     when(vault.findActiveOwnerCredential(11L)).thenReturn(Optional.empty());
 
     new OwnerGitHubAccessMockSeed(vault, ownerAdmins, catalog, "mock-github")
@@ -74,8 +79,10 @@ class OwnerGitHubAccessMockSeedTest {
 
     verify(catalog).syncMissingUsers();
     verify(ownerAdmins).grant(1L, 11L);
-    verify(ownerAdmins).grant(1L, 22L);
+    verify(ownerAdmins).grant(1L, 33L);
     verify(ownerAdmins).grant(2L, 22L);
+    verify(ownerAdmins, never()).grant(1L, 22L);
+    verify(ownerAdmins, never()).grant(2L, 11L);
     verify(vault)
         .attachOwnerToExistingRef(
             eq(11L),
@@ -123,7 +130,7 @@ class OwnerGitHubAccessMockSeedTest {
         .run(new DefaultApplicationArguments());
 
     verify(ownerAdmins).grant(1L, 11L);
-    verify(ownerAdmins).grant(1L, 22L);
+    verify(ownerAdmins).grant(1L, 33L);
     verify(ownerAdmins).grant(2L, 22L);
   }
 
@@ -138,5 +145,18 @@ class OwnerGitHubAccessMockSeedTest {
                     .run(new DefaultApplicationArguments()))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("orbit owner missing");
+  }
+
+  @Test
+  void missingQuasarOwnerFailsFast() {
+    when(ownerAdmins.findOwnerIdByLogin(NorthstarMockSeed.QUASAR_OWNER_LOGIN))
+        .thenReturn(Optional.empty());
+
+    assertThatThrownBy(
+            () ->
+                new OwnerGitHubAccessMockSeed(vault, ownerAdmins, catalog, "mock-github")
+                    .run(new DefaultApplicationArguments()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("quasar owner missing");
   }
 }

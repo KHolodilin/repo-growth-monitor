@@ -625,16 +625,35 @@ function TokenForm({
   onSubmit: (event: FormEvent) => void;
   onCancel?: () => void;
 }) {
+  // Keep the field read-only until focus so password managers skip autofill/save prompts.
+  const [tokenUnlocked, setTokenUnlocked] = useState(false);
+
   return (
-    <form className="space-y-4" onSubmit={onSubmit}>
+    <form className="space-y-4" autoComplete="off" onSubmit={onSubmit}>
       <Field label="Personal access token" htmlFor="github-token-secret">
         <input
           id="github-token-secret"
-          type="password"
-          className="w-full rounded-md border bg-card px-3 py-2 text-sm"
+          name="github-personal-access-token"
+          type="text"
+          inputMode="text"
+          className="pat-secret-input w-full rounded-md border bg-card px-3 py-2 text-sm"
           placeholder="Paste a new token."
           value={form.token}
-          autoComplete="new-password"
+          autoComplete="off"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          readOnly={!tokenUnlocked}
+          data-1p-ignore="true"
+          data-lpignore="true"
+          data-bwignore="true"
+          data-form-type="other"
+          onFocus={(event) => {
+            // Drop readonly synchronously so paste/type work before React re-renders,
+            // and so managers do not treat this as a login password field.
+            event.currentTarget.removeAttribute("readonly");
+            setTokenUnlocked(true);
+          }}
           onChange={(event) => onChange({ ...form, token: event.target.value })}
         />
         <p className="mt-1.5 flex items-start gap-1.5 text-xs text-muted-foreground">

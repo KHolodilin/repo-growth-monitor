@@ -17,7 +17,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * After northstar + mock vault seeds: grant owner-admin assignments and link the proven mock vault
- * credential to northstar. Leaves orbit without a token for the empty-state UI path.
+ * credential to northstar. Leaves orbit without a token for admin2's empty-state UI path. Admin and
+ * admin2 never share an owner — tokens are owner-scoped, so a shared owner would make one admin's
+ * Remove clear the other's connection.
  */
 @Component
 @Order(250)
@@ -57,10 +59,15 @@ public class OwnerGitHubAccessMockSeed implements ApplicationRunner {
         ownerAdmins
             .findOwnerIdByLogin(NorthstarMockSeed.ORBIT_OWNER_LOGIN)
             .orElseThrow(() -> new IllegalStateException("orbit owner missing from mock seed"));
+    long quasarId =
+        ownerAdmins
+            .findOwnerIdByLogin(NorthstarMockSeed.QUASAR_OWNER_LOGIN)
+            .orElseThrow(() -> new IllegalStateException("quasar owner missing from mock seed"));
 
-    // admin manages both owners so Switch owner is demoable; admin2 keeps the empty-token path.
+    // admin: northstar (token) + quasar (Switch owner). admin2: orbit only (empty token). No shared
+    // owners — owner-scoped tokens would otherwise make admin2's Remove clear admin's connection.
     ownerAdmins.grant(admin.id(), northstarId);
-    ownerAdmins.grant(admin.id(), orbitId);
+    ownerAdmins.grant(admin.id(), quasarId);
     ownerAdmins.grant(admin2.id(), orbitId);
 
     String ref = defaultRef == null || defaultRef.isBlank() ? "mock-github" : defaultRef;
@@ -79,9 +86,9 @@ public class OwnerGitHubAccessMockSeed implements ApplicationRunner {
       }
     }
     log.info(
-        "Seeded owner-admin: admin→{}/{} (token on northstar) admin2→{} (no token)",
+        "Seeded owner-admin: admin→{}/{} (token on northstar) admin2→{} (no token, exclusive)",
         NorthstarMockSeed.OWNER_LOGIN,
-        NorthstarMockSeed.ORBIT_OWNER_LOGIN,
+        NorthstarMockSeed.QUASAR_OWNER_LOGIN,
         NorthstarMockSeed.ORBIT_OWNER_LOGIN);
   }
 }

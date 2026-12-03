@@ -146,7 +146,13 @@ describe("GitHubAccessPage", () => {
     expect(screen.getByRole("heading", { name: "Add your GitHub token" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Description (optional)")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Personal access token")).toHaveAttribute("type", "password");
+    const tokenInput = screen.getByLabelText("Personal access token");
+    expect(tokenInput).toHaveAttribute("type", "text");
+    expect(tokenInput).not.toHaveAttribute("type", "password");
+    expect(tokenInput).toHaveAttribute("autoComplete", "off");
+    expect(tokenInput).toHaveAttribute("name", "github-personal-access-token");
+    expect(tokenInput).toHaveClass("pat-secret-input");
+    expect(tokenInput).toHaveAttribute("readOnly");
     expect(screen.getByLabelText("Expiration (optional)")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save and check" })).toBeInTheDocument();
     expect(
@@ -193,11 +199,27 @@ describe("GitHubAccessPage", () => {
     await screen.findByRole("heading", { name: "GitHub connection" });
     await user.click(screen.getByRole("button", { name: "Replace" }));
     expect(screen.getByRole("heading", { name: "Replace GitHub token" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Personal access token")).toBeInTheDocument();
+    const replaceToken = screen.getByLabelText("Personal access token");
+    expect(replaceToken).toHaveAttribute("type", "text");
+    expect(replaceToken).toHaveClass("pat-secret-input");
+    expect(replaceToken).toHaveAttribute("autoComplete", "off");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(await screen.findByRole("heading", { name: "GitHub connection" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Personal access token")).not.toBeInTheDocument();
     expect(replaceOwnerGitHubToken).not.toHaveBeenCalled();
+  });
+
+  it("unlocks the masked PAT field on focus without using type=password", async () => {
+    const user = userEvent.setup();
+    getOwnerGitHubAccess.mockResolvedValue(emptyConnection);
+    mountOwnerPage();
+    const tokenInput = await screen.findByLabelText("Personal access token");
+    expect(tokenInput).toHaveAttribute("readOnly");
+    await user.click(tokenInput);
+    expect(tokenInput).not.toHaveAttribute("readOnly");
+    expect(tokenInput).toHaveAttribute("type", "text");
+    await user.type(tokenInput, "ghp_masked_not_password");
+    expect(tokenInput).toHaveValue("ghp_masked_not_password");
   });
 
   it("shows Retry on load error and does not render the empty Add form", async () => {

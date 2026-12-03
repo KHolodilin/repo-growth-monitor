@@ -324,6 +324,52 @@ class OwnerGitHubAccessIT extends AbstractPostgresTest {
         .isInstanceOf(ApiException.class);
   }
 
+  @Test
+  void admin2DeleteDoesNotClearAdmin1OtherOwnerToken() throws Exception {
+    mvc.perform(
+            post("/api/v1/admin/owners/northstar/github-access/token")
+                .with(user(admin))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"token":"github_pat_admin1_northstar"}
+                    """))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.configured").value(true))
+        .andExpect(jsonPath("$.credential.version").value(1));
+
+    mvc.perform(
+            post("/api/v1/admin/owners/orbit/github-access/token")
+                .with(user(admin2))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"token":"github_pat_admin2_orbit"}
+                    """))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.configured").value(true));
+
+    mvc.perform(
+            delete("/api/v1/admin/owners/orbit/github-access/token")
+                .with(user(admin2))
+                .with(csrf()))
+        .andExpect(status().isNoContent());
+
+    mvc.perform(get("/api/v1/admin/owners/orbit/github-access").with(user(admin2)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.configured").value(false));
+
+    mvc.perform(get("/api/v1/admin/owners/northstar/github-access").with(user(admin)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.configured").value(true))
+        .andExpect(jsonPath("$.credential.version").value(1));
+
+    assertThat(vault.findActiveOwnerCredential(northstarId)).isPresent();
+    assertThat(vault.findActiveOwnerCredential(orbitId)).isEmpty();
+  }
+
   private static RequestPostProcessor user(AppUser user) {
     AppUserPrincipal principal = new AppUserPrincipal(user.id(), user.displayName());
     return authentication(

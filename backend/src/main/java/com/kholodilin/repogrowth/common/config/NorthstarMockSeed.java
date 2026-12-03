@@ -36,10 +36,18 @@ public class NorthstarMockSeed implements ApplicationRunner {
   public static final long OWNER_GITHUB_ID = 90_042L;
   public static final int TRAFFIC_DAYS = 30;
 
-  /** Second mock owner for owner-admin UI without a token (admin2). */
+  /** Second mock owner for owner-admin UI without a token (admin2 only — not shared). */
   public static final String ORBIT_OWNER_LOGIN = "orbit";
   public static final long ORBIT_OWNER_GITHUB_ID = 90_050L;
   public static final long ORBIT_REPO_GITHUB_ID_BASE = 90_051L;
+
+  /**
+   * Third mock owner for {@code admin}'s Switch-owner demo. Kept exclusive to admin so orbit's empty
+   * token path for admin2 cannot clear admin's northstar connection.
+   */
+  public static final String QUASAR_OWNER_LOGIN = "quasar";
+  public static final long QUASAR_OWNER_GITHUB_ID = 90_060L;
+  public static final long QUASAR_REPO_GITHUB_ID_BASE = 90_061L;
 
   /**
    * Max GitHub login length (39) owner used for visual truncation of owner chrome + long repo
@@ -177,14 +185,17 @@ public class NorthstarMockSeed implements ApplicationRunner {
     ordinal += longLoginRepos;
     int orbitRepos = seedOrbitOwner(today, now, ordinal);
     ordinal += orbitRepos;
+    int quasarRepos = seedQuasarOwner(today, now, ordinal);
+    ordinal += quasarRepos;
     int directoryRepos = seedDirectoryOwners(today, now, ordinal);
     log.info(
-        "Seeded northstar mock fixture: owner={} repos={} longLoginOwner={} longLoginRepos={} orbitRepos={} trafficDays={} directoryOwners={} directoryRepos={} (full metrics)",
+        "Seeded northstar mock fixture: owner={} repos={} longLoginOwner={} longLoginRepos={} orbitRepos={} quasarRepos={} trafficDays={} directoryOwners={} directoryRepos={} (full metrics)",
         OWNER_LOGIN,
         REPOS.size(),
         LONG_LOGIN_OWNER,
         longLoginRepos,
         orbitRepos,
+        quasarRepos,
         TRAFFIC_DAYS,
         DIRECTORY_OWNER_COUNT,
         directoryRepos);
@@ -192,13 +203,46 @@ public class NorthstarMockSeed implements ApplicationRunner {
 
   /** Lightweight second owner used by mock {@code admin2} (no vault token). */
   private int seedOrbitOwner(LocalDate today, Instant now, int startingOrdinal) {
-    long ownerId = upsertOwner(ORBIT_OWNER_GITHUB_ID, ORBIT_OWNER_LOGIN);
-    List<RepoSpec> orbitRepos =
+    return seedLightweightOwner(
+        ORBIT_OWNER_GITHUB_ID,
+        ORBIT_OWNER_LOGIN,
+        ORBIT_REPO_GITHUB_ID_BASE,
+        "beacon",
+        "relay",
+        today,
+        now,
+        startingOrdinal);
+  }
+
+  /** Exclusive second owner for mock {@code admin} Switch-owner (≥2) without sharing orbit. */
+  private int seedQuasarOwner(LocalDate today, Instant now, int startingOrdinal) {
+    return seedLightweightOwner(
+        QUASAR_OWNER_GITHUB_ID,
+        QUASAR_OWNER_LOGIN,
+        QUASAR_REPO_GITHUB_ID_BASE,
+        "nova",
+        "pulse",
+        today,
+        now,
+        startingOrdinal);
+  }
+
+  private int seedLightweightOwner(
+      long githubOwnerId,
+      String login,
+      long repoGithubIdBase,
+      String firstRepo,
+      String secondRepo,
+      LocalDate today,
+      Instant now,
+      int startingOrdinal) {
+    long ownerId = upsertOwner(githubOwnerId, login);
+    List<RepoSpec> repos =
         List.of(
             new RepoSpec(
-                ORBIT_REPO_GITHUB_ID_BASE,
-                ORBIT_OWNER_LOGIN,
-                "beacon",
+                repoGithubIdBase,
+                login,
+                firstRepo,
                 false,
                 "Go",
                 42,
@@ -207,9 +251,9 @@ public class NorthstarMockSeed implements ApplicationRunner {
                 1,
                 List.of("ops", "alerts")),
             new RepoSpec(
-                ORBIT_REPO_GITHUB_ID_BASE + 1,
-                ORBIT_OWNER_LOGIN,
-                "relay",
+                repoGithubIdBase + 1,
+                login,
+                secondRepo,
                 false,
                 "TypeScript",
                 28,
@@ -218,11 +262,11 @@ public class NorthstarMockSeed implements ApplicationRunner {
                 0,
                 List.of("events", "queue")));
     int ordinal = startingOrdinal;
-    for (RepoSpec spec : orbitRepos) {
+    for (RepoSpec spec : repos) {
       seedRichRepository(ownerId, spec, ordinal, today, now);
       ordinal++;
     }
-    return orbitRepos.size();
+    return repos.size();
   }
 
   /**
