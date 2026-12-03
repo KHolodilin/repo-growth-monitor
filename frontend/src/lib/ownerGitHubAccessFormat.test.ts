@@ -35,7 +35,9 @@ describe("ownerGitHubAccessFormat", () => {
     expect(statusCopy(baseCheck({ state: "TOKEN_REJECTED" }), false).title).toBe("Token rejected.");
     expect(statusCopy(baseCheck({ state: "REJECTED", summary: "bad" }), false).detail).toBe("bad");
     expect(statusCopy(baseCheck({ state: "PARTIAL_ACCESS" }), false).tone).toBe("warning");
-    expect(statusCopy(baseCheck({ state: "RATE_LIMITED" }), false).title).toBe("GitHub rate limit.");
+    expect(statusCopy(baseCheck({ state: "RATE_LIMITED" }), false).title).toBe(
+      "GitHub rate limit.",
+    );
     expect(statusCopy(baseCheck({ state: "UNAVAILABLE" }), false).title).toContain("unavailable");
     expect(statusCopy(baseCheck({ state: "FAILED" }), false).tone).toBe("error");
     expect(statusCopy(baseCheck({ state: "NOT_CHECKED" }), false).detail).toContain(

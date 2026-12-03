@@ -65,9 +65,9 @@ describe("ownerGitHubAccessApi helpers", () => {
     expect(loginUrlWithContinue("/login", "admin/github-access")).toBe(
       "/login?continue=%2Fadmin%2Fgithub-access",
     );
-    expect(loginUrlWithContinue("http://localhost/login", "/admin/owners/a/github-access")).toContain(
-      "continue=",
-    );
+    expect(
+      loginUrlWithContinue("http://localhost/login", "/admin/owners/a/github-access"),
+    ).toContain("continue=");
     // Relative URL with an unparseable base should fall through safely.
     expect(loginUrlWithContinue("::", "/admin/github-access")).toBe("::");
   });
@@ -133,10 +133,9 @@ describe("ownerGitHubAccessApi helpers", () => {
 
     api.mockResolvedValueOnce(undefined);
     await deleteOwnerGitHubToken("acme org");
-    expect(api).toHaveBeenLastCalledWith(
-      "/api/v1/admin/owners/acme%20org/github-access/token",
-      { method: "DELETE" },
-    );
+    expect(api).toHaveBeenLastCalledWith("/api/v1/admin/owners/acme%20org/github-access/token", {
+      method: "DELETE",
+    });
 
     api.mockResolvedValueOnce({ checkId: "c1", state: "CHECKING" });
     expect(await startOwnerGitHubCheck("northstar")).toEqual({
@@ -156,9 +155,8 @@ describe("ownerGitHubAccessApi helpers", () => {
       summary: "ok",
     });
     await getOwnerGitHubCheck("northstar", "c1");
-    expect(api).toHaveBeenLastCalledWith(
-      "/api/v1/admin/owners/northstar/github-access/checks/c1",
-      { signal: undefined },
-    );
+    expect(api).toHaveBeenLastCalledWith("/api/v1/admin/owners/northstar/github-access/checks/c1", {
+      signal: undefined,
+    });
   });
 });

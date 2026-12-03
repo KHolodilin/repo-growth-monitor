@@ -248,8 +248,33 @@ class NorthstarMockSeedIT extends AbstractPostgresTest {
                 .single())
         .isZero();
 
-    // Second pass exercises ON CONFLICT update paths.
+    // Simulate a sibling IT that left orbit/beacon under a non-canonical github_id.
+    long orbitOwnerId =
+        jdbc.sql("SELECT id FROM github_owner WHERE github_id = :id")
+            .param("id", NorthstarMockSeed.ORBIT_OWNER_GITHUB_ID)
+            .query(Long.class)
+            .single();
+    jdbc.sql(
+            """
+            UPDATE repository SET github_id = :wrongId
+            WHERE owner_id = :ownerId AND lower(name) = 'beacon'
+            """)
+        .param("wrongId", 91_051L)
+        .param("ownerId", orbitOwnerId)
+        .update();
+
+    // Second pass exercises idempotent update paths, including owner+name adoption.
     seed.run(new DefaultApplicationArguments());
+    assertThat(
+            jdbc.sql(
+                    """
+                    SELECT github_id FROM repository
+                    WHERE owner_id = :ownerId AND lower(name) = 'beacon'
+                    """)
+                .param("ownerId", orbitOwnerId)
+                .query(Long.class)
+                .single())
+        .isEqualTo(NorthstarMockSeed.ORBIT_REPO_GITHUB_ID_BASE);
     assertThat(
             jdbc.sql(
                     """

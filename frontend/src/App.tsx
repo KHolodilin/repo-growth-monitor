@@ -32,7 +32,9 @@ function AdminOwnerRedirect({ section }: { section: "badges" | "repositories" })
     );
   }
   if (me.ownerLogin) {
-    return <Navigate to={`/admin/owners/${encodeURIComponent(me.ownerLogin)}/${section}`} replace />;
+    return (
+      <Navigate to={`/admin/owners/${encodeURIComponent(me.ownerLogin)}/${section}`} replace />
+    );
   }
   // Owner-admins without me.ownerLogin land on GitHub access to pick/connect an owner.
   return <Navigate to="/admin/github-access" replace />;

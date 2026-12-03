@@ -202,8 +202,6 @@ describe("App GitHub access routes", () => {
         <App />
       </MemoryRouter>,
     );
-    expect(
-      await screen.findByRole("heading", { name: "Sign in required" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Sign in required" })).toBeInTheDocument();
   });
 });

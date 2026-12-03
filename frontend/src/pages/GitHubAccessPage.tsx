@@ -129,8 +129,8 @@ export function GitHubAccessEntryPage() {
       <section className="space-y-3 py-8">
         <h1 className="text-2xl font-semibold">GitHub access</h1>
         <p className="text-sm text-muted-foreground">
-          You do not have admin access to any GitHub owners yet. After your GitHub login is linked as
-          an owner admin, connect a token here.
+          You do not have admin access to any GitHub owners yet. After your GitHub login is linked
+          as an owner admin, connect a token here.
         </p>
       </section>
     );
@@ -139,9 +139,7 @@ export function GitHubAccessEntryPage() {
   const preferred = readOwnerPref();
   const match =
     list.find((owner) => owner.login.toLowerCase() === preferred?.toLowerCase()) || list[0];
-  return (
-    <Navigate to={`/admin/owners/${encodeURIComponent(match.login)}/github-access`} replace />
-  );
+  return <Navigate to={`/admin/owners/${encodeURIComponent(match.login)}/github-access`} replace />;
 }
 
 function readOwnerPref(): string | null {
@@ -833,7 +831,9 @@ function SavedTokenCard({
             </span>
             <div className="min-w-0">
               <h2 className="truncate text-lg font-semibold">GitHub connection</h2>
-              <p className="text-sm text-muted-foreground">Fine-grained PAT for GitHub API access.</p>
+              <p className="text-sm text-muted-foreground">
+                Fine-grained PAT for GitHub API access.
+              </p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">

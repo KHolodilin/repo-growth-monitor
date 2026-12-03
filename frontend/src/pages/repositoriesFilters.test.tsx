@@ -607,7 +607,9 @@ describe("repository filters", () => {
         </Routes>
       </MemoryRouter>,
     );
-    expect(await screen.findByRole("heading", { name: `${ownerLogin} repositories` })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: `${ownerLogin} repositories` }),
+    ).toBeInTheDocument();
     expect(screen.getByPlaceholderText("name")).toBeInTheDocument();
     expect(screen.getByText(tracked.name)).toBeInTheDocument();
     expect(screen.queryByText(tracked.fullName)).not.toBeInTheDocument();

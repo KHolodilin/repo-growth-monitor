@@ -437,6 +437,50 @@ public class NorthstarMockSeed implements ApplicationRunner {
   }
 
   private long upsertRepository(long ownerId, RepoSpec spec, Instant now) {
+    // Shared IT Postgres may already hold the same owner+name under a different github_id
+    // (e.g. OwnerGitHubAccessIT's orbit/beacon). Adopt that row before INSERT so we do not
+    // trip uq_repository_owner_name_ci while only conflicting on github_id.
+    Optional<Long> byGithub =
+        jdbc.sql("SELECT id FROM repository WHERE github_id = :githubId")
+            .param("githubId", spec.githubId())
+            .query(Long.class)
+            .optional();
+    Optional<Long> byOwnerName =
+        jdbc.sql(
+                """
+                SELECT id FROM repository
+                WHERE owner_id = :ownerId AND lower(name) = lower(:name)
+                """)
+            .param("ownerId", ownerId)
+            .param("name", spec.name())
+            .query(Long.class)
+            .optional();
+    if (byOwnerName.isPresent()
+        && byGithub.isPresent()
+        && !byOwnerName.get().equals(byGithub.get())) {
+      // Prefer the github_id row; free the name by renaming the duplicate out of the way.
+      jdbc.sql(
+              """
+              UPDATE repository SET
+                name = :tempName,
+                full_name = :tempFullName,
+                updated_at = NOW()
+              WHERE id = :id
+              """)
+          .param("tempName", spec.name() + "-seed-dup-" + byOwnerName.get())
+          .param(
+              "tempFullName",
+              spec.ownerLogin() + "/" + spec.name() + "-seed-dup-" + byOwnerName.get())
+          .param("id", byOwnerName.get())
+          .update();
+      byOwnerName = Optional.empty();
+    }
+    if (byOwnerName.isPresent() && byGithub.isEmpty()) {
+      return updateRepositoryRow(byOwnerName.get(), ownerId, spec, now);
+    }
+    if (byGithub.isPresent()) {
+      return updateRepositoryRow(byGithub.get(), ownerId, spec, now);
+    }
     return jdbc.sql(
             """
             INSERT INTO repository (
@@ -449,37 +493,13 @@ public class NorthstarMockSeed implements ApplicationRunner {
               :language, FALSE, FALSE, :stars, :watchers, :forks, :openIssues, :contributors,
               FALSE, TRUE, :createdAt, :updatedAt, :pushedAt, :pushedAt, :enrichedAt
             )
-            ON CONFLICT (github_id) DO UPDATE SET
-              owner_id = EXCLUDED.owner_id,
-              name = EXCLUDED.name,
-              full_name = EXCLUDED.full_name,
-              description = EXCLUDED.description,
-              visibility = EXCLUDED.visibility,
-              language = EXCLUDED.language,
-              stars = EXCLUDED.stars,
-              watchers = EXCLUDED.watchers,
-              forks = EXCLUDED.forks,
-              open_issues = EXCLUDED.open_issues,
-              contributors = EXCLUDED.contributors,
-              account_accessible = TRUE,
-              github_updated_at = EXCLUDED.github_updated_at,
-              github_pushed_at = EXCLUDED.github_pushed_at,
-              last_commit_at = EXCLUDED.last_commit_at,
-              enriched_at = EXCLUDED.enriched_at,
-              updated_at = NOW()
             RETURNING id
             """)
         .param("githubId", spec.githubId())
         .param("ownerId", ownerId)
         .param("name", spec.name())
         .param("fullName", spec.ownerLogin() + "/" + spec.name())
-        .param(
-            "description",
-            "Deterministic mock repository "
-                + spec.ownerLogin()
-                + "/"
-                + spec.name()
-                + " for RGM UI regression")
+        .param("description", repositoryDescription(spec))
         .param("visibility", spec.privateRepo() ? "PRIVATE" : "PUBLIC")
         .param("language", spec.language())
         .param("stars", spec.stars())
@@ -493,6 +513,58 @@ public class NorthstarMockSeed implements ApplicationRunner {
         .param("enrichedAt", Timestamp.from(now))
         .query(Long.class)
         .single();
+  }
+
+  private long updateRepositoryRow(long repositoryId, long ownerId, RepoSpec spec, Instant now) {
+    jdbc.sql(
+            """
+            UPDATE repository SET
+              github_id = :githubId,
+              owner_id = :ownerId,
+              name = :name,
+              full_name = :fullName,
+              description = :description,
+              visibility = :visibility,
+              language = :language,
+              stars = :stars,
+              watchers = :watchers,
+              forks = :forks,
+              open_issues = :openIssues,
+              contributors = :contributors,
+              account_accessible = TRUE,
+              github_updated_at = :updatedAt,
+              github_pushed_at = :pushedAt,
+              last_commit_at = :pushedAt,
+              enriched_at = :enrichedAt,
+              updated_at = NOW()
+            WHERE id = :id
+            """)
+        .param("githubId", spec.githubId())
+        .param("ownerId", ownerId)
+        .param("name", spec.name())
+        .param("fullName", spec.ownerLogin() + "/" + spec.name())
+        .param("description", repositoryDescription(spec))
+        .param("visibility", spec.privateRepo() ? "PRIVATE" : "PUBLIC")
+        .param("language", spec.language())
+        .param("stars", spec.stars())
+        .param("watchers", spec.watchers())
+        .param("forks", spec.forks())
+        .param("openIssues", spec.openIssues())
+        .param("contributors", Math.max(1, spec.watchers() / 3))
+        .param("updatedAt", Timestamp.from(Instant.parse("2026-11-01T12:00:00Z")))
+        .param("pushedAt", Timestamp.from(Instant.parse("2026-11-01T08:00:00Z")))
+        .param("enrichedAt", Timestamp.from(now))
+        .param("id", repositoryId)
+        .update();
+    return repositoryId;
+  }
+
+  private static String repositoryDescription(RepoSpec spec) {
+    return "Deterministic mock repository "
+        + spec.ownerLogin()
+        + "/"
+        + spec.name()
+        + " for RGM UI regression";
   }
 
   private void publishAndTrack(long repositoryId, boolean publishPublic, Instant verifiedAt) {

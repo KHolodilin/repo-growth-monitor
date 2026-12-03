@@ -258,7 +258,10 @@ export function RepositoriesPage() {
   return (
     <div className="space-y-6">
       {needsToken && (
-        <section role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+        <section
+          role="alert"
+          className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+        >
           <p className="font-medium">Connect a GitHub token</p>
           <p className="mt-1">
             Collection and private repository discovery need a valid owner token.{" "}
@@ -276,9 +279,7 @@ export function RepositoriesPage() {
               <OwnerSwitcher
                 owners={switchOwners}
                 currentLogin={ownerFilter}
-                hrefFor={(owner) =>
-                  `/admin/owners/${encodeURIComponent(owner.login)}/repositories`
-                }
+                hrefFor={(owner) => `/admin/owners/${encodeURIComponent(owner.login)}/repositories`}
               />
             </div>
           )}

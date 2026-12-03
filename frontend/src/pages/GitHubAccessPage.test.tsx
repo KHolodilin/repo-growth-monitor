@@ -174,9 +174,7 @@ describe("GitHubAccessPage", () => {
     getOwnerGitHubAccess.mockResolvedValue(savedConnection);
     const { container } = mountOwnerPage();
     expect(await screen.findByRole("heading", { name: "GitHub connection" })).toBeInTheDocument();
-    expect(
-      screen.getByText("Fine-grained PAT for GitHub API access."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Fine-grained PAT for GitHub API access.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Check access" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Replace" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove" })).toBeInTheDocument();
@@ -259,7 +257,9 @@ describe("GitHubAccessPage", () => {
     await user.click(screen.getByRole("button", { name: "Save and check" }));
     await waitFor(() => expect(addOwnerGitHubToken).toHaveBeenCalled());
     expect(addOwnerGitHubToken.mock.calls[0][1].token).toBe("ghp_secret_value");
-    await waitFor(() => expect(screen.getByRole("heading", { name: "GitHub connection" })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "GitHub connection" })).toBeInTheDocument(),
+    );
     expect(screen.queryByDisplayValue("ghp_secret_value")).not.toBeInTheDocument();
   });
 });

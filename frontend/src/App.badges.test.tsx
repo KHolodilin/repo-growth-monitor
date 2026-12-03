@@ -62,9 +62,7 @@ describe("App badges admin routes", () => {
         <App />
       </MemoryRouter>,
     );
-    expect(
-      await screen.findByRole("heading", { name: "Sign in required" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Sign in required" })).toBeInTheDocument();
     cleanup();
 
     loadMe.mockResolvedValue({
