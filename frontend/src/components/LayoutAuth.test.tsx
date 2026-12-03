@@ -120,7 +120,7 @@ describe("Layout auth chrome", () => {
     );
     expect(screen.getByRole("menuitem", { name: "GitHub access" })).toHaveAttribute(
       "href",
-      "/Alpha",
+      "/admin/owners/Alpha/github-access",
     );
     expect(screen.getByRole("menuitem", { name: "Badges" })).toHaveAttribute(
       "href",

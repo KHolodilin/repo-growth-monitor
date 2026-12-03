@@ -5,6 +5,11 @@ import { api, ApiError } from "../lib/api";
 import { useAuth } from "../lib/AuthContext";
 import { canMutate, mutationBlockedReason, type Me } from "../lib/auth";
 import {
+  githubAccessHrefForOwners,
+  listAdminOwners,
+  ownersWithGitHubAccess,
+} from "../lib/ownerGitHubAccessApi";
+import {
   collectButtonLabel,
   collectionInProgress,
   headerProgress,
@@ -57,6 +62,7 @@ export function Layout() {
   const [access, setAccess] = useState<GitHubAccess | null>(null);
   const syncTime = formatSyncTime(sync);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [githubAccessHref, setGithubAccessHref] = useState<string | null>(null);
   // Always poll unscoped status; scope Collect target + banner denominator from the path.
   const progressRows = rowsForCollectTarget(rows ?? [], ownerScope);
   const progress = headerProgress({ repositoryId, rows: progressRows, watching });
@@ -196,6 +202,35 @@ export function Layout() {
     document.title = noToken ? "Repo Growth Monitor — no token" : "Repo Growth Monitor";
   }, [noToken]);
 
+  useEffect(() => {
+    if (authLoading || !me.authenticated) {
+      setGithubAccessHref(null);
+      return;
+    }
+    let cancelled = false;
+    void listAdminOwners()
+      .then((owners) => {
+        if (cancelled) {
+          return;
+        }
+        const href = githubAccessHrefForOwners(ownersWithGitHubAccess(owners));
+        if (href) {
+          setGithubAccessHref(href);
+          return;
+        }
+        // Backend may still be landing admin-owners; fall back for global ADMIN + ownerLogin.
+        setGithubAccessHref(githubAccessMenuHref(me.ownerLogin));
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setGithubAccessHref(githubAccessMenuHref(me.ownerLogin));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, me.authenticated, me.userId, me.ownerLogin]);
+
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <header className="border-b bg-card">
@@ -224,7 +259,7 @@ export function Layout() {
             onLogout={() => void logout()}
             badgesHref={badgesMenuHref(location.pathname, me.ownerLogin)}
             repositoriesHref={repositoriesMenuHref(location.pathname, me.ownerLogin)}
-            githubAccessHref={githubAccessMenuHref(me.ownerLogin)}
+            githubAccessHref={githubAccessHref}
             runAll={allowMutations && runAll?.locationKey === location.key ? runAll : null}
             collect={
               allowMutations
@@ -549,12 +584,12 @@ function repositoriesMenuHref(pathname: string, adminOwner: string | null): stri
   return `/admin/owners/${encodeURIComponent(owner)}/repositories`;
 }
 
-/** Account-menu GitHub access: owner portfolio where token checklist lives (admin only). */
+/** Fallback when admin-owners is empty/unavailable: single admin owner → owner github-access page. */
 function githubAccessMenuHref(adminOwner: string | null): string | null {
   if (!adminOwner || !adminOwner.trim()) {
     return null;
   }
-  return `/${encodeURIComponent(adminOwner.trim())}`;
+  return `/admin/owners/${encodeURIComponent(adminOwner.trim())}/github-access`;
 }
 
 /** Subtitle under the account display name (mock: Administrator). */

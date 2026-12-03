@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Navigate, Route, Routes, useParams } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { DashboardPage } from "./pages/DashboardPage";
 import { RepositoriesPage } from "./pages/RepositoriesPage";
@@ -10,7 +11,13 @@ import { TopicCompetitorCardPage } from "./pages/TopicCompetitorCardPage";
 import { SearchResultsPage } from "./pages/SearchResultsPage";
 import { TrafficHistoryPage } from "./pages/TrafficHistoryPage";
 import { BadgesPage } from "./pages/BadgesPage";
+import { GitHubAccessEntryPage, GitHubAccessPage } from "./pages/GitHubAccessPage";
 import { AuthProvider, useAuth } from "./lib/AuthContext";
+import {
+  listAdminOwners,
+  loginUrlWithContinue,
+  ownersWithGitHubAccess,
+} from "./lib/ownerGitHubAccessApi";
 import { PublicLayout, PublicNotFound } from "./public/PublicLayout";
 import { PublicHomePage } from "./public/PublicHomePage";
 import { PublicScopePage } from "./public/PublicScopePage";
@@ -68,6 +75,75 @@ function AdminOnly({ children }: { children: React.ReactNode }) {
 }
 
 /**
+ * Gate for owner-scoped GitHub access: authenticated + canManageGitHubAccess for this owner.
+ * Global ADMIN alone is not enough.
+ */
+function OwnerAdminGate({ children }: { children: React.ReactNode }) {
+  const { owner: ownerParam = "" } = useParams<{ owner: string }>();
+  const { me, loading } = useAuth();
+  const ownerLogin = ownerParam.trim();
+  const [status, setStatus] = useState<"loading" | "ok" | "denied">("loading");
+
+  useEffect(() => {
+    if (loading) {
+      return;
+    }
+    if (!me.authenticated) {
+      setStatus("denied");
+      return;
+    }
+    if (!ownerLogin) {
+      setStatus("denied");
+      return;
+    }
+    let cancelled = false;
+    setStatus("loading");
+    void listAdminOwners()
+      .then((owners) => {
+        if (cancelled) {
+          return;
+        }
+        const allowed = ownersWithGitHubAccess(owners).some(
+          (row) => row.login.toLowerCase() === ownerLogin.toLowerCase(),
+        );
+        setStatus(allowed ? "ok" : "denied");
+      })
+      .catch(() => {
+        if (!cancelled) {
+          // Global ADMIN without owner-admin assignment is not enough.
+          setStatus("denied");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [loading, me.authenticated, me.userId, ownerLogin]);
+
+  if (loading || status === "loading") {
+    return <p role="status">Checking access…</p>;
+  }
+  if (!me.authenticated) {
+    const path = `/admin/owners/${encodeURIComponent(ownerLogin)}/github-access`;
+    const href = loginUrlWithContinue(me.loginUrl, path);
+    return (
+      <section role="alert">
+        <h1>Sign in required</h1>
+        <a href={href}>Sign in</a>
+      </section>
+    );
+  }
+  if (status === "denied") {
+    return (
+      <section role="alert">
+        <h1>GitHub access unavailable</h1>
+        <p>You cannot manage GitHub access for this owner.</p>
+      </section>
+    );
+  }
+  return children;
+}
+
+/**
  * Landing is always the published owners directory (issue #221).
  * Admin all-repo Portfolio is not the home entry — owner scope lives at /:owner.
  */
@@ -102,6 +178,7 @@ export default function App() {
             element={<AdminOwnerRedirect section="repositories" />}
           />
           <Route path="/admin/badges" element={<AdminOwnerRedirect section="badges" />} />
+          <Route path="/admin/github-access" element={<GitHubAccessEntryPage />} />
           <Route
             path="/admin/owners/:owner/repositories"
             element={
@@ -116,6 +193,14 @@ export default function App() {
               <AdminOnly>
                 <BadgesPage />
               </AdminOnly>
+            }
+          />
+          <Route
+            path="/admin/owners/:owner/github-access"
+            element={
+              <OwnerAdminGate>
+                <GitHubAccessPage />
+              </OwnerAdminGate>
             }
           />
           <Route path="/admin" element={<AdminOwnerRedirect section="repositories" />} />

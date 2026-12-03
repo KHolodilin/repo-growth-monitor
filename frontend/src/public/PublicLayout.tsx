@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
-import { LogoMark, SignInIcon } from "../components/icons";
+import { PublicAccountMenu } from "../components/AccountMenu";
+import { LogoMark } from "../components/icons";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/AuthContext";
 import { findOwnerByLogin } from "../lib/catalogApi";
@@ -74,13 +75,7 @@ export function PublicLayout() {
                 <span className="font-normal">Monitor</span>
               </span>
             </Link>
-            <a
-              href="/login"
-              aria-label="Sign in"
-              className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <SignInIcon className="h-6 w-6" />
-            </a>
+            <PublicAccountMenu />
           </div>
         </header>
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-1 pb-6 md:px-6 md:pt-1 md:pb-8">

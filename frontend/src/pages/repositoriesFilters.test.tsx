@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -198,7 +198,7 @@ describe("repository filters", () => {
     );
     expect(await screen.findByText(TOKEN_MISSING)).toBeInTheDocument();
     expect(screen.getByText("No GitHub token")).toBeInTheDocument();
-    expect(document.title).toBe("Repo Growth Monitor — no token");
+    await waitFor(() => expect(document.title).toBe("Repo Growth Monitor — no token"));
     fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
     expect(screen.getByRole("menuitem", { name: "Collect 1 repository" })).toBeDisabled();
     fireEvent.click(screen.getByRole("menuitem", { name: "Collect 1 repository" }));
