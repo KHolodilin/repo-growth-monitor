@@ -1,7 +1,6 @@
 import { CheckCircle2, Info, KeyRound, Lock, ExternalLink } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate, useParams } from "react-router-dom";
-import { OwnerSwitcher } from "../components/OwnerSwitcher";
 import { Button, Card, Skeleton } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { useAuth } from "../lib/AuthContext";
@@ -171,7 +170,6 @@ export function GitHubAccessPage() {
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [connection, setConnection] = useState<OwnerGitHubAccessConnection | null>(null);
-  const [switchOwners, setSwitchOwners] = useState<AdminOwner[]>([]);
   const [mode, setMode] = useState<Mode>("view");
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState<string | null>(null);
@@ -319,28 +317,6 @@ export function GitHubAccessPage() {
       pollAbort.current?.abort();
     };
   }, [authLoading, me.authenticated, ownerLogin, reload, retryKey]);
-
-  useEffect(() => {
-    if (authLoading || !me.authenticated) {
-      setSwitchOwners([]);
-      return;
-    }
-    let cancelled = false;
-    void listAdminOwners()
-      .then((rows) => {
-        /* v8 ignore next */
-        if (cancelled) return;
-        setSwitchOwners(ownersWithGitHubAccess(rows));
-      })
-      .catch(() => {
-        /* v8 ignore next */
-        if (cancelled) return;
-        setSwitchOwners([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [authLoading, me.authenticated, me.userId]);
 
   useEffect(() => {
     return () => {
@@ -503,7 +479,7 @@ export function GitHubAccessPage() {
   if (loadState === "error") {
     return (
       <section role="alert" className="space-y-3 py-8">
-        <PageHeader owners={switchOwners} currentLogin={ownerLogin} />
+        <PageHeader />
         <p className="text-sm text-red-600">{loadError}</p>
         <Button type="button" onClick={() => setRetryKey((value) => value + 1)}>
           Retry
@@ -530,10 +506,7 @@ export function GitHubAccessPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <PageHeader
-          owners={switchOwners}
-          currentLogin={connection?.owner.login || ownerLogin}
-        />
+        <PageHeader />
         {!configured && mode === "view" && (
           <span className="inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
             No token added
@@ -613,7 +586,6 @@ export function GitHubAccessPage() {
 
       {configured && mode === "view" && credential && (
         <SavedTokenCard
-          ownerLogin={connection?.owner.login || ownerLogin}
           credential={credential}
           checking={checking}
           onCheck={() => void onCheckAccess()}
@@ -625,26 +597,12 @@ export function GitHubAccessPage() {
   );
 }
 
-function PageHeader({
-  owners,
-  currentLogin,
-}: {
-  owners: AdminOwner[];
-  currentLogin: string;
-}) {
+function PageHeader() {
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        <span>Owner</span>
-        <OwnerSwitcher
-          owners={owners}
-          currentLogin={currentLogin}
-          hrefFor={(owner) => `/admin/owners/${encodeURIComponent(owner.login)}/github-access`}
-        />
-      </div>
       <h1 className="text-2xl font-semibold">GitHub access</h1>
       <p className="text-sm text-muted-foreground">
-        Manage the token used to collect data for your repositories.
+        Connect a Fine-grained PAT used to collect repository traffic and growth metrics.
       </p>
     </div>
   );
@@ -740,7 +698,7 @@ function Field({
 
 function HowToCreateTokenPanel() {
   return (
-    <aside className="space-y-4 border-t bg-muted/40 p-5 sm:p-6 lg:border-t-0 lg:border-l">
+    <aside className="space-y-4 border-t bg-transparent p-5 sm:p-6 lg:border-t-0 lg:border-l">
       <div className="flex items-center gap-2">
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
           <KeyRound className="h-4 w-4" aria-hidden="true" />
@@ -815,7 +773,7 @@ function HowToCreateTokenPanel() {
 
 function PrivateByDefaultBanner() {
   return (
-    <div className="flex gap-3 border-t bg-primary/5 px-5 py-4 sm:px-6">
+    <div className="flex gap-3 border-t bg-transparent px-5 py-4 sm:px-6">
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
         <Lock className="h-4 w-4" aria-hidden="true" />
       </span>
@@ -831,14 +789,12 @@ function PrivateByDefaultBanner() {
 }
 
 function SavedTokenCard({
-  ownerLogin,
   credential,
   checking,
   onCheck,
   onReplace,
   onRemove,
 }: {
-  ownerLogin: string;
   credential: OwnerGitHubCredential;
   checking: boolean;
   onCheck: () => void;
@@ -857,8 +813,8 @@ function SavedTokenCard({
               <KeyRound className="h-5 w-5" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <h2 className="truncate text-lg font-semibold">{ownerLogin}</h2>
-              <p className="text-sm text-muted-foreground">GitHub connection for this owner</p>
+              <h2 className="truncate text-lg font-semibold">GitHub connection</h2>
+              <p className="text-sm text-muted-foreground">Fine-grained PAT for GitHub API access.</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -889,8 +845,7 @@ function SavedTokenCard({
           </div>
         </div>
 
-        <div className="grid gap-3 border-y py-3 text-sm sm:grid-cols-3 sm:divide-x">
-          <MetaCell label="GitHub resource owner" value={ownerLogin} />
+        <div className="grid gap-3 border-y py-3 text-sm sm:grid-cols-2 sm:divide-x">
           <MetaCell label="Expires" value={formatExpires(credential.expiresAt)} />
           <MetaCell label="Last checked" value={formatLastChecked(lastCheck?.checkedAt)} />
         </div>

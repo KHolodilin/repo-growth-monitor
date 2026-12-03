@@ -139,7 +139,7 @@ describe("App GitHub access routes", () => {
     expect(
       await screen.findByRole("heading", { name: "Add your GitHub token" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Switch owner/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Switch owner/i })).not.toBeInTheDocument();
   });
 
   it("shows in-page token CTA and admin-owner redirect gates", async () => {

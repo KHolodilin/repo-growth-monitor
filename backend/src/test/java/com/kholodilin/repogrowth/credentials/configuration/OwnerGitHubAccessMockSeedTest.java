@@ -74,6 +74,7 @@ class OwnerGitHubAccessMockSeedTest {
 
     verify(catalog).syncMissingUsers();
     verify(ownerAdmins).grant(1L, 11L);
+    verify(ownerAdmins).grant(1L, 22L);
     verify(ownerAdmins).grant(2L, 22L);
     verify(vault)
         .attachOwnerToExistingRef(
@@ -122,6 +123,7 @@ class OwnerGitHubAccessMockSeedTest {
         .run(new DefaultApplicationArguments());
 
     verify(ownerAdmins).grant(1L, 11L);
+    verify(ownerAdmins).grant(1L, 22L);
     verify(ownerAdmins).grant(2L, 22L);
   }
 

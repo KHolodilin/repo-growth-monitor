@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { OwnerSwitcher } from "../components/OwnerSwitcher";
 import { RepositoryAccessNote } from "../components/RepositoryAccessNote";
 import { Button, Card } from "../components/ui";
 import { api, type Repository } from "../lib/api";
@@ -10,6 +11,11 @@ import {
   type GitHubAccess,
 } from "../lib/githubAccess";
 import { useMutationAccess } from "../lib/mutationAccess";
+import {
+  listAdminOwners,
+  ownersWithGitHubAccess,
+  type AdminOwner,
+} from "../lib/ownerGitHubAccessApi";
 import { activityClass, formatActivityPresentation } from "../lib/utils";
 
 const SEARCH_KEY = "rgm.repositories.search";
@@ -34,6 +40,7 @@ export function RepositoriesPage() {
   });
   const [visibilityStored, setVisibilityStored] = useState(() => readSession(VISIBILITY_KEY));
   const [trackingChoice, setTrackingChoice] = useState<TrackingFilter | null>(null);
+  const [switchOwners, setSwitchOwners] = useState<AdminOwner[]>([]);
 
   const accessRef = useRef(access);
   useEffect(() => {
@@ -93,6 +100,24 @@ export function RepositoriesPage() {
         }
       }
     })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void listAdminOwners()
+      .then((rows) => {
+        /* v8 ignore next */
+        if (cancelled) return;
+        setSwitchOwners(ownersWithGitHubAccess(rows));
+      })
+      .catch(() => {
+        /* v8 ignore next */
+        if (cancelled) return;
+        setSwitchOwners([]);
+      });
     return () => {
       cancelled = true;
     };
@@ -244,7 +269,19 @@ export function RepositoriesPage() {
         </section>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="space-y-1">
+          {ownerFilter && switchOwners.length >= 2 && (
+            <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              <span>Owner</span>
+              <OwnerSwitcher
+                owners={switchOwners}
+                currentLogin={ownerFilter}
+                hrefFor={(owner) =>
+                  `/admin/owners/${encodeURIComponent(owner.login)}/repositories`
+                }
+              />
+            </div>
+          )}
           <h1 className="text-2xl font-semibold">
             {ownerFilter ? `${ownerFilter} repositories` : "Repositories"}
           </h1>

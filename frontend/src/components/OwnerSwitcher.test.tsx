@@ -33,7 +33,8 @@ afterEach(() => {
 });
 
 describe("OwnerSwitcher", () => {
-  it("shows a plain label when only one owner is available", () => {
+  it("still shows Switch owner when only one owner is available", async () => {
+    const user = userEvent.setup();
     render(
       <MemoryRouter>
         <OwnerSwitcher
@@ -43,8 +44,9 @@ describe("OwnerSwitcher", () => {
         />
       </MemoryRouter>,
     );
-    expect(screen.getByText("northstar")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Switch owner" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Switch owner" }));
+    expect(screen.getByText("Switch owner")).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /northstar/i })).toBeInTheDocument();
   });
 
   it("opens Switch owner menu with search and selects another owner", async () => {

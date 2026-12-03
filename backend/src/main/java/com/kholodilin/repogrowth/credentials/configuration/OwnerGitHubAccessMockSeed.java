@@ -58,7 +58,9 @@ public class OwnerGitHubAccessMockSeed implements ApplicationRunner {
             .findOwnerIdByLogin(NorthstarMockSeed.ORBIT_OWNER_LOGIN)
             .orElseThrow(() -> new IllegalStateException("orbit owner missing from mock seed"));
 
+    // admin manages both owners so Switch owner is demoable; admin2 keeps the empty-token path.
     ownerAdmins.grant(admin.id(), northstarId);
+    ownerAdmins.grant(admin.id(), orbitId);
     ownerAdmins.grant(admin2.id(), orbitId);
 
     String ref = defaultRef == null || defaultRef.isBlank() ? "mock-github" : defaultRef;
@@ -77,8 +79,9 @@ public class OwnerGitHubAccessMockSeed implements ApplicationRunner {
       }
     }
     log.info(
-        "Seeded owner-admin: admin→{} admin2→{} (orbit has no token)",
+        "Seeded owner-admin: admin→{}/{} (token on northstar) admin2→{} (no token)",
         NorthstarMockSeed.OWNER_LOGIN,
+        NorthstarMockSeed.ORBIT_OWNER_LOGIN,
         NorthstarMockSeed.ORBIT_OWNER_LOGIN);
   }
 }

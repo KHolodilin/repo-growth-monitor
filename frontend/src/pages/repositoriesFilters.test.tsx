@@ -592,6 +592,11 @@ describe("repository filters", () => {
       if (String(path).includes("/system/status")) {
         return Promise.resolve({ tokenState: "MISSING", rateLimitReset: null });
       }
+      if (String(path).includes("/api/v1/me/admin-owners")) {
+        return Promise.resolve([
+          { id: 1, login: tracked.owner.login, type: "USER", canManageGitHubAccess: true },
+        ]);
+      }
       return Promise.resolve([tracked, privateRepo]);
     });
     const ownerLogin = tracked.owner.login;
@@ -611,5 +616,34 @@ describe("repository filters", () => {
       "href",
       "/admin/github-access",
     );
+    expect(screen.queryByRole("button", { name: "Switch owner" })).not.toBeInTheDocument();
+  });
+
+  it("shows Switch owner on Repositories when multiple owners are manageable", async () => {
+    const user = userEvent.setup();
+    const ownerLogin = tracked.owner.login;
+    api.mockImplementation((path: string) => {
+      if (String(path).includes("/system/status")) {
+        return Promise.resolve({ tokenState: "OK", rateLimitReset: null });
+      }
+      if (String(path).includes("/api/v1/me/admin-owners")) {
+        return Promise.resolve([
+          { id: 1, login: ownerLogin, type: "USER", canManageGitHubAccess: true },
+          { id: 2, login: "orbit", type: "USER", canManageGitHubAccess: true },
+        ]);
+      }
+      return Promise.resolve([tracked, privateRepo]);
+    });
+    render(
+      <MemoryRouter initialEntries={[`/admin/owners/${ownerLogin}/repositories`]}>
+        <Routes>
+          <Route path="/admin/owners/:owner/repositories" element={<RepositoriesPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("button", { name: "Switch owner" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Switch owner" }));
+    expect(screen.getByText("Switch owner")).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /orbit/i })).toBeInTheDocument();
   });
 });

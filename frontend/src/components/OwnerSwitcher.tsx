@@ -132,7 +132,9 @@ export function OwnerSwitcher({ owners, currentLogin, hrefFor }: OwnerSwitcherPr
     }
   }
 
-  if (owners.length <= 1) {
+  // Always expose Switch owner chrome when there is at least one manageable owner
+  // (including a single-item list) — same affordance as Switch repository.
+  if (owners.length === 0) {
     return (
       <span className="inline-flex min-w-0 max-w-full items-center font-medium text-muted-foreground">
         <span className="min-w-0 truncate" title={currentLabel}>
