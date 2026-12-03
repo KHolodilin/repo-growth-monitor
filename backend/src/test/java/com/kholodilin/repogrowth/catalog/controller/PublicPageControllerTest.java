@@ -39,9 +39,12 @@ class PublicPageControllerTest {
   @Test
   void unknownOrReservedPathsAreNotSoft404s() throws Exception {
     when(pages.resolve("/Hidden")).thenThrow(ApiException.notFound("Page not found"));
-    for (String path : new String[] {"/Hidden", "/api/unknown", "/admin/unknown", "/favicon.ico"})
-      mvc.perform(get(path).accept("text/html")).andExpect(status().isNotFound());
+    for (String path :
+        new String[] {
+          "/Hidden", "/api/unknown", "/admin/unknown", "/me/github-access", "/favicon.ico"
+        }) mvc.perform(get(path).accept("text/html")).andExpect(status().isNotFound());
     verify(pages, never()).resolve("/api/unknown");
+    verify(pages, never()).resolve("/me/github-access");
   }
 
   @Test

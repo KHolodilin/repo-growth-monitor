@@ -12,7 +12,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -32,6 +31,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.util.UriComponentsBuilder;
 
+/**
+ * Mock GitHub OAuth endpoints used when {@code auth.github.mode=mock}. Browser authorize shows a
+ * GitHub-styled username/password form backed by {@code auth/mock-users.yml}; live mode uses real
+ * GitHub and never loads this controller.
+ */
 @Controller
 @Profile("!cli")
 @ConditionalOnProperty(name = "auth.provider", havingValue = "github")
@@ -66,7 +70,6 @@ public class GitHubOAuthEmulatorController {
       @RequestParam(value = "response_type", required = false) String responseType,
       @RequestParam(value = "code_challenge", required = false) String codeChallenge,
       @RequestParam(value = "code_challenge_method", required = false) String codeChallengeMethod,
-      @RequestParam(value = "login", required = false) String login,
       @RequestParam(value = "error", required = false) String error) {
     if (!mockEnabled) {
       return ResponseEntity.notFound().build();
@@ -91,30 +94,49 @@ public class GitHubOAuthEmulatorController {
           .build();
     }
 
-    if (login != null && !login.isBlank()) {
-      MockUserDefinition user = catalog.find(login.trim()).orElse(null);
-      if (user == null || !user.enabled()) {
-        return ResponseEntity.badRequest()
-            .contentType(MediaType.TEXT_HTML)
-            .body(errorPage("Unknown or disabled mock user"));
-      }
-      String method =
-          codeChallengeMethod == null || codeChallengeMethod.isBlank()
-              ? null
-              : codeChallengeMethod.trim().toUpperCase(Locale.ROOT);
-      String code =
-          codeStore.issue(
-              clientId,
-              redirectUri,
-              user.githubId(),
-              blankTo(user.githubLogin(), user.username()),
-              blankTo(user.displayName(), user.username()),
-              codeChallenge,
-              method);
+    return ResponseEntity.ok()
+        .contentType(MediaType.TEXT_HTML)
+        .body(
+            loginFormPage(
+                clientId,
+                redirectUri,
+                state,
+                responseType,
+                codeChallenge,
+                codeChallengeMethod,
+                null,
+                null));
+  }
+
+  @PostMapping(
+      path = "/mock/github/login/oauth/authorize",
+      consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
+  public ResponseEntity<String> authorizeSubmit(
+      @RequestParam(value = "client_id", required = false) String clientId,
+      @RequestParam(value = "redirect_uri", required = false) String redirectUri,
+      @RequestParam(value = "state", required = false) String state,
+      @RequestParam(value = "response_type", required = false) String responseType,
+      @RequestParam(value = "code_challenge", required = false) String codeChallenge,
+      @RequestParam(value = "code_challenge_method", required = false) String codeChallengeMethod,
+      @RequestParam(value = "login", required = false) String login,
+      @RequestParam(value = "password", required = false) String password,
+      @RequestParam(value = "cancel", required = false) String cancel) {
+    if (!mockEnabled) {
+      return ResponseEntity.notFound().build();
+    }
+    String validationError =
+        validateAuthorize(clientId, redirectUri, state, responseType, codeChallengeMethod);
+    if (validationError != null) {
+      return ResponseEntity.badRequest()
+          .contentType(MediaType.TEXT_HTML)
+          .body(errorPage(validationError));
+    }
+
+    if (cancel != null) {
       return ResponseEntity.status(HttpStatus.FOUND)
           .location(
               UriComponentsBuilder.fromUriString(redirectUri)
-                  .queryParam("code", code)
+                  .queryParam("error", "access_denied")
                   .queryParam("state", state)
                   .build()
                   .encode()
@@ -122,11 +144,49 @@ public class GitHubOAuthEmulatorController {
           .build();
     }
 
-    return ResponseEntity.ok()
-        .contentType(MediaType.TEXT_HTML)
-        .body(
-            pickerPage(
-                clientId, redirectUri, state, responseType, codeChallenge, codeChallengeMethod));
+    String username = login == null ? "" : login.trim();
+    String submittedPassword = password == null ? "" : password;
+    MockUserDefinition user = catalog.find(username).orElse(null);
+    if (user == null
+        || user.password() == null
+        || !user.password().equals(submittedPassword)
+        || !user.enabled()) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+          .contentType(MediaType.TEXT_HTML)
+          .body(
+              loginFormPage(
+                  clientId,
+                  redirectUri,
+                  state,
+                  responseType,
+                  codeChallenge,
+                  codeChallengeMethod,
+                  username,
+                  "Incorrect username or password."));
+    }
+
+    String method =
+        codeChallengeMethod == null || codeChallengeMethod.isBlank()
+            ? null
+            : codeChallengeMethod.trim().toUpperCase(Locale.ROOT);
+    String code =
+        codeStore.issue(
+            clientId,
+            redirectUri,
+            user.githubId(),
+            blankTo(user.githubLogin(), user.username()),
+            blankTo(user.displayName(), user.username()),
+            codeChallenge,
+            method);
+    return ResponseEntity.status(HttpStatus.FOUND)
+        .location(
+            UriComponentsBuilder.fromUriString(redirectUri)
+                .queryParam("code", code)
+                .queryParam("state", state)
+                .build()
+                .encode()
+                .toUri())
+        .build();
   }
 
   @PostMapping(
@@ -256,65 +316,108 @@ public class GitHubOAuthEmulatorController {
     return null;
   }
 
-  private String pickerPage(
+  private String loginFormPage(
       String clientId,
       String redirectUri,
       String state,
       String responseType,
       String codeChallenge,
-      String codeChallengeMethod) {
+      String codeChallengeMethod,
+      String loginValue,
+      String errorMessage) {
     StringBuilder html = new StringBuilder();
+    html.append("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">");
+    html.append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">");
+    html.append("<title>Sign in to GitHub · Mock</title>");
+    html.append("<style>");
     html.append(
-        "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Mock GitHub Login</title>");
+        "body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;");
     html.append(
-        "<style>body{font-family:system-ui,sans-serif;margin:2rem}a{display:block;margin:.5rem"
-            + " 0}</style>");
-    html.append("</head><body><h1>Mock GitHub — choose a user</h1><ul>");
-    List<MockUserDefinition> users = catalog.all();
-    for (MockUserDefinition user : users) {
-      String label =
-          escape(blankTo(user.displayName(), user.username()))
-              + " ("
-              + escape(blankTo(user.githubLogin(), user.username()))
-              + ")"
-              + (user.enabled() ? "" : " — disabled");
-      if (!user.enabled()) {
-        html.append("<li>").append(label).append("</li>");
-        continue;
-      }
-      UriComponentsBuilder link =
-          UriComponentsBuilder.fromPath("/mock/github/login/oauth/authorize")
-              .queryParam("client_id", clientId)
-              .queryParam("redirect_uri", redirectUri)
-              .queryParam("state", state)
-              .queryParam("response_type", responseType)
-              .queryParam("login", user.username());
-      if (codeChallenge != null && !codeChallenge.isBlank()) {
-        link.queryParam("code_challenge", codeChallenge);
-      }
-      if (codeChallengeMethod != null && !codeChallengeMethod.isBlank()) {
-        link.queryParam("code_challenge_method", codeChallengeMethod);
-      }
-      // Encode query values: Spring Security state is Base64 and often contains '='.
-      // build(true) treats values as already-encoded and throws on that padding.
-      html.append("<li><a href=\"")
-          .append(escape(link.build().encode().toUriString()))
-          .append("\">")
-          .append(label)
-          .append("</a></li>");
+        "background:#0d1117;color:#e6edf3;font-family:-apple-system,BlinkMacSystemFont,\"Segoe"
+            + " UI\",Helvetica,Arial,sans-serif;}");
+    html.append(
+        ".card{width:100%;max-width:20.5rem;padding:1.5rem;border:1px solid"
+            + " #30363d;border-radius:6px;background:#161b22;}");
+    html.append(".mark{display:flex;justify-content:center;margin-bottom:1rem;color:#e6edf3;}");
+    html.append("h1{margin:0 0 1rem;font-size:1.25rem;font-weight:300;text-align:center;}");
+    html.append(
+        "label{display:block;font-size:0.875rem;font-weight:600;margin:0.75rem 0 0.35rem;}");
+    html.append(
+        "input[type=text],input[type=password]{width:100%;box-sizing:border-box;padding:0.4rem"
+            + " 0.75rem;border:1px solid #30363d;border-radius:6px;background:#0d1117;color:#e6edf3;}");
+    html.append("input:focus{outline:2px solid #1f6feb;outline-offset:-1px;border-color:#1f6feb;}");
+    html.append(
+        "button[type=submit]{width:100%;margin-top:1rem;padding:0.55rem"
+            + " 1rem;border:0;border-radius:6px;background:#238636;color:#fff;font-weight:600;cursor:pointer;}");
+    html.append("button[type=submit]:hover{background:#2ea043;}");
+    html.append(
+        ".error{margin:0 0 0.75rem;padding:0.6rem 0.75rem;border:1px solid"
+            + " #da3633;border-radius:6px;background:rgba(248,81,73,.1);color:#ffa198;font-size:0.875rem;}");
+    html.append(
+        ".cancel{display:block;margin-top:1rem;text-align:center;color:#2f81f7;font-size:0.875rem;text-decoration:none;}");
+    html.append(".hint{margin:1rem 0 0;color:#8b949e;font-size:0.75rem;text-align:center;}");
+    html.append("</style></head><body><main class=\"card\">");
+    html.append("<div class=\"mark\" aria-hidden=\"true\">");
+    html.append(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"48\" height=\"48\" viewBox=\"0 0 16"
+            + " 16\" fill=\"currentColor\">");
+    html.append(
+        "<path d=\"M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38"
+            + " 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01"
+            + " 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95"
+            + " 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27"
+            + " 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82"
+            + " 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0"
+            + " 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z\"/>");
+    html.append("</svg></div>");
+    html.append("<h1>Sign in to GitHub</h1>");
+    if (errorMessage != null && !errorMessage.isBlank()) {
+      html.append("<p class=\"error\" role=\"alert\">").append(escape(errorMessage)).append("</p>");
     }
-    html.append("</ul>");
-    String cancel =
-        UriComponentsBuilder.fromPath("/mock/github/login/oauth/authorize")
-            .queryParam("client_id", clientId)
-            .queryParam("redirect_uri", redirectUri)
-            .queryParam("state", state)
-            .queryParam("response_type", responseType)
-            .queryParam("error", "access_denied")
-            .build()
-            .encode()
-            .toUriString();
-    html.append("<p><a href=\"").append(escape(cancel)).append("\">Cancel</a></p></body></html>");
+    html.append("<form method=\"post\" action=\"/mock/github/login/oauth/authorize\">");
+    html.append("<input type=\"hidden\" name=\"client_id\" value=\"")
+        .append(escape(clientId))
+        .append("\">");
+    html.append("<input type=\"hidden\" name=\"redirect_uri\" value=\"")
+        .append(escape(redirectUri))
+        .append("\">");
+    html.append("<input type=\"hidden\" name=\"state\" value=\"")
+        .append(escape(state))
+        .append("\">");
+    html.append("<input type=\"hidden\" name=\"response_type\" value=\"")
+        .append(escape(responseType))
+        .append("\">");
+    if (codeChallenge != null && !codeChallenge.isBlank()) {
+      html.append("<input type=\"hidden\" name=\"code_challenge\" value=\"")
+          .append(escape(codeChallenge))
+          .append("\">");
+    }
+    if (codeChallengeMethod != null && !codeChallengeMethod.isBlank()) {
+      html.append("<input type=\"hidden\" name=\"code_challenge_method\" value=\"")
+          .append(escape(codeChallengeMethod))
+          .append("\">");
+    }
+    html.append("<label for=\"login\">Username or email address</label>");
+    html.append(
+        "<input id=\"login\" name=\"login\" type=\"text\" autocomplete=\"username\" required");
+    if (loginValue != null && !loginValue.isBlank()) {
+      html.append(" value=\"").append(escape(loginValue)).append("\"");
+    }
+    html.append(">");
+    html.append("<label for=\"password\">Password</label>");
+    html.append(
+        "<input id=\"password\" name=\"password\" type=\"password\""
+            + " autocomplete=\"current-password\" required>");
+    html.append("<button type=\"submit\">Sign in</button>");
+    html.append("<button class=\"cancel\" type=\"submit\" name=\"cancel\" value=\"1\"");
+    html.append(
+        " style=\"display:block;width:100%;margin-top:1rem;padding:0;border:0;background:transparent;");
+    html.append("color:#2f81f7;font-size:0.875rem;cursor:pointer;\">Cancel</button>");
+    html.append("</form>");
+    html.append(
+        "<p class=\"hint\">Mock GitHub (AUTH_GITHUB_MODE=mock). Use credentials from"
+            + " mock-users.yml.</p>");
+    html.append("</main></body></html>");
     return html.toString();
   }
 

@@ -23,9 +23,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 @Controller
 public class PublicPageController {
   // Exclude reserved first segments at handler selection, before a generic entity route can shadow
-  // static resources.
+  // SPA shells (/me/**, /admin/**) and static resources.
   private static final String OWNER =
-      "/{owner:(?!(?i:api|admin|login|logout|oauth2|settings|assets|actuator|dashboard|repositories|search-runs|error|v3|swagger-ui.*)$)[A-Za-z0-9][A-Za-z0-9-]{0,99}}";
+      "/{owner:(?!(?i:api|admin|me|login|logout|oauth2|settings|assets|actuator|dashboard|repositories|search-runs|error|v3|swagger-ui.*)$)[A-Za-z0-9][A-Za-z0-9-]{0,99}}";
   private static final String REPO = OWNER + "/{repository}";
   private final PublicHtmlService pages;
   private final Resource index;

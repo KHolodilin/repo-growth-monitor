@@ -1,6 +1,7 @@
 [
   "api",
   "admin",
+  "me",
   "login",
   "logout",
   "oauth2",

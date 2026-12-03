@@ -1,15 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 
-async function mockGitHubLogin(page: Page, login = "newcomer") {
+async function mockGitHubLogin(page: Page, login = "newcomer", password = login) {
   await page.goto("/login");
   await page.getByRole("link", { name: /sign in with github/i }).click();
   await page.waitForURL(/\/mock\/github\/login\/oauth\/authorize/);
-  const target = page.locator(`a[href*='login=${login}']`).first();
-  if (await target.count()) {
-    await target.click();
-  } else {
-    await page.locator("a[href*='login=']").first().click();
-  }
+  await page.getByLabel(/username or email/i).fill(login);
+  await page.getByLabel(/^password$/i).fill(password);
+  await page.getByRole("button", { name: /^sign in$/i }).click();
   await page.waitForURL((url) => !url.pathname.includes("/mock/github"));
 }
 

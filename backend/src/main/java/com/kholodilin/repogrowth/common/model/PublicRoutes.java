@@ -9,6 +9,7 @@ public final class PublicRoutes {
       Set.of(
           "api",
           "admin",
+          "me",
           "login",
           "logout",
           "oauth2",

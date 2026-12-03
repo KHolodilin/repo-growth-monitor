@@ -36,6 +36,7 @@ users:
       issuer: mock
       subject: blocked
   - username: newcomer
+    password: newcomer
     displayName: Mock Newcomer
     enabled: true
     githubId: 99000099

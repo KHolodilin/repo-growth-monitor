@@ -85,16 +85,19 @@ class GitHubMockOAuthBootIT {
     assertThat(clients.findByRegistrationId(GitHubClientConfig.REGISTRATION_ID)).isNotNull();
     mockMvc.perform(get("/login")).andExpect(status().isOk());
     mockMvc.perform(get("/api/v1/me")).andExpect(status().isOk());
-    // /me is mapped through SpaController; test classpath ships a tiny static/index.html.
-    mockMvc
-        .perform(get("/me").accept(MediaType.TEXT_HTML))
-        .andExpect(status().isOk())
-        .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
-        .andExpect(content().string(containsString("test-spa")));
+    // /me and nested cabinet shells are SpaController routes; test classpath ships index.html.
+    // "me" must stay reserved so PublicPageController cannot steal /me/{segment}.
+    for (String path : new String[] {"/me", "/me/github-access", "/me/repositories"}) {
+      mockMvc
+          .perform(get(path).accept(MediaType.TEXT_HTML))
+          .andExpect(status().isOk())
+          .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
+          .andExpect(content().string(containsString("test-spa")));
+    }
   }
 
   @Test
-  void authorizeRendersPickerWithSeededUsers() throws Exception {
+  void authorizeRendersLoginFormForSeededUsers() throws Exception {
     String redirect =
         mockMvc
             .perform(get("/oauth2/authorization/github"))
@@ -131,8 +134,9 @@ class GitHubMockOAuthBootIT {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    assertThat(html).contains("login=newcomer");
-    assertThat(html).contains("Mock Newcomer");
-    assertThat(html).contains("a href=");
+    assertThat(html).contains("Sign in to GitHub");
+    assertThat(html).contains("name=\"login\"");
+    assertThat(html).contains("name=\"password\"");
+    assertThat(html).doesNotContain("choose a user");
   }
 }

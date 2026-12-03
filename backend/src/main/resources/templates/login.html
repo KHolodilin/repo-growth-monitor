@@ -28,7 +28,7 @@
       </svg>
       Sign in with GitHub
     </a>
-    <p class="hint" th:if="${githubMock}">Mock GitHub: pick a catalog user after the GitHub button.</p>
+    <p class="hint" th:if="${githubMock}">Mock GitHub: sign in with a mock-users.yml username/password after the GitHub button.</p>
   </div>
 
   <form th:if="${mock}" method="post" action="/login">

@@ -23,7 +23,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Base64;
-import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -64,7 +63,7 @@ class GitHubOAuthEmulatorControllerTest {
   }
 
   @Test
-  void authorizeRendersPickerAndIssuesCode() throws Exception {
+  void authorizeRendersLoginFormAndIssuesCode() throws Exception {
     MockUserDefinition admin =
         new MockUserDefinition(
             "admin",
@@ -74,16 +73,12 @@ class GitHubOAuthEmulatorControllerTest {
             99_000_002L,
             "admin",
             new LegacyIdentity("mock", "admin"));
-    MockUserDefinition blocked =
-        new MockUserDefinition(
-            "blocked", "blocked", "Blocked", false, 99_000_004L, "blocked", null);
-    when(catalog.all()).thenReturn(List.of(admin, blocked));
     when(catalog.find("admin")).thenReturn(Optional.of(admin));
 
     // Spring Security OAuth state is Base64 and commonly includes '=' padding.
     String oauthState = "qaiaXTt5sa9Q3Wt7akgb9Wm1VbgANBDsmxeoRI9TeIw=";
 
-    MvcResult picker =
+    MvcResult form =
         mockMvc
             .perform(
                 get("/mock/github/login/oauth/authorize")
@@ -95,21 +90,25 @@ class GitHubOAuthEmulatorControllerTest {
                     .param("code_challenge_method", "S256"))
             .andExpect(status().isOk())
             .andReturn();
-    String html = picker.getResponse().getContentAsString();
-    assertThat(html).contains("Mock Admin");
-    assertThat(html).contains("login=admin");
-    assertThat(html).contains("state=qaiaXTt5sa9Q3Wt7akgb9Wm1VbgANBDsmxeoRI9TeIw%3D");
-    assertThat(html).contains("Cancel");
-    assertThat(html).contains("disabled");
+    String html = form.getResponse().getContentAsString();
+    assertThat(html).contains("Sign in to GitHub");
+    assertThat(html).contains("name=\"login\"");
+    assertThat(html).contains("name=\"password\"");
+    assertThat(html).contains("type=\"password\"");
+    assertThat(html).contains("name=\"state\" value=\"" + oauthState + "\"");
+    assertThat(html).doesNotContain("choose a user");
+    assertThat(html).doesNotContain("login=admin");
 
     mockMvc
         .perform(
-            get("/mock/github/login/oauth/authorize")
+            post("/mock/github/login/oauth/authorize")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .param("client_id", "rgm-client")
                 .param("redirect_uri", "http://localhost:8080/login/oauth2/code/github")
                 .param("state", oauthState)
                 .param("response_type", "code")
                 .param("login", "admin")
+                .param("password", "admin")
                 .param("code_challenge", pkceChallenge("verifier-value"))
                 .param("code_challenge_method", "S256"))
         .andExpect(status().isFound())
@@ -327,16 +326,18 @@ class GitHubOAuthEmulatorControllerTest {
     when(catalog.find("ghost")).thenReturn(Optional.empty());
     mockMvc
         .perform(
-            get("/mock/github/login/oauth/authorize")
+            post("/mock/github/login/oauth/authorize")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .param("client_id", "rgm-client")
                 .param("redirect_uri", "http://localhost:8080/login/oauth2/code/github")
                 .param("state", "s")
                 .param("response_type", "code")
-                .param("login", "ghost"))
-        .andExpect(status().isBadRequest())
+                .param("login", "ghost")
+                .param("password", "nope"))
+        .andExpect(status().isUnauthorized())
         .andExpect(result ->
             assertThat(result.getResponse().getContentAsString())
-                .contains("Unknown or disabled mock user"));
+                .contains("Incorrect username or password"));
 
     MockUserDefinition blocked =
         new MockUserDefinition(
@@ -344,13 +345,31 @@ class GitHubOAuthEmulatorControllerTest {
     when(catalog.find("blocked")).thenReturn(Optional.of(blocked));
     mockMvc
         .perform(
-            get("/mock/github/login/oauth/authorize")
+            post("/mock/github/login/oauth/authorize")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .param("client_id", "rgm-client")
                 .param("redirect_uri", "http://localhost:8080/login/oauth2/code/github")
                 .param("state", "s")
                 .param("response_type", "code")
-                .param("login", "blocked"))
-        .andExpect(status().isBadRequest());
+                .param("login", "blocked")
+                .param("password", "blocked"))
+        .andExpect(status().isUnauthorized());
+
+    mockMvc
+        .perform(
+            post("/mock/github/login/oauth/authorize")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .param("client_id", "rgm-client")
+                .param("redirect_uri", "http://localhost:8080/login/oauth2/code/github")
+                .param("state", "s")
+                .param("response_type", "code")
+                .param("cancel", "1"))
+        .andExpect(status().isFound())
+        .andExpect(
+            header()
+                .string(
+                    "Location",
+                    "http://localhost:8080/login/oauth2/code/github?error=access_denied&state=s"));
   }
 
   @Test
