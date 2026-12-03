@@ -5,6 +5,7 @@ import com.kholodilin.repogrowth.credentials.model.UserCredentialMetadata;
 import com.kholodilin.repogrowth.credentials.model.UserRepositoryMembership;
 import com.kholodilin.repogrowth.credentials.repository.UserRepositoryMembershipJdbcRepository;
 import com.kholodilin.repogrowth.credentials.repository.UserRepositoryMembershipJdbcRepository.MembershipRow;
+import com.kholodilin.repogrowth.identity.service.PersonalCabinetSignals;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -13,7 +14,7 @@ import org.springframework.stereotype.Service;
 /** Personal repository membership for user cabinets (#254). */
 @Service
 @ConditionalOnProperty(name = "rgm.credentials.enabled", havingValue = "true")
-public class UserMembershipService {
+public class UserMembershipService implements PersonalCabinetSignals {
 
   private final UserRepositoryMembershipJdbcRepository memberships;
   private final CredentialVault vault;
@@ -63,6 +64,16 @@ public class UserMembershipService {
 
   public Optional<UserCredentialMetadata> activeCredential(long userId) {
     return vault.findActiveUserCredential(userId);
+  }
+
+  @Override
+  public boolean githubAccessConfigured(long userId) {
+    return activeCredential(userId).isPresent();
+  }
+
+  @Override
+  public int trackedRepositoryCount(long userId) {
+    return countTracked(userId);
   }
 
   public void upsertDiscovered(

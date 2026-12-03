@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.identity.github;
+package com.kholodilin.repogrowth.identity.service;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -32,7 +32,7 @@ public final class GitHubOAuthCodeStore {
     this(clock, Duration.ofMinutes(10));
   }
 
-  GitHubOAuthCodeStore(Clock clock, Duration ttl) {
+  public GitHubOAuthCodeStore(Clock clock, Duration ttl) {
     this.clock = clock;
     this.ttl = ttl;
   }

@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.identity.github;
+package com.kholodilin.repogrowth.identity.model;
 
 import java.util.Locale;
 

@@ -1,11 +1,11 @@
 package com.kholodilin.repogrowth.identity.controller;
 
-import com.kholodilin.repogrowth.identity.config.AuthProperties;
 import com.kholodilin.repogrowth.identity.config.GitHubClientConfig;
-import com.kholodilin.repogrowth.identity.github.GitHubOAuthMode;
+import com.kholodilin.repogrowth.identity.model.GitHubOAuthRuntime;
 import com.kholodilin.repogrowth.identity.security.AuthProvider;
 import com.kholodilin.repogrowth.identity.security.GitHubAccessLoginRedirect;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -17,11 +17,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 public class LoginPageController {
 
   private final AuthProvider provider;
-  private final AuthProperties properties;
+  private final ObjectProvider<GitHubOAuthRuntime> githubOAuth;
 
-  public LoginPageController(AuthProvider provider, AuthProperties properties) {
+  public LoginPageController(
+      AuthProvider provider, ObjectProvider<GitHubOAuthRuntime> githubOAuth) {
     this.provider = provider;
-    this.properties = properties;
+    this.githubOAuth = githubOAuth;
   }
 
   @GetMapping("/login")
@@ -34,9 +35,9 @@ public class LoginPageController {
     boolean github = provider == AuthProvider.GITHUB;
     boolean mockForm = provider == AuthProvider.MOCK;
     boolean oidc = provider.isOidc();
+    GitHubOAuthRuntime runtime = githubOAuth.getIfAvailable();
     model.addAttribute("github", github);
-    model.addAttribute(
-        "githubMock", github && properties.github().oauthMode() == GitHubOAuthMode.MOCK);
+    model.addAttribute("githubMock", github && runtime != null && runtime.mockMode());
     model.addAttribute("mock", mockForm);
     model.addAttribute("oidc", oidc);
     model.addAttribute(

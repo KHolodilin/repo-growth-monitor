@@ -3,15 +3,16 @@ package com.kholodilin.repogrowth.identity.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.kholodilin.repogrowth.identity.config.AuthProperties;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
+import com.kholodilin.repogrowth.identity.model.GitHubOAuthMode;
+import com.kholodilin.repogrowth.identity.model.GitHubOAuthRuntime;
 import com.kholodilin.repogrowth.identity.service.AdminOwnerService;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -40,22 +42,8 @@ class OidcLoginSuccessHandlerTest {
 
   @Test
   void replacesPrincipalAndRedirectsAdminToRepositoryManagement() throws Exception {
-    AuthProperties properties =
-        new AuthProperties(
-            "zitadel",
-            false,
-            Duration.ofHours(8),
-            Duration.ofHours(24),
-            new AuthProperties.Oidc("https://idp.example", "c", "s", null, null),
-            null,
-            null);
     OidcLoginSuccessHandler handler =
-        new OidcLoginSuccessHandler(
-            users,
-            AuthProvider.ZITADEL,
-            properties,
-            Clock.fixed(Instant.parse("2026-01-02T00:00:00Z"), ZoneOffset.UTC),
-            adminOwners);
+        handler(AuthProvider.ZITADEL, "https://idp.example", null);
     AppUser stored =
         new AppUser(
             7L,
@@ -92,18 +80,8 @@ class OidcLoginSuccessHandlerTest {
 
   @Test
   void fallsBackToEmailAndConfiguredIssuer() throws Exception {
-    AuthProperties properties =
-        new AuthProperties(
-            "zitadel",
-            false,
-            null,
-            null,
-            new AuthProperties.Oidc("https://configured.example", "c", "s", null, null),
-            null,
-            null);
     OidcLoginSuccessHandler handler =
-        new OidcLoginSuccessHandler(
-            users, AuthProvider.ZITADEL, properties, Clock.systemUTC(), adminOwners);
+        handler(AuthProvider.ZITADEL, "https://configured.example", null);
     AppUser stored =
         new AppUser(
             5L,
@@ -134,18 +112,8 @@ class OidcLoginSuccessHandlerTest {
 
   @Test
   void fallsBackToPreferredUsernameAndPassesThroughNonOidc() throws Exception {
-    AuthProperties properties =
-        new AuthProperties(
-            "zitadel",
-            false,
-            null,
-            null,
-            new AuthProperties.Oidc("https://idp.example", "c", "s", null, null),
-            null,
-            null);
     OidcLoginSuccessHandler handler =
-        new OidcLoginSuccessHandler(
-            users, AuthProvider.ZITADEL, properties, Clock.systemUTC(), adminOwners);
+        handler(AuthProvider.ZITADEL, "https://idp.example", null);
     AppUser stored =
         new AppUser(
             4L,
@@ -175,18 +143,8 @@ class OidcLoginSuccessHandlerTest {
 
   @Test
   void disablesRedirectWhenAccountDisabled() throws Exception {
-    AuthProperties properties =
-        new AuthProperties(
-            "zitadel",
-            false,
-            null,
-            null,
-            new AuthProperties.Oidc("https://idp.example", "c", "s", null, null),
-            null,
-            null);
     OidcLoginSuccessHandler handler =
-        new OidcLoginSuccessHandler(
-            users, AuthProvider.ZITADEL, properties, Clock.systemUTC(), adminOwners);
+        handler(AuthProvider.ZITADEL, "https://idp.example", null);
     AppUser disabled =
         new AppUser(
             3L,
@@ -215,18 +173,7 @@ class OidcLoginSuccessHandlerTest {
 
   @Test
   void fallsBackToSubjectAndRegistrationIdWithoutSessionOnDisable() throws Exception {
-    AuthProperties properties =
-        new AuthProperties(
-            "zitadel",
-            false,
-            null,
-            null,
-            new AuthProperties.Oidc("  ", "c", "s", null, null),
-            null,
-            null);
-    OidcLoginSuccessHandler handler =
-        new OidcLoginSuccessHandler(
-            users, AuthProvider.ZITADEL, properties, Clock.systemUTC(), adminOwners);
+    OidcLoginSuccessHandler handler = handler(AuthProvider.ZITADEL, "  ", null);
     AppUser disabled =
         new AppUser(
             8L,
@@ -255,18 +202,7 @@ class OidcLoginSuccessHandlerTest {
 
   @Test
   void fallsBackToProviderLabelWhenNotOAuth2Token() throws Exception {
-    AuthProperties properties =
-        new AuthProperties(
-            "keycloak",
-            false,
-            null,
-            null,
-            new AuthProperties.Oidc(null, "c", "s", null, null),
-            null,
-            null);
-    OidcLoginSuccessHandler handler =
-        new OidcLoginSuccessHandler(
-            users, AuthProvider.KEYCLOAK, properties, Clock.systemUTC(), adminOwners);
+    OidcLoginSuccessHandler handler = handler(AuthProvider.KEYCLOAK, null, null);
     AppUser stored =
         new AppUser(
             6L,
@@ -291,6 +227,57 @@ class OidcLoginSuccessHandlerTest {
     handler.onAuthenticationSuccess(new MockHttpServletRequest(), response, authentication);
     assertThat(response.getRedirectedUrl()).isEqualTo("/");
     SecurityContextHolder.clearContext();
+  }
+
+  @Test
+  void githubMockIssuerUsesRuntimeMode() throws Exception {
+    GitHubOAuthRuntime runtime =
+        new GitHubOAuthRuntime(GitHubOAuthMode.MOCK, "cid", "csecret", null);
+    OidcLoginSuccessHandler handler = handler(AuthProvider.GITHUB, "", runtime);
+    AppUser stored =
+        new AppUser(
+            11L,
+            OidcLoginSuccessHandler.GITHUB_MOCK_ISSUER,
+            "42",
+            "octocat",
+            true,
+            Instant.now(),
+            Instant.now(),
+            Instant.now(),
+            List.of(AppRole.USER));
+    when(users.ensureOnLogin(eq(OidcLoginSuccessHandler.GITHUB_MOCK_ISSUER), eq("42"), eq("octocat")))
+        .thenReturn(stored);
+
+    Map<String, Object> attributes = new java.util.HashMap<>();
+    attributes.put("id", 42);
+    attributes.put("login", "octocat");
+    org.springframework.security.oauth2.core.user.OAuth2User oauthUser =
+        new org.springframework.security.oauth2.core.user.DefaultOAuth2User(
+            List.of(
+                new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_USER")),
+            attributes,
+            "id");
+    MockHttpServletResponse response = new MockHttpServletResponse();
+    handler.onAuthenticationSuccess(
+        new MockHttpServletRequest(),
+        response,
+        new OAuth2AuthenticationToken(oauthUser, List.of(), "github"));
+    assertThat(response.getRedirectedUrl()).isEqualTo("/");
+    SecurityContextHolder.clearContext();
+  }
+
+  private OidcLoginSuccessHandler handler(
+      AuthProvider provider, String oidcIssuerUri, GitHubOAuthRuntime githubOAuth) {
+    @SuppressWarnings("unchecked")
+    ObjectProvider<GitHubOAuthRuntime> githubProvider = mock(ObjectProvider.class);
+    when(githubProvider.getIfAvailable()).thenReturn(githubOAuth);
+    return new OidcLoginSuccessHandler(
+        users,
+        provider,
+        githubProvider,
+        oidcIssuerUri,
+        Clock.fixed(Instant.parse("2026-01-02T00:00:00Z"), ZoneOffset.UTC),
+        adminOwners);
   }
 
   private static OidcUser oidcUser(

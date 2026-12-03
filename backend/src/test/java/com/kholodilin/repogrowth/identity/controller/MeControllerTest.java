@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
-import com.kholodilin.repogrowth.credentials.service.UserMembershipService;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
@@ -15,6 +14,7 @@ import com.kholodilin.repogrowth.identity.security.AuthProvider;
 import com.kholodilin.repogrowth.identity.security.OwnerAccessPolicy;
 import com.kholodilin.repogrowth.identity.service.AdminOwnerService;
 import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
+import com.kholodilin.repogrowth.identity.service.PersonalCabinetSignals;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import java.time.Instant;
 import java.util.List;
@@ -31,7 +31,7 @@ class MeControllerTest {
   AdminOwnerService adminOwners;
   OwnerAdminService ownerAdmins;
   OwnerAccessPolicy ownerAccess;
-  ObjectProvider<UserMembershipService> memberships;
+  ObjectProvider<PersonalCabinetSignals> cabinetSignals;
   MockMvc mockMvc;
 
   @BeforeEach
@@ -41,13 +41,18 @@ class MeControllerTest {
     ownerAdmins = mock(OwnerAdminService.class);
     ownerAccess = mock(OwnerAccessPolicy.class);
     @SuppressWarnings("unchecked")
-    ObjectProvider<UserMembershipService> provider = mock(ObjectProvider.class);
-    memberships = provider;
-    when(memberships.getIfAvailable()).thenReturn(null);
+    ObjectProvider<PersonalCabinetSignals> provider = mock(ObjectProvider.class);
+    cabinetSignals = provider;
+    when(cabinetSignals.getIfAvailable()).thenReturn(null);
     mockMvc =
         standaloneSetup(
                 new MeController(
-                    users, AuthProvider.MOCK, adminOwners, ownerAdmins, ownerAccess, memberships))
+                    users,
+                    AuthProvider.MOCK,
+                    adminOwners,
+                    ownerAdmins,
+                    ownerAccess,
+                    cabinetSignals))
             .build();
   }
 

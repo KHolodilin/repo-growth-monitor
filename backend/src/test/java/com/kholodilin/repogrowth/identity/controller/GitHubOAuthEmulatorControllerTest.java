@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.identity.github;
+package com.kholodilin.repogrowth.identity.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
@@ -9,9 +9,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
-import com.kholodilin.repogrowth.identity.config.AuthProperties;
+import com.kholodilin.repogrowth.identity.model.GitHubOAuthMode;
+import com.kholodilin.repogrowth.identity.model.GitHubOAuthRuntime;
 import com.kholodilin.repogrowth.identity.model.MockUserDefinition;
 import com.kholodilin.repogrowth.identity.model.MockUserDefinition.LegacyIdentity;
+import com.kholodilin.repogrowth.identity.service.GitHubOAuthAccessTokenStore;
+import com.kholodilin.repogrowth.identity.service.GitHubOAuthCodeStore;
 import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -40,7 +43,7 @@ class GitHubOAuthEmulatorControllerTest {
   Clock clock;
   GitHubOAuthCodeStore codeStore;
   GitHubOAuthAccessTokenStore tokenStore;
-  AuthProperties properties;
+  GitHubOAuthRuntime githubOAuth;
   MockMvc mockMvc;
 
   @BeforeEach
@@ -48,25 +51,15 @@ class GitHubOAuthEmulatorControllerTest {
     clock = Clock.fixed(Instant.parse("2026-06-01T12:00:00Z"), ZoneOffset.UTC);
     codeStore = new GitHubOAuthCodeStore(clock, Duration.ofMinutes(10));
     tokenStore = new GitHubOAuthAccessTokenStore();
-    properties =
-        new AuthProperties(
-            "github",
-            false,
-            null,
-            null,
-            null,
-            null,
-            new AuthProperties.GitHub(
-                "mock",
-                "rgm-client",
-                "rgm-secret",
-                "http://localhost:8080/login/oauth2/code/github",
-                null,
-                null,
-                null));
+    githubOAuth =
+        new GitHubOAuthRuntime(
+            GitHubOAuthMode.MOCK,
+            "rgm-client",
+            "rgm-secret",
+            "http://localhost:8080/login/oauth2/code/github");
     mockMvc =
         standaloneSetup(
-                new GitHubOAuthEmulatorController(properties, catalog, codeStore, tokenStore))
+                new GitHubOAuthEmulatorController(githubOAuth, catalog, codeStore, tokenStore))
             .build();
   }
 
@@ -228,15 +221,8 @@ class GitHubOAuthEmulatorControllerTest {
 
   @Test
   void liveModeReturnsNotFound() throws Exception {
-    AuthProperties live =
-        new AuthProperties(
-            "github",
-            false,
-            null,
-            null,
-            null,
-            null,
-            new AuthProperties.GitHub("live", "c", "s", null, null, null, null));
+    GitHubOAuthRuntime live =
+        new GitHubOAuthRuntime(GitHubOAuthMode.LIVE, "c", "s", null);
     MockMvc liveMvc =
         standaloneSetup(new GitHubOAuthEmulatorController(live, catalog, codeStore, tokenStore))
             .build();

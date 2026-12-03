@@ -1,6 +1,7 @@
 package com.kholodilin.repogrowth.identity.config;
 
-import com.kholodilin.repogrowth.identity.github.GitHubOAuthMode;
+import com.kholodilin.repogrowth.identity.model.GitHubOAuthMode;
+import com.kholodilin.repogrowth.identity.model.GitHubOAuthRuntime;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,6 +28,14 @@ public class GitHubClientConfig {
       "http://127.0.0.1:8080/mock/github/login/oauth/access_token";
 
   public static final String MOCK_USER_INFO_URI = "http://127.0.0.1:8080/mock/github/user";
+
+  @Bean
+  @ConditionalOnProperty(name = "auth.provider", havingValue = "github")
+  public GitHubOAuthRuntime githubOAuthRuntime(AuthProperties properties) {
+    AuthProperties.GitHub github = properties.github();
+    return new GitHubOAuthRuntime(
+        github.oauthMode(), github.clientId(), github.clientSecret(), github.redirectUri());
+  }
 
   @Bean
   @ConditionalOnProperty(name = "auth.provider", havingValue = "github")

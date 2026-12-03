@@ -1,6 +1,5 @@
 package com.kholodilin.repogrowth.identity.controller;
 
-import com.kholodilin.repogrowth.credentials.service.UserMembershipService;
 import com.kholodilin.repogrowth.identity.config.GitHubClientConfig;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
@@ -9,6 +8,7 @@ import com.kholodilin.repogrowth.identity.security.AuthProvider;
 import com.kholodilin.repogrowth.identity.security.OwnerAccessPolicy;
 import com.kholodilin.repogrowth.identity.service.AdminOwnerService;
 import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
+import com.kholodilin.repogrowth.identity.service.PersonalCabinetSignals;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,7 +27,7 @@ public class MeController {
   private final AdminOwnerService adminOwners;
   private final OwnerAdminService ownerAdmins;
   private final OwnerAccessPolicy ownerAccess;
-  private final ObjectProvider<UserMembershipService> memberships;
+  private final ObjectProvider<PersonalCabinetSignals> cabinetSignals;
 
   public MeController(
       UserAccountService users,
@@ -35,13 +35,13 @@ public class MeController {
       AdminOwnerService adminOwners,
       OwnerAdminService ownerAdmins,
       OwnerAccessPolicy ownerAccess,
-      ObjectProvider<UserMembershipService> memberships) {
+      ObjectProvider<PersonalCabinetSignals> cabinetSignals) {
     this.users = users;
     this.provider = provider;
     this.adminOwners = adminOwners;
     this.ownerAdmins = ownerAdmins;
     this.ownerAccess = ownerAccess;
-    this.memberships = memberships;
+    this.cabinetSignals = cabinetSignals;
   }
 
   @GetMapping("/me")
@@ -71,10 +71,9 @@ public class MeController {
       actions.add("MUTATE");
       ownerLogin = adminOwners.ownerLogin().orElse(null);
     }
-    UserMembershipService cabinet = memberships.getIfAvailable();
-    boolean githubAccessConfigured =
-        cabinet != null && cabinet.activeCredential(user.id()).isPresent();
-    int trackedRepositoryCount = cabinet == null ? 0 : cabinet.countTracked(user.id());
+    PersonalCabinetSignals cabinet = cabinetSignals.getIfAvailable();
+    boolean githubAccessConfigured = cabinet != null && cabinet.githubAccessConfigured(user.id());
+    int trackedRepositoryCount = cabinet == null ? 0 : cabinet.trackedRepositoryCount(user.id());
     return new MeResponse(
         true,
         String.valueOf(user.id()),

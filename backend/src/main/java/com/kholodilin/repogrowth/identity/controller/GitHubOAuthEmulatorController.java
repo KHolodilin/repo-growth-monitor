@@ -1,9 +1,11 @@
-package com.kholodilin.repogrowth.identity.github;
+package com.kholodilin.repogrowth.identity.controller;
 
-import com.kholodilin.repogrowth.identity.config.AuthProperties;
-import com.kholodilin.repogrowth.identity.github.GitHubOAuthAccessTokenStore.GitHubEmulatorUser;
-import com.kholodilin.repogrowth.identity.github.GitHubOAuthCodeStore.IssuedCode;
+import com.kholodilin.repogrowth.identity.model.GitHubOAuthRuntime;
 import com.kholodilin.repogrowth.identity.model.MockUserDefinition;
+import com.kholodilin.repogrowth.identity.service.GitHubOAuthAccessTokenStore;
+import com.kholodilin.repogrowth.identity.service.GitHubOAuthAccessTokenStore.GitHubEmulatorUser;
+import com.kholodilin.repogrowth.identity.service.GitHubOAuthCodeStore;
+import com.kholodilin.repogrowth.identity.service.GitHubOAuthCodeStore.IssuedCode;
 import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -37,22 +39,22 @@ public class GitHubOAuthEmulatorController {
 
   private static final String SCOPE = "read:user";
 
-  private final AuthProperties authProperties;
+  private final GitHubOAuthRuntime githubOAuth;
   private final MockUserCatalog catalog;
   private final GitHubOAuthCodeStore codeStore;
   private final GitHubOAuthAccessTokenStore tokenStore;
   private final boolean mockEnabled;
 
   public GitHubOAuthEmulatorController(
-      AuthProperties authProperties,
+      GitHubOAuthRuntime githubOAuth,
       MockUserCatalog catalog,
       GitHubOAuthCodeStore codeStore,
       GitHubOAuthAccessTokenStore tokenStore) {
-    this.authProperties = authProperties;
+    this.githubOAuth = githubOAuth;
     this.catalog = catalog;
     this.codeStore = codeStore;
     this.tokenStore = tokenStore;
-    this.mockEnabled = authProperties.github().oauthMode() == GitHubOAuthMode.MOCK;
+    this.mockEnabled = githubOAuth.mockMode();
   }
 
   @GetMapping("/mock/github/login/oauth/authorize")
@@ -159,9 +161,8 @@ public class GitHubOAuthEmulatorController {
       return ResponseEntity.notFound().build();
     }
 
-    AuthProperties.GitHub github = authProperties.github();
-    if (!Objects.equals(clientId, github.clientId())
-        || !Objects.equals(clientSecret, github.clientSecret())) {
+    if (!Objects.equals(clientId, githubOAuth.clientId())
+        || !Objects.equals(clientSecret, githubOAuth.clientSecret())) {
       return oauthError(HttpStatus.UNAUTHORIZED, "incorrect_client_credentials", "Bad credentials");
     }
 
@@ -227,16 +228,15 @@ public class GitHubOAuthEmulatorController {
       String state,
       String responseType,
       String codeChallengeMethod) {
-    AuthProperties.GitHub github = authProperties.github();
-    if (clientId == null || clientId.isBlank() || !clientId.equals(github.clientId())) {
+    if (clientId == null || clientId.isBlank() || !clientId.equals(githubOAuth.clientId())) {
       return "invalid client_id";
     }
     if (redirectUri == null || redirectUri.isBlank()) {
       return "redirect_uri is required";
     }
-    if (github.redirectUri() != null
-        && !github.redirectUri().isBlank()
-        && !redirectUri.equals(github.redirectUri())) {
+    if (githubOAuth.redirectUri() != null
+        && !githubOAuth.redirectUri().isBlank()
+        && !redirectUri.equals(githubOAuth.redirectUri())) {
       return "redirect_uri mismatch";
     }
     if (state == null || state.isBlank()) {

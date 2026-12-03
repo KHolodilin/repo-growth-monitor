@@ -1,8 +1,7 @@
 package com.kholodilin.repogrowth.identity.security;
 
-import com.kholodilin.repogrowth.identity.config.AuthProperties;
-import com.kholodilin.repogrowth.identity.github.GitHubOAuthMode;
 import com.kholodilin.repogrowth.identity.model.AppUser;
+import com.kholodilin.repogrowth.identity.model.GitHubOAuthRuntime;
 import com.kholodilin.repogrowth.identity.service.AdminOwnerService;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import jakarta.servlet.ServletException;
@@ -36,7 +35,8 @@ public class OidcLoginSuccessHandler extends SavedRequestAwareAuthenticationSucc
 
   private final UserAccountService users;
   private final AuthProvider provider;
-  private final AuthProperties properties;
+  private final GitHubOAuthRuntime githubOAuth;
+  private final String oidcIssuerUri;
   private final Clock clock;
   private final AdminOwnerService adminOwners;
   private final SecurityContextRepository securityContextRepository =
@@ -45,12 +45,15 @@ public class OidcLoginSuccessHandler extends SavedRequestAwareAuthenticationSucc
   public OidcLoginSuccessHandler(
       UserAccountService users,
       AuthProvider provider,
-      AuthProperties properties,
+      org.springframework.beans.factory.ObjectProvider<GitHubOAuthRuntime> githubOAuth,
+      @org.springframework.beans.factory.annotation.Value("${auth.oidc.issuer-uri:}")
+          String oidcIssuerUri,
       Clock clock,
       AdminOwnerService adminOwners) {
     this.users = users;
     this.provider = provider;
-    this.properties = properties;
+    this.githubOAuth = githubOAuth.getIfAvailable();
+    this.oidcIssuerUri = oidcIssuerUri;
     this.clock = clock;
     this.adminOwners = adminOwners;
     setDefaultTargetUrl("/");
@@ -124,9 +127,8 @@ public class OidcLoginSuccessHandler extends SavedRequestAwareAuthenticationSucc
     if (oidcUser.getIssuer() != null) {
       return oidcUser.getIssuer().toString();
     }
-    String configured = properties.oidc().issuerUri();
-    if (configured != null && !configured.isBlank()) {
-      return configured;
+    if (oidcIssuerUri != null && !oidcIssuerUri.isBlank()) {
+      return oidcIssuerUri;
     }
     if (authentication instanceof OAuth2AuthenticationToken token) {
       return token.getAuthorizedClientRegistrationId();
@@ -135,9 +137,7 @@ public class OidcLoginSuccessHandler extends SavedRequestAwareAuthenticationSucc
   }
 
   private String githubIssuerNamespace() {
-    return properties.github().oauthMode() == GitHubOAuthMode.MOCK
-        ? GITHUB_MOCK_ISSUER
-        : GITHUB_LIVE_ISSUER;
+    return githubOAuth != null && githubOAuth.mockMode() ? GITHUB_MOCK_ISSUER : GITHUB_LIVE_ISSUER;
   }
 
   private static String resolveGitHubId(OAuth2User user) {

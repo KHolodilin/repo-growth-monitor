@@ -197,8 +197,10 @@ public final class CrossModuleContracts {
         out,
         "portfolio",
         "identity",
-        "portfolio controllers authorize through identity security",
-        "security..");
+        "portfolio controllers authorize through identity security; personal cabinet uses"
+            + " AppUser for ownership checks",
+        "security..",
+        "model.AppUser");
 
     for (String readModule : List.of("events", "search", "stats", "topics", "traffic")) {
       allow(
@@ -292,21 +294,15 @@ public final class CrossModuleContracts {
         out,
         "credentials",
         "identity",
-        "owner/user GitHub access authorizes through identity and seeds mock owner-admin"
-            + " assignments",
+        "owner/user GitHub access authorizes through identity, seeds mock owner-admin"
+            + " assignments, and implements personal-cabinet tip signals for /me",
         "model.AppUser",
         "model.OwnerAdminAssignment",
         "security.OwnerAccessPolicy",
         "service.OwnerAdminService",
         "service.MockUserCatalog",
-        "service.UserAccountService");
-    allow(
-        out,
-        "identity",
-        "credentials",
-        "me response exposes personal cabinet PAT/membership signals",
-        "service.UserMembershipService");
-
+        "service.UserAccountService",
+        "service.PersonalCabinetSignals");
     allow(
         out,
         "badges",

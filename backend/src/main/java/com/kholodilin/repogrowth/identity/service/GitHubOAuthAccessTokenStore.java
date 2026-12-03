@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.identity.github;
+package com.kholodilin.repogrowth.identity.service;
 
 import java.util.Optional;
 import java.util.UUID;

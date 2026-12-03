@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.identity.config;
 
-import com.kholodilin.repogrowth.identity.github.GitHubOAuthMode;
+import com.kholodilin.repogrowth.identity.model.GitHubOAuthMode;
 import com.kholodilin.repogrowth.identity.model.AuthSettings;
 import com.kholodilin.repogrowth.identity.security.AuthProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
