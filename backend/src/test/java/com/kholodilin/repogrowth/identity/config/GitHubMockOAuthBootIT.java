@@ -1,7 +1,9 @@
 package com.kholodilin.repogrowth.identity.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.kholodilin.repogrowth.identity.controller.GitHubOAuthEmulatorController;
@@ -14,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationContext;
+import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -82,9 +85,12 @@ class GitHubMockOAuthBootIT {
     assertThat(clients.findByRegistrationId(GitHubClientConfig.REGISTRATION_ID)).isNotNull();
     mockMvc.perform(get("/login")).andExpect(status().isOk());
     mockMvc.perform(get("/api/v1/me")).andExpect(status().isOk());
+    // /me is mapped through SpaController; test classpath ships a tiny static/index.html.
     mockMvc
-        .perform(get("/me").accept(org.springframework.http.MediaType.TEXT_HTML))
-        .andExpect(status().isOk());
+        .perform(get("/me").accept(MediaType.TEXT_HTML))
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
+        .andExpect(content().string(containsString("test-spa")));
   }
 
   @Test
