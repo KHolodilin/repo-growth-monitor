@@ -676,7 +676,7 @@ function TokenForm({
       )}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={saving}>
-          Save and check
+          {replaceMode ? "Replace and check" : "Save and check"}
         </Button>
         {onCancel && (
           <Button

@@ -345,7 +345,7 @@ describe("GitHubAccessPage actions", () => {
     await screen.findByRole("heading", { name: "GitHub connection" });
     await user.click(screen.getByRole("button", { name: "Replace" }));
     await user.type(screen.getByLabelText("Personal access token"), "ghp_new");
-    await user.click(screen.getByRole("button", { name: "Save and check" }));
+    await user.click(screen.getByRole("button", { name: "Replace and check" }));
     expect(await screen.findByText("Version conflict")).toBeInTheDocument();
     expect(screen.getByLabelText("Personal access token")).toBeInTheDocument();
   });
@@ -358,7 +358,7 @@ describe("GitHubAccessPage actions", () => {
     await screen.findByRole("heading", { name: "GitHub connection" });
     await user.click(screen.getByRole("button", { name: "Replace" }));
     await user.type(screen.getByLabelText("Personal access token"), "ghp_new");
-    await user.click(screen.getByRole("button", { name: "Save and check" }));
+    await user.click(screen.getByRole("button", { name: "Replace and check" }));
     expect(
       await screen.findByText(/This connection was updated by someone else/),
     ).toBeInTheDocument();
@@ -518,7 +518,7 @@ describe("GitHubAccessPage actions", () => {
     await screen.findByRole("heading", { name: "GitHub connection" });
     await user.click(screen.getByRole("button", { name: "Replace" }));
     await user.type(screen.getByLabelText("Personal access token"), "ghp_replaced");
-    await user.click(screen.getByRole("button", { name: "Save and check" }));
+    await user.click(screen.getByRole("button", { name: "Replace and check" }));
     await waitFor(() => expect(replaceOwnerGitHubToken).toHaveBeenCalled());
     expect(replaceOwnerGitHubToken.mock.calls[0][1].expectedVersion).toBe(1);
   });
