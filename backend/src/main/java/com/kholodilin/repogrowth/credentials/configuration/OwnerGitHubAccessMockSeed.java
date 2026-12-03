@@ -66,6 +66,10 @@ public class OwnerGitHubAccessMockSeed implements ApplicationRunner {
 
     // admin: northstar (token) + quasar (Switch owner). admin2: orbit only (empty token). No shared
     // owners — owner-scoped tokens would otherwise make admin2's Remove clear admin's connection.
+    // Revoke first so older volumes that once co-granted orbit heal on restart.
+    ownerAdmins.revoke(admin.id(), orbitId);
+    ownerAdmins.revoke(admin2.id(), northstarId);
+    ownerAdmins.revoke(admin2.id(), quasarId);
     ownerAdmins.grant(admin.id(), northstarId);
     ownerAdmins.grant(admin.id(), quasarId);
     ownerAdmins.grant(admin2.id(), orbitId);

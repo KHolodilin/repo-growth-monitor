@@ -79,6 +79,9 @@ class OwnerGitHubAccessMockSeedTest {
         .run(new DefaultApplicationArguments());
 
     verify(catalog).syncMissingUsers();
+    verify(ownerAdmins).revoke(1L, 22L);
+    verify(ownerAdmins).revoke(2L, 11L);
+    verify(ownerAdmins).revoke(2L, 33L);
     verify(ownerAdmins).grant(1L, 11L);
     verify(ownerAdmins).grant(1L, 33L);
     verify(ownerAdmins).grant(2L, 22L);
