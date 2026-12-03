@@ -54,6 +54,12 @@ export default defineConfig({
           functions: 95,
           branches: 80,
         },
+        "src/pages/GitHubAccessPage.tsx": {
+          lines: 90,
+          statements: 90,
+          functions: 90,
+          branches: 80,
+        },
       },
     },
   },

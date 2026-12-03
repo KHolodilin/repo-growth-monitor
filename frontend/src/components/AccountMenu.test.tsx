@@ -111,7 +111,7 @@ describe("PublicAccountMenu", () => {
     expect(screen.queryByRole("menuitem", { name: "GitHub access" })).not.toBeInTheDocument();
   });
 
-  it("closes on Escape", async () => {
+  it("closes on Escape and outside click", async () => {
     const user = userEvent.setup();
     loadMe.mockResolvedValue(ownerAdminMe);
     listAdminOwners.mockResolvedValue([
@@ -121,7 +121,10 @@ describe("PublicAccountMenu", () => {
     render(
       <MemoryRouter>
         <AuthProvider>
-          <PublicAccountMenu />
+          <div>
+            <p>outside</p>
+            <PublicAccountMenu />
+          </div>
         </AuthProvider>
       </MemoryRouter>,
     );
@@ -131,6 +134,11 @@ describe("PublicAccountMenu", () => {
       "/admin/github-access",
     );
     await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Account menu" }));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    await user.click(screen.getByText("outside"));
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 });

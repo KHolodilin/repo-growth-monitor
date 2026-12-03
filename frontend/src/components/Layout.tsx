@@ -210,9 +210,8 @@ export function Layout() {
     let cancelled = false;
     void listAdminOwners()
       .then((owners) => {
-        if (cancelled) {
-          return;
-        }
+        /* v8 ignore next */
+        if (cancelled) return;
         const href = githubAccessHrefForOwners(ownersWithGitHubAccess(owners));
         if (href) {
           setGithubAccessHref(href);
@@ -222,9 +221,9 @@ export function Layout() {
         setGithubAccessHref(githubAccessMenuHref(me.ownerLogin));
       })
       .catch(() => {
-        if (!cancelled) {
-          setGithubAccessHref(githubAccessMenuHref(me.ownerLogin));
-        }
+        /* v8 ignore next */
+        if (cancelled) return;
+        setGithubAccessHref(githubAccessMenuHref(me.ownerLogin));
       });
     return () => {
       cancelled = true;

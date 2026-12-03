@@ -93,6 +93,14 @@ describe("Layout auth chrome", () => {
     cleanup();
 
     loadMe.mockResolvedValue(adminMe);
+    api.mockImplementation((path: string) => {
+      if (String(path).includes("/api/v1/me/admin-owners")) {
+        return Promise.resolve([
+          { id: 1, login: "Alpha", type: "USER", canManageGitHubAccess: true },
+        ]);
+      }
+      return Promise.resolve(dashboardReady);
+    });
     render(
       <MemoryRouter>
         <AuthProvider>
@@ -138,6 +146,37 @@ describe("Layout auth chrome", () => {
     signOut.mockResolvedValue(undefined);
     await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
     await waitFor(() => expect(signOut).toHaveBeenCalled());
+  });
+
+  it("points GitHub access at the picker when several owners are manageable", async () => {
+    const user = userEvent.setup();
+    loadMe.mockResolvedValue(adminMe);
+    api.mockImplementation((path: string) => {
+      if (String(path).includes("/api/v1/me/admin-owners")) {
+        return Promise.resolve([
+          { id: 1, login: "Alpha", type: "USER", canManageGitHubAccess: true },
+          { id: 2, login: "Beta", type: "USER", canManageGitHubAccess: true },
+        ]);
+      }
+      return Promise.resolve(dashboardReady);
+    });
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route path="/" element={<p>home</p>} />
+            </Route>
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Account menu" }));
+    expect(screen.getByRole("menuitem", { name: "GitHub access" })).toHaveAttribute(
+      "href",
+      "/admin/github-access",
+    );
+    cleanup();
   });
 
   it("hides GitHub access for registered users without an admin owner", async () => {

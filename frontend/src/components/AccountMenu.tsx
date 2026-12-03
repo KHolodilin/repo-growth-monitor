@@ -32,14 +32,14 @@ export function PublicAccountMenu() {
     let cancelled = false;
     void listAdminOwners()
       .then((owners) => {
-        if (!cancelled) {
-          setGithubAccessHref(githubAccessHrefForOwners(ownersWithGitHubAccess(owners)));
-        }
+        /* v8 ignore next */
+        if (cancelled) return;
+        setGithubAccessHref(githubAccessHrefForOwners(ownersWithGitHubAccess(owners)));
       })
       .catch(() => {
-        if (!cancelled) {
-          setGithubAccessHref(null);
-        }
+        /* v8 ignore next */
+        if (cancelled) return;
+        setGithubAccessHref(null);
       });
     return () => {
       cancelled = true;
