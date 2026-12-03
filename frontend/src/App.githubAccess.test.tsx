@@ -119,20 +119,62 @@ describe("App GitHub access routes", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders the entry picker route", async () => {
+  it("auto-opens an owner page from the entry route", async () => {
     loadMe.mockResolvedValue(adminMe);
     api.mockResolvedValue({ repositories: [], lastSyncAt: null });
     listAdminOwners.mockResolvedValue([
       { id: 1, login: "northstar", type: "USER", canManageGitHubAccess: true },
       { id: 2, login: "acme", type: "ORGANIZATION", canManageGitHubAccess: true },
     ]);
+    getOwnerGitHubAccess.mockResolvedValue({
+      owner: { id: 1, login: "northstar" },
+      configured: false,
+      credential: null,
+    });
     render(
       <MemoryRouter initialEntries={["/admin/github-access"]}>
         <App />
       </MemoryRouter>,
     );
     expect(
-      await screen.findByText("Choose an owner to manage its GitHub token."),
+      await screen.findByRole("heading", { name: "Add your GitHub token" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Switch owner/i })).toBeInTheDocument();
+  });
+
+  it("shows in-page token CTA and admin-owner redirect gates", async () => {
+    loadMe.mockResolvedValue(ownerAdminMe);
+    api.mockResolvedValue({ repositories: [], lastSyncAt: null });
+    listAdminOwners.mockResolvedValue([]);
+    render(
+      <MemoryRouter initialEntries={["/admin/owners/northstar/repositories"]}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Connect a GitHub token" }),
+    ).toBeInTheDocument();
+    cleanup();
+
+    loadMe.mockResolvedValue({ ...adminMe, ownerLogin: null });
+    render(
+      <MemoryRouter initialEntries={["/admin/repositories"]}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Admin owner is not configured" }),
+    ).toBeInTheDocument();
+    cleanup();
+
+    loadMe.mockResolvedValue(anonymousMe);
+    render(
+      <MemoryRouter initialEntries={["/admin/badges"]}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Admin access required" }),
     ).toBeInTheDocument();
   });
 });

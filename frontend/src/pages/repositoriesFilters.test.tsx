@@ -586,4 +586,30 @@ describe("repository filters", () => {
     expect(await screen.findByText("Tracking 1 of 2")).toBeInTheDocument();
     confirm.mockRestore();
   });
+
+  it("owner scope shows name-only rows, name search placeholder, and token CTA", async () => {
+    api.mockImplementation((path: string) => {
+      if (String(path).includes("/system/status")) {
+        return Promise.resolve({ tokenState: "MISSING", rateLimitReset: null });
+      }
+      return Promise.resolve([tracked, privateRepo]);
+    });
+    const ownerLogin = tracked.owner.login;
+    render(
+      <MemoryRouter initialEntries={[`/admin/owners/${ownerLogin}/repositories`]}>
+        <Routes>
+          <Route path="/admin/owners/:owner/repositories" element={<RepositoriesPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("heading", { name: `${ownerLogin} repositories` })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("name")).toBeInTheDocument();
+    expect(screen.getByText(tracked.name)).toBeInTheDocument();
+    expect(screen.queryByText(tracked.fullName)).not.toBeInTheDocument();
+    expect(screen.getByText("Connect a GitHub token")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open GitHub access" })).toHaveAttribute(
+      "href",
+      "/admin/github-access",
+    );
+  });
 });

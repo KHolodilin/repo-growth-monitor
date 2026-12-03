@@ -63,7 +63,26 @@ describe("App badges admin routes", () => {
       </MemoryRouter>,
     );
     expect(
-      await screen.findByRole("heading", { name: "Admin access required" }),
+      await screen.findByRole("heading", { name: "Sign in required" }),
+    ).toBeInTheDocument();
+    cleanup();
+
+    loadMe.mockResolvedValue({
+      ...anonymousMe,
+      authenticated: true,
+      userId: "9",
+      displayName: "Registered",
+      roles: ["USER"],
+      actions: [],
+      ownerLogin: null,
+    });
+    render(
+      <MemoryRouter initialEntries={["/admin/owners/Alpha/badges"]}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Connect a GitHub token" }),
     ).toBeInTheDocument();
     cleanup();
 

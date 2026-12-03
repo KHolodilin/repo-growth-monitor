@@ -74,8 +74,17 @@ public class OwnerGitHubAccessService {
       String token,
       Instant expiresAt) {
     OwnerAdminAssignment owner = requireOwnerAdmin(ownerLogin, user);
-    vault.putOwnerToken(owner.ownerId(), name, description, token, expiresAt, user.id());
+    String label =
+        name == null || name.isBlank() ? owner.login() + " · primary" : name.trim();
+    vault.putOwnerToken(owner.ownerId(), label, blankToNull(description), token, expiresAt, user.id());
     return getConnection(ownerLogin, user);
+  }
+
+  private static String blankToNull(String value) {
+    if (value == null || value.isBlank()) {
+      return null;
+    }
+    return value.trim();
   }
 
   public ConnectionResponse replaceToken(

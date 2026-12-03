@@ -16,8 +16,15 @@ public final class GitHubAccessLoginRedirect {
 
   public static final String SESSION_CONTINUE_ATTR = "rgm.login.continue";
 
+  private static final Pattern OWNER_LOGIN =
+      Pattern.compile("[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}");
+
   private static final Pattern OWNER_ACCESS =
-      Pattern.compile("^/admin/owners/[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}/github-access/?$");
+      Pattern.compile("^/admin/owners/" + OWNER_LOGIN.pattern() + "/github-access/?$");
+
+  private static final Pattern OWNER_SECTION =
+      Pattern.compile(
+          "^/admin/owners/" + OWNER_LOGIN.pattern() + "/(github-access|repositories|badges)/?$");
 
   private static final RequestCache REQUEST_CACHE = new HttpSessionRequestCache();
 
@@ -64,10 +71,13 @@ public final class GitHubAccessLoginRedirect {
   static boolean isAllowed(String raw) {
     if (raw == null || raw.isBlank()) return false;
     String path = pathOnly(raw);
-    if ("/admin/github-access".equals(path) || "/admin/github-access/".equals(path)) {
+    if ("/admin/github-access".equals(path)
+        || "/admin/repositories".equals(path)
+        || "/admin/badges".equals(path)
+        || "/admin".equals(path)) {
       return true;
     }
-    return OWNER_ACCESS.matcher(path).matches();
+    return OWNER_ACCESS.matcher(path).matches() || OWNER_SECTION.matcher(path).matches();
   }
 
   private static String pathOnly(String raw) {

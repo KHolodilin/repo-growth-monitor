@@ -43,8 +43,6 @@ export type OwnerGitHubAccessConnection = {
 };
 
 export type AddOwnerGitHubTokenRequest = {
-  name: string;
-  description?: string | null;
   token: string;
   expiresAt?: string | null;
 };
@@ -78,14 +76,11 @@ export function ownersWithGitHubAccess(owners: AdminOwner[]): AdminOwner[] {
   return owners.filter((owner) => owner.canManageGitHubAccess);
 }
 
-/** Account-menu / entry href from admin-owners list. */
+/** Account-menu href — always the entry route; owner is chosen on the page. */
 export function githubAccessHrefForOwners(owners: AdminOwner[]): string | null {
   const manageable = ownersWithGitHubAccess(owners);
   if (manageable.length === 0) {
     return null;
-  }
-  if (manageable.length === 1) {
-    return `/admin/owners/${encodeURIComponent(manageable[0].login)}/github-access`;
   }
   return "/admin/github-access";
 }
@@ -104,8 +99,6 @@ export async function addOwnerGitHubToken(
   return api<OwnerGitHubAccessConnection>(`${ownerAccessBase(ownerLogin)}/token`, {
     method: "POST",
     body: JSON.stringify({
-      name: body.name,
-      description: body.description?.trim() ? body.description.trim() : null,
       token: body.token,
       expiresAt: body.expiresAt?.trim() ? body.expiresAt.trim() : null,
     }),

@@ -13,7 +13,8 @@ class GitHubAccessLoginRedirectTest {
     assertThat(GitHubAccessLoginRedirect.isAllowed("/admin/owners/northstar/github-access"))
         .isTrue();
     assertThat(GitHubAccessLoginRedirect.isAllowed("/admin/owners/orbit/github-access/")).isTrue();
-    assertThat(GitHubAccessLoginRedirect.isAllowed("/admin/repositories")).isFalse();
+    assertThat(GitHubAccessLoginRedirect.isAllowed("/admin/repositories")).isTrue();
+    assertThat(GitHubAccessLoginRedirect.isAllowed("/admin/owners/northstar/repositories")).isTrue();
     assertThat(GitHubAccessLoginRedirect.isAllowed("https://evil.example/admin/github-access"))
         .isTrue();
     assertThat(GitHubAccessLoginRedirect.isAllowed("/admin/owners/../github-access")).isFalse();
@@ -30,6 +31,10 @@ class GitHubAccessLoginRedirectTest {
 
     request = new MockHttpServletRequest();
     request.setParameter("continue", "/admin/repositories");
+    assertThat(GitHubAccessLoginRedirect.allowedTarget(request)).contains("/admin/repositories");
+
+    request = new MockHttpServletRequest();
+    request.setParameter("continue", "/elsewhere");
     assertThat(GitHubAccessLoginRedirect.allowedTarget(request)).isEmpty();
   }
 
@@ -45,7 +50,7 @@ class GitHubAccessLoginRedirectTest {
     assertThat(GitHubAccessLoginRedirect.allowedTarget(post))
         .contains("/admin/owners/orbit/github-access");
 
-    GitHubAccessLoginRedirect.remember(post, "/admin/repositories");
+    GitHubAccessLoginRedirect.remember(post, "/elsewhere");
     assertThat(post.getSession(false).getAttribute(GitHubAccessLoginRedirect.SESSION_CONTINUE_ATTR))
         .isEqualTo("/admin/owners/orbit/github-access");
 

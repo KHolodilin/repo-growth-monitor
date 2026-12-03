@@ -213,17 +213,12 @@ export function Layout() {
         /* v8 ignore next */
         if (cancelled) return;
         const href = githubAccessHrefForOwners(ownersWithGitHubAccess(owners));
-        if (href) {
-          setGithubAccessHref(href);
-          return;
-        }
-        // Backend may still be landing admin-owners; fall back for global ADMIN + ownerLogin.
-        setGithubAccessHref(githubAccessMenuHref(me.ownerLogin));
+        setGithubAccessHref(href ?? "/admin/github-access");
       })
       .catch(() => {
         /* v8 ignore next */
         if (cancelled) return;
-        setGithubAccessHref(githubAccessMenuHref(me.ownerLogin));
+        setGithubAccessHref("/admin/github-access");
       });
     return () => {
       cancelled = true;
@@ -446,19 +441,17 @@ function AuthChrome({
                 <Layers className={accountMenuIconClass} aria-hidden="true" />
                 Repositories
               </NavLink>
-              {githubAccessHref && (
-                <NavLink
-                  to={githubAccessHref}
-                  role="menuitem"
-                  className={({ isActive }) =>
-                    isActive ? accountMenuItemActiveClass : accountMenuItemClass
-                  }
-                  onClick={closeMenu}
-                >
-                  <GitHubMarkIcon className={accountMenuIconClass} />
-                  GitHub access
-                </NavLink>
-              )}
+              <NavLink
+                to={githubAccessHref || "/admin/github-access"}
+                role="menuitem"
+                className={({ isActive }) =>
+                  isActive ? accountMenuItemActiveClass : accountMenuItemClass
+                }
+                onClick={closeMenu}
+              >
+                <GitHubMarkIcon className={accountMenuIconClass} />
+                GitHub access
+              </NavLink>
               <NavLink
                 to={badgesHref}
                 role="menuitem"
@@ -581,14 +574,6 @@ function repositoriesMenuHref(pathname: string, adminOwner: string | null): stri
     return "/admin/repositories";
   }
   return `/admin/owners/${encodeURIComponent(owner)}/repositories`;
-}
-
-/** Fallback when admin-owners is empty/unavailable: single admin owner → owner github-access page. */
-function githubAccessMenuHref(adminOwner: string | null): string | null {
-  if (!adminOwner || !adminOwner.trim()) {
-    return null;
-  }
-  return `/admin/owners/${encodeURIComponent(adminOwner.trim())}/github-access`;
 }
 
 /** Subtitle under the account display name (mock: Administrator). */

@@ -228,8 +228,21 @@ export function RepositoriesPage() {
     writeSession(VISIBILITY_KEY, next);
   }
 
+  const needsToken = access?.tokenState === "MISSING" || access?.tokenState === "REJECTED";
+
   return (
     <div className="space-y-6">
+      {needsToken && (
+        <section role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <p className="font-medium">Connect a GitHub token</p>
+          <p className="mt-1">
+            Collection and private repository discovery need a valid owner token.{" "}
+            <Link to="/admin/github-access" className="font-medium text-primary underline">
+              Open GitHub access
+            </Link>
+          </p>
+        </section>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">
@@ -276,7 +289,7 @@ export function RepositoriesPage() {
             <input
               aria-label="Search repositories"
               className="w-full max-w-xs rounded-md border bg-background px-3 py-1.5 text-sm outline-hidden focus:border-primary"
-              placeholder="owner/name"
+              placeholder={ownerFilter ? "name" : "owner/name"}
               value={search}
               onChange={(event) => {
                 setSearch(event.target.value);
@@ -363,7 +376,7 @@ export function RepositoriesPage() {
                         className="break-words [overflow-wrap:anywhere] font-medium text-primary hover:underline"
                         to={`/${encodeURIComponent(repo.owner.login)}/${encodeURIComponent(repo.name)}`}
                       >
-                        {repo.fullName}
+                        {ownerFilter ? repo.name : repo.fullName}
                       </Link>
                       {repo.visibility === "PRIVATE" && (
                         <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-foreground">
@@ -373,7 +386,8 @@ export function RepositoriesPage() {
                     </div>
                     <div className="text-xs text-muted-foreground">
                       {repo.visibility === "PRIVATE" ? "Private" : repo.visibility} · {repo.stars}{" "}
-                      stars · {repo.owner.login}
+                      stars
+                      {ownerFilter ? null : <> · {repo.owner.login}</>}
                     </div>
                     {repo.visibility === "PRIVATE" && repo.trackingEnabled && (
                       <p className="mt-1 text-xs text-muted-foreground">{PRIVATE_TRACKING}</p>
@@ -491,7 +505,9 @@ function searched(repos: Repository[], search: string): Repository[] {
   }
   return repos.filter(
     (repo) =>
-      repo.fullName.toLowerCase().includes(query) || repo.owner.login.toLowerCase().includes(query),
+      repo.name.toLowerCase().includes(query) ||
+      repo.fullName.toLowerCase().includes(query) ||
+      repo.owner.login.toLowerCase().includes(query),
   );
 }
 

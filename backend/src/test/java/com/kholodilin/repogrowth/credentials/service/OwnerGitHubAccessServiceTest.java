@@ -133,8 +133,8 @@ class OwnerGitHubAccessServiceTest {
   void addReplaceDeleteTokenRoundTripThroughVault() {
     when(vault.findActiveOwnerCredential(10L)).thenReturn(Optional.of(credential));
     when(checks.findLatestForOwnerAndVersion(10L, 1L)).thenReturn(Optional.empty());
-    service.addToken("orbit", user, "n", "d", "ghp_secret", null);
-    verify(vault).putOwnerToken(10L, "n", "d", "ghp_secret", null, 5L);
+    service.addToken("orbit", user, null, null, "ghp_secret", null);
+    verify(vault).putOwnerToken(10L, "orbit · primary", null, "ghp_secret", null, 5L);
     service.replaceToken("orbit", user, "ghp_new", null, 1L);
     verify(vault).replaceOwnerToken(10L, "ghp_new", null, 1L);
     service.deleteToken("orbit", user);

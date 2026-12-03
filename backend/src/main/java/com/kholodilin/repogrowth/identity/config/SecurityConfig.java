@@ -107,12 +107,15 @@ public class SecurityConfig {
               .permitAll()
               .requestMatchers(HttpMethod.GET, "/api/v1/admin/topic-watches/*/**")
               .permitAll()
-              // Owner-scoped GitHub access: authenticated session; OwnerAccessPolicy enforces
-              // owner-admin (404 for foreign owners). Must precede the broad /admin/** ADMIN rule.
+              // SPA shell for GitHub access — permit HTML so guests get login chrome, not JSON.
+              // APIs below stay authenticated; OwnerAccessPolicy enforces owner-admin (404).
               .requestMatchers(
+                  HttpMethod.GET,
                   "/admin/github-access",
                   "/admin/owners/*/github-access",
-                  "/admin/owners/*/github-access/**",
+                  "/admin/owners/*/github-access/**")
+              .permitAll()
+              .requestMatchers(
                   "/api/v1/admin/owners/*/github-access",
                   "/api/v1/admin/owners/*/github-access/**",
                   "/api/v1/me/admin-owners")

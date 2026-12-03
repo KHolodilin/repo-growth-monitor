@@ -72,13 +72,13 @@ describe("PublicAccountMenu", () => {
     expect(screen.getByText("Alex")).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "GitHub access" })).toHaveAttribute(
       "href",
-      "/admin/owners/northstar/github-access",
+      "/admin/github-access",
     );
     await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
     await waitFor(() => expect(signOut).toHaveBeenCalled());
   });
 
-  it("hides GitHub access when the user cannot manage any owner", async () => {
+  it("keeps GitHub access when the user cannot manage any owner yet", async () => {
     const user = userEvent.setup();
     loadMe.mockResolvedValue(ownerAdminMe);
     listAdminOwners.mockResolvedValue([
@@ -92,11 +92,14 @@ describe("PublicAccountMenu", () => {
       </MemoryRouter>,
     );
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
-    expect(screen.queryByRole("menuitem", { name: "GitHub access" })).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "GitHub access" })).toHaveAttribute(
+      "href",
+      "/admin/github-access",
+    );
     expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeInTheDocument();
   });
 
-  it("hides GitHub access when admin-owners fails", async () => {
+  it("keeps GitHub access when admin-owners fails", async () => {
     const user = userEvent.setup();
     loadMe.mockResolvedValue(ownerAdminMe);
     listAdminOwners.mockRejectedValue(new Error("down"));
@@ -108,7 +111,10 @@ describe("PublicAccountMenu", () => {
       </MemoryRouter>,
     );
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
-    expect(screen.queryByRole("menuitem", { name: "GitHub access" })).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "GitHub access" })).toHaveAttribute(
+      "href",
+      "/admin/github-access",
+    );
   });
 
   it("closes on Escape and outside click", async () => {

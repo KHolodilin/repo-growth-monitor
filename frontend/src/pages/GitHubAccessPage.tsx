@@ -1,6 +1,7 @@
 import { CheckCircle2, Info, KeyRound, Lock, ExternalLink } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
+import { OwnerSwitcher } from "../components/OwnerSwitcher";
 import { Button, Card, Skeleton } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { useAuth } from "../lib/AuthContext";
@@ -26,6 +27,8 @@ import {
   statusCopy,
 } from "../lib/ownerGitHubAccessFormat";
 
+const OWNER_PREF_KEY = "rgm.github-access.owner";
+
 const CREATE_TOKEN_URL = "https://github.com/settings/personal-access-tokens/new";
 const SETUP_GUIDE_URL =
   "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#creating-a-fine-grained-personal-access-token";
@@ -43,8 +46,6 @@ type LoadState = "loading" | "ready" | "error" | "forbidden" | "missing";
 type Mode = "view" | "replace" | "remove-confirm";
 
 const emptyForm = {
-  name: "",
-  description: "",
   token: "",
   expiresAt: "",
 };
@@ -129,41 +130,36 @@ export function GitHubAccessEntryPage() {
       <section className="space-y-3 py-8">
         <h1 className="text-2xl font-semibold">GitHub access</h1>
         <p className="text-sm text-muted-foreground">
-          You do not have admin access to any GitHub owners.
+          You do not have admin access to any GitHub owners yet. After your GitHub login is linked as
+          an owner admin, connect a token here.
         </p>
       </section>
     );
   }
 
-  if (list.length === 1) {
-    return (
-      <Navigate to={`/admin/owners/${encodeURIComponent(list[0].login)}/github-access`} replace />
-    );
-  }
-
+  const preferred = readOwnerPref();
+  const match =
+    list.find((owner) => owner.login.toLowerCase() === preferred?.toLowerCase()) || list[0];
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">GitHub access</h1>
-        <p className="text-sm text-muted-foreground">Choose an owner to manage its GitHub token.</p>
-      </div>
-      <Card className="space-y-2 p-0 overflow-hidden">
-        <ul className="divide-y">
-          {list.map((owner) => (
-            <li key={owner.id}>
-              <Link
-                to={`/admin/owners/${encodeURIComponent(owner.login)}/github-access`}
-                className="flex items-center justify-between gap-3 px-5 py-3 text-sm hover:bg-muted"
-              >
-                <span className="font-medium text-foreground">{owner.login}</span>
-                <span className="text-muted-foreground">{owner.type}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </Card>
-    </div>
+    <Navigate to={`/admin/owners/${encodeURIComponent(match.login)}/github-access`} replace />
   );
+}
+
+function readOwnerPref(): string | null {
+  try {
+    const value = sessionStorage.getItem(OWNER_PREF_KEY);
+    return value?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+function writeOwnerPref(login: string) {
+  try {
+    sessionStorage.setItem(OWNER_PREF_KEY, login);
+  } catch {
+    // Session storage may be unavailable; selection still works for this view.
+  }
 }
 
 /** Owner page: `/admin/owners/:owner/github-access`. */
@@ -175,6 +171,7 @@ export function GitHubAccessPage() {
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [connection, setConnection] = useState<OwnerGitHubAccessConnection | null>(null);
+  const [switchOwners, setSwitchOwners] = useState<AdminOwner[]>([]);
   const [mode, setMode] = useState<Mode>("view");
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState<string | null>(null);
@@ -315,12 +312,35 @@ export function GitHubAccessPage() {
     if (authLoading || !me.authenticated || !ownerLogin) {
       return;
     }
+    writeOwnerPref(ownerLogin);
     void reload();
     return () => {
       requestId.current += 1;
       pollAbort.current?.abort();
     };
   }, [authLoading, me.authenticated, ownerLogin, reload, retryKey]);
+
+  useEffect(() => {
+    if (authLoading || !me.authenticated) {
+      setSwitchOwners([]);
+      return;
+    }
+    let cancelled = false;
+    void listAdminOwners()
+      .then((rows) => {
+        /* v8 ignore next */
+        if (cancelled) return;
+        setSwitchOwners(ownersWithGitHubAccess(rows));
+      })
+      .catch(() => {
+        /* v8 ignore next */
+        if (cancelled) return;
+        setSwitchOwners([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, me.authenticated, me.userId]);
 
   useEffect(() => {
     return () => {
@@ -333,12 +353,7 @@ export function GitHubAccessPage() {
     setFormError(null);
     setActionError(null);
     setCheckNotice(null);
-    const name = form.name.trim();
     const token = form.token.trim();
-    if (!name) {
-      setFormError("Enter a name.");
-      return;
-    }
     if (!token) {
       setFormError("Paste a personal access token.");
       return;
@@ -355,13 +370,12 @@ export function GitHubAccessPage() {
         });
       } else {
         next = await addOwnerGitHubToken(ownerLogin, {
-          name,
-          description: form.description.trim() || null,
           token,
           expiresAt: form.expiresAt.trim() || null,
         });
       }
       clearSecretFields();
+      // Flip to the saved card in this session — never bounce through login.
       applyConnection(next);
       try {
         const started = await startOwnerGitHubCheck(ownerLogin);
@@ -441,11 +455,8 @@ export function GitHubAccessPage() {
   }
 
   function startReplace() {
-    const credential = connection?.credential;
     setMode("replace");
     setForm({
-      name: credential?.name || "",
-      description: credential?.description || "",
       token: "",
       expiresAt: "",
     });
@@ -492,7 +503,7 @@ export function GitHubAccessPage() {
   if (loadState === "error") {
     return (
       <section role="alert" className="space-y-3 py-8">
-        <PageHeader />
+        <PageHeader owners={switchOwners} currentLogin={ownerLogin} />
         <p className="text-sm text-red-600">{loadError}</p>
         <Button type="button" onClick={() => setRetryKey((value) => value + 1)}>
           Retry
@@ -519,7 +530,10 @@ export function GitHubAccessPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <PageHeader />
+        <PageHeader
+          owners={switchOwners}
+          currentLogin={connection?.owner.login || ownerLogin}
+        />
         {!configured && mode === "view" && (
           <span className="inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
             No token added
@@ -577,7 +591,7 @@ export function GitHubAccessPage() {
                 </h2>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {mode === "replace"
-                    ? "Paste a new token. Name and description stay the same until you save."
+                    ? "Paste a new token. The previous secret stays active until you save."
                     : "Connect GitHub to collect repository traffic and growth metrics."}
                 </p>
               </div>
@@ -611,9 +625,23 @@ export function GitHubAccessPage() {
   );
 }
 
-function PageHeader() {
+function PageHeader({
+  owners,
+  currentLogin,
+}: {
+  owners: AdminOwner[];
+  currentLogin: string;
+}) {
   return (
-    <div>
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        <span>Owner</span>
+        <OwnerSwitcher
+          owners={owners}
+          currentLogin={currentLogin}
+          hrefFor={(owner) => `/admin/owners/${encodeURIComponent(owner.login)}/github-access`}
+        />
+      </div>
       <h1 className="text-2xl font-semibold">GitHub access</h1>
       <p className="text-sm text-muted-foreground">
         Manage the token used to collect data for your repositories.
@@ -641,29 +669,6 @@ function TokenForm({
 }) {
   return (
     <form className="space-y-4" onSubmit={onSubmit}>
-      {!replaceMode && (
-        <>
-          <Field label="Name" htmlFor="github-token-name">
-            <input
-              id="github-token-name"
-              className="w-full rounded-md border bg-card px-3 py-2 text-sm"
-              placeholder="e.g. northstar · primary"
-              value={form.name}
-              autoComplete="off"
-              onChange={(event) => onChange({ ...form, name: event.target.value })}
-            />
-          </Field>
-          <Field label="Description (optional)" htmlFor="github-token-description">
-            <textarea
-              id="github-token-description"
-              className="min-h-20 w-full rounded-md border bg-card px-3 py-2 text-sm"
-              placeholder="What will this token be used for?"
-              value={form.description}
-              onChange={(event) => onChange({ ...form, description: event.target.value })}
-            />
-          </Field>
-        </>
-      )}
       <Field label="Personal access token" htmlFor="github-token-secret">
         <input
           id="github-token-secret"
@@ -852,10 +857,8 @@ function SavedTokenCard({
               <KeyRound className="h-5 w-5" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <h2 className="truncate text-lg font-semibold">{credential.name}</h2>
-              {credential.description && (
-                <p className="text-sm text-muted-foreground">{credential.description}</p>
-              )}
+              <h2 className="truncate text-lg font-semibold">{ownerLogin}</h2>
+              <p className="text-sm text-muted-foreground">GitHub connection for this owner</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">

@@ -128,7 +128,7 @@ describe("Layout auth chrome", () => {
     );
     expect(screen.getByRole("menuitem", { name: "GitHub access" })).toHaveAttribute(
       "href",
-      "/admin/owners/Alpha/github-access",
+      "/admin/github-access",
     );
     expect(screen.getByRole("menuitem", { name: "Badges" })).toHaveAttribute(
       "href",
@@ -179,7 +179,7 @@ describe("Layout auth chrome", () => {
     cleanup();
   });
 
-  it("hides GitHub access for registered users without an admin owner", async () => {
+  it("keeps GitHub access for registered users without an admin owner", async () => {
     const user = userEvent.setup();
     api.mockResolvedValue(dashboardReady);
     loadMe.mockResolvedValue(registeredMe);
@@ -196,7 +196,10 @@ describe("Layout auth chrome", () => {
     );
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
     expect(screen.getByRole("menuitem", { name: "Repositories" })).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "GitHub access" })).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "GitHub access" })).toHaveAttribute(
+      "href",
+      "/admin/github-access",
+    );
     expect(screen.getByRole("menuitem", { name: "Sign out" }).querySelector("svg")).toBeTruthy();
   });
 

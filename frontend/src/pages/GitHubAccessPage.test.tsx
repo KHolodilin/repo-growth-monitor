@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -144,8 +144,8 @@ describe("GitHubAccessPage", () => {
     expect(await screen.findByRole("heading", { name: "GitHub access" })).toBeInTheDocument();
     expect(screen.getByText("No token added")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Add your GitHub token" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Name")).toBeInTheDocument();
-    expect(screen.getByLabelText("Description (optional)")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Description (optional)")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Personal access token")).toHaveAttribute("type", "password");
     expect(screen.getByLabelText("Expiration (optional)")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save and check" })).toBeInTheDocument();
@@ -161,8 +161,8 @@ describe("GitHubAccessPage", () => {
   it("shows the saved connection card without revealing the secret", async () => {
     getOwnerGitHubAccess.mockResolvedValue(savedConnection);
     mountOwnerPage();
-    expect(await screen.findByText("northstar · primary")).toBeInTheDocument();
-    expect(screen.getByText("Traffic and growth analytics for northstar.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "northstar" })).toBeInTheDocument();
+    expect(screen.getByText("GitHub connection for this owner")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Check access" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Replace" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove" })).toBeInTheDocument();
@@ -179,12 +179,12 @@ describe("GitHubAccessPage", () => {
     const user = userEvent.setup();
     getOwnerGitHubAccess.mockResolvedValue(savedConnection);
     mountOwnerPage();
-    await screen.findByText("northstar · primary");
+    await screen.findByRole("heading", { name: "northstar" });
     await user.click(screen.getByRole("button", { name: "Replace" }));
     expect(screen.getByRole("heading", { name: "Replace GitHub token" })).toBeInTheDocument();
     expect(screen.getByLabelText("Personal access token")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(await screen.findByText("northstar · primary")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "northstar" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Personal access token")).not.toBeInTheDocument();
     expect(replaceOwnerGitHubToken).not.toHaveBeenCalled();
   });
@@ -222,12 +222,11 @@ describe("GitHubAccessPage", () => {
     });
     mountOwnerPage();
     await screen.findByRole("heading", { name: "Add your GitHub token" });
-    await user.type(screen.getByLabelText("Name"), "northstar · primary");
     await user.type(screen.getByLabelText("Personal access token"), "ghp_secret_value");
     await user.click(screen.getByRole("button", { name: "Save and check" }));
     await waitFor(() => expect(addOwnerGitHubToken).toHaveBeenCalled());
     expect(addOwnerGitHubToken.mock.calls[0][1].token).toBe("ghp_secret_value");
-    await waitFor(() => expect(screen.getByText("northstar · primary")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("heading", { name: "northstar" })).toBeInTheDocument());
     expect(screen.queryByDisplayValue("ghp_secret_value")).not.toBeInTheDocument();
   });
 });
@@ -238,7 +237,7 @@ describe("GitHubAccessPage actions", () => {
     getOwnerGitHubAccess.mockResolvedValue(savedConnection);
     deleteOwnerGitHubToken.mockResolvedValue(undefined);
     mountOwnerPage();
-    await screen.findByText("northstar · primary");
+    await screen.findByRole("heading", { name: "northstar" });
     await user.click(screen.getByRole("button", { name: "Remove" }));
     expect(
       screen.getByText("Removing this token stops collection for this owner."),
@@ -256,10 +255,10 @@ describe("GitHubAccessPage actions", () => {
     const user = userEvent.setup();
     getOwnerGitHubAccess.mockResolvedValue(savedConnection);
     mountOwnerPage();
-    await screen.findByText("northstar · primary");
+    await screen.findByRole("heading", { name: "northstar" });
     await user.click(screen.getByRole("button", { name: "Remove" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.getByText("northstar · primary")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "northstar" })).toBeInTheDocument();
     expect(deleteOwnerGitHubToken).not.toHaveBeenCalled();
   });
 
@@ -276,7 +275,7 @@ describe("GitHubAccessPage actions", () => {
       summary: "GitHub accepted the token. Access checks completed.",
     });
     mountOwnerPage();
-    await screen.findByText("northstar · primary");
+    await screen.findByRole("heading", { name: "northstar" });
     await user.click(screen.getByRole("button", { name: "Check access" }));
     await waitFor(() => expect(startOwnerGitHubCheck).toHaveBeenCalled());
     expect(await screen.findByText("Last check successful.")).toBeInTheDocument();
@@ -289,11 +288,10 @@ describe("GitHubAccessPage actions", () => {
     startOwnerGitHubCheck.mockRejectedValue(new Error("Collector down"));
     mountOwnerPage();
     await screen.findByRole("heading", { name: "Add your GitHub token" });
-    await user.type(screen.getByLabelText("Name"), "token");
     await user.type(screen.getByLabelText("Personal access token"), "ghp_z");
     await user.click(screen.getByRole("button", { name: "Save and check" }));
     expect(await screen.findByText(/Saved, not checked/)).toBeInTheDocument();
-    expect(screen.getByText("northstar · primary")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "northstar" })).toBeInTheDocument();
   });
 
   it("validates required fields before save", async () => {
@@ -301,9 +299,6 @@ describe("GitHubAccessPage actions", () => {
     getOwnerGitHubAccess.mockResolvedValue(emptyConnection);
     mountOwnerPage();
     await screen.findByRole("button", { name: "Save and check" });
-    await user.click(screen.getByRole("button", { name: "Save and check" }));
-    expect(await screen.findByText("Enter a name.")).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Name"), "named");
     await user.click(screen.getByRole("button", { name: "Save and check" }));
     expect(await screen.findByText("Paste a personal access token.")).toBeInTheDocument();
     expect(addOwnerGitHubToken).not.toHaveBeenCalled();
@@ -314,7 +309,7 @@ describe("GitHubAccessPage actions", () => {
     getOwnerGitHubAccess.mockResolvedValue(savedConnection);
     replaceOwnerGitHubToken.mockRejectedValue(new ApiError(409, "Version conflict"));
     mountOwnerPage();
-    await screen.findByText("northstar · primary");
+    await screen.findByRole("heading", { name: "northstar" });
     await user.click(screen.getByRole("button", { name: "Replace" }));
     await user.type(screen.getByLabelText("Personal access token"), "ghp_new");
     await user.click(screen.getByRole("button", { name: "Save and check" }));
@@ -327,7 +322,7 @@ describe("GitHubAccessPage actions", () => {
     getOwnerGitHubAccess.mockResolvedValue(savedConnection);
     replaceOwnerGitHubToken.mockRejectedValue(new ApiError(409, ""));
     mountOwnerPage();
-    await screen.findByText("northstar · primary");
+    await screen.findByRole("heading", { name: "northstar" });
     await user.click(screen.getByRole("button", { name: "Replace" }));
     await user.type(screen.getByLabelText("Personal access token"), "ghp_new");
     await user.click(screen.getByRole("button", { name: "Save and check" }));
@@ -342,15 +337,12 @@ describe("GitHubAccessPage actions", () => {
     addOwnerGitHubToken.mockRejectedValueOnce("nope");
     mountOwnerPage();
     await screen.findByRole("heading", { name: "Add your GitHub token" });
-    await user.type(screen.getByLabelText("Name"), "n");
     await user.type(screen.getByLabelText("Personal access token"), "t");
     await user.click(screen.getByRole("button", { name: "Save and check" }));
     expect(await screen.findByText("Save failed")).toBeInTheDocument();
 
     addOwnerGitHubToken.mockResolvedValueOnce(savedConnection);
     startOwnerGitHubCheck.mockRejectedValueOnce("down");
-    await user.clear(screen.getByLabelText("Name"));
-    await user.type(screen.getByLabelText("Name"), "n2");
     await user.type(screen.getByLabelText("Personal access token"), "t2");
     await user.click(screen.getByRole("button", { name: "Save and check" }));
     expect(await screen.findByText("Saved, not checked.")).toBeInTheDocument();
@@ -361,7 +353,7 @@ describe("GitHubAccessPage actions", () => {
     getOwnerGitHubAccess.mockResolvedValue(savedConnection);
     startOwnerGitHubCheck.mockRejectedValue("blocked");
     mountOwnerPage();
-    await screen.findByText("northstar · primary");
+    await screen.findByRole("heading", { name: "northstar" });
     await user.click(screen.getByRole("button", { name: "Check access" }));
     expect(await screen.findByText("Could not start access check")).toBeInTheDocument();
   });
@@ -371,7 +363,7 @@ describe("GitHubAccessPage actions", () => {
     getOwnerGitHubAccess.mockResolvedValue(savedConnection);
     deleteOwnerGitHubToken.mockRejectedValue("no");
     mountOwnerPage();
-    await screen.findByText("northstar · primary");
+    await screen.findByRole("heading", { name: "northstar" });
     await user.click(screen.getByRole("button", { name: "Remove" }));
     await user.click(screen.getByRole("button", { name: "Remove token" }));
     expect(await screen.findByText("Remove failed")).toBeInTheDocument();
@@ -383,7 +375,7 @@ describe("GitHubAccessPage actions", () => {
     startOwnerGitHubCheck.mockResolvedValue({ checkId: "chk-err", state: "CHECKING" });
     getOwnerGitHubCheck.mockRejectedValue(new Error("poll failed"));
     mountOwnerPage();
-    await screen.findByText("northstar · primary");
+    await screen.findByRole("heading", { name: "northstar" });
     await user.click(screen.getByRole("button", { name: "Check access" }));
     expect(await screen.findByText("poll failed")).toBeInTheDocument();
   });
@@ -490,7 +482,7 @@ describe("GitHubAccessPage actions", () => {
       summary: "ok",
     });
     mountOwnerPage();
-    await screen.findByText("northstar · primary");
+    await screen.findByRole("heading", { name: "northstar" });
     await user.click(screen.getByRole("button", { name: "Replace" }));
     await user.type(screen.getByLabelText("Personal access token"), "ghp_replaced");
     await user.click(screen.getByRole("button", { name: "Save and check" }));
@@ -503,7 +495,7 @@ describe("GitHubAccessPage actions", () => {
     getOwnerGitHubAccess.mockResolvedValue(savedConnection);
     startOwnerGitHubCheck.mockRejectedValue(new Error("busy"));
     mountOwnerPage();
-    await screen.findByText("northstar · primary");
+    await screen.findByRole("heading", { name: "northstar" });
     await user.click(screen.getByRole("button", { name: "Check access" }));
     expect(await screen.findByText("busy")).toBeInTheDocument();
   });
@@ -513,7 +505,7 @@ describe("GitHubAccessPage actions", () => {
     getOwnerGitHubAccess.mockResolvedValue(savedConnection);
     deleteOwnerGitHubToken.mockRejectedValue(new Error("cannot delete"));
     mountOwnerPage();
-    await screen.findByText("northstar · primary");
+    await screen.findByRole("heading", { name: "northstar" });
     await user.click(screen.getByRole("button", { name: "Remove" }));
     await user.click(screen.getByRole("button", { name: "Remove token" }));
     expect(await screen.findByText("cannot delete")).toBeInTheDocument();
@@ -540,20 +532,16 @@ describe("GitHubAccessPage actions", () => {
     addOwnerGitHubToken.mockRejectedValue(new Error("vault down"));
     mountOwnerPage();
     await screen.findByRole("heading", { name: "Add your GitHub token" });
-    await user.type(screen.getByLabelText("Name"), "n");
     await user.type(screen.getByLabelText("Personal access token"), "t");
     await user.click(screen.getByRole("button", { name: "Save and check" }));
     expect(await screen.findByText("vault down")).toBeInTheDocument();
   });
 
-  it("validates empty name and token before save", async () => {
+  it("validates empty token before save", async () => {
     const user = userEvent.setup();
     getOwnerGitHubAccess.mockResolvedValue(emptyConnection);
     mountOwnerPage();
     await screen.findByRole("heading", { name: "Add your GitHub token" });
-    await user.click(screen.getByRole("button", { name: "Save and check" }));
-    expect(await screen.findByText("Enter a name.")).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Name"), "named");
     await user.click(screen.getByRole("button", { name: "Save and check" }));
     expect(await screen.findByText("Paste a personal access token.")).toBeInTheDocument();
     expect(addOwnerGitHubToken).not.toHaveBeenCalled();
@@ -565,7 +553,7 @@ describe("GitHubAccessPage actions", () => {
     startOwnerGitHubCheck.mockResolvedValue({ checkId: "chk-x", state: "CHECKING" });
     getOwnerGitHubCheck.mockRejectedValue("status-down");
     mountOwnerPage();
-    await screen.findByText("northstar · primary");
+    await screen.findByRole("heading", { name: "northstar" });
     await user.click(screen.getByRole("button", { name: "Check access" }));
     expect(await screen.findByText("Check status failed")).toBeInTheDocument();
   });
@@ -647,7 +635,7 @@ describe("GitHubAccessEntryPage routing", () => {
     listAdminOwners.mockResolvedValue([]);
     mountEntry();
     expect(
-      await screen.findByText("You do not have admin access to any GitHub owners."),
+      await screen.findByText(/You do not have admin access to any GitHub owners yet/),
     ).toBeInTheDocument();
   });
 
@@ -666,22 +654,22 @@ describe("GitHubAccessEntryPage routing", () => {
     expect(await screen.findByText("landed-northstar")).toBeInTheDocument();
   });
 
-  it("shows a picker when several owners are manageable", async () => {
+  it("auto-opens the first manageable owner when several are available", async () => {
     listAdminOwners.mockResolvedValue([
       ...adminOwners,
       { id: 11, login: "acme", type: "ORGANIZATION", canManageGitHubAccess: true },
     ]);
-    mountEntry();
-    expect(
-      await screen.findByText("Choose an owner to manage its GitHub token."),
-    ).toBeInTheDocument();
-    const list = screen.getByRole("list");
-    expect(within(list).getByText("northstar")).toBeInTheDocument();
-    expect(within(list).getByText("acme")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /northstar/i })).toHaveAttribute(
-      "href",
-      "/admin/owners/northstar/github-access",
+    render(
+      <MemoryRouter initialEntries={["/admin/github-access"]}>
+        <AuthProvider>
+          <Routes>
+            <Route path="/admin/github-access" element={<GitHubAccessEntryPage />} />
+            <Route path="/admin/owners/:owner/github-access" element={<p>landed</p>} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
     );
+    expect(await screen.findByText("landed")).toBeInTheDocument();
   });
 
   it("shows Retry when admin-owners fails on the entry page", async () => {
@@ -692,7 +680,7 @@ describe("GitHubAccessEntryPage routing", () => {
     listAdminOwners.mockResolvedValueOnce([]);
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(
-      await screen.findByText("You do not have admin access to any GitHub owners."),
+      await screen.findByText(/You do not have admin access to any GitHub owners yet/),
     ).toBeInTheDocument();
   });
 

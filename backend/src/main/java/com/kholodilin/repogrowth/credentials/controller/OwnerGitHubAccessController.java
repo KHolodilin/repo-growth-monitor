@@ -26,8 +26,8 @@ import org.springframework.web.bind.annotation.RestController;
 @ConditionalOnProperty(name = "rgm.credentials.enabled", havingValue = "true")
 public class OwnerGitHubAccessController {
 
-  public record AddTokenRequest(
-      String name, String description, String token, Instant expiresAt) {
+  /** Name/description are optional; the service defaults a stable per-owner label. */
+  public record AddTokenRequest(String name, String description, String token, Instant expiresAt) {
     @Override
     public String toString() {
       return "AddTokenRequest[REDACTED]";

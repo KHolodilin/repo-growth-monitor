@@ -36,7 +36,7 @@ describe("ownerGitHubAccessApi helpers", () => {
     expect(ownersWithGitHubAccess(owners).map((row) => row.login)).toEqual(["northstar", "acme"]);
     expect(githubAccessHrefForOwners([])).toBeNull();
     expect(githubAccessHrefForOwners([owners[2]])).toBeNull();
-    expect(githubAccessHrefForOwners([owners[0]])).toBe("/admin/owners/northstar/github-access");
+    expect(githubAccessHrefForOwners([owners[0]])).toBe("/admin/github-access");
     expect(githubAccessHrefForOwners(owners)).toBe("/admin/github-access");
   });
 
@@ -59,6 +59,9 @@ describe("ownerGitHubAccessApi helpers", () => {
     );
     expect(loginUrlWithContinue("/login", "https://evil.example/")).toBe("/login");
     expect(loginUrlWithContinue("/login", "/elsewhere")).toBe("/login");
+    expect(loginUrlWithContinue("/login", "/admin/repositories")).toBe(
+      "/login?continue=%2Fadmin%2Frepositories",
+    );
     expect(loginUrlWithContinue("/login", "admin/github-access")).toBe(
       "/login?continue=%2Fadmin%2Fgithub-access",
     );
@@ -102,16 +105,12 @@ describe("ownerGitHubAccessApi helpers", () => {
 
     api.mockResolvedValueOnce(connection);
     await addOwnerGitHubToken("northstar", {
-      name: "primary",
-      description: "  ",
       token: "ghp_x",
       expiresAt: "  ",
     });
     expect(api).toHaveBeenLastCalledWith("/api/v1/admin/owners/northstar/github-access/token", {
       method: "POST",
       body: JSON.stringify({
-        name: "primary",
-        description: null,
         token: "ghp_x",
         expiresAt: null,
       }),

@@ -50,12 +50,19 @@ export function OwnerAdminGate({ children }: { children: React.ReactNode }) {
     return <p role="status">Checking access…</p>;
   }
   if (!me.authenticated) {
-    const path = `/admin/owners/${encodeURIComponent(ownerLogin)}/github-access`;
-    const href = loginUrlWithContinue(me.loginUrl, path);
+    const continueTo = ownerLogin
+      ? `/admin/owners/${encodeURIComponent(ownerLogin)}/github-access`
+      : "/admin/github-access";
+    const href = loginUrlWithContinue(me.loginUrl || "/login", continueTo);
     return (
-      <section role="alert">
-        <h1>Sign in required</h1>
-        <a href={href}>Sign in</a>
+      <section role="alert" className="space-y-3 py-8">
+        <h1 className="text-2xl font-semibold">Sign in required</h1>
+        <p className="text-sm text-muted-foreground">
+          Sign in to manage GitHub access for your owners.
+        </p>
+        <a href={href} className="inline-flex text-primary underline">
+          Sign in
+        </a>
       </section>
     );
   }

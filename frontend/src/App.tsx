@@ -47,7 +47,8 @@ function Shell() {
   if (loading) {
     return <p role="status">Checking access…</p>;
   }
-  if (me.authenticated && me.roles.includes("ADMIN")) {
+  // Any signed-in session gets the account chrome (Repositories / GitHub access / …).
+  if (me.authenticated) {
     return <Layout />;
   }
   return <PublicLayout />;
@@ -58,11 +59,27 @@ function AdminOnly({ children }: { children: React.ReactNode }) {
   if (loading) {
     return <p role="status">Checking access…</p>;
   }
-  if (!me.authenticated || !me.roles.includes("ADMIN")) {
+  if (!me.authenticated) {
     return (
-      <section role="alert">
-        <h1>Admin access required</h1>
-        <a href={me.loginUrl}>Sign in</a>
+      <section role="alert" className="space-y-3 py-8">
+        <h1 className="text-2xl font-semibold">Sign in required</h1>
+        <a href={me.loginUrl || "/login"} className="text-primary underline">
+          Sign in
+        </a>
+      </section>
+    );
+  }
+  if (!me.roles.includes("ADMIN")) {
+    return (
+      <section role="alert" className="space-y-3 py-8">
+        <h1 className="text-2xl font-semibold">Connect a GitHub token</h1>
+        <p className="text-sm text-muted-foreground">
+          This page needs a connected owner token. Open GitHub access to add one — you stay signed
+          in.
+        </p>
+        <a href="/admin/github-access" className="inline-flex text-primary underline">
+          GitHub access
+        </a>
       </section>
     );
   }

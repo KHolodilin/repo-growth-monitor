@@ -34,12 +34,13 @@ export function PublicAccountMenu() {
       .then((owners) => {
         /* v8 ignore next */
         if (cancelled) return;
-        setGithubAccessHref(githubAccessHrefForOwners(ownersWithGitHubAccess(owners)));
+        const href = githubAccessHrefForOwners(ownersWithGitHubAccess(owners));
+        setGithubAccessHref(href ?? "/admin/github-access");
       })
       .catch(() => {
         /* v8 ignore next */
         if (cancelled) return;
-        setGithubAccessHref(null);
+        setGithubAccessHref("/admin/github-access");
       });
     return () => {
       cancelled = true;
@@ -126,19 +127,17 @@ function CompactAccountMenu({
           <div className="border-b px-3 py-2.5">
             <div className="font-medium text-foreground">{identity}</div>
           </div>
-          {githubAccessHref && (
-            <NavLink
-              to={githubAccessHref}
-              role="menuitem"
-              className={({ isActive }) =>
-                isActive ? accountMenuItemActiveClass : accountMenuItemClass
-              }
-              onClick={closeMenu}
-            >
-              <GitHubMarkIcon className={accountMenuIconClass} />
-              GitHub access
-            </NavLink>
-          )}
+          <NavLink
+            to={githubAccessHref || "/admin/github-access"}
+            role="menuitem"
+            className={({ isActive }) =>
+              isActive ? accountMenuItemActiveClass : accountMenuItemClass
+            }
+            onClick={closeMenu}
+          >
+            <GitHubMarkIcon className={accountMenuIconClass} />
+            GitHub access
+          </NavLink>
           <div className="border-t">
             <button
               type="button"
