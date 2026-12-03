@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -448,20 +449,10 @@ class OwnerGitHubAccessServiceTest {
             eq("Collector did not return an access check observation."),
             any());
 
-    service.applyCheckResult(
-        taskId,
-        new ResultDelivery(
-            CollectorProtocol.VERSION,
-            UUID.randomUUID(),
-            UUID.randomUUID(),
-            UUID.randomUUID(),
-            taskId,
-            UUID.randomUUID(),
-            TaskType.CHECK_GITHUB_ACCESS,
-            null,
-            JobState.CANCELLED,
-            null,
-            null));
+    ResultDelivery incomplete = mock(ResultDelivery.class);
+    when(incomplete.status()).thenReturn(JobState.SUCCEEDED);
+    when(incomplete.snapshot()).thenReturn(null);
+    service.applyCheckResult(taskId, incomplete);
     verify(checks)
         .updateResult(
             eq(row.id()),
@@ -470,20 +461,10 @@ class OwnerGitHubAccessServiceTest {
             eq("Check result was incomplete."),
             any());
 
-    service.applyCheckResult(
-        taskId,
-        new ResultDelivery(
-            CollectorProtocol.VERSION,
-            UUID.randomUUID(),
-            UUID.randomUUID(),
-            UUID.randomUUID(),
-            taskId,
-            UUID.randomUUID(),
-            TaskType.CHECK_GITHUB_ACCESS,
-            null,
-            JobState.FAILED,
-            null,
-            null));
+    ResultDelivery failedWithoutFailure = mock(ResultDelivery.class);
+    when(failedWithoutFailure.status()).thenReturn(JobState.FAILED);
+    when(failedWithoutFailure.failure()).thenReturn(null);
+    service.applyCheckResult(taskId, failedWithoutFailure);
     verify(checks)
         .updateResult(
             eq(row.id()),
@@ -492,20 +473,13 @@ class OwnerGitHubAccessServiceTest {
             eq("Collector failed while checking GitHub access."),
             any());
 
-    service.applyCheckResult(
-        taskId,
-        new ResultDelivery(
-            CollectorProtocol.VERSION,
-            UUID.randomUUID(),
-            UUID.randomUUID(),
-            UUID.randomUUID(),
-            taskId,
-            UUID.randomUUID(),
-            TaskType.CHECK_GITHUB_ACCESS,
-            null,
-            JobState.FAILED,
-            null,
-            new Failure(ErrorCode.SOURCE_NOT_FOUND, false, "  ", null)));
+    Failure blankMessage = mock(Failure.class);
+    when(blankMessage.code()).thenReturn(ErrorCode.SOURCE_NOT_FOUND);
+    when(blankMessage.message()).thenReturn("  ");
+    ResultDelivery blankFailureDelivery = mock(ResultDelivery.class);
+    when(blankFailureDelivery.status()).thenReturn(JobState.FAILED);
+    when(blankFailureDelivery.failure()).thenReturn(blankMessage);
+    service.applyCheckResult(taskId, blankFailureDelivery);
     verify(checks)
         .updateResult(
             eq(row.id()),

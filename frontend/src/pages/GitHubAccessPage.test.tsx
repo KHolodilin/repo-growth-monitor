@@ -698,4 +698,10 @@ describe("GitHubAccessEntryPage routing", () => {
       "/login?continue=%2Fadmin%2Fgithub-access",
     );
   });
+
+  it("shows entry skeleton while admin-owners is pending", async () => {
+    listAdminOwners.mockImplementation(() => new Promise(() => undefined));
+    mountEntry();
+    expect(document.querySelector('[aria-busy="true"]')).toBeTruthy();
+  });
 });

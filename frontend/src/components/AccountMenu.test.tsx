@@ -141,4 +141,34 @@ describe("PublicAccountMenu", () => {
     await user.click(screen.getByText("outside"));
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
+
+  it("falls back to userId identity and empty loginUrl guest href", async () => {
+    const user = userEvent.setup();
+    loadMe.mockResolvedValue({
+      ...ownerAdminMe,
+      displayName: "   ",
+      userId: "42",
+    });
+    listAdminOwners.mockResolvedValue([]);
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <PublicAccountMenu />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Account menu" }));
+    expect(screen.getByText("42")).toBeInTheDocument();
+    cleanup();
+
+    loadMe.mockResolvedValue({ ...anonymousMe, loginUrl: "" });
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <PublicAccountMenu />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+  });
 });

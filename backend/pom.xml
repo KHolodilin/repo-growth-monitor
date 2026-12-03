@@ -391,9 +391,17 @@
                                 <param>com.kholodilin.repogrowth.identity.service.OwnerAdmin*</param>
                             </targetClasses>
                             <targetTests>
-                                <param>com.kholodilin.repogrowth.credentials.*</param>
-                                <param>com.kholodilin.repogrowth.identity.*</param>
+                                <param>com.kholodilin.repogrowth.credentials.service.OwnerGitHubAccessServiceTest</param>
+                                <param>com.kholodilin.repogrowth.credentials.service.AccessCheckSchedulingUnavailableTest</param>
+                                <param>com.kholodilin.repogrowth.credentials.configuration.OwnerGitHubAccessMockSeedTest</param>
+                                <param>com.kholodilin.repogrowth.credentials.controller.OwnerGitHubAccessControllerTest</param>
+                                <param>com.kholodilin.repogrowth.identity.security.OwnerAccessPolicyTest</param>
+                                <param>com.kholodilin.repogrowth.identity.service.OwnerAdminServiceTest</param>
                             </targetTests>
+                            <excludedTestClasses>
+                                <param>*IT</param>
+                                <param>*JdbcRepositoryTest</param>
+                            </excludedTestClasses>
                             <reportsDirectory>${project.build.directory}/pit-reports-github-access</reportsDirectory>
                             <mutationThreshold>70</mutationThreshold>
                             <mutators>

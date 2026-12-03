@@ -143,4 +143,15 @@ describe("OwnerAdminGate", () => {
       await screen.findByRole("heading", { name: "GitHub access unavailable" }),
     ).toBeInTheDocument();
   });
+
+  it("denies when the matching owner lacks canManageGitHubAccess", async () => {
+    loadMe.mockResolvedValue(adminMe);
+    listAdminOwners.mockResolvedValue([
+      { id: 1, login: "northstar", type: "USER", canManageGitHubAccess: false },
+    ]);
+    mount("/admin/owners/northstar/github-access");
+    expect(
+      await screen.findByRole("heading", { name: "GitHub access unavailable" }),
+    ).toBeInTheDocument();
+  });
 });
