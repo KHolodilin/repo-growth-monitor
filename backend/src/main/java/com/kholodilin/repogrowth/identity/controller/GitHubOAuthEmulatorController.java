@@ -35,6 +35,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 @Controller
 @Profile("!cli")
 @ConditionalOnProperty(name = "auth.provider", havingValue = "github")
+@ConditionalOnProperty(name = "auth.github.mode", havingValue = "mock")
 public class GitHubOAuthEmulatorController {
 
   private static final String SCOPE = "read:user";

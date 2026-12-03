@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @ConditionalOnProperty(name = "auth.provider", havingValue = "github")
+@ConditionalOnProperty(name = "auth.github.mode", havingValue = "mock")
 public final class GitHubOAuthAccessTokenStore {
 
   public record GitHubEmulatorUser(long id, String login, String name, String type) {}

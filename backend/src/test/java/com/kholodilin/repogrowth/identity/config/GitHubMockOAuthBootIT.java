@@ -1,0 +1,83 @@
+package com.kholodilin.repogrowth.identity.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.kholodilin.repogrowth.identity.controller.GitHubOAuthEmulatorController;
+import com.kholodilin.repogrowth.identity.service.GitHubOAuthAccessTokenStore;
+import com.kholodilin.repogrowth.identity.service.GitHubOAuthCodeStore;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationContext;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+/**
+ * Boots the same GitHub mock-OAuth shape used by {@code docker-compose.mock.yml} / e2e so store
+ * constructor wiring cannot regress to a failed container start.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class GitHubMockOAuthBootIT {
+
+  static final PostgreSQLContainer POSTGRES =
+      new PostgreSQLContainer("postgres:18.6")
+          .withDatabaseName("repogrowth")
+          .withUsername("postgres")
+          .withPassword("postgres");
+
+  static {
+    POSTGRES.start();
+  }
+
+  @DynamicPropertySource
+  static void props(DynamicPropertyRegistry registry) {
+    registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+    registry.add("spring.datasource.username", POSTGRES::getUsername);
+    registry.add("spring.datasource.password", POSTGRES::getPassword);
+    registry.add("spring.datasource.hikari.connection-init-sql", () -> "SET TIME ZONE 'UTC'");
+    registry.add("collection.workers", () -> "0");
+    registry.add("search.workers", () -> "0");
+    registry.add("spring.task.scheduling.enabled", () -> "false");
+    registry.add("collection.planner.enabled", () -> "false");
+    registry.add("app.timezone", () -> "UTC");
+    registry.add("auth.provider", () -> "github");
+    registry.add("auth.production", () -> "false");
+    registry.add("auth.github.mode", () -> "mock");
+    registry.add("auth.github.client-id", () -> "rgm-mock-github");
+    registry.add("auth.github.client-secret", () -> "rgm-mock-github-secret");
+    registry.add(
+        "auth.github.authorization-uri",
+        () -> "http://localhost:8082/mock/github/login/oauth/authorize");
+    registry.add(
+        "auth.github.token-uri",
+        () -> "http://127.0.0.1:8080/mock/github/login/oauth/access_token");
+    registry.add("auth.github.user-info-uri", () -> "http://127.0.0.1:8080/mock/github/user");
+    registry.add("springdoc.api-docs.enabled", () -> "false");
+    registry.add("springdoc.swagger-ui.enabled", () -> "false");
+    registry.add("management.server.port", () -> "-1");
+  }
+
+  @Autowired ApplicationContext context;
+  @Autowired MockMvc mockMvc;
+  @Autowired ClientRegistrationRepository clients;
+  @Autowired GitHubOAuthCodeStore codeStore;
+  @Autowired GitHubOAuthAccessTokenStore tokenStore;
+  @Autowired GitHubOAuthEmulatorController emulator;
+
+  @Test
+  void bootsGithubMockOAuthAndServesLogin() throws Exception {
+    assertThat(context.getBean(GitHubOAuthCodeStore.class)).isSameAs(codeStore);
+    assertThat(context.getBean(GitHubOAuthAccessTokenStore.class)).isSameAs(tokenStore);
+    assertThat(emulator).isNotNull();
+    assertThat(clients.findByRegistrationId(GitHubClientConfig.REGISTRATION_ID)).isNotNull();
+    mockMvc.perform(get("/login")).andExpect(status().isOk());
+    mockMvc.perform(get("/api/v1/me")).andExpect(status().isOk());
+  }
+}
