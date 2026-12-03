@@ -546,6 +546,19 @@ describe("GitHubAccessPage actions", () => {
     expect(await screen.findByText("vault down")).toBeInTheDocument();
   });
 
+  it("validates empty name and token before save", async () => {
+    const user = userEvent.setup();
+    getOwnerGitHubAccess.mockResolvedValue(emptyConnection);
+    mountOwnerPage();
+    await screen.findByRole("heading", { name: "Add your GitHub token" });
+    await user.click(screen.getByRole("button", { name: "Save and check" }));
+    expect(await screen.findByText("Enter a name.")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Name"), "named");
+    await user.click(screen.getByRole("button", { name: "Save and check" }));
+    expect(await screen.findByText("Paste a personal access token.")).toBeInTheDocument();
+    expect(addOwnerGitHubToken).not.toHaveBeenCalled();
+  });
+
   it("handles poll failures that are not Error instances", async () => {
     const user = userEvent.setup();
     getOwnerGitHubAccess.mockResolvedValue(savedConnection);
