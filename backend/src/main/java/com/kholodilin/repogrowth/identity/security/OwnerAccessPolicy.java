@@ -2,7 +2,7 @@ package com.kholodilin.repogrowth.identity.security;
 
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.identity.model.AppUser;
-import com.kholodilin.repogrowth.identity.repository.OwnerAdminJdbcRepository;
+import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
@@ -15,9 +15,9 @@ import org.springframework.stereotype.Component;
 public class OwnerAccessPolicy {
 
   private final UserAccountService users;
-  private final OwnerAdminJdbcRepository ownerAdmins;
+  private final OwnerAdminService ownerAdmins;
 
-  public OwnerAccessPolicy(UserAccountService users, OwnerAdminJdbcRepository ownerAdmins) {
+  public OwnerAccessPolicy(UserAccountService users, OwnerAdminService ownerAdmins) {
     this.users = users;
     this.ownerAdmins = ownerAdmins;
   }
@@ -40,7 +40,14 @@ public class OwnerAccessPolicy {
 
   /** Verifies the current user may administer {@code ownerId}. Foreign owners surface as 404. */
   public AppUser requireAdmin(Authentication authentication, long ownerId) {
-    AppUser user = requireAuthenticated(authentication);
+    return requireAdmin(requireAuthenticated(authentication), ownerId);
+  }
+
+  /** Verifies {@code user} may administer {@code ownerId}. Foreign owners surface as 404. */
+  public AppUser requireAdmin(AppUser user, long ownerId) {
+    if (user == null || !user.enabled()) {
+      throw ApiException.unauthorized("Authentication required");
+    }
     if (!ownerAdmins.isAdmin(user.id(), ownerId)) {
       throw ApiException.notFound("Owner not found");
     }

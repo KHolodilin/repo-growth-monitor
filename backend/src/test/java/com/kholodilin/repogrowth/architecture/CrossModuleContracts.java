@@ -262,9 +262,13 @@ public final class CrossModuleContracts {
         out,
         "collection",
         "credentials",
-        "collection leases GitHub credentials and reports whether one is configured",
+        "collection leases GitHub credentials, schedules owner access checks, and applies check"
+            + " results",
         "service.CredentialVault",
-        "service.CredentialPresence");
+        "service.CredentialPresence",
+        "service.OwnerGitHubAccessService",
+        "service.AccessCheckJobScheduler",
+        "service.AccessCheckSchedulingUnavailable");
     allow(
         out,
         "collection",
@@ -272,6 +276,16 @@ public final class CrossModuleContracts {
         "collection requests are scoped to accounts and authorized through identity security",
         "service.UserAccountService",
         "security..");
+    allow(
+        out,
+        "credentials",
+        "identity",
+        "owner GitHub access authorizes through identity and seeds mock owner-admin assignments",
+        "model.AppUser",
+        "model.OwnerAdminAssignment",
+        "security.OwnerAccessPolicy",
+        "service.OwnerAdminService",
+        "service.MockUserCatalog");
 
     allow(
         out,

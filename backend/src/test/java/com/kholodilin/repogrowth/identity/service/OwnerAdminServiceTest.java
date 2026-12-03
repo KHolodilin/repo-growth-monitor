@@ -7,8 +7,8 @@ import static org.mockito.Mockito.when;
 
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
+import com.kholodilin.repogrowth.identity.model.OwnerAdminAssignment;
 import com.kholodilin.repogrowth.identity.repository.OwnerAdminJdbcRepository;
-import com.kholodilin.repogrowth.identity.repository.OwnerAdminJdbcRepository.OwnerAdminRow;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -55,12 +55,14 @@ class OwnerAdminServiceTest {
 
   @Test
   void listAndLookup() {
-    OwnerAdminRow row = new OwnerAdminRow(1L, 90042L, "northstar", "USER", true);
+    OwnerAdminAssignment row = new OwnerAdminAssignment(1L, 90042L, "northstar", "USER", true);
     when(ownerAdmins.listForUser(2L)).thenReturn(List.of(row));
     when(ownerAdmins.findOwnerIdByLogin("northstar")).thenReturn(Optional.of(1L));
     when(ownerAdmins.findOwnerByLogin("northstar")).thenReturn(Optional.of(row));
+    when(ownerAdmins.isAdmin(2L, 1L)).thenReturn(true);
     assertThat(service.listForUser(2L)).containsExactly(row);
     assertThat(service.findOwnerIdByLogin("northstar")).contains(1L);
     assertThat(service.findOwnerByLogin("northstar")).contains(row);
+    assertThat(service.isAdmin(2L, 1L)).isTrue();
   }
 }

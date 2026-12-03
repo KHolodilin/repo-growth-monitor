@@ -16,15 +16,12 @@ import com.kholodilin.collector.contracts.CollectorProtocol.JobState;
 import com.kholodilin.collector.contracts.CollectorProtocol.ResultDelivery;
 import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
-import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
-import com.kholodilin.repogrowth.collection.repository.CollectionRequestJdbcRepository;
 import com.kholodilin.repogrowth.credentials.model.OwnerCredentialMetadata;
 import com.kholodilin.repogrowth.credentials.repository.OwnerGitHubAccessJdbcRepository;
 import com.kholodilin.repogrowth.credentials.repository.OwnerGitHubAccessJdbcRepository.AccessCheckRow;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
-import com.kholodilin.repogrowth.identity.repository.OwnerAdminJdbcRepository.OwnerAdminRow;
-import com.kholodilin.repogrowth.identity.security.OwnerAccessPolicy;
+import com.kholodilin.repogrowth.identity.model.OwnerAdminAssignment;
 import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
 import java.time.Clock;
 import java.time.Instant;
@@ -36,24 +33,19 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;
-import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class OwnerGitHubAccessServiceTest {
 
   @Mock CredentialVault vault;
   @Mock OwnerGitHubAccessJdbcRepository checks;
-  @Mock OwnerAccessPolicy access;
   @Mock OwnerAdminService ownerAdmins;
-  @Mock CollectionRequestJdbcRepository requests;
+  @Mock AccessCheckJobScheduler accessCheckJobs;
   @Mock PlatformTransactionManager tm;
-  JsonMapper json = JsonMapper.builder().build();
   Clock clock = Clock.fixed(Instant.parse("2026-12-03T12:00:00Z"), ZoneOffset.UTC);
   OwnerGitHubAccessService service;
 
@@ -68,40 +60,21 @@ class OwnerGitHubAccessServiceTest {
           Instant.now(),
           Instant.now(),
           List.of(AppRole.USER));
-  OwnerAdminRow owner = new OwnerAdminRow(10L, 90050L, "orbit", "USER", true);
-  UsernamePasswordAuthenticationToken auth =
-      UsernamePasswordAuthenticationToken.authenticated(
-          new com.kholodilin.repogrowth.identity.security.AppUserPrincipal(5L, "Admin2"),
-          null,
-          List.of());
+  OwnerAdminAssignment owner = new OwnerAdminAssignment(10L, 90050L, "orbit", "USER", true);
 
   @BeforeEach
   void setUp() {
-    OrchestrationSettings settings =
-        new OrchestrationSettings(
-            true,
-            "default",
-            "rgm",
-            java.time.Duration.ofMinutes(5),
-            java.time.Duration.ofMinutes(1),
-            java.time.Duration.ofSeconds(30),
-            java.time.Duration.ofSeconds(2),
-            java.time.Duration.ofSeconds(5),
-            false,
-            List.of(),
-            List.of());
     lenient().when(tm.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
     service =
-        new OwnerGitHubAccessService(
-            vault, checks, access, ownerAdmins, requests, settings, tm, json, clock);
+        new OwnerGitHubAccessService(vault, checks, ownerAdmins, accessCheckJobs, tm, clock);
     lenient().when(ownerAdmins.findOwnerByLogin("orbit")).thenReturn(Optional.of(owner));
-    lenient().when(access.requireAdmin(auth, 10L)).thenReturn(user);
+    lenient().when(ownerAdmins.isAdmin(5L, 10L)).thenReturn(true);
   }
 
   @Test
   void getConnectionReturnsEmptyWhenNoToken() {
     when(vault.findActiveOwnerCredential(10L)).thenReturn(Optional.empty());
-    var response = service.getConnection("orbit", auth);
+    var response = service.getConnection("orbit", user);
     assertThat(response.configured()).isFalse();
     assertThat(response.credential()).isNull();
     assertThat(response.owner().login()).isEqualTo("orbit");

@@ -1,7 +1,7 @@
 package com.kholodilin.repogrowth.identity.service;
 
+import com.kholodilin.repogrowth.identity.model.OwnerAdminAssignment;
 import com.kholodilin.repogrowth.identity.repository.OwnerAdminJdbcRepository;
-import com.kholodilin.repogrowth.identity.repository.OwnerAdminJdbcRepository.OwnerAdminRow;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
@@ -18,7 +18,7 @@ public class OwnerAdminService {
     this.users = users;
   }
 
-  public List<OwnerAdminRow> listForUser(long userId) {
+  public List<OwnerAdminAssignment> listForUser(long userId) {
     return ownerAdmins.listForUser(userId);
   }
 
@@ -26,8 +26,12 @@ public class OwnerAdminService {
     return ownerAdmins.findOwnerIdByLogin(login);
   }
 
-  public Optional<OwnerAdminRow> findOwnerByLogin(String login) {
+  public Optional<OwnerAdminAssignment> findOwnerByLogin(String login) {
     return ownerAdmins.findOwnerByLogin(login);
+  }
+
+  public boolean isAdmin(long userId, long ownerId) {
+    return ownerAdmins.isAdmin(userId, ownerId);
   }
 
   @Transactional

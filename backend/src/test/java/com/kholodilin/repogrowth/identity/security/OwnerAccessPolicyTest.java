@@ -8,7 +8,7 @@ import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.api.ErrorCode;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
-import com.kholodilin.repogrowth.identity.repository.OwnerAdminJdbcRepository;
+import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import java.time.Instant;
 import java.util.List;
@@ -24,7 +24,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 class OwnerAccessPolicyTest {
 
   @Mock UserAccountService users;
-  @Mock OwnerAdminJdbcRepository ownerAdmins;
+  @Mock OwnerAdminService ownerAdmins;
   @InjectMocks OwnerAccessPolicy policy;
 
   @Test
@@ -47,7 +47,12 @@ class OwnerAccessPolicyTest {
     when(ownerAdmins.isAdmin(3L, 11L)).thenReturn(false);
 
     assertThat(policy.requireAdmin(auth, 10L)).isEqualTo(user);
+    assertThat(policy.requireAdmin(user, 10L)).isEqualTo(user);
     assertThatThrownBy(() -> policy.requireAdmin(auth, 11L))
+        .isInstanceOf(ApiException.class)
+        .extracting(ex -> ((ApiException) ex).code())
+        .isEqualTo(ErrorCode.NOT_FOUND);
+    assertThatThrownBy(() -> policy.requireAdmin(user, 11L))
         .isInstanceOf(ApiException.class)
         .extracting(ex -> ((ApiException) ex).code())
         .isEqualTo(ErrorCode.NOT_FOUND);

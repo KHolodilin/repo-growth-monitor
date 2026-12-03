@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.identity.repository;
 
+import com.kholodilin.repogrowth.identity.model.OwnerAdminAssignment;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -7,9 +8,6 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class OwnerAdminJdbcRepository {
-
-  public record OwnerAdminRow(
-      long ownerId, long githubId, String login, String ownerType, boolean canManageGitHubAccess) {}
 
   private final JdbcClient jdbc;
 
@@ -47,7 +45,7 @@ public class OwnerAdminJdbcRepository {
         > 0;
   }
 
-  public List<OwnerAdminRow> listForUser(long userId) {
+  public List<OwnerAdminAssignment> listForUser(long userId) {
     return jdbc.sql(
             """
             SELECT o.id AS owner_id, o.github_id, o.login, o.owner_type
@@ -59,7 +57,7 @@ public class OwnerAdminJdbcRepository {
         .param("userId", userId)
         .query(
             (rs, rowNum) ->
-                new OwnerAdminRow(
+                new OwnerAdminAssignment(
                     rs.getLong("owner_id"),
                     rs.getLong("github_id"),
                     rs.getString("login"),
@@ -78,7 +76,7 @@ public class OwnerAdminJdbcRepository {
         .optional();
   }
 
-  public Optional<OwnerAdminRow> findOwnerByLogin(String login) {
+  public Optional<OwnerAdminAssignment> findOwnerByLogin(String login) {
     if (login == null || login.isBlank()) {
       return Optional.empty();
     }
@@ -91,7 +89,7 @@ public class OwnerAdminJdbcRepository {
         .param("login", login.trim())
         .query(
             (rs, rowNum) ->
-                new OwnerAdminRow(
+                new OwnerAdminAssignment(
                     rs.getLong("owner_id"),
                     rs.getLong("github_id"),
                     rs.getString("login"),

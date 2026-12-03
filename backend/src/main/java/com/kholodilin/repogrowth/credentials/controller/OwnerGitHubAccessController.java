@@ -3,6 +3,8 @@ package com.kholodilin.repogrowth.credentials.controller;
 import com.kholodilin.repogrowth.credentials.model.OwnerGitHubAccessModels.CheckResponse;
 import com.kholodilin.repogrowth.credentials.model.OwnerGitHubAccessModels.ConnectionResponse;
 import com.kholodilin.repogrowth.credentials.service.OwnerGitHubAccessService;
+import com.kholodilin.repogrowth.identity.model.AppUser;
+import com.kholodilin.repogrowth.identity.security.OwnerAccessPolicy;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -40,14 +42,18 @@ public class OwnerGitHubAccessController {
   }
 
   private final OwnerGitHubAccessService access;
+  private final OwnerAccessPolicy ownerAccess;
 
-  public OwnerGitHubAccessController(OwnerGitHubAccessService access) {
+  public OwnerGitHubAccessController(
+      OwnerGitHubAccessService access, OwnerAccessPolicy ownerAccess) {
     this.access = access;
+    this.ownerAccess = ownerAccess;
   }
 
   @GetMapping
   public ConnectionResponse get(@PathVariable String owner, Authentication authentication) {
-    return access.getConnection(owner, authentication);
+    AppUser user = ownerAccess.requireAuthenticated(authentication);
+    return access.getConnection(owner, user);
   }
 
   @PostMapping("/token")
@@ -55,14 +61,10 @@ public class OwnerGitHubAccessController {
       @PathVariable String owner,
       @RequestBody AddTokenRequest body,
       Authentication authentication) {
+    AppUser user = ownerAccess.requireAuthenticated(authentication);
     ConnectionResponse response =
         access.addToken(
-            owner,
-            authentication,
-            body.name(),
-            body.description(),
-            body.token(),
-            body.expiresAt());
+            owner, user, body.name(), body.description(), body.token(), body.expiresAt());
     return ResponseEntity.status(HttpStatus.CREATED).body(response);
   }
 
@@ -71,25 +73,29 @@ public class OwnerGitHubAccessController {
       @PathVariable String owner,
       @RequestBody ReplaceTokenRequest body,
       Authentication authentication) {
+    AppUser user = ownerAccess.requireAuthenticated(authentication);
     return access.replaceToken(
-        owner, authentication, body.token(), body.expiresAt(), body.expectedVersion());
+        owner, user, body.token(), body.expiresAt(), body.expectedVersion());
   }
 
   @DeleteMapping("/token")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void deleteToken(@PathVariable String owner, Authentication authentication) {
-    access.deleteToken(owner, authentication);
+    AppUser user = ownerAccess.requireAuthenticated(authentication);
+    access.deleteToken(owner, user);
   }
 
   @PostMapping("/checks")
   public ResponseEntity<CheckResponse> startCheck(
       @PathVariable String owner, Authentication authentication) {
-    return ResponseEntity.accepted().body(access.startCheck(owner, authentication));
+    AppUser user = ownerAccess.requireAuthenticated(authentication);
+    return ResponseEntity.accepted().body(access.startCheck(owner, user));
   }
 
   @GetMapping("/checks/{checkId}")
   public CheckResponse getCheck(
       @PathVariable String owner, @PathVariable UUID checkId, Authentication authentication) {
-    return access.getCheck(owner, checkId, authentication);
+    AppUser user = ownerAccess.requireAuthenticated(authentication);
+    return access.getCheck(owner, checkId, user);
   }
 }
