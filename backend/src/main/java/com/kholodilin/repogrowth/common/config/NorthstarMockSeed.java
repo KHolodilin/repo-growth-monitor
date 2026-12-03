@@ -34,6 +34,11 @@ public class NorthstarMockSeed implements ApplicationRunner {
   public static final long OWNER_GITHUB_ID = 90_042L;
   public static final int TRAFFIC_DAYS = 30;
 
+  /** Second mock owner for owner-admin UI without a token (admin2). */
+  public static final String ORBIT_OWNER_LOGIN = "orbit";
+  public static final long ORBIT_OWNER_GITHUB_ID = 90_050L;
+  public static final long ORBIT_REPO_GITHUB_ID_BASE = 90_051L;
+
   /**
    * Max GitHub login length (39) owner used for visual truncation of owner chrome + long repo
    * names.
@@ -168,16 +173,54 @@ public class NorthstarMockSeed implements ApplicationRunner {
     }
     int longLoginRepos = seedLongLoginOwner(today, now, ordinal);
     ordinal += longLoginRepos;
+    int orbitRepos = seedOrbitOwner(today, now, ordinal);
+    ordinal += orbitRepos;
     int directoryRepos = seedDirectoryOwners(today, now, ordinal);
     log.info(
-        "Seeded northstar mock fixture: owner={} repos={} longLoginOwner={} longLoginRepos={} trafficDays={} directoryOwners={} directoryRepos={} (full metrics)",
+        "Seeded northstar mock fixture: owner={} repos={} longLoginOwner={} longLoginRepos={} orbitRepos={} trafficDays={} directoryOwners={} directoryRepos={} (full metrics)",
         OWNER_LOGIN,
         REPOS.size(),
         LONG_LOGIN_OWNER,
         longLoginRepos,
+        orbitRepos,
         TRAFFIC_DAYS,
         DIRECTORY_OWNER_COUNT,
         directoryRepos);
+  }
+
+  /** Lightweight second owner used by mock {@code admin2} (no vault token). */
+  private int seedOrbitOwner(LocalDate today, Instant now, int startingOrdinal) {
+    long ownerId = upsertOwner(ORBIT_OWNER_GITHUB_ID, ORBIT_OWNER_LOGIN);
+    List<RepoSpec> orbitRepos =
+        List.of(
+            new RepoSpec(
+                ORBIT_REPO_GITHUB_ID_BASE,
+                ORBIT_OWNER_LOGIN,
+                "beacon",
+                false,
+                "Go",
+                42,
+                4,
+                3,
+                1,
+                List.of("ops", "alerts")),
+            new RepoSpec(
+                ORBIT_REPO_GITHUB_ID_BASE + 1,
+                ORBIT_OWNER_LOGIN,
+                "relay",
+                false,
+                "TypeScript",
+                28,
+                3,
+                2,
+                0,
+                List.of("events", "queue")));
+    int ordinal = startingOrdinal;
+    for (RepoSpec spec : orbitRepos) {
+      seedRichRepository(ownerId, spec, ordinal, today, now);
+      ordinal++;
+    }
+    return orbitRepos.size();
   }
 
   /**

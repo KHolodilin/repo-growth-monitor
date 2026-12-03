@@ -4,7 +4,9 @@ import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
 import com.kholodilin.repogrowth.identity.security.AuthProvider;
+import com.kholodilin.repogrowth.identity.security.OwnerAccessPolicy;
 import com.kholodilin.repogrowth.identity.service.AdminOwnerService;
+import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,12 +22,20 @@ public class MeController {
   private final UserAccountService users;
   private final AuthProvider provider;
   private final AdminOwnerService adminOwners;
+  private final OwnerAdminService ownerAdmins;
+  private final OwnerAccessPolicy ownerAccess;
 
   public MeController(
-      UserAccountService users, AuthProvider provider, AdminOwnerService adminOwners) {
+      UserAccountService users,
+      AuthProvider provider,
+      AdminOwnerService adminOwners,
+      OwnerAdminService ownerAdmins,
+      OwnerAccessPolicy ownerAccess) {
     this.users = users;
     this.provider = provider;
     this.adminOwners = adminOwners;
+    this.ownerAdmins = ownerAdmins;
+    this.ownerAccess = ownerAccess;
   }
 
   @GetMapping("/me")
@@ -61,6 +71,20 @@ public class MeController {
         ownerLogin);
   }
 
+  @GetMapping("/me/admin-owners")
+  public List<AdminOwnerResponse> adminOwners(Authentication authentication) {
+    AppUser user = ownerAccess.requireAuthenticated(authentication);
+    return ownerAdmins.listForUser(user.id()).stream()
+        .map(
+            row ->
+                new AdminOwnerResponse(
+                    row.ownerId(),
+                    row.login(),
+                    row.ownerType(),
+                    row.canManageGitHubAccess()))
+        .toList();
+  }
+
   public record MeResponse(
       boolean authenticated,
       String userId,
@@ -74,4 +98,7 @@ public class MeController {
       return new MeResponse(false, null, null, List.of(), List.of(), loginUrl, "/logout", null);
     }
   }
+
+  public record AdminOwnerResponse(
+      long id, String login, String type, boolean canManageGitHubAccess) {}
 }

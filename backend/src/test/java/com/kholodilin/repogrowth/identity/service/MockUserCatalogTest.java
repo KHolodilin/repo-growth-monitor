@@ -36,7 +36,7 @@ class MockUserCatalogTest {
     MockUserCatalog catalog = new MockUserCatalog(settings, users, new DefaultResourceLoader());
     assertThat(catalog.find(null)).isEmpty();
     assertThat(catalog.find("admin")).isPresent();
-    assertThat(catalog.all()).hasSize(3);
+    assertThat(catalog.all()).hasSize(4);
     catalog.syncMissingUsers();
     verify(users, never())
         .ensureMockUser(

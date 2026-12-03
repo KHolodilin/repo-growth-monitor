@@ -11,7 +11,9 @@ import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
 import com.kholodilin.repogrowth.identity.security.AuthProvider;
+import com.kholodilin.repogrowth.identity.security.OwnerAccessPolicy;
 import com.kholodilin.repogrowth.identity.service.AdminOwnerService;
+import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import java.time.Instant;
 import java.util.List;
@@ -25,13 +27,21 @@ class MeControllerTest {
 
   UserAccountService users;
   AdminOwnerService adminOwners;
+  OwnerAdminService ownerAdmins;
+  OwnerAccessPolicy ownerAccess;
   MockMvc mockMvc;
 
   @BeforeEach
   void setUp() {
     users = mock(UserAccountService.class);
     adminOwners = mock(AdminOwnerService.class);
-    mockMvc = standaloneSetup(new MeController(users, AuthProvider.MOCK, adminOwners)).build();
+    ownerAdmins = mock(OwnerAdminService.class);
+    ownerAccess = mock(OwnerAccessPolicy.class);
+    mockMvc =
+        standaloneSetup(
+                new MeController(
+                    users, AuthProvider.MOCK, adminOwners, ownerAdmins, ownerAccess))
+            .build();
   }
 
   @Test

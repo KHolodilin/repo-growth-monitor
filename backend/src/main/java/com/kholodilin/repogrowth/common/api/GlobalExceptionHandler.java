@@ -48,6 +48,7 @@ public class GlobalExceptionHandler {
           case VALIDATION -> HttpStatus.BAD_REQUEST;
           case UNAUTHORIZED -> HttpStatus.UNAUTHORIZED;
           case FORBIDDEN -> HttpStatus.FORBIDDEN;
+          case CONFLICT -> HttpStatus.CONFLICT;
           case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
         };
     return ResponseEntity.status(status).body(error(ex.code(), ex.getMessage()));
@@ -126,6 +127,7 @@ public class GlobalExceptionHandler {
       case UNAUTHORIZED -> "Authentication required";
       case FORBIDDEN -> "ADMIN role required";
       case IDEMPOTENCY_CONFLICT -> "Idempotency key was used for different content";
+      case CONFLICT -> "Conflict";
       case GITHUB_AUTH_ERROR -> "GitHub authentication failed";
       case GITHUB_RATE_LIMIT_EXCEEDED -> "GitHub rate limit exceeded";
       case GITHUB_API_ERROR -> "GitHub API error";

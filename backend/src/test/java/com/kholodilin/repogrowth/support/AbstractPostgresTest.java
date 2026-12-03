@@ -64,6 +64,8 @@ public abstract class AbstractPostgresTest {
     jdbcClient.sql("DELETE FROM repository_daily_stats").update();
     jdbcClient.sql("DELETE FROM repository_health").update();
     jdbcClient.sql("DELETE FROM repository_topics").update();
+    jdbcClient.sql("DELETE FROM owner_github_access_check").update();
+    jdbcClient.sql("DELETE FROM owner_admin").update();
     jdbcClient.sql("DELETE FROM repository").update();
     jdbcClient.sql("DELETE FROM github_owner").update();
   }

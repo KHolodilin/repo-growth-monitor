@@ -13,6 +13,7 @@ import com.kholodilin.repogrowth.traffic.service.TrafficSnapshotApply;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -28,6 +29,9 @@ public class CollectorHistoryApplier {
 
   @Autowired(required = false)
   private com.kholodilin.repogrowth.credentials.service.CredentialVault credentialVault;
+
+  @Autowired(required = false)
+  private com.kholodilin.repogrowth.credentials.service.OwnerGitHubAccessService ownerGitHubAccess;
 
   private final CollectorHistoryJdbcRepository history;
   private final CatalogSnapshotApply catalog;
@@ -62,6 +66,15 @@ public class CollectorHistoryApplier {
     Long repositoryId =
         task.get("repository_id") == null ? null : ((Number) task.get("repository_id")).longValue();
     long taskId = ((Number) task.get("id")).longValue();
+    if (job.type() == TaskType.CHECK_GITHUB_ACCESS) {
+      if (ownerGitHubAccess != null) {
+        Object rawPublicId = task.get("public_id");
+        UUID taskPublicId =
+            rawPublicId instanceof UUID uuid ? uuid : job.jobId();
+        ownerGitHubAccess.applyCheckResult(taskPublicId, result);
+      }
+      return;
+    }
     if (result.status() == JobState.FAILED && job.type() == TaskType.DISCOVER_REPOSITORIES) return;
     if (result.status() == JobState.FAILED) {
       long repository = Objects.requireNonNull(repositoryId, "repository_id");
@@ -74,6 +87,9 @@ public class CollectorHistoryApplier {
     Snapshot snapshot = result.snapshot();
     switch (job.type()) {
       case DISCOVER_REPOSITORIES -> discover(job, snapshot);
+      case CHECK_GITHUB_ACCESS -> {
+        /* handled above */
+      }
       case STATS -> stats(requireRepository(repositoryId), job, snapshot);
       case TRAFFIC -> {
         long repository = requireRepository(repositoryId);

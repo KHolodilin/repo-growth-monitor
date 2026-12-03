@@ -41,6 +41,10 @@ public class ApiException extends RuntimeException {
     return new ApiException(ErrorCode.FORBIDDEN, ApiFailureKind.FORBIDDEN, message);
   }
 
+  public static ApiException conflict(String message) {
+    return new ApiException(ErrorCode.CONFLICT, ApiFailureKind.CONFLICT, message);
+  }
+
   public static ApiException serviceUnavailable(String message) {
     return new ApiException(ErrorCode.INTERNAL_ERROR, ApiFailureKind.UNAVAILABLE, message);
   }

@@ -1,12 +1,14 @@
 package com.kholodilin.repogrowth.identity.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -16,14 +18,37 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class UsersCliTest {
 
   @Mock UserAccountService users;
+  @Mock OwnerAdminService ownerAdmins;
 
   @Test
   void usageAndUnknownAndBadUserId() {
-    UsersCli cli = new UsersCli(users);
+    UsersCli cli = new UsersCli(users, ownerAdmins);
     assertThat(cli.run(new String[] {"users"})).isEqualTo(2);
     assertThat(cli.run(new String[] {"users", "explode"})).isEqualTo(2);
     assertThat(cli.run(new String[] {"users", "grant-admin"})).isEqualTo(2);
     assertThat(cli.run(new String[] {"users", "grant-admin", "--user-id", "x"})).isEqualTo(2);
+    assertThat(cli.run(new String[] {"users", "grant-owner-admin", "--user-id", "1"})).isEqualTo(2);
+  }
+
+  @Test
+  void grantAndRevokeOwnerAdmin() {
+    when(ownerAdmins.findOwnerIdByLogin("northstar")).thenReturn(Optional.of(42L));
+    when(ownerAdmins.revoke(1L, 42L)).thenReturn(true);
+    UsersCli cli = new UsersCli(users, ownerAdmins);
+    assertThat(
+            cli.run(
+                new String[] {
+                  "users", "grant-owner-admin", "--user-id", "1", "--owner-login", "northstar"
+                }))
+        .isZero();
+    verify(ownerAdmins).grant(1L, 42L);
+    assertThat(
+            cli.run(
+                new String[] {
+                  "users", "revoke-owner-admin", "--user-id", "1", "--owner-id", "42"
+                }))
+        .isZero();
+    verify(ownerAdmins).revoke(1L, 42L);
   }
 
   @Test

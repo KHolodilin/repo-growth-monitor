@@ -67,6 +67,153 @@ public class CredentialJdbcRepository {
     jdbc.update("UPDATE github_credential SET quota_identity=? WHERE id=?", identity, credentialId);
   }
 
+  public void updateOwnerMetadata(
+      long credentialId,
+      long ownerId,
+      String name,
+      String description,
+      Long createdByUserId) {
+    jdbc.update(
+        """
+        UPDATE github_credential
+        SET owner_id=?, name=?, description=?, created_by_user_id=COALESCE(?, created_by_user_id),
+            updated_at=clock_timestamp()
+        WHERE id=?
+        """,
+        ownerId,
+        name,
+        description,
+        createdByUserId,
+        credentialId);
+  }
+
+  public Optional<Map<String, Object>> activeOwnerCredential(long ownerId) {
+    var rows =
+        jdbc.queryForList(
+            """
+            SELECT c.id, c.ref, c.owner_id, c.name, c.description, c.current_version, c.revoked,
+                   c.created_by_user_id, v.expires_at
+            FROM github_credential c
+            LEFT JOIN github_credential_version v
+              ON v.credential_id=c.id AND v.version=c.current_version
+            WHERE c.owner_id=? AND NOT c.revoked
+            LIMIT 1
+            """,
+            ownerId);
+    return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
+  }
+
+  public Optional<Map<String, Object>> lockActiveOwnerCredential(long ownerId) {
+    var rows =
+        jdbc.queryForList(
+            """
+            SELECT id, ref, owner_id, name, description, current_version, revoked, created_by_user_id
+            FROM github_credential
+            WHERE owner_id=? AND NOT revoked
+            FOR UPDATE
+            """,
+            ownerId);
+    return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
+  }
+
+  public Optional<Map<String, Object>> lockCredentialRowByRef(String ref) {
+    var rows =
+        jdbc.queryForList(
+            """
+            SELECT id, ref, owner_id, name, description, current_version, revoked, created_by_user_id,
+                   quota_identity
+            FROM github_credential
+            WHERE ref=?
+            FOR UPDATE
+            """,
+            ref);
+    return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
+  }
+
+  public List<Long> repositoryIdsForOwner(long ownerId) {
+    return jdbc.queryForList(
+        "SELECT id FROM repository WHERE owner_id=? ORDER BY id", Long.class, ownerId);
+  }
+
+  public void clearBindingsForCredential(long credentialId) {
+    jdbc.update("DELETE FROM repository_credential WHERE credential_id=?", credentialId);
+  }
+
+  public int cancelActiveRequestsForCredentialRef(String credentialRef) {
+    return jdbc.update(
+        """
+        UPDATE collection_request
+        SET state='CANCELLED', completed_at=clock_timestamp()
+        WHERE state='ACTIVE' AND credential_ref=?
+        """,
+        credentialRef);
+  }
+
+  public int cancelActiveTasksForCredentialRef(String credentialRef) {
+    return jdbc.update(
+        """
+        UPDATE collection_task t
+        SET state='CANCELLED', completed_at=clock_timestamp()
+        FROM collection_request r
+        WHERE r.id=t.request_id
+          AND r.credential_ref=?
+          AND t.state IN ('READY','ACCEPTED','RUNNING','RETRY')
+        """,
+        credentialRef);
+  }
+
+  public int cancelActiveAttemptsForCredentialRef(String credentialRef) {
+    return jdbc.update(
+        """
+        UPDATE collection_attempt a
+        SET state='CANCELLED', completed_at=clock_timestamp()
+        FROM collection_task t
+        JOIN collection_request r ON r.id=t.request_id
+        WHERE a.task_id=t.id
+          AND r.credential_ref=?
+          AND a.state IN ('ASSIGNED','ACCEPTED','RUNNING')
+        """,
+        credentialRef);
+  }
+
+  public int cancelActiveRequestsForOwnerRepositories(long ownerId) {
+    return jdbc.update(
+        """
+        UPDATE collection_request r
+        SET state='CANCELLED', completed_at=clock_timestamp()
+        WHERE r.state='ACTIVE'
+          AND r.repository_id IN (SELECT id FROM repository WHERE owner_id=?)
+        """,
+        ownerId);
+  }
+
+  public int cancelActiveTasksForOwnerRepositories(long ownerId) {
+    return jdbc.update(
+        """
+        UPDATE collection_task t
+        SET state='CANCELLED', completed_at=clock_timestamp()
+        FROM collection_request r
+        WHERE r.id=t.request_id
+          AND r.repository_id IN (SELECT id FROM repository WHERE owner_id=?)
+          AND t.state IN ('READY','ACCEPTED','RUNNING','RETRY')
+        """,
+        ownerId);
+  }
+
+  public int cancelActiveAttemptsForOwnerRepositories(long ownerId) {
+    return jdbc.update(
+        """
+        UPDATE collection_attempt a
+        SET state='CANCELLED', completed_at=clock_timestamp()
+        FROM collection_task t
+        JOIN collection_request r ON r.id=t.request_id
+        WHERE a.task_id=t.id
+          AND r.repository_id IN (SELECT id FROM repository WHERE owner_id=?)
+          AND a.state IN ('ASSIGNED','ACCEPTED','RUNNING')
+        """,
+        ownerId);
+  }
+
   public boolean repositoryExistsForUpdate(long repositoryId) {
     return !jdbc.queryForList(
             "SELECT id FROM repository WHERE id=? FOR UPDATE", Long.class, repositoryId)
@@ -173,7 +320,7 @@ public class CredentialJdbcRepository {
               SELECT 1 FROM credential_discovery_scope s
               WHERE s.credential_id=c.id
                 AND s.authorization_context=t.authorization_context
-                AND t.task_type='DISCOVER_REPOSITORIES'
+                AND t.task_type IN ('DISCOVER_REPOSITORIES','CHECK_GITHUB_ACCESS')
             )
           )
         FOR SHARE OF a,t,r,n,c,v

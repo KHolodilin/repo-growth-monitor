@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
+import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import java.time.Instant;
 import java.util.List;
@@ -17,7 +18,7 @@ class UsersCliRunnerTest {
   @Test
   void defaultsToFailureUntilRunAndPropagatesCliExitCode() {
     UserAccountService users = mock(UserAccountService.class);
-    UsersCliRunner runner = new UsersCliRunner(users);
+    UsersCliRunner runner = new UsersCliRunner(users, mock(OwnerAdminService.class));
     assertThat(runner.getExitCode()).isEqualTo(1);
 
     when(users.list())
@@ -40,7 +41,8 @@ class UsersCliRunnerTest {
 
   @Test
   void propagatesUsageFailureExitCode() {
-    UsersCliRunner runner = new UsersCliRunner(mock(UserAccountService.class));
+    UsersCliRunner runner =
+        new UsersCliRunner(mock(UserAccountService.class), mock(OwnerAdminService.class));
     runner.run(new DefaultApplicationArguments("users"));
     assertThat(runner.getExitCode()).isEqualTo(2);
   }

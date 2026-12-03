@@ -71,6 +71,7 @@ public final class AssignedTaskCollectionService {
     CommitObservation readmeCommit;
     Boolean publicScopeVerified;
     int sourceWindowPages;
+    CollectorProtocol.AccessCheckObservation accessCheck;
   }
 
   private static final class TrafficAcc {
@@ -88,6 +89,7 @@ public final class AssignedTaskCollectionService {
       case STATS -> collectStats(context, origin, job, draft);
       case GROWTH_EVENTS -> collectGrowthEvents(context, origin, job, draft);
       case DISCOVER_REPOSITORIES -> collectDiscovery(context, origin, job, draft);
+      case CHECK_GITHUB_ACCESS -> collectAccessCheck(context, origin, job, draft);
       case TRAFFIC -> collectTraffic(context, origin, job, draft);
       case REFERRERS, POPULAR_PATHS -> collectPopularSources(context, origin, job, draft);
       case SEARCH_QUERY, TOPIC_WATCH -> collectSearch(context, origin, job, draft);
@@ -145,7 +147,115 @@ public final class AssignedTaskCollectionService {
         draft.readmeCommit == null ? null : draft.readmeCommit.committedAt(),
         draft.publicScopeVerified,
         draft.sourceWindowPages,
-        List.of());
+        List.of(),
+        draft.accessCheck);
+  }
+
+  private void collectAccessCheck(
+      CollectionContext context, String origin, JobRequest job, Draft draft) {
+    String ownerLogin = job.parameters().query();
+    List<RepositoryObservation> owned = new ArrayList<>();
+    RepositoryPage last = null;
+    for (int page = 1; page <= github.maximumPages(); page++) {
+      int current = page;
+      RepositoryPage slice =
+          checkpoint.get(
+              context,
+              "access-check-repos:" + current,
+              RepositoryPage.class,
+              () -> github.accessibleRepositoriesPage(origin, job, current));
+      last = slice;
+      for (RepositoryObservation item : slice.items()) {
+        if (item.owner() != null && item.owner().login().equalsIgnoreCase(ownerLogin)) {
+          owned.add(item);
+        }
+      }
+      if (!slice.hasNext()) break;
+    }
+    if (last != null && last.hasNext()) throw new IncompleteObservationException();
+    if (owned.isEmpty()) {
+      draft.accessCheck =
+          new CollectorProtocol.AccessCheckObservation(
+              "NO_REPOS",
+              "Token accepted. Traffic access has not been checked yet.",
+              0,
+              0,
+              true);
+      return;
+    }
+    int trafficOk = 0;
+    int checked = 0;
+    int permissionDenied = 0;
+    for (RepositoryObservation repo : owned) {
+      if (checked >= 3) break;
+      JobRequest probe =
+          new JobRequest(
+              job.schemaVersion(),
+              job.requestId(),
+              job.jobId(),
+              job.attemptId(),
+              TaskType.TRAFFIC,
+              new CollectorProtocol.RepositoryTarget(
+                  repo.githubId(), repo.owner().login(), repo.name()),
+              job.businessDate(),
+              job.configurationRevision(),
+              CollectorProtocol.Parameters.repository(),
+              job.destinationRef(),
+              job.deadlineAt(),
+              job.authorization());
+      checked++;
+      try {
+        checkpoint.get(
+            context,
+            "access-check-views:" + repo.githubId(),
+            TrafficSeries.class,
+            () -> github.views(origin, probe));
+        trafficOk++;
+      } catch (RuntimeException ex) {
+        String message = ex.getMessage() == null ? "" : ex.getMessage().toLowerCase();
+        if (message.contains("403") || message.contains("permission")) {
+          permissionDenied++;
+        } else if (message.contains("401") || message.contains("bad credentials")) {
+          draft.accessCheck =
+              new CollectorProtocol.AccessCheckObservation(
+                  "TOKEN_REJECTED",
+                  "GitHub rejected the token.",
+                  checked,
+                  trafficOk,
+                  false);
+          return;
+        } else if (message.contains("rate limit") || message.contains("403")) {
+          // fall through; classified below
+        } else {
+          throw ex;
+        }
+      }
+    }
+    if (trafficOk == checked) {
+      draft.accessCheck =
+          new CollectorProtocol.AccessCheckObservation(
+              "SUCCESS",
+              "Last check successful. GitHub accepted the token. Access checks completed.",
+              checked,
+              trafficOk,
+              true);
+    } else if (permissionDenied > 0) {
+      draft.accessCheck =
+          new CollectorProtocol.AccessCheckObservation(
+              "PARTIAL",
+              "Token authenticated, but Administration: Read appears incomplete for traffic.",
+              checked,
+              trafficOk,
+              true);
+    } else {
+      draft.accessCheck =
+          new CollectorProtocol.AccessCheckObservation(
+              "PARTIAL",
+              "Token authenticated, but traffic access is incomplete for some repositories.",
+              checked,
+              trafficOk,
+              true);
+    }
   }
 
   private void collectStats(CollectionContext context, String origin, JobRequest job, Draft draft) {

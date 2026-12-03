@@ -3,14 +3,21 @@ package com.kholodilin.repogrowth.identity.service;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 public final class UsersCli {
 
   private final UserAccountService users;
+  private final OwnerAdminService ownerAdmins;
 
   public UsersCli(UserAccountService users) {
+    this(users, null);
+  }
+
+  public UsersCli(UserAccountService users, OwnerAdminService ownerAdmins) {
     this.users = users;
+    this.ownerAdmins = ownerAdmins;
   }
 
   public int run(String[] args) {
@@ -23,6 +30,8 @@ public final class UsersCli {
       case "list" -> list();
       case "grant-admin" -> mutateAdmin(args, true);
       case "revoke-admin" -> mutateAdmin(args, false);
+      case "grant-owner-admin" -> mutateOwnerAdmin(args, true);
+      case "revoke-owner-admin" -> mutateOwnerAdmin(args, false);
       default -> {
         System.err.println("Unknown users command: " + args[1]);
         printUsage();
@@ -49,7 +58,7 @@ public final class UsersCli {
   }
 
   private int mutateAdmin(String[] args, boolean grant) {
-    Long userId = parseUserId(args);
+    Long userId = parseLongFlag(args, "--user-id");
     if (userId == null) {
       printUsage();
       return 2;
@@ -69,18 +78,69 @@ public final class UsersCli {
     }
   }
 
-  private static Long parseUserId(String[] args) {
+  private int mutateOwnerAdmin(String[] args, boolean grant) {
+    if (ownerAdmins == null) {
+      System.err.println("Owner-admin commands are unavailable in this process");
+      return 1;
+    }
+    Long userId = parseLongFlag(args, "--user-id");
+    Long ownerId = parseLongFlag(args, "--owner-id");
+    String ownerLogin = parseStringFlag(args, "--owner-login");
+    if (userId == null || (ownerId == null && (ownerLogin == null || ownerLogin.isBlank()))) {
+      printUsage();
+      return 2;
+    }
+    try {
+      long resolvedOwnerId = ownerId != null ? ownerId : requireOwnerId(ownerLogin);
+      if (grant) {
+        ownerAdmins.grant(userId, resolvedOwnerId);
+        System.out.printf(
+            "Granted owner-admin for user %d on owner %d%n", userId, resolvedOwnerId);
+      } else {
+        boolean removed = ownerAdmins.revoke(userId, resolvedOwnerId);
+        if (!removed) {
+          System.err.println("Owner-admin assignment not found");
+          return 1;
+        }
+        System.out.printf(
+            "Revoked owner-admin for user %d on owner %d%n", userId, resolvedOwnerId);
+      }
+      return 0;
+    } catch (IllegalArgumentException ex) {
+      System.err.println(ex.getMessage());
+      return 1;
+    }
+  }
+
+  private long requireOwnerId(String ownerLogin) {
+    Optional<Long> id = ownerAdmins.findOwnerIdByLogin(ownerLogin);
+    return id.orElseThrow(
+        () -> new IllegalArgumentException("Owner not found: " + ownerLogin));
+  }
+
+  private static Long parseLongFlag(String[] args, String flag) {
     for (int i = 2; i < args.length; i++) {
-      if ("--user-id".equals(args[i]) && i + 1 < args.length) {
+      if (flag.equals(args[i]) && i + 1 < args.length) {
         try {
           return Long.parseLong(args[i + 1]);
         } catch (NumberFormatException ex) {
-          System.err.println("Invalid --user-id: " + args[i + 1]);
+          System.err.println("Invalid " + flag + ": " + args[i + 1]);
           return null;
         }
       }
     }
-    System.err.println("Missing --user-id");
+    if ("--user-id".equals(flag)) {
+      System.err.println("Missing --user-id");
+    }
+    return null;
+  }
+
+  private static String parseStringFlag(String[] args, String flag) {
+    for (int i = 2; i < args.length; i++) {
+      if (flag.equals(args[i]) && i + 1 < args.length) {
+        return args[i + 1];
+      }
+    }
     return null;
   }
 
@@ -89,6 +149,10 @@ public final class UsersCli {
     System.err.println("  users list");
     System.err.println("  users grant-admin --user-id <id>");
     System.err.println("  users revoke-admin --user-id <id>");
+    System.err.println(
+        "  users grant-owner-admin --user-id <id> (--owner-id <id> | --owner-login <login>)");
+    System.err.println(
+        "  users revoke-owner-admin --user-id <id> (--owner-id <id> | --owner-login <login>)");
   }
 
   private static String truncate(String value, int max) {

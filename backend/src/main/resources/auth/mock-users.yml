@@ -7,6 +7,10 @@ users:
     password: admin
     displayName: Mock Admin
     enabled: true
+  - username: admin2
+    password: admin2
+    displayName: Mock Owner Admin
+    enabled: true
   - username: blocked
     password: blocked
     displayName: Mock Blocked

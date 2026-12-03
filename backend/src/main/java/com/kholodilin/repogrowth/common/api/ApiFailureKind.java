@@ -5,5 +5,6 @@ public enum ApiFailureKind {
   VALIDATION,
   UNAUTHORIZED,
   FORBIDDEN,
+  CONFLICT,
   UNAVAILABLE
 }

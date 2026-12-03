@@ -81,6 +81,48 @@ public class CollectionRequestJdbcRepository {
         credentialRef);
   }
 
+  public Long insertAccessCheckTask(
+      UUID taskId,
+      long requestId,
+      String targetKey,
+      String parametersJson,
+      String frozenJson,
+      long revision,
+      UUID attemptId,
+      UUID authorizationContext,
+      String credentialRef) {
+    return jdbc.queryForObject(
+        "INSERT INTO collection_task(public_id,request_id,repository_id,task_type,target_key,parameters,configuration_snapshot,configuration_revision,current_attempt_id,authorization_context,credential_ref) VALUES (?,?,NULL,'CHECK_GITHUB_ACCESS',?,?::jsonb,?::jsonb,?,?,?::uuid,?) RETURNING id",
+        Long.class,
+        taskId,
+        requestId,
+        targetKey,
+        parametersJson,
+        frozenJson,
+        revision,
+        attemptId,
+        authorizationContext,
+        credentialRef);
+  }
+
+  public List<Map<String, Object>> activeCredentialAccessCheck(String credentialRef) {
+    return jdbc.queryForList(
+        """
+        SELECT r.id, r.public_id, r.state
+        FROM collection_request r
+        JOIN collection_task t ON t.request_id=r.id
+        WHERE r.repository_id IS NULL
+          AND r.credential_ref=?
+          AND r.state='ACTIVE'
+          AND t.task_type='CHECK_GITHUB_ACCESS'
+          AND t.state IN ('READY','ACCEPTED','RUNNING','RETRY')
+        ORDER BY r.id DESC
+        LIMIT 1
+        FOR UPDATE OF r
+        """,
+        credentialRef);
+  }
+
   public void insertAttempt(UUID attemptId, long taskId, long nodeId) {
     jdbc.update(
         "INSERT INTO collection_attempt(public_id,task_id,attempt_no,node_id) VALUES (?,?,1,?)",

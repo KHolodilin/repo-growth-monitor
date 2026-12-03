@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.identity.config;
 
+import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import com.kholodilin.repogrowth.identity.service.UsersCli;
 import org.springframework.boot.ApplicationArguments;
@@ -13,15 +14,17 @@ import org.springframework.stereotype.Component;
 class UsersCliRunner implements ApplicationRunner, ExitCodeGenerator {
 
   private final UserAccountService users;
+  private final OwnerAdminService ownerAdmins;
   private int code = 1;
 
-  UsersCliRunner(UserAccountService users) {
+  UsersCliRunner(UserAccountService users, OwnerAdminService ownerAdmins) {
     this.users = users;
+    this.ownerAdmins = ownerAdmins;
   }
 
   @Override
   public void run(ApplicationArguments args) {
-    code = new UsersCli(users).run(args.getSourceArgs());
+    code = new UsersCli(users, ownerAdmins).run(args.getSourceArgs());
   }
 
   @Override

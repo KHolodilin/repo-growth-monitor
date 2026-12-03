@@ -438,7 +438,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
             null,
             rank ? Boolean.TRUE : null,
             0,
-            java.util.List.of());
+            java.util.List.of(), null);
     return new ResultDelivery(
         CollectorProtocol.VERSION,
         UUID.randomUUID(),
@@ -941,7 +941,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
             null,
             null,
             0,
-            List.of());
+            List.of(), null);
     ingestion.apply(
         "node-a",
         new ResultDelivery(
@@ -1069,7 +1069,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
             snapshot.readmeCommittedAt(),
             true,
             snapshot.sourceWindowPages(),
-            snapshot.events());
+            snapshot.events(), null);
     ingestion.apply(
         "node-a",
         new ResultDelivery(

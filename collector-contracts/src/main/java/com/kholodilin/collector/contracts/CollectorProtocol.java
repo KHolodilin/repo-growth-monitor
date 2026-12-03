@@ -45,7 +45,35 @@ public final class CollectorProtocol {
     /** Rank the tracked repository inside a topic watch. */
     TOPIC_WATCH,
     /** Discover repositories visible to the credential scope (refresh board). */
-    DISCOVER_REPOSITORIES
+    DISCOVER_REPOSITORIES,
+    /**
+     * Verify an owner-scoped Fine-grained PAT without importing repositories or changing
+     * credential bindings. Auth + owner-repo visibility + traffic probe.
+     */
+    CHECK_GITHUB_ACCESS
+  }
+
+  /**
+   * Typed outcome of {@link TaskType#CHECK_GITHUB_ACCESS}. Product maps this into owner check state;
+   * never carries secrets or raw GitHub payloads.
+   *
+   * @param outcome machine code: {@code SUCCESS}, {@code NO_REPOS}, {@code TOKEN_REJECTED}, {@code
+   *     PARTIAL}, {@code RATE_LIMITED}, {@code UNAVAILABLE}
+   * @param summary short English message for the UI
+   * @param reposChecked how many owner-connected repos were probed for traffic
+   * @param trafficOk how many of those probes succeeded
+   * @param authenticated whether GitHub accepted the token for identity
+   */
+  public record AccessCheckObservation(
+      String outcome, String summary, int reposChecked, int trafficOk, boolean authenticated) {
+    public AccessCheckObservation {
+      text(outcome, "outcome");
+      text(summary, "summary");
+      if (reposChecked < 0 || trafficOk < 0)
+        throw new IllegalArgumentException("counts must not be negative");
+      if (trafficOk > reposChecked)
+        throw new IllegalArgumentException("trafficOk cannot exceed reposChecked");
+    }
   }
 
   /** Lifecycle of one Collector attempt for an assigned job. */
@@ -194,15 +222,17 @@ public final class CollectorProtocol {
    * @param jobId durable product task / job id
    * @param attemptId this specific attempt (also used as HTTP idempotency key)
    * @param type work kind
-   * @param repository target repository; {@code null} only for {@link
-   *     TaskType#DISCOVER_REPOSITORIES} (account-wide discovery with no repository yet)
+   * @param repository target repository; {@code null} for {@link TaskType#DISCOVER_REPOSITORIES}
+   *     and {@link TaskType#CHECK_GITHUB_ACCESS} when no seed repository is required
    * @param businessDate calendar day the snapshot belongs to
    * @param configurationRevision hash/revision of the frozen configuration used for this job
-   * @param parameters search/topic settings or {@link Parameters#repository()}
+   * @param parameters search/topic settings or {@link Parameters#repository()}; for {@link
+   *     TaskType#CHECK_GITHUB_ACCESS}, {@code query} carries the resource-owner login
    * @param destinationRef where Collector should deliver the result (RGM destination)
    * @param deadlineAt stop trying after this instant
    * @param authorization vault scope for credential resolve; may be {@code null} only for legacy
-   *     jobs, never for {@link TaskType#DISCOVER_REPOSITORIES}
+   *     jobs, never for {@link TaskType#DISCOVER_REPOSITORIES} or {@link
+   *     TaskType#CHECK_GITHUB_ACCESS}
    */
   public record JobRequest(
       int schemaVersion,
@@ -254,8 +284,11 @@ public final class CollectorProtocol {
       Objects.requireNonNull(jobId);
       Objects.requireNonNull(attemptId);
       Objects.requireNonNull(type);
-      if (type == TaskType.DISCOVER_REPOSITORIES) Objects.requireNonNull(authorization);
-      else Objects.requireNonNull(repository);
+      if (type == TaskType.DISCOVER_REPOSITORIES || type == TaskType.CHECK_GITHUB_ACCESS) {
+        Objects.requireNonNull(authorization);
+      } else {
+        Objects.requireNonNull(repository);
+      }
       Objects.requireNonNull(businessDate);
       Objects.requireNonNull(parameters);
       text(destinationRef, "destinationRef");
@@ -264,6 +297,7 @@ public final class CollectorProtocol {
         throw new IllegalArgumentException("configurationRevision must not be negative");
       if (type == TaskType.SEARCH_QUERY) text(parameters.query(), "query");
       if (type == TaskType.TOPIC_WATCH) text(parameters.topic(), "topic");
+      if (type == TaskType.CHECK_GITHUB_ACCESS) text(parameters.query(), "ownerLogin");
     }
   }
 
@@ -589,7 +623,8 @@ public final class CollectorProtocol {
       Instant readmeCommittedAt,
       Boolean publicScopeVerified,
       int sourceWindowPages,
-      List<EventObservation> events) {
+      List<EventObservation> events,
+      AccessCheckObservation accessCheck) {
     public Snapshot {
       Objects.requireNonNull(observedAt);
       metrics = Map.copyOf(metrics);
@@ -646,7 +681,8 @@ public final class CollectorProtocol {
           null,
           null,
           0,
-          List.of());
+          List.of(),
+          null);
     }
   }
 
@@ -661,8 +697,8 @@ public final class CollectorProtocol {
    * @param jobId product job id
    * @param attemptId product attempt id
    * @param type task type that produced this result
-   * @param repositoryGithubId repository GitHub id as decimal string; {@code null} only for {@link
-   *     TaskType#DISCOVER_REPOSITORIES}
+   * @param repositoryGithubId repository GitHub id as decimal string; {@code null} for {@link
+   *     TaskType#DISCOVER_REPOSITORIES} and {@link TaskType#CHECK_GITHUB_ACCESS}
    * @param status {@link JobState#SUCCEEDED} or {@link JobState#FAILED}
    * @param snapshot present only on success
    * @param failure present only on failure
@@ -687,7 +723,8 @@ public final class CollectorProtocol {
       Objects.requireNonNull(jobId);
       Objects.requireNonNull(attemptId);
       Objects.requireNonNull(type);
-      if (type != TaskType.DISCOVER_REPOSITORIES) text(repositoryGithubId, "repositoryGithubId");
+      if (type != TaskType.DISCOVER_REPOSITORIES && type != TaskType.CHECK_GITHUB_ACCESS)
+        text(repositoryGithubId, "repositoryGithubId");
       if (status == JobState.SUCCEEDED) {
         Objects.requireNonNull(snapshot);
         if (failure != null) throw new IllegalArgumentException("successful result has no failure");

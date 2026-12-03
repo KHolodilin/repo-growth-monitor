@@ -33,11 +33,14 @@ jobs:
         # Do not pass -DskipTests to pitest — it treats that as skipping mutation analysis.
         #
         # Gate is badges-scoped STRONGER @ 60% (pitest-badges + BadgesMutationLayerGateIT).
+        # Owner GitHub access PIT (≥70%) is available locally/CI as:
+        #   mvn -B -pl backend -am org.pitest:pitest-maven:mutationCoverage@pitest-github-access
         # main has no PIT; full-repo unit-only mutation score is ~43% and is not the PR gate.
         # *IT remains excluded in root pom so Testcontainers suites cannot hang minions.
         run: |
           mvn -B -pl backend -am install -DskipTests
           mvn -B -pl backend org.pitest:pitest-maven:mutationCoverage@pitest-badges
+          mvn -B -pl backend org.pitest:pitest-maven:mutationCoverage@pitest-github-access
           mvn -B -pl backend -Dtest=BadgesMutationLayerGateIT -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true test
 
       - name: Upload surefire reports on failure
