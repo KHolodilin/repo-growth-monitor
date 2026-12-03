@@ -167,31 +167,11 @@ public class OwnerGitHubAccessService {
         // Late result for a replaced/deleted token — keep history, do not flip current card.
         return;
       }
-      Instant checkedAt = clock.instant();
-      if (result.status() == JobState.FAILED) {
-        Mapped mapped = mapFailure(result.failure());
-        checks.updateResult(
-            row.id(), mapped.state(), mapped.resultCode(), mapped.summary(), checkedAt);
-        return;
-      }
-      if (result.status() != JobState.SUCCEEDED || result.snapshot() == null) {
-        checks.updateResult(
-            row.id(), "UNAVAILABLE", "UNAVAILABLE", "Check result was incomplete.", checkedAt);
-        return;
-      }
-      AccessCheckObservation observation = result.snapshot().accessCheck();
-      if (observation == null) {
-        checks.updateResult(
-            row.id(),
-            "UNAVAILABLE",
-            "UNAVAILABLE",
-            "Collector did not return an access check observation.",
-            checkedAt);
-        return;
-      }
-      Mapped mapped = mapObservation(observation);
-      checks.updateResult(
-          row.id(), mapped.state(), mapped.resultCode(), mapped.summary(), checkedAt);
+      GitHubAccessCheckMapping.applyDelivery(
+          result,
+          clock.instant(),
+          (state, resultCode, summary, checkedAt) ->
+              checks.updateResult(row.id(), state, resultCode, summary, checkedAt));
     });
   }
 
@@ -252,45 +232,4 @@ public class OwnerGitHubAccessService {
         row.summary(),
         coalesced);
   }
-
-  private static Mapped mapObservation(AccessCheckObservation observation) {
-    String outcome = observation.outcome();
-    return switch (outcome) {
-      case "SUCCESS" -> new Mapped("SUCCESS", "SUCCESS", observation.summary());
-      case "NO_REPOS" -> new Mapped("NO_REPOS", "NO_REPOS", observation.summary());
-      case "TOKEN_REJECTED" ->
-          new Mapped("TOKEN_REJECTED", "TOKEN_REJECTED", observation.summary());
-      case "PARTIAL" -> new Mapped("PARTIAL", "PARTIAL", observation.summary());
-      case "RATE_LIMITED" -> new Mapped("RATE_LIMITED", "RATE_LIMITED", observation.summary());
-      case "UNAVAILABLE" -> new Mapped("UNAVAILABLE", "UNAVAILABLE", observation.summary());
-      default -> new Mapped("UNAVAILABLE", outcome, observation.summary());
-    };
-  }
-
-  private static Mapped mapFailure(Failure failure) {
-    if (failure == null) {
-      return new Mapped(
-          "UNAVAILABLE", "UNAVAILABLE", "Collector failed while checking GitHub access.");
-    }
-    return switch (failure.code()) {
-      case RATE_LIMITED ->
-          new Mapped("RATE_LIMITED", "RATE_LIMITED", "GitHub rate limit blocked the access check.");
-      case AUTHENTICATION_FAILED, PERMISSION_DENIED ->
-          new Mapped("TOKEN_REJECTED", "TOKEN_REJECTED", "GitHub rejected the token.");
-      case SOURCE_UNAVAILABLE, DEADLINE_EXCEEDED, INTERNAL_ERROR ->
-          new Mapped(
-              "UNAVAILABLE",
-              failure.code().name(),
-              "Check temporarily unavailable. Try again later.");
-      default ->
-          new Mapped(
-              "UNAVAILABLE",
-              failure.code().name(),
-              failure.message() == null || failure.message().isBlank()
-                  ? "Check temporarily unavailable. Try again later."
-                  : failure.message());
-    };
-  }
-
-  private record Mapped(String state, String resultCode, String summary) {}
 }

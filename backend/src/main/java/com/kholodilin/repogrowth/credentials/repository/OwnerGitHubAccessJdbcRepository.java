@@ -39,17 +39,18 @@ public class OwnerGitHubAccessJdbcRepository {
           collection_task_id, checked_at, created_at, updated_at)
         VALUES (?,?,?,?,?,?,?,?,?,?,?)
         """,
-        row.id(),
-        row.ownerId(),
-        row.credentialRef(),
-        row.credentialVersion(),
-        row.state(),
-        row.resultCode(),
-        row.summary(),
-        row.collectionTaskId(),
-        row.checkedAt() == null ? null : Timestamp.from(row.checkedAt()),
-        Timestamp.from(row.createdAt()),
-        Timestamp.from(row.updatedAt()));
+        GitHubAccessCheckSql.insertArgs(
+            row.id(),
+            row.ownerId(),
+            row.credentialRef(),
+            row.credentialVersion(),
+            row.state(),
+            row.resultCode(),
+            row.summary(),
+            row.collectionTaskId(),
+            row.checkedAt(),
+            row.createdAt(),
+            row.updatedAt()));
   }
 
   public Optional<AccessCheckRow> findById(UUID id) {

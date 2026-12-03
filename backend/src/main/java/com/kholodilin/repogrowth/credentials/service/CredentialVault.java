@@ -149,14 +149,7 @@ public class CredentialVault {
           credentials
               .lockActiveOwnerCredential(ownerId)
               .orElseThrow(() -> ApiException.notFound("Active credential not found"));
-      long current = ((Number) existing.get("current_version")).longValue();
-      if (current != expectedVersion) throw ApiException.conflict("Credential version conflict");
-      String ref = (String) existing.get("ref");
-      long id = ((Number) existing.get("id")).longValue();
-      long version = current + 1;
-      var encrypted = encryption.encrypt(ref, version, token);
-      credentials.insertCredentialVersion(id, version, encrypted, storedExpiry);
-      credentials.activateCredentialVersion(id, version);
+      String ref = advanceLockedCredential(existing, token, storedExpiry, expectedVersion);
       bindAllOwnerRepositories(ownerId, ref);
       return findActiveOwnerCredential(ownerId).orElseThrow();
     });
@@ -273,14 +266,7 @@ public class CredentialVault {
           credentials
               .lockActiveUserCredential(userId)
               .orElseThrow(() -> ApiException.notFound("Active credential not found"));
-      long current = ((Number) existing.get("current_version")).longValue();
-      if (current != expectedVersion) throw ApiException.conflict("Credential version conflict");
-      String ref = (String) existing.get("ref");
-      long id = ((Number) existing.get("id")).longValue();
-      long version = current + 1;
-      var encrypted = encryption.encrypt(ref, version, token);
-      credentials.insertCredentialVersion(id, version, encrypted, storedExpiry);
-      credentials.activateCredentialVersion(id, version);
+      advanceLockedCredential(existing, token, storedExpiry, expectedVersion);
       return findActiveUserCredential(userId).orElseThrow();
     });
   }
@@ -345,6 +331,26 @@ public class CredentialVault {
         Boolean.TRUE.equals(row.get("revoked")),
         expiresAt,
         createdBy);
+  }
+
+  /**
+   * Bumps {@code current_version} on a locked credential row and activates the new ciphertext.
+   * Returns the vault ref for callers that still need to rebinding repositories.
+   */
+  private String advanceLockedCredential(
+      java.util.Map<String, Object> existing,
+      String token,
+      Instant storedExpiry,
+      long expectedVersion) {
+    long current = ((Number) existing.get("current_version")).longValue();
+    if (current != expectedVersion) throw ApiException.conflict("Credential version conflict");
+    String ref = (String) existing.get("ref");
+    long id = ((Number) existing.get("id")).longValue();
+    long version = current + 1;
+    var encrypted = encryption.encrypt(ref, version, token);
+    credentials.insertCredentialVersion(id, version, encrypted, storedExpiry);
+    credentials.activateCredentialVersion(id, version);
+    return ref;
   }
 
   private static void requireValidToken(String token) {
