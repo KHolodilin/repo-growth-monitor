@@ -57,30 +57,26 @@ function mockLayoutCollectionPoll() {
   const realClearInterval = window.clearInterval.bind(window);
   let nextId = 1000;
   const owned = new Set<number>();
-  const spy = vi.spyOn(window, "setInterval").mockImplementation(((
-    handler: TimerHandler,
-    delay?: number,
-    ...args: unknown[]
-  ) => {
+  const spy = vi.spyOn(window, "setInterval").mockImplementation((handler, delay) => {
     if (delay === 2500) {
       const id = nextId++;
       owned.add(id);
       timers.push(() => {
-        void (handler as () => void)();
+        if (typeof handler === "function") {
+          (handler as () => void)();
+        }
       });
-      return id as unknown as ReturnType<typeof setInterval>;
+      return id;
     }
-    return realSetInterval(handler as never, delay as never, ...(args as never[]));
-  }) as typeof setInterval);
-  const clear = vi.spyOn(window, "clearInterval").mockImplementation(((
-    id: ReturnType<typeof setInterval>,
-  ) => {
+    return realSetInterval(handler, delay);
+  });
+  const clear = vi.spyOn(window, "clearInterval").mockImplementation((id) => {
     if (typeof id === "number" && owned.has(id)) {
       owned.delete(id);
       return;
     }
     realClearInterval(id);
-  }) as typeof clearInterval);
+  });
   return { timers, spy, clear };
 }
 
