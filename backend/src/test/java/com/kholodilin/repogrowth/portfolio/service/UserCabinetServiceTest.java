@@ -150,4 +150,53 @@ class UserCabinetServiceTest {
     assertThat(service.dashboard(user, "30d")).isSameAs(response);
     verify(dashboard).dashboardForRepositories(eq("30d"), eq(List.of(repo)), eq(true));
   }
+
+  @Test
+  void requireUserAndHelpers() {
+    assertThatThrownBy(() -> service.listRepositories(null)).isInstanceOf(ApiException.class);
+    AppUser disabled =
+        new AppUser(
+            9L,
+            "github-mock",
+            "9",
+            "Blocked",
+            false,
+            null,
+            Instant.now(),
+            Instant.now(),
+            List.of(AppRole.USER));
+    assertThatThrownBy(() -> service.listRepositories(disabled)).isInstanceOf(ApiException.class);
+    assertThatThrownBy(() -> service.dashboard(disabled, "7d")).isInstanceOf(ApiException.class);
+
+    when(memberships.activeCredential(9L))
+        .thenReturn(
+            Optional.of(
+                new UserCredentialMetadata("user-9", 9L, "pat", null, 1L, false, null, 9L)));
+    when(memberships.countTracked(9L)).thenReturn(2);
+    assertThat(service.githubAccessConfigured(9L)).isTrue();
+    assertThat(service.trackedRepositoryCount(9L)).isEqualTo(2);
+    assertThat(service.activeCredential(9L)).isPresent();
+    when(memberships.activeCredential(9L)).thenReturn(Optional.empty());
+    assertThat(service.githubAccessConfigured(9L)).isFalse();
+  }
+
+  @Test
+  void refreshSucceedsAndTrackingNeedsOrchestration() {
+    when(memberships.activeCredential(9L))
+        .thenReturn(
+            Optional.of(
+                new UserCredentialMetadata("user-9", 9L, "pat", null, 1L, false, null, 9L)));
+    when(collections.getIfAvailable()).thenReturn(collection);
+    when(collection.refreshForCredential(eq("user-9"), any(LocalDate.class)))
+        .thenReturn(new CollectionRequestService.Created(java.util.UUID.randomUUID(), List.of(), true));
+    assertThat(service.refresh(user).coalesced()).isTrue();
+    assertThat(service.refresh(user).credentialRef()).isEqualTo("user-9");
+
+    when(memberships.setTracking(9L, 55L, true))
+        .thenReturn(
+            new UserRepositoryMembership(
+                9L, 55L, true, "user-9", true, Instant.now(), Instant.now()));
+    when(collections.getIfAvailable()).thenReturn(null);
+    assertThatThrownBy(() -> service.setTracking(user, 55L, true)).isInstanceOf(ApiException.class);
+  }
 }

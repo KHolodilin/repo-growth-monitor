@@ -77,4 +77,25 @@ class UserMembershipServiceTest {
     when(memberships.countTracked(7L)).thenReturn(3);
     assertThat(service.countTracked(7L)).isEqualTo(3);
   }
+
+  @Test
+  void cabinetSignalsAndTrackingMiss() {
+    when(vault.findActiveUserCredential(7L)).thenReturn(Optional.of(credential));
+    assertThat(service.githubAccessConfigured(7L)).isTrue();
+    assertThat(service.activeCredential(7L)).contains(credential);
+    when(vault.findActiveUserCredential(7L)).thenReturn(Optional.empty());
+    assertThat(service.githubAccessConfigured(7L)).isFalse();
+
+    when(memberships.listTrackedForUser(7L)).thenReturn(List.of(row));
+    when(memberships.trackedRepositoryIds(7L)).thenReturn(List.of(100L));
+    when(memberships.countTracked(7L)).thenReturn(1);
+    assertThat(service.listTracked(7L)).hasSize(1);
+    assertThat(service.trackedRepositoryIds(7L)).containsExactly(100L);
+    assertThat(service.trackedRepositoryCount(7L)).isEqualTo(1);
+
+    when(vault.findActiveUserCredential(7L)).thenReturn(Optional.of(credential));
+    when(memberships.find(7L, 100L)).thenReturn(Optional.of(row));
+    when(memberships.setTracking(7L, 100L, true, "user-7")).thenReturn(false);
+    assertThatThrownBy(() -> service.setTracking(7L, 100L, true)).isInstanceOf(ApiException.class);
+  }
 }

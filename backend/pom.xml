@@ -414,6 +414,47 @@
                             </outputFormats>
                         </configuration>
                     </execution>
+                    <!--
+                      Personal cabinet PIT (#254):
+                      mvn -B -pl backend -am org.pitest:pitest-maven:mutationCoverage@pitest-user-cabinet
+                    -->
+                    <execution>
+                        <id>pitest-user-cabinet</id>
+                        <goals>
+                            <goal>mutationCoverage</goal>
+                        </goals>
+                        <configuration>
+                            <targetClasses>
+                                <param>com.kholodilin.repogrowth.credentials.service.UserGitHubAccess*</param>
+                                <param>com.kholodilin.repogrowth.credentials.service.UserMembership*</param>
+                                <param>com.kholodilin.repogrowth.credentials.controller.UserGitHubAccess*</param>
+                                <param>com.kholodilin.repogrowth.portfolio.service.UserCabinet*</param>
+                                <param>com.kholodilin.repogrowth.portfolio.controller.UserCabinet*</param>
+                                <param>com.kholodilin.repogrowth.identity.service.PersonalCabinetSignals</param>
+                            </targetClasses>
+                            <targetTests>
+                                <param>com.kholodilin.repogrowth.credentials.service.UserGitHubAccessServiceTest</param>
+                                <param>com.kholodilin.repogrowth.credentials.service.UserMembershipServiceTest</param>
+                                <param>com.kholodilin.repogrowth.credentials.controller.UserGitHubAccessControllerTest</param>
+                                <param>com.kholodilin.repogrowth.portfolio.service.UserCabinetServiceTest</param>
+                                <param>com.kholodilin.repogrowth.portfolio.controller.UserCabinetControllerTest</param>
+                            </targetTests>
+                            <excludedTestClasses>
+                                <param>*IT</param>
+                                <param>*JdbcRepositoryTest</param>
+                            </excludedTestClasses>
+                            <reportsDirectory>${project.build.directory}/pit-reports-user-cabinet</reportsDirectory>
+                            <mutationThreshold>71</mutationThreshold>
+                            <mutators>
+                                <mutator>STRONGER</mutator>
+                            </mutators>
+                            <timestampedReports>false</timestampedReports>
+                            <outputFormats>
+                                <param>HTML</param>
+                                <param>XML</param>
+                            </outputFormats>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
             <plugin>
