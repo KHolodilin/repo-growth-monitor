@@ -61,11 +61,13 @@ backups/
 
 backend/m2-cache/
 .m2-docker/
+
+# Agent/CI scratch only — dumps, cookies, probe scripts, reports (never repo root)
 tmp/
 
 target/
 
-# Local scratch / agent dumps at repo root (verify/login captures, bundles)
+# Belt-and-suspenders if something still lands at repo root instead of tmp/
 /_*
 /anon_cookies.txt
 /cookies*.txt
@@ -89,17 +91,3 @@ target/
 
 # Frontend dist copied into backend during local Docker/image builds
 backend/src/main/resources/static/
-
-# Local frontend probe / smoke / screenshot scripts and captures
-frontend/tmp-*.cjs
-frontend/preview_*.cjs
-frontend/*_probe.cjs
-frontend/*_smoke.cjs
-frontend/*_walk*.cjs
-frontend/shot_*.cjs
-frontend/prove_*.cjs
-frontend/render_*.cjs
-frontend/verify_*.cjs
-frontend/home.html
-frontend/home_headers.txt
-frontend/spa_headers.txt
