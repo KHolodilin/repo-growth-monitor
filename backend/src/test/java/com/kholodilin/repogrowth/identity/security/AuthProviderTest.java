@@ -12,8 +12,10 @@ class AuthProviderTest {
     assertThat(AuthProvider.parse("mock")).isEqualTo(AuthProvider.MOCK);
     assertThat(AuthProvider.parse("ZITADEL")).isEqualTo(AuthProvider.ZITADEL);
     assertThat(AuthProvider.parse("keycloak")).isEqualTo(AuthProvider.KEYCLOAK);
+    assertThat(AuthProvider.parse("github")).isEqualTo(AuthProvider.GITHUB);
     assertThat(AuthProvider.ZITADEL.isOidc()).isTrue();
     assertThat(AuthProvider.MOCK.isOidc()).isFalse();
+    assertThat(AuthProvider.GITHUB.isOidc()).isFalse();
   }
 
   @Test

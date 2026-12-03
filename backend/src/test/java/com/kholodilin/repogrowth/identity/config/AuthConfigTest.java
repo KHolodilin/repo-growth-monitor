@@ -14,7 +14,8 @@ class AuthConfigTest {
   @Test
   void acceptsMockOutsideProduction() {
     AuthProperties properties =
-        new AuthProperties("mock", false, Duration.ofHours(1), Duration.ofHours(2), null, null);
+        new AuthProperties(
+            "mock", false, Duration.ofHours(1), Duration.ofHours(2), null, null, null);
     assertThat(config.authProvider(properties)).isEqualTo(AuthProvider.MOCK);
     assertThat(properties.sessionIdle()).isEqualTo(Duration.ofHours(1));
     assertThat(properties.mock().usersLocation()).contains("mock-users");
@@ -22,7 +23,7 @@ class AuthConfigTest {
 
   @Test
   void rejectsMockInProduction() {
-    AuthProperties properties = new AuthProperties("mock", true, null, null, null, null);
+    AuthProperties properties = new AuthProperties("mock", true, null, null, null, null, null);
     assertThatThrownBy(() -> config.authProvider(properties))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("forbidden");
@@ -37,6 +38,7 @@ class AuthConfigTest {
             null,
             null,
             new AuthProperties.Oidc(null, "id", "secret", null, null),
+            null,
             null);
     assertThatThrownBy(() -> config.authProvider(missingIssuer))
         .isInstanceOf(IllegalStateException.class)
@@ -49,6 +51,7 @@ class AuthConfigTest {
             null,
             null,
             new AuthProperties.Oidc("https://idp.example", " ", "secret", null, "openid"),
+            null,
             null);
     assertThatThrownBy(() -> config.authProvider(missingClient))
         .isInstanceOf(IllegalStateException.class)
@@ -61,6 +64,7 @@ class AuthConfigTest {
             null,
             null,
             new AuthProperties.Oidc("https://idp.example", "client", "", null, null),
+            null,
             null);
     assertThatThrownBy(() -> config.authProvider(missingSecret))
         .isInstanceOf(IllegalStateException.class)
@@ -81,6 +85,7 @@ class AuthConfigTest {
                 "secret",
                 "https://app/callback",
                 "openid profile"),
+            null,
             null);
     assertThat(config.authProvider(properties)).isEqualTo(AuthProvider.ZITADEL);
     assertThat(properties.scopes()).containsExactly("openid", "profile");

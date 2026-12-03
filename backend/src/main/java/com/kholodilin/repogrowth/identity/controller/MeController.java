@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.identity.controller;
 
+import com.kholodilin.repogrowth.identity.config.GitHubClientConfig;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
@@ -40,7 +41,12 @@ public class MeController {
 
   @GetMapping("/me")
   public MeResponse me(Authentication authentication) {
-    String loginUrl = provider == AuthProvider.MOCK ? "/login" : "/oauth2/authorization/oidc";
+    String loginUrl =
+        switch (provider) {
+          case MOCK -> "/login";
+          case GITHUB -> "/oauth2/authorization/" + GitHubClientConfig.REGISTRATION_ID;
+          case ZITADEL, KEYCLOAK -> "/oauth2/authorization/oidc";
+        };
     if (authentication == null
         || !authentication.isAuthenticated()
         || !(authentication.getPrincipal() instanceof AppUserPrincipal principal)) {

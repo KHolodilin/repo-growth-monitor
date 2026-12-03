@@ -47,12 +47,13 @@ class OidcLoginSuccessHandlerTest {
             Duration.ofHours(8),
             Duration.ofHours(24),
             new AuthProperties.Oidc("https://idp.example", "c", "s", null, null),
+            null,
             null);
     OidcLoginSuccessHandler handler =
         new OidcLoginSuccessHandler(
             users,
             AuthProvider.ZITADEL,
-            properties.toSettings(),
+            properties,
             Clock.fixed(Instant.parse("2026-01-02T00:00:00Z"), ZoneOffset.UTC),
             adminOwners);
     AppUser stored =
@@ -98,10 +99,11 @@ class OidcLoginSuccessHandlerTest {
             null,
             null,
             new AuthProperties.Oidc("https://configured.example", "c", "s", null, null),
+            null,
             null);
     OidcLoginSuccessHandler handler =
         new OidcLoginSuccessHandler(
-            users, AuthProvider.ZITADEL, properties.toSettings(), Clock.systemUTC(), adminOwners);
+            users, AuthProvider.ZITADEL, properties, Clock.systemUTC(), adminOwners);
     AppUser stored =
         new AppUser(
             5L,
@@ -139,10 +141,11 @@ class OidcLoginSuccessHandlerTest {
             null,
             null,
             new AuthProperties.Oidc("https://idp.example", "c", "s", null, null),
+            null,
             null);
     OidcLoginSuccessHandler handler =
         new OidcLoginSuccessHandler(
-            users, AuthProvider.ZITADEL, properties.toSettings(), Clock.systemUTC(), adminOwners);
+            users, AuthProvider.ZITADEL, properties, Clock.systemUTC(), adminOwners);
     AppUser stored =
         new AppUser(
             4L,
@@ -179,10 +182,11 @@ class OidcLoginSuccessHandlerTest {
             null,
             null,
             new AuthProperties.Oidc("https://idp.example", "c", "s", null, null),
+            null,
             null);
     OidcLoginSuccessHandler handler =
         new OidcLoginSuccessHandler(
-            users, AuthProvider.ZITADEL, properties.toSettings(), Clock.systemUTC(), adminOwners);
+            users, AuthProvider.ZITADEL, properties, Clock.systemUTC(), adminOwners);
     AppUser disabled =
         new AppUser(
             3L,
@@ -218,10 +222,11 @@ class OidcLoginSuccessHandlerTest {
             null,
             null,
             new AuthProperties.Oidc("  ", "c", "s", null, null),
+            null,
             null);
     OidcLoginSuccessHandler handler =
         new OidcLoginSuccessHandler(
-            users, AuthProvider.ZITADEL, properties.toSettings(), Clock.systemUTC(), adminOwners);
+            users, AuthProvider.ZITADEL, properties, Clock.systemUTC(), adminOwners);
     AppUser disabled =
         new AppUser(
             8L,
@@ -257,10 +262,11 @@ class OidcLoginSuccessHandlerTest {
             null,
             null,
             new AuthProperties.Oidc(null, "c", "s", null, null),
+            null,
             null);
     OidcLoginSuccessHandler handler =
         new OidcLoginSuccessHandler(
-            users, AuthProvider.KEYCLOAK, properties.toSettings(), Clock.systemUTC(), adminOwners);
+            users, AuthProvider.KEYCLOAK, properties, Clock.systemUTC(), adminOwners);
     AppUser stored =
         new AppUser(
             6L,

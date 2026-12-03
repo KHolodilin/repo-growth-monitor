@@ -36,7 +36,10 @@ class MockUserCatalogTest {
     MockUserCatalog catalog = new MockUserCatalog(settings, users, new DefaultResourceLoader());
     assertThat(catalog.find(null)).isEmpty();
     assertThat(catalog.find("admin")).isPresent();
-    assertThat(catalog.all()).hasSize(4);
+    assertThat(catalog.all()).hasSize(5);
+    assertThat(catalog.find("admin").orElseThrow().githubId()).isEqualTo(99_000_002L);
+    assertThat(catalog.find("newcomer").orElseThrow().legacyIdentity()).isNull();
+    assertThat(catalog.find("newcomer").orElseThrow().githubId()).isEqualTo(99_000_099L);
     catalog.syncMissingUsers();
     verify(users, never())
         .ensureMockUser(
@@ -68,6 +71,7 @@ class MockUserCatalogTest {
         .isInstanceOf(IllegalArgumentException.class);
     catalog.syncMissingUsers();
     verify(users).ensureMockUser("mock", "admin", "Mock Admin");
+    verify(users, never()).ensureMockUser("mock", "newcomer", "Mock Newcomer");
   }
 
   @Test
@@ -81,6 +85,11 @@ class MockUserCatalogTest {
             password: "p"
             displayName: "Ok"
             enabled: "false"
+            githubId: 99000111
+            githubLogin: ok-gh
+            legacyIdentity:
+              issuer: mock
+              subject: ok
           - username: "on"
             enabled: true
         """;
@@ -89,7 +98,13 @@ class MockUserCatalogTest {
     MockUserCatalog catalog = new MockUserCatalog(settings, users, resourceLoader(yaml));
     assertThat(catalog.find("ok")).isPresent();
     assertThat(catalog.find("ok").orElseThrow().enabled()).isFalse();
+    assertThat(catalog.find("ok").orElseThrow().githubId()).isEqualTo(99_000_111L);
+    assertThat(catalog.find("ok").orElseThrow().githubLogin()).isEqualTo("ok-gh");
+    assertThat(catalog.find("ok").orElseThrow().legacyIdentity().subject()).isEqualTo("ok");
     assertThat(catalog.find("on")).isPresent();
+    assertThat(catalog.find("on").orElseThrow().githubId())
+        .isEqualTo(MockUserCatalog.defaultGithubId("on"));
+    assertThat(catalog.find("on").orElseThrow().githubLogin()).isEqualTo("on");
     assertThat(catalog.find("")).isEmpty();
   }
 

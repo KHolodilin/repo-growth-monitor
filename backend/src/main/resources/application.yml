@@ -57,6 +57,14 @@ auth:
     scope: ${AUTH_OIDC_SCOPE:openid profile email}
   mock:
     users-location: ${AUTH_MOCK_USERS_LOCATION:classpath:auth/mock-users.yml}
+  github:
+    mode: ${AUTH_GITHUB_MODE:mock}
+    client-id: ${AUTH_GITHUB_CLIENT_ID:}
+    client-secret: ${AUTH_GITHUB_CLIENT_SECRET:}
+    redirect-uri: ${AUTH_GITHUB_REDIRECT_URI:}
+    authorization-uri: ${AUTH_GITHUB_AUTHORIZATION_URI:}
+    token-uri: ${AUTH_GITHUB_TOKEN_URI:}
+    user-info-uri: ${AUTH_GITHUB_USER_INFO_URI:}
 
 collection:
   # workers/job-lease remain for configuration binding; in-process workers were removed.

@@ -3,6 +3,7 @@ package com.kholodilin.repogrowth.identity.service;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.model.AuthSettings;
 import com.kholodilin.repogrowth.identity.model.MockUserDefinition;
+import com.kholodilin.repogrowth.identity.model.MockUserDefinition.LegacyIdentity;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.LinkedHashMap;
@@ -46,14 +47,26 @@ public final class MockUserCatalog {
       return;
     }
     for (MockUserDefinition definition : byUsername.values()) {
-      users.ensureMockUser(ISSUER, definition.username(), definition.displayName());
+      LegacyIdentity legacy = definition.legacyIdentity();
+      if (legacy == null) {
+        continue;
+      }
+      String issuer = blankTo(legacy.issuer(), ISSUER);
+      String subject = blankTo(legacy.subject(), definition.username());
+      users.ensureMockUser(issuer, subject, definition.displayName());
     }
   }
 
   public AppUser requireSynced(String username) {
     MockUserDefinition definition =
         find(username).orElseThrow(() -> new IllegalArgumentException("Unknown mock user"));
-    return users.ensureMockUser(ISSUER, definition.username(), definition.displayName());
+    LegacyIdentity legacy = definition.legacyIdentity();
+    if (legacy == null) {
+      return users.ensureMockUser(ISSUER, definition.username(), definition.displayName());
+    }
+    String issuer = blankTo(legacy.issuer(), ISSUER);
+    String subject = blankTo(legacy.subject(), definition.username());
+    return users.ensureMockUser(issuer, subject, definition.displayName());
   }
 
   @SuppressWarnings("unchecked")
@@ -79,13 +92,24 @@ public final class MockUserCatalog {
         if (username == null || username.isBlank()) {
           continue;
         }
+        Long githubId = longVal(map.get("githubId"));
+        if (githubId == null) {
+          githubId = defaultGithubId(username);
+        }
+        String githubLogin = stringVal(map.get("githubLogin"));
+        if (githubLogin == null || githubLogin.isBlank()) {
+          githubLogin = username;
+        }
         result.put(
             username,
             new MockUserDefinition(
                 username,
                 stringVal(map.get("password")),
                 stringVal(map.get("displayName")),
-                booleanVal(map.get("enabled"), true)));
+                booleanVal(map.get("enabled"), true),
+                githubId,
+                githubLogin,
+                parseLegacyIdentity(map.get("legacyIdentity"))));
       }
       return result;
     } catch (IOException ex) {
@@ -93,8 +117,45 @@ public final class MockUserCatalog {
     }
   }
 
+  @SuppressWarnings("unchecked")
+  private static LegacyIdentity parseLegacyIdentity(Object raw) {
+    if (!(raw instanceof Map<?, ?> map)) {
+      return null;
+    }
+    String issuer = stringVal(map.get("issuer"));
+    String subject = stringVal(map.get("subject"));
+    if ((issuer == null || issuer.isBlank()) && (subject == null || subject.isBlank())) {
+      return null;
+    }
+    return new LegacyIdentity(issuer, subject);
+  }
+
+  /** Stable positive id in the 99_000_000 range when YAML omits githubId. */
+  static long defaultGithubId(String username) {
+    long unsigned = Integer.toUnsignedLong(username.hashCode());
+    return 99_000_000L + (unsigned % 1_000_000L);
+  }
+
+  private static String blankTo(String value, String fallback) {
+    return value == null || value.isBlank() ? fallback : value;
+  }
+
   private static String stringVal(Object value) {
     return value == null ? null : String.valueOf(value);
+  }
+
+  private static Long longVal(Object value) {
+    if (value == null) {
+      return null;
+    }
+    if (value instanceof Number number) {
+      return number.longValue();
+    }
+    String text = String.valueOf(value).trim();
+    if (text.isEmpty()) {
+      return null;
+    }
+    return Long.parseLong(text);
   }
 
   private static boolean booleanVal(Object value, boolean defaultValue) {

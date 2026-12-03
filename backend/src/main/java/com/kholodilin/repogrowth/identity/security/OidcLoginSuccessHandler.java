@@ -1,7 +1,8 @@
 package com.kholodilin.repogrowth.identity.security;
 
+import com.kholodilin.repogrowth.identity.config.AuthProperties;
+import com.kholodilin.repogrowth.identity.github.GitHubOAuthMode;
 import com.kholodilin.repogrowth.identity.model.AppUser;
-import com.kholodilin.repogrowth.identity.model.AuthSettings;
 import com.kholodilin.repogrowth.identity.service.AdminOwnerService;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import jakarta.servlet.ServletException;
@@ -16,17 +17,26 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Component;
 
+/**
+ * Shared OAuth2 login success path for OIDC (Keycloak/Zitadel) and GitHub. Maps the external
+ * principal into {@link AppUserPrincipal} using issuer/sub (GitHub uses provider namespace +
+ * numeric id).
+ */
 @Component
 public class OidcLoginSuccessHandler extends SavedRequestAwareAuthenticationSuccessHandler {
 
+  public static final String GITHUB_LIVE_ISSUER = "github";
+  public static final String GITHUB_MOCK_ISSUER = "github-mock";
+
   private final UserAccountService users;
   private final AuthProvider provider;
-  private final AuthSettings settings;
+  private final AuthProperties properties;
   private final Clock clock;
   private final AdminOwnerService adminOwners;
   private final SecurityContextRepository securityContextRepository =
@@ -35,12 +45,12 @@ public class OidcLoginSuccessHandler extends SavedRequestAwareAuthenticationSucc
   public OidcLoginSuccessHandler(
       UserAccountService users,
       AuthProvider provider,
-      AuthSettings settings,
+      AuthProperties properties,
       Clock clock,
       AdminOwnerService adminOwners) {
     this.users = users;
     this.provider = provider;
-    this.settings = settings;
+    this.properties = properties;
     this.clock = clock;
     this.adminOwners = adminOwners;
     setDefaultTargetUrl("/");
@@ -62,13 +72,13 @@ public class OidcLoginSuccessHandler extends SavedRequestAwareAuthenticationSucc
   public void onAuthenticationSuccess(
       HttpServletRequest request, HttpServletResponse response, Authentication authentication)
       throws ServletException, IOException {
-    if (!(authentication.getPrincipal() instanceof OidcUser oidcUser)) {
+    LoginIdentity identity = resolveIdentity(authentication);
+    if (identity == null) {
       super.onAuthenticationSuccess(request, response, authentication);
       return;
     }
-    String issuer = resolveIssuer(authentication, oidcUser);
-    String displayName = resolveDisplayName(oidcUser);
-    AppUser user = users.ensureOnLogin(issuer, oidcUser.getSubject(), displayName);
+    AppUser user =
+        users.ensureOnLogin(identity.issuer(), identity.subject(), identity.displayName());
     if (!user.enabled()) {
       SecurityContextHolder.clearContext();
       HttpSession session = request.getSession(false);
@@ -91,12 +101,32 @@ public class OidcLoginSuccessHandler extends SavedRequestAwareAuthenticationSucc
     super.onAuthenticationSuccess(request, response, replaced);
   }
 
-  private String resolveIssuer(Authentication authentication, OidcUser oidcUser) {
+  private LoginIdentity resolveIdentity(Authentication authentication) {
+    Object principal = authentication.getPrincipal();
+    if (principal instanceof OidcUser oidcUser) {
+      return new LoginIdentity(
+          resolveOidcIssuer(authentication, oidcUser),
+          oidcUser.getSubject(),
+          resolveOidcDisplayName(oidcUser));
+    }
+    if (provider == AuthProvider.GITHUB && principal instanceof OAuth2User oauth2User) {
+      String githubId = resolveGitHubId(oauth2User);
+      if (githubId == null || githubId.isBlank()) {
+        return null;
+      }
+      return new LoginIdentity(
+          githubIssuerNamespace(), githubId, resolveGitHubDisplayName(oauth2User, githubId));
+    }
+    return null;
+  }
+
+  private String resolveOidcIssuer(Authentication authentication, OidcUser oidcUser) {
     if (oidcUser.getIssuer() != null) {
       return oidcUser.getIssuer().toString();
     }
-    if (settings.oidcIssuerUri() != null && !settings.oidcIssuerUri().isBlank()) {
-      return settings.oidcIssuerUri();
+    String configured = properties.oidc().issuerUri();
+    if (configured != null && !configured.isBlank()) {
+      return configured;
     }
     if (authentication instanceof OAuth2AuthenticationToken token) {
       return token.getAuthorizedClientRegistrationId();
@@ -104,7 +134,33 @@ public class OidcLoginSuccessHandler extends SavedRequestAwareAuthenticationSucc
     return provider.issuerLabel();
   }
 
-  private static String resolveDisplayName(OidcUser oidcUser) {
+  private String githubIssuerNamespace() {
+    return properties.github().oauthMode() == GitHubOAuthMode.MOCK
+        ? GITHUB_MOCK_ISSUER
+        : GITHUB_LIVE_ISSUER;
+  }
+
+  private static String resolveGitHubId(OAuth2User user) {
+    Object id = user.getAttribute("id");
+    if (id == null) {
+      id = user.getName();
+    }
+    return id == null ? null : String.valueOf(id);
+  }
+
+  private static String resolveGitHubDisplayName(OAuth2User user, String githubId) {
+    String name = user.getAttribute("name");
+    if (name != null && !name.isBlank()) {
+      return name.trim();
+    }
+    String login = user.getAttribute("login");
+    if (login != null && !login.isBlank()) {
+      return login.trim();
+    }
+    return githubId;
+  }
+
+  private static String resolveOidcDisplayName(OidcUser oidcUser) {
     if (oidcUser.getFullName() != null && !oidcUser.getFullName().isBlank()) {
       return oidcUser.getFullName();
     }
@@ -116,4 +172,6 @@ public class OidcLoginSuccessHandler extends SavedRequestAwareAuthenticationSucc
     }
     return oidcUser.getSubject();
   }
+
+  private record LoginIdentity(String issuer, String subject, String displayName) {}
 }

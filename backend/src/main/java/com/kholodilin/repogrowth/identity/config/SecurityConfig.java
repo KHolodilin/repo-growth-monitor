@@ -63,7 +63,10 @@ public class SecurityConfig {
     CsrfTokenRequestAttributeHandler csrfHandler = new CsrfTokenRequestAttributeHandler();
     csrfHandler.setCsrfRequestAttributeName(null);
 
-    http.csrf(csrf -> csrf.csrfTokenRepository(csrfRepository).csrfTokenRequestHandler(csrfHandler))
+    http.csrf(csrf ->
+            csrf.csrfTokenRepository(csrfRepository)
+                .csrfTokenRequestHandler(csrfHandler)
+                .ignoringRequestMatchers("/mock/github/**"))
         .sessionManagement(
             session -> session.sessionFixation(fixation -> fixation.migrateSession()))
         .exceptionHandling(ex ->
@@ -89,6 +92,7 @@ public class SecurityConfig {
                   "/login",
                   "/oauth2/**",
                   "/login/oauth2/**",
+                  "/mock/github/**",
                   "/assets/**",
                   "/favicon.ico",
                   "/vite.svg")

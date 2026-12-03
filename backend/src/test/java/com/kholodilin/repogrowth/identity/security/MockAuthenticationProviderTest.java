@@ -37,12 +37,17 @@ class MockAuthenticationProviderTest {
         .isInstanceOf(BadCredentialsException.class);
 
     when(catalog.find("user"))
-        .thenReturn(Optional.of(new MockUserDefinition("user", "user", "U", true)));
+        .thenReturn(
+            Optional.of(
+                new MockUserDefinition("user", "user", "U", true, 99000001L, "user", null)));
     assertThatThrownBy(() -> provider.authenticate(token("user", "wrong")))
         .isInstanceOf(BadCredentialsException.class);
 
     when(catalog.find("blocked"))
-        .thenReturn(Optional.of(new MockUserDefinition("blocked", "blocked", "B", false)));
+        .thenReturn(
+            Optional.of(
+                new MockUserDefinition(
+                    "blocked", "blocked", "B", false, 99000004L, "blocked", null)));
     assertThatThrownBy(() -> provider.authenticate(token("blocked", "blocked")))
         .isInstanceOf(DisabledException.class);
 
@@ -58,7 +63,9 @@ class MockAuthenticationProviderTest {
             Instant.now(),
             List.of(AppRole.USER));
     when(catalog.find("user"))
-        .thenReturn(Optional.of(new MockUserDefinition("user", "user", "U", true)));
+        .thenReturn(
+            Optional.of(
+                new MockUserDefinition("user", "user", "U", true, 99000001L, "user", null)));
     when(catalog.requireSynced("user")).thenReturn(enabled);
     when(users.ensureOnLogin("mock", "user", "U")).thenReturn(enabled);
     when(users.findById(1L)).thenReturn(Optional.of(enabled));

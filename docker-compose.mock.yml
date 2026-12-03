@@ -57,7 +57,14 @@ services:
       COLLECTION_PLANNER_FROM: "00:00"
       COLLECTION_PLANNER_TO: "23:59"
       COLLECTION_PLANNER_INTERVAL: 1m
-      AUTH_PROVIDER: mock
+      AUTH_PROVIDER: github
+      AUTH_GITHUB_MODE: mock
+      AUTH_GITHUB_CLIENT_ID: rgm-mock-github
+      AUTH_GITHUB_CLIENT_SECRET: rgm-mock-github-secret
+      # Browser hits the published origin; backend exchanges token/user-info on loopback.
+      AUTH_GITHUB_AUTHORIZATION_URI: http://localhost:8082/mock/github/login/oauth/authorize
+      AUTH_GITHUB_TOKEN_URI: http://127.0.0.1:8080/mock/github/login/oauth/access_token
+      AUTH_GITHUB_USER_INFO_URI: http://127.0.0.1:8080/mock/github/user
       AUTH_PRODUCTION: "false"
       # Materialize northstar owner/repos/~30d metrics into Postgres (WireMock alone does not seed DB).
       RGM_MOCK_SEED_NORTHSTAR: "true"

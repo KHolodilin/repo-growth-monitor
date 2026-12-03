@@ -1,5 +1,8 @@
 package com.kholodilin.repogrowth.identity.controller;
 
+import com.kholodilin.repogrowth.identity.config.AuthProperties;
+import com.kholodilin.repogrowth.identity.config.GitHubClientConfig;
+import com.kholodilin.repogrowth.identity.github.GitHubOAuthMode;
 import com.kholodilin.repogrowth.identity.security.AuthProvider;
 import com.kholodilin.repogrowth.identity.security.GitHubAccessLoginRedirect;
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,9 +17,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 public class LoginPageController {
 
   private final AuthProvider provider;
+  private final AuthProperties properties;
 
-  public LoginPageController(AuthProvider provider) {
+  public LoginPageController(AuthProvider provider, AuthProperties properties) {
     this.provider = provider;
+    this.properties = properties;
   }
 
   @GetMapping("/login")
@@ -26,7 +31,16 @@ public class LoginPageController {
       HttpServletRequest request,
       Model model) {
     GitHubAccessLoginRedirect.remember(request, continuePath);
-    model.addAttribute("mock", provider == AuthProvider.MOCK);
+    boolean github = provider == AuthProvider.GITHUB;
+    boolean mockForm = provider == AuthProvider.MOCK;
+    boolean oidc = provider.isOidc();
+    model.addAttribute("github", github);
+    model.addAttribute(
+        "githubMock", github && properties.github().oauthMode() == GitHubOAuthMode.MOCK);
+    model.addAttribute("mock", mockForm);
+    model.addAttribute("oidc", oidc);
+    model.addAttribute(
+        "githubLoginUrl", "/oauth2/authorization/" + GitHubClientConfig.REGISTRATION_ID);
     model.addAttribute("oidcLoginUrl", "/oauth2/authorization/oidc");
     model.addAttribute("error", error);
     model.addAttribute(

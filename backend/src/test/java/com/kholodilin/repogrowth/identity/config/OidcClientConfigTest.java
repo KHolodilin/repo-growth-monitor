@@ -19,6 +19,7 @@ class OidcClientConfigTest {
             Duration.ofHours(24),
             new AuthProperties.Oidc(
                 "https://idp.example", "client", "secret", null, "openid profile email"),
+            null,
             null);
     OidcClientConfig config = new OidcClientConfig();
     ClientRegistrationRepository repo = config.zitadelClientRegistrationRepository(properties);
@@ -39,6 +40,7 @@ class OidcClientConfigTest {
             null,
             new AuthProperties.Oidc(
                 "https://kc.example/realms/x", "cid", "csecret", "https://app/cb", null),
+            null,
             null);
     ClientRegistration registration =
         new OidcClientConfig()
