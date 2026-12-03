@@ -14,12 +14,18 @@ class CollectorProtocolTest {
   private final Instant at = Instant.parse("2026-11-09T00:00:00Z");
 
   private JobRequest request(int version, TaskType type, Parameters parameters) {
+    boolean needsAuth =
+        type == TaskType.DISCOVER_REPOSITORIES || type == TaskType.CHECK_GITHUB_ACCESS;
     return request(
         version,
         type,
-        new RepositoryTarget("9007199254740993", "Owner", "repo"),
-        parameters,
-        type == TaskType.DISCOVER_REPOSITORIES ? scope() : null);
+        needsAuth && type == TaskType.CHECK_GITHUB_ACCESS
+            ? null
+            : new RepositoryTarget("9007199254740993", "Owner", "repo"),
+        type == TaskType.CHECK_GITHUB_ACCESS
+            ? new Parameters("Owner", null, null, null, null, null)
+            : parameters,
+        needsAuth ? scope() : null);
   }
 
   private JobRequest request(
@@ -55,9 +61,35 @@ class CollectorProtocolTest {
               VERSION, type, new Parameters("language:Java", "java", "Java", 50, "stars", "desc"));
       var json = mapper.writeValueAsString(value);
       assertThat(mapper.readValue(json, JobRequest.class)).isEqualTo(value);
-      assertThat(json).contains("9007199254740993").doesNotContain("token", "callbackUrl");
-      if (type != TaskType.DISCOVER_REPOSITORIES) assertThat(json).doesNotContain("credential");
+      assertThat(json).doesNotContain("token", "callbackUrl");
+      if (type == TaskType.CHECK_GITHUB_ACCESS) {
+        assertThat(json).contains("Owner").contains("credential");
+      } else {
+        assertThat(json).contains("9007199254740993");
+        if (type != TaskType.DISCOVER_REPOSITORIES) assertThat(json).doesNotContain("credential");
+      }
     }
+  }
+
+  @Test
+  void checkGithubAccessRequiresAuthorizationAndOwnerLogin() {
+    assertThatThrownBy(() ->
+            request(VERSION, TaskType.CHECK_GITHUB_ACCESS, null, Parameters.repository(), null))
+        .isInstanceOf(NullPointerException.class);
+    assertThatThrownBy(() ->
+            request(
+                VERSION, TaskType.CHECK_GITHUB_ACCESS, null, Parameters.repository(), scope()))
+        .isInstanceOf(IllegalArgumentException.class);
+    var value =
+        request(
+            VERSION,
+            TaskType.CHECK_GITHUB_ACCESS,
+            null,
+            new Parameters("northstar", null, null, null, null, null),
+            scope());
+    assertThat(value.repository()).isNull();
+    assertThat(mapper.readValue(mapper.writeValueAsString(value), JobRequest.class))
+        .isEqualTo(value);
   }
 
   @Test
@@ -83,6 +115,14 @@ class CollectorProtocolTest {
                 TaskType.DISCOVER_REPOSITORIES,
                 new RepositoryTarget("1", "owner", "repo"),
                 Parameters.repository(),
+                null))
+        .isInstanceOf(NullPointerException.class);
+    assertThatThrownBy(() ->
+            request(
+                VERSION,
+                TaskType.CHECK_GITHUB_ACCESS,
+                new RepositoryTarget("1", "owner", "repo"),
+                new Parameters("owner", null, null, null, null, null),
                 null))
         .isInstanceOf(NullPointerException.class);
   }
