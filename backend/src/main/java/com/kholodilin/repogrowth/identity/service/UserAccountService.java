@@ -32,6 +32,10 @@ public class UserAccountService {
     return users.findById(id);
   }
 
+  public Optional<String> findGithubLogin(long userId) {
+    return externalIdentities.findGithubLoginByUserId(userId);
+  }
+
   public Optional<AppUser> findByIssuerAndSub(String issuer, String sub) {
     return users.findByIssuerAndSub(issuer, sub);
   }

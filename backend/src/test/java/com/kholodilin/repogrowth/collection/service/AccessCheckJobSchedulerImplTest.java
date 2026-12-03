@@ -49,6 +49,13 @@ class AccessCheckJobSchedulerImplTest {
   }
 
   @Test
+  void lockUserDelegatesToAdvisoryLock() {
+    AccessCheckJobSchedulerImpl scheduler = scheduler(enabledSettings(List.of()));
+    scheduler.lockUserAccessCheck(9L, 3L);
+    verify(requests).advisoryLock(java.util.Objects.hash("user-access-check", 9L, 3L));
+  }
+
+  @Test
   void disabledSettingsThrowSchedulingUnavailable() {
     OrchestrationSettings disabled =
         new OrchestrationSettings(

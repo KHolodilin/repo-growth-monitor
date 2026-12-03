@@ -7,6 +7,7 @@ import com.kholodilin.repogrowth.credentials.model.CredentialMetadata;
 import com.kholodilin.repogrowth.credentials.model.CredentialVaultSettings;
 import com.kholodilin.repogrowth.credentials.model.EncryptedCredential;
 import com.kholodilin.repogrowth.credentials.model.OwnerCredentialMetadata;
+import com.kholodilin.repogrowth.credentials.model.UserCredentialMetadata;
 import com.kholodilin.repogrowth.credentials.repository.CredentialJdbcRepository;
 import java.time.*;
 import java.util.*;
@@ -100,6 +101,10 @@ public class CredentialVault {
 
   public static String ownerRef(long ownerId) {
     return "owner-" + ownerId;
+  }
+
+  public static String userRef(long userId) {
+    return "user-" + userId;
   }
 
   public OwnerCredentialMetadata putOwnerToken(
@@ -221,6 +226,119 @@ public class CredentialVault {
       UUID context = UUID.randomUUID();
       credentials.upsertRepositoryBinding(repositoryId, credentialId, context);
     }
+  }
+
+  /**
+   * Stores a personal PAT under {@code user-{id}}. Does not write global repository_credential
+   * bindings — membership rows are authoritative for user cabinet collect/discover.
+   */
+  public UserCredentialMetadata putUserToken(
+      long userId,
+      String name,
+      String description,
+      String token,
+      Instant expiresAt,
+      Long createdByUserId) {
+    if (name == null || name.isBlank() || name.length() > 256)
+      throw ApiException.validation("Token name is required");
+    if (description != null && description.length() > 4000)
+      throw ApiException.validation("Description is too long");
+    String ref = userRef(userId);
+    final Instant storedExpiry =
+        expiresAt == null ? null : expiresAt.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+    if (storedExpiry != null && !storedExpiry.isAfter(clock.instant()))
+      throw ApiException.validation("Token expiry must be in the future");
+    if (token == null
+        || token.isBlank()
+        || token.length() > 4096
+        || token.chars().anyMatch(c -> c <= 32 || c == 127))
+      throw ApiException.validation("Invalid credential input");
+    return tx.execute(status -> {
+      var existing = credentials.lockActiveUserCredential(userId);
+      if (existing.isPresent()) {
+        throw ApiException.conflict("User already has an active credential");
+      }
+      credentials.ensureCredentialRow(ref);
+      var row = credentials.lockCredentialByRef(ref);
+      long id = ((Number) row.get("id")).longValue();
+      long version = ((Number) row.get("current_version")).longValue() + 1;
+      var encrypted = encryption.encrypt(ref, version, token);
+      credentials.insertCredentialVersion(id, version, encrypted, storedExpiry);
+      credentials.activateCredentialVersion(id, version);
+      credentials.updateUserMetadata(
+          id, userId, name.trim(), blankToNull(description), createdByUserId);
+      return findActiveUserCredential(userId).orElseThrow();
+    });
+  }
+
+  public UserCredentialMetadata replaceUserToken(
+      long userId, String token, Instant expiresAt, long expectedVersion) {
+    if (token == null
+        || token.isBlank()
+        || token.length() > 4096
+        || token.chars().anyMatch(c -> c <= 32 || c == 127))
+      throw ApiException.validation("Invalid credential input");
+    final Instant storedExpiry =
+        expiresAt == null ? null : expiresAt.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+    if (storedExpiry != null && !storedExpiry.isAfter(clock.instant()))
+      throw ApiException.validation("Token expiry must be in the future");
+    return tx.execute(status -> {
+      var existing =
+          credentials
+              .lockActiveUserCredential(userId)
+              .orElseThrow(() -> ApiException.notFound("Active credential not found"));
+      long current = ((Number) existing.get("current_version")).longValue();
+      if (current != expectedVersion) throw ApiException.conflict("Credential version conflict");
+      String ref = (String) existing.get("ref");
+      long id = ((Number) existing.get("id")).longValue();
+      long version = current + 1;
+      var encrypted = encryption.encrypt(ref, version, token);
+      credentials.insertCredentialVersion(id, version, encrypted, storedExpiry);
+      credentials.activateCredentialVersion(id, version);
+      return findActiveUserCredential(userId).orElseThrow();
+    });
+  }
+
+  public boolean revokeUserToken(long userId) {
+    return Boolean.TRUE.equals(
+        tx.execute(status -> {
+          var existing = credentials.lockActiveUserCredential(userId);
+          if (existing.isEmpty()) return false;
+          String ref = (String) existing.get().get("ref");
+          credentials.cancelActiveAttemptsForCredentialRef(ref);
+          credentials.cancelActiveTasksForCredentialRef(ref);
+          credentials.cancelActiveRequestsForCredentialRef(ref);
+          credentials.revokeByRef(ref);
+          return true;
+        }));
+  }
+
+  public Optional<UserCredentialMetadata> findActiveUserCredential(long userId) {
+    return credentials.activeUserCredential(userId).map(this::toUserMetadata);
+  }
+
+  public Optional<Long> userIdForCredentialRef(String ref) {
+    return credentials.userIdForCredentialRef(ref);
+  }
+
+  private UserCredentialMetadata toUserMetadata(Map<String, Object> row) {
+    Instant expiresAt = null;
+    Object rawExpiry = row.get("expires_at");
+    if (rawExpiry instanceof java.sql.Timestamp ts) expiresAt = ts.toInstant();
+    else if (rawExpiry instanceof Instant instant) expiresAt = instant;
+    Long createdBy =
+        row.get("created_by_user_id") == null
+            ? null
+            : ((Number) row.get("created_by_user_id")).longValue();
+    return new UserCredentialMetadata(
+        (String) row.get("ref"),
+        ((Number) row.get("user_id")).longValue(),
+        (String) row.get("name"),
+        (String) row.get("description"),
+        ((Number) row.get("current_version")).longValue(),
+        Boolean.TRUE.equals(row.get("revoked")),
+        expiresAt,
+        createdBy);
   }
 
   private OwnerCredentialMetadata toOwnerMetadata(Map<String, Object> row) {

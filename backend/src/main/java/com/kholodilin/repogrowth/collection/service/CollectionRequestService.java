@@ -120,9 +120,32 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
     if (!seeds.isEmpty()) return seeds.stream().map(id -> create(id, date, null, true)).toList();
     // Empty install: discover from vault credentials without inventing a seed repository.
     if (credentialVault == null) throw discoveryCredentialRequired();
-    var refs = requests.activeCredentialRefs();
+    var refs =
+        requests.activeCredentialRefs().stream()
+            // Personal cabinets discover via /api/v1/me/... — admin refresh must not burn user PATs.
+            .filter(ref -> ref == null || !ref.startsWith("user-"))
+            .toList();
     if (refs.isEmpty()) throw discoveryCredentialRequired();
     return refs.stream().map(ref -> createCredentialDiscovery(ref, date)).toList();
+  }
+
+  /** Credential-scoped discovery for a personal user cabinet (single {@code user-{id}} ref). */
+  public Created refreshForCredential(String credentialRef, LocalDate date) {
+    if (credentialVault == null) throw discoveryCredentialRequired();
+    if (credentialRef == null || credentialRef.isBlank()) throw discoveryCredentialRequired();
+    return createCredentialDiscovery(credentialRef, date);
+  }
+
+  /**
+   * Collect a repository using an explicit credential scope (membership path). Does not call {@code
+   * vault.scope()} / default-ref auto-bind.
+   */
+  public Created manualForCredential(long repositoryId, LocalDate date, String credentialRef) {
+    if (credentialVault == null) throw discoveryCredentialRequired();
+    AuthorizationScope authority = credentialVault.discoveryScope(credentialRef);
+    Created created = create(repositoryId, date, null, false, null, authority);
+    repairIncompatibleSearchSortTips(repositoryId, date);
+    return created;
   }
 
   /** The protocol requires an authorization scope for DISCOVER_REPOSITORIES. */
@@ -238,7 +261,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
   }
 
   private Created create(long repositoryId, LocalDate date, String triggerKey) {
-    return create(repositoryId, date, triggerKey, false);
+    return create(repositoryId, date, triggerKey, false, null, null);
   }
 
   public Created searchCommand(long id, LocalDate date) {
@@ -311,11 +334,21 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
   }
 
   private Created create(long repositoryId, LocalDate date, String triggerKey, boolean refresh) {
-    return create(repositoryId, date, triggerKey, refresh, null);
+    return create(repositoryId, date, triggerKey, refresh, null, null);
   }
 
   private Created create(
       long repositoryId, LocalDate date, String triggerKey, boolean refresh, List<Spec> requested) {
+    return create(repositoryId, date, triggerKey, refresh, requested, null);
+  }
+
+  private Created create(
+      long repositoryId,
+      LocalDate date,
+      String triggerKey,
+      boolean refresh,
+      List<Spec> requested,
+      AuthorizationScope authorityOverride) {
     return tx.execute(status -> {
       requests.advisoryLock(repositoryId);
       // Serialize creation without blocking history writers under the request lock.
@@ -336,7 +369,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
             String state = requests.lockRequestState(request);
             if (!"ACTIVE".equals(state)) {
               if (triggerKey != null) return response(request, (UUID) row.get("public_id"), true);
-              return create(repositoryId, date, triggerKey, false, requested);
+              return create(repositoryId, date, triggerKey, false, requested, authorityOverride);
             }
             watchSync.sync(repositoryId);
             for (var type :
@@ -432,8 +465,11 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
       String owner = (String) repository.get("owner_login"),
           githubId = repository.get("github_id").toString();
       AuthorizationScope authorization =
-          credentialVault == null ? null : credentialVault.scope(repositoryId);
+          authorityOverride != null
+              ? authorityOverride
+              : credentialVault == null ? null : credentialVault.scope(repositoryId);
       if (refresh && authorization == null) throw discoveryCredentialRequired();
+      if (authorityOverride != null && authorization == null) throw discoveryCredentialRequired();
       // Stable spread within a pool. Repeated sends use the persisted assignment, never re-route.
       AssignedNode assigned = ensureCollectorNode(settings.poolFor(owner, githubId), githubId);
       Long nodeId = assigned.id();

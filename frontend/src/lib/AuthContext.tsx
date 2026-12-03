@@ -21,6 +21,8 @@ const TEST_ADMIN: AuthContextValue = {
     loginUrl: "/login",
     logoutUrl: "/logout",
     ownerLogin: "Alpha",
+    githubAccessConfigured: false,
+    trackedRepositoryCount: 0,
   },
   loading: false,
   refresh: () => Promise.resolve(TEST_ADMIN.me),

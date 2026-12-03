@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.identity.controller;
 
+import com.kholodilin.repogrowth.credentials.service.UserMembershipService;
 import com.kholodilin.repogrowth.identity.config.GitHubClientConfig;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
@@ -11,6 +12,7 @@ import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,18 +27,21 @@ public class MeController {
   private final AdminOwnerService adminOwners;
   private final OwnerAdminService ownerAdmins;
   private final OwnerAccessPolicy ownerAccess;
+  private final ObjectProvider<UserMembershipService> memberships;
 
   public MeController(
       UserAccountService users,
       AuthProvider provider,
       AdminOwnerService adminOwners,
       OwnerAdminService ownerAdmins,
-      OwnerAccessPolicy ownerAccess) {
+      OwnerAccessPolicy ownerAccess,
+      ObjectProvider<UserMembershipService> memberships) {
     this.users = users;
     this.provider = provider;
     this.adminOwners = adminOwners;
     this.ownerAdmins = ownerAdmins;
     this.ownerAccess = ownerAccess;
+    this.memberships = memberships;
   }
 
   @GetMapping("/me")
@@ -66,6 +71,10 @@ public class MeController {
       actions.add("MUTATE");
       ownerLogin = adminOwners.ownerLogin().orElse(null);
     }
+    UserMembershipService cabinet = memberships.getIfAvailable();
+    boolean githubAccessConfigured =
+        cabinet != null && cabinet.activeCredential(user.id()).isPresent();
+    int trackedRepositoryCount = cabinet == null ? 0 : cabinet.countTracked(user.id());
     return new MeResponse(
         true,
         String.valueOf(user.id()),
@@ -74,7 +83,9 @@ public class MeController {
         actions,
         loginUrl,
         "/logout",
-        ownerLogin);
+        ownerLogin,
+        githubAccessConfigured,
+        trackedRepositoryCount);
   }
 
   @GetMapping("/me/admin-owners")
@@ -95,9 +106,12 @@ public class MeController {
       List<String> actions,
       String loginUrl,
       String logoutUrl,
-      String ownerLogin) {
+      String ownerLogin,
+      boolean githubAccessConfigured,
+      int trackedRepositoryCount) {
     static MeResponse anonymous(String loginUrl) {
-      return new MeResponse(false, null, null, List.of(), List.of(), loginUrl, "/logout", null);
+      return new MeResponse(
+          false, null, null, List.of(), List.of(), loginUrl, "/logout", null, false, 0);
     }
   }
 

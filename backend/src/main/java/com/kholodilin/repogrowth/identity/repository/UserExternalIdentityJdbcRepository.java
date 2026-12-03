@@ -39,6 +39,20 @@ public class UserExternalIdentityJdbcRepository {
         .optional();
   }
 
+  public Optional<String> findGithubLoginByUserId(long userId) {
+    return jdbc.sql(
+            """
+            SELECT github_login
+            FROM user_external_identity
+            WHERE user_id = :userId AND github_login IS NOT NULL
+            ORDER BY updated_at DESC
+            LIMIT 1
+            """)
+        .param("userId", userId)
+        .query(String.class)
+        .optional();
+  }
+
   public void upsert(
       long userId, String provider, String subject, Long githubId, String githubLogin) {
     jdbc.sql(

@@ -159,10 +159,20 @@ public final class CrossModuleContracts {
         out,
         "portfolio",
         "collection",
-        "portfolio merges collection progress and traffic probes",
+        "portfolio merges collection progress and traffic probes; personal cabinet enqueues"
+            + " credential-scoped collect/discover",
         "model..",
         "service.AdminCollectionProgress",
-        "service.CollectionTrafficProbe");
+        "service.CollectionTrafficProbe",
+        "service.CollectionRequestService");
+    allow(
+        out,
+        "portfolio",
+        "credentials",
+        "personal cabinet lists memberships and scopes refresh/tracking to user PATs",
+        "service.UserMembershipService",
+        "model.UserCredentialMetadata",
+        "model.UserRepositoryMembership");
     allow(
         out,
         "portfolio",
@@ -262,11 +272,13 @@ public final class CrossModuleContracts {
         out,
         "collection",
         "credentials",
-        "collection leases GitHub credentials, schedules owner access checks, and applies check"
-            + " results",
+        "collection leases GitHub credentials, schedules owner/user access checks, applies check"
+            + " results, and writes user membership on discover",
         "service.CredentialVault",
         "service.CredentialPresence",
         "service.OwnerGitHubAccessService",
+        "service.UserGitHubAccessService",
+        "service.UserMembershipService",
         "service.AccessCheckJobScheduler",
         "service.AccessCheckSchedulingUnavailable");
     allow(
@@ -280,12 +292,20 @@ public final class CrossModuleContracts {
         out,
         "credentials",
         "identity",
-        "owner GitHub access authorizes through identity and seeds mock owner-admin assignments",
+        "owner/user GitHub access authorizes through identity and seeds mock owner-admin"
+            + " assignments",
         "model.AppUser",
         "model.OwnerAdminAssignment",
         "security.OwnerAccessPolicy",
         "service.OwnerAdminService",
-        "service.MockUserCatalog");
+        "service.MockUserCatalog",
+        "service.UserAccountService");
+    allow(
+        out,
+        "identity",
+        "credentials",
+        "me response exposes personal cabinet PAT/membership signals",
+        "service.UserMembershipService");
 
     allow(
         out,

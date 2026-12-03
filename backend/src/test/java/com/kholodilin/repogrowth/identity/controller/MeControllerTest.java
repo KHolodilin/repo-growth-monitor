@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
+import com.kholodilin.repogrowth.credentials.service.UserMembershipService;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -29,6 +31,7 @@ class MeControllerTest {
   AdminOwnerService adminOwners;
   OwnerAdminService ownerAdmins;
   OwnerAccessPolicy ownerAccess;
+  ObjectProvider<UserMembershipService> memberships;
   MockMvc mockMvc;
 
   @BeforeEach
@@ -37,9 +40,14 @@ class MeControllerTest {
     adminOwners = mock(AdminOwnerService.class);
     ownerAdmins = mock(OwnerAdminService.class);
     ownerAccess = mock(OwnerAccessPolicy.class);
+    @SuppressWarnings("unchecked")
+    ObjectProvider<UserMembershipService> provider = mock(ObjectProvider.class);
+    memberships = provider;
+    when(memberships.getIfAvailable()).thenReturn(null);
     mockMvc =
         standaloneSetup(
-                new MeController(users, AuthProvider.MOCK, adminOwners, ownerAdmins, ownerAccess))
+                new MeController(
+                    users, AuthProvider.MOCK, adminOwners, ownerAdmins, ownerAccess, memberships))
             .build();
   }
 
@@ -50,7 +58,8 @@ class MeControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.authenticated").value(false))
         .andExpect(jsonPath("$.loginUrl").value("/login"))
-        .andExpect(jsonPath("$.ownerLogin").doesNotExist());
+        .andExpect(jsonPath("$.githubAccessConfigured").value(false))
+        .andExpect(jsonPath("$.trackedRepositoryCount").value(0));
 
     var wrong = UsernamePasswordAuthenticationToken.authenticated("x", null, List.of());
     mockMvc
@@ -109,6 +118,8 @@ class MeControllerTest {
         .andExpect(jsonPath("$.authenticated").value(true))
         .andExpect(jsonPath("$.actions[0]").value("MUTATE"))
         .andExpect(jsonPath("$.ownerLogin").value("northstar"))
+        .andExpect(jsonPath("$.githubAccessConfigured").value(false))
+        .andExpect(jsonPath("$.trackedRepositoryCount").value(0))
         .andExpect(jsonPath("$.loginUrl").value("/login"));
   }
 }

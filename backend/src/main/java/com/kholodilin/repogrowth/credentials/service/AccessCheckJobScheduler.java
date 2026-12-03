@@ -24,4 +24,18 @@ public interface AccessCheckJobScheduler {
       String credentialRef,
       long credentialVersion,
       AuthorizationScope authority);
+
+  /** Acquires the user access-check advisory lock. Must run inside an existing transaction. */
+  void lockUserAccessCheck(long userId, long credentialVersion);
+
+  /**
+   * Enqueues a {@code CHECK_GITHUB_ACCESS} collection job for a personal user credential. Must run
+   * inside an existing transaction that already holds {@link #lockUserAccessCheck}.
+   */
+  ScheduledJob scheduleUserAccessCheck(
+      long userId,
+      String githubLogin,
+      String credentialRef,
+      long credentialVersion,
+      AuthorizationScope authority);
 }

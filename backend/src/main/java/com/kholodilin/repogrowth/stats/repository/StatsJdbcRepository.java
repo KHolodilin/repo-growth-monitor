@@ -311,4 +311,34 @@ public class StatsJdbcRepository {
         .optional()
         .orElse(null);
   }
+
+  public Long starsChangeSince(LocalDate fromInclusive, java.util.Set<Long> repositoryIds) {
+    if (repositoryIds == null || repositoryIds.isEmpty()) {
+      return null;
+    }
+    return jdbcClient
+        .sql(
+            """
+            WITH tracked AS (
+                SELECT id, stars FROM repository WHERE id IN (:repositoryIds)
+            ),
+            baseline AS (
+                SELECT DISTINCT ON (s.repository_id)
+                       s.repository_id,
+                       s.stars
+                FROM repository_daily_stats s
+                JOIN tracked t ON t.id = s.repository_id
+                WHERE s.stat_date < :fromDate
+                ORDER BY s.repository_id, s.stat_date DESC
+            )
+            SELECT SUM(t.stars - b.stars)
+            FROM tracked t
+            JOIN baseline b ON b.repository_id = t.id
+            """)
+        .param("fromDate", fromInclusive)
+        .param("repositoryIds", repositoryIds)
+        .query(Long.class)
+        .optional()
+        .orElse(null);
+  }
 }

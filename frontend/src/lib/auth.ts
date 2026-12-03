@@ -11,6 +11,10 @@ export type Me = {
   logoutUrl: string;
   /** GitHub owner login this admin manages; null when unknown or not admin. */
   ownerLogin: string | null;
+  /** Personal cabinet has an active user-scoped PAT. */
+  githubAccessConfigured: boolean;
+  /** Membership rows with tracking enabled for this user. */
+  trackedRepositoryCount: number;
 };
 
 export const anonymousMe: Me = {
@@ -22,6 +26,8 @@ export const anonymousMe: Me = {
   loginUrl: "/login",
   logoutUrl: "/logout",
   ownerLogin: null,
+  githubAccessConfigured: false,
+  trackedRepositoryCount: 0,
 };
 
 export function canMutate(me: Me | null | undefined): boolean {

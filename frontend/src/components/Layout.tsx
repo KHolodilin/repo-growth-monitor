@@ -63,6 +63,7 @@ export function Layout() {
   const syncTime = formatSyncTime(sync);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [githubAccessHref, setGithubAccessHref] = useState<string | null>(null);
+  const [canManageOwnerAccess, setCanManageOwnerAccess] = useState(false);
   const [menuOwnerLogin, setMenuOwnerLogin] = useState<string | null>(me.ownerLogin);
   // Always poll unscoped status; scope Collect target + banner denominator from the path.
   const progressRows = rowsForCollectTarget(rows ?? [], ownerScope);
@@ -215,7 +216,8 @@ export function Layout() {
         if (cancelled) return;
         const manageable = ownersWithGitHubAccess(owners);
         const href = githubAccessHrefForOwners(manageable);
-        setGithubAccessHref(href ?? "/admin/github-access");
+        setCanManageOwnerAccess(manageable.length > 0 || me.roles.includes("ADMIN"));
+        setGithubAccessHref(href ?? (me.roles.includes("ADMIN") ? "/admin/github-access" : null));
         const preferred =
           (me.ownerLogin &&
             manageable.find((row) => row.login.toLowerCase() === me.ownerLogin!.toLowerCase())
@@ -228,7 +230,8 @@ export function Layout() {
       .catch(() => {
         /* v8 ignore next */
         if (cancelled) return;
-        setGithubAccessHref("/admin/github-access");
+        setCanManageOwnerAccess(me.roles.includes("ADMIN"));
+        setGithubAccessHref(me.roles.includes("ADMIN") ? "/admin/github-access" : null);
         setMenuOwnerLogin(me.ownerLogin);
       });
     return () => {
@@ -262,6 +265,7 @@ export function Layout() {
             me={me}
             loading={authLoading}
             onLogout={() => void logout()}
+            canManageOwnerAccess={canManageOwnerAccess || me.roles.includes("ADMIN")}
             badgesHref={badgesMenuHref(location.pathname, menuOwnerLogin || me.ownerLogin)}
             repositoriesHref={repositoriesMenuHref(
               location.pathname,
@@ -370,6 +374,7 @@ function AuthChrome({
   badgesHref,
   repositoriesHref,
   githubAccessHref,
+  canManageOwnerAccess,
 }: {
   me: Me;
   loading: boolean;
@@ -379,6 +384,7 @@ function AuthChrome({
   badgesHref: string;
   repositoriesHref: string;
   githubAccessHref: string | null;
+  canManageOwnerAccess: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -445,7 +451,7 @@ function AuthChrome({
                 )}
               </div>
               <NavLink
-                to={repositoriesHref}
+                to="/me"
                 role="menuitem"
                 className={({ isActive }) =>
                   isActive ? accountMenuItemActiveClass : accountMenuItemClass
@@ -453,10 +459,10 @@ function AuthChrome({
                 onClick={closeMenu}
               >
                 <Layers className={accountMenuIconClass} aria-hidden="true" />
-                Repositories
+                My repositories
               </NavLink>
               <NavLink
-                to={githubAccessHref || "/admin/github-access"}
+                to="/me/github-access"
                 role="menuitem"
                 className={({ isActive }) =>
                   isActive ? accountMenuItemActiveClass : accountMenuItemClass
@@ -464,19 +470,45 @@ function AuthChrome({
                 onClick={closeMenu}
               >
                 <GitHubMarkIcon className={accountMenuIconClass} />
-                GitHub access
+                My GitHub access
               </NavLink>
-              <NavLink
-                to={badgesHref}
-                role="menuitem"
-                className={({ isActive }) =>
-                  isActive ? accountMenuItemActiveClass : accountMenuItemClass
-                }
-                onClick={closeMenu}
-              >
-                <Shield className={accountMenuIconClass} aria-hidden="true" />
-                Badges
-              </NavLink>
+              {canManageOwnerAccess ? (
+                <>
+                  <NavLink
+                    to={repositoriesHref}
+                    role="menuitem"
+                    className={({ isActive }) =>
+                      isActive ? accountMenuItemActiveClass : accountMenuItemClass
+                    }
+                    onClick={closeMenu}
+                  >
+                    <Layers className={accountMenuIconClass} aria-hidden="true" />
+                    Owner repositories
+                  </NavLink>
+                  <NavLink
+                    to={githubAccessHref || "/admin/github-access"}
+                    role="menuitem"
+                    className={({ isActive }) =>
+                      isActive ? accountMenuItemActiveClass : accountMenuItemClass
+                    }
+                    onClick={closeMenu}
+                  >
+                    <GitHubMarkIcon className={accountMenuIconClass} />
+                    Owner GitHub access
+                  </NavLink>
+                  <NavLink
+                    to={badgesHref}
+                    role="menuitem"
+                    className={({ isActive }) =>
+                      isActive ? accountMenuItemActiveClass : accountMenuItemClass
+                    }
+                    onClick={closeMenu}
+                  >
+                    <Shield className={accountMenuIconClass} aria-hidden="true" />
+                    Badges
+                  </NavLink>
+                </>
+              ) : null}
               {collect && (
                 <button
                   type="button"

@@ -126,7 +126,27 @@ public class PortfolioDashboardService {
                       && repository.fullName().toLowerCase(Locale.ROOT).startsWith(needle))
               .toList();
     }
-    if (tracked.isEmpty()) {
+    return dashboardForRepositories(period, tracked, includePrivate);
+  }
+
+  /**
+   * Portfolio KPIs over an explicit repository set (personal membership cabinets). Does not fall
+   * back to install-wide {@code repository.tracking_enabled}.
+   */
+  public DashboardResponse dashboardForRepositories(
+      String periodParam, List<Repository> tracked, boolean includePrivate) {
+    LocalDate today = LocalDate.now(clock);
+    DashboardPeriod period =
+        DashboardPeriod.of(
+            PeriodParser.parse(periodParam),
+            today,
+            trafficReads.earliestTrackedTrafficDate().orElse(null));
+    return dashboardForRepositories(period, tracked, includePrivate);
+  }
+
+  private DashboardResponse dashboardForRepositories(
+      DashboardPeriod period, List<Repository> tracked, boolean includePrivate) {
+    if (tracked == null || tracked.isEmpty()) {
       return empty(period, DashboardState.NO_REPOSITORIES, 0, 0);
     }
     if (!trafficReads.hasTrackedTraffic()) {
@@ -214,7 +234,10 @@ public class PortfolioDashboardService {
                 ? trafficReads.portfolioTotalsInRange(previousFrom, period.previousTo())
                 : sumVisibleTotals(previousFrom, period.previousTo(), visibleIds);
     long starsTotal = tracked.stream().mapToLong(Repository::stars).sum();
-    Long starsChange = period.allTime() ? null : stats.starsChangeSince(period.from());
+    Long starsChange =
+        period.allTime()
+            ? null
+            : stats.starsChangeSince(period.from(), visibleIds);
     List<TrafficPoint> traffic = series(period, tracked);
     Map<Long, TrafficNotice> notices = trafficNotices(period, tracked);
     Map<Long, Long> previousVisitors = previousVisitorsByRepo(period);

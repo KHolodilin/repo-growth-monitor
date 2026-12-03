@@ -83,6 +83,22 @@ public class CredentialJdbcRepository {
         credentialId);
   }
 
+  public void updateUserMetadata(
+      long credentialId, long userId, String name, String description, Long createdByUserId) {
+    jdbc.update(
+        """
+        UPDATE github_credential
+        SET user_id=?, name=?, description=?, created_by_user_id=COALESCE(?, created_by_user_id),
+            updated_at=clock_timestamp()
+        WHERE id=?
+        """,
+        userId,
+        name,
+        description,
+        createdByUserId,
+        credentialId);
+  }
+
   public Optional<Map<String, Object>> activeOwnerCredential(long ownerId) {
     var rows =
         jdbc.queryForList(
@@ -99,6 +115,35 @@ public class CredentialJdbcRepository {
     return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
   }
 
+  public Optional<Map<String, Object>> activeUserCredential(long userId) {
+    var rows =
+        jdbc.queryForList(
+            """
+            SELECT c.id, c.ref, c.user_id, c.name, c.description, c.current_version, c.revoked,
+                   c.created_by_user_id, v.expires_at
+            FROM github_credential c
+            LEFT JOIN github_credential_version v
+              ON v.credential_id=c.id AND v.version=c.current_version
+            WHERE c.user_id=? AND NOT c.revoked
+            LIMIT 1
+            """,
+            userId);
+    return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
+  }
+
+  public Optional<Long> userIdForCredentialRef(String ref) {
+    var rows =
+        jdbc.queryForList(
+            """
+            SELECT user_id FROM github_credential
+            WHERE ref=? AND NOT revoked AND user_id IS NOT NULL
+            LIMIT 1
+            """,
+            Long.class,
+            ref);
+    return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
+  }
+
   public Optional<Map<String, Object>> lockActiveOwnerCredential(long ownerId) {
     var rows =
         jdbc.queryForList(
@@ -112,12 +157,25 @@ public class CredentialJdbcRepository {
     return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
   }
 
+  public Optional<Map<String, Object>> lockActiveUserCredential(long userId) {
+    var rows =
+        jdbc.queryForList(
+            """
+            SELECT id, ref, user_id, name, description, current_version, revoked, created_by_user_id
+            FROM github_credential
+            WHERE user_id=? AND NOT revoked
+            FOR UPDATE
+            """,
+            userId);
+    return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
+  }
+
   public Optional<Map<String, Object>> lockCredentialRowByRef(String ref) {
     var rows =
         jdbc.queryForList(
             """
-            SELECT id, ref, owner_id, name, description, current_version, revoked, created_by_user_id,
-                   quota_identity
+            SELECT id, ref, owner_id, user_id, name, description, current_version, revoked,
+                   created_by_user_id, quota_identity
             FROM github_credential
             WHERE ref=?
             FOR UPDATE
@@ -317,6 +375,14 @@ public class CredentialJdbcRepository {
               WHERE s.credential_id=c.id
                 AND s.authorization_context=t.authorization_context
                 AND t.task_type IN ('DISCOVER_REPOSITORIES','CHECK_GITHUB_ACCESS')
+            )
+            OR EXISTS (
+              SELECT 1 FROM user_repository_membership m
+              JOIN credential_discovery_scope s ON s.credential_id=c.id
+              WHERE m.repository_id=t.repository_id
+                AND m.credential_ref=c.ref
+                AND m.tracking_enabled
+                AND s.authorization_context=t.authorization_context
             )
           )
         FOR SHARE OF a,t,r,n,c,v

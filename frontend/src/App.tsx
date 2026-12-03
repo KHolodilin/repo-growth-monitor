@@ -12,6 +12,8 @@ import { SearchResultsPage } from "./pages/SearchResultsPage";
 import { TrafficHistoryPage } from "./pages/TrafficHistoryPage";
 import { BadgesPage } from "./pages/BadgesPage";
 import { GitHubAccessEntryPage, GitHubAccessPage } from "./pages/GitHubAccessPage";
+import UserCabinetPage from "./pages/UserCabinetPage";
+import UserGitHubAccessPage from "./pages/UserGitHubAccessPage";
 import { AuthProvider, useAuth } from "./lib/AuthContext";
 import { PublicLayout, PublicNotFound } from "./public/PublicLayout";
 import { PublicHomePage } from "./public/PublicHomePage";
@@ -69,19 +71,8 @@ function AdminOnly({ children }: { children: React.ReactNode }) {
     );
   }
   if (!me.roles.includes("ADMIN")) {
-    // Owner-admins without global ADMIN still see the page chrome + in-page token CTA.
-    return (
-      <section role="alert" className="space-y-3 py-8">
-        <h1 className="text-2xl font-semibold">Connect a GitHub token</h1>
-        <p className="text-sm text-muted-foreground">
-          This page needs a connected owner token. Open GitHub access to add one — you stay signed
-          in.
-        </p>
-        <a href="/admin/github-access" className="inline-flex text-primary underline">
-          GitHub access
-        </a>
-      </section>
-    );
+    // Personal USER cabinets live under /me — do not send them to owner-admin GitHub access.
+    return <Navigate to="/me" replace />;
   }
   return children;
 }
@@ -140,6 +131,9 @@ export default function App() {
             }
           />
           <Route path="/admin" element={<AdminOwnerRedirect section="repositories" />} />
+          <Route path="/me" element={<UserCabinetPage />} />
+          <Route path="/me/repositories" element={<UserCabinetPage />} />
+          <Route path="/me/github-access" element={<UserGitHubAccessPage />} />
           <Route
             path="/admin/search-runs/:id"
             element={

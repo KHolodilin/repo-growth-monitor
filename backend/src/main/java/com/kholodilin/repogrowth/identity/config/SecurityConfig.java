@@ -121,12 +121,20 @@ public class SecurityConfig {
                   "/admin/owners/*/repositories",
                   "/admin/owners/*/repositories/**",
                   "/admin/owners/*/badges",
-                  "/admin/owners/*/badges/**")
+                  "/admin/owners/*/badges/**",
+                  "/me",
+                  "/me/**")
               .permitAll()
               .requestMatchers(
                   "/api/v1/admin/owners/*/github-access",
                   "/api/v1/admin/owners/*/github-access/**",
-                  "/api/v1/me/admin-owners")
+                  "/api/v1/me/admin-owners",
+                  "/api/v1/me/github-access",
+                  "/api/v1/me/github-access/**",
+                  "/api/v1/me/repositories",
+                  "/api/v1/me/repositories/**",
+                  "/api/v1/me/dashboard",
+                  "/api/v1/me/portfolio")
               .authenticated()
               .requestMatchers("/admin", "/admin/**", "/api/v1/admin/**")
               .access(adminAuthorizationManager)

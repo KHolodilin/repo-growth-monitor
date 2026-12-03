@@ -35,6 +35,13 @@ public class CollectorHistoryApplier {
   @Autowired(required = false)
   private com.kholodilin.repogrowth.credentials.service.OwnerGitHubAccessService ownerGitHubAccess;
 
+  @Lazy
+  @Autowired(required = false)
+  private com.kholodilin.repogrowth.credentials.service.UserGitHubAccessService userGitHubAccess;
+
+  @Autowired(required = false)
+  private com.kholodilin.repogrowth.credentials.service.UserMembershipService memberships;
+
   private final CollectorHistoryJdbcRepository history;
   private final CatalogSnapshotApply catalog;
   private final TrafficSnapshotApply traffic;
@@ -69,10 +76,13 @@ public class CollectorHistoryApplier {
         task.get("repository_id") == null ? null : ((Number) task.get("repository_id")).longValue();
     long taskId = ((Number) task.get("id")).longValue();
     if (job.type() == TaskType.CHECK_GITHUB_ACCESS) {
+      Object rawPublicId = task.get("public_id");
+      UUID taskPublicId = rawPublicId instanceof UUID uuid ? uuid : job.jobId();
       if (ownerGitHubAccess != null) {
-        Object rawPublicId = task.get("public_id");
-        UUID taskPublicId = rawPublicId instanceof UUID uuid ? uuid : job.jobId();
         ownerGitHubAccess.applyCheckResult(taskPublicId, result);
+      }
+      if (userGitHubAccess != null) {
+        userGitHubAccess.applyCheckResult(taskPublicId, result);
       }
       return;
     }
@@ -135,8 +145,20 @@ public class CollectorHistoryApplier {
         throw new IllegalArgumentException("Discovery owner identity mismatch");
       var discovered = catalog.upsertDiscovered(remote, snapshot.observedAt());
       publication.metadata(discovered.repositoryId(), discovered.remote(), snapshot.observedAt());
-      if (credentialVault != null && job.authorization() != null)
-        credentialVault.bind(discovered.repositoryId(), job.authorization().credentialRef());
+      if (credentialVault == null || job.authorization() == null) {
+        continue;
+      }
+      String ref = job.authorization().credentialRef();
+      var userId = credentialVault.userIdForCredentialRef(ref);
+      if (userId.isPresent()) {
+        if (memberships != null) {
+          memberships.upsertDiscovered(
+              userId.get(), discovered.repositoryId(), ref, true);
+        }
+        // User PATs must not overwrite the shared repository_credential binding.
+        continue;
+      }
+      credentialVault.bind(discovered.repositoryId(), ref);
     }
   }
 

@@ -62,6 +62,33 @@ public class AccessCheckJobSchedulerImpl implements AccessCheckJobScheduler {
       String credentialRef,
       long credentialVersion,
       AuthorizationScope authority) {
+    return scheduleAccessCheck(
+        "check:owner:" + ownerId, ownerLogin, credentialRef, credentialVersion, authority);
+  }
+
+  @Override
+  public void lockUserAccessCheck(long userId, long credentialVersion) {
+    requests.advisoryLock(Objects.hash("user-access-check", userId, credentialVersion));
+  }
+
+  @Override
+  public ScheduledJob scheduleUserAccessCheck(
+      long userId,
+      String githubLogin,
+      String credentialRef,
+      long credentialVersion,
+      AuthorizationScope authority) {
+    String login = githubLogin == null || githubLogin.isBlank() ? "user-" + userId : githubLogin;
+    return scheduleAccessCheck(
+        "check:user:" + userId, login, credentialRef, credentialVersion, authority);
+  }
+
+  private ScheduledJob scheduleAccessCheck(
+      String targetKey,
+      String ownerLogin,
+      String credentialRef,
+      long credentialVersion,
+      AuthorizationScope authority) {
     if (settings == null || !settings.enabled()) {
       throw new AccessCheckSchedulingUnavailable(
           "Collector is not available to check GitHub access.");
@@ -79,7 +106,6 @@ public class AccessCheckJobSchedulerImpl implements AccessCheckJobScheduler {
     frozenConfiguration.put("authorization", authority);
     frozenConfiguration.put("growthEventSettings", Map.of());
     String frozen = json.writeValueAsString(frozenConfiguration);
-    String targetKey = "check:owner:" + ownerId;
     long revision = revision(TaskType.CHECK_GITHUB_ACCESS + targetKey + credentialVersion + frozen);
     UUID taskId = UUID.randomUUID();
     UUID attemptId = UUID.randomUUID();
