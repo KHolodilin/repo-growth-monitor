@@ -4,6 +4,7 @@ import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.model.AuthSettings;
 import com.kholodilin.repogrowth.identity.model.MockUserDefinition;
 import com.kholodilin.repogrowth.identity.model.MockUserDefinition.LegacyIdentity;
+import com.kholodilin.repogrowth.identity.security.OidcLoginSuccessHandler;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.LinkedHashMap;
@@ -49,11 +50,21 @@ public final class MockUserCatalog {
     for (MockUserDefinition definition : byUsername.values()) {
       LegacyIdentity legacy = definition.legacyIdentity();
       if (legacy == null) {
+        // newcomer-style fixtures stay account-less until first GitHub login.
         continue;
       }
       String issuer = blankTo(legacy.issuer(), ISSUER);
       String subject = blankTo(legacy.subject(), definition.username());
-      users.ensureMockUser(issuer, subject, definition.displayName());
+      AppUser user = users.ensureMockUser(issuer, subject, definition.displayName());
+      if (definition.githubId() != null) {
+        String githubSubject = String.valueOf(definition.githubId());
+        users.linkExternalIdentity(
+            user.id(),
+            OidcLoginSuccessHandler.GITHUB_MOCK_ISSUER,
+            githubSubject,
+            definition.githubId(),
+            blankTo(definition.githubLogin(), definition.username()));
+      }
     }
   }
 

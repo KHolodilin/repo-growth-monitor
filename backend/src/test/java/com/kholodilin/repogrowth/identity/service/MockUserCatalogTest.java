@@ -65,13 +65,24 @@ class MockUserCatalogTest {
             Instant.now(),
             Instant.now(),
             List.of(AppRole.USER));
-    when(users.ensureMockUser("mock", "user", "Mock User")).thenReturn(user);
+    when(users.ensureMockUser(
+            org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.anyString()))
+        .thenReturn(user);
     assertThat(catalog.requireSynced("user")).isEqualTo(user);
     assertThatThrownBy(() -> catalog.requireSynced("missing"))
         .isInstanceOf(IllegalArgumentException.class);
     catalog.syncMissingUsers();
     verify(users).ensureMockUser("mock", "admin", "Mock Admin");
     verify(users, never()).ensureMockUser("mock", "newcomer", "Mock Newcomer");
+    verify(users)
+        .linkExternalIdentity(
+            org.mockito.ArgumentMatchers.eq(1L),
+            org.mockito.ArgumentMatchers.eq("github-mock"),
+            org.mockito.ArgumentMatchers.eq("99000002"),
+            org.mockito.ArgumentMatchers.eq(99_000_002L),
+            org.mockito.ArgumentMatchers.eq("admin"));
   }
 
   @Test
