@@ -105,7 +105,13 @@ class UserGitHubAccessServiceTest {
     ConnectionResponse response =
         service.addToken(user, null, null, "ghp_secret_token_value", null);
     verify(vault)
-        .putUserToken(eq(42L), eq("Newcomer · personal"), eq(null), eq("ghp_secret_token_value"), eq(null), eq(42L));
+        .putUserToken(
+            eq(42L),
+            eq("Newcomer · personal"),
+            eq(null),
+            eq("ghp_secret_token_value"),
+            eq(null),
+            eq(42L));
     assertThat(response.configured()).isTrue();
   }
 
@@ -120,21 +126,20 @@ class UserGitHubAccessServiceTest {
     when(accessCheckJobs.scheduleUserAccessCheck(42L, "newcomer", "user-42", 1L, scope))
         .thenReturn(new ScheduledJob(UUID.randomUUID(), taskId, UUID.randomUUID()));
     when(checks.findById(any()))
-        .thenAnswer(
-            invocation ->
-                Optional.of(
-                    new AccessCheckRow(
-                        invocation.getArgument(0),
-                        42L,
-                        "user-42",
-                        1L,
-                        "PENDING",
-                        null,
-                        null,
-                        taskId,
-                        null,
-                        clock.instant(),
-                        clock.instant())));
+        .thenAnswer(invocation ->
+            Optional.of(
+                new AccessCheckRow(
+                    invocation.getArgument(0),
+                    42L,
+                    "user-42",
+                    1L,
+                    "PENDING",
+                    null,
+                    null,
+                    taskId,
+                    null,
+                    clock.instant(),
+                    clock.instant())));
 
     var response = service.startCheck(user);
     assertThat(response.state()).isEqualTo("PENDING");
@@ -337,21 +342,20 @@ class UserGitHubAccessServiceTest {
 
     when(checks.findInFlightForUserAndVersion(42L, 1L)).thenReturn(Optional.empty());
     when(checks.findById(any()))
-        .thenAnswer(
-            invocation ->
-                Optional.of(
-                    new AccessCheckRow(
-                        invocation.getArgument(0),
-                        42L,
-                        "user-42",
-                        1L,
-                        "UNAVAILABLE",
-                        "UNAVAILABLE",
-                        "Collector is not available to check GitHub access.",
-                        null,
-                        clock.instant(),
-                        clock.instant(),
-                        clock.instant())));
+        .thenAnswer(invocation ->
+            Optional.of(
+                new AccessCheckRow(
+                    invocation.getArgument(0),
+                    42L,
+                    "user-42",
+                    1L,
+                    "UNAVAILABLE",
+                    "UNAVAILABLE",
+                    "Collector is not available to check GitHub access.",
+                    null,
+                    clock.instant(),
+                    clock.instant(),
+                    clock.instant())));
     UserGitHubAccessService withoutScheduler =
         new UserGitHubAccessService(vault, checks, users, null, tm, clock);
     assertThat(withoutScheduler.startCheck(user).state()).isEqualTo("UNAVAILABLE");

@@ -68,7 +68,8 @@ public class UserCabinetService {
     return out;
   }
 
-  public MembershipRepositoryResponse setTracking(AppUser user, long repositoryId, boolean enabled) {
+  public MembershipRepositoryResponse setTracking(
+      AppUser user, long repositoryId, boolean enabled) {
     requireUser(user);
     UserRepositoryMembership row = memberships.setTracking(user.id(), repositoryId, enabled);
     if (enabled) {
@@ -76,8 +77,7 @@ public class UserCabinetService {
       if (collection == null) {
         throw ApiException.serviceUnavailable("Collector orchestration is required to track");
       }
-      collection.manualForCredential(
-          repositoryId, LocalDate.now(clock), row.credentialRef());
+      collection.manualForCredential(repositoryId, LocalDate.now(clock), row.credentialRef());
     }
     Repository repository = repositories.get(repositoryId);
     return new MembershipRepositoryResponse(

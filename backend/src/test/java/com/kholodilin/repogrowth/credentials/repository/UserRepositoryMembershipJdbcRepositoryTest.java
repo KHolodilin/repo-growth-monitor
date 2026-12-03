@@ -40,11 +40,10 @@ class UserRepositoryMembershipJdbcRepositoryTest {
     sample = new MembershipRow(7L, 55L, true, "user-7", true, now, now);
 
     when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class)))
-        .thenAnswer(
-            invocation -> {
-              RowMapper<?> mapper = invocation.getArgument(1);
-              return List.of(mapper.mapRow(rs, 0));
-            });
+        .thenAnswer(invocation -> {
+          RowMapper<?> mapper = invocation.getArgument(1);
+          return List.of(mapper.mapRow(rs, 0));
+        });
   }
 
   @Test

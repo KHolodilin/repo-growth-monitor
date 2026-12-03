@@ -152,8 +152,7 @@ public class CollectorHistoryApplier {
       var userId = credentialVault.userIdForCredentialRef(ref);
       if (userId.isPresent()) {
         if (memberships != null) {
-          memberships.upsertDiscovered(
-              userId.get(), discovered.repositoryId(), ref, true);
+          memberships.upsertDiscovered(userId.get(), discovered.repositoryId(), ref, true);
         }
         // User PATs must not overwrite the shared repository_credential binding.
         continue;

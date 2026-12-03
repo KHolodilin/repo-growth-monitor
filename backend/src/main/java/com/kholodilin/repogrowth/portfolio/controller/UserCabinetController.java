@@ -48,9 +48,7 @@ public class UserCabinetController {
 
   @PutMapping("/repositories/{id}/tracking")
   public MembershipRepositoryResponse setTracking(
-      @PathVariable long id,
-      @RequestBody TrackingRequest body,
-      Authentication authentication) {
+      @PathVariable long id, @RequestBody TrackingRequest body, Authentication authentication) {
     AppUser user = ownerAccess.requireAuthenticated(authentication);
     return cabinet.setTracking(user, id, body.enabled());
   }

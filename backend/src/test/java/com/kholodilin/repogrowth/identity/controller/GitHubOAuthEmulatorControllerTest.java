@@ -221,8 +221,7 @@ class GitHubOAuthEmulatorControllerTest {
 
   @Test
   void liveModeReturnsNotFound() throws Exception {
-    GitHubOAuthRuntime live =
-        new GitHubOAuthRuntime(GitHubOAuthMode.LIVE, "c", "s", null);
+    GitHubOAuthRuntime live = new GitHubOAuthRuntime(GitHubOAuthMode.LIVE, "c", "s", null);
     MockMvc liveMvc =
         standaloneSetup(new GitHubOAuthEmulatorController(live, catalog, codeStore, tokenStore))
             .build();
@@ -255,8 +254,8 @@ class GitHubOAuthEmulatorControllerTest {
                 .param("state", "s")
                 .param("response_type", "code"))
         .andExpect(status().isBadRequest())
-        .andExpect(
-            result -> assertThat(result.getResponse().getContentAsString()).contains("invalid client_id"));
+        .andExpect(result ->
+            assertThat(result.getResponse().getContentAsString()).contains("invalid client_id"));
 
     mockMvc
         .perform(
@@ -265,9 +264,9 @@ class GitHubOAuthEmulatorControllerTest {
                 .param("state", "s")
                 .param("response_type", "code"))
         .andExpect(status().isBadRequest())
-        .andExpect(
-            result ->
-                assertThat(result.getResponse().getContentAsString()).contains("redirect_uri is required"));
+        .andExpect(result ->
+            assertThat(result.getResponse().getContentAsString())
+                .contains("redirect_uri is required"));
 
     mockMvc
         .perform(
@@ -277,9 +276,9 @@ class GitHubOAuthEmulatorControllerTest {
                 .param("state", "s")
                 .param("response_type", "code"))
         .andExpect(status().isBadRequest())
-        .andExpect(
-            result ->
-                assertThat(result.getResponse().getContentAsString()).contains("redirect_uri mismatch"));
+        .andExpect(result ->
+            assertThat(result.getResponse().getContentAsString())
+                .contains("redirect_uri mismatch"));
 
     mockMvc
         .perform(
@@ -288,8 +287,8 @@ class GitHubOAuthEmulatorControllerTest {
                 .param("redirect_uri", "http://localhost:8080/login/oauth2/code/github")
                 .param("response_type", "code"))
         .andExpect(status().isBadRequest())
-        .andExpect(
-            result -> assertThat(result.getResponse().getContentAsString()).contains("state is required"));
+        .andExpect(result ->
+            assertThat(result.getResponse().getContentAsString()).contains("state is required"));
 
     mockMvc
         .perform(
@@ -299,10 +298,9 @@ class GitHubOAuthEmulatorControllerTest {
                 .param("state", "s")
                 .param("response_type", "token"))
         .andExpect(status().isBadRequest())
-        .andExpect(
-            result ->
-                assertThat(result.getResponse().getContentAsString())
-                    .contains("response_type must be code"));
+        .andExpect(result ->
+            assertThat(result.getResponse().getContentAsString())
+                .contains("response_type must be code"));
 
     mockMvc
         .perform(
@@ -313,10 +311,9 @@ class GitHubOAuthEmulatorControllerTest {
                 .param("response_type", "code")
                 .param("code_challenge_method", "plain"))
         .andExpect(status().isBadRequest())
-        .andExpect(
-            result ->
-                assertThat(result.getResponse().getContentAsString())
-                    .contains("Only S256 code_challenge_method is supported"));
+        .andExpect(result ->
+            assertThat(result.getResponse().getContentAsString())
+                .contains("Only S256 code_challenge_method is supported"));
 
     when(catalog.find("ghost")).thenReturn(Optional.empty());
     mockMvc
@@ -328,10 +325,9 @@ class GitHubOAuthEmulatorControllerTest {
                 .param("response_type", "code")
                 .param("login", "ghost"))
         .andExpect(status().isBadRequest())
-        .andExpect(
-            result ->
-                assertThat(result.getResponse().getContentAsString())
-                    .contains("Unknown or disabled mock user"));
+        .andExpect(result ->
+            assertThat(result.getResponse().getContentAsString())
+                .contains("Unknown or disabled mock user"));
 
     MockUserDefinition blocked =
         new MockUserDefinition(

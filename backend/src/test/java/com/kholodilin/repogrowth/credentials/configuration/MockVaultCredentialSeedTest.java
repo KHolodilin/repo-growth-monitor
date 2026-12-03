@@ -30,13 +30,11 @@ class MockVaultCredentialSeedTest {
     CredentialVault vault = mock(CredentialVault.class);
     CredentialPresence presence = mock(CredentialPresence.class);
     when(presence.hasActiveCredential()).thenReturn(false);
-    MockVaultCredentialSeed blankRef =
-        new MockVaultCredentialSeed(vault, presence, "  ", "tok");
+    MockVaultCredentialSeed blankRef = new MockVaultCredentialSeed(vault, presence, "  ", "tok");
     blankRef.run(new DefaultApplicationArguments());
     verify(vault).rotate(eq("mock-github"), eq("tok"), isNull());
 
-    MockVaultCredentialSeed nullRef =
-        new MockVaultCredentialSeed(vault, presence, null, "tok2");
+    MockVaultCredentialSeed nullRef = new MockVaultCredentialSeed(vault, presence, null, "tok2");
     nullRef.run(new DefaultApplicationArguments());
     verify(vault).rotate(eq("mock-github"), eq("tok2"), isNull());
 

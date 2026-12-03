@@ -3,8 +3,6 @@ package com.kholodilin.repogrowth.credentials.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
@@ -58,10 +56,8 @@ class CredentialVaultUserTokenTest {
     assertThatThrownBy(() -> vault.putUserToken(9L, "ok", null, "bad token", null, 9L))
         .isInstanceOf(ApiException.class)
         .hasMessageContaining("Invalid credential");
-    assertThatThrownBy(
-            () ->
-                vault.putUserToken(
-                    9L, "ok", null, "ghp_ok", Instant.parse("2020-01-01T00:00:00Z"), 9L))
+    assertThatThrownBy(() ->
+            vault.putUserToken(9L, "ok", null, "ghp_ok", Instant.parse("2020-01-01T00:00:00Z"), 9L))
         .isInstanceOf(ApiException.class)
         .hasMessageContaining("future");
 
@@ -77,7 +73,8 @@ class CredentialVaultUserTokenTest {
     assertThat(stored.ref()).isEqualTo("user-9");
     assertThat(stored.version()).isEqualTo(1L);
     verify(credentials).ensureCredentialRow("user-9");
-    verify(credentials).insertCredentialVersion(eq(100L), eq(1L), any(EncryptedCredential.class), isNull());
+    verify(credentials)
+        .insertCredentialVersion(eq(100L), eq(1L), any(EncryptedCredential.class), isNull());
     verify(credentials)
         .updateUserMetadata(eq(100L), eq(9L), eq("Newcomer · personal"), isNull(), eq(9L));
   }
@@ -96,7 +93,8 @@ class CredentialVaultUserTokenTest {
 
     UserCredentialMetadata replaced = vault.replaceUserToken(9L, "ghp_replacement", null, 1L);
     assertThat(replaced.version()).isEqualTo(2L);
-    verify(credentials).insertCredentialVersion(eq(100L), eq(2L), any(EncryptedCredential.class), isNull());
+    verify(credentials)
+        .insertCredentialVersion(eq(100L), eq(2L), any(EncryptedCredential.class), isNull());
 
     when(credentials.lockActiveUserCredential(9L)).thenReturn(Optional.of(existing));
     assertThat(vault.revokeUserToken(9L)).isTrue();
@@ -113,9 +111,7 @@ class CredentialVaultUserTokenTest {
   @Test
   void putUserTokenConflictsAndRejectsLongDescription() {
     assertThatThrownBy(
-            () ->
-                vault.putUserToken(
-                    9L, "ok", "x".repeat(4001), "ghp_ok_token", null, 9L))
+            () -> vault.putUserToken(9L, "ok", "x".repeat(4001), "ghp_ok_token", null, 9L))
         .isInstanceOf(ApiException.class)
         .hasMessageContaining("Description");
 

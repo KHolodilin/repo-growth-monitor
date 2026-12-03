@@ -234,10 +234,7 @@ public class PortfolioDashboardService {
                 ? trafficReads.portfolioTotalsInRange(previousFrom, period.previousTo())
                 : sumVisibleTotals(previousFrom, period.previousTo(), visibleIds);
     long starsTotal = tracked.stream().mapToLong(Repository::stars).sum();
-    Long starsChange =
-        period.allTime()
-            ? null
-            : stats.starsChangeSince(period.from(), visibleIds);
+    Long starsChange = period.allTime() ? null : stats.starsChangeSince(period.from(), visibleIds);
     List<TrafficPoint> traffic = series(period, tracked);
     Map<Long, TrafficNotice> notices = trafficNotices(period, tracked);
     Map<Long, Long> previousVisitors = previousVisitorsByRepo(period);

@@ -46,13 +46,11 @@ class UserMembershipServiceTest {
   @Test
   void setTrackingRequiresCredentialAndMembership() {
     when(vault.findActiveUserCredential(7L)).thenReturn(Optional.empty());
-    assertThatThrownBy(() -> service.setTracking(7L, 100L, true))
-        .isInstanceOf(ApiException.class);
+    assertThatThrownBy(() -> service.setTracking(7L, 100L, true)).isInstanceOf(ApiException.class);
 
     when(vault.findActiveUserCredential(7L)).thenReturn(Optional.of(credential));
     when(memberships.find(7L, 100L)).thenReturn(Optional.empty());
-    assertThatThrownBy(() -> service.setTracking(7L, 100L, true))
-        .isInstanceOf(ApiException.class);
+    assertThatThrownBy(() -> service.setTracking(7L, 100L, true)).isInstanceOf(ApiException.class);
   }
 
   @Test
@@ -60,7 +58,9 @@ class UserMembershipServiceTest {
     when(vault.findActiveUserCredential(7L)).thenReturn(Optional.of(credential));
     when(memberships.find(7L, 100L))
         .thenReturn(Optional.of(row))
-        .thenReturn(Optional.of(new MembershipRow(7L, 100L, true, "user-7", true, Instant.now(), Instant.now())));
+        .thenReturn(
+            Optional.of(
+                new MembershipRow(7L, 100L, true, "user-7", true, Instant.now(), Instant.now())));
     when(memberships.setTracking(7L, 100L, true, "user-7")).thenReturn(true);
     assertThat(service.setTracking(7L, 100L, true).trackingEnabled()).isTrue();
     verify(memberships).setTracking(7L, 100L, true, "user-7");

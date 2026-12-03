@@ -43,8 +43,7 @@ class OidcLoginSuccessHandlerTest {
 
   @Test
   void replacesPrincipalAndRedirectsAdminToRepositoryManagement() throws Exception {
-    OidcLoginSuccessHandler handler =
-        handler(AuthProvider.ZITADEL, "https://idp.example", null);
+    OidcLoginSuccessHandler handler = handler(AuthProvider.ZITADEL, "https://idp.example", null);
     AppUser stored =
         new AppUser(
             7L,
@@ -113,8 +112,7 @@ class OidcLoginSuccessHandlerTest {
 
   @Test
   void fallsBackToPreferredUsernameAndPassesThroughNonOidc() throws Exception {
-    OidcLoginSuccessHandler handler =
-        handler(AuthProvider.ZITADEL, "https://idp.example", null);
+    OidcLoginSuccessHandler handler = handler(AuthProvider.ZITADEL, "https://idp.example", null);
     AppUser stored =
         new AppUser(
             4L,
@@ -144,8 +142,7 @@ class OidcLoginSuccessHandlerTest {
 
   @Test
   void disablesRedirectWhenAccountDisabled() throws Exception {
-    OidcLoginSuccessHandler handler =
-        handler(AuthProvider.ZITADEL, "https://idp.example", null);
+    OidcLoginSuccessHandler handler = handler(AuthProvider.ZITADEL, "https://idp.example", null);
     AppUser disabled =
         new AppUser(
             3L,
@@ -246,7 +243,8 @@ class OidcLoginSuccessHandlerTest {
             Instant.now(),
             Instant.now(),
             List.of(AppRole.USER));
-    when(users.ensureOnLogin(eq(OidcLoginSuccessHandler.GITHUB_MOCK_ISSUER), eq("42"), eq("octocat")))
+    when(users.ensureOnLogin(
+            eq(OidcLoginSuccessHandler.GITHUB_MOCK_ISSUER), eq("42"), eq("octocat")))
         .thenReturn(stored);
 
     Map<String, Object> attributes = new java.util.HashMap<>();
@@ -255,7 +253,8 @@ class OidcLoginSuccessHandlerTest {
     org.springframework.security.oauth2.core.user.OAuth2User oauthUser =
         new org.springframework.security.oauth2.core.user.DefaultOAuth2User(
             List.of(
-                new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_USER")),
+                new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                    "ROLE_USER")),
             attributes,
             "id");
     MockHttpServletResponse response = new MockHttpServletResponse();

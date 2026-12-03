@@ -338,10 +338,7 @@ public class CredentialVault {
    * Returns the vault ref for callers that still need to rebinding repositories.
    */
   private String advanceLockedCredential(
-      Map<String, Object> existing,
-      String token,
-      Instant storedExpiry,
-      long expectedVersion) {
+      Map<String, Object> existing, String token, Instant storedExpiry, long expectedVersion) {
     long current = ((Number) existing.get("current_version")).longValue();
     if (current != expectedVersion) throw ApiException.conflict("Credential version conflict");
     String ref = (String) existing.get("ref");

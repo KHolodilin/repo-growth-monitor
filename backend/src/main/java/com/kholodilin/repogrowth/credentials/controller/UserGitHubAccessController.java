@@ -43,8 +43,7 @@ public class UserGitHubAccessController {
   private final UserGitHubAccessService access;
   private final OwnerAccessPolicy ownerAccess;
 
-  public UserGitHubAccessController(
-      UserGitHubAccessService access, OwnerAccessPolicy ownerAccess) {
+  public UserGitHubAccessController(UserGitHubAccessService access, OwnerAccessPolicy ownerAccess) {
     this.access = access;
     this.ownerAccess = ownerAccess;
   }

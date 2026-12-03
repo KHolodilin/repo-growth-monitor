@@ -3,9 +3,6 @@ package com.kholodilin.repogrowth.portfolio.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -97,10 +94,12 @@ class UserCabinetServiceTest {
                 new UserRepositoryMembership(
                     9L, 55L, false, "user-9", true, Instant.now(), Instant.now())));
     when(repositories.get(55L)).thenReturn(repo);
-    assertThat(service.listRepositories(user)).singleElement().satisfies(row -> {
-      assertThat(row.fullName()).isEqualTo("acme/demo");
-      assertThat(row.trackingEnabled()).isFalse();
-    });
+    assertThat(service.listRepositories(user))
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row.fullName()).isEqualTo("acme/demo");
+          assertThat(row.trackingEnabled()).isFalse();
+        });
   }
 
   @Test
@@ -111,7 +110,8 @@ class UserCabinetServiceTest {
                 9L, 55L, true, "user-9", true, Instant.now(), Instant.now()));
     when(collections.getIfAvailable()).thenReturn(collection);
     when(collection.manualForCredential(eq(55L), any(LocalDate.class), eq("user-9")))
-        .thenReturn(new CollectionRequestService.Created(java.util.UUID.randomUUID(), List.of(), false));
+        .thenReturn(
+            new CollectionRequestService.Created(java.util.UUID.randomUUID(), List.of(), false));
     when(repositories.get(55L)).thenReturn(repo);
     assertThat(service.setTracking(user, 55L, true).trackingEnabled()).isTrue();
     verify(collection).manualForCredential(eq(55L), any(LocalDate.class), eq("user-9"));
@@ -188,7 +188,8 @@ class UserCabinetServiceTest {
                 new UserCredentialMetadata("user-9", 9L, "pat", null, 1L, false, null, 9L)));
     when(collections.getIfAvailable()).thenReturn(collection);
     when(collection.refreshForCredential(eq("user-9"), any(LocalDate.class)))
-        .thenReturn(new CollectionRequestService.Created(java.util.UUID.randomUUID(), List.of(), true));
+        .thenReturn(
+            new CollectionRequestService.Created(java.util.UUID.randomUUID(), List.of(), true));
     assertThat(service.refresh(user).coalesced()).isTrue();
     assertThat(service.refresh(user).credentialRef()).isEqualTo("user-9");
 

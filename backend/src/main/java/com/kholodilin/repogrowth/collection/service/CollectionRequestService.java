@@ -122,7 +122,8 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
     if (credentialVault == null) throw discoveryCredentialRequired();
     var refs =
         requests.activeCredentialRefs().stream()
-            // Personal cabinets discover via /api/v1/me/... — admin refresh must not burn user PATs.
+            // Personal cabinets discover via /api/v1/me/... — admin refresh must not burn user
+            // PATs.
             .filter(ref -> ref == null || !ref.startsWith("user-"))
             .toList();
     if (refs.isEmpty()) throw discoveryCredentialRequired();

@@ -56,15 +56,14 @@ public class UserGitHubAccessService {
     LastCheck lastCheck =
         checks
             .findLatestForUserAndVersion(user.id(), meta.version())
-            .map(
-                row ->
-                    GitHubAccessCheckMapping.userLastCheck(
-                        row.id(),
-                        row.credentialVersion(),
-                        row.state(),
-                        row.checkedAt(),
-                        row.resultCode(),
-                        row.summary()))
+            .map(row ->
+                GitHubAccessCheckMapping.userLastCheck(
+                    row.id(),
+                    row.credentialVersion(),
+                    row.state(),
+                    row.checkedAt(),
+                    row.resultCode(),
+                    row.summary()))
             .orElse(null);
     return new ConnectionResponse(
         true,

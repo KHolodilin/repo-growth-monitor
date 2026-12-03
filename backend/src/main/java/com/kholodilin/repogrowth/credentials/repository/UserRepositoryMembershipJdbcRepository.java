@@ -101,7 +101,8 @@ public class UserRepositoryMembershipJdbcRepository {
     return count == null ? 0 : count.intValue();
   }
 
-  public boolean setTracking(long userId, long repositoryId, boolean enabled, String credentialRef) {
+  public boolean setTracking(
+      long userId, long repositoryId, boolean enabled, String credentialRef) {
     return jdbc.update(
             """
             UPDATE user_repository_membership

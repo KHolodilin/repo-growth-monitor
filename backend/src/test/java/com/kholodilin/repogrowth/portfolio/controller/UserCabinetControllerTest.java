@@ -66,8 +66,7 @@ class UserCabinetControllerTest {
     when(cabinet.listRepositories(user))
         .thenReturn(
             List.of(
-                new MembershipRepositoryResponse(
-                    1L, 11L, "acme/demo", "PRIVATE", false, true)));
+                new MembershipRepositoryResponse(1L, 11L, "acme/demo", "PRIVATE", false, true)));
 
     mockMvc
         .perform(get("/api/v1/me/repositories").principal(principal))
@@ -81,8 +80,7 @@ class UserCabinetControllerTest {
         .andExpect(jsonPath("$.credentialRef").value("user-9"));
 
     when(cabinet.setTracking(user, 1L, true))
-        .thenReturn(
-            new MembershipRepositoryResponse(1L, 11L, "acme/demo", "PRIVATE", true, true));
+        .thenReturn(new MembershipRepositoryResponse(1L, 11L, "acme/demo", "PRIVATE", true, true));
     mockMvc
         .perform(
             put("/api/v1/me/repositories/1/tracking")
