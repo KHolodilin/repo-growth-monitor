@@ -80,13 +80,16 @@ class GitHubOAuthEmulatorControllerTest {
     when(catalog.all()).thenReturn(List.of(admin, blocked));
     when(catalog.find("admin")).thenReturn(Optional.of(admin));
 
+    // Spring Security OAuth state is Base64 and commonly includes '=' padding.
+    String oauthState = "qaiaXTt5sa9Q3Wt7akgb9Wm1VbgANBDsmxeoRI9TeIw=";
+
     MvcResult picker =
         mockMvc
             .perform(
                 get("/mock/github/login/oauth/authorize")
                     .param("client_id", "rgm-client")
                     .param("redirect_uri", "http://localhost:8080/login/oauth2/code/github")
-                    .param("state", "xyz")
+                    .param("state", oauthState)
                     .param("response_type", "code")
                     .param("code_challenge", "challenge")
                     .param("code_challenge_method", "S256"))
@@ -95,6 +98,7 @@ class GitHubOAuthEmulatorControllerTest {
     String html = picker.getResponse().getContentAsString();
     assertThat(html).contains("Mock Admin");
     assertThat(html).contains("login=admin");
+    assertThat(html).contains("state=qaiaXTt5sa9Q3Wt7akgb9Wm1VbgANBDsmxeoRI9TeIw%3D");
     assertThat(html).contains("Cancel");
     assertThat(html).contains("disabled");
 
@@ -103,7 +107,7 @@ class GitHubOAuthEmulatorControllerTest {
             get("/mock/github/login/oauth/authorize")
                 .param("client_id", "rgm-client")
                 .param("redirect_uri", "http://localhost:8080/login/oauth2/code/github")
-                .param("state", "xyz")
+                .param("state", oauthState)
                 .param("response_type", "code")
                 .param("login", "admin")
                 .param("code_challenge", pkceChallenge("verifier-value"))
@@ -115,7 +119,12 @@ class GitHubOAuthEmulatorControllerTest {
                     "Location",
                     org.hamcrest.Matchers.containsString(
                         "http://localhost:8080/login/oauth2/code/github?code=")))
-        .andExpect(header().string("Location", org.hamcrest.Matchers.containsString("state=xyz")));
+        .andExpect(
+            header()
+                .string(
+                    "Location",
+                    org.hamcrest.Matchers.containsString(
+                        "state=qaiaXTt5sa9Q3Wt7akgb9Wm1VbgANBDsmxeoRI9TeIw%3D")));
   }
 
   @Test

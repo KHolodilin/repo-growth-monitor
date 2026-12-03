@@ -9,8 +9,8 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 
 /**
- * Serves the landing page and authorized Admin SPA routes. Public entity HTML is policy-resolved
- * separately.
+ * Serves the landing page, personal cabinet SPA shells, and authorized Admin SPA routes. Public
+ * entity HTML is policy-resolved separately.
  */
 @Controller
 public class SpaController {
@@ -18,7 +18,7 @@ public class SpaController {
   private static final Resource INDEX = new ClassPathResource("static/index.html");
 
   @GetMapping(
-      value = {"/", "/admin", "/admin/**"},
+      value = {"/", "/admin", "/admin/**", "/me", "/me/**"},
       produces = MediaType.TEXT_HTML_VALUE)
   public ResponseEntity<Resource> spa(HttpServletRequest request) {
     if (!INDEX.exists()) {

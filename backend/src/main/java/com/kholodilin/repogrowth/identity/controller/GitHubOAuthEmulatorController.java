@@ -85,7 +85,8 @@ public class GitHubOAuthEmulatorController {
               UriComponentsBuilder.fromUriString(redirectUri)
                   .queryParam("error", "access_denied")
                   .queryParam("state", state)
-                  .build(true)
+                  .build()
+                  .encode()
                   .toUri())
           .build();
     }
@@ -115,7 +116,8 @@ public class GitHubOAuthEmulatorController {
               UriComponentsBuilder.fromUriString(redirectUri)
                   .queryParam("code", code)
                   .queryParam("state", state)
-                  .build(true)
+                  .build()
+                  .encode()
                   .toUri())
           .build();
     }
@@ -293,8 +295,10 @@ public class GitHubOAuthEmulatorController {
       if (codeChallengeMethod != null && !codeChallengeMethod.isBlank()) {
         link.queryParam("code_challenge_method", codeChallengeMethod);
       }
+      // Encode query values: Spring Security state is Base64 and often contains '='.
+      // build(true) treats values as already-encoded and throws on that padding.
       html.append("<li><a href=\"")
-          .append(escape(link.build(true).toUriString()))
+          .append(escape(link.build().encode().toUriString()))
           .append("\">")
           .append(label)
           .append("</a></li>");
@@ -307,7 +311,8 @@ public class GitHubOAuthEmulatorController {
             .queryParam("state", state)
             .queryParam("response_type", responseType)
             .queryParam("error", "access_denied")
-            .build(true)
+            .build()
+            .encode()
             .toUriString();
     html.append("<p><a href=\"").append(escape(cancel)).append("\">Cancel</a></p></body></html>");
     return html.toString();

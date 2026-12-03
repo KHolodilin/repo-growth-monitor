@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.kholodilin.repogrowth.identity.controller.GitHubOAuthEmulatorController;
 import com.kholodilin.repogrowth.identity.service.GitHubOAuthAccessTokenStore;
 import com.kholodilin.repogrowth.identity.service.GitHubOAuthCodeStore;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -16,6 +18,7 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
@@ -79,5 +82,51 @@ class GitHubMockOAuthBootIT {
     assertThat(clients.findByRegistrationId(GitHubClientConfig.REGISTRATION_ID)).isNotNull();
     mockMvc.perform(get("/login")).andExpect(status().isOk());
     mockMvc.perform(get("/api/v1/me")).andExpect(status().isOk());
+    mockMvc
+        .perform(get("/me").accept(org.springframework.http.MediaType.TEXT_HTML))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void authorizeRendersPickerWithSeededUsers() throws Exception {
+    String redirect =
+        mockMvc
+            .perform(get("/oauth2/authorization/github"))
+            .andExpect(status().is3xxRedirection())
+            .andReturn()
+            .getResponse()
+            .getRedirectedUrl();
+    assertThat(redirect).contains("/mock/github/login/oauth/authorize");
+
+    String pathAndQuery = redirect.substring(redirect.indexOf("/mock/github"));
+    String path = pathAndQuery;
+    String query = "";
+    int q = pathAndQuery.indexOf('?');
+    if (q >= 0) {
+      path = pathAndQuery.substring(0, q);
+      query = pathAndQuery.substring(q + 1);
+    }
+    MockHttpServletRequestBuilder builder = get(path);
+    for (String pair : query.split("&")) {
+      if (pair.isBlank()) {
+        continue;
+      }
+      int eq = pair.indexOf('=');
+      String key = eq < 0 ? pair : pair.substring(0, eq);
+      String value =
+          eq < 0 ? "" : URLDecoder.decode(pair.substring(eq + 1), StandardCharsets.UTF_8);
+      builder = builder.param(key, value);
+    }
+
+    String html =
+        mockMvc
+            .perform(builder)
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(html).contains("login=newcomer");
+    assertThat(html).contains("Mock Newcomer");
+    assertThat(html).contains("a href=");
   }
 }
