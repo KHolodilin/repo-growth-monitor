@@ -110,6 +110,53 @@ class CredentialVaultUserTokenTest {
     assertThat(vault.userIdForCredentialRef("user-9")).contains(9L);
   }
 
+  @Test
+  void putUserTokenConflictsAndRejectsLongDescription() {
+    assertThatThrownBy(
+            () ->
+                vault.putUserToken(
+                    9L, "ok", "x".repeat(4001), "ghp_ok_token", null, 9L))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("Description");
+
+    when(credentials.lockActiveUserCredential(9L)).thenReturn(Optional.of(activeRow(1L)));
+    assertThatThrownBy(() -> vault.putUserToken(9L, "ok", "d", "ghp_ok_token", null, 9L))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("already has an active credential");
+  }
+
+  @Test
+  void replaceUserTokenVersionConflictAndExpiryMapping() {
+    when(credentials.lockActiveUserCredential(9L)).thenReturn(Optional.empty());
+    assertThatThrownBy(() -> vault.replaceUserToken(9L, "ghp_ok_token", null, 1L))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("Active credential");
+
+    Map<String, Object> existing = new LinkedHashMap<>();
+    existing.put("id", 100L);
+    existing.put("ref", "user-9");
+    existing.put("current_version", 3L);
+    when(credentials.lockActiveUserCredential(9L)).thenReturn(Optional.of(existing));
+    assertThatThrownBy(() -> vault.replaceUserToken(9L, "ghp_ok_token", null, 1L))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("version conflict");
+
+    Map<String, Object> withTs = activeRow(1L);
+    withTs.put("expires_at", java.sql.Timestamp.from(Instant.parse("2027-01-01T00:00:00Z")));
+    withTs.put("created_by_user_id", null);
+    when(credentials.activeUserCredential(9L)).thenReturn(Optional.of(withTs));
+    assertThat(vault.findActiveUserCredential(9L))
+        .get()
+        .extracting(UserCredentialMetadata::expiresAt, UserCredentialMetadata::createdByUserId)
+        .containsExactly(Instant.parse("2027-01-01T00:00:00Z"), null);
+
+    Map<String, Object> withInstant = activeRow(1L);
+    withInstant.put("expires_at", Instant.parse("2027-06-01T00:00:00Z"));
+    when(credentials.activeUserCredential(9L)).thenReturn(Optional.of(withInstant));
+    assertThat(vault.findActiveUserCredential(9L).orElseThrow().expiresAt())
+        .isEqualTo(Instant.parse("2027-06-01T00:00:00Z"));
+  }
+
   private static Map<String, Object> activeRow(long version) {
     Map<String, Object> row = new LinkedHashMap<>();
     row.put("ref", "user-9");

@@ -34,8 +34,16 @@ export default function UserGitHubAccessPage() {
   }, []);
 
   useEffect(() => {
-    if (authLoading || !me.authenticated) return;
-    void load();
+    // Defer load so the effect does not set state synchronously (react-hooks/set-state-in-effect).
+    if (authLoading || !me.authenticated) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+    };
   }, [authLoading, me.authenticated, load]);
 
   useEffect(() => {
@@ -148,7 +156,7 @@ export default function UserGitHubAccessPage() {
               <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
-                  variant="outline"
+                  className="border border-border bg-card text-foreground hover:bg-muted"
                   disabled={checking}
                   onClick={() => {
                     setChecking(true);
@@ -164,7 +172,7 @@ export default function UserGitHubAccessPage() {
                 </Button>
                 <Button
                   type="button"
-                  variant="outline"
+                  className="border border-border bg-card text-foreground hover:bg-muted"
                   onClick={() => {
                     void deleteUserGitHubToken()
                       .then(() => load())
@@ -181,7 +189,12 @@ export default function UserGitHubAccessPage() {
           ) : (
             <p className="text-sm text-muted-foreground">No personal token configured.</p>
           )}
-          <form className="space-y-3" onSubmit={onSubmit}>
+          <form
+            className="space-y-3"
+            onSubmit={(event) => {
+              void onSubmit(event);
+            }}
+          >
             <label className="block space-y-1 text-sm">
               <span>Personal access token</span>
               <input

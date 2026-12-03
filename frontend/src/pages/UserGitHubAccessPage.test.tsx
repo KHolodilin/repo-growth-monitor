@@ -207,4 +207,92 @@ describe("UserGitHubAccessPage", () => {
     await waitFor(() => expect(deleteUserGitHubToken).toHaveBeenCalled());
     expect(await screen.findByText("No personal token configured.")).toBeInTheDocument();
   });
+
+  it("polls in-progress checks and surfaces check/delete failures", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    loadMe.mockResolvedValue({ ...userMe, githubAccessConfigured: true });
+    getUserGitHubAccess.mockResolvedValue({
+      configured: true,
+      credential: {
+        name: "Newcomer · personal",
+        description: null,
+        version: 1,
+        expiresAt: null,
+        lastCheck: {
+          id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+          credentialVersion: 1,
+          state: "CHECKING",
+          checkedAt: null,
+          resultCode: null,
+          summary: null,
+        },
+      },
+    });
+    getUserGitHubCheck.mockRejectedValueOnce("transient").mockResolvedValue({
+      checkId: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      credentialVersion: 1,
+      state: "SUCCESS",
+      checkedAt: "2026-12-03T12:00:00Z",
+      resultCode: "OK",
+      summary: "scopes look good",
+      coalesced: false,
+    });
+    startUserGitHubCheck
+      .mockRejectedValueOnce(new Error("check boom"))
+      .mockRejectedValueOnce("check boom");
+    deleteUserGitHubToken
+      .mockRejectedValueOnce(new Error("delete boom"))
+      .mockRejectedValueOnce("delete boom");
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <UserGitHubAccessPage />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText(/Last check: CHECKING/)).toBeInTheDocument();
+    await vi.advanceTimersByTimeAsync(2100);
+    await vi.advanceTimersByTimeAsync(2100);
+    expect(await screen.findByText(/scopes look good/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Check access" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("check boom");
+    await userEvent.click(screen.getByRole("button", { name: "Check access" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Check failed");
+    await userEvent.click(screen.getByRole("button", { name: "Remove token" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("delete boom");
+    await userEvent.click(screen.getByRole("button", { name: "Remove token" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Delete failed");
+    vi.useRealTimers();
+  });
+
+  it("falls back when load rejects with a non-Error and loginUrl is empty", async () => {
+    loadMe.mockResolvedValue({ ...anonymousMe, loginUrl: "" });
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <UserGitHubAccessPage />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+    cleanup();
+
+    loadMe.mockResolvedValue(userMe);
+    getUserGitHubAccess.mockRejectedValue("load boom");
+    addUserGitHubToken.mockRejectedValue("save boom");
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <UserGitHubAccessPage />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Failed to load GitHub access");
+    await userEvent.type(screen.getByLabelText("Personal access token"), "ghp_x");
+    await userEvent.click(screen.getByRole("button", { name: "Save token" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not save token");
+  });
 });

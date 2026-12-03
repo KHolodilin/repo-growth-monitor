@@ -28,12 +28,16 @@ export default function UserCabinetPage() {
   }, []);
 
   useEffect(() => {
-    if (authLoading || !me.authenticated) return;
-    if (!me.githubAccessConfigured) {
-      setRepos([]);
+    // Skip sync resets for the empty CTA (react-hooks/set-state-in-effect).
+    if (authLoading || !me.authenticated || !me.githubAccessConfigured) {
       return;
     }
-    void load();
+    const timer = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+    };
   }, [authLoading, me.authenticated, me.githubAccessConfigured, load]);
 
   if (authLoading) {
@@ -83,7 +87,7 @@ export default function UserCabinetPage() {
         </div>
         <Button
           type="button"
-          variant="outline"
+          className="border border-border bg-card text-foreground hover:bg-muted"
           disabled={refreshing}
           onClick={() => {
             setRefreshing(true);

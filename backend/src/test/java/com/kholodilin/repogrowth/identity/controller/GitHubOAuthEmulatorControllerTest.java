@@ -227,6 +227,197 @@ class GitHubOAuthEmulatorControllerTest {
         standaloneSetup(new GitHubOAuthEmulatorController(live, catalog, codeStore, tokenStore))
             .build();
     liveMvc.perform(get("/mock/github/user")).andExpect(status().isNotFound());
+    liveMvc
+        .perform(
+            get("/mock/github/login/oauth/authorize")
+                .param("client_id", "c")
+                .param("redirect_uri", "http://x")
+                .param("state", "s")
+                .param("response_type", "code"))
+        .andExpect(status().isNotFound());
+    liveMvc
+        .perform(
+            post("/mock/github/login/oauth/access_token")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .param("client_id", "c")
+                .param("client_secret", "s")
+                .param("code", "x"))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void authorizeValidationErrorsAndDisabledLogin() throws Exception {
+    mockMvc
+        .perform(
+            get("/mock/github/login/oauth/authorize")
+                .param("client_id", "wrong")
+                .param("redirect_uri", "http://localhost:8080/login/oauth2/code/github")
+                .param("state", "s")
+                .param("response_type", "code"))
+        .andExpect(status().isBadRequest())
+        .andExpect(
+            result -> assertThat(result.getResponse().getContentAsString()).contains("invalid client_id"));
+
+    mockMvc
+        .perform(
+            get("/mock/github/login/oauth/authorize")
+                .param("client_id", "rgm-client")
+                .param("state", "s")
+                .param("response_type", "code"))
+        .andExpect(status().isBadRequest())
+        .andExpect(
+            result ->
+                assertThat(result.getResponse().getContentAsString()).contains("redirect_uri is required"));
+
+    mockMvc
+        .perform(
+            get("/mock/github/login/oauth/authorize")
+                .param("client_id", "rgm-client")
+                .param("redirect_uri", "http://evil.example/callback")
+                .param("state", "s")
+                .param("response_type", "code"))
+        .andExpect(status().isBadRequest())
+        .andExpect(
+            result ->
+                assertThat(result.getResponse().getContentAsString()).contains("redirect_uri mismatch"));
+
+    mockMvc
+        .perform(
+            get("/mock/github/login/oauth/authorize")
+                .param("client_id", "rgm-client")
+                .param("redirect_uri", "http://localhost:8080/login/oauth2/code/github")
+                .param("response_type", "code"))
+        .andExpect(status().isBadRequest())
+        .andExpect(
+            result -> assertThat(result.getResponse().getContentAsString()).contains("state is required"));
+
+    mockMvc
+        .perform(
+            get("/mock/github/login/oauth/authorize")
+                .param("client_id", "rgm-client")
+                .param("redirect_uri", "http://localhost:8080/login/oauth2/code/github")
+                .param("state", "s")
+                .param("response_type", "token"))
+        .andExpect(status().isBadRequest())
+        .andExpect(
+            result ->
+                assertThat(result.getResponse().getContentAsString())
+                    .contains("response_type must be code"));
+
+    mockMvc
+        .perform(
+            get("/mock/github/login/oauth/authorize")
+                .param("client_id", "rgm-client")
+                .param("redirect_uri", "http://localhost:8080/login/oauth2/code/github")
+                .param("state", "s")
+                .param("response_type", "code")
+                .param("code_challenge_method", "plain"))
+        .andExpect(status().isBadRequest())
+        .andExpect(
+            result ->
+                assertThat(result.getResponse().getContentAsString())
+                    .contains("Only S256 code_challenge_method is supported"));
+
+    when(catalog.find("ghost")).thenReturn(Optional.empty());
+    mockMvc
+        .perform(
+            get("/mock/github/login/oauth/authorize")
+                .param("client_id", "rgm-client")
+                .param("redirect_uri", "http://localhost:8080/login/oauth2/code/github")
+                .param("state", "s")
+                .param("response_type", "code")
+                .param("login", "ghost"))
+        .andExpect(status().isBadRequest())
+        .andExpect(
+            result ->
+                assertThat(result.getResponse().getContentAsString())
+                    .contains("Unknown or disabled mock user"));
+
+    MockUserDefinition blocked =
+        new MockUserDefinition(
+            "blocked", "blocked", "Blocked", false, 99_000_004L, "blocked", null);
+    when(catalog.find("blocked")).thenReturn(Optional.of(blocked));
+    mockMvc
+        .perform(
+            get("/mock/github/login/oauth/authorize")
+                .param("client_id", "rgm-client")
+                .param("redirect_uri", "http://localhost:8080/login/oauth2/code/github")
+                .param("state", "s")
+                .param("response_type", "code")
+                .param("login", "blocked"))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void tokenExchangeErrorBranchesAndBlankAuth() throws Exception {
+    LinkedMultiValueMap<String, String> badClient = new LinkedMultiValueMap<>();
+    badClient.add("client_id", "rgm-client");
+    badClient.add("client_secret", "wrong");
+    badClient.add("code", "x");
+    mockMvc
+        .perform(
+            post("/mock/github/login/oauth/access_token")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .params(badClient))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.error").value("incorrect_client_credentials"));
+
+    String code =
+        codeStore.issue(
+            "rgm-client",
+            "http://localhost:8080/login/oauth2/code/github",
+            1L,
+            "user",
+            "User",
+            pkceChallenge("verifier"),
+            "S256");
+    LinkedMultiValueMap<String, String> mismatchRedirect = new LinkedMultiValueMap<>();
+    mismatchRedirect.add("client_id", "rgm-client");
+    mismatchRedirect.add("client_secret", "rgm-secret");
+    mismatchRedirect.add("code", code);
+    mismatchRedirect.add("redirect_uri", "http://other/callback");
+    mismatchRedirect.add("code_verifier", "verifier");
+    mockMvc
+        .perform(
+            post("/mock/github/login/oauth/access_token")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .params(mismatchRedirect))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error").value("redirect_uri_mismatch"));
+
+    String pkceCode =
+        codeStore.issue(
+            "rgm-client",
+            "http://localhost:8080/login/oauth2/code/github",
+            2L,
+            "user2",
+            "User2",
+            pkceChallenge("need-verifier"),
+            "S256");
+    LinkedMultiValueMap<String, String> missingVerifier = new LinkedMultiValueMap<>();
+    missingVerifier.add("client_id", "rgm-client");
+    missingVerifier.add("client_secret", "rgm-secret");
+    missingVerifier.add("code", pkceCode);
+    missingVerifier.add("redirect_uri", "http://localhost:8080/login/oauth2/code/github");
+    mockMvc
+        .perform(
+            post("/mock/github/login/oauth/access_token")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .params(missingVerifier))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error").value("invalid_grant"));
+
+    mockMvc
+        .perform(
+            post("/mock/github/login/oauth/access_token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("null"))
+        .andExpect(status().isUnauthorized());
+
+    mockMvc.perform(get("/mock/github/user")).andExpect(status().isUnauthorized());
+    mockMvc
+        .perform(get("/mock/github/user").header("Authorization", "Token nope"))
+        .andExpect(status().isUnauthorized());
   }
 
   @Test

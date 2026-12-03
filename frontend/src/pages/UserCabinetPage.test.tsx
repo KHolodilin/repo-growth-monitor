@@ -70,6 +70,38 @@ describe("UserCabinetPage", () => {
       </MemoryRouter>,
     );
     expect(await screen.findByRole("alert")).toHaveTextContent("list boom");
+    cleanup();
+
+    loadMe.mockResolvedValue({
+      ...anonymousMe,
+      authenticated: true,
+      userId: "9",
+      displayName: "Newcomer",
+      roles: ["USER"],
+      githubAccessConfigured: true,
+      trackedRepositoryCount: 0,
+    });
+    listUserRepositories.mockRejectedValue("list boom");
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <UserCabinetPage />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Failed to load repositories");
+  });
+
+  it("falls back to /login when guest loginUrl is empty", async () => {
+    loadMe.mockResolvedValue({ ...anonymousMe, loginUrl: "" });
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <UserCabinetPage />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
   });
 
   it("shows empty CTA when no personal token", async () => {
@@ -175,5 +207,115 @@ describe("UserCabinetPage", () => {
     await userEvent.click(screen.getByRole("checkbox"));
     await waitFor(() => expect(setUserRepositoryTracking).toHaveBeenCalledWith(1, true));
     expect(screen.getByRole("checkbox")).toBeChecked();
+  });
+
+  it("surfaces discover and tracking failures for inaccessible repos", async () => {
+    loadMe.mockResolvedValue({
+      ...anonymousMe,
+      authenticated: true,
+      userId: "9",
+      displayName: "Newcomer",
+      roles: ["USER"],
+      githubAccessConfigured: true,
+      trackedRepositoryCount: 1,
+    });
+    listUserRepositories.mockResolvedValue([
+      {
+        id: 2,
+        githubId: 22,
+        fullName: "acme/gone",
+        visibility: "PRIVATE",
+        trackingEnabled: true,
+        accountAccessible: false,
+      },
+    ]);
+    refreshUserRepositories
+      .mockRejectedValueOnce(new Error("refresh boom"))
+      .mockRejectedValueOnce("refresh boom");
+    setUserRepositoryTracking
+      .mockRejectedValueOnce(new Error("track boom"))
+      .mockRejectedValueOnce("track boom");
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <UserCabinetPage />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText(/inaccessible/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Discover repositories" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("refresh boom");
+    await userEvent.click(screen.getByRole("button", { name: "Discover repositories" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Refresh failed");
+    await userEvent.click(screen.getByRole("checkbox"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("track boom");
+    await userEvent.click(screen.getByRole("checkbox"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Tracking update failed");
+  });
+
+  it("shows a loading skeleton while auth resolves", () => {
+    loadMe.mockImplementation(() => new Promise(() => undefined));
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <UserCabinetPage />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    expect(document.querySelector(".animate-pulse")).toBeTruthy();
+  });
+
+  it("keeps tracking updates when the list is already loaded", async () => {
+    loadMe.mockResolvedValue({
+      ...anonymousMe,
+      authenticated: true,
+      userId: "9",
+      displayName: "Newcomer",
+      roles: ["USER"],
+      githubAccessConfigured: true,
+      trackedRepositoryCount: 1,
+    });
+    listUserRepositories.mockResolvedValue([
+      {
+        id: 1,
+        githubId: 11,
+        fullName: "acme/demo",
+        visibility: "PRIVATE",
+        trackingEnabled: false,
+        accountAccessible: true,
+      },
+      {
+        id: 2,
+        githubId: 22,
+        fullName: "acme/other",
+        visibility: "PUBLIC",
+        trackingEnabled: false,
+        accountAccessible: true,
+      },
+    ]);
+    setUserRepositoryTracking.mockResolvedValue({
+      id: 1,
+      githubId: 11,
+      fullName: "acme/demo",
+      visibility: "PRIVATE",
+      trackingEnabled: true,
+      accountAccessible: true,
+    });
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <UserCabinetPage />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("acme/other")).toBeInTheDocument();
+    const boxes = screen.getAllByRole("checkbox");
+    expect(boxes).toHaveLength(2);
+    await userEvent.click(boxes[0]);
+    await waitFor(() => expect(setUserRepositoryTracking).toHaveBeenCalledWith(1, true));
+    expect(boxes[0]).toBeChecked();
+    expect(boxes[1]).not.toBeChecked();
   });
 });

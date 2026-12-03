@@ -151,9 +151,7 @@ describe("App GitHub access routes", () => {
         <App />
       </MemoryRouter>,
     );
-    expect(
-      await screen.findByRole("heading", { name: "Connect a GitHub token" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Your repositories" })).toBeInTheDocument();
     cleanup();
 
     loadMe.mockResolvedValue(adminMe);

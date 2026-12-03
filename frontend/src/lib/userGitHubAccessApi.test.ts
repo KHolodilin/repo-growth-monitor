@@ -86,5 +86,26 @@ describe("userGitHubAccessApi", () => {
     expect(isUserCheckInProgress("PENDING")).toBe(true);
     expect(isUserCheckInProgress("CHECKING")).toBe(true);
     expect(isUserCheckInProgress("SUCCESS")).toBe(false);
+    expect(isUserCheckInProgress(null)).toBe(false);
+    expect(isUserCheckInProgress(undefined)).toBe(false);
+  });
+
+  it("omits blank expiresAt on add and replace", async () => {
+    api.mockResolvedValue({ configured: true, credential: null });
+    await addUserGitHubToken({ token: "ghp_z" });
+    expect(api).toHaveBeenCalledWith("/api/v1/me/github-access/token", {
+      method: "POST",
+      body: JSON.stringify({ token: "ghp_z", expiresAt: null }),
+    });
+    await addUserGitHubToken({ token: "ghp_z", expiresAt: "  2027-06-01T00:00:00Z  " });
+    expect(api).toHaveBeenCalledWith("/api/v1/me/github-access/token", {
+      method: "POST",
+      body: JSON.stringify({ token: "ghp_z", expiresAt: "2027-06-01T00:00:00Z" }),
+    });
+    await replaceUserGitHubToken({ token: "ghp_z", expectedVersion: 2, expiresAt: null });
+    expect(api).toHaveBeenCalledWith("/api/v1/me/github-access/token", {
+      method: "PUT",
+      body: JSON.stringify({ token: "ghp_z", expiresAt: null, expectedVersion: 2 }),
+    });
   });
 });

@@ -237,7 +237,7 @@ export function Layout() {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, me.authenticated, me.userId, me.ownerLogin]);
+  }, [authLoading, me.authenticated, me.userId, me.ownerLogin, me.roles]);
 
   return (
     <div className="flex min-h-screen flex-col bg-background">

@@ -314,6 +314,8 @@ describe("BadgesPage coverage", () => {
         loginUrl: "/login",
         logoutUrl: "/logout",
         ownerLogin: "Alpha",
+        githubAccessConfigured: true,
+        trackedRepositoryCount: 0,
       },
       loading: false,
       refresh: () =>
@@ -326,6 +328,8 @@ describe("BadgesPage coverage", () => {
           loginUrl: "/login",
           logoutUrl: "/logout",
           ownerLogin: "Alpha",
+          githubAccessConfigured: true,
+          trackedRepositoryCount: 0,
         }),
       logout: () => Promise.resolve(),
     });

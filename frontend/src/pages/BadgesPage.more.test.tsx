@@ -412,6 +412,8 @@ describe("BadgesPage extra flows", () => {
         loginUrl: "/login",
         logoutUrl: "/logout",
         ownerLogin: null,
+        githubAccessConfigured: true,
+        trackedRepositoryCount: 0,
       },
       loading: false,
       refresh: () =>
@@ -424,6 +426,8 @@ describe("BadgesPage extra flows", () => {
           loginUrl: "/login",
           logoutUrl: "/logout",
           ownerLogin: null,
+          githubAccessConfigured: true,
+          trackedRepositoryCount: 0,
         }),
       logout: () => Promise.resolve(),
     });

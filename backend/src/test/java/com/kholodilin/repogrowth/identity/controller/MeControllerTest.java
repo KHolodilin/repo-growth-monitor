@@ -127,4 +127,46 @@ class MeControllerTest {
         .andExpect(jsonPath("$.trackedRepositoryCount").value(0))
         .andExpect(jsonPath("$.loginUrl").value("/login"));
   }
+
+  @Test
+  void githubProviderLoginUrlAndCabinetSignals() throws Exception {
+    PersonalCabinetSignals cabinet = mock(PersonalCabinetSignals.class);
+    when(cabinet.githubAccessConfigured(9L)).thenReturn(true);
+    when(cabinet.trackedRepositoryCount(9L)).thenReturn(3);
+    when(cabinetSignals.getIfAvailable()).thenReturn(cabinet);
+
+    MockMvc githubMvc =
+        standaloneSetup(
+                new MeController(
+                    users,
+                    AuthProvider.GITHUB,
+                    adminOwners,
+                    ownerAdmins,
+                    ownerAccess,
+                    cabinetSignals))
+            .build();
+
+    AppUser user =
+        new AppUser(
+            9L,
+            "github",
+            "1009",
+            "Newcomer",
+            true,
+            Instant.now(),
+            Instant.now(),
+            Instant.now(),
+            List.of(AppRole.USER));
+    when(users.findById(9L)).thenReturn(Optional.of(user));
+    AppUserPrincipal principal = new AppUserPrincipal(9L, "Newcomer");
+    var auth = UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of());
+
+    githubMvc
+        .perform(get("/api/v1/me").principal(auth))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.authenticated").value(true))
+        .andExpect(jsonPath("$.loginUrl").value("/oauth2/authorization/github"))
+        .andExpect(jsonPath("$.githubAccessConfigured").value(true))
+        .andExpect(jsonPath("$.trackedRepositoryCount").value(3));
+  }
 }
