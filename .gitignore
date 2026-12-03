@@ -64,3 +64,42 @@ backend/m2-cache/
 tmp/
 
 target/
+
+# Local scratch / agent dumps at repo root (verify/login captures, bundles)
+/_*
+/anon_cookies.txt
+/cookies*.txt
+/bundle*.js
+/c8080.txt
+/h8080.txt
+/headers.txt
+/login.html
+/login_*.txt
+/spa*.html
+/preview-*.png
+/preview_*.txt
+/preview_*.mjs
+/profile_*.json
+/top_*.json
+/widget_out.html
+/manual_empty.json
+/nested.json
+/node_modules/
+/repo-growth-monitor/
+
+# Frontend dist copied into backend during local Docker/image builds
+backend/src/main/resources/static/
+
+# Local frontend probe / smoke / screenshot scripts and captures
+frontend/tmp-*.cjs
+frontend/preview_*.cjs
+frontend/*_probe.cjs
+frontend/*_smoke.cjs
+frontend/*_walk*.cjs
+frontend/shot_*.cjs
+frontend/prove_*.cjs
+frontend/render_*.cjs
+frontend/verify_*.cjs
+frontend/home.html
+frontend/home_headers.txt
+frontend/spa_headers.txt
