@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 
 /**
@@ -30,6 +31,7 @@ public class CollectorHistoryApplier {
   @Autowired(required = false)
   private com.kholodilin.repogrowth.credentials.service.CredentialVault credentialVault;
 
+  @Lazy
   @Autowired(required = false)
   private com.kholodilin.repogrowth.credentials.service.OwnerGitHubAccessService ownerGitHubAccess;
 

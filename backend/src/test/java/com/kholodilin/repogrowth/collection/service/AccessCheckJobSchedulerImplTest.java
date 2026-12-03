@@ -24,6 +24,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
 import tools.jackson.databind.json.JsonMapper;
 
 class AccessCheckJobSchedulerImplTest {
@@ -32,10 +33,17 @@ class AccessCheckJobSchedulerImplTest {
   CollectionRequestJdbcRepository requests = mock(CollectionRequestJdbcRepository.class);
   JsonMapper json = JsonMapper.builder().build();
 
+  @SuppressWarnings("unchecked")
+  ObjectProvider<CollectorNodeMonitor> nodeMonitor = mock(ObjectProvider.class);
+
+  private AccessCheckJobSchedulerImpl scheduler(OrchestrationSettings settings) {
+    when(nodeMonitor.getIfAvailable()).thenReturn(null);
+    return new AccessCheckJobSchedulerImpl(requests, settings, json, clock, nodeMonitor);
+  }
+
   @Test
   void lockDelegatesToAdvisoryLock() {
-    AccessCheckJobSchedulerImpl scheduler =
-        new AccessCheckJobSchedulerImpl(requests, enabledSettings(List.of()), json, clock);
+    AccessCheckJobSchedulerImpl scheduler = scheduler(enabledSettings(List.of()));
     scheduler.lockOwnerAccessCheck(42L, 7L);
     verify(requests).advisoryLock(java.util.Objects.hash("access-check", 42L, 7L));
   }
@@ -55,8 +63,7 @@ class AccessCheckJobSchedulerImplTest {
             true,
             List.of(),
             List.of());
-    AccessCheckJobSchedulerImpl scheduler =
-        new AccessCheckJobSchedulerImpl(requests, disabled, json, clock);
+    AccessCheckJobSchedulerImpl scheduler = scheduler(disabled);
 
     assertThatThrownBy(
             () ->
@@ -72,8 +79,7 @@ class AccessCheckJobSchedulerImplTest {
 
   @Test
   void nullSettingsThrowSchedulingUnavailable() {
-    AccessCheckJobSchedulerImpl scheduler =
-        new AccessCheckJobSchedulerImpl(requests, null, json, clock);
+    AccessCheckJobSchedulerImpl scheduler = scheduler(null);
     assertThatThrownBy(
             () ->
                 scheduler.scheduleOwnerAccessCheck(
@@ -87,8 +93,7 @@ class AccessCheckJobSchedulerImplTest {
 
   @Test
   void emptyPoolThrowsServiceUnavailable() {
-    AccessCheckJobSchedulerImpl scheduler =
-        new AccessCheckJobSchedulerImpl(requests, enabledSettings(List.of()), json, clock);
+    AccessCheckJobSchedulerImpl scheduler = scheduler(enabledSettings(List.of()));
     assertThatThrownBy(
             () ->
                 scheduler.scheduleOwnerAccessCheck(
@@ -110,8 +115,7 @@ class AccessCheckJobSchedulerImplTest {
             URI.create("https://node-a.example"),
             true,
             "service-token-01234567890123456789");
-    AccessCheckJobSchedulerImpl scheduler =
-        new AccessCheckJobSchedulerImpl(requests, enabledSettings(List.of(node)), json, clock);
+    AccessCheckJobSchedulerImpl scheduler = scheduler(enabledSettings(List.of(node)));
 
     when(requests.upsertCollectorNode(eq("node-a"), eq("default"), anyString())).thenReturn(9L);
     when(requests.insertCredentialRequest(any(), any(), eq("owner-1"))).thenReturn(11L);

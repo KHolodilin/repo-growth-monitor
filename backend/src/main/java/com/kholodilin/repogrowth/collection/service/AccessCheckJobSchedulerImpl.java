@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
@@ -35,19 +35,19 @@ public class AccessCheckJobSchedulerImpl implements AccessCheckJobScheduler {
   private final OrchestrationSettings settings;
   private final JsonMapper json;
   private final Clock clock;
-
-  @Autowired(required = false)
-  private CollectorNodeMonitor nodeMonitor;
+  private final ObjectProvider<CollectorNodeMonitor> nodeMonitor;
 
   public AccessCheckJobSchedulerImpl(
       CollectionRequestJdbcRepository requests,
       OrchestrationSettings settings,
       JsonMapper json,
-      Clock clock) {
+      Clock clock,
+      ObjectProvider<CollectorNodeMonitor> nodeMonitor) {
     this.requests = requests;
     this.settings = settings;
     this.json = json;
     this.clock = clock;
+    this.nodeMonitor = nodeMonitor;
   }
 
   @Override
@@ -120,13 +120,14 @@ public class AccessCheckJobSchedulerImpl implements AccessCheckJobScheduler {
   }
 
   private AssignedNode ensureCollectorNode(String pool, String routingKey) {
+    CollectorNodeMonitor monitor = nodeMonitor.getIfAvailable();
     var candidates =
         settings.nodes().stream()
             .filter(
                 n ->
                     n.enabled()
                         && n.pool().equals(pool)
-                        && (nodeMonitor == null || nodeMonitor.eligible(n.key())))
+                        && (monitor == null || monitor.eligible(n.key())))
             .sorted(Comparator.comparing(OrchestrationSettings.Node::key))
             .toList();
     if (candidates.isEmpty()) {
