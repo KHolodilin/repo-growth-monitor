@@ -62,17 +62,10 @@ public class CredentialVault {
   public Metadata rotate(String ref, String token, Instant expiresAt, String quotaIdentity) {
     if (quotaIdentity != null && !quotaIdentity.matches("[A-Za-z0-9_.:-]{1,128}"))
       throw ApiException.validation("Invalid quota identity");
-    if (ref == null
-        || !ref.matches("[A-Za-z0-9_-]{1,128}")
-        || token == null
-        || token.isBlank()
-        || token.length() > 4096
-        || token.chars().anyMatch(c -> c <= 32 || c == 127))
+    if (ref == null || !ref.matches("[A-Za-z0-9_-]{1,128}"))
       throw ApiException.validation("Invalid credential input");
-    final Instant storedExpiry =
-        expiresAt == null ? null : expiresAt.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
-    if (storedExpiry != null && !storedExpiry.isAfter(clock.instant()))
-      throw ApiException.validation("Token expiry must be in the future");
+    requireValidToken(token);
+    final Instant storedExpiry = requireFutureExpiry(expiresAt);
     return tx.execute(status -> {
       credentials.ensureCredentialRow(ref);
       var row = credentials.lockCredentialByRef(ref);
@@ -121,15 +114,8 @@ public class CredentialVault {
     if (description != null && description.length() > 4000)
       throw ApiException.validation("Description is too long");
     String ref = ownerRef(ownerId);
-    final Instant storedExpiry =
-        expiresAt == null ? null : expiresAt.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
-    if (storedExpiry != null && !storedExpiry.isAfter(clock.instant()))
-      throw ApiException.validation("Token expiry must be in the future");
-    if (token == null
-        || token.isBlank()
-        || token.length() > 4096
-        || token.chars().anyMatch(c -> c <= 32 || c == 127))
-      throw ApiException.validation("Invalid credential input");
+    requireValidToken(token);
+    final Instant storedExpiry = requireFutureExpiry(expiresAt);
     return tx.execute(status -> {
       var existing = credentials.lockActiveOwnerCredential(ownerId);
       if (existing.isPresent()) {
@@ -151,15 +137,8 @@ public class CredentialVault {
 
   public OwnerCredentialMetadata replaceOwnerToken(
       long ownerId, String token, Instant expiresAt, long expectedVersion) {
-    if (token == null
-        || token.isBlank()
-        || token.length() > 4096
-        || token.chars().anyMatch(c -> c <= 32 || c == 127))
-      throw ApiException.validation("Invalid credential input");
-    final Instant storedExpiry =
-        expiresAt == null ? null : expiresAt.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
-    if (storedExpiry != null && !storedExpiry.isAfter(clock.instant()))
-      throw ApiException.validation("Token expiry must be in the future");
+    requireValidToken(token);
+    final Instant storedExpiry = requireFutureExpiry(expiresAt);
     return tx.execute(status -> {
       var existing =
           credentials
@@ -262,6 +241,24 @@ public class CredentialVault {
         Boolean.TRUE.equals(row.get("revoked")),
         expiresAt,
         createdBy);
+  }
+
+  private static void requireValidToken(String token) {
+    if (token == null
+        || token.isBlank()
+        || token.length() > 4096
+        || token.chars().anyMatch(c -> c <= 32 || c == 127)) {
+      throw ApiException.validation("Invalid credential input");
+    }
+  }
+
+  private Instant requireFutureExpiry(Instant expiresAt) {
+    Instant storedExpiry =
+        expiresAt == null ? null : expiresAt.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+    if (storedExpiry != null && !storedExpiry.isAfter(clock.instant())) {
+      throw ApiException.validation("Token expiry must be in the future");
+    }
+    return storedExpiry;
   }
 
   private static String blankToNull(String value) {

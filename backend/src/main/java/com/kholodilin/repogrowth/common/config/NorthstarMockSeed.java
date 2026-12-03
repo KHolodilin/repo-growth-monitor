@@ -481,69 +481,76 @@ public class NorthstarMockSeed implements ApplicationRunner {
     if (byGithub.isPresent()) {
       return updateRepositoryRow(byGithub.get(), ownerId, spec, now);
     }
-    return jdbc.sql(
-            """
-            INSERT INTO repository (
-              github_id, owner_id, name, full_name, description, visibility, default_branch,
-              language, fork, archived, stars, watchers, forks, open_issues, contributors,
-              tracking_enabled, account_accessible, github_created_at, github_updated_at,
-              github_pushed_at, last_commit_at, enriched_at
-            ) VALUES (
-              :githubId, :ownerId, :name, :fullName, :description, :visibility, 'main',
-              :language, FALSE, FALSE, :stars, :watchers, :forks, :openIssues, :contributors,
-              FALSE, TRUE, :createdAt, :updatedAt, :pushedAt, :pushedAt, :enrichedAt
-            )
-            RETURNING id
-            """)
-        .param("githubId", spec.githubId())
-        .param("ownerId", ownerId)
-        .param("name", spec.name())
-        .param("fullName", spec.ownerLogin() + "/" + spec.name())
-        .param("description", repositoryDescription(spec))
-        .param("visibility", spec.privateRepo() ? "PRIVATE" : "PUBLIC")
-        .param("language", spec.language())
-        .param("stars", spec.stars())
-        .param("watchers", spec.watchers())
-        .param("forks", spec.forks())
-        .param("openIssues", spec.openIssues())
-        .param("contributors", Math.max(1, spec.watchers() / 3))
+    return bindRepositoryFields(
+            jdbc.sql(
+                """
+                INSERT INTO repository (
+                  github_id, owner_id, name, full_name, description, visibility, default_branch,
+                  language, fork, archived, stars, watchers, forks, open_issues, contributors,
+                  tracking_enabled, account_accessible, github_created_at, github_updated_at,
+                  github_pushed_at, last_commit_at, enriched_at
+                ) VALUES (
+                  :githubId, :ownerId, :name, :fullName, :description, :visibility, 'main',
+                  :language, FALSE, FALSE, :stars, :watchers, :forks, :openIssues, :contributors,
+                  FALSE, TRUE, :createdAt, :updatedAt, :pushedAt, :pushedAt, :enrichedAt
+                )
+                RETURNING id
+                """),
+            ownerId,
+            spec,
+            now)
         .param("createdAt", Timestamp.from(Instant.parse("2024-01-15T10:00:00Z")))
-        .param("updatedAt", Timestamp.from(Instant.parse("2026-11-01T12:00:00Z")))
-        .param("pushedAt", Timestamp.from(Instant.parse("2026-11-01T08:00:00Z")))
-        .param("enrichedAt", Timestamp.from(now))
         .query(Long.class)
         .single();
   }
 
   private long updateRepositoryRow(long repositoryId, long ownerId, RepoSpec spec, Instant now) {
-    jdbc.sql(
-            """
-            UPDATE repository SET
-              github_id = :githubId,
-              owner_id = :ownerId,
-              name = :name,
-              full_name = :fullName,
-              description = :description,
-              visibility = :visibility,
-              language = :language,
-              stars = :stars,
-              watchers = :watchers,
-              forks = :forks,
-              open_issues = :openIssues,
-              contributors = :contributors,
-              account_accessible = TRUE,
-              github_updated_at = :updatedAt,
-              github_pushed_at = :pushedAt,
-              last_commit_at = :pushedAt,
-              enriched_at = :enrichedAt,
-              updated_at = NOW()
-            WHERE id = :id
-            """)
+    bindRepositoryFields(
+            jdbc.sql(
+                """
+                UPDATE repository SET
+                  github_id = :githubId,
+                  owner_id = :ownerId,
+                  name = :name,
+                  full_name = :fullName,
+                  description = :description,
+                  visibility = :visibility,
+                  language = :language,
+                  stars = :stars,
+                  watchers = :watchers,
+                  forks = :forks,
+                  open_issues = :openIssues,
+                  contributors = :contributors,
+                  account_accessible = TRUE,
+                  github_updated_at = :updatedAt,
+                  github_pushed_at = :pushedAt,
+                  last_commit_at = :pushedAt,
+                  enriched_at = :enrichedAt,
+                  updated_at = NOW()
+                WHERE id = :id
+                """),
+            ownerId,
+            spec,
+            now)
+        .param("id", repositoryId)
+        .update();
+    return repositoryId;
+  }
+
+  private JdbcClient.StatementSpec bindRepositoryFields(
+      JdbcClient.StatementSpec statement, long ownerId, RepoSpec spec, Instant now) {
+    return statement
         .param("githubId", spec.githubId())
         .param("ownerId", ownerId)
         .param("name", spec.name())
         .param("fullName", spec.ownerLogin() + "/" + spec.name())
-        .param("description", repositoryDescription(spec))
+        .param(
+            "description",
+            "Deterministic mock repository "
+                + spec.ownerLogin()
+                + "/"
+                + spec.name()
+                + " for RGM UI regression")
         .param("visibility", spec.privateRepo() ? "PRIVATE" : "PUBLIC")
         .param("language", spec.language())
         .param("stars", spec.stars())
@@ -553,18 +560,7 @@ public class NorthstarMockSeed implements ApplicationRunner {
         .param("contributors", Math.max(1, spec.watchers() / 3))
         .param("updatedAt", Timestamp.from(Instant.parse("2026-11-01T12:00:00Z")))
         .param("pushedAt", Timestamp.from(Instant.parse("2026-11-01T08:00:00Z")))
-        .param("enrichedAt", Timestamp.from(now))
-        .param("id", repositoryId)
-        .update();
-    return repositoryId;
-  }
-
-  private static String repositoryDescription(RepoSpec spec) {
-    return "Deterministic mock repository "
-        + spec.ownerLogin()
-        + "/"
-        + spec.name()
-        + " for RGM UI regression";
+        .param("enrichedAt", Timestamp.from(now));
   }
 
   private void publishAndTrack(long repositoryId, boolean publishPublic, Instant verifiedAt) {
