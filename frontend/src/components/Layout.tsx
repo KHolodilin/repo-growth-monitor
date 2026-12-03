@@ -63,6 +63,7 @@ export function Layout() {
   const syncTime = formatSyncTime(sync);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [githubAccessHref, setGithubAccessHref] = useState<string | null>(null);
+  const [menuOwnerLogin, setMenuOwnerLogin] = useState<string | null>(me.ownerLogin);
   // Always poll unscoped status; scope Collect target + banner denominator from the path.
   const progressRows = rowsForCollectTarget(rows ?? [], ownerScope);
   const progress = headerProgress({ repositoryId, rows: progressRows, watching });
@@ -205,6 +206,7 @@ export function Layout() {
   useEffect(() => {
     if (authLoading || !me.authenticated) {
       setGithubAccessHref(null);
+      setMenuOwnerLogin(null);
       return;
     }
     let cancelled = false;
@@ -212,13 +214,23 @@ export function Layout() {
       .then((owners) => {
         /* v8 ignore next */
         if (cancelled) return;
-        const href = githubAccessHrefForOwners(ownersWithGitHubAccess(owners));
+        const manageable = ownersWithGitHubAccess(owners);
+        const href = githubAccessHrefForOwners(manageable);
         setGithubAccessHref(href ?? "/admin/github-access");
+        const preferred =
+          (me.ownerLogin &&
+            manageable.find((row) => row.login.toLowerCase() === me.ownerLogin!.toLowerCase())
+              ?.login) ||
+          manageable[0]?.login ||
+          me.ownerLogin ||
+          null;
+        setMenuOwnerLogin(preferred);
       })
       .catch(() => {
         /* v8 ignore next */
         if (cancelled) return;
         setGithubAccessHref("/admin/github-access");
+        setMenuOwnerLogin(me.ownerLogin);
       });
     return () => {
       cancelled = true;
@@ -251,8 +263,11 @@ export function Layout() {
             me={me}
             loading={authLoading}
             onLogout={() => void logout()}
-            badgesHref={badgesMenuHref(location.pathname, me.ownerLogin)}
-            repositoriesHref={repositoriesMenuHref(location.pathname, me.ownerLogin)}
+            badgesHref={badgesMenuHref(location.pathname, menuOwnerLogin || me.ownerLogin)}
+            repositoriesHref={repositoriesMenuHref(
+              location.pathname,
+              menuOwnerLogin || me.ownerLogin,
+            )}
             githubAccessHref={githubAccessHref}
             runAll={allowMutations && runAll?.locationKey === location.key ? runAll : null}
             collect={

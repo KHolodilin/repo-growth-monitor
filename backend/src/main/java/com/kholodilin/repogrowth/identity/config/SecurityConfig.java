@@ -107,13 +107,17 @@ public class SecurityConfig {
               .permitAll()
               .requestMatchers(HttpMethod.GET, "/api/v1/admin/topic-watches/*/**")
               .permitAll()
-              // SPA shell for GitHub access — permit HTML so guests get login chrome, not JSON.
-              // APIs below stay authenticated; OwnerAccessPolicy enforces owner-admin (404).
+              // SPA shells for owner admin pages — permit HTML so guests get login chrome, not
+              // raw FORBIDDEN JSON. APIs stay authenticated; page CTAs handle missing tokens.
               .requestMatchers(
                   HttpMethod.GET,
                   "/admin/github-access",
                   "/admin/owners/*/github-access",
-                  "/admin/owners/*/github-access/**")
+                  "/admin/owners/*/github-access/**",
+                  "/admin/owners/*/repositories",
+                  "/admin/owners/*/repositories/**",
+                  "/admin/owners/*/badges",
+                  "/admin/owners/*/badges/**")
               .permitAll()
               .requestMatchers(
                   "/api/v1/admin/owners/*/github-access",

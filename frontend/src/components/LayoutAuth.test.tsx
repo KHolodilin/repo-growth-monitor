@@ -203,6 +203,39 @@ describe("Layout auth chrome", () => {
     expect(screen.getByRole("menuitem", { name: "Sign out" }).querySelector("svg")).toBeTruthy();
   });
 
+  it("points Repositories at the first manageable owner when me.ownerLogin is empty", async () => {
+    const user = userEvent.setup();
+    loadMe.mockResolvedValue({ ...registeredMe, ownerLogin: null });
+    api.mockImplementation((path: string) => {
+      if (String(path).includes("/api/v1/me/admin-owners")) {
+        return Promise.resolve([
+          { id: 9, login: "orbit", type: "USER", canManageGitHubAccess: true },
+        ]);
+      }
+      return Promise.resolve(dashboardReady);
+    });
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route path="/" element={<p>home</p>} />
+            </Route>
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Account menu" }));
+    expect(screen.getByRole("menuitem", { name: "Repositories" })).toHaveAttribute(
+      "href",
+      "/admin/owners/orbit/repositories",
+    );
+    expect(screen.getByRole("menuitem", { name: "Badges" })).toHaveAttribute(
+      "href",
+      "/admin/owners/orbit/badges",
+    );
+  });
+
   it("shows session expired when collect returns 401", async () => {
     const user = userEvent.setup();
     api.mockImplementation((path: string, init?: RequestInit) => {

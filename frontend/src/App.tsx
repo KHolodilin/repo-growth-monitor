@@ -17,29 +17,25 @@ import { PublicLayout, PublicNotFound } from "./public/PublicLayout";
 import { PublicHomePage } from "./public/PublicHomePage";
 import { PublicScopePage } from "./public/PublicScopePage";
 
-/** Bare /admin/badges|repositories without owner are bugs — send admins to their owner. */
+/** Bare /admin/badges|repositories without owner — send signed-in users to their owner scope. */
 function AdminOwnerRedirect({ section }: { section: "badges" | "repositories" }) {
-  const { me, loading } = useAuth();
-  if (loading) {
-    return <p role="status">Checking access…</p>;
-  }
-  if (!me.authenticated || !me.roles.includes("ADMIN")) {
+  const { me } = useAuth();
+  // Shell already waits for auth; guests never reach Layout admin routes authenticated.
+  if (!me.authenticated) {
     return (
-      <section role="alert">
-        <h1>Admin access required</h1>
-        <a href={me.loginUrl}>Sign in</a>
+      <section role="alert" className="space-y-3 py-8">
+        <h1 className="text-2xl font-semibold">Sign in required</h1>
+        <a href={me.loginUrl || "/login"} className="text-primary underline">
+          Sign in
+        </a>
       </section>
     );
   }
-  if (!me.ownerLogin) {
-    return (
-      <section role="alert">
-        <h1>Admin owner is not configured</h1>
-        <p>Track repositories for your GitHub owner, then reopen this page.</p>
-      </section>
-    );
+  if (me.ownerLogin) {
+    return <Navigate to={`/admin/owners/${encodeURIComponent(me.ownerLogin)}/${section}`} replace />;
   }
-  return <Navigate to={`/admin/owners/${encodeURIComponent(me.ownerLogin)}/${section}`} replace />;
+  // Owner-admins without me.ownerLogin land on GitHub access to pick/connect an owner.
+  return <Navigate to="/admin/github-access" replace />;
 }
 
 function Shell() {
@@ -54,11 +50,12 @@ function Shell() {
   return <PublicLayout />;
 }
 
+/**
+ * Authenticated shell for owner-scoped admin pages. Missing/invalid tokens surface as in-page
+ * CTAs inside the page (or below) — never a second login wall for an already signed-in session.
+ */
 function AdminOnly({ children }: { children: React.ReactNode }) {
-  const { me, loading } = useAuth();
-  if (loading) {
-    return <p role="status">Checking access…</p>;
-  }
+  const { me } = useAuth();
   if (!me.authenticated) {
     return (
       <section role="alert" className="space-y-3 py-8">
@@ -70,6 +67,7 @@ function AdminOnly({ children }: { children: React.ReactNode }) {
     );
   }
   if (!me.roles.includes("ADMIN")) {
+    // Owner-admins without global ADMIN still see the page chrome + in-page token CTA.
     return (
       <section role="alert" className="space-y-3 py-8">
         <h1 className="text-2xl font-semibold">Connect a GitHub token</h1>
@@ -91,19 +89,12 @@ function AdminOnly({ children }: { children: React.ReactNode }) {
  * Admin all-repo Portfolio is not the home entry — owner scope lives at /:owner.
  */
 function HomePage() {
-  const { loading } = useAuth();
-  if (loading) {
-    return <p role="status">Checking access…</p>;
-  }
   return <PublicHomePage />;
 }
 
 /** Admin Portfolio (Disc./Activity) like main; anonymous keeps the public owner dashboard. */
 function OwnerPortfolioPage() {
-  const { me, loading } = useAuth();
-  if (loading) {
-    return <p role="status">Checking access…</p>;
-  }
+  const { me } = useAuth();
   if (me.authenticated && me.roles.includes("ADMIN")) {
     return <DashboardPage />;
   }
