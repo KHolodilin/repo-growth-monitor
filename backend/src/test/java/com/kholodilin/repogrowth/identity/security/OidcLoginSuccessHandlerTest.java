@@ -3,6 +3,7 @@ package com.kholodilin.repogrowth.identity.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -270,7 +271,7 @@ class OidcLoginSuccessHandlerTest {
       AuthProvider provider, String oidcIssuerUri, GitHubOAuthRuntime githubOAuth) {
     @SuppressWarnings("unchecked")
     ObjectProvider<GitHubOAuthRuntime> githubProvider = mock(ObjectProvider.class);
-    when(githubProvider.getIfAvailable()).thenReturn(githubOAuth);
+    lenient().when(githubProvider.getIfAvailable()).thenReturn(githubOAuth);
     return new OidcLoginSuccessHandler(
         users,
         provider,

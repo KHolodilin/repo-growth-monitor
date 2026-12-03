@@ -11,6 +11,8 @@ import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -35,7 +37,7 @@ public class OidcLoginSuccessHandler extends SavedRequestAwareAuthenticationSucc
 
   private final UserAccountService users;
   private final AuthProvider provider;
-  private final GitHubOAuthRuntime githubOAuth;
+  private final ObjectProvider<GitHubOAuthRuntime> githubOAuth;
   private final String oidcIssuerUri;
   private final Clock clock;
   private final AdminOwnerService adminOwners;
@@ -45,14 +47,13 @@ public class OidcLoginSuccessHandler extends SavedRequestAwareAuthenticationSucc
   public OidcLoginSuccessHandler(
       UserAccountService users,
       AuthProvider provider,
-      org.springframework.beans.factory.ObjectProvider<GitHubOAuthRuntime> githubOAuth,
-      @org.springframework.beans.factory.annotation.Value("${auth.oidc.issuer-uri:}")
-          String oidcIssuerUri,
+      ObjectProvider<GitHubOAuthRuntime> githubOAuth,
+      @Value("${auth.oidc.issuer-uri:}") String oidcIssuerUri,
       Clock clock,
       AdminOwnerService adminOwners) {
     this.users = users;
     this.provider = provider;
-    this.githubOAuth = githubOAuth.getIfAvailable();
+    this.githubOAuth = githubOAuth;
     this.oidcIssuerUri = oidcIssuerUri;
     this.clock = clock;
     this.adminOwners = adminOwners;
@@ -137,7 +138,8 @@ public class OidcLoginSuccessHandler extends SavedRequestAwareAuthenticationSucc
   }
 
   private String githubIssuerNamespace() {
-    return githubOAuth != null && githubOAuth.mockMode() ? GITHUB_MOCK_ISSUER : GITHUB_LIVE_ISSUER;
+    GitHubOAuthRuntime runtime = githubOAuth.getIfAvailable();
+    return runtime != null && runtime.mockMode() ? GITHUB_MOCK_ISSUER : GITHUB_LIVE_ISSUER;
   }
 
   private static String resolveGitHubId(OAuth2User user) {
