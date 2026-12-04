@@ -130,7 +130,12 @@ public class CollectorNodeMonitor {
                   || status.status() == JobState.RETRY
                   || progress.plus(policy.stalledAfter()).isAfter(now))) return;
           failed = true;
-        } else failed = true;
+        } else {
+          // In-memory collectors drop jobs on restart. A remembered SUCCEEDED/FAILED/
+          // RESULT_UNAVAILABLE must not block same-node reassignment once the job is gone.
+          failed = true;
+          terminalKnown = false;
+        }
       } catch (RuntimeException error) {
         failed = true;
       }

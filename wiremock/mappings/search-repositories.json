@@ -9,7 +9,7 @@
       "Content-Type": "application/json"
     },
     "jsonBody": {
-      "total_count": 86,
+      "total_count": 7,
       "incomplete_results": false,
       "items": [
         {
