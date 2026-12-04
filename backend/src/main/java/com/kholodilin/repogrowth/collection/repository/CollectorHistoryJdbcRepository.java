@@ -98,8 +98,8 @@ public class CollectorHistoryJdbcRepository {
   }
 
   /**
-   * RUNNING legacy runs whose repository has no open orchestration tasks left. Grace avoids racing a
-   * brand-new Collect that has not yet inserted tasks in another transaction.
+   * RUNNING legacy runs whose repository has no open orchestration tasks left. Grace avoids racing
+   * a brand-new Collect that has not yet inserted tasks in another transaction.
    */
   public List<Map<String, Object>> orphanRunningRuns(long minimumAgeMillis) {
     return jdbc.query(
@@ -126,7 +126,9 @@ public class CollectorHistoryJdbcRepository {
         minimumAgeMillis);
   }
 
-  /** Insert FAILED only when this job type is still absent for the run (never overwrite SUCCESS). */
+  /**
+   * Insert FAILED only when this job type is still absent for the run (never overwrite SUCCESS).
+   */
   public void insertFailedLegacyJobIfAbsent(
       long runId,
       long repositoryId,
