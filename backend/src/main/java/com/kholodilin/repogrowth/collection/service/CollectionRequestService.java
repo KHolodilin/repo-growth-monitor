@@ -123,7 +123,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
    * those owners are used (owner-admin scope). {@code null} keeps legacy unscoped behaviour for
    * callers that have not yet wired assignment filtering.
    */
-  public List<Created> refresh(LocalDate date, java.util.Set<Long> allowedOwnerIds) {
+  public List<Created> refresh(LocalDate date, Set<Long> allowedOwnerIds) {
     // One explicit discovery task per owner/credential scope. The Collector never discovers work.
     var seeds = requests.discoverySeedRepositoryIds();
     if (!seeds.isEmpty()) {
@@ -145,15 +145,14 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
     return refs.stream().map(ref -> createCredentialDiscovery(ref, date)).toList();
   }
 
-  private boolean ownerAllowedForRepository(long repositoryId, java.util.Set<Long> allowedOwnerIds) {
+  private boolean ownerAllowedForRepository(long repositoryId, Set<Long> allowedOwnerIds) {
     return catalog
         .findById(repositoryId)
         .map(repo -> allowedOwnerIds.contains(repo.ownerId()))
         .orElse(false);
   }
 
-  private static boolean ownerAllowedForCredentialRef(
-      String ref, java.util.Set<Long> allowedOwnerIds) {
+  private static boolean ownerAllowedForCredentialRef(String ref, Set<Long> allowedOwnerIds) {
     if (ref == null || !ref.startsWith("owner-")) {
       return false;
     }

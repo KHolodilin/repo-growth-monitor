@@ -174,6 +174,20 @@ describe("repository Run all account action", () => {
   it.each([
     ["anonymous", anonymousMe, "search"],
     ["anonymous", anonymousMe, "topics"],
+  ] as const)("hides actions for %s without mutation access", async (_role, me, tab) => {
+    loadMe.mockResolvedValue(me);
+    mount(tab);
+    await screen.findByRole("link", {
+      name: tab === "search" ? searchHistory.query.name : "outbox",
+    });
+    expect(screen.queryByRole("button", { name: "Run all" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add query" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Sign in with GitHub" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Account menu" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /Run all|Running/ })).not.toBeInTheDocument();
+  });
+
+  it.each([
     ["registered", registered, "search"],
     ["registered", registered, "topics"],
   ] as const)("hides actions for %s without mutation access", async (_role, me, tab) => {

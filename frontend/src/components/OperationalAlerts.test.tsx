@@ -130,7 +130,7 @@ describe("operational alerts by authentication", () => {
     tokenState = state;
     const user = userEvent.setup();
     mount();
-    await screen.findByRole("button", { name: "Account menu" });
+    expect(await screen.findByRole("link", { name: "Sign in with GitHub" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "About data" }));
     expectHidden();
     expect(screen.getByText("Stored analytics")).toBeInTheDocument();

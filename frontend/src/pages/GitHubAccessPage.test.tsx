@@ -115,6 +115,7 @@ function mountEntry(path = "/admin/github-access") {
             path="/admin/owners/:owner/github-access"
             element={<p>owner-page:{/* path param visible via location */}</p>}
           />
+          <Route path="/me/github-access" element={<p>personal-github-access</p>} />
         </Routes>
       </AuthProvider>
     </MemoryRouter>,
@@ -672,12 +673,10 @@ describe("GitHubAccessPage actions", () => {
 });
 
 describe("GitHubAccessEntryPage routing", () => {
-  it("shows none message when the user has zero manageable owners", async () => {
+  it("sends users with zero manageable owners to the personal GitHub access cabinet", async () => {
     listAdminOwners.mockResolvedValue([]);
     mountEntry();
-    expect(
-      await screen.findByText(/You do not have admin access to any GitHub owners yet/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("personal-github-access")).toBeInTheDocument();
   });
 
   it("redirects to the sole owner page when there is exactly one", async () => {
@@ -720,9 +719,7 @@ describe("GitHubAccessEntryPage routing", () => {
     expect(await screen.findByText("owners down")).toBeInTheDocument();
     listAdminOwners.mockResolvedValueOnce([]);
     await user.click(screen.getByRole("button", { name: "Retry" }));
-    expect(
-      await screen.findByText(/You do not have admin access to any GitHub owners yet/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("personal-github-access")).toBeInTheDocument();
   });
 
   it("shows a generic entry error when admin-owners rejects a non-Error", async () => {
