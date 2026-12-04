@@ -642,7 +642,9 @@ describe("repository filters", () => {
     render(
       <MemoryRouter initialEntries={[`/admin/owners/${ownerLogin}/repositories`]}>
         <Routes>
-          <Route path="/admin/owners/:owner/repositories" element={<RepositoriesPage />} />
+          <Route element={<Layout />}>
+            <Route path="/admin/owners/:owner/repositories" element={<RepositoriesPage />} />
+          </Route>
         </Routes>
       </MemoryRouter>,
     );

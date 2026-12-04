@@ -1,14 +1,22 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../lib/AuthContext";
 import { anonymousMe } from "../lib/auth";
+import { Layout } from "./Layout";
 import { OwnerAdminGate } from "./OwnerAdminGate";
 
-const { loadMe, listAdminOwners } = vi.hoisted(() => ({
+const { api, loadMe, listAdminOwners } = vi.hoisted(() => ({
+  api: vi.fn(),
   loadMe: vi.fn(),
   listAdminOwners: vi.fn(),
 }));
+
+vi.mock("../lib/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../lib/api")>();
+  return { ...actual, api };
+});
 
 vi.mock("../lib/auth", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/auth")>();
@@ -35,14 +43,16 @@ function mount(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <AuthProvider>
         <Routes>
-          <Route
-            path="/admin/owners/:owner/github-access"
-            element={
-              <OwnerAdminGate>
-                <p>gated-ok</p>
-              </OwnerAdminGate>
-            }
-          />
+          <Route element={<Layout />}>
+            <Route
+              path="/admin/owners/:owner/github-access"
+              element={
+                <OwnerAdminGate>
+                  <p>gated-ok</p>
+                </OwnerAdminGate>
+              }
+            />
+          </Route>
         </Routes>
       </AuthProvider>
     </MemoryRouter>,
@@ -52,6 +62,16 @@ function mount(path: string) {
 beforeEach(() => {
   loadMe.mockReset();
   listAdminOwners.mockReset();
+  api.mockImplementation((path: string) =>
+    Promise.resolve(
+      path === "/api/v1/collection-status"
+        ? { lastSyncAt: "2026-12-04T17:57:00Z", repositories: [] }
+        : {
+            tokenState: "OK",
+            planner: { timezone: "Europe/Moscow", from: "06:00", to: "18:00", open: false },
+          },
+    ),
+  );
 });
 
 afterEach(() => cleanup());
@@ -75,22 +95,7 @@ describe("OwnerAdminGate", () => {
 
   it("falls back to the entry continue path when the owner segment is blank", async () => {
     loadMe.mockResolvedValue(anonymousMe);
-    render(
-      <MemoryRouter initialEntries={["/admin/owners/%20/github-access"]}>
-        <AuthProvider>
-          <Routes>
-            <Route
-              path="/admin/owners/:owner/github-access"
-              element={
-                <OwnerAdminGate>
-                  <p>gated-ok</p>
-                </OwnerAdminGate>
-              }
-            />
-          </Routes>
-        </AuthProvider>
-      </MemoryRouter>,
-    );
+    mount("/admin/owners/%20/github-access");
     expect(await screen.findByRole("heading", { name: "Sign in required" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
@@ -110,21 +115,40 @@ describe("OwnerAdminGate", () => {
   });
 
   it("denies when admin-owners fails", async () => {
+    const user = userEvent.setup();
     loadMe.mockResolvedValue(adminMe);
     listAdminOwners.mockRejectedValue(new Error("down"));
     mount("/admin/owners/northstar/github-access");
     expect(
       await screen.findByRole("heading", { name: "GitHub access unavailable" }),
     ).toBeInTheDocument();
+    const footer = within(screen.getByRole("contentinfo"));
+    await user.click(footer.getByRole("button", { name: "About data" }));
+    expect(footer.getByText(/Data is collected once per day/)).toBeVisible();
+    expect(
+      footer.queryByText(/Last sync|No successful sync yet|Outside auto-collect|Auto-collect runs/),
+    ).not.toBeInTheDocument();
   });
 
-  it("allows when canManageGitHubAccess matches the route owner", async () => {
+  it("reveals the management screen and private footer from the same access result", async () => {
     loadMe.mockResolvedValue(adminMe);
-    listAdminOwners.mockResolvedValue([
-      { id: 1, login: "NorthStar", type: "USER", canManageGitHubAccess: true },
-    ]);
+    let resolveOwners: (value: unknown) => void = () => undefined;
+    listAdminOwners.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveOwners = resolve;
+        }),
+    );
     mount("/admin/owners/northstar/github-access");
-    await waitFor(() => expect(screen.getByText("gated-ok")).toBeInTheDocument());
+    await waitFor(() => expect(listAdminOwners).toHaveBeenCalledTimes(1));
+    const footer = within(screen.getByRole("contentinfo"));
+    expect(
+      footer.queryByText(/Last sync|No successful sync yet|Outside auto-collect/),
+    ).not.toBeInTheDocument();
+    resolveOwners([{ id: 1, login: "NorthStar", type: "USER", canManageGitHubAccess: true }]);
+    expect(await screen.findByText("gated-ok")).toBeVisible();
+    expect(footer.getByText(/Last sync: Dec 4/)).toBeVisible();
+    expect(footer.getByText(/Outside auto-collect window/)).toBeVisible();
   });
 
   it("ignores stale admin-owners responses after unmount", async () => {
@@ -138,6 +162,7 @@ describe("OwnerAdminGate", () => {
     );
     const view = mount("/admin/owners/northstar/github-access");
     expect(await screen.findByRole("status")).toHaveTextContent("Checking access");
+    await waitFor(() => expect(listAdminOwners).toHaveBeenCalledTimes(1));
     view.unmount();
     resolveOwners([{ id: 1, login: "northstar", type: "USER", canManageGitHubAccess: true }]);
     // No throw / no update after unmount.
@@ -148,22 +173,7 @@ describe("OwnerAdminGate", () => {
     listAdminOwners.mockResolvedValue([
       { id: 1, login: "northstar", type: "USER", canManageGitHubAccess: true },
     ]);
-    render(
-      <MemoryRouter initialEntries={["/admin/owners/%20/github-access"]}>
-        <AuthProvider>
-          <Routes>
-            <Route
-              path="/admin/owners/:owner/github-access"
-              element={
-                <OwnerAdminGate>
-                  <p>gated-ok</p>
-                </OwnerAdminGate>
-              }
-            />
-          </Routes>
-        </AuthProvider>
-      </MemoryRouter>,
-    );
+    mount("/admin/owners/%20/github-access");
     expect(
       await screen.findByRole("heading", { name: "GitHub access unavailable" }),
     ).toBeInTheDocument();

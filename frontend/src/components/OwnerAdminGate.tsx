@@ -1,11 +1,7 @@
-import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useOutletContext, useParams } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
-import {
-  listAdminOwners,
-  loginUrlWithContinue,
-  ownersWithGitHubAccess,
-} from "../lib/ownerGitHubAccessApi";
+import { loginUrlWithContinue } from "../lib/ownerGitHubAccessApi";
+import type { OwnerManagementOutlet } from "./Layout";
 
 /**
  * Gate for owner-scoped admin pages (repos, badges, GitHub access): authenticated +
@@ -15,38 +11,7 @@ export function OwnerAdminGate({ children }: { children: React.ReactNode }) {
   const { owner: ownerParam = "" } = useParams<{ owner: string }>();
   const { me, loading } = useAuth();
   const ownerLogin = ownerParam.trim();
-  const needsAsyncCheck = !loading && me.authenticated && Boolean(ownerLogin);
-  const [asyncStatus, setAsyncStatus] = useState<"loading" | "ok" | "denied">("loading");
-
-  useEffect(() => {
-    if (!needsAsyncCheck) {
-      return;
-    }
-    let cancelled = false;
-    void Promise.resolve().then(() => {
-      if (cancelled) return;
-      setAsyncStatus("loading");
-      void listAdminOwners()
-        .then((owners) => {
-          /* v8 ignore next */
-          if (cancelled) return;
-          const allowed = ownersWithGitHubAccess(owners).some(
-            (row) => row.login.toLowerCase() === ownerLogin.toLowerCase(),
-          );
-          setAsyncStatus(allowed ? "ok" : "denied");
-        })
-        .catch(() => {
-          /* v8 ignore next */
-          if (cancelled) return;
-          setAsyncStatus("denied");
-        });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [needsAsyncCheck, me.userId, ownerLogin]);
-
-  const status = needsAsyncCheck ? asyncStatus : loading ? "loading" : "denied";
+  const status = useOutletContext<OwnerManagementOutlet | null>()?.ownerManagementAccess;
 
   if (loading || (me.authenticated && status === "loading")) {
     return <p role="status">Checking access…</p>;
@@ -68,7 +33,7 @@ export function OwnerAdminGate({ children }: { children: React.ReactNode }) {
       </section>
     );
   }
-  if (status === "denied") {
+  if (status !== "ok") {
     return (
       <section role="alert">
         <h1>GitHub access unavailable</h1>

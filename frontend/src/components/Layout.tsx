@@ -52,6 +52,11 @@ export type RunAllMenuAction = {
   onRun: () => void;
 };
 
+export type OwnerManagementOutlet = {
+  ownerManagementAccess: "loading" | "ok" | "denied" | undefined;
+  manageableOwnerAssignments: AdminOwner[] | null;
+};
+
 export function Layout() {
   const location = useLocation();
   const homePage = location.pathname === "/";
@@ -79,13 +84,27 @@ export function Layout() {
     owners: AdminOwner[];
   } | null>(null);
   const assignedOwners = ownerAssignments?.userId === me.userId ? ownerAssignments?.owners : null;
-  const manageableOwners = useMemo(
-    () => (assignedOwners ? ownersWithGitHubAccess(assignedOwners).map((row) => row.login) : null),
+  const manageableOwnerAssignments = useMemo(
+    () => (assignedOwners ? ownersWithGitHubAccess(assignedOwners) : null),
     [assignedOwners],
   );
-  const ownerParam =
-    matchPath("/admin/owners/:owner/*", location.pathname)?.params.owner ??
-    matchPath("/:owner/*", location.pathname)?.params.owner;
+  const manageableOwners = useMemo(
+    () => manageableOwnerAssignments?.map(({ login }) => login) ?? null,
+    [manageableOwnerAssignments],
+  );
+  const managementOwner = matchPath("/admin/owners/:owner/*", location.pathname)?.params.owner;
+  const managementLogin = managementOwner && decodeURIComponent(managementOwner).trim();
+  const ownerManagementAccess =
+    managementLogin === undefined
+      ? undefined
+      : !managementLogin
+        ? "denied"
+        : manageableOwners == null
+          ? "loading"
+          : manageableOwners.some((login) => login.toLowerCase() === managementLogin.toLowerCase())
+            ? "ok"
+            : "denied";
+  const ownerParam = managementOwner ?? matchPath("/:owner/*", location.pathname)?.params.owner;
   const analyticsOwner = ownerParam && decodeURIComponent(ownerParam).toLowerCase();
   // Collect's owner_admin gate is independent of whether the owner has tracked repositories.
   // Until this viewer's assignments load, don't flash controls or private notices.
@@ -105,11 +124,23 @@ export function Layout() {
     collectScope?.kind === "repository" || collectScope?.kind === "repository-id";
   const repositoryId = repositoryScope ? (progressRows[0]?.id ?? null) : null;
   const progress = headerProgress({ repositoryId, rows: progressRows, watching });
-  const live = watching || progressRows.some((row) => collectionInProgress(row.collectionStatus));
+  const scopedLive =
+    watching || progressRows.some((row) => collectionInProgress(row.collectionStatus));
   const mutateBlocked = mutationBlockedReason(authLoading ? null : me);
   const allowMutations = canMutate(me) && !authLoading;
-  const showOperationalStatus = !authLoading && me.authenticated && showScopeCollection;
-  const briefState = showOperationalStatus ? collectionBriefState(live, access?.planner) : null;
+  // The management screen and its private footer share the same authorization result.
+  const showOperationalStatus =
+    !authLoading &&
+    me.authenticated &&
+    (ownerManagementAccess === undefined ? showScopeCollection : ownerManagementAccess === "ok");
+  // Match main's account-level footer, using the server-authorized status response.
+  // A narrower Collect target must not change this informational row.
+  const footerLive =
+    collecting || (rows ?? []).some((row) => collectionInProgress(row.collectionStatus));
+  const briefState = showOperationalStatus
+    ? collectionBriefState(footerLive, access?.planner)
+    : null;
+  const pollStatus = scopedLive || (showOperationalStatus && footerLive);
 
   const applyStatus = useCallback(
     (status: CollectionStatus | null | undefined, requestId: number) => {
@@ -170,7 +201,7 @@ export function Layout() {
   }, [location.pathname, applyStatus]);
 
   useEffect(() => {
-    if (!live) {
+    if (!pollStatus) {
       return;
     }
     const timer = window.setInterval(() => {
@@ -186,7 +217,7 @@ export function Layout() {
         .catch(() => undefined);
     }, 2500);
     return () => window.clearInterval(timer);
-  }, [live, refreshStatus, collectScope, scopedRows]);
+  }, [pollStatus, refreshStatus, collectScope, scopedRows]);
 
   async function collectNow() {
     if (!showCollect || collectDisabled) return;
@@ -343,22 +374,38 @@ export function Layout() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-1 pb-6 md:px-6 md:pt-1 md:pb-8">
         <RouteScroll />
         <DashboardViewContext.Provider value={{ collectionExpected }}>
-          <Outlet context={{ allowMutations, mutateBlocked, setRunAll }} />
+          <Outlet
+            context={{
+              allowMutations,
+              mutateBlocked,
+              setRunAll,
+              ownerManagementAccess,
+              manageableOwnerAssignments,
+            }}
+          />
         </DashboardViewContext.Provider>
       </main>
       <footer className="mt-auto border-t bg-card">
         <div className="mx-auto max-w-6xl space-y-2 px-4 py-4 text-xs text-muted-foreground md:px-6">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {homePage ? (
+            {(showOperationalStatus || (!me.authenticated && !homePage)) && (
+              <p>
+                <span className="font-medium text-foreground">
+                  {syncTime ? `Last sync: ${syncTime}` : "No successful sync yet"}
+                </span>
+                {briefState ? <span> · {briefState}</span> : null}
+              </p>
+            )}
+            <button
+              type="button"
+              className="font-medium text-primary hover:underline"
+              aria-expanded={aboutOpen}
+              onClick={() => setAboutOpen((value) => !value)}
+            >
+              About data
+            </button>
+            {homePage && (
               <>
-                <button
-                  type="button"
-                  className="font-medium text-primary hover:underline"
-                  aria-expanded={aboutOpen}
-                  onClick={() => setAboutOpen((value) => !value)}
-                >
-                  About data
-                </button>
                 <span aria-hidden="true">·</span>
                 <a
                   className="font-medium text-primary hover:underline"
@@ -368,25 +415,6 @@ export function Layout() {
                 >
                   GitHub
                 </a>
-              </>
-            ) : (
-              <>
-                {(!me.authenticated || showScopeCollection) && (
-                  <p>
-                    <span className="font-medium text-foreground">
-                      {syncTime ? `Last sync: ${syncTime}` : "No successful sync yet"}
-                    </span>
-                    {briefState ? <span> · {briefState}</span> : null}
-                  </p>
-                )}
-                <button
-                  type="button"
-                  className="font-medium text-primary hover:underline"
-                  aria-expanded={aboutOpen}
-                  onClick={() => setAboutOpen((value) => !value)}
-                >
-                  About data
-                </button>
               </>
             )}
           </div>

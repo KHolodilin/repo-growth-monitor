@@ -190,9 +190,12 @@ describe("first-run portfolio", () => {
         </Routes>
       </MemoryRouter>,
     );
-    expect(screen.queryByText(/Last sync/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Outside auto-collect window/)).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "GitHub" })).toBeInTheDocument();
+    expect(await screen.findByText(/Last sync: Sep/)).toBeInTheDocument();
+    expect(await screen.findByText(/Outside auto-collect window/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "GitHub" })).toHaveAttribute(
+      "href",
+      "https://github.com/KHolodilin/repo-growth-monitor",
+    );
     expect(screen.queryByText(/It has not started yet today/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "About data" }));
     const line = await screen.findByText(/It has not started yet today/);

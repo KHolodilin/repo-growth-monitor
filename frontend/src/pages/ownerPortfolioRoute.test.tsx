@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -51,6 +51,7 @@ const ownerDashboard = {
 describe("owner portfolio route", () => {
   it("uses the account Repositories selection for counts and POST targets, not the home union", async () => {
     sessionStorage.clear();
+    api.mockClear();
     const user = userEvent.setup();
     const makeRepo = (id: number, login: string, name: string) => ({
       ...repository,
@@ -66,6 +67,8 @@ describe("owner portfolio route", () => {
       makeRepo(31, "atlas-13", "core"),
     ];
     const recorded: number[] = [];
+    let activeId: number | null = null;
+    const planner = { timezone: "Europe/Moscow", from: "06:00", to: "18:00", open: false };
     loadMe.mockResolvedValue({ ...admin, ownerLogin: "northstar" });
     api.mockImplementation((path: string, init?: RequestInit) => {
       const { pathname, searchParams } = new URL(path, "http://localhost");
@@ -75,13 +78,20 @@ describe("owner portfolio route", () => {
           { id: 2, login: "quasar", type: "User", canManageGitHubAccess: true },
         ]);
       }
-      if (pathname === "/api/v1/admin/system/status") return Promise.resolve({ tokenState: "OK" });
+      if (pathname === "/api/v1/admin/system/status") {
+        return Promise.resolve({ tokenState: "OK", planner });
+      }
       if (pathname === "/api/v1/collection-status") {
         return Promise.resolve({
-          lastSyncAt: null,
+          lastSyncAt: "2026-12-04T17:57:00Z",
           repositories: repos
             .filter((repo) => repo.trackingEnabled)
-            .map(({ id, fullName }) => ({ id, fullName, collectionStatus: null, jobs: [] })),
+            .map(({ id, fullName }) => ({
+              id,
+              fullName,
+              collectionStatus: id === activeId ? "RUNNING" : null,
+              jobs: [],
+            })),
         });
       }
       if (pathname === "/api/v1/admin/repositories") return Promise.resolve(repos.slice());
@@ -128,20 +138,44 @@ describe("owner portfolio route", () => {
       await user.click(item);
       await waitFor(() => expect(recorded).toEqual(ids));
     };
+    const footer = within(await screen.findByRole("contentinfo"));
+    const about = footer.getByRole("button", { name: "About data" });
+    const explanation = /Data is collected once per day\. Referrers and paths/;
+    const schedule = /Auto-collect runs every day from 06:00 to 18:00 Europe\/Moscow/;
+    expect(await footer.findByText(/Last sync: Dec 4/)).toBeVisible();
+    expect(await footer.findByText(/Outside auto-collect window/)).toBeVisible();
+    expect(footer.getByRole("link", { name: "GitHub" })).toHaveAttribute(
+      "href",
+      "https://github.com/KHolodilin/repo-growth-monitor",
+    );
+    expect(about).toHaveAttribute("aria-expanded", "false");
+    expect(footer.queryByText(explanation)).not.toBeInTheDocument();
+    expect(footer.queryByText(schedule)).not.toBeInTheDocument();
 
     await openAccount();
     await collect("Collect 3 repositories", [11, 12, 21]);
     await openAccount();
     await user.click(screen.getByRole("menuitem", { name: "Repositories" }));
     expect(await screen.findByRole("heading", { name: "northstar repositories" })).toBeVisible();
+    expect(footer.getByText(/Last sync: Dec 4/)).toBeVisible();
+    expect(footer.getByText(/Outside auto-collect window/)).toBeVisible();
+    expect(footer.queryByRole("link", { name: "GitHub" })).not.toBeInTheDocument();
+    await user.click(about);
+    expect(about).toHaveAttribute("aria-expanded", "true");
+    expect(footer.getByText(explanation)).toBeVisible();
+    expect(footer.getByText(schedule)).toBeVisible();
     await user.type(screen.getByRole("textbox", { name: "Search repositories" }), "ledger");
     expect(screen.queryByRole("link", { name: "core" })).not.toBeInTheDocument();
     await openAccount();
     await collect("Collect 2 repositories", [11, 12]);
     await user.clear(screen.getByRole("textbox", { name: "Search repositories" }));
+    // Account-level status, unlike the request, still observes a run for a different owner.
+    activeId = 21;
     await user.click(screen.getByRole("link", { name: "audit-ledger" }));
+    expect(await footer.findByText(/Collecting…/)).toBeVisible();
     await openAccount();
     await collect("Collect this repository", [11]);
+    activeId = null;
     await openAccount();
     await user.click(screen.getByRole("menuitem", { name: "Repositories" }));
     expect(await screen.findByRole("heading", { name: "northstar repositories" })).toBeVisible();
@@ -153,6 +187,14 @@ describe("owner portfolio route", () => {
     await user.click(screen.getByRole("button", { name: "Switch owner" }));
     await user.click(await screen.findByRole("option", { name: "quasar" }));
     expect(await screen.findByRole("heading", { name: "quasar repositories" })).toBeVisible();
+    expect(footer.getByText(/Last sync: Dec 4/)).toBeVisible();
+    expect(await footer.findByText(/Outside auto-collect window/)).toBeVisible();
+    expect(footer.getByText(schedule)).toBeVisible();
+    await user.click(about);
+    expect(about).toHaveAttribute("aria-expanded", "false");
+    expect(footer.queryByText(explanation)).not.toBeInTheDocument();
+    expect(footer.queryByText(schedule)).not.toBeInTheDocument();
+    expect(api.mock.calls.filter(([path]) => path === "/api/v1/me/admin-owners")).toHaveLength(1);
     await openAccount();
     await collect("Collect 1 repository", [21]);
   });
@@ -179,7 +221,10 @@ describe("owner portfolio route", () => {
         });
       }
       if (path === "/api/v1/admin/system/status") {
-        return Promise.resolve({ tokenState: assigned ? "OK" : "MISSING" });
+        return Promise.resolve({
+          tokenState: assigned ? "OK" : "MISSING",
+          planner: { timezone: "Europe/Moscow", from: "06:00", to: "18:00", open: false },
+        });
       }
       if (path.includes("/api/v1/dashboard?")) {
         return Promise.resolve({
@@ -226,6 +271,14 @@ describe("owner portfolio route", () => {
       ).not.toBeInTheDocument();
       expect(screen.queryByText("No GitHub token")).not.toBeInTheDocument();
       expect(screen.queryByText(TOKEN_MISSING)).not.toBeInTheDocument();
+      const footer = within(screen.getByRole("contentinfo"));
+      await user.click(footer.getByRole("button", { name: "About data" }));
+      expect(footer.getByText(/Data is collected once per day/)).toBeVisible();
+      expect(
+        footer.queryByText(
+          /Last sync|No successful sync yet|Outside auto-collect|Auto-collect runs/,
+        ),
+      ).not.toBeInTheDocument();
     }
   });
 
@@ -239,7 +292,13 @@ describe("owner portfolio route", () => {
         ]);
       }
       if (path === "/api/v1/collection-status") {
-        return Promise.resolve({ lastSyncAt: null, repositories: [] });
+        return Promise.resolve({ lastSyncAt: ownerDashboard.lastSyncAt, repositories: [] });
+      }
+      if (path === "/api/v1/admin/system/status") {
+        return Promise.resolve({
+          tokenState: "OK",
+          planner: { timezone: "Europe/Moscow", from: "06:00", to: "18:00", open: false },
+        });
       }
       if (path.startsWith("/api/v1/owners?")) {
         return Promise.resolve({
@@ -280,6 +339,12 @@ describe("owner portfolio route", () => {
     expect(screen.getByText("Mock Admin")).toBeVisible();
     expect(
       screen.queryByRole("menuitem", { name: /collect|select repositories first/i }),
+    ).not.toBeInTheDocument();
+    const footer = within(screen.getByRole("contentinfo"));
+    await user.click(footer.getByRole("button", { name: "About data" }));
+    expect(footer.getByText(/Data is collected once per day/)).toBeVisible();
+    expect(
+      footer.queryByText(/Last sync|No successful sync yet|Outside auto-collect|Auto-collect runs/),
     ).not.toBeInTheDocument();
   });
 

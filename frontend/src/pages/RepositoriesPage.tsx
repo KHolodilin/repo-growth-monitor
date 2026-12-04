@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import type { OwnerManagementOutlet } from "../components/Layout";
 import { OwnerSwitcher } from "../components/OwnerSwitcher";
 import { RepositoryAccessNote } from "../components/RepositoryAccessNote";
 import { Button, Card } from "../components/ui";
@@ -12,11 +13,6 @@ import {
   type GitHubAccess,
 } from "../lib/githubAccess";
 import { useMutationAccess } from "../lib/mutationAccess";
-import {
-  listAdminOwners,
-  ownersWithGitHubAccess,
-  type AdminOwner,
-} from "../lib/ownerGitHubAccessApi";
 import { activityClass, formatActivityPresentation } from "../lib/utils";
 
 const SEARCH_KEY = "rgm.repositories.search";
@@ -41,7 +37,8 @@ export function RepositoriesPage() {
   });
   const [visibilityStored, setVisibilityStored] = useState(() => readSession(VISIBILITY_KEY));
   const [trackingChoice, setTrackingChoice] = useState<TrackingFilter | null>(null);
-  const [switchOwners, setSwitchOwners] = useState<AdminOwner[]>([]);
+  const switchOwners =
+    useOutletContext<OwnerManagementOutlet | null>()?.manageableOwnerAssignments ?? [];
 
   const accessRef = useRef(access);
   useEffect(() => {
@@ -101,24 +98,6 @@ export function RepositoriesPage() {
         }
       }
     })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    void listAdminOwners()
-      .then((rows) => {
-        /* v8 ignore next */
-        if (cancelled) return;
-        setSwitchOwners(ownersWithGitHubAccess(rows));
-      })
-      .catch(() => {
-        /* v8 ignore next */
-        if (cancelled) return;
-        setSwitchOwners([]);
-      });
     return () => {
       cancelled = true;
     };

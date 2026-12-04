@@ -270,7 +270,7 @@ describe("components", () => {
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
     expect(screen.getByRole("menuitem", { name: "Select repositories first" })).toBeDisabled();
     expect(screen.getByRole("link", { name: "GitHub" })).toBeInTheDocument();
-    expect(screen.queryByText(/Last sync|No successful sync yet/)).not.toBeInTheDocument();
+    expect(screen.getByText("No successful sync yet")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "About data" })).toBeInTheDocument();
     empty.unmount();
 
@@ -322,7 +322,7 @@ describe("components", () => {
       </MemoryRouter>,
     );
     expect(await screen.findByRole("link", { name: "GitHub" })).toBeInTheDocument();
-    expect(screen.queryByText(/Last sync|No successful sync yet/)).not.toBeInTheDocument();
+    expect(screen.getByText("No successful sync yet")).toBeInTheDocument();
   });
 
   it("collects one repository from its page and every assigned repository from home", async () => {

@@ -85,7 +85,7 @@ describe("coverage gaps", () => {
       </MemoryRouter>,
     );
     expect(await screen.findByRole("heading", { name: "Collecting" })).toBeInTheDocument();
-    expect(screen.queryByText(/Last sync|No successful sync yet/)).not.toBeInTheDocument();
+    expect(screen.getByText("No successful sync yet")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "GitHub" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "About data" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "all" }));
