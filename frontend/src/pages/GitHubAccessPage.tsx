@@ -297,12 +297,7 @@ export function GitHubAccessPage() {
   }, [applyConnection, ownerLogin, pollCheck]);
 
   useEffect(() => {
-    if (authLoading || !me.authenticated) {
-      return;
-    }
-    if (!ownerLogin) {
-      setLoadState("missing");
-      setLoadError("Owner is required.");
+    if (authLoading || !me.authenticated || !ownerLogin) {
       return;
     }
     writeOwnerPref(ownerLogin);
@@ -463,6 +458,15 @@ export function GitHubAccessPage() {
         <a href={href} className="inline-flex text-primary underline">
           Sign in
         </a>
+      </section>
+    );
+  }
+
+  if (!ownerLogin) {
+    return (
+      <section role="alert" className="space-y-3 py-8">
+        <h1 className="text-2xl font-semibold">GitHub access</h1>
+        <p className="text-sm text-muted-foreground">Owner is required.</p>
       </section>
     );
   }

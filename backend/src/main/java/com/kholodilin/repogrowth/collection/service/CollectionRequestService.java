@@ -139,7 +139,8 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
             // Personal cabinets discover via /api/v1/me/... — admin refresh must not burn user
             // PATs.
             .filter(ref -> ref == null || !ref.startsWith("user-"))
-            .filter(ref -> allowedOwnerIds == null || ownerAllowedForCredentialRef(ref, allowedOwnerIds))
+            .filter(ref ->
+                allowedOwnerIds == null || ownerAllowedForCredentialRef(ref, allowedOwnerIds))
             .toList();
     if (refs.isEmpty()) throw discoveryCredentialRequired();
     return refs.stream().map(ref -> createCredentialDiscovery(ref, date)).toList();

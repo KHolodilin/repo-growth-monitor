@@ -70,8 +70,7 @@ public class BadgeAdminController {
   }
 
   @GetMapping("/owners/{ownerId}/badges")
-  public CursorPage<BadgeResponse> list(
-      @PathVariable long ownerId, Authentication authentication) {
+  public CursorPage<BadgeResponse> list(@PathVariable long ownerId, Authentication authentication) {
     ownerAccess.requireAdmin(authentication, ownerId);
     repositories.owner(ownerId);
     return CursorPage.of(management.list(ownerId).stream().map(this::toResponse).toList(), null);
@@ -146,8 +145,7 @@ public class BadgeAdminController {
   }
 
   @GetMapping("/badges/{badgeId}/embed-code")
-  public EmbedCodeResponse embedCode(
-      @PathVariable long badgeId, Authentication authentication) {
+  public EmbedCodeResponse embedCode(@PathVariable long badgeId, Authentication authentication) {
     BadgeRecord badge = management.get(badgeId);
     ownerAccess.requireAdmin(authentication, badge.ownerId());
     return new EmbedCodeResponse(embeds.markdown(badge));
