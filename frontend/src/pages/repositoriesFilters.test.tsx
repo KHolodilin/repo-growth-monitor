@@ -647,5 +647,97 @@ describe("repository filters", () => {
     await user.click(screen.getByRole("button", { name: "Switch owner" }));
     expect(screen.getByText("Switch owner")).toBeInTheDocument();
     expect(screen.getByRole("option", { name: /orbit/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: /orbit/i }));
+    expect(
+      await screen.findByRole("heading", { name: "orbit repositories" }),
+    ).toBeInTheDocument();
+  });
+
+  it("polls collection requests after Refresh from GitHub accepts work", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    let pollCount = 0;
+    api.mockImplementation((path: string, init?: RequestInit) => {
+      const url = String(path);
+      if (url.includes("/system/status")) {
+        return Promise.resolve({ tokenState: "OK", rateLimitReset: null });
+      }
+      if (url.endsWith("/admin/repositories/refresh") && init?.method === "POST") {
+        return Promise.resolve([{ requestId: "req-1" }, { requestId: "" }]);
+      }
+      if (url.includes("/collection-requests/req-1")) {
+        pollCount += 1;
+        return Promise.resolve({ state: pollCount === 1 ? "ACTIVE" : "FAILED" });
+      }
+      if (url.includes("/admin/repositories")) {
+        return Promise.resolve([tracked]);
+      }
+      return Promise.resolve([]);
+    });
+    renderRepos();
+    expect(await screen.findByText(tracked.fullName)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Refresh from GitHub" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(/Refreshing repositories/);
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(await screen.findByRole("status")).toHaveTextContent(/Refreshing repositories/);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(
+      await screen.findByText(/Repository refresh did not complete/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it("clears a pending refresh when polling throws", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    api.mockImplementation((path: string, init?: RequestInit) => {
+      const url = String(path);
+      if (url.includes("/system/status")) {
+        return Promise.resolve({ tokenState: "OK", rateLimitReset: null });
+      }
+      if (url.endsWith("/admin/repositories/refresh") && init?.method === "POST") {
+        return Promise.resolve([{ requestId: "req-err" }]);
+      }
+      if (url.includes("/collection-requests/req-err")) {
+        return Promise.reject(new Error("poll failed"));
+      }
+      if (url.includes("/admin/repositories")) {
+        return Promise.resolve([tracked]);
+      }
+      return Promise.resolve([]);
+    });
+    renderRepos();
+    expect(await screen.findByText(tracked.fullName)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Refresh from GitHub" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(/Refreshing repositories/);
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(await screen.findByText("poll failed")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it("treats empty admin-owners as no owner switcher", async () => {
+    const ownerLogin = tracked.owner.login;
+    api.mockImplementation((path: string) => {
+      if (String(path).includes("/system/status")) {
+        return Promise.resolve({ tokenState: "OK", rateLimitReset: null });
+      }
+      if (String(path).includes("/api/v1/me/admin-owners")) {
+        return Promise.reject(new Error("owners down"));
+      }
+      return Promise.resolve([tracked]);
+    });
+    render(
+      <MemoryRouter initialEntries={[`/admin/owners/${ownerLogin}/repositories`]}>
+        <Routes>
+          <Route path="/admin/owners/:owner/repositories" element={<RepositoriesPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(
+      await screen.findByRole("heading", { name: `${ownerLogin} repositories` }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Switch owner" })).not.toBeInTheDocument();
   });
 });

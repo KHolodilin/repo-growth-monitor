@@ -632,6 +632,11 @@ describe("GitHubAccessPage actions", () => {
     expect(screen.getByText("alias ok")).toBeInTheDocument();
   });
 
+  it("shows missing-owner state when the route owner segment is blank", async () => {
+    mountOwnerPage("/admin/owners/%20/github-access");
+    expect(await screen.findByText("Owner is required.")).toBeInTheDocument();
+  });
+
   it("covers empty-owner, null userId, empty 403, and non-Error load failures", async () => {
     loadMe.mockResolvedValue({ ...adminMe, userId: null });
     getOwnerGitHubAccess.mockRejectedValueOnce(new ApiError(403, ""));

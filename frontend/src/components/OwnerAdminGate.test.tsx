@@ -73,6 +73,31 @@ describe("OwnerAdminGate", () => {
     );
   });
 
+  it("falls back to the entry continue path when the owner segment is blank", async () => {
+    loadMe.mockResolvedValue(anonymousMe);
+    render(
+      <MemoryRouter initialEntries={["/admin/owners/%20/github-access"]}>
+        <AuthProvider>
+          <Routes>
+            <Route
+              path="/admin/owners/:owner/github-access"
+              element={
+                <OwnerAdminGate>
+                  <p>gated-ok</p>
+                </OwnerAdminGate>
+              }
+            />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("heading", { name: "Sign in required" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/login?continue=%2Fadmin%2Fgithub-access",
+    );
+  });
+
   it("denies when the owner is not manageable", async () => {
     loadMe.mockResolvedValue(adminMe);
     listAdminOwners.mockResolvedValue([

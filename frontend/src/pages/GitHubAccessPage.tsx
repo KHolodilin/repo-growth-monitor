@@ -297,7 +297,12 @@ export function GitHubAccessPage() {
   }, [applyConnection, ownerLogin, pollCheck]);
 
   useEffect(() => {
-    if (authLoading || !me.authenticated || !ownerLogin) {
+    if (authLoading || !me.authenticated) {
+      return;
+    }
+    if (!ownerLogin) {
+      setLoadState("missing");
+      setLoadError("Owner is required.");
       return;
     }
     writeOwnerPref(ownerLogin);
