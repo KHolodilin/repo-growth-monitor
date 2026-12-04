@@ -647,35 +647,60 @@ describe("components", () => {
     clear.mockRestore();
   });
 
-  it("does not silent-collect-all on an unresolved named repository path", async () => {
-    const user = userEvent.setup();
-    const portfolio = {
-      ...dashboardReady,
-      repositories: [
+  it.each([
+    ["/OtherOwner/public-repo", [], "You can’t collect this repository."],
+    [
+      "/OtherOwner/public-repo/traffic/history",
+      [
         dashboardReady.repositories[0],
         { ...dashboardReady.repositories[0], id: 8, fullName: "KHolodilin/other" },
       ],
-    };
+      "You can’t collect this repository.",
+    ],
+    ["/me/repositories", [], "Select repositories first"],
+    ["/me/github-access", [], "Select repositories first"],
+    ["/OtherOwner/public-repo/unknown", [], "Select repositories first"],
+    ["/OtherOwner/public-repo", new Error("Status unavailable"), "Select repositories first"],
+  ] as const)("labels disabled Collect on %s after status settles", async (path, rows, label) => {
+    const user = userEvent.setup();
+    let finishStatus: () => void = () => undefined;
     api.mockImplementation(
-      withAdminOwners((path: string) => {
-        if (String(path).includes("/collections") || /\/collect(?:\?|$)/.test(String(path))) {
-          return Promise.resolve({});
+      withAdminOwners((url: string) => {
+        if (url === "/api/v1/collection-status") {
+          return new Promise((resolve, reject) => {
+            finishStatus = () => {
+              if (rows instanceof Error) {
+                reject(rows);
+              } else {
+                resolve({ lastSyncAt: null, repositories: rows });
+              }
+            };
+          });
         }
-        return Promise.resolve(portfolio);
+        return Promise.resolve({});
       }),
     );
     render(
-      <MemoryRouter initialEntries={["/UnknownOwner/missing-repo"]}>
+      <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route element={<Layout />}>
-            <Route path="/:owner/:repo" element={<p>repo</p>} />
+            <Route path="*" element={<p>page</p>} />
           </Route>
         </Routes>
       </MemoryRouter>,
     );
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
-    // Rows loaded but path does not match — Collect must stay disabled (no collect-all).
-    expect(await screen.findByRole("menuitem", { name: "Collect 2 repositories" })).toBeDisabled();
+    expect(screen.getByRole("menuitem", { name: "Collect repositories" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitem", { name: "You can’t collect this repository." }),
+    ).toBeNull();
+    await act(() => {
+      finishStatus();
+      return Promise.resolve();
+    });
+    const collect = await screen.findByRole("menuitem", { name: label });
+    expect(collect).toBeDisabled();
+    await user.click(collect);
     expect(api).not.toHaveBeenCalledWith(
       expect.stringMatching(/\/repositories\/\d+\/collections$/),
       expect.anything(),

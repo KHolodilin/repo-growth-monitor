@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Layers, LogOut, Shield } from "lucide-react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { matchPath, NavLink, Outlet, useLocation } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { useAuth, useSignOut } from "../lib/AuthContext";
 import { canMutate, mutationBlockedReason, type Me } from "../lib/auth";
@@ -55,7 +55,10 @@ export function Layout() {
   const { me, loading: authLoading } = useAuth();
   const signOutAndLeaveAdmin = useSignOut();
   const [sync, setSync] = useState<string | null>(null);
-  const [rows, setRows] = useState<ProgressRow[] | null>(null);
+  const [collectionStatus, setCollectionStatus] = useState<CollectionStatus | "unavailable" | null>(
+    null,
+  );
+  const rows = collectionStatus === "unavailable" ? [] : (collectionStatus?.repositories ?? null);
   const statusRequestId = useRef(0);
   const ownerScope = ownerLoginFromPath(location.pathname);
   const repositoryId = repositoryIdFromPath(location.pathname, rows);
@@ -84,11 +87,11 @@ export function Layout() {
         return;
       }
       if (!status?.repositories) {
-        setRows([]);
+        setCollectionStatus("unavailable");
         return;
       }
       setSync(status.lastSyncAt);
-      setRows(status.repositories);
+      setCollectionStatus(status);
     },
     [],
   );
@@ -115,7 +118,7 @@ export function Layout() {
       .catch(() => {
         if (!cancelled && requestId === statusRequestId.current) {
           setSync(null);
-          setRows([]);
+          setCollectionStatus("unavailable");
         }
       });
     void Promise.resolve(loadGitHubAccess()).then((next) => {
@@ -197,9 +200,14 @@ export function Layout() {
     }
   }
 
-  const label = collectButtonLabel(rows == null ? null : progressRows.length, repositoryId != null);
   const namedPathUnresolved =
     isNamedRepositoryPath(location.pathname) && repositoryId == null && rows != null;
+  const label =
+    namedPathUnresolved &&
+    collectionStatus !== "unavailable" &&
+    isRepositoryMenuPath(location.pathname)
+      ? "You can’t collect this repository."
+      : collectButtonLabel(rows == null ? null : progressRows.length, repositoryId != null);
   const collectDisabled =
     collecting ||
     collectionBlocked(access) ||
@@ -607,6 +615,21 @@ function adminOwnerFrom(pathname: string, adminOwner: string | null): string | n
 function isNamedRepositoryPath(pathname: string): boolean {
   const parts = pathname.split("/").filter(Boolean);
   return parts.length >= 2 && parts[0] !== "admin";
+}
+
+/** Only repository pages need repository-specific copy, not cabinet or not-found routes. */
+function isRepositoryMenuPath(pathname: string): boolean {
+  if (matchPath("/me/repositories", pathname) || matchPath("/me/github-access", pathname)) {
+    return false;
+  }
+  return [
+    "/:owner/:repository",
+    "/:owner/:repository/traffic/history",
+    "/:owner/:repository/search-queries/:queryId",
+    "/:owner/:repository/search-queries/:queryId/competitors/:githubRepositoryId",
+    "/:owner/:repository/topics/:topic",
+    "/:owner/:repository/topics/:topic/competitors/:githubRepositoryId",
+  ].some((pattern) => matchPath(pattern, pathname));
 }
 
 /** Idempotent collection command on the resource API. */
