@@ -27,18 +27,21 @@ public class AssignmentRecovery {
   private final OrchestrationSettings settings;
   private final RecoverySettings recoverySettings;
   private final JsonMapper json;
+  private final LegacyCollectionRunFinalizer legacyRuns;
 
   public AssignmentRecovery(
       AssignmentRecoveryJdbcRepository recovery,
       PlatformTransactionManager tm,
       OrchestrationSettings settings,
       RecoverySettings recoverySettings,
-      JsonMapper json) {
+      JsonMapper json,
+      LegacyCollectionRunFinalizer legacyRuns) {
     this.recovery = recovery;
     this.tx = new TransactionTemplate(tm);
     this.settings = settings;
     this.recoverySettings = recoverySettings;
     this.json = json;
+    this.legacyRuns = legacyRuns;
   }
 
   public Reassigned reassign(UUID jobId, UUID expectedAttempt, String targetNode) {
@@ -68,6 +71,11 @@ public class AssignmentRecovery {
         recovery.failTask(task.get("id"));
         recovery.blockDispatch(expectedAttempt, OrchestrationStates.LAST_ERROR_ATTEMPT_LIMIT);
         recovery.failRequestIfIdle(task.get("request_id"));
+        // Orchestration ended without a collector result — still close the legacy banner row.
+        legacyRuns.recordTaskFailure(
+            task.get("id"),
+            OrchestrationStates.REASON_ATTEMPT_LIMIT,
+            OrchestrationStates.LAST_ERROR_ATTEMPT_LIMIT);
         return new Reassigned(
             false, jobId, expectedAttempt, OrchestrationStates.REASON_ATTEMPT_LIMIT);
       }

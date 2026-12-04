@@ -71,7 +71,9 @@ services:
       # Vault + orchestration + dummy token for collector status (WireMock).
       # Map keys must use JSON — RGM_CREDENTIALS_ENCRYPTION_KEYS_MOCK does not bind encryption-keys.mock.
       # recovery.enabled: reclaim ACCEPTED work lost when the in-memory collector restarts (single-node same-node reassign).
-      SPRING_APPLICATION_JSON: '{"rgm":{"credentials":{"enabled":true,"active-key-id":"mock","encryption-keys":{"mock":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="},"default-ref":"mock-github"},"orchestration":{"enabled":true,"allow-http":true,"recovery":{"enabled":true,"node-interval":"5s","stalled-after":"2m","failure-threshold":2,"minimum-age":"10s"},"nodes":[{"key":"mock-collector","pool":"default","endpoint":"http://collector:8080","enabled":true,"service-token":"mock-collector-service-token-32chars!!","resolve-token":"mock-collector-resolve-token-32chars!!!"}]}}}'
+      # github-budget ceilings are raised for WireMock Collect (default search 20/min + local pacing
+      # 1@3s defer-loops into recovery ATTEMPT_LIMIT and freezes the banner on orphan RUNNING).
+      SPRING_APPLICATION_JSON: '{"rgm":{"credentials":{"enabled":true,"active-key-id":"mock","encryption-keys":{"mock":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="},"default-ref":"mock-github"},"github-budget":{"core-hourly":5000,"search-per-minute":600,"core-reserve":10,"search-reserve":1,"permit-lease":"60s"},"orchestration":{"enabled":true,"allow-http":true,"recovery":{"enabled":true,"node-interval":"5s","stalled-after":"2m","failure-threshold":2,"minimum-age":"10s"},"nodes":[{"key":"mock-collector","pool":"default","endpoint":"http://collector:8080","enabled":true,"service-token":"mock-collector-service-token-32chars!!","resolve-token":"mock-collector-resolve-token-32chars!!!"}]}}}'
       RGM_MOCK_GITHUB_TOKEN: mock-token
       # Account menu / login land on this owner (directory atlas-* owners stay public-only fixtures).
       RGM_MOCK_ADMIN_OWNER: northstar
@@ -98,7 +100,9 @@ services:
       APP_TIMEZONE: UTC
       GITHUB_API_BASE_URL: http://github-mock:8080
       COLLECTOR_EXECUTION_ALLOW_HTTP: "true"
-      SPRING_APPLICATION_JSON: '{"collector":{"http":{"enabled":true,"clients":[{"origin":"rgm","token":"mock-collector-service-token-32chars!!"}]},"credentials":{"enabled":true,"allow-http":true,"origins":[{"origin":"rgm","endpoint":"http://repo-growth-monitor:8080","service-token":"mock-collector-resolve-token-32chars!!!"}]},"execution":{"enabled":true,"allow-http":true,"api-base-url":"http://github-mock:8080"},"delivery":{"enabled":true,"allow-http":true,"destinations":[{"ref":"rgm-results","origin":"rgm","endpoint":"http://repo-growth-monitor:8080/internal/v1/collector-results"}]}}}'
+      # Fast local pacing: production defaults (concurrency 1, search 3s) thrash WireMock Collect into
+      # rate-limit defer → same-node reassign → ATTEMPT_LIMIT before N/14 can finish.
+      SPRING_APPLICATION_JSON: '{"collector":{"http":{"enabled":true,"clients":[{"origin":"rgm","token":"mock-collector-service-token-32chars!!"}]},"credentials":{"enabled":true,"allow-http":true,"origins":[{"origin":"rgm","endpoint":"http://repo-growth-monitor:8080","service-token":"mock-collector-resolve-token-32chars!!!"}]},"github":{"pacing":{"concurrency":16,"core-interval":"50ms","search-interval":"50ms","graphql-interval":"50ms"}},"execution":{"enabled":true,"allow-http":true,"api-base-url":"http://github-mock:8080"},"delivery":{"enabled":true,"allow-http":true,"destinations":[{"ref":"rgm-results","origin":"rgm","endpoint":"http://repo-growth-monitor:8080/internal/v1/collector-results"}]}}}'
     depends_on:
       github-mock:
         condition: service_started
