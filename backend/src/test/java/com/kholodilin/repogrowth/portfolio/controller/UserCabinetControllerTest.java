@@ -6,7 +6,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
@@ -30,7 +29,6 @@ import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -60,13 +58,12 @@ class UserCabinetControllerTest {
   }
 
   @Test
-  void repositoriesRefreshTrackingAndDashboard() throws Exception {
+  void repositoriesRefreshAndDashboard() throws Exception {
     UsernamePasswordAuthenticationToken principal =
         UsernamePasswordAuthenticationToken.authenticated("u", null, List.of());
     when(cabinet.listRepositories(user))
         .thenReturn(
-            List.of(
-                new MembershipRepositoryResponse(1L, 11L, "acme/demo", "PRIVATE", false, true)));
+            List.of(new MembershipRepositoryResponse(1L, 11L, "acme/demo", "PRIVATE", true)));
 
     mockMvc
         .perform(get("/api/v1/me/repositories").principal(principal))
@@ -78,17 +75,6 @@ class UserCabinetControllerTest {
         .perform(post("/api/v1/me/repositories/refresh").principal(principal))
         .andExpect(status().isAccepted())
         .andExpect(jsonPath("$.credentialRef").value("user-9"));
-
-    when(cabinet.setTracking(user, 1L, true))
-        .thenReturn(new MembershipRepositoryResponse(1L, 11L, "acme/demo", "PRIVATE", true, true));
-    mockMvc
-        .perform(
-            put("/api/v1/me/repositories/1/tracking")
-                .principal(principal)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"enabled\":true}"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.trackingEnabled").value(true));
 
     MetricValue zero = new MetricValue(0L, null);
     LocalDate day = LocalDate.of(2026, 12, 3);

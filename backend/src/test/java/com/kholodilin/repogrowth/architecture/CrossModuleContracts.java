@@ -169,7 +169,7 @@ public final class CrossModuleContracts {
         out,
         "portfolio",
         "credentials",
-        "personal cabinet lists memberships and scopes refresh/tracking to user PATs",
+        "personal cabinet lists memberships and scopes refresh to user PATs",
         "service.UserMembershipService",
         "model.UserCredentialMetadata",
         "model.UserRepositoryMembership");

@@ -11,7 +11,7 @@ import java.util.Optional;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
-/** Personal repository membership for user cabinets (#254). */
+/** Personal repository membership for user cabinets (#254). View + credential binding only. */
 @Service
 @ConditionalOnProperty(name = "rgm.credentials.enabled", havingValue = "true")
 public class UserMembershipService implements PersonalCabinetSignals {
@@ -29,16 +29,12 @@ public class UserMembershipService implements PersonalCabinetSignals {
     return memberships.listForUser(userId).stream().map(this::toModel).toList();
   }
 
-  public List<UserRepositoryMembership> listTracked(long userId) {
-    return memberships.listTrackedForUser(userId).stream().map(this::toModel).toList();
+  public List<Long> repositoryIds(long userId) {
+    return memberships.repositoryIdsForUser(userId);
   }
 
-  public List<Long> trackedRepositoryIds(long userId) {
-    return memberships.trackedRepositoryIds(userId);
-  }
-
-  public int countTracked(long userId) {
-    return memberships.countTracked(userId);
+  public int count(long userId) {
+    return memberships.countForUser(userId);
   }
 
   public Optional<UserRepositoryMembership> find(long userId, long repositoryId) {
@@ -48,18 +44,6 @@ public class UserMembershipService implements PersonalCabinetSignals {
   public UserRepositoryMembership requireMembership(long userId, long repositoryId) {
     return find(userId, repositoryId)
         .orElseThrow(() -> ApiException.notFound("Repository not found"));
-  }
-
-  public UserRepositoryMembership setTracking(long userId, long repositoryId, boolean enabled) {
-    UserCredentialMetadata credential =
-        vault
-            .findActiveUserCredential(userId)
-            .orElseThrow(() -> ApiException.validation("Add a GitHub token before tracking"));
-    requireMembership(userId, repositoryId);
-    if (!memberships.setTracking(userId, repositoryId, enabled, credential.ref())) {
-      throw ApiException.notFound("Repository not found");
-    }
-    return requireMembership(userId, repositoryId);
   }
 
   public Optional<UserCredentialMetadata> activeCredential(long userId) {
@@ -73,7 +57,8 @@ public class UserMembershipService implements PersonalCabinetSignals {
 
   @Override
   public int trackedRepositoryCount(long userId) {
-    return countTracked(userId);
+    // Wire name kept for /me; value is membership size (users do not manage Collect).
+    return count(userId);
   }
 
   public void upsertDiscovered(
@@ -85,7 +70,6 @@ public class UserMembershipService implements PersonalCabinetSignals {
     return new UserRepositoryMembership(
         row.userId(),
         row.repositoryId(),
-        row.trackingEnabled(),
         row.credentialRef(),
         row.accountAccessible(),
         row.discoveredAt(),

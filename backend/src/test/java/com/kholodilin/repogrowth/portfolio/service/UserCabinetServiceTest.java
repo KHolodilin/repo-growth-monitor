@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -92,40 +91,14 @@ class UserCabinetServiceTest {
         .thenReturn(
             List.of(
                 new UserRepositoryMembership(
-                    9L, 55L, false, "user-9", true, Instant.now(), Instant.now())));
+                    9L, 55L, "user-9", true, Instant.now(), Instant.now())));
     when(repositories.get(55L)).thenReturn(repo);
     assertThat(service.listRepositories(user))
         .singleElement()
         .satisfies(row -> {
           assertThat(row.fullName()).isEqualTo("acme/demo");
-          assertThat(row.trackingEnabled()).isFalse();
+          assertThat(row.accountAccessible()).isTrue();
         });
-  }
-
-  @Test
-  void setTrackingEnqueuesCollect() {
-    when(memberships.setTracking(9L, 55L, true))
-        .thenReturn(
-            new UserRepositoryMembership(
-                9L, 55L, true, "user-9", true, Instant.now(), Instant.now()));
-    when(collections.getIfAvailable()).thenReturn(collection);
-    when(collection.manualForCredential(eq(55L), any(LocalDate.class), eq("user-9")))
-        .thenReturn(
-            new CollectionRequestService.Created(java.util.UUID.randomUUID(), List.of(), false));
-    when(repositories.get(55L)).thenReturn(repo);
-    assertThat(service.setTracking(user, 55L, true).trackingEnabled()).isTrue();
-    verify(collection).manualForCredential(eq(55L), any(LocalDate.class), eq("user-9"));
-  }
-
-  @Test
-  void setTrackingOffDoesNotCollect() {
-    when(memberships.setTracking(9L, 55L, false))
-        .thenReturn(
-            new UserRepositoryMembership(
-                9L, 55L, false, "user-9", true, Instant.now(), Instant.now()));
-    when(repositories.get(55L)).thenReturn(repo);
-    service.setTracking(user, 55L, false);
-    verify(collections, never()).getIfAvailable();
   }
 
   @Test
@@ -142,8 +115,8 @@ class UserCabinetServiceTest {
   }
 
   @Test
-  void dashboardUsesMembershipTrackedOnly() {
-    when(memberships.trackedRepositoryIds(9L)).thenReturn(List.of(55L));
+  void dashboardUsesMembershipRepos() {
+    when(memberships.repositoryIds(9L)).thenReturn(List.of(55L));
     when(repositories.get(55L)).thenReturn(repo);
     DashboardResponse response = org.mockito.Mockito.mock(DashboardResponse.class);
     when(dashboard.dashboardForRepositories(eq("30d"), any(), eq(true))).thenReturn(response);
@@ -172,7 +145,7 @@ class UserCabinetServiceTest {
         .thenReturn(
             Optional.of(
                 new UserCredentialMetadata("user-9", 9L, "pat", null, 1L, false, null, 9L)));
-    when(memberships.countTracked(9L)).thenReturn(2);
+    when(memberships.count(9L)).thenReturn(2);
     assertThat(service.githubAccessConfigured(9L)).isTrue();
     assertThat(service.trackedRepositoryCount(9L)).isEqualTo(2);
     assertThat(service.activeCredential(9L)).isPresent();
@@ -181,7 +154,7 @@ class UserCabinetServiceTest {
   }
 
   @Test
-  void refreshSucceedsAndTrackingNeedsOrchestration() {
+  void refreshSucceeds() {
     when(memberships.activeCredential(9L))
         .thenReturn(
             Optional.of(
@@ -192,12 +165,5 @@ class UserCabinetServiceTest {
             new CollectionRequestService.Created(java.util.UUID.randomUUID(), List.of(), true));
     assertThat(service.refresh(user).coalesced()).isTrue();
     assertThat(service.refresh(user).credentialRef()).isEqualTo("user-9");
-
-    when(memberships.setTracking(9L, 55L, true))
-        .thenReturn(
-            new UserRepositoryMembership(
-                9L, 55L, true, "user-9", true, Instant.now(), Instant.now()));
-    when(collections.getIfAvailable()).thenReturn(null);
-    assertThatThrownBy(() -> service.setTracking(user, 55L, true)).isInstanceOf(ApiException.class);
   }
 }

@@ -11,10 +11,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -23,8 +20,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/me")
 @ConditionalOnProperty(name = "rgm.credentials.enabled", havingValue = "true")
 public class UserCabinetController {
-
-  public record TrackingRequest(boolean enabled) {}
 
   private final UserCabinetService cabinet;
   private final OwnerAccessPolicy ownerAccess;
@@ -44,13 +39,6 @@ public class UserCabinetController {
   public ResponseEntity<RefreshResponse> refresh(Authentication authentication) {
     AppUser user = ownerAccess.requireAuthenticated(authentication);
     return ResponseEntity.accepted().body(cabinet.refresh(user));
-  }
-
-  @PutMapping("/repositories/{id}/tracking")
-  public MembershipRepositoryResponse setTracking(
-      @PathVariable long id, @RequestBody TrackingRequest body, Authentication authentication) {
-    AppUser user = ownerAccess.requireAuthenticated(authentication);
-    return cabinet.setTracking(user, id, body.enabled());
   }
 
   @GetMapping("/dashboard")

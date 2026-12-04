@@ -8,7 +8,6 @@ import {
   listUserRepositories,
   refreshUserRepositories,
   replaceUserGitHubToken,
-  setUserRepositoryTracking,
   startUserGitHubCheck,
 } from "./userGitHubAccessApi";
 
@@ -34,7 +33,7 @@ describe("userGitHubAccessApi", () => {
     expect(api).toHaveBeenCalledWith("/api/v1/me/repositories", { signal: undefined });
   });
 
-  it("mutates token and tracking", async () => {
+  it("mutates token", async () => {
     api.mockResolvedValue({ configured: true, credential: { version: 1 } });
     await addUserGitHubToken({ token: "ghp_x", expiresAt: " " });
     expect(api).toHaveBeenCalledWith("/api/v1/me/github-access/token", {
@@ -59,13 +58,6 @@ describe("userGitHubAccessApi", () => {
     api.mockResolvedValue(undefined);
     await deleteUserGitHubToken();
     expect(api).toHaveBeenCalledWith("/api/v1/me/github-access/token", { method: "DELETE" });
-
-    api.mockResolvedValue({ id: 1, trackingEnabled: true });
-    await setUserRepositoryTracking(1, true);
-    expect(api).toHaveBeenCalledWith("/api/v1/me/repositories/1/tracking", {
-      method: "PUT",
-      body: JSON.stringify({ enabled: true }),
-    });
   });
 
   it("starts checks and refresh", async () => {

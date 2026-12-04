@@ -130,8 +130,8 @@ public class PortfolioDashboardService {
   }
 
   /**
-   * Portfolio KPIs over an explicit repository set (personal membership cabinets). Does not fall
-   * back to install-wide {@code repository.tracking_enabled}.
+   * Portfolio KPIs over an explicit repository set (personal membership cabinets, view-only). Does
+   * not fall back to install-wide {@code repository.tracking_enabled} (admin Collect).
    */
   public DashboardResponse dashboardForRepositories(
       String periodParam, List<Repository> tracked, boolean includePrivate) {

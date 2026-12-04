@@ -27,7 +27,6 @@ export type UserMembershipRepository = {
   githubId: number;
   fullName: string;
   visibility: string;
-  trackingEnabled: boolean;
   accountAccessible: boolean;
 };
 
@@ -102,16 +101,6 @@ export async function refreshUserRepositories(): Promise<{
   credentialRef: string;
 }> {
   return api(`${REPOS_BASE}/refresh`, { method: "POST" });
-}
-
-export async function setUserRepositoryTracking(
-  id: number,
-  enabled: boolean,
-): Promise<UserMembershipRepository> {
-  return api<UserMembershipRepository>(`${REPOS_BASE}/${id}/tracking`, {
-    method: "PUT",
-    body: JSON.stringify({ enabled }),
-  });
 }
 
 export function isUserCheckInProgress(state: string | null | undefined): boolean {

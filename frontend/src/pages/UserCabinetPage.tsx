@@ -5,16 +5,14 @@ import { useAuth } from "../lib/AuthContext";
 import {
   listUserRepositories,
   refreshUserRepositories,
-  setUserRepositoryTracking,
   type UserMembershipRepository,
 } from "../lib/userGitHubAccessApi";
 
-/** Personal cabinet home: empty CTA, discover list, and tracking toggles. */
+/** Personal cabinet home: discover list (view-only; admin manages Collect). */
 export default function UserCabinetPage() {
   const { me, loading: authLoading, refresh } = useAuth();
   const [repos, setRepos] = useState<UserMembershipRepository[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
@@ -60,7 +58,7 @@ export default function UserCabinetPage() {
       <section className="space-y-4 py-8">
         <h1 className="text-2xl font-semibold">Your repositories</h1>
         <p className="max-w-xl text-sm text-muted-foreground">
-          Connect a personal GitHub token to discover repositories you can track. This cabinet stays
+          Connect a personal GitHub token to discover repositories you can view. This cabinet stays
           private to your account — admin fixtures are not shown here.
         </p>
         <Link
@@ -79,7 +77,7 @@ export default function UserCabinetPage() {
         <div>
           <h1 className="text-2xl font-semibold">Your repositories</h1>
           <p className="text-sm text-muted-foreground">
-            Tracked: {me.trackedRepositoryCount}.{" "}
+            Repositories: {me.trackedRepositoryCount}.{" "}
             <Link to="/me/github-access" className="text-primary underline">
               Manage token
             </Link>
@@ -129,29 +127,6 @@ export default function UserCabinetPage() {
                   {repo.accountAccessible ? "" : " · inaccessible"}
                 </p>
               </div>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={repo.trackingEnabled}
-                  disabled={busyId === repo.id}
-                  onChange={(event) => {
-                    const enabled = event.target.checked;
-                    setBusyId(repo.id);
-                    void setUserRepositoryTracking(repo.id, enabled)
-                      .then((updated) => {
-                        setRepos((prev) =>
-                          (prev ?? []).map((row) => (row.id === updated.id ? updated : row)),
-                        );
-                        return refresh();
-                      })
-                      .catch((err: unknown) => {
-                        setError(err instanceof Error ? err.message : "Tracking update failed");
-                      })
-                      .finally(() => setBusyId(null));
-                  }}
-                />
-                Track
-              </label>
             </li>
           ))}
         </ul>

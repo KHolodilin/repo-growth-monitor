@@ -17,18 +17,13 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
-/** Personal cabinet: membership list, tracking, scoped refresh, and KPI dashboard (#254). */
+/** Personal cabinet: membership list, scoped refresh, and KPI dashboard (#254). View-only. */
 @Service
 @ConditionalOnProperty(name = "rgm.credentials.enabled", havingValue = "true")
 public class UserCabinetService {
 
   public record MembershipRepositoryResponse(
-      long id,
-      long githubId,
-      String fullName,
-      String visibility,
-      boolean trackingEnabled,
-      boolean accountAccessible) {}
+      long id, long githubId, String fullName, String visibility, boolean accountAccessible) {}
 
   public record RefreshResponse(boolean coalesced, String credentialRef) {}
 
@@ -62,31 +57,9 @@ public class UserCabinetService {
               repository.githubId(),
               repository.fullName(),
               repository.visibility(),
-              row.trackingEnabled(),
               row.accountAccessible()));
     }
     return out;
-  }
-
-  public MembershipRepositoryResponse setTracking(
-      AppUser user, long repositoryId, boolean enabled) {
-    requireUser(user);
-    UserRepositoryMembership row = memberships.setTracking(user.id(), repositoryId, enabled);
-    if (enabled) {
-      CollectionRequestService collection = collections.getIfAvailable();
-      if (collection == null) {
-        throw ApiException.serviceUnavailable("Collector orchestration is required to track");
-      }
-      collection.manualForCredential(repositoryId, LocalDate.now(clock), row.credentialRef());
-    }
-    Repository repository = repositories.get(repositoryId);
-    return new MembershipRepositoryResponse(
-        repository.id(),
-        repository.githubId(),
-        repository.fullName(),
-        repository.visibility(),
-        row.trackingEnabled(),
-        row.accountAccessible());
   }
 
   public RefreshResponse refresh(AppUser user) {
@@ -106,11 +79,11 @@ public class UserCabinetService {
 
   public DashboardResponse dashboard(AppUser user, String periodParam) {
     requireUser(user);
-    List<Repository> tracked = new ArrayList<>();
-    for (Long id : memberships.trackedRepositoryIds(user.id())) {
-      tracked.add(repositories.get(id));
+    List<Repository> membershipRepos = new ArrayList<>();
+    for (Long id : memberships.repositoryIds(user.id())) {
+      membershipRepos.add(repositories.get(id));
     }
-    return dashboard.dashboardForRepositories(periodParam, tracked, true);
+    return dashboard.dashboardForRepositories(periodParam, membershipRepos, true);
   }
 
   public boolean githubAccessConfigured(long userId) {
@@ -118,7 +91,7 @@ public class UserCabinetService {
   }
 
   public int trackedRepositoryCount(long userId) {
-    return memberships.countTracked(userId);
+    return memberships.count(userId);
   }
 
   public Optional<UserCredentialMetadata> activeCredential(long userId) {

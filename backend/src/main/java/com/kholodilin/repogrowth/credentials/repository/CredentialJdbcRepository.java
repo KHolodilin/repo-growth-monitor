@@ -381,7 +381,6 @@ public class CredentialJdbcRepository {
               JOIN credential_discovery_scope s ON s.credential_id=c.id
               WHERE m.repository_id=t.repository_id
                 AND m.credential_ref=c.ref
-                AND m.tracking_enabled
                 AND s.authorization_context=t.authorization_context
             )
           )

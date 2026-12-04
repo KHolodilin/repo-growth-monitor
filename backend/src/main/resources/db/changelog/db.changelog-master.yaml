@@ -61,3 +61,5 @@ databaseChangeLog:
       file: db/changelog/030-user-external-identities.yaml
   - include:
       file: db/changelog/031-user-cabinet.yaml
+  - include:
+      file: db/changelog/032-drop-membership-tracking.yaml

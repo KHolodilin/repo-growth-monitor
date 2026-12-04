@@ -28,8 +28,7 @@ class UserMembershipServiceTest {
   UserCredentialMetadata credential =
       new UserCredentialMetadata("user-7", 7L, "pat", null, 1L, false, null, 7L);
 
-  MembershipRow row =
-      new MembershipRow(7L, 100L, false, "user-7", true, Instant.now(), Instant.now());
+  MembershipRow row = new MembershipRow(7L, 100L, "user-7", true, Instant.now(), Instant.now());
 
   @BeforeEach
   void setUp() {
@@ -44,26 +43,9 @@ class UserMembershipServiceTest {
   }
 
   @Test
-  void setTrackingRequiresCredentialAndMembership() {
-    when(vault.findActiveUserCredential(7L)).thenReturn(Optional.empty());
-    assertThatThrownBy(() -> service.setTracking(7L, 100L, true)).isInstanceOf(ApiException.class);
-
-    when(vault.findActiveUserCredential(7L)).thenReturn(Optional.of(credential));
+  void requireMembershipMisses() {
     when(memberships.find(7L, 100L)).thenReturn(Optional.empty());
-    assertThatThrownBy(() -> service.setTracking(7L, 100L, true)).isInstanceOf(ApiException.class);
-  }
-
-  @Test
-  void setTrackingUpdatesFlag() {
-    when(vault.findActiveUserCredential(7L)).thenReturn(Optional.of(credential));
-    when(memberships.find(7L, 100L))
-        .thenReturn(Optional.of(row))
-        .thenReturn(
-            Optional.of(
-                new MembershipRow(7L, 100L, true, "user-7", true, Instant.now(), Instant.now())));
-    when(memberships.setTracking(7L, 100L, true, "user-7")).thenReturn(true);
-    assertThat(service.setTracking(7L, 100L, true).trackingEnabled()).isTrue();
-    verify(memberships).setTracking(7L, 100L, true, "user-7");
+    assertThatThrownBy(() -> service.requireMembership(7L, 100L)).isInstanceOf(ApiException.class);
   }
 
   @Test
@@ -73,29 +55,26 @@ class UserMembershipServiceTest {
   }
 
   @Test
-  void countTrackedDelegates() {
-    when(memberships.countTracked(7L)).thenReturn(3);
-    assertThat(service.countTracked(7L)).isEqualTo(3);
+  void countAndIdsDelegate() {
+    when(memberships.countForUser(7L)).thenReturn(3);
+    assertThat(service.count(7L)).isEqualTo(3);
+    when(memberships.repositoryIdsForUser(7L)).thenReturn(List.of(100L));
+    assertThat(service.repositoryIds(7L)).containsExactly(100L);
   }
 
   @Test
-  void cabinetSignalsAndTrackingMiss() {
+  void cabinetSignalsUseMembershipCount() {
     when(vault.findActiveUserCredential(7L)).thenReturn(Optional.of(credential));
     assertThat(service.githubAccessConfigured(7L)).isTrue();
     assertThat(service.activeCredential(7L)).contains(credential);
     when(vault.findActiveUserCredential(7L)).thenReturn(Optional.empty());
     assertThat(service.githubAccessConfigured(7L)).isFalse();
 
-    when(memberships.listTrackedForUser(7L)).thenReturn(List.of(row));
-    when(memberships.trackedRepositoryIds(7L)).thenReturn(List.of(100L));
-    when(memberships.countTracked(7L)).thenReturn(1);
-    assertThat(service.listTracked(7L)).hasSize(1);
-    assertThat(service.trackedRepositoryIds(7L)).containsExactly(100L);
+    when(memberships.countForUser(7L)).thenReturn(1);
     assertThat(service.trackedRepositoryCount(7L)).isEqualTo(1);
 
-    when(vault.findActiveUserCredential(7L)).thenReturn(Optional.of(credential));
     when(memberships.find(7L, 100L)).thenReturn(Optional.of(row));
-    when(memberships.setTracking(7L, 100L, true, "user-7")).thenReturn(false);
-    assertThatThrownBy(() -> service.setTracking(7L, 100L, true)).isInstanceOf(ApiException.class);
+    assertThat(service.find(7L, 100L)).isPresent();
+    assertThat(service.requireMembership(7L, 100L).repositoryId()).isEqualTo(100L);
   }
 }

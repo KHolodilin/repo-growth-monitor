@@ -14,7 +14,6 @@ public class UserRepositoryMembershipJdbcRepository {
   public record MembershipRow(
       long userId,
       long repositoryId,
-      boolean trackingEnabled,
       String credentialRef,
       boolean accountAccessible,
       Instant discoveredAt,
@@ -32,9 +31,9 @@ public class UserRepositoryMembershipJdbcRepository {
     jdbc.update(
         """
         INSERT INTO user_repository_membership(
-          user_id, repository_id, tracking_enabled, credential_ref, account_accessible,
+          user_id, repository_id, credential_ref, account_accessible,
           discovered_at, updated_at)
-        VALUES (?,?,FALSE,?,?,?,?)
+        VALUES (?,?,?,?,?,?)
         ON CONFLICT (user_id, repository_id) DO UPDATE SET
           credential_ref=EXCLUDED.credential_ref,
           account_accessible=EXCLUDED.account_accessible,
@@ -52,7 +51,7 @@ public class UserRepositoryMembershipJdbcRepository {
     var rows =
         jdbc.query(
             """
-            SELECT user_id, repository_id, tracking_enabled, credential_ref, account_accessible,
+            SELECT user_id, repository_id, credential_ref, account_accessible,
                    discovered_at, updated_at
             FROM user_repository_membership
             WHERE user_id=? AND repository_id=?
@@ -66,7 +65,7 @@ public class UserRepositoryMembershipJdbcRepository {
   public List<MembershipRow> listForUser(long userId) {
     return jdbc.query(
         """
-        SELECT user_id, repository_id, tracking_enabled, credential_ref, account_accessible,
+        SELECT user_id, repository_id, credential_ref, account_accessible,
                discovered_at, updated_at
         FROM user_repository_membership
         WHERE user_id=?
@@ -76,52 +75,23 @@ public class UserRepositoryMembershipJdbcRepository {
         userId);
   }
 
-  public List<MembershipRow> listTrackedForUser(long userId) {
-    return jdbc.query(
-        """
-        SELECT user_id, repository_id, tracking_enabled, credential_ref, account_accessible,
-               discovered_at, updated_at
-        FROM user_repository_membership
-        WHERE user_id=? AND tracking_enabled
-        ORDER BY repository_id
-        """,
-        (rs, rowNum) -> map(rs),
-        userId);
-  }
-
-  public int countTracked(long userId) {
+  public int countForUser(long userId) {
     Long count =
         jdbc.queryForObject(
             """
             SELECT count(*) FROM user_repository_membership
-            WHERE user_id=? AND tracking_enabled
+            WHERE user_id=?
             """,
             Long.class,
             userId);
     return count == null ? 0 : count.intValue();
   }
 
-  public boolean setTracking(
-      long userId, long repositoryId, boolean enabled, String credentialRef) {
-    return jdbc.update(
-            """
-            UPDATE user_repository_membership
-            SET tracking_enabled=?, credential_ref=COALESCE(?, credential_ref),
-                updated_at=clock_timestamp()
-            WHERE user_id=? AND repository_id=?
-            """,
-            enabled,
-            credentialRef,
-            userId,
-            repositoryId)
-        == 1;
-  }
-
-  public List<Long> trackedRepositoryIds(long userId) {
+  public List<Long> repositoryIdsForUser(long userId) {
     return jdbc.queryForList(
         """
         SELECT repository_id FROM user_repository_membership
-        WHERE user_id=? AND tracking_enabled
+        WHERE user_id=?
         ORDER BY repository_id
         """,
         Long.class,
@@ -132,7 +102,6 @@ public class UserRepositoryMembershipJdbcRepository {
     return new MembershipRow(
         rs.getLong("user_id"),
         rs.getLong("repository_id"),
-        rs.getBoolean("tracking_enabled"),
         rs.getString("credential_ref"),
         rs.getBoolean("account_accessible"),
         SqlTime.instant(rs.getTimestamp("discovered_at")),
