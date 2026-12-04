@@ -72,8 +72,7 @@ export function Layout() {
   // Poll unscoped status; scope Collect + banner to path owner or Switch-owner set.
   const progressRows = rowsForCollectTarget(rows ?? [], ownerScope, manageableOwners);
   const progress = headerProgress({ repositoryId, rows: progressRows, watching });
-  const live =
-    watching || progressRows.some((row) => collectionInProgress(row.collectionStatus));
+  const live = watching || progressRows.some((row) => collectionInProgress(row.collectionStatus));
   const mutateBlocked = mutationBlockedReason(authLoading ? null : me);
   const allowMutations = canMutate(me) && !authLoading;
   const showOperationalStatus = !authLoading && me.authenticated;
@@ -171,11 +170,9 @@ export function Layout() {
       } else {
         const status = await refreshStatus();
         const owner = ownerLoginFromPath(location.pathname);
-        const ids = rowsForCollectTarget(
-          status?.repositories ?? [],
-          owner,
-          manageableOwners,
-        ).map((row) => row.id);
+        const ids = rowsForCollectTarget(status?.repositories ?? [], owner, manageableOwners).map(
+          (row) => row.id,
+        );
         await Promise.all(ids.map((id) => startCollection(id)));
       }
       window.dispatchEvent(new Event("repos-collected"));

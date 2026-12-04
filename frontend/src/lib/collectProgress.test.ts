@@ -24,9 +24,9 @@ describe("collect progress", () => {
     ];
     expect(rowsForCollectTarget(rows, "northstar", null).map((row) => row.id)).toEqual([1]);
     expect(rowsForCollectTarget(rows, null, null)).toEqual([]);
-    expect(
-      rowsForCollectTarget(rows, null, ["northstar", "quasar"]).map((row) => row.id),
-    ).toEqual([1, 2]);
+    expect(rowsForCollectTarget(rows, null, ["northstar", "quasar"]).map((row) => row.id)).toEqual([
+      1, 2,
+    ]);
     expect(rowsForCollectTarget(rows, null, [])).toEqual([]);
   });
 

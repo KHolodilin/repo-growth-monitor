@@ -531,9 +531,7 @@ describe("components", () => {
     );
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
     // other-owner/* seed rows must not inflate Collect / Collected N.
-    expect(
-      await screen.findByRole("menuitem", { name: "Collect 2 repositories" }),
-    ).toBeEnabled();
+    expect(await screen.findByRole("menuitem", { name: "Collect 2 repositories" })).toBeEnabled();
     expect(await screen.findByText("Collected 0 of 2")).toBeInTheDocument();
     expect(statusCalls.every((url) => url === "/api/v1/collection-status")).toBe(true);
     expect(statusCalls.some((url) => url.includes("owner="))).toBe(false);
@@ -672,9 +670,7 @@ describe("components", () => {
     );
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
     // Rows loaded but path does not match — Collect must stay disabled (no collect-all).
-    expect(
-      await screen.findByRole("menuitem", { name: "Collect 2 repositories" }),
-    ).toBeDisabled();
+    expect(await screen.findByRole("menuitem", { name: "Collect 2 repositories" })).toBeDisabled();
     expect(api).not.toHaveBeenCalledWith(
       expect.stringMatching(/\/repositories\/\d+\/collections$/),
       expect.anything(),
@@ -741,7 +737,10 @@ describe("components", () => {
     // Status still pending → rows null → Collect label stays generic.
     await user.click(screen.getByRole("menuitem", { name: "Collect repositories" }));
     await waitFor(() => expect(statusCalls).toBeGreaterThan(1));
-    expect(api).not.toHaveBeenCalledWith(expect.stringContaining("/collections"), expect.anything());
+    expect(api).not.toHaveBeenCalledWith(
+      expect.stringContaining("/collections"),
+      expect.anything(),
+    );
     release({ lastSyncAt: "2026-09-23T06:00:00Z", repositories: [] });
     await user.click(screen.getByRole("button", { name: "Account menu" }));
     expect(
