@@ -11,7 +11,7 @@ import {
   TOKEN_REJECTED,
   TRAFFIC_PERMISSION,
 } from "../lib/githubAccess";
-import { dashboardReady } from "../test/fixtures";
+import { adminOwnersFixture, dashboardReady } from "../test/fixtures";
 import { Layout } from "./Layout";
 import { RepositoryAccessNote } from "./RepositoryAccessNote";
 
@@ -106,8 +106,11 @@ beforeEach(() => {
   signOut.mockResolvedValue(undefined);
   tokenState = "MISSING";
   loadMe.mockResolvedValue(anonymousMe);
-  api.mockImplementation((path: string) =>
-    Promise.resolve(
+  api.mockImplementation((path: string) => {
+    if (path.includes("/me/admin-owners")) {
+      return Promise.resolve(adminOwnersFixture);
+    }
+    return Promise.resolve(
       path.includes("/system/status")
         ? {
             tokenState,
@@ -121,8 +124,8 @@ beforeEach(() => {
               collectionStatus: "RUNNING",
             })),
           },
-    ),
-  );
+    );
+  });
 });
 
 describe("operational alerts by authentication", () => {
@@ -162,7 +165,7 @@ describe("operational alerts by authentication", () => {
     tokenState = "OK";
     mount("/");
     expect(await screen.findByText("Stored analytics")).toBeInTheDocument();
-    expect(screen.getByText(/Collected \d+ of/)).toBeInTheDocument();
+    expect(await screen.findByText(/Collected \d+ of/)).toBeInTheDocument();
   });
 
   it("does not flash notices while authentication is unresolved", async () => {

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Layout } from "../components/Layout";
 import App from "../App";
 import {
+  adminOwnersFixture,
   dashboardReady,
   growthEvent,
   repository,
@@ -78,6 +79,9 @@ describe("pages", () => {
   it("renders dashboard ready state and sorts repositories", async () => {
     const user = userEvent.setup();
     api.mockImplementation((path: string) => {
+      if (String(path).includes("/me/admin-owners")) {
+        return Promise.resolve(json(adminOwnersFixture));
+      }
       if (
         String(path).includes("/api/v1/dashboard") ||
         String(path).includes("/api/v1/collection-status")
@@ -106,7 +110,7 @@ describe("pages", () => {
     expect(screen.queryByRole("button", { name: "Speed" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Growth/ }));
     await user.click(screen.getByRole("button", { name: "Account menu" }));
-    await user.click(screen.getByRole("menuitem", { name: "Collect 1 repository" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Collect 1 repository" }));
     await waitFor(() =>
       expect(api).toHaveBeenCalledWith(
         "/api/v1/repositories/13/collections",
