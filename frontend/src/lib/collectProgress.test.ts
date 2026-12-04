@@ -16,18 +16,26 @@ const repo = (patch: Partial<ProgressRow> = {}): ProgressRow => ({
 });
 
 describe("collect progress", () => {
-  it("scopes Collect rows to path owner or Switch-owner set, never the whole seed", () => {
+  it("filters only the explicit scope, never falling back to the whole seed", () => {
     const rows = [
       repo({ id: 1, fullName: "northstar/a" }),
       repo({ id: 2, fullName: "quasar/b" }),
       repo({ id: 3, fullName: "atlas-01/core" }),
     ];
-    expect(rowsForCollectTarget(rows, "northstar", null).map((row) => row.id)).toEqual([1]);
-    expect(rowsForCollectTarget(rows, null, null)).toEqual([]);
-    expect(rowsForCollectTarget(rows, null, ["northstar", "quasar"]).map((row) => row.id)).toEqual([
-      1, 2,
+    const assigned = ["northstar", "quasar"];
+    expect(rowsForCollectTarget(rows, { kind: "owner", login: "northstar" }, null)).toEqual([
+      rows[0],
     ]);
-    expect(rowsForCollectTarget(rows, null, [])).toEqual([]);
+    expect(
+      rowsForCollectTarget(rows, { kind: "repository", fullName: "QUASAR/b" }, assigned),
+    ).toEqual([rows[1]]);
+    expect(rowsForCollectTarget(rows, { kind: "repository-id", id: 2 }, assigned)).toEqual([
+      rows[1],
+    ]);
+    expect(rowsForCollectTarget(rows, { kind: "repository-id", id: 3 }, assigned)).toEqual([]);
+    expect(rowsForCollectTarget(rows, null, assigned)).toEqual([]);
+    expect(rowsForCollectTarget(rows, { kind: "home" }, null)).toEqual([]);
+    expect(rowsForCollectTarget(rows, { kind: "home" }, assigned)).toEqual(rows.slice(0, 2));
   });
 
   it("names the header button by scope", () => {

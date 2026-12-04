@@ -15,7 +15,9 @@ import {
   collectButtonLabel,
   collectionInProgress,
   headerProgress,
+  REPOSITORY_TRACKING_CHANGED,
   rowsForCollectTarget,
+  type CollectScope,
   type ProgressRow,
 } from "../lib/collectProgress";
 import {
@@ -62,10 +64,10 @@ export function Layout() {
   );
   const rows = collectionStatus === "unavailable" ? [] : (collectionStatus?.repositories ?? null);
   const statusRequestId = useRef(0);
-  const ownerScope = ownerLoginFromPath(location.pathname);
-  const repositoryId = repositoryIdFromPath(location.pathname, rows);
+  const collectScope = useMemo(() => collectScopeFromPath(location.pathname), [location.pathname]);
   const [collecting, setCollecting] = useState(false);
-  const [watching, setWatching] = useState(false);
+  const [watchedScope, setWatchedScope] = useState<CollectScope | null>(null);
+  const watching = collectScope != null && watchedScope === collectScope;
   const [error, setError] = useState<string | null>(null);
   const [access, setAccess] = useState<GitHubAccess | null>(null);
   const syncTime = formatSyncTime(sync);
@@ -81,7 +83,9 @@ export function Layout() {
     () => (assignedOwners ? ownersWithGitHubAccess(assignedOwners).map((row) => row.login) : null),
     [assignedOwners],
   );
-  const ownerParam = matchPath("/:owner/*", location.pathname)?.params.owner;
+  const ownerParam =
+    matchPath("/admin/owners/:owner/*", location.pathname)?.params.owner ??
+    matchPath("/:owner/*", location.pathname)?.params.owner;
   const analyticsOwner = ownerParam && decodeURIComponent(ownerParam).toLowerCase();
   // Collect's owner_admin gate is independent of whether the owner has tracked repositories.
   // Until this viewer's assignments load, don't flash controls or private notices.
@@ -90,8 +94,16 @@ export function Layout() {
       ? assignedOwners?.some(({ login }) => login.toLowerCase() === analyticsOwner) === true
       : undefined;
   const showScopeCollection = collectionExpected !== false;
-  // Poll unscoped status; scope Collect + banner to path owner or Switch-owner set.
-  const progressRows = rowsForCollectTarget(rows ?? [], ownerScope, manageableOwners);
+  // The account-scoped response can be reused during navigation, but the target is always
+  // recomputed from the current selection. The label, progress and commands share this filter.
+  const scopedRows = useCallback(
+    (statusRows: ProgressRow[]) => rowsForCollectTarget(statusRows, collectScope, manageableOwners),
+    [collectScope, manageableOwners],
+  );
+  const progressRows = showScopeCollection ? scopedRows(rows ?? []) : [];
+  const repositoryScope =
+    collectScope?.kind === "repository" || collectScope?.kind === "repository-id";
+  const repositoryId = repositoryScope ? (progressRows[0]?.id ?? null) : null;
   const progress = headerProgress({ repositoryId, rows: progressRows, watching });
   const live = watching || progressRows.some((row) => collectionInProgress(row.collectionStatus));
   const mutateBlocked = mutationBlockedReason(authLoading ? null : me);
@@ -120,6 +132,14 @@ export function Layout() {
     applyStatus(status, requestId);
     return status;
   }, [applyStatus]);
+
+  useEffect(() => {
+    function onTrackingChanged() {
+      void refreshStatus().catch(() => undefined);
+    }
+    window.addEventListener(REPOSITORY_TRACKING_CHANGED, onTrackingChanged);
+    return () => window.removeEventListener(REPOSITORY_TRACKING_CHANGED, onTrackingChanged);
+  }, [refreshStatus]);
 
   useEffect(() => {
     let cancelled = false;
@@ -156,58 +176,47 @@ export function Layout() {
     const timer = window.setInterval(() => {
       refreshStatus()
         .then((status) => {
-          const stillActive = rowsForCollectTarget(
-            status?.repositories ?? [],
-            ownerLoginFromPath(location.pathname),
-            manageableOwners,
-          ).some((row) => collectionInProgress(row.collectionStatus));
+          const stillActive = scopedRows(status?.repositories ?? []).some((row) =>
+            collectionInProgress(row.collectionStatus),
+          );
           if (!stillActive) {
-            setWatching(false);
+            setWatchedScope((current) => (current === collectScope ? null : current));
           }
         })
         .catch(() => undefined);
     }, 2500);
     return () => window.clearInterval(timer);
-  }, [live, refreshStatus, manageableOwners, location.pathname]);
+  }, [live, refreshStatus, collectScope, scopedRows]);
 
   async function collectNow() {
-    if (!allowMutations) {
-      setError(mutateBlocked ?? "Sign in as an admin to collect.");
-      return;
-    }
+    if (!showCollect || collectDisabled) return;
     setCollecting(true);
-    setWatching(true);
+    setWatchedScope(collectScope);
     setError(null);
     try {
-      // Named HTML paths need rows to resolve; never fall through to collect-all.
-      const onlyId = repositoryIdFromPath(location.pathname, rows);
-      if (isNamedRepositoryPath(location.pathname) && onlyId == null) {
-        setWatching(false);
-        setError("Repository is still loading. Try Collect again in a moment.");
-        return;
-      }
-      if (onlyId != null) {
-        await startCollection(onlyId);
+      if (repositoryId != null) {
+        await startCollection(repositoryId);
       } else {
         const status = await refreshStatus();
-        const owner = ownerLoginFromPath(location.pathname);
-        const ids = rowsForCollectTarget(status?.repositories ?? [], owner, manageableOwners).map(
-          (row) => row.id,
-        );
+        const ids = scopedRows(status?.repositories ?? []).map((row) => row.id);
+        const shownIds = new Set(progressRows.map((row) => row.id));
+        if (rows != null && (ids.length !== shownIds.size || ids.some((id) => !shownIds.has(id)))) {
+          setWatchedScope(null);
+          setError("Repository selection changed. Open the account menu and try again.");
+          return;
+        }
         await Promise.all(ids.map((id) => startCollection(id)));
       }
       window.dispatchEvent(new Event("repos-collected"));
       const refreshed = await refreshStatus();
-      const stillActive = rowsForCollectTarget(
-        refreshed?.repositories ?? [],
-        ownerLoginFromPath(location.pathname),
-        manageableOwners,
-      ).some((row) => collectionInProgress(row.collectionStatus));
+      const stillActive = scopedRows(refreshed?.repositories ?? []).some((row) =>
+        collectionInProgress(row.collectionStatus),
+      );
       if (!stillActive) {
-        setWatching(false);
+        setWatchedScope(null);
       }
     } catch (err) {
-      setWatching(false);
+      setWatchedScope(null);
       if (err instanceof ApiError && err.status === 401) {
         setError("Session expired. Sign in again.");
       } else {
@@ -218,19 +227,23 @@ export function Layout() {
     }
   }
 
-  const namedPathUnresolved =
-    isNamedRepositoryPath(location.pathname) && repositoryId == null && rows != null;
   const label =
-    namedPathUnresolved &&
-    collectionStatus !== "unavailable" &&
-    isRepositoryMenuPath(location.pathname)
+    collectScope?.kind === "repository" &&
+    repositoryId == null &&
+    collectionStatus != null &&
+    collectionStatus !== "unavailable"
       ? "You can’t collect this repository."
       : collectButtonLabel(rows == null ? null : progressRows.length, repositoryId != null);
+  const showCollect =
+    allowMutations &&
+    showScopeCollection &&
+    collectScope != null &&
+    (collectScope.kind !== "repository-id" || repositoryId != null);
   const collectDisabled =
     collecting ||
     collectionBlocked(access) ||
-    namedPathUnresolved ||
-    (repositoryId == null && rows != null && progressRows.length === 0);
+    (repositoryScope && repositoryId == null) ||
+    (rows == null ? !homePage : progressRows.length === 0);
   const noToken = showOperationalStatus && access?.tokenState === "MISSING";
   const accessBanner = showOperationalStatus ? tokenBanner(access) : null;
   useEffect(() => {
@@ -306,7 +319,7 @@ export function Layout() {
             githubAccessHref={githubAccessHref}
             runAll={allowMutations && runAll?.locationKey === location.key ? runAll : null}
             collect={
-              allowMutations && showScopeCollection
+              showCollect
                 ? {
                     label,
                     disabled: collectDisabled,
@@ -574,15 +587,6 @@ function collectionBriefState(
   return planner.open ? "Auto-collect window open" : "Outside auto-collect window";
 }
 
-/** Owner Portfolio path `/:owner` — not home, not repository, not admin. */
-function ownerLoginFromPath(pathname: string): string | null {
-  const parts = pathname.split("/").filter(Boolean);
-  if (parts.length !== 1 || parts[0] === "admin") {
-    return null;
-  }
-  return decodeURIComponent(parts[0]);
-}
-
 /** Account-menu Badges: always the signed-in admin's owner; repo query when on a repo page. */
 function badgesMenuHref(pathname: string, adminOwner: string | null): string {
   const owner = adminOwnerFrom(pathname, adminOwner);
@@ -633,25 +637,32 @@ function adminOwnerFrom(pathname: string, adminOwner: string | null): string | n
   return null;
 }
 
-/** HTML repository path `/:owner/:repo` (not admin). */
-function isNamedRepositoryPath(pathname: string): boolean {
-  const parts = pathname.split("/").filter(Boolean);
-  return parts.length >= 2 && parts[0] !== "admin";
-}
+const REPOSITORY_ROUTES = [
+  "/:owner/:repository",
+  "/:owner/:repository/traffic/history",
+  "/:owner/:repository/search-queries/:queryId",
+  "/:owner/:repository/search-queries/:queryId/competitors/:githubRepositoryId",
+  "/:owner/:repository/topics/:topic",
+  "/:owner/:repository/topics/:topic/competitors/:githubRepositoryId",
+];
 
-/** Only repository pages need repository-specific copy, not cabinet or not-found routes. */
-function isRepositoryMenuPath(pathname: string): boolean {
-  if (matchPath("/me/repositories", pathname) || matchPath("/me/github-access", pathname)) {
-    return false;
+function collectScopeFromPath(pathname: string): CollectScope | null {
+  if (pathname === "/") return { kind: "home" };
+  const managementOwner = matchPath("/admin/owners/:owner/repositories", pathname)?.params.owner;
+  if (managementOwner) return { kind: "owner", login: decodeURIComponent(managementOwner) };
+  const legacyRepo = pathname.match(/^\/admin\/repositories\/(\d+)(?:\/|$)/);
+  if (legacyRepo) return { kind: "repository-id", id: Number(legacyRepo[1]) };
+  const ownerParam = matchPath("/:owner/*", pathname)?.params.owner;
+  if (!ownerParam) return null;
+  const owner = decodeURIComponent(ownerParam);
+  if (["admin", "me"].includes(owner.toLowerCase())) return null;
+  for (const route of REPOSITORY_ROUTES) {
+    const repository = matchPath(route, pathname)?.params.repository;
+    if (repository) {
+      return { kind: "repository", fullName: `${owner}/${decodeURIComponent(repository)}` };
+    }
   }
-  return [
-    "/:owner/:repository",
-    "/:owner/:repository/traffic/history",
-    "/:owner/:repository/search-queries/:queryId",
-    "/:owner/:repository/search-queries/:queryId/competitors/:githubRepositoryId",
-    "/:owner/:repository/topics/:topic",
-    "/:owner/:repository/topics/:topic/competitors/:githubRepositoryId",
-  ].some((pattern) => matchPath(pattern, pathname));
+  return matchPath("/:owner", pathname) ? { kind: "owner", login: owner } : null;
 }
 
 /** Idempotent collection command on the resource API. */
@@ -660,18 +671,4 @@ async function startCollection(repositoryId: number): Promise<void> {
     method: "POST",
     headers: { "Idempotency-Key": crypto.randomUUID() },
   });
-}
-
-function repositoryIdFromPath(pathname: string, rows: ProgressRow[] | null = null): number | null {
-  const admin = pathname.match(/^\/admin\/repositories\/(\d+)(?:\/|$)/);
-  if (admin) {
-    return Number(admin[1]);
-  }
-  const parts = pathname.match(/^\/([^/]+)\/([^/]+)(?:\/|$)/);
-  if (!parts || !rows) {
-    return null;
-  }
-  const fullName = `${decodeURIComponent(parts[1])}/${decodeURIComponent(parts[2])}`.toLowerCase();
-  const row = rows.find((item) => item.fullName.toLowerCase() === fullName);
-  return row?.id ?? null;
 }

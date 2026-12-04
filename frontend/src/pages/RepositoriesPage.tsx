@@ -4,6 +4,7 @@ import { OwnerSwitcher } from "../components/OwnerSwitcher";
 import { RepositoryAccessNote } from "../components/RepositoryAccessNote";
 import { Button, Card } from "../components/ui";
 import { api, type Repository } from "../lib/api";
+import { REPOSITORY_TRACKING_CHANGED } from "../lib/collectProgress";
 import {
   PRIVATE_TRACKING,
   collectionBlocked,
@@ -213,6 +214,7 @@ export function RepositoriesPage() {
       setRepos((current) =>
         current.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)),
       );
+      window.dispatchEvent(new Event(REPOSITORY_TRACKING_CHANGED));
     } catch (err) {
       setError((err as Error).message);
     }
@@ -232,6 +234,7 @@ export function RepositoriesPage() {
     ) {
       return;
     }
+    let updatedTracking = false;
     for (const repo of targets) {
       try {
         const updated = await api<Repository>(`/api/v1/admin/repositories/${repo.id}/tracking`, {
@@ -241,11 +244,13 @@ export function RepositoriesPage() {
         setRepos((current) =>
           current.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)),
         );
+        updatedTracking = true;
       } catch (err) {
         setError((err as Error).message);
-        return;
+        break;
       }
     }
+    if (updatedTracking) window.dispatchEvent(new Event(REPOSITORY_TRACKING_CHANGED));
   }
 
   function chooseVisibility(next: VisibilityFilter) {

@@ -27,32 +27,36 @@ export function collectionInProgress(status: string | null | undefined): boolean
   return status === "RUNNING" || status === "PLANNED";
 }
 
-/**
- * Repos Collect / the header banner may target.
- * - Path owner (`/:owner`): that owner only.
- * - Otherwise (admin/home): union of manageable Switch-owner logins.
- * - `manageableOwners === null`: still loading — return [] so the UI never flashes the
- *   whole-instance seed total (atlas/orbit/fixtures the admin does not own).
- */
+export type CollectScope =
+  | { kind: "home" }
+  | { kind: "owner"; login: string }
+  | { kind: "repository"; fullName: string }
+  | { kind: "repository-id"; id: number };
+
+export const REPOSITORY_TRACKING_CHANGED = "repository-tracking-changed";
+
+/** Unset scope is not a batch target; only the homepage spans all manageable owners. */
 export function rowsForCollectTarget(
   rows: ProgressRow[],
-  ownerScope: string | null,
-  manageableOwners: string[] | null = null,
+  scope: CollectScope | null,
+  manageableOwners: string[] | null,
 ): ProgressRow[] {
-  if (ownerScope) {
-    const prefix = `${ownerScope.toLowerCase()}/`;
+  if (!scope) return [];
+  if (scope.kind === "owner") {
+    const prefix = `${scope.login.toLowerCase()}/`;
     return rows.filter((row) => row.fullName.toLowerCase().startsWith(prefix));
   }
-  if (manageableOwners == null) {
-    return [];
+  if (scope.kind === "repository") {
+    const fullName = scope.fullName.toLowerCase();
+    return rows.filter((row) => row.fullName.toLowerCase() === fullName);
   }
-  if (manageableOwners.length === 0) {
-    return [];
-  }
-  const prefixes = manageableOwners.map((login) => `${login.toLowerCase()}/`);
+  const prefixes = (manageableOwners ?? []).map((login) => `${login.toLowerCase()}/`);
   return rows.filter((row) => {
     const name = row.fullName.toLowerCase();
-    return prefixes.some((prefix) => name.startsWith(prefix));
+    return (
+      (scope.kind === "home" || row.id === scope.id) &&
+      prefixes.some((prefix) => name.startsWith(prefix))
+    );
   });
 }
 

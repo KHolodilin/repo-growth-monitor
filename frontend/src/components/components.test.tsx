@@ -146,11 +146,10 @@ describe("components", () => {
       return Promise.resolve(dashboardReady);
     });
     const ready = render(
-      <MemoryRouter initialEntries={["/admin/dashboard"]}>
+      <MemoryRouter initialEntries={["/KHolodilin"]}>
         <Routes>
           <Route element={<Layout />}>
-            <Route path="/admin/dashboard" element={<p>dash</p>} />
-            <Route path="/admin/repositories" element={<p>repos</p>} />
+            <Route path="/:owner" element={<p>dash</p>} />
             <Route path="/admin/owners/:owner/repositories" element={<p>repos</p>} />
           </Route>
         </Routes>
@@ -326,7 +325,7 @@ describe("components", () => {
     expect(screen.queryByText(/Last sync|No successful sync yet/)).not.toBeInTheDocument();
   });
 
-  it("collects one repository from its page and every repository from the list", async () => {
+  it("collects one repository from its page and every assigned repository from home", async () => {
     const user = userEvent.setup();
     const portfolio = {
       ...dashboardReady,
@@ -368,10 +367,10 @@ describe("components", () => {
       }),
     );
     render(
-      <MemoryRouter initialEntries={["/admin/repositories"]}>
+      <MemoryRouter>
         <Routes>
           <Route element={<Layout />}>
-            <Route path="/admin/repositories" element={<p>list</p>} />
+            <Route path="/" element={<p>home</p>} />
           </Route>
         </Routes>
       </MemoryRouter>,
@@ -473,7 +472,7 @@ describe("components", () => {
     clear.mockRestore();
   });
 
-  it("keeps Collect N to Switch-owner repos on admin, not the whole seed", async () => {
+  it("keeps Collect N to the selected owner on Repositories and Portfolio", async () => {
     const user = userEvent.setup();
     // Reproduce Valera's Collect-71: status payload includes foreign atlas seed rows.
     const mixed = {
@@ -493,6 +492,7 @@ describe("components", () => {
           collectionStatus: "PLANNED",
           jobs: [],
         },
+        { ...dashboardReady.repositories[0], id: 3, fullName: "quasar/alpha" },
         ...Array.from({ length: 69 }, (_, index) => ({
           ...dashboardReady.repositories[0],
           id: 10 + index,
@@ -607,10 +607,10 @@ describe("components", () => {
     );
 
     render(
-      <MemoryRouter initialEntries={["/admin/repositories"]}>
+      <MemoryRouter>
         <Routes>
           <Route element={<Layout />}>
-            <Route path="/admin/repositories" element={<p>list</p>} />
+            <Route path="/" element={<p>home</p>} />
           </Route>
         </Routes>
       </MemoryRouter>,
@@ -657,9 +657,6 @@ describe("components", () => {
       ],
       "You can’t collect this repository.",
     ],
-    ["/me/repositories", [], "Select repositories first"],
-    ["/me/github-access", [], "Select repositories first"],
-    ["/KHolodilin/public-repo/unknown", [], "Select repositories first"],
     ["/KHolodilin/public-repo", new Error("Status unavailable"), "Select repositories first"],
   ] as const)("labels disabled Collect on %s after status settles", async (path, rows, label) => {
     const user = userEvent.setup();
@@ -690,7 +687,7 @@ describe("components", () => {
       </MemoryRouter>,
     );
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
-    expect(screen.getByRole("menuitem", { name: "Collect repositories" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Collect repositories" })).toBeDisabled();
     expect(
       screen.queryByRole("menuitem", { name: "You can’t collect this repository." }),
     ).toBeNull();
@@ -734,6 +731,59 @@ describe("components", () => {
     await user.click(screen.getByRole("menuitem", { name: "Collect this repository" }));
     await waitFor(() => expectCollectionPost(api, 13));
     expect(api).not.toHaveBeenCalledWith("/api/v1/repositories/8/collections", expect.anything());
+  });
+
+  it.each([
+    "/admin/repositories?repository=repo",
+    "/me/repositories",
+    "/admin/owners/KHolodilin/badges?repository=repo",
+    "/KHolodilin/repo/not-found",
+  ])("has no global Collect fallback at %s", async (path) => {
+    const user = userEvent.setup();
+    api.mockImplementation(withAdminOwners(() => Promise.resolve(dashboardReady)));
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path="*" element={<p>page</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Account menu" }));
+    expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
+    expect(
+      screen.queryByRole("menuitem", { name: /collect|select repositories first/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("does not dispatch a different batch from the one advertised by the owner menu", async () => {
+    const user = userEvent.setup();
+    let rows = dashboardReady.repositories;
+    api.mockImplementation(
+      withAdminOwners(() => Promise.resolve({ lastSyncAt: null, repositories: rows })),
+    );
+    render(
+      <MemoryRouter initialEntries={["/admin/owners/KHolodilin/repositories"]}>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path="*" element={<p>page</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Account menu" }));
+    const collect = await screen.findByRole("menuitem", { name: "Collect 1 repository" });
+    rows = [{ ...dashboardReady.repositories[0], id: 8, fullName: "KHolodilin/changed" }];
+    await user.click(collect);
+    expect(await screen.findByText(/Repository selection changed/)).toBeVisible();
+    expect(api).not.toHaveBeenCalledWith(
+      expect.stringContaining("/collections"),
+      expect.anything(),
+    );
+    await user.click(screen.getByRole("button", { name: "Account menu" }));
+    await user.click(screen.getByRole("menuitem", { name: "Collect 1 repository" }));
+    await waitFor(() => expectCollectionPost(api, 8));
   });
 
   it("does not collect when no repository is tracked", async () => {

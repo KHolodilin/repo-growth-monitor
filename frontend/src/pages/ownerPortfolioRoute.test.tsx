@@ -49,6 +49,114 @@ const ownerDashboard = {
 };
 
 describe("owner portfolio route", () => {
+  it("uses the account Repositories selection for counts and POST targets, not the home union", async () => {
+    sessionStorage.clear();
+    const user = userEvent.setup();
+    const makeRepo = (id: number, login: string, name: string) => ({
+      ...repository,
+      id,
+      name,
+      fullName: `${login}/${name}`,
+      owner: { ...repository.owner, login },
+    });
+    const repos = [
+      makeRepo(11, "northstar", "audit-ledger"),
+      makeRepo(12, "northstar", "core"),
+      makeRepo(21, "quasar", "tools"),
+      makeRepo(31, "atlas-13", "core"),
+    ];
+    const recorded: number[] = [];
+    loadMe.mockResolvedValue({ ...admin, ownerLogin: "northstar" });
+    api.mockImplementation((path: string, init?: RequestInit) => {
+      const { pathname, searchParams } = new URL(path, "http://localhost");
+      if (pathname === "/api/v1/me/admin-owners") {
+        return Promise.resolve([
+          { id: 1, login: "northstar", type: "User", canManageGitHubAccess: true },
+          { id: 2, login: "quasar", type: "User", canManageGitHubAccess: true },
+        ]);
+      }
+      if (pathname === "/api/v1/admin/system/status") return Promise.resolve({ tokenState: "OK" });
+      if (pathname === "/api/v1/collection-status") {
+        return Promise.resolve({
+          lastSyncAt: null,
+          repositories: repos
+            .filter((repo) => repo.trackingEnabled)
+            .map(({ id, fullName }) => ({ id, fullName, collectionStatus: null, jobs: [] })),
+        });
+      }
+      if (pathname === "/api/v1/admin/repositories") return Promise.resolve(repos.slice());
+      if (pathname === "/api/v1/admin/repositories/12/tracking" && init?.method === "POST") {
+        repos[1] = { ...repos[1], trackingEnabled: false };
+        return Promise.resolve(repos[1]);
+      }
+      const collection = pathname.match(/^\/api\/v1\/repositories\/(\d+)\/collections$/);
+      if (collection && init?.method === "POST") {
+        expect(new Headers(init.headers).get("Idempotency-Key")).toBeTruthy();
+        recorded.push(Number(collection[1]));
+        return Promise.resolve({});
+      }
+      if (pathname === "/api/v1/owners") {
+        const login = searchParams.get("login");
+        return Promise.resolve({
+          items: login ? [{ ownerId: "1", login }] : [],
+          nextCursor: null,
+        });
+      }
+      if (pathname === "/api/v1/owners/1/repositories") {
+        return Promise.resolve({ items: [{ repositoryId: "11", name: "audit-ledger" }] });
+      }
+      if (pathname === "/api/v1/repositories/11") return Promise.resolve(repos[0]);
+      if (pathname.endsWith("/traffic/kpi")) {
+        const zero = { value: 0 };
+        return Promise.resolve({
+          metrics: { views: zero, visitors: zero, clones: zero, uniqueCloners: zero },
+        });
+      }
+      return Promise.resolve([]);
+    });
+    render(
+      <MemoryRouter initialEntries={["/?sort=stars&order=desc&limit=25"]}>
+        <App />
+      </MemoryRouter>,
+    );
+    const openAccount = async () =>
+      user.click(await screen.findByRole("button", { name: "Account menu" }));
+    const collect = async (label: string, ids: number[]) => {
+      recorded.length = 0;
+      const item = await screen.findByRole("menuitem", { name: label });
+      await waitFor(() => expect(item).toBeEnabled());
+      await user.click(item);
+      await waitFor(() => expect(recorded).toEqual(ids));
+    };
+
+    await openAccount();
+    await collect("Collect 3 repositories", [11, 12, 21]);
+    await openAccount();
+    await user.click(screen.getByRole("menuitem", { name: "Repositories" }));
+    expect(await screen.findByRole("heading", { name: "northstar repositories" })).toBeVisible();
+    await user.type(screen.getByRole("textbox", { name: "Search repositories" }), "ledger");
+    expect(screen.queryByRole("link", { name: "core" })).not.toBeInTheDocument();
+    await openAccount();
+    await collect("Collect 2 repositories", [11, 12]);
+    await user.clear(screen.getByRole("textbox", { name: "Search repositories" }));
+    await user.click(screen.getByRole("link", { name: "audit-ledger" }));
+    await openAccount();
+    await collect("Collect this repository", [11]);
+    await openAccount();
+    await user.click(screen.getByRole("menuitem", { name: "Repositories" }));
+    expect(await screen.findByRole("heading", { name: "northstar repositories" })).toBeVisible();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(true);
+    await user.click(screen.getByRole("checkbox", { name: /core/ }));
+    confirm.mockRestore();
+    await openAccount();
+    await collect("Collect 1 repository", [11]);
+    await user.click(screen.getByRole("button", { name: "Switch owner" }));
+    await user.click(await screen.findByRole("option", { name: "quasar" }));
+    expect(await screen.findByRole("heading", { name: "quasar repositories" })).toBeVisible();
+    await openAccount();
+    await collect("Collect 1 repository", [21]);
+  });
+
   it.each([
     ["atlas-13", false],
     ["atlas-18", false],
