@@ -439,9 +439,7 @@ function AuthChrome({
         >
           <div className="border-b px-3 py-2.5">
             <div className="font-medium text-foreground">{identity}</div>
-            {roleLabel && (
-              <div className="mt-0.5 text-xs text-muted-foreground">{roleLabel}</div>
-            )}
+            {roleLabel && <div className="mt-0.5 text-xs text-muted-foreground">{roleLabel}</div>}
           </div>
           <NavLink
             to={repositoriesHref}

@@ -59,9 +59,7 @@ describe("Layout auth chrome", () => {
         </AuthProvider>
       </MemoryRouter>,
     );
-    expect(
-      await screen.findByRole("link", { name: "Sign in with GitHub" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Sign in with GitHub" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Dashboard" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Repositories" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Account menu" })).not.toBeInTheDocument();
@@ -136,14 +134,14 @@ describe("Layout auth chrome", () => {
     );
     expect(screen.queryByRole("menuitem", { name: "My repositories" })).not.toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "My GitHub access" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Owner repositories" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Owner GitHub access" })).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("menuitem", { name: "Owner repositories" }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("menuitem", { name: "Repositories" }).querySelector("svg"),
+    ).toBeTruthy();
     expect(
-      screen.queryByRole("menuitem", { name: "Owner GitHub access" }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Repositories" }).querySelector("svg")).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: "GitHub access" }).querySelector("svg")).toBeTruthy();
+      screen.getByRole("menuitem", { name: "GitHub access" }).querySelector("svg"),
+    ).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Badges" }).querySelector("svg")).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Sign out" }).querySelector("svg")).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /Collect/ })).toBeInTheDocument();

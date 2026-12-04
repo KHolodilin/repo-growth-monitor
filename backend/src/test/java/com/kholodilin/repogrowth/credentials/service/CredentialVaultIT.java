@@ -14,6 +14,7 @@ import com.kholodilin.repogrowth.identity.security.*;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
 import com.kholodilin.repogrowth.identity.security.SecurityAuthorities;
 import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
+import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
 import java.time.*;
@@ -58,7 +59,9 @@ class CredentialVaultIT extends AbstractPostgresTest {
   @Autowired JsonMapper json;
   @Autowired UserAccountService users;
   @Autowired MockUserCatalog catalog;
+  @Autowired OwnerAdminService ownerAdmins;
   long repositoryId;
+  long ownerId;
   AuthorizationScope scope;
 
   @BeforeEach
@@ -67,7 +70,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
         "TRUNCATE collector_node_health,collection_history_mapping,collector_snapshot_header,github_budget_receipt,github_request_permit,github_budget,github_credential_version,github_credential,repository_credential,collection_request_command,idempotency_records,collector_result_receipt,collector_dispatch,collection_attempt,collection_task,collection_request,collector_node RESTART IDENTITY");
     wipeRepositoryData(jdbcClient);
     catalog.syncMissingUsers();
-    long owner =
+    ownerId =
         jdbc.queryForObject(
             "INSERT INTO github_owner(github_id,login,owner_type) VALUES (101,'KHolodilin','USER') RETURNING id",
             Long.class);
@@ -75,7 +78,9 @@ class CredentialVaultIT extends AbstractPostgresTest {
         jdbc.queryForObject(
             "INSERT INTO repository(github_id,owner_id,name,full_name,visibility,tracking_enabled) VALUES (202,?,'repo-growth-monitor','KHolodilin/repo-growth-monitor','PUBLIC',true) RETURNING id",
             Long.class,
-            owner);
+            ownerId);
+    var admin = users.findByIssuerAndSub(MockUserCatalog.ISSUER, "admin").orElseThrow();
+    ownerAdmins.grant(admin.id(), ownerId);
     vault.rotate("github-main", "github-secret-v1", null);
     scope = vault.bind(repositoryId, "github-main");
   }

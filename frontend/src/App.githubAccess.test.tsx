@@ -201,4 +201,3 @@ describe("App GitHub access routes", () => {
     expect(await screen.findByRole("heading", { name: "Sign in required" })).toBeInTheDocument();
   });
 });
-

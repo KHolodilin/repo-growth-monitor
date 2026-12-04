@@ -31,7 +31,6 @@ vi.mock("./lib/ownerGitHubAccessApi", async (importOriginal) => {
   return { ...actual, listAdminOwners };
 });
 
-
 vi.mock("./lib/badges/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./lib/badges/api")>();
   return {

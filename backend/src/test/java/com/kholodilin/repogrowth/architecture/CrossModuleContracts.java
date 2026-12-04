@@ -287,7 +287,10 @@ public final class CrossModuleContracts {
         out,
         "collection",
         "identity",
-        "collection requests are scoped to accounts and authorized through identity security",
+        "collection requests are scoped to accounts and authorized through identity security;"
+            + " refresh discovery is limited to assigned owners",
+        "model.AppUser",
+        "model.OwnerAdminAssignment",
         "service.UserAccountService",
         "service.OwnerAdminService",
         "security..");

@@ -15,6 +15,7 @@ import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
+import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
 import java.time.Instant;
@@ -44,6 +45,7 @@ class AuthSecurityIT extends AbstractPostgresTest {
   @Autowired MockMvc mockMvc;
   @Autowired UserAccountService users;
   @Autowired MockUserCatalog catalog;
+  @Autowired OwnerAdminService ownerAdmins;
   @Autowired JdbcClient jdbcClient;
   @Autowired GitHubOwnerJdbcRepository owners;
   @Autowired RepositoryJdbcRepository repositories;
@@ -55,15 +57,19 @@ class AuthSecurityIT extends AbstractPostgresTest {
   }
 
   private long repositoryId;
+  private long ownerId;
 
   private void seedRepository13() {
     if (repositories.findById(13).isPresent()) {
       repositoryId = 13;
+      ownerId = repositories.findById(13).orElseThrow().ownerId();
+      grantAdminOwnerAssignment();
       return;
     }
     GitHubOwner owner =
         owners.upsert(
             913L, "auth-it-owner", OwnerType.USER, null, "https://github.com/auth-it-owner");
+    ownerId = owner.id();
     Repository repository =
         repositories.upsertKeepingTracking(
             new Repository(
@@ -106,6 +112,12 @@ class AuthSecurityIT extends AbstractPostgresTest {
           .optional();
     }
     repositoryId = 13;
+    grantAdminOwnerAssignment();
+  }
+
+  private void grantAdminOwnerAssignment() {
+    AppUser admin = users.findByIssuerAndSub(MockUserCatalog.ISSUER, "admin").orElseThrow();
+    ownerAdmins.grant(admin.id(), ownerId);
   }
 
   @Test
