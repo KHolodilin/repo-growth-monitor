@@ -1,0 +1,37 @@
+databaseChangeLog:
+  - changeSet:
+      id: 027-nullable-watchers
+      author: rgm
+      changes:
+        - dropNotNullConstraint:
+            tableName: repository
+            columnName: watchers
+            columnDataType: INTEGER
+        - dropDefaultValue:
+            tableName: repository
+            columnName: watchers
+            columnDataType: INTEGER
+        - dropNotNullConstraint:
+            tableName: repository_daily_stats
+            columnName: watchers
+            columnDataType: INTEGER
+        - dropDefaultValue:
+            tableName: repository_daily_stats
+            columnName: watchers
+            columnDataType: INTEGER
+        - dropNotNullConstraint:
+            tableName: search_result
+            columnName: watchers
+            columnDataType: INTEGER
+        - dropDefaultValue:
+            tableName: search_result
+            columnName: watchers
+            columnDataType: INTEGER
+        - dropNotNullConstraint:
+            tableName: topic_result
+            columnName: watchers
+            columnDataType: INTEGER
+        - dropDefaultValue:
+            tableName: topic_result
+            columnName: watchers
+            columnDataType: INTEGER

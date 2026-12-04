@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, issue-209-public-dashboard-collector, github-user-onboarding]
   pull_request:
-    branches: [main]
+    branches: [main, issue-209-public-dashboard-collector]
 
 jobs:
   backend:
@@ -26,7 +26,21 @@ jobs:
         run: docker info
 
       - name: Test
-        run: mvn -B -f backend/pom.xml test
+        run: mvn -B test
+
+      - name: Mutation testing (PIT)
+        # Install reactor deps first (-DskipTests skips Surefire only on that step).
+        # Do not pass -DskipTests to pitest — it treats that as skipping mutation analysis.
+        #
+        # Gate is badges-scoped STRONGER @ 60% (pitest-badges + BadgesMutationLayerGateIT),
+        # owner GitHub access ≥70%, and personal-cabinet ≥71% (#254).
+        # *IT remains excluded in root pom so Testcontainers suites cannot hang minions.
+        run: |
+          mvn -B -pl backend -am install -DskipTests
+          mvn -B -pl backend org.pitest:pitest-maven:mutationCoverage@pitest-badges
+          mvn -B -pl backend org.pitest:pitest-maven:mutationCoverage@pitest-github-access
+          mvn -B -pl backend org.pitest:pitest-maven:mutationCoverage@pitest-user-cabinet
+          mvn -B -pl backend -Dtest=BadgesMutationLayerGateIT -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true test
 
       - name: Upload surefire reports on failure
         if: failure()
@@ -35,11 +49,22 @@ jobs:
           name: surefire-reports
           path: backend/target/surefire-reports/
 
+      - name: Upload PIT reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pit-reports
+          path: |
+            backend/target/pit-reports/
+            backend/target/pit-reports-badges/
+            backend/target/pit-reports-github-access/
+            backend/target/pit-reports-user-cabinet/
+
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: backend/target/site/jacoco/jacoco.xml
+          files: backend/target/site/jacoco/jacoco.xml,backend/target/site/jacoco-unit/jacoco.xml,collector-contracts/target/site/jacoco/jacoco.xml,github-collector/target/site/jacoco/jacoco.xml
           flags: backend
           fail_ci_if_error: false
 
@@ -59,10 +84,10 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Test
+      - name: Verify
         run: |
           npm ci
-          npm test
+          npm run verify
 
       - name: Upload Vitest coverage on failure
         if: failure()
@@ -78,3 +103,55 @@ jobs:
           files: frontend/coverage/lcov.info
           flags: frontend
           fail_ci_if_error: false
+
+  e2e:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    defaults:
+      run:
+        working-directory: e2e
+    env:
+      E2E_BASE_URL: http://localhost:8082
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node 26
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Start mock stack
+        working-directory: .
+        run: docker compose -f docker-compose.mock.yml up -d --build
+
+      - name: Wait for app
+        working-directory: .
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS "$E2E_BASE_URL/login" >/dev/null; then
+              exit 0
+            fi
+            sleep 5
+          done
+          docker compose -f docker-compose.mock.yml logs --tail=200
+          exit 1
+
+      - name: Install Playwright
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+
+      - name: Run E2E matrix smoke
+        run: npm test
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/

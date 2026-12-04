@@ -1,0 +1,109 @@
+package com.kholodilin.repogrowth.credentials.service;
+
+import com.kholodilin.collector.contracts.CollectorProtocol.AccessCheckObservation;
+import com.kholodilin.collector.contracts.CollectorProtocol.Failure;
+import com.kholodilin.collector.contracts.CollectorProtocol.JobState;
+import com.kholodilin.collector.contracts.CollectorProtocol.ResultDelivery;
+import com.kholodilin.repogrowth.credentials.model.UserGitHubAccessModels.CheckResponse;
+import com.kholodilin.repogrowth.credentials.model.UserGitHubAccessModels.LastCheck;
+import java.time.Instant;
+import java.util.UUID;
+
+/**
+ * Shared outcome mapping for owner- and user-scoped GitHub access checks. Keeps CPD from flagging
+ * the twin service apply/map helpers as copy-paste.
+ */
+final class GitHubAccessCheckMapping {
+
+  private GitHubAccessCheckMapping() {}
+
+  record Mapped(String state, String resultCode, String summary) {}
+
+  interface ResultWriter {
+    void write(String state, String resultCode, String summary, Instant checkedAt);
+  }
+
+  static void applyDelivery(ResultDelivery result, Instant checkedAt, ResultWriter writer) {
+    if (result.status() == JobState.FAILED) {
+      Mapped mapped = mapFailure(result.failure());
+      writer.write(mapped.state(), mapped.resultCode(), mapped.summary(), checkedAt);
+      return;
+    }
+    if (result.status() != JobState.SUCCEEDED || result.snapshot() == null) {
+      writer.write("UNAVAILABLE", "UNAVAILABLE", "Check result was incomplete.", checkedAt);
+      return;
+    }
+    AccessCheckObservation observation = result.snapshot().accessCheck();
+    if (observation == null) {
+      writer.write(
+          "UNAVAILABLE",
+          "UNAVAILABLE",
+          "Collector did not return an access check observation.",
+          checkedAt);
+      return;
+    }
+    Mapped mapped = mapObservation(observation);
+    writer.write(mapped.state(), mapped.resultCode(), mapped.summary(), checkedAt);
+  }
+
+  static Mapped mapObservation(AccessCheckObservation observation) {
+    String outcome = observation.outcome();
+    return switch (outcome) {
+      case "SUCCESS" -> new Mapped("SUCCESS", "SUCCESS", observation.summary());
+      case "NO_REPOS" -> new Mapped("NO_REPOS", "NO_REPOS", observation.summary());
+      case "TOKEN_REJECTED" ->
+          new Mapped("TOKEN_REJECTED", "TOKEN_REJECTED", observation.summary());
+      case "PARTIAL" -> new Mapped("PARTIAL", "PARTIAL", observation.summary());
+      case "RATE_LIMITED" -> new Mapped("RATE_LIMITED", "RATE_LIMITED", observation.summary());
+      case "UNAVAILABLE" -> new Mapped("UNAVAILABLE", "UNAVAILABLE", observation.summary());
+      default -> new Mapped("UNAVAILABLE", outcome, observation.summary());
+    };
+  }
+
+  static Mapped mapFailure(Failure failure) {
+    if (failure == null) {
+      return new Mapped(
+          "UNAVAILABLE", "UNAVAILABLE", "Collector failed while checking GitHub access.");
+    }
+    return switch (failure.code()) {
+      case RATE_LIMITED ->
+          new Mapped("RATE_LIMITED", "RATE_LIMITED", "GitHub rate limit blocked the access check.");
+      case AUTHENTICATION_FAILED, PERMISSION_DENIED ->
+          new Mapped("TOKEN_REJECTED", "TOKEN_REJECTED", "GitHub rejected the token.");
+      case SOURCE_UNAVAILABLE, DEADLINE_EXCEEDED, INTERNAL_ERROR ->
+          new Mapped(
+              "UNAVAILABLE",
+              failure.code().name(),
+              "Check temporarily unavailable. Try again later.");
+      default ->
+          new Mapped(
+              "UNAVAILABLE",
+              failure.code().name(),
+              failure.message() == null || failure.message().isBlank()
+                  ? "Check temporarily unavailable. Try again later."
+                  : failure.message());
+    };
+  }
+
+  static LastCheck userLastCheck(
+      UUID id,
+      long credentialVersion,
+      String state,
+      Instant checkedAt,
+      String resultCode,
+      String summary) {
+    return new LastCheck(id, credentialVersion, state, checkedAt, resultCode, summary);
+  }
+
+  static CheckResponse userCheckResponse(
+      UUID id,
+      long credentialVersion,
+      String state,
+      Instant checkedAt,
+      String resultCode,
+      String summary,
+      boolean coalesced) {
+    return new CheckResponse(
+        id, credentialVersion, state, checkedAt, resultCode, summary, coalesced);
+  }
+}

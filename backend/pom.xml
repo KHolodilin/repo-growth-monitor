@@ -5,10 +5,10 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.2</version>
-        <relativePath/>
+        <groupId>com.kholodilin</groupId>
+        <artifactId>repo-growth-monitor-parent</artifactId>
+        <version>0.4.1</version>
+        <relativePath>../pom.xml</relativePath>
     </parent>
 
     <groupId>com.kholodilin</groupId>
@@ -20,8 +20,18 @@
     <properties>
         <java.version>25</java.version>
         <springdoc.version>3.2.0</springdoc.version>
+        <!--
+          springdoc-openapi 3.2.0 still pulls org.webjars:swagger-ui:5.34.0 (bundled
+          DOMPurify 3.4.16: CVE-2026-116802/803/804). 5.34.1 ships DOMPurify 3.4.17.
+          Keep springdoc.swagger-ui.version in application.yml in sync (resource filter).
+        -->
+        <swagger-ui.version>5.34.1</swagger-ui.version>
         <wiremock.version>3.13.2</wiremock.version>
-        <jacoco.version>0.8.16</jacoco.version>
+        <archunit.version>1.4.1</archunit.version>
+        <pitest.skip>false</pitest.skip>
+        <dependency-check.skip>false</dependency-check.skip>
+        <pitest.target.classes>com.kholodilin.repogrowth.*</pitest.target.classes>
+        <pitest.target.tests>com.kholodilin.repogrowth.*</pitest.target.tests>
     </properties>
 
     <dependencyManagement>
@@ -33,10 +43,34 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+            <dependency>
+                <groupId>org.webjars</groupId>
+                <artifactId>swagger-ui</artifactId>
+                <version>${swagger-ui.version}</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 
     <dependencies>
+        <dependency>
+            <groupId>com.kholodilin</groupId>
+            <artifactId>collector-contracts</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.kholodilin</groupId>
+            <artifactId>spring-boot-idempotency-starter</artifactId>
+            <version>${idempotency-starter.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-core</artifactId>
+            <version>8.14.0</version>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
@@ -133,19 +167,74 @@
             <version>${wiremock.version}</version>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit-junit5</artifactId>
+            <version>${archunit.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>com.github.spotbugs</groupId>
+                    <artifactId>spotbugs-maven-plugin</artifactId>
+                    <configuration>
+                        <excludeFilterFile>${project.basedir}/spotbugs-exclude.xml</excludeFilterFile>
+                    </configuration>
+                </plugin>
+            </plugins>
+        </pluginManagement>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <configuration>
-                    <includes>
-                        <include>**/*Test.java</include>
-                        <include>**/*IT.java</include>
-                    </includes>
-                </configuration>
+                <executions>
+                    <!--
+                      Unit-only badges run first → jacoco-unit.exec for PACKAGE gates.
+                      Full *Test + *IT suite follows so CI `mvn test` BUNDLE ≥95% still
+                      counts integration coverage (same as today).
+                    -->
+                    <execution>
+                        <id>default-test</id>
+                        <phase>none</phase>
+                    </execution>
+                    <execution>
+                        <!--
+                          process-test-classes so jacoco report-unit/check-unit in the test
+                          phase always see jacoco-unit.exec, regardless of plugin order.
+                        -->
+                        <id>badges-unit-jacoco</id>
+                        <phase>process-test-classes</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>**/badges/**/*Test.java</include>
+                            </includes>
+                            <excludes>
+                                <exclude>**/*IT.java</exclude>
+                            </excludes>
+                            <argLine>@{jacoco.badges.unit.argLine}</argLine>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>unit-and-it</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>**/*Test.java</include>
+                                <include>**/*IT.java</include>
+                            </includes>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -163,25 +252,63 @@
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
-                <version>${jacoco.version}</version>
                 <executions>
                     <execution>
-                        <id>prepare-agent</id>
+                        <id>prepare-agent-badges-unit</id>
                         <goals>
                             <goal>prepare-agent</goal>
                         </goals>
+                        <configuration>
+                            <destFile>${project.build.directory}/jacoco-unit.exec</destFile>
+                            <propertyName>jacoco.badges.unit.argLine</propertyName>
+                            <append>false</append>
+                        </configuration>
                     </execution>
                     <execution>
-                        <id>report</id>
+                        <id>report-unit</id>
                         <phase>test</phase>
                         <goals>
                             <goal>report</goal>
                         </goals>
                         <configuration>
+                            <dataFile>${project.build.directory}/jacoco-unit.exec</dataFile>
+                            <outputDirectory>${project.build.directory}/site/jacoco-unit</outputDirectory>
                             <formats>
                                 <format>HTML</format>
                                 <format>XML</format>
                             </formats>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>check-unit</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                        <configuration>
+                            <dataFile>${project.build.directory}/jacoco-unit.exec</dataFile>
+                            <rules>
+                                <rule>
+                                    <element>PACKAGE</element>
+                                    <includes>
+                                        <include>com.kholodilin.repogrowth.badges.controller</include>
+                                        <include>com.kholodilin.repogrowth.badges.service</include>
+                                        <include>com.kholodilin.repogrowth.badges.service.render</include>
+                                        <include>com.kholodilin.repogrowth.badges.service.export</include>
+                                        <include>com.kholodilin.repogrowth.badges.service.metrics</include>
+                                        <include>com.kholodilin.repogrowth.badges.service.tracking</include>
+                                        <include>com.kholodilin.repogrowth.badges.repository</include>
+                                        <include>com.kholodilin.repogrowth.badges.configuration</include>
+                                    </includes>
+                                    <limits>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>0.95</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                            </rules>
                         </configuration>
                     </execution>
                     <execution>
@@ -216,8 +343,131 @@
                 </configuration>
             </plugin>
             <plugin>
+                <groupId>org.pitest</groupId>
+                <artifactId>pitest-maven</artifactId>
+                <executions>
+                    <!--
+                      Badges-scoped PIT for CI (explicit: ... mutationCoverage@pitest-badges).
+                      Global pitest-mutation (verify / CLI mutationCoverage) stays available locally;
+                      CI gates on this execution + BadgesMutationLayerGateIT, not full-repo score.
+                    -->
+                    <execution>
+                        <id>pitest-badges</id>
+                        <goals>
+                            <goal>mutationCoverage</goal>
+                        </goals>
+                        <configuration>
+                            <targetClasses>
+                                <param>com.kholodilin.repogrowth.badges.*</param>
+                            </targetClasses>
+                            <targetTests>
+                                <param>com.kholodilin.repogrowth.badges.*</param>
+                            </targetTests>
+                            <reportsDirectory>${project.build.directory}/pit-reports-badges</reportsDirectory>
+                            <mutationThreshold>60</mutationThreshold>
+                            <mutators>
+                                <mutator>STRONGER</mutator>
+                            </mutators>
+                            <timestampedReports>false</timestampedReports>
+                            <outputFormats>
+                                <param>HTML</param>
+                                <param>XML</param>
+                            </outputFormats>
+                        </configuration>
+                    </execution>
+                    <!--
+                      Owner GitHub access PIT (explicit):
+                      mvn -B -pl backend -am org.pitest:pitest-maven:mutationCoverage@pitest-github-access
+                    -->
+                    <execution>
+                        <id>pitest-github-access</id>
+                        <goals>
+                            <goal>mutationCoverage</goal>
+                        </goals>
+                        <configuration>
+                            <targetClasses>
+                                <param>com.kholodilin.repogrowth.credentials.service.OwnerGitHubAccess*</param>
+                                <param>com.kholodilin.repogrowth.identity.security.OwnerAccessPolicy</param>
+                                <param>com.kholodilin.repogrowth.identity.service.OwnerAdmin*</param>
+                            </targetClasses>
+                            <targetTests>
+                                <param>com.kholodilin.repogrowth.credentials.service.OwnerGitHubAccessServiceTest</param>
+                                <param>com.kholodilin.repogrowth.credentials.service.AccessCheckSchedulingUnavailableTest</param>
+                                <param>com.kholodilin.repogrowth.credentials.configuration.OwnerGitHubAccessMockSeedTest</param>
+                                <param>com.kholodilin.repogrowth.credentials.controller.OwnerGitHubAccessControllerTest</param>
+                                <param>com.kholodilin.repogrowth.identity.security.OwnerAccessPolicyTest</param>
+                                <param>com.kholodilin.repogrowth.identity.service.OwnerAdminServiceTest</param>
+                            </targetTests>
+                            <excludedTestClasses>
+                                <param>*IT</param>
+                                <param>*JdbcRepositoryTest</param>
+                            </excludedTestClasses>
+                            <reportsDirectory>${project.build.directory}/pit-reports-github-access</reportsDirectory>
+                            <mutationThreshold>70</mutationThreshold>
+                            <mutators>
+                                <mutator>STRONGER</mutator>
+                            </mutators>
+                            <timestampedReports>false</timestampedReports>
+                            <outputFormats>
+                                <param>HTML</param>
+                                <param>XML</param>
+                            </outputFormats>
+                        </configuration>
+                    </execution>
+                    <!--
+                      Personal cabinet PIT (#254):
+                      mvn -B -pl backend -am org.pitest:pitest-maven:mutationCoverage@pitest-user-cabinet
+                    -->
+                    <execution>
+                        <id>pitest-user-cabinet</id>
+                        <goals>
+                            <goal>mutationCoverage</goal>
+                        </goals>
+                        <configuration>
+                            <targetClasses>
+                                <param>com.kholodilin.repogrowth.credentials.service.UserGitHubAccess*</param>
+                                <param>com.kholodilin.repogrowth.credentials.service.UserMembership*</param>
+                                <param>com.kholodilin.repogrowth.credentials.controller.UserGitHubAccess*</param>
+                                <param>com.kholodilin.repogrowth.portfolio.service.UserCabinet*</param>
+                                <param>com.kholodilin.repogrowth.portfolio.controller.UserCabinet*</param>
+                                <param>com.kholodilin.repogrowth.identity.service.PersonalCabinetSignals</param>
+                            </targetClasses>
+                            <targetTests>
+                                <param>com.kholodilin.repogrowth.credentials.service.UserGitHubAccessServiceTest</param>
+                                <param>com.kholodilin.repogrowth.credentials.service.UserMembershipServiceTest</param>
+                                <param>com.kholodilin.repogrowth.credentials.controller.UserGitHubAccessControllerTest</param>
+                                <param>com.kholodilin.repogrowth.portfolio.service.UserCabinetServiceTest</param>
+                                <param>com.kholodilin.repogrowth.portfolio.controller.UserCabinetControllerTest</param>
+                            </targetTests>
+                            <excludedTestClasses>
+                                <param>*IT</param>
+                                <param>*JdbcRepositoryTest</param>
+                            </excludedTestClasses>
+                            <reportsDirectory>${project.build.directory}/pit-reports-user-cabinet</reportsDirectory>
+                            <mutationThreshold>71</mutationThreshold>
+                            <mutators>
+                                <mutator>STRONGER</mutator>
+                            </mutators>
+                            <timestampedReports>false</timestampedReports>
+                            <outputFormats>
+                                <param>HTML</param>
+                                <param>XML</param>
+                            </outputFormats>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>build-info</id>
+                        <goals>
+                            <goal>build-info</goal>
+                        </goals>
+                    </execution>
+                </executions>
                 <configuration>
                     <excludes>
                         <exclude>

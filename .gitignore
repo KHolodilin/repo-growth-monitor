@@ -32,6 +32,11 @@ frontend/node_modules/
 frontend/dist/
 frontend/.vite/
 frontend/coverage/
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/
+e2e/blob-report/
+e2e/playwright/.cache/
 
 # IDE
 .idea/
@@ -48,6 +53,9 @@ Thumbs.db
 .env.local
 *.pem
 
+# Local split RGM/Collector runtime (tokens, DB password, encryption keys)
+deploy/tmp/
+
 # Testcontainers
 .cache/
 
@@ -57,4 +65,34 @@ backups/
 .tools/
 
 backend/m2-cache/
+.m2-docker/
 
+# Agent/CI scratch only — dumps, cookies, probe scripts, reports (never repo root)
+tmp/
+
+target/
+
+# Belt-and-suspenders if something still lands at repo root instead of tmp/
+/_*
+/anon_cookies.txt
+/cookies*.txt
+/bundle*.js
+/c8080.txt
+/h8080.txt
+/headers.txt
+/login.html
+/login_*.txt
+/spa*.html
+/preview-*.png
+/preview_*.txt
+/preview_*.mjs
+/profile_*.json
+/top_*.json
+/widget_out.html
+/manual_empty.json
+/nested.json
+/node_modules/
+/repo-growth-monitor/
+
+# Frontend dist copied into backend during local Docker/image builds
+backend/src/main/resources/static/

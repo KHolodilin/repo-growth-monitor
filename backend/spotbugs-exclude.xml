@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter>
+  <!--
+    Response/DTO records expose List/Map snapshots. Call sites pass List.copyOf / stream.toList
+    (unmodifiable) or Jackson-owned collections; defensive copies on every accessor would thrash
+    JSON serialization without a security boundary gain inside the JVM.
+  -->
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+  </Match>
+
+  <!--
+    Spring @Service constructors validate required collaborators and fail fast with NPE/IAE.
+    CT_CONSTRUCTOR_THROW flags that pattern; final fields are assigned before any throw.
+  -->
+  <Match>
+    <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+    <Class name="com.kholodilin.repogrowth.collection.service.CollectionPlanner"/>
+  </Match>
+  <Match>
+    <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+    <Class name="com.kholodilin.repogrowth.collection.service.SearchPlanner"/>
+  </Match>
+  <Match>
+    <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+    <Class name="com.kholodilin.repogrowth.collection.service.TopicPlanner"/>
+  </Match>
+
+  <!-- JdbcTemplate.queryForObject is non-null or throws EmptyResultDataAccessException. -->
+  <Match>
+    <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+    <Class name="~com\.kholodilin\.repogrowth\.collection\.repository\..*"/>
+  </Match>
+
+  <!-- Security Authentication#getPrincipal / getAuthorities are non-null after successful auth. -->
+  <Match>
+    <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE,NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE"/>
+    <Class name="~com\.kholodilin\.repogrowth\.(administration|collection)\.controller\..*"/>
+  </Match>
+  <Match>
+    <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE,NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE"/>
+    <Class name="~com\.kholodilin\.repogrowth\.identity\.security\..*"/>
+  </Match>
+
+  <!-- HttpHeaders#getFirst after a null-headers guard. -->
+  <Match>
+    <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+    <Class name="com.kholodilin.repogrowth.collection.integration.CollectorTransport"/>
+  </Match>
+
+  <!-- SQL text blocks use real newlines; SpotBugs treats .formatted as a printf format. -->
+  <Match>
+    <Bug pattern="VA_FORMAT_STRING_USES_NEWLINE"/>
+    <Class name="com.kholodilin.repogrowth.common.config.NorthstarMockSeed"/>
+  </Match>
+
+  <!-- Re-entrant create(..., requested=null) after the requested==null guard is intentional. -->
+  <Match>
+    <Bug pattern="NP_LOAD_OF_KNOWN_NULL_VALUE"/>
+    <Class name="com.kholodilin.repogrowth.collection.service.CollectionRequestService"/>
+  </Match>
+</FindBugsFilter>
