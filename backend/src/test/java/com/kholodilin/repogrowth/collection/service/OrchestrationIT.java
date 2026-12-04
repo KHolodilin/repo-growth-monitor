@@ -22,6 +22,7 @@ import com.kholodilin.repogrowth.identity.security.*;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
 import com.kholodilin.repogrowth.identity.security.SecurityAuthorities;
 import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
+import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
 import java.time.*;
@@ -87,6 +88,7 @@ class OrchestrationIT extends AbstractPostgresTest {
   @Autowired MockMvc mvc;
   @Autowired UserAccountService users;
   @Autowired MockUserCatalog catalog;
+  @Autowired OwnerAdminService ownerAdmins;
   @Autowired ApplicationContext context;
   @Autowired DailyPlanner daily;
   @Autowired CollectionPlanner legacy;
@@ -120,6 +122,8 @@ class OrchestrationIT extends AbstractPostgresTest {
         "INSERT INTO collection_run(repository_id,business_date,status,planned_jobs) VALUES (?,'2020-01-01','SUCCESS',5)",
         repositoryId);
     catalog.syncMissingUsers();
+    AppUser admin = users.findByIssuerAndSub(MockUserCatalog.ISSUER, "admin").orElseThrow();
+    ownerAdmins.grant(admin.id(), owner);
   }
 
   @Test
