@@ -39,6 +39,32 @@ vi.mock("../lib/api", async (importOriginal) => {
   return { ...actual, api };
 });
 
+/** Switch-owner set used by Layout Collect/banner when api mocks omit /me/admin-owners. */
+const defaultAdminOwners = [
+  { id: 1, login: "KHolodilin", type: "User", canManageGitHubAccess: true },
+  { id: 2, login: "northstar", type: "User", canManageGitHubAccess: true },
+];
+
+function mockAdminOwners(path: string, owners = defaultAdminOwners): unknown | undefined {
+  if (String(path).includes("/me/admin-owners")) {
+    return owners;
+  }
+  return undefined;
+}
+
+function withAdminOwners(
+  impl: (path: string) => unknown,
+  owners = defaultAdminOwners,
+): (path: string) => unknown {
+  return (path: string) => {
+    const listed = mockAdminOwners(path, owners);
+    if (listed) {
+      return Promise.resolve(listed);
+    }
+    return impl(path);
+  };
+}
+
 function expectCollectionPost(apiMock: typeof api, repositoryId: number) {
   const call = apiMock.mock.calls.find(
     ([url]) => String(url) === `/api/v1/repositories/${repositoryId}/collections`,
@@ -110,6 +136,10 @@ describe("components", () => {
   it("collects from the header and reports sync failures", async () => {
     const user = userEvent.setup();
     api.mockImplementation((path: string) => {
+      const owners = mockAdminOwners(path);
+      if (owners) {
+        return Promise.resolve(owners);
+      }
       if (String(path).includes("/collections") || /\/collect(?:\?|$)/.test(String(path))) {
         return Promise.resolve({});
       }
@@ -144,6 +174,10 @@ describe("components", () => {
     let hold = true;
     const waiters: Array<(value: unknown) => void> = [];
     api.mockImplementation((path: string) => {
+      const owners = mockAdminOwners(path);
+      if (owners) {
+        return Promise.resolve(owners);
+      }
       if (String(path).includes("/collections") || /\/collect(?:\?|$)/.test(String(path))) {
         return new Promise((resolve) => {
           if (!hold) {
@@ -165,7 +199,7 @@ describe("components", () => {
       </MemoryRouter>,
     );
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
-    await user.click(screen.getByRole("menuitem", { name: "Collect 1 repository" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Collect 1 repository" }));
     // Progress stays on home / admin while a manual run is watched (#246).
     expect(screen.getByText("Collected 0 of 1")).toBeInTheDocument();
     home.unmount();
@@ -180,7 +214,7 @@ describe("components", () => {
       </MemoryRouter>,
     );
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
-    await user.click(screen.getByRole("menuitem", { name: "Collect 1 repository" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Collect 1 repository" }));
     expect(screen.getByText("Collected 0 of 1")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Account menu" }));
     expect(screen.getByRole("menuitem", { name: "Collect 1 repository" })).toBeDisabled();
@@ -195,12 +229,14 @@ describe("components", () => {
     });
     pending.unmount();
 
-    api.mockImplementation((path: string) => {
-      if (String(path).includes("/collections") || /\/collect(?:\?|$)/.test(String(path))) {
-        return Promise.reject(new Error("busy"));
-      }
-      return Promise.resolve(dashboardReady);
-    });
+    api.mockImplementation(
+      withAdminOwners((path: string) => {
+        if (String(path).includes("/collections") || /\/collect(?:\?|$)/.test(String(path))) {
+          return Promise.reject(new Error("busy"));
+        }
+        return Promise.resolve(dashboardReady);
+      }),
+    );
     const failed = render(
       <MemoryRouter>
         <Routes>
@@ -215,12 +251,14 @@ describe("components", () => {
     expect(await screen.findByText("busy")).toBeInTheDocument();
     failed.unmount();
 
-    api.mockImplementation((path: string) => {
-      if (String(path).includes("/collections") || /\/collect(?:\?|$)/.test(String(path))) {
-        return Promise.reject(new Error("nope"));
-      }
-      return Promise.resolve({ lastSyncAt: null });
-    });
+    api.mockImplementation(
+      withAdminOwners((path: string) => {
+        if (String(path).includes("/collections") || /\/collect(?:\?|$)/.test(String(path))) {
+          return Promise.reject(new Error("nope"));
+        }
+        return Promise.resolve({ lastSyncAt: null });
+      }),
+    );
     const empty = render(
       <MemoryRouter>
         <Routes>
@@ -237,13 +275,15 @@ describe("components", () => {
     expect(screen.getByRole("button", { name: "About data" })).toBeInTheDocument();
     empty.unmount();
 
-    api.mockImplementation((path: string) => {
-      if (String(path).includes("/collections") || /\/collect(?:\?|$)/.test(String(path))) {
-        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- non-Error path
-        return Promise.reject({ reason: "nope" });
-      }
-      return Promise.resolve(dashboardReady);
-    });
+    api.mockImplementation(
+      withAdminOwners((path: string) => {
+        if (String(path).includes("/collections") || /\/collect(?:\?|$)/.test(String(path))) {
+          // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- non-Error path
+          return Promise.reject({ reason: "nope" });
+        }
+        return Promise.resolve(dashboardReady);
+      }),
+    );
     const plain = render(
       <MemoryRouter>
         <Routes>
@@ -295,12 +335,14 @@ describe("components", () => {
         { ...dashboardReady.repositories[0], id: 8, fullName: "KHolodilin/other" },
       ],
     };
-    api.mockImplementation((path: string) => {
-      if (String(path).includes("/collections") || /\/collect(?:\?|$)/.test(String(path))) {
-        return Promise.resolve({});
-      }
-      return Promise.resolve(portfolio);
-    });
+    api.mockImplementation(
+      withAdminOwners((path: string) => {
+        if (String(path).includes("/collections") || /\/collect(?:\?|$)/.test(String(path))) {
+          return Promise.resolve({});
+        }
+        return Promise.resolve(portfolio);
+      }),
+    );
     const repo = render(
       <MemoryRouter initialEntries={["/admin/repositories/13/traffic/history"]}>
         <Routes>
@@ -317,12 +359,14 @@ describe("components", () => {
     repo.unmount();
 
     api.mockClear();
-    api.mockImplementation((path: string) => {
-      if (String(path).includes("/collections") || /\/collect(?:\?|$)/.test(String(path))) {
-        return Promise.resolve({});
-      }
-      return Promise.resolve(portfolio);
-    });
+    api.mockImplementation(
+      withAdminOwners((path: string) => {
+        if (String(path).includes("/collections") || /\/collect(?:\?|$)/.test(String(path))) {
+          return Promise.resolve({});
+        }
+        return Promise.resolve(portfolio);
+      }),
+    );
     render(
       <MemoryRouter initialEntries={["/admin/repositories"]}>
         <Routes>
@@ -349,37 +393,43 @@ describe("components", () => {
     let phase: "running" | "done" = "running";
     let failPoll = false;
     let bare = false;
-    api.mockImplementation((path: string) => {
-      if (failPoll) {
-        return Promise.reject(new Error("poll failed"));
-      }
-      if (bare || String(path).includes("/collections") || /\/collect(?:\?|$)/.test(String(path))) {
-        return Promise.resolve(bare ? { lastSyncAt: null } : {});
-      }
-      const running = phase === "running";
-      return Promise.resolve({
-        ...dashboardReady,
-        repositories: [
-          {
-            ...dashboardReady.repositories[0],
-            collectionStatus: running ? "RUNNING" : "SUCCESS",
-            jobs: running
-              ? [
-                  { jobType: "TRAFFIC", status: "SUCCESS" },
-                  { jobType: "REFERRERS", status: "FAILED", errorMessage: "rate limit" },
-                ]
-              : [{ jobType: "TRAFFIC", status: "SUCCESS" }],
-          },
-          {
-            ...dashboardReady.repositories[0],
-            id: 8,
-            fullName: "KHolodilin/other",
-            collectionStatus: "SUCCESS",
-            jobs: [],
-          },
-        ],
-      });
-    });
+    api.mockImplementation(
+      withAdminOwners((path: string) => {
+        if (failPoll) {
+          return Promise.reject(new Error("poll failed"));
+        }
+        if (
+          bare ||
+          String(path).includes("/collections") ||
+          /\/collect(?:\?|$)/.test(String(path))
+        ) {
+          return Promise.resolve(bare ? { lastSyncAt: null } : {});
+        }
+        const running = phase === "running";
+        return Promise.resolve({
+          ...dashboardReady,
+          repositories: [
+            {
+              ...dashboardReady.repositories[0],
+              collectionStatus: running ? "RUNNING" : "SUCCESS",
+              jobs: running
+                ? [
+                    { jobType: "TRAFFIC", status: "SUCCESS" },
+                    { jobType: "REFERRERS", status: "FAILED", errorMessage: "rate limit" },
+                  ]
+                : [{ jobType: "TRAFFIC", status: "SUCCESS" }],
+            },
+            {
+              ...dashboardReady.repositories[0],
+              id: 8,
+              fullName: "KHolodilin/other",
+              collectionStatus: "SUCCESS",
+              jobs: [],
+            },
+          ],
+        });
+      }),
+    );
     const view = render(
       <MemoryRouter initialEntries={["/admin/repositories/13"]}>
         <Routes>
@@ -423,7 +473,7 @@ describe("components", () => {
     clear.mockRestore();
   });
 
-  it("keeps Collect N stable and shows progress on admin during a multi-owner run", async () => {
+  it("keeps Collect N to Switch-owner repos on admin, not the whole seed", async () => {
     const user = userEvent.setup();
     const mixed = {
       lastSyncAt: "2026-09-23T06:00:00Z",
@@ -452,17 +502,23 @@ describe("components", () => {
       ],
     };
     const statusCalls: string[] = [];
-    api.mockImplementation((path: string) => {
-      const url = String(path);
-      if (url.includes("/collections") || /\/collect(?:\?|$)/.test(url)) {
-        return Promise.resolve({});
-      }
-      if (url.includes("/collection-status")) {
-        statusCalls.push(url);
+    const switchOwners = [
+      { id: 1, login: "northstar", type: "User", canManageGitHubAccess: true },
+      { id: 2, login: "quasar", type: "User", canManageGitHubAccess: true },
+    ];
+    api.mockImplementation(
+      withAdminOwners((path: string) => {
+        const url = String(path);
+        if (url.includes("/collections") || /\/collect(?:\?|$)/.test(url)) {
+          return Promise.resolve({});
+        }
+        if (url.includes("/collection-status")) {
+          statusCalls.push(url);
+          return Promise.resolve(mixed);
+        }
         return Promise.resolve(mixed);
-      }
-      return Promise.resolve(mixed);
-    });
+      }, switchOwners),
+    );
 
     const adminView = render(
       <MemoryRouter initialEntries={["/admin/owners/northstar/repositories"]}>
@@ -474,8 +530,11 @@ describe("components", () => {
       </MemoryRouter>,
     );
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
-    expect(screen.getByRole("menuitem", { name: "Collect 10 repositories" })).toBeEnabled();
-    expect(await screen.findByText("Collected 8 of 10")).toBeInTheDocument();
+    // other-owner/* seed rows must not inflate Collect / Collected N.
+    expect(
+      await screen.findByRole("menuitem", { name: "Collect 2 repositories" }),
+    ).toBeEnabled();
+    expect(await screen.findByText("Collected 0 of 2")).toBeInTheDocument();
     expect(statusCalls.every((url) => url === "/api/v1/collection-status")).toBe(true);
     expect(statusCalls.some((url) => url.includes("owner="))).toBe(false);
     adminView.unmount();
@@ -496,7 +555,6 @@ describe("components", () => {
     await waitFor(() => expectCollectionPost(api, 1));
     expectCollectionPost(api, 2);
     expect(api).not.toHaveBeenCalledWith("/api/v1/repositories/10/collections", expect.anything());
-    // Same unscoped feed after owner Collect — count stays owner-target size, not all-tracked.
     await user.click(screen.getByRole("button", { name: "Account menu" }));
     expect(screen.getByRole("menuitem", { name: "Collect 2 repositories" })).toBeInTheDocument();
     expect(statusCalls.every((url) => !url.includes("owner="))).toBe(true);
@@ -530,18 +588,20 @@ describe("components", () => {
       })),
     };
     let statusCalls = 0;
-    api.mockImplementation((path: string) => {
-      if (!String(path).includes("/collection-status")) {
-        return Promise.resolve({});
-      }
-      statusCalls += 1;
-      if (statusCalls === 1) {
-        return Promise.resolve(runningOne);
-      }
-      return new Promise((resolve) => {
-        pollResolvers.push(resolve);
-      });
-    });
+    api.mockImplementation(
+      withAdminOwners((path: string) => {
+        if (!String(path).includes("/collection-status")) {
+          return Promise.resolve({});
+        }
+        statusCalls += 1;
+        if (statusCalls === 1) {
+          return Promise.resolve(runningOne);
+        }
+        return new Promise((resolve) => {
+          pollResolvers.push(resolve);
+        });
+      }),
+    );
 
     render(
       <MemoryRouter initialEntries={["/admin/repositories"]}>
@@ -593,12 +653,14 @@ describe("components", () => {
         { ...dashboardReady.repositories[0], id: 8, fullName: "KHolodilin/other" },
       ],
     };
-    api.mockImplementation((path: string) => {
-      if (String(path).includes("/collections") || /\/collect(?:\?|$)/.test(String(path))) {
-        return Promise.resolve({});
-      }
-      return Promise.resolve(portfolio);
-    });
+    api.mockImplementation(
+      withAdminOwners((path: string) => {
+        if (String(path).includes("/collections") || /\/collect(?:\?|$)/.test(String(path))) {
+          return Promise.resolve({});
+        }
+        return Promise.resolve(portfolio);
+      }),
+    );
     render(
       <MemoryRouter initialEntries={["/UnknownOwner/missing-repo"]}>
         <Routes>
@@ -610,7 +672,9 @@ describe("components", () => {
     );
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
     // Rows loaded but path does not match — Collect must stay disabled (no collect-all).
-    expect(screen.getByRole("menuitem", { name: "Collect 2 repositories" })).toBeDisabled();
+    expect(
+      await screen.findByRole("menuitem", { name: "Collect 2 repositories" }),
+    ).toBeDisabled();
     expect(api).not.toHaveBeenCalledWith(
       expect.stringMatching(/\/repositories\/\d+\/collections$/),
       expect.anything(),
@@ -619,12 +683,14 @@ describe("components", () => {
 
   it("collects a named HTML repository path using loaded rows", async () => {
     const user = userEvent.setup();
-    api.mockImplementation((path: string) => {
-      if (String(path).includes("/collections") || /\/collect(?:\?|$)/.test(String(path))) {
-        return Promise.resolve({});
-      }
-      return Promise.resolve(dashboardReady);
-    });
+    api.mockImplementation(
+      withAdminOwners((path: string) => {
+        if (String(path).includes("/collections") || /\/collect(?:\?|$)/.test(String(path))) {
+          return Promise.resolve({});
+        }
+        return Promise.resolve(dashboardReady);
+      }),
+    );
     render(
       <MemoryRouter
         initialEntries={[
@@ -647,19 +713,21 @@ describe("components", () => {
   it("does not collect when no repository is tracked", async () => {
     const user = userEvent.setup();
     let release: (value: unknown) => void = () => undefined;
-    let calls = 0;
-    api.mockImplementation((path: string) => {
-      if (String(path).includes("/collections") || /\/collect(?:\?|$)/.test(String(path))) {
-        return Promise.resolve({});
-      }
-      calls += 1;
-      if (calls === 1) {
-        return new Promise((resolve) => {
-          release = resolve;
-        });
-      }
-      return Promise.resolve({ lastSyncAt: null });
-    });
+    let statusCalls = 0;
+    api.mockImplementation(
+      withAdminOwners((path: string) => {
+        if (String(path).includes("/collections") || /\/collect(?:\?|$)/.test(String(path))) {
+          return Promise.resolve({});
+        }
+        statusCalls += 1;
+        if (statusCalls === 1) {
+          return new Promise((resolve) => {
+            release = resolve;
+          });
+        }
+        return Promise.resolve({ lastSyncAt: null, repositories: [] });
+      }),
+    );
     render(
       <MemoryRouter>
         <Routes>
@@ -670,9 +738,10 @@ describe("components", () => {
       </MemoryRouter>,
     );
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
+    // Status still pending → rows null → Collect label stays generic.
     await user.click(screen.getByRole("menuitem", { name: "Collect repositories" }));
-    await waitFor(() => expect(calls).toBeGreaterThan(1));
-    expect(api).not.toHaveBeenCalledWith(expect.stringContaining("/collect"), expect.anything());
+    await waitFor(() => expect(statusCalls).toBeGreaterThan(1));
+    expect(api).not.toHaveBeenCalledWith(expect.stringContaining("/collections"), expect.anything());
     release({ lastSyncAt: "2026-09-23T06:00:00Z", repositories: [] });
     await user.click(screen.getByRole("button", { name: "Account menu" }));
     expect(

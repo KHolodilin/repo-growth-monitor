@@ -48,6 +48,19 @@ const registeredMe = {
   actions: [],
 };
 
+/** Alpha for menu hrefs + KHolodilin so Collect matches dashboardReady fixtures. */
+const adminOwnersForFixtures = [
+  { id: 1, login: "Alpha", type: "USER", canManageGitHubAccess: true },
+  { id: 2, login: "KHolodilin", type: "USER", canManageGitHubAccess: true },
+];
+
+function resolveAdminApi(path: string, owners = adminOwnersForFixtures) {
+  if (String(path).includes("/api/v1/me/admin-owners")) {
+    return Promise.resolve(owners);
+  }
+  return Promise.resolve(dashboardReady);
+}
+
 describe("Layout auth chrome", () => {
   it("keeps only the account menu in the header and roles the menu items", async () => {
     const user = userEvent.setup();
@@ -96,14 +109,7 @@ describe("Layout auth chrome", () => {
     cleanup();
 
     loadMe.mockResolvedValue(adminMe);
-    api.mockImplementation((path: string) => {
-      if (String(path).includes("/api/v1/me/admin-owners")) {
-        return Promise.resolve([
-          { id: 1, login: "Alpha", type: "USER", canManageGitHubAccess: true },
-        ]);
-      }
-      return Promise.resolve(dashboardReady);
-    });
+    api.mockImplementation((path: string) => resolveAdminApi(path));
     render(
       <MemoryRouter>
         <AuthProvider>
@@ -149,7 +155,7 @@ describe("Layout auth chrome", () => {
     ).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Badges" }).querySelector("svg")).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Sign out" }).querySelector("svg")).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: /Collect/ })).toBeInTheDocument();
+    expect(await screen.findByRole("menuitem", { name: /Collect/ })).toBeInTheDocument();
     signOut.mockResolvedValue(undefined);
     await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
     await waitFor(() => expect(signOut).toHaveBeenCalled());
@@ -252,7 +258,7 @@ describe("Layout auth chrome", () => {
       ) {
         return Promise.reject(new ApiError(401, "Authentication required"));
       }
-      return Promise.resolve(dashboardReady);
+      return resolveAdminApi(path);
     });
     loadMe.mockResolvedValue(adminMe);
     render(
@@ -268,7 +274,7 @@ describe("Layout auth chrome", () => {
     );
     expect(await screen.findByRole("button", { name: "Account menu" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Account menu" }));
-    await user.click(screen.getByRole("menuitem", { name: /Collect/ }));
+    await user.click(await screen.findByRole("menuitem", { name: /Collect/ }));
     expect(await screen.findByText(/Session expired/)).toBeInTheDocument();
   });
 
