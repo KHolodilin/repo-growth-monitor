@@ -13,6 +13,7 @@ import {
   collectButtonLabel,
   collectionInProgress,
   headerProgress,
+  rowsForCollectTarget,
   type ProgressRow,
 } from "../lib/collectProgress";
 import {
@@ -66,13 +67,13 @@ export function Layout() {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [githubAccessHref, setGithubAccessHref] = useState<string | null>(null);
   const [menuOwnerLogin, setMenuOwnerLogin] = useState<string | null>(me.ownerLogin);
-  // Always poll unscoped status; scope Collect target + banner denominator from the path.
-  const progressRows = rowsForCollectTarget(rows ?? [], ownerScope);
+  // null until /me/admin-owners loads — never treat the whole-instance seed as Collect scope.
+  const [manageableOwners, setManageableOwners] = useState<string[] | null>(null);
+  // Poll unscoped status; scope Collect + banner to path owner or Switch-owner set.
+  const progressRows = rowsForCollectTarget(rows ?? [], ownerScope, manageableOwners);
   const progress = headerProgress({ repositoryId, rows: progressRows, watching });
   const live =
-    watching ||
-    (rows ?? []).some((row) => collectionInProgress(row.collectionStatus)) ||
-    progressRows.some((row) => collectionInProgress(row.collectionStatus));
+    watching || progressRows.some((row) => collectionInProgress(row.collectionStatus));
   const mutateBlocked = mutationBlockedReason(authLoading ? null : me);
   const allowMutations = canMutate(me) && !authLoading;
   const showOperationalStatus = !authLoading && me.authenticated;
@@ -135,9 +136,11 @@ export function Layout() {
     const timer = window.setInterval(() => {
       refreshStatus()
         .then((status) => {
-          const stillActive = (status?.repositories ?? []).some((row) =>
-            collectionInProgress(row.collectionStatus),
-          );
+          const stillActive = rowsForCollectTarget(
+            status?.repositories ?? [],
+            ownerLoginFromPath(location.pathname),
+            manageableOwners,
+          ).some((row) => collectionInProgress(row.collectionStatus));
           if (!stillActive) {
             setWatching(false);
           }
@@ -145,7 +148,7 @@ export function Layout() {
         .catch(() => undefined);
     }, 2500);
     return () => window.clearInterval(timer);
-  }, [live, refreshStatus]);
+  }, [live, refreshStatus, manageableOwners, location.pathname]);
 
   async function collectNow() {
     if (!allowMutations) {
@@ -168,14 +171,20 @@ export function Layout() {
       } else {
         const status = await refreshStatus();
         const owner = ownerLoginFromPath(location.pathname);
-        const ids = rowsForCollectTarget(status?.repositories ?? [], owner).map((row) => row.id);
+        const ids = rowsForCollectTarget(
+          status?.repositories ?? [],
+          owner,
+          manageableOwners,
+        ).map((row) => row.id);
         await Promise.all(ids.map((id) => startCollection(id)));
       }
       window.dispatchEvent(new Event("repos-collected"));
       const refreshed = await refreshStatus();
-      const stillActive = (refreshed?.repositories ?? []).some((row) =>
-        collectionInProgress(row.collectionStatus),
-      );
+      const stillActive = rowsForCollectTarget(
+        refreshed?.repositories ?? [],
+        ownerLoginFromPath(location.pathname),
+        manageableOwners,
+      ).some((row) => collectionInProgress(row.collectionStatus));
       if (!stillActive) {
         setWatching(false);
       }
@@ -216,6 +225,7 @@ export function Layout() {
         /* v8 ignore next */
         if (cancelled) return;
         const manageable = ownersWithGitHubAccess(owners);
+        setManageableOwners(manageable.map((row) => row.login));
         const href = githubAccessHrefForOwners(manageable);
         setGithubAccessHref(href ?? "/admin/github-access");
         const preferred =
@@ -230,6 +240,7 @@ export function Layout() {
       .catch(() => {
         /* v8 ignore next */
         if (cancelled) return;
+        setManageableOwners([]);
         setGithubAccessHref("/admin/github-access");
         setMenuOwnerLogin(me.ownerLogin);
       });
@@ -543,15 +554,6 @@ function ownerLoginFromPath(pathname: string): string | null {
     return null;
   }
   return decodeURIComponent(parts[0]);
-}
-
-/** Repositories Collect will target for the current route (owner filter is client-side). */
-function rowsForCollectTarget(rows: ProgressRow[], ownerScope: string | null): ProgressRow[] {
-  if (!ownerScope) {
-    return rows;
-  }
-  const prefix = `${ownerScope.toLowerCase()}/`;
-  return rows.filter((row) => row.fullName.toLowerCase().startsWith(prefix));
 }
 
 /** Account-menu Badges: always the signed-in admin's owner; repo query when on a repo page. */

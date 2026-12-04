@@ -27,6 +27,35 @@ export function collectionInProgress(status: string | null | undefined): boolean
   return status === "RUNNING" || status === "PLANNED";
 }
 
+/**
+ * Repos Collect / the header banner may target.
+ * - Path owner (`/:owner`): that owner only.
+ * - Otherwise (admin/home): union of manageable Switch-owner logins.
+ * - `manageableOwners === null`: still loading — return [] so the UI never flashes the
+ *   whole-instance seed total (atlas/orbit/fixtures the admin does not own).
+ */
+export function rowsForCollectTarget(
+  rows: ProgressRow[],
+  ownerScope: string | null,
+  manageableOwners: string[] | null = null,
+): ProgressRow[] {
+  if (ownerScope) {
+    const prefix = `${ownerScope.toLowerCase()}/`;
+    return rows.filter((row) => row.fullName.toLowerCase().startsWith(prefix));
+  }
+  if (manageableOwners == null) {
+    return [];
+  }
+  if (manageableOwners.length === 0) {
+    return [];
+  }
+  const prefixes = manageableOwners.map((login) => `${login.toLowerCase()}/`);
+  return rows.filter((row) => {
+    const name = row.fullName.toLowerCase();
+    return prefixes.some((prefix) => name.startsWith(prefix));
+  });
+}
+
 export function collectButtonLabel(trackedCount: number | null, repositoryScope: boolean): string {
   if (repositoryScope) {
     return "Collect this repository";

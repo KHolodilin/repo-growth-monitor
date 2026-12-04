@@ -3,6 +3,7 @@ import {
   collectButtonLabel,
   collectionInProgress,
   headerProgress,
+  rowsForCollectTarget,
   type ProgressRow,
 } from "./collectProgress";
 
@@ -15,6 +16,20 @@ const repo = (patch: Partial<ProgressRow> = {}): ProgressRow => ({
 });
 
 describe("collect progress", () => {
+  it("scopes Collect rows to path owner or Switch-owner set, never the whole seed", () => {
+    const rows = [
+      repo({ id: 1, fullName: "northstar/a" }),
+      repo({ id: 2, fullName: "quasar/b" }),
+      repo({ id: 3, fullName: "atlas-01/core" }),
+    ];
+    expect(rowsForCollectTarget(rows, "northstar", null).map((row) => row.id)).toEqual([1]);
+    expect(rowsForCollectTarget(rows, null, null)).toEqual([]);
+    expect(
+      rowsForCollectTarget(rows, null, ["northstar", "quasar"]).map((row) => row.id),
+    ).toEqual([1, 2]);
+    expect(rowsForCollectTarget(rows, null, [])).toEqual([]);
+  });
+
   it("names the header button by scope", () => {
     expect(collectButtonLabel(4, true)).toBe("Collect this repository");
     expect(collectButtonLabel(0, false)).toBe("Select repositories first");
