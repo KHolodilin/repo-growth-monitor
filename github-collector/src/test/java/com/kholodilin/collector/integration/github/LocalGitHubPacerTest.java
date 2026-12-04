@@ -22,4 +22,19 @@ class LocalGitHubPacerTest {
     assertThat(gate.tryAcquire("third", "core")).isEmpty();
     other.close();
   }
+
+  @Test
+  void burstCapacityMatchesConcurrencySoParallelCollectDoesNotStarve() {
+    var gate =
+        new LocalGitHubPacer(
+            new PacingSettings(
+                4, Duration.ofMillis(60_000), Duration.ofMillis(60_000), Duration.ofMillis(60_000)));
+    var held =
+        java.util.stream.IntStream.range(0, 4)
+            .mapToObj(i -> gate.tryAcquire("principal", "core"))
+            .toList();
+    assertThat(held).allMatch(java.util.Optional::isPresent);
+    assertThat(gate.tryAcquire("principal", "core")).isEmpty();
+    held.forEach(permit -> permit.orElseThrow().close());
+  }
 }
