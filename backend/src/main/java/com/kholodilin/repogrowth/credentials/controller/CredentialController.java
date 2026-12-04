@@ -48,8 +48,9 @@ public class CredentialController {
 
   @PutMapping("/api/v1/admin/repositories/{id}/credential")
   public AuthorizationScope bind(@PathVariable long id, @RequestBody Binding binding) {
-    rejectScopedVaultRefs(binding == null ? null : binding.ref());
-    return vault.bind(id, binding.ref());
+    String ref = binding == null ? null : binding.ref();
+    rejectScopedVaultRefs(ref);
+    return vault.bind(id, ref);
   }
 
   @DeleteMapping("/api/v1/admin/credentials/{ref}")
