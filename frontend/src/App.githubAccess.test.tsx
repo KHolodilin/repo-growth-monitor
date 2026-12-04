@@ -151,7 +151,9 @@ describe("App GitHub access routes", () => {
         <App />
       </MemoryRouter>,
     );
-    expect(await screen.findByRole("heading", { name: "Your repositories" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "GitHub access unavailable" }),
+    ).toBeInTheDocument();
     cleanup();
 
     loadMe.mockResolvedValue(adminMe);
@@ -179,18 +181,14 @@ describe("App GitHub access routes", () => {
 
     loadMe.mockResolvedValue({ ...adminMe, ownerLogin: null });
     listAdminOwners.mockResolvedValue([]);
-    getOwnerGitHubAccess.mockResolvedValue({
-      owner: { id: 1, login: "northstar" },
-      configured: false,
-      credential: null,
-    });
+    api.mockResolvedValue({ configured: false, credential: null });
     render(
       <MemoryRouter initialEntries={["/admin/repositories"]}>
         <App />
       </MemoryRouter>,
     );
     expect(
-      await screen.findByText(/You do not have admin access to any GitHub owners yet/),
+      await screen.findByRole("heading", { name: "Personal GitHub access" }),
     ).toBeInTheDocument();
     cleanup();
 
@@ -203,3 +201,4 @@ describe("App GitHub access routes", () => {
     expect(await screen.findByRole("heading", { name: "Sign in required" })).toBeInTheDocument();
   });
 });
+

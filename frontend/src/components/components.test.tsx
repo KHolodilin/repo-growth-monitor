@@ -137,7 +137,7 @@ describe("components", () => {
     await user.click(screen.getByRole("menuitem", { name: "Collect 1 repository" }));
     await waitFor(() => expectCollectionPost(api, 13));
     await user.click(screen.getByRole("button", { name: "Account menu" }));
-    await user.click(screen.getByRole("menuitem", { name: "Owner repositories" }));
+    await user.click(screen.getByRole("menuitem", { name: "Repositories" }));
     expect(screen.getByText("repos")).toBeInTheDocument();
     ready.unmount();
 

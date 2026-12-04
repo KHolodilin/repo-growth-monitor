@@ -124,15 +124,8 @@ export function GitHubAccessEntryPage() {
 
   const list = owners || [];
   if (list.length === 0) {
-    return (
-      <section className="space-y-3 py-8">
-        <h1 className="text-2xl font-semibold">GitHub access</h1>
-        <p className="text-sm text-muted-foreground">
-          You do not have admin access to any GitHub owners yet. After your GitHub login is linked
-          as an owner admin, connect a token here.
-        </p>
-      </section>
-    );
+    // No owner-admin assignment yet — personal onboarding cabinet (kept off the account menu).
+    return <Navigate to="/me/github-access" replace />;
   }
 
   const preferred = readOwnerPref();

@@ -24,7 +24,8 @@ import {
 import { headerSchedule } from "../lib/setupChecklist";
 import { formatSyncTime } from "../lib/utils";
 import { RouteScroll } from "./RouteScroll";
-import { GitHubMarkIcon, LogoMark, SignInIcon } from "./icons";
+import { GitHubMarkIcon, LogoMark } from "./icons";
+import { SignInWithGitHubLink } from "./SignInWithGitHubLink";
 
 type CollectionStatus = {
   lastSyncAt: string | null;
@@ -63,7 +64,6 @@ export function Layout() {
   const syncTime = formatSyncTime(sync);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [githubAccessHref, setGithubAccessHref] = useState<string | null>(null);
-  const [canManageOwnerAccess, setCanManageOwnerAccess] = useState(false);
   const [menuOwnerLogin, setMenuOwnerLogin] = useState<string | null>(me.ownerLogin);
   // Always poll unscoped status; scope Collect target + banner denominator from the path.
   const progressRows = rowsForCollectTarget(rows ?? [], ownerScope);
@@ -216,8 +216,7 @@ export function Layout() {
         if (cancelled) return;
         const manageable = ownersWithGitHubAccess(owners);
         const href = githubAccessHrefForOwners(manageable);
-        setCanManageOwnerAccess(manageable.length > 0 || me.roles.includes("ADMIN"));
-        setGithubAccessHref(href ?? (me.roles.includes("ADMIN") ? "/admin/github-access" : null));
+        setGithubAccessHref(href ?? "/admin/github-access");
         const preferred =
           (me.ownerLogin &&
             manageable.find((row) => row.login.toLowerCase() === me.ownerLogin!.toLowerCase())
@@ -230,14 +229,13 @@ export function Layout() {
       .catch(() => {
         /* v8 ignore next */
         if (cancelled) return;
-        setCanManageOwnerAccess(me.roles.includes("ADMIN"));
-        setGithubAccessHref(me.roles.includes("ADMIN") ? "/admin/github-access" : null);
+        setGithubAccessHref("/admin/github-access");
         setMenuOwnerLogin(me.ownerLogin);
       });
     return () => {
       cancelled = true;
     };
-  }, [authLoading, me.authenticated, me.userId, me.ownerLogin, me.roles]);
+  }, [authLoading, me.authenticated, me.userId, me.ownerLogin]);
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -265,7 +263,6 @@ export function Layout() {
             me={me}
             loading={authLoading}
             onLogout={() => void logout()}
-            canManageOwnerAccess={canManageOwnerAccess || me.roles.includes("ADMIN")}
             badgesHref={badgesMenuHref(location.pathname, menuOwnerLogin || me.ownerLogin)}
             repositoriesHref={repositoriesMenuHref(
               location.pathname,
@@ -374,7 +371,6 @@ function AuthChrome({
   badgesHref,
   repositoriesHref,
   githubAccessHref,
-  canManageOwnerAccess,
 }: {
   me: Me;
   loading: boolean;
@@ -384,7 +380,6 @@ function AuthChrome({
   badgesHref: string;
   repositoriesHref: string;
   githubAccessHref: string | null;
-  canManageOwnerAccess: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -421,147 +416,108 @@ function AuthChrome({
   const roleLabel = accountRoleLabel(me);
   const closeMenu = () => setOpen(false);
 
+  if (!authenticated) {
+    return <SignInWithGitHubLink href={me.loginUrl || "/login"} />;
+  }
+
   return (
     <div className="relative shrink-0" ref={rootRef}>
       <button
         type="button"
-        className={
-          authenticated
-            ? "flex h-8 w-8 items-center justify-center rounded-full bg-muted text-sm font-medium text-foreground hover:bg-muted/80"
-            : "flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-        }
+        className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-sm font-medium text-foreground hover:bg-muted/80"
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label="Account menu"
         onClick={() => setOpen((value) => !value)}
       >
-        {authenticated ? initial : <SignInIcon className="h-6 w-6" />}
+        {initial}
       </button>
       {open && (
         <div
           role="menu"
           className="absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-md border bg-card text-sm shadow-md"
         >
-          {authenticated ? (
-            <>
-              <div className="border-b px-3 py-2.5">
-                <div className="font-medium text-foreground">{identity}</div>
-                {roleLabel && (
-                  <div className="mt-0.5 text-xs text-muted-foreground">{roleLabel}</div>
-                )}
-              </div>
-              <NavLink
-                to="/me"
-                role="menuitem"
-                className={({ isActive }) =>
-                  isActive ? accountMenuItemActiveClass : accountMenuItemClass
-                }
-                onClick={closeMenu}
-              >
-                <Layers className={accountMenuIconClass} aria-hidden="true" />
-                My repositories
-              </NavLink>
-              <NavLink
-                to="/me/github-access"
-                role="menuitem"
-                className={({ isActive }) =>
-                  isActive ? accountMenuItemActiveClass : accountMenuItemClass
-                }
-                onClick={closeMenu}
-              >
-                <GitHubMarkIcon className={accountMenuIconClass} />
-                My GitHub access
-              </NavLink>
-              {canManageOwnerAccess ? (
-                <>
-                  <NavLink
-                    to={repositoriesHref}
-                    role="menuitem"
-                    className={({ isActive }) =>
-                      isActive ? accountMenuItemActiveClass : accountMenuItemClass
-                    }
-                    onClick={closeMenu}
-                  >
-                    <Layers className={accountMenuIconClass} aria-hidden="true" />
-                    Owner repositories
-                  </NavLink>
-                  <NavLink
-                    to={githubAccessHref || "/admin/github-access"}
-                    role="menuitem"
-                    className={({ isActive }) =>
-                      isActive ? accountMenuItemActiveClass : accountMenuItemClass
-                    }
-                    onClick={closeMenu}
-                  >
-                    <GitHubMarkIcon className={accountMenuIconClass} />
-                    Owner GitHub access
-                  </NavLink>
-                  <NavLink
-                    to={badgesHref}
-                    role="menuitem"
-                    className={({ isActive }) =>
-                      isActive ? accountMenuItemActiveClass : accountMenuItemClass
-                    }
-                    onClick={closeMenu}
-                  >
-                    <Shield className={accountMenuIconClass} aria-hidden="true" />
-                    Badges
-                  </NavLink>
-                </>
-              ) : null}
-              {collect && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={`${accountMenuItemClass} disabled:cursor-not-allowed disabled:opacity-50`}
-                  disabled={collect.disabled}
-                  onClick={() => {
-                    closeMenu();
-                    collect.onCollect();
-                  }}
-                >
-                  {collect.label}
-                </button>
-              )}
-              {runAll && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={`${accountMenuItemClass} disabled:cursor-not-allowed disabled:opacity-50`}
-                  disabled={runAll.disabled}
-                  onClick={() => {
-                    closeMenu();
-                    runAll.onRun();
-                  }}
-                >
-                  {runAll.label}
-                </button>
-              )}
-              <div className="border-t">
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={accountMenuItemClass}
-                  onClick={() => {
-                    closeMenu();
-                    onLogout();
-                  }}
-                >
-                  <LogOut className={accountMenuIconClass} aria-hidden="true" />
-                  Sign out
-                </button>
-              </div>
-            </>
-          ) : (
-            <a
-              href={me.loginUrl}
+          <div className="border-b px-3 py-2.5">
+            <div className="font-medium text-foreground">{identity}</div>
+            {roleLabel && (
+              <div className="mt-0.5 text-xs text-muted-foreground">{roleLabel}</div>
+            )}
+          </div>
+          <NavLink
+            to={repositoriesHref}
+            role="menuitem"
+            className={({ isActive }) =>
+              isActive ? accountMenuItemActiveClass : accountMenuItemClass
+            }
+            onClick={closeMenu}
+          >
+            <Layers className={accountMenuIconClass} aria-hidden="true" />
+            Repositories
+          </NavLink>
+          <NavLink
+            to={githubAccessHref || "/admin/github-access"}
+            role="menuitem"
+            className={({ isActive }) =>
+              isActive ? accountMenuItemActiveClass : accountMenuItemClass
+            }
+            onClick={closeMenu}
+          >
+            <GitHubMarkIcon className={accountMenuIconClass} />
+            GitHub access
+          </NavLink>
+          <NavLink
+            to={badgesHref}
+            role="menuitem"
+            className={({ isActive }) =>
+              isActive ? accountMenuItemActiveClass : accountMenuItemClass
+            }
+            onClick={closeMenu}
+          >
+            <Shield className={accountMenuIconClass} aria-hidden="true" />
+            Badges
+          </NavLink>
+          {collect && (
+            <button
+              type="button"
               role="menuitem"
-              className="block w-full px-3 py-2 text-left font-medium text-primary hover:bg-muted"
-              onClick={closeMenu}
+              className={`${accountMenuItemClass} disabled:cursor-not-allowed disabled:opacity-50`}
+              disabled={collect.disabled}
+              onClick={() => {
+                closeMenu();
+                collect.onCollect();
+              }}
             >
-              Sign in
-            </a>
+              {collect.label}
+            </button>
           )}
+          {runAll && (
+            <button
+              type="button"
+              role="menuitem"
+              className={`${accountMenuItemClass} disabled:cursor-not-allowed disabled:opacity-50`}
+              disabled={runAll.disabled}
+              onClick={() => {
+                closeMenu();
+                runAll.onRun();
+              }}
+            >
+              {runAll.label}
+            </button>
+          )}
+          <div className="border-t">
+            <button
+              type="button"
+              role="menuitem"
+              className={accountMenuItemClass}
+              onClick={() => {
+                closeMenu();
+                onLogout();
+              }}
+            >
+              <LogOut className={accountMenuIconClass} aria-hidden="true" />
+              Sign out
+            </button>
+          </div>
         </div>
       )}
     </div>

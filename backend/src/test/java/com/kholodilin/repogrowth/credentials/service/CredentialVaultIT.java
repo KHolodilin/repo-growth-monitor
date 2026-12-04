@@ -274,6 +274,25 @@ class CredentialVaultIT extends AbstractPostgresTest {
         .andExpect(status().isOk());
     mvc.perform(delete("/api/v1/admin/credentials/other").with(user("admin")).with(csrf()))
         .andExpect(status().isNoContent());
+
+    String ownerPayload =
+        json.writeValueAsString(new CredentialController.Rotation("github_pat_owner_secret", null));
+    mvc.perform(
+            put("/api/v1/admin/credentials/owner-1")
+                .with(user("admin"))
+                .with(csrf())
+                .contentType("application/json")
+                .content(ownerPayload))
+        .andExpect(status().isForbidden());
+    mvc.perform(
+            put("/api/v1/admin/credentials/user-1")
+                .with(user("admin"))
+                .with(csrf())
+                .contentType("application/json")
+                .content(ownerPayload))
+        .andExpect(status().isForbidden());
+    mvc.perform(delete("/api/v1/admin/credentials/owner-1").with(user("admin")).with(csrf()))
+        .andExpect(status().isForbidden());
   }
 
   @Test

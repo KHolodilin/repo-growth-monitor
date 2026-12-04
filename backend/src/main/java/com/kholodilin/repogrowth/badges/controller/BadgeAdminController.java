@@ -16,6 +16,7 @@ import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.page.CursorPage;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
+import com.kholodilin.repogrowth.identity.security.OwnerAccessPolicy;
 import java.net.URI;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -45,6 +46,7 @@ public class BadgeAdminController {
   private final BadgeConfigFactory configs;
   private final BadgeConfigValidator validator;
   private final RepositoryService repositories;
+  private final OwnerAccessPolicy ownerAccess;
 
   public BadgeAdminController(
       BadgeManagementService management,
@@ -54,7 +56,8 @@ public class BadgeAdminController {
       EmbedCodeExporter embeds,
       BadgeConfigFactory configs,
       BadgeConfigValidator validator,
-      RepositoryService repositories) {
+      RepositoryService repositories,
+      OwnerAccessPolicy ownerAccess) {
     this.management = management;
     this.previews = previews;
     this.publication = publication;
@@ -63,10 +66,13 @@ public class BadgeAdminController {
     this.configs = configs;
     this.validator = validator;
     this.repositories = repositories;
+    this.ownerAccess = ownerAccess;
   }
 
   @GetMapping("/owners/{ownerId}/badges")
-  public CursorPage<BadgeResponse> list(@PathVariable long ownerId) {
+  public CursorPage<BadgeResponse> list(
+      @PathVariable long ownerId, Authentication authentication) {
+    ownerAccess.requireAdmin(authentication, ownerId);
     repositories.owner(ownerId);
     return CursorPage.of(management.list(ownerId).stream().map(this::toResponse).toList(), null);
   }
@@ -77,6 +83,7 @@ public class BadgeAdminController {
       @RequestBody BadgeUpsertRequest request,
       Authentication auth,
       @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+    ownerAccess.requireAdmin(auth, ownerId);
     BadgeType type = validator.requireType(request.type());
     BadgeTheme theme = validator.requireTheme(request.theme());
     Period period = validator.requirePeriod(request.period());
@@ -97,13 +104,19 @@ public class BadgeAdminController {
   }
 
   @GetMapping("/badges/{badgeId}")
-  public BadgeResponse get(@PathVariable long badgeId) {
-    return toResponse(management.get(badgeId));
+  public BadgeResponse get(@PathVariable long badgeId, Authentication authentication) {
+    BadgeRecord badge = management.get(badgeId);
+    ownerAccess.requireAdmin(authentication, badge.ownerId());
+    return toResponse(badge);
   }
 
   @PutMapping("/badges/{badgeId}")
-  public BadgeResponse update(@PathVariable long badgeId, @RequestBody BadgeUpsertRequest request) {
+  public BadgeResponse update(
+      @PathVariable long badgeId,
+      @RequestBody BadgeUpsertRequest request,
+      Authentication authentication) {
     BadgeRecord existing = management.get(badgeId);
+    ownerAccess.requireAdmin(authentication, existing.ownerId());
     BadgeTheme theme = validator.requireTheme(request.theme());
     Period period = validator.requirePeriod(request.period());
     BadgeConfig config = buildConfig(existing.badgeType(), request);
@@ -117,7 +130,10 @@ public class BadgeAdminController {
       value = "/owners/{ownerId}/badge-previews",
       produces = MediaType.APPLICATION_JSON_VALUE)
   public PreviewResponse preview(
-      @PathVariable long ownerId, @RequestBody BadgeUpsertRequest request) {
+      @PathVariable long ownerId,
+      @RequestBody BadgeUpsertRequest request,
+      Authentication authentication) {
+    ownerAccess.requireAdmin(authentication, ownerId);
     BadgeType type = validator.requireType(request.type());
     BadgeTheme theme = validator.requireTheme(request.theme());
     Period period = validator.requirePeriod(request.period());
@@ -130,13 +146,20 @@ public class BadgeAdminController {
   }
 
   @GetMapping("/badges/{badgeId}/embed-code")
-  public EmbedCodeResponse embedCode(@PathVariable long badgeId) {
-    return new EmbedCodeResponse(embeds.markdown(management.get(badgeId)));
+  public EmbedCodeResponse embedCode(
+      @PathVariable long badgeId, Authentication authentication) {
+    BadgeRecord badge = management.get(badgeId);
+    ownerAccess.requireAdmin(authentication, badge.ownerId());
+    return new EmbedCodeResponse(embeds.markdown(badge));
   }
 
   @PutMapping("/badges/{badgeId}/publication")
   public BadgeResponse publication(
-      @PathVariable long badgeId, @RequestBody PublicationRequest request) {
+      @PathVariable long badgeId,
+      @RequestBody PublicationRequest request,
+      Authentication authentication) {
+    BadgeRecord existing = management.get(badgeId);
+    ownerAccess.requireAdmin(authentication, existing.ownerId());
     if (request.published() == null) {
       throw ApiException.validation("published is required");
     }
@@ -145,13 +168,19 @@ public class BadgeAdminController {
 
   @DeleteMapping("/badges/{badgeId}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void deleteBadge(@PathVariable long badgeId) {
+  public void deleteBadge(@PathVariable long badgeId, Authentication authentication) {
+    BadgeRecord existing = management.get(badgeId);
+    ownerAccess.requireAdmin(authentication, existing.ownerId());
     publication.deleteBadge(badgeId);
   }
 
   @GetMapping("/badges/{badgeId}/clicks")
   public BadgeClickStatsService.ClickStats badgeClicks(
-      @PathVariable long badgeId, @RequestParam(defaultValue = "30d") String period) {
+      @PathVariable long badgeId,
+      @RequestParam(defaultValue = "30d") String period,
+      Authentication authentication) {
+    BadgeRecord badge = management.get(badgeId);
+    ownerAccess.requireAdmin(authentication, badge.ownerId());
     return clicks.badgeStats(badgeId, period);
   }
 

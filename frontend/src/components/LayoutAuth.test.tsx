@@ -59,16 +59,13 @@ describe("Layout auth chrome", () => {
         </AuthProvider>
       </MemoryRouter>,
     );
-    expect(await screen.findByRole("button", { name: "Account menu" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("link", { name: "Sign in with GitHub" }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Dashboard" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Repositories" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Account menu" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Collect/ })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Account menu" }));
-    expect(screen.getByRole("menuitem", { name: "Sign in" })).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Repositories" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: /Collect/ })).not.toBeInTheDocument();
     cleanup();
 
     loadMe.mockResolvedValue(registeredMe);
@@ -86,11 +83,13 @@ describe("Layout auth chrome", () => {
     );
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
     expect(screen.getByText("Mock User")).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "My repositories" })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "My GitHub access" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Repositories" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "GitHub access" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: /Collect/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "Sign in" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "My repositories" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Owner repositories" })).not.toBeInTheDocument();
     cleanup();
 
     loadMe.mockResolvedValue(adminMe);
@@ -120,16 +119,14 @@ describe("Layout auth chrome", () => {
     await user.click(screen.getByRole("button", { name: "Account menu" }));
     expect(screen.getByText("Mock Admin")).toBeInTheDocument();
     expect(screen.getByText("Administrator")).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "My repositories" })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "My GitHub access" })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Owner repositories" })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Owner GitHub access" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Repositories" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "GitHub access" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Badges" })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Owner repositories" })).toHaveAttribute(
+    expect(screen.getByRole("menuitem", { name: "Repositories" })).toHaveAttribute(
       "href",
       "/admin/owners/Alpha/repositories",
     );
-    expect(screen.getByRole("menuitem", { name: "Owner GitHub access" })).toHaveAttribute(
+    expect(screen.getByRole("menuitem", { name: "GitHub access" })).toHaveAttribute(
       "href",
       "/admin/github-access",
     );
@@ -137,12 +134,16 @@ describe("Layout auth chrome", () => {
       "href",
       "/admin/owners/Alpha/badges",
     );
+    expect(screen.queryByRole("menuitem", { name: "My repositories" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "My GitHub access" })).not.toBeInTheDocument();
     expect(
-      screen.getByRole("menuitem", { name: "Owner repositories" }).querySelector("svg"),
-    ).toBeTruthy();
+      screen.queryByRole("menuitem", { name: "Owner repositories" }),
+    ).not.toBeInTheDocument();
     expect(
-      screen.getByRole("menuitem", { name: "Owner GitHub access" }).querySelector("svg"),
-    ).toBeTruthy();
+      screen.queryByRole("menuitem", { name: "Owner GitHub access" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Repositories" }).querySelector("svg")).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "GitHub access" }).querySelector("svg")).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Badges" }).querySelector("svg")).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Sign out" }).querySelector("svg")).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /Collect/ })).toBeInTheDocument();
@@ -175,14 +176,14 @@ describe("Layout auth chrome", () => {
       </MemoryRouter>,
     );
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
-    expect(screen.getByRole("menuitem", { name: "Owner GitHub access" })).toHaveAttribute(
+    expect(screen.getByRole("menuitem", { name: "GitHub access" })).toHaveAttribute(
       "href",
       "/admin/github-access",
     );
     cleanup();
   });
 
-  it("keeps personal cabinet links for registered users without an admin owner", async () => {
+  it("keeps GitHub access for registered users without an admin owner", async () => {
     const user = userEvent.setup();
     api.mockResolvedValue(dashboardReady);
     loadMe.mockResolvedValue(registeredMe);
@@ -198,15 +199,11 @@ describe("Layout auth chrome", () => {
       </MemoryRouter>,
     );
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
-    expect(screen.getByRole("menuitem", { name: "My repositories" })).toHaveAttribute(
+    expect(screen.getByRole("menuitem", { name: "Repositories" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "GitHub access" })).toHaveAttribute(
       "href",
-      "/me",
+      "/admin/github-access",
     );
-    expect(screen.getByRole("menuitem", { name: "My GitHub access" })).toHaveAttribute(
-      "href",
-      "/me/github-access",
-    );
-    expect(screen.queryByRole("menuitem", { name: "Owner repositories" })).not.toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Sign out" }).querySelector("svg")).toBeTruthy();
   });
 
@@ -233,7 +230,7 @@ describe("Layout auth chrome", () => {
       </MemoryRouter>,
     );
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
-    expect(screen.getByRole("menuitem", { name: "Owner repositories" })).toHaveAttribute(
+    expect(screen.getByRole("menuitem", { name: "Repositories" })).toHaveAttribute(
       "href",
       "/admin/owners/orbit/repositories",
     );
@@ -293,8 +290,7 @@ describe("Layout auth chrome", () => {
     expect(screen.queryByText("Mock Admin")).not.toBeInTheDocument();
   });
 
-  it("closes the guest menu after Sign in and when clicking outside", async () => {
-    const user = userEvent.setup();
+  it("shows a direct Sign in with GitHub CTA for guests", async () => {
     api.mockResolvedValue(dashboardReady);
     loadMe.mockResolvedValue(anonymousMe);
     render(
@@ -308,14 +304,8 @@ describe("Layout auth chrome", () => {
         </AuthProvider>
       </MemoryRouter>,
     );
-    await user.click(await screen.findByRole("button", { name: "Account menu" }));
-    expect(screen.getByRole("menuitem", { name: "Sign in" })).toBeInTheDocument();
-    await user.click(screen.getByRole("menuitem", { name: "Sign in" }));
-    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Account menu" }));
-    expect(screen.getByRole("menuitem", { name: "Sign in" })).toBeInTheDocument();
-    await user.click(screen.getByText("home"));
+    const signIn = await screen.findByRole("link", { name: "Sign in with GitHub" });
+    expect(signIn).toHaveAttribute("href", anonymousMe.loginUrl || "/login");
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 

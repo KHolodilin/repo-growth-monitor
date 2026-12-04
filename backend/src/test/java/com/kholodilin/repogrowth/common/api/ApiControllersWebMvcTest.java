@@ -46,7 +46,7 @@ import com.kholodilin.repogrowth.events.controller.EventsResourceController;
 import com.kholodilin.repogrowth.events.model.GrowthEvent;
 import com.kholodilin.repogrowth.events.model.GrowthEventSetting;
 import com.kholodilin.repogrowth.events.service.GrowthEventService;
-import com.kholodilin.repogrowth.identity.security.AdministrationOperatorAccessAdapter;
+import com.kholodilin.repogrowth.administration.service.OperatorAccess;
 import com.kholodilin.repogrowth.identity.security.CurrentUserAccess;
 import com.kholodilin.repogrowth.identity.security.ResourceAccessPolicy;
 import com.kholodilin.repogrowth.portfolio.controller.PortfolioDashboardController;
@@ -106,7 +106,7 @@ import org.springframework.test.web.servlet.MockMvc;
       SystemStatusController.class,
       SpaController.class
     })
-@Import({WebMvcTestSecurityConfig.class, AdministrationOperatorAccessAdapter.class})
+@Import({WebMvcTestSecurityConfig.class})
 class ApiControllersWebMvcTest {
 
   @Autowired MockMvc mockMvc;
@@ -137,6 +137,7 @@ class ApiControllersWebMvcTest {
   @MockitoBean com.kholodilin.repogrowth.stats.service.StatsReadService statsReadService;
   @MockitoBean CurrentUserAccess currentUserAccess;
   @MockitoBean PublicationService publicationService;
+  @MockitoBean OperatorAccess operatorAccess;
 
   private Repository repository;
   private SearchQuery query;
@@ -181,6 +182,9 @@ class ApiControllersWebMvcTest {
     GitHubOwner owner =
         new GitHubOwner(1L, 1L, "acme", OwnerType.USER, null, "https://github.com/acme", now, now);
     when(currentUserAccess.canSeePrivateRepositories()).thenReturn(true);
+    when(operatorAccess.canSeePrivateRepositories()).thenReturn(true);
+    when(operatorAccess.assignedOwnerIds()).thenReturn(java.util.Set.of(1L));
+    org.mockito.Mockito.doNothing().when(operatorAccess).requireOwnerAdmin(1L);
     when(repositoryService.list(false)).thenReturn(List.of(repository));
     when(repositoryService.list(true)).thenReturn(List.of(repository));
     when(repositoryService.get(13L)).thenReturn(repository);
@@ -710,6 +714,7 @@ class ApiControllersWebMvcTest {
   @Test
   void growthEventSettingsStayPrivateToOperators() throws Exception {
     when(currentUserAccess.canSeePrivateRepositories()).thenReturn(false);
+    when(operatorAccess.canSeePrivateRepositories()).thenReturn(false);
     when(currentUserAccess.authenticated()).thenReturn(false);
     mockMvc
         .perform(get("/api/v1/repositories/13/growth-event-settings"))

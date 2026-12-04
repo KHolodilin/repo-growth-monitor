@@ -289,6 +289,7 @@ public final class CrossModuleContracts {
         "identity",
         "collection requests are scoped to accounts and authorized through identity security",
         "service.UserAccountService",
+        "service.OwnerAdminService",
         "security..");
     allow(
         out,

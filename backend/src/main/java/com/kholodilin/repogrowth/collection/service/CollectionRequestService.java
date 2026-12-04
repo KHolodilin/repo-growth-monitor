@@ -115,9 +115,23 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
   }
 
   public List<Created> refresh(LocalDate date) {
+    return refresh(date, null);
+  }
+
+  /**
+   * Admin discovery refresh. When {@code allowedOwnerIds} is non-null, only seeds/credentials for
+   * those owners are used (owner-admin scope). {@code null} keeps legacy unscoped behaviour for
+   * callers that have not yet wired assignment filtering.
+   */
+  public List<Created> refresh(LocalDate date, java.util.Set<Long> allowedOwnerIds) {
     // One explicit discovery task per owner/credential scope. The Collector never discovers work.
     var seeds = requests.discoverySeedRepositoryIds();
-    if (!seeds.isEmpty()) return seeds.stream().map(id -> create(id, date, null, true)).toList();
+    if (!seeds.isEmpty()) {
+      return seeds.stream()
+          .filter(id -> allowedOwnerIds == null || ownerAllowedForRepository(id, allowedOwnerIds))
+          .map(id -> create(id, date, null, true))
+          .toList();
+    }
     // Empty install: discover from vault credentials without inventing a seed repository.
     if (credentialVault == null) throw discoveryCredentialRequired();
     var refs =
@@ -125,9 +139,30 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
             // Personal cabinets discover via /api/v1/me/... — admin refresh must not burn user
             // PATs.
             .filter(ref -> ref == null || !ref.startsWith("user-"))
+            .filter(ref -> allowedOwnerIds == null || ownerAllowedForCredentialRef(ref, allowedOwnerIds))
             .toList();
     if (refs.isEmpty()) throw discoveryCredentialRequired();
     return refs.stream().map(ref -> createCredentialDiscovery(ref, date)).toList();
+  }
+
+  private boolean ownerAllowedForRepository(long repositoryId, java.util.Set<Long> allowedOwnerIds) {
+    return catalog
+        .findById(repositoryId)
+        .map(repo -> allowedOwnerIds.contains(repo.ownerId()))
+        .orElse(false);
+  }
+
+  private static boolean ownerAllowedForCredentialRef(
+      String ref, java.util.Set<Long> allowedOwnerIds) {
+    if (ref == null || !ref.startsWith("owner-")) {
+      return false;
+    }
+    try {
+      long ownerId = Long.parseLong(ref.substring("owner-".length()));
+      return allowedOwnerIds.contains(ownerId);
+    } catch (NumberFormatException ex) {
+      return false;
+    }
   }
 
   /** Credential-scoped discovery for a personal user cabinet (single {@code user-{id}} ref). */

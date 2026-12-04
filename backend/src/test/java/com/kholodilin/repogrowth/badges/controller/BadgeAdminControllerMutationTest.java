@@ -29,7 +29,10 @@ import com.kholodilin.repogrowth.badges.service.export.EmbedCodeExporter;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.GlobalExceptionHandler;
 import com.kholodilin.repogrowth.common.model.period.Period;
+import com.kholodilin.repogrowth.identity.model.AppRole;
+import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
+import com.kholodilin.repogrowth.identity.security.OwnerAccessPolicy;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -58,6 +61,23 @@ class BadgeAdminControllerMutationTest {
     embeds = mock(EmbedCodeExporter.class);
     configs = mock(BadgeConfigFactory.class);
     validator = mock(BadgeConfigValidator.class);
+    OwnerAccessPolicy ownerAccess = mock(OwnerAccessPolicy.class);
+    AppUser admin =
+        new AppUser(
+            7L,
+            "mock",
+            "admin",
+            "Admin",
+            true,
+            Instant.now(),
+            Instant.now(),
+            Instant.now(),
+            List.of(AppRole.ADMIN));
+    when(ownerAccess.requireAdmin(
+            org.mockito.ArgumentMatchers.nullable(
+                org.springframework.security.core.Authentication.class),
+            anyLong()))
+        .thenReturn(admin);
     mockMvc =
         standaloneSetup(
                 new BadgeAdminController(
@@ -68,7 +88,8 @@ class BadgeAdminControllerMutationTest {
                     embeds,
                     configs,
                     validator,
-                    mock(RepositoryService.class)))
+                    mock(RepositoryService.class),
+                    ownerAccess))
             .setControllerAdvice(new GlobalExceptionHandler())
             .build();
     when(validator.requireType(any())).thenAnswer(inv -> BadgeType.parse(inv.getArgument(0)));
@@ -166,6 +187,7 @@ class BadgeAdminControllerMutationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.publicProjection").value(false));
 
+    when(management.get(5L)).thenReturn(sample());
     when(clicks.badgeStats(5L, "7d"))
         .thenReturn(
             new BadgeClickStatsService.ClickStats(

@@ -52,7 +52,10 @@ describe("PublicAccountMenu", () => {
         </AuthProvider>
       </MemoryRouter>,
     );
-    expect(await screen.findByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+    expect(await screen.findByRole("link", { name: "Sign in with GitHub" })).toHaveAttribute(
+      "href",
+      "/login",
+    );
   });
 
   it("shows GitHub access for authenticated users with canManageGitHubAccess", async () => {
@@ -175,6 +178,9 @@ describe("PublicAccountMenu", () => {
         </AuthProvider>
       </MemoryRouter>,
     );
-    expect(await screen.findByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+    expect(await screen.findByRole("link", { name: "Sign in with GitHub" })).toHaveAttribute(
+      "href",
+      "/login",
+    );
   });
 });

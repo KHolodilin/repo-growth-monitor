@@ -4,10 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { anonymousMe } from "./lib/auth";
 
-const { loadMe, api, findOwnerByLogin } = vi.hoisted(() => ({
+const { loadMe, api, findOwnerByLogin, listAdminOwners } = vi.hoisted(() => ({
   loadMe: vi.fn(),
   api: vi.fn(),
   findOwnerByLogin: vi.fn(),
+  listAdminOwners: vi.fn(),
 }));
 
 vi.mock("./lib/auth", async (importOriginal) => {
@@ -24,6 +25,12 @@ vi.mock("./lib/catalogApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./lib/catalogApi")>();
   return { ...actual, findOwnerByLogin };
 });
+
+vi.mock("./lib/ownerGitHubAccessApi", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./lib/ownerGitHubAccessApi")>();
+  return { ...actual, listAdminOwners };
+});
+
 
 vi.mock("./lib/badges/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./lib/badges/api")>();
@@ -74,15 +81,21 @@ describe("App badges admin routes", () => {
       actions: [],
       ownerLogin: null,
     });
+    listAdminOwners.mockResolvedValue([]);
     render(
       <MemoryRouter initialEntries={["/admin/owners/Alpha/badges"]}>
         <App />
       </MemoryRouter>,
     );
-    expect(await screen.findByRole("heading", { name: "Your repositories" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "GitHub access unavailable" }),
+    ).toBeInTheDocument();
     cleanup();
 
     loadMe.mockResolvedValue(adminMe);
+    listAdminOwners.mockResolvedValue([
+      { id: 1, login: "Alpha", type: "USER", canManageGitHubAccess: true },
+    ]);
     findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
     api.mockResolvedValue({ items: [], nextCursor: null });
     render(

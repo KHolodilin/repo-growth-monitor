@@ -8,7 +8,8 @@ import {
   listAdminOwners,
   ownersWithGitHubAccess,
 } from "../lib/ownerGitHubAccessApi";
-import { GitHubMarkIcon, SignInIcon } from "./icons";
+import { GitHubMarkIcon } from "./icons";
+import { SignInWithGitHubLink } from "./SignInWithGitHubLink";
 
 const accountMenuItemClass =
   "flex w-full items-center gap-2.5 px-3 py-2 text-left text-muted-foreground hover:bg-muted hover:text-primary";
@@ -49,15 +50,7 @@ export function PublicAccountMenu() {
 
   // While auth resolves, keep the guest Sign-in control (public chrome must not flash “…”).
   if (loading || !me.authenticated) {
-    return (
-      <a
-        href={me.loginUrl || "/login"}
-        aria-label="Sign in"
-        className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-      >
-        <SignInIcon className="h-6 w-6" />
-      </a>
-    );
+    return <SignInWithGitHubLink href={me.loginUrl || "/login"} />;
   }
 
   // Non-admin authenticated without GitHub-access capability: keep a simple Sign out menu.

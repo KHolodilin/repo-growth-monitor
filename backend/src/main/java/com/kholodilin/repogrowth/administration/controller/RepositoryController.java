@@ -12,6 +12,7 @@ import com.kholodilin.repogrowth.common.api.ApiException;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -44,12 +45,14 @@ public class RepositoryController {
   public List<RepositoryResponse> list(@RequestParam(defaultValue = "false") boolean refresh) {
     if (refresh) throw ApiException.validation("Use POST /api/v1/admin/repositories/refresh");
     boolean seePrivate = operatorAccess.canSeePrivateRepositories();
+    Set<Long> allowedOwners = operatorAccess.assignedOwnerIds();
     // Guests cannot trigger a GitHub refresh; they only read the stored public list.
     List<Repository> repositories = repositoryService.list(seePrivate && refresh);
     Map<Long, RepositorySignals> signals =
         repositoryService.signalsFor(repositories.stream().map(Repository::id).toList());
     return repositories.stream()
         .filter(repository -> seePrivate || RepositoryVisibility.isPublic(repository.visibility()))
+        .filter(repository -> allowedOwners.contains(repository.ownerId()))
         .map(repository -> toResponse(repository, signals.get(repository.id())))
         .toList();
   }
@@ -58,6 +61,7 @@ public class RepositoryController {
   public RepositoryResponse get(@PathVariable long id) {
     Repository repository = repositoryService.get(id);
     requireVisible(repository);
+    operatorAccess.requireOwnerAdmin(repository.ownerId());
     return toResponse(repository, repositoryService.signalsFor(List.of(id)).get(id));
   }
 
@@ -72,6 +76,8 @@ public class RepositoryController {
   @PostMapping("/{id}/tracking")
   public RepositoryResponse tracking(
       @PathVariable long id, @Valid @RequestBody TrackingRequest request) {
+    Repository existing = repositoryService.get(id);
+    operatorAccess.requireOwnerAdmin(existing.ownerId());
     Repository repository = repositoryService.setTracking(id, request.enabled());
     return toResponse(repository, repositoryService.signalsFor(List.of(id)).get(id));
   }

@@ -32,7 +32,10 @@ import com.kholodilin.repogrowth.catalog.model.OwnerType;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.GlobalExceptionHandler;
 import com.kholodilin.repogrowth.common.model.period.Period;
+import com.kholodilin.repogrowth.identity.model.AppRole;
+import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
+import com.kholodilin.repogrowth.identity.security.OwnerAccessPolicy;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -51,6 +54,7 @@ class BadgeAdminControllerTest {
   BadgeConfigFactory configs;
   BadgeConfigValidator validator;
   RepositoryService repositories;
+  OwnerAccessPolicy ownerAccess;
   MockMvc mockMvc;
 
   @BeforeEach
@@ -63,6 +67,23 @@ class BadgeAdminControllerTest {
     configs = mock(BadgeConfigFactory.class);
     validator = mock(BadgeConfigValidator.class);
     repositories = mock(RepositoryService.class);
+    ownerAccess = mock(OwnerAccessPolicy.class);
+    AppUser admin =
+        new AppUser(
+            7L,
+            "mock",
+            "admin",
+            "Admin",
+            true,
+            Instant.now(),
+            Instant.now(),
+            Instant.now(),
+            List.of(AppRole.ADMIN));
+    when(ownerAccess.requireAdmin(
+            org.mockito.ArgumentMatchers.nullable(
+                org.springframework.security.core.Authentication.class),
+            anyLong()))
+        .thenReturn(admin);
     mockMvc =
         standaloneSetup(
                 new BadgeAdminController(
@@ -73,7 +94,8 @@ class BadgeAdminControllerTest {
                     embeds,
                     configs,
                     validator,
-                    repositories))
+                    repositories,
+                    ownerAccess))
             .setControllerAdvice(new GlobalExceptionHandler())
             .build();
     when(validator.requireType(anyString())).thenAnswer(inv -> BadgeType.parse(inv.getArgument(0)));

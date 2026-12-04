@@ -71,7 +71,7 @@ function AdminOnly({ children }: { children: React.ReactNode }) {
     );
   }
   if (!me.roles.includes("ADMIN")) {
-    // Personal USER cabinets live under /me — do not send them to owner-admin GitHub access.
+    // Instance-admin ops pages only. Owner-scoped repos/badges use OwnerAdminGate.
     return <Navigate to="/me" replace />;
   }
   return children;
@@ -109,17 +109,17 @@ export default function App() {
           <Route
             path="/admin/owners/:owner/repositories"
             element={
-              <AdminOnly>
+              <OwnerAdminGate>
                 <RepositoriesPage />
-              </AdminOnly>
+              </OwnerAdminGate>
             }
           />
           <Route
             path="/admin/owners/:owner/badges"
             element={
-              <AdminOnly>
+              <OwnerAdminGate>
                 <BadgesPage />
-              </AdminOnly>
+              </OwnerAdminGate>
             }
           />
           <Route

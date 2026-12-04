@@ -67,12 +67,13 @@ describe("PublicLayout", () => {
     expect(brand.className).toContain("gap-2.5");
     expect(brand.querySelector("img")?.className).toContain("h-8");
     expect(brand).toHaveTextContent("Repo Growth Monitor");
-    const signIn = screen.getByRole("link", { name: "Sign in" });
+    const signIn = screen.getByRole("link", { name: "Sign in with GitHub" });
     expect(signIn).toHaveAttribute("href", "/login");
-    expect(signIn.className).toContain("h-8");
-    expect(signIn.className).toContain("w-8");
-    expect(signIn.className).not.toContain("border");
-    expect(signIn.className).not.toContain("min-h-11");
+    expect(signIn.className).toContain("h-9");
+    expect(signIn.className).toContain("rounded-full");
+    expect(signIn.className).toContain("bg-white");
+    expect(signIn.className).toContain("border");
+    expect(signIn).toHaveTextContent("Sign in with GitHub");
   });
 
   it("hides collection-incomplete markers for anonymous and keeps them for signed-in users", async () => {

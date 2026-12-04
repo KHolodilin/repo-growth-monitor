@@ -8,8 +8,8 @@ import {
 } from "../lib/ownerGitHubAccessApi";
 
 /**
- * Gate for owner-scoped GitHub access: authenticated + canManageGitHubAccess for this owner.
- * Global ADMIN alone is not enough.
+ * Gate for owner-scoped admin pages (repos, badges, GitHub access): authenticated +
+ * canManageGitHubAccess for this owner. Global ADMIN alone is not enough.
  */
 export function OwnerAdminGate({ children }: { children: React.ReactNode }) {
   const { owner: ownerParam = "" } = useParams<{ owner: string }>();
