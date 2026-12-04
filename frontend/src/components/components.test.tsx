@@ -475,6 +475,7 @@ describe("components", () => {
 
   it("keeps Collect N to Switch-owner repos on admin, not the whole seed", async () => {
     const user = userEvent.setup();
+    // Reproduce Valera's Collect-71: status payload includes foreign atlas seed rows.
     const mixed = {
       lastSyncAt: "2026-09-23T06:00:00Z",
       repositories: [
@@ -492,10 +493,10 @@ describe("components", () => {
           collectionStatus: "PLANNED",
           jobs: [],
         },
-        ...Array.from({ length: 8 }, (_, index) => ({
+        ...Array.from({ length: 69 }, (_, index) => ({
           ...dashboardReady.repositories[0],
           id: 10 + index,
-          fullName: `other-owner/repo-${index}`,
+          fullName: `atlas-${String(index % 20).padStart(2, "0")}/repo-${index}`,
           collectionStatus: "SUCCESS",
           jobs: [],
         })),
@@ -530,9 +531,13 @@ describe("components", () => {
       </MemoryRouter>,
     );
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
-    // other-owner/* seed rows must not inflate Collect / Collected N.
+    // atlas/* seed rows must not inflate Collect / Collected N (never 71).
     expect(await screen.findByRole("menuitem", { name: "Collect 2 repositories" })).toBeEnabled();
+    expect(
+      screen.queryByRole("menuitem", { name: "Collect 71 repositories" }),
+    ).not.toBeInTheDocument();
     expect(await screen.findByText("Collected 0 of 2")).toBeInTheDocument();
+    expect(screen.queryByText(/Collected \d+ of 71/)).not.toBeInTheDocument();
     expect(statusCalls.every((url) => url === "/api/v1/collection-status")).toBe(true);
     expect(statusCalls.some((url) => url.includes("owner="))).toBe(false);
     adminView.unmount();
