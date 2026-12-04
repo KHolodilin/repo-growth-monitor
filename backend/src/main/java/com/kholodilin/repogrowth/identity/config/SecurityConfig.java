@@ -140,6 +140,12 @@ public class SecurityConfig {
               .access(adminAuthorizationManager)
               .requestMatchers(HttpMethod.GET, "/api/v1/me")
               .permitAll()
+              // Durable orchestration status is authenticated (not the anonymous public surface).
+              .requestMatchers(
+                  HttpMethod.GET,
+                  "/api/v1/collection-requests/**",
+                  "/api/v1/collection-runs/**")
+              .authenticated()
               // Public Top repos HTML widget (iframe embed) — never require a session.
               .requestMatchers(HttpMethod.GET, "/api/v1/badges/*/widget.html")
               .permitAll()
