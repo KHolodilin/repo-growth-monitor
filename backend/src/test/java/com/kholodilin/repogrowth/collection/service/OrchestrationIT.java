@@ -490,6 +490,7 @@ class OrchestrationIT extends AbstractPostgresTest {
   }
 
   @Autowired AssignmentRecovery recovery;
+  @Autowired LegacyCollectionRunFinalizer legacyRuns;
 
   @Test
   void concurrentReassignmentCreatesOneNewAttemptAndFencesLateAcceptance() throws Exception {
@@ -642,7 +643,11 @@ class OrchestrationIT extends AbstractPostgresTest {
   @Test
   void reassignmentLimitTerminatesTaskInsteadOfLoopingForever() {
     var created = service.manual(repositoryId, day);
-    UUID job = created.taskIds().getFirst();
+    UUID job =
+        jdbc.queryForObject(
+            "SELECT public_id FROM collection_task WHERE repository_id=? AND task_type='STATS'",
+            UUID.class,
+            repositoryId);
     UUID original =
         jdbc.queryForObject(
             "SELECT current_attempt_id FROM collection_task WHERE public_id=?", UUID.class, job);
@@ -660,5 +665,51 @@ class OrchestrationIT extends AbstractPostgresTest {
                 String.class,
                 original))
         .isEqualTo("ATTEMPT_LIMIT");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT status FROM collection_job WHERE repository_id=? AND business_date=? AND job_type='REPOSITORY_STATS'",
+                String.class,
+                repositoryId,
+                day))
+        .isEqualTo("FAILED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT status FROM collection_run WHERE repository_id=? AND business_date=?",
+                String.class,
+                repositoryId,
+                day))
+        .isEqualTo("RUNNING");
+  }
+
+  @Test
+  void orphanRunningLegacyRunClosesWhenNoOpenTasksRemain() {
+    long runId =
+        jdbc.queryForObject(
+            "INSERT INTO collection_run(repository_id,business_date,status,planned_jobs,successful_jobs,failed_jobs,created_at) VALUES (?,?,'RUNNING',5,1,0,clock_timestamp()-interval '1 minute') RETURNING id",
+            Long.class,
+            repositoryId,
+            day);
+    jdbc.update(
+        "INSERT INTO collection_job(collection_run_id,repository_id,job_type,business_date,status,completed_at) VALUES (?,?,'TRAFFIC',?,'SUCCESS',clock_timestamp())",
+        runId,
+        repositoryId,
+        day);
+    assertThat(legacyRuns.finalizeOrphanRuns()).isEqualTo(1);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT status FROM collection_run WHERE id=?", String.class, runId))
+        .isEqualTo("PARTIAL");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM collection_job WHERE collection_run_id=? AND status='FAILED'",
+                Long.class,
+                runId))
+        .isEqualTo(4L);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT status FROM collection_job WHERE collection_run_id=? AND job_type='TRAFFIC'",
+                String.class,
+                runId))
+        .isEqualTo("SUCCESS");
   }
 }
