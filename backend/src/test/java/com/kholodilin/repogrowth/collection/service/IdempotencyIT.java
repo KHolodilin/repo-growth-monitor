@@ -14,6 +14,7 @@ import com.kholodilin.repogrowth.identity.security.*;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
 import com.kholodilin.repogrowth.identity.security.SecurityAuthorities;
 import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
+import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
 import java.time.*;
@@ -48,6 +49,7 @@ class IdempotencyIT extends AbstractPostgresTest {
   @Autowired JdbcClient jdbcClient;
   @Autowired UserAccountService users;
   @Autowired MockUserCatalog catalog;
+  @Autowired OwnerAdminService ownerAdmins;
   @Autowired JsonMapper json;
   @Autowired IdempotentCollectionRequests requests;
 
@@ -72,6 +74,7 @@ class IdempotencyIT extends AbstractPostgresTest {
             Long.class);
     repositoryId = insertRepository(202, owner, "repo-growth-monitor");
     otherId = insertRepository(303, owner, "other");
+    ownerAdmins.grant(adminId, owner);
   }
 
   long insertRepository(long githubId, long owner, String name) {

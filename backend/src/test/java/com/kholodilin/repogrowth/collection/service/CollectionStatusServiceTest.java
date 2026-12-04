@@ -15,6 +15,7 @@ import com.kholodilin.repogrowth.collection.repository.CollectionRunJdbcReposito
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -120,13 +121,13 @@ class CollectionStatusServiceTest {
                     null,
                     null)));
 
-    var all = service.status(null, true);
+    var all = service.status(null, true, null);
     assertThat(all.repositories()).hasSize(2);
     assertThat(all.lastSyncAt()).isEqualTo(sync);
     assertThat(all.repositories().getFirst().jobs()).hasSize(1);
 
-    assertThat(service.status("Acme", true).repositories()).hasSize(2);
-    assertThat(service.status("other", true).repositories()).isEmpty();
+    assertThat(service.status("Acme", true, null).repositories()).hasSize(2);
+    assertThat(service.status("other", true, null).repositories()).isEmpty();
   }
 
   @Test
@@ -135,7 +136,102 @@ class CollectionStatusServiceTest {
     when(runs.latestPerTrackedRepository()).thenReturn(List.of());
     when(runs.latestCompletedAtForTracked()).thenReturn(null);
     when(jobs.findByRunIds(List.of())).thenReturn(List.of());
-    var status = service.status(null, false);
+    var status = service.status(null, false, null);
     assertThat(status.repositories()).extracting(r -> r.fullName()).containsExactly("acme/outbox");
+  }
+
+  @Test
+  void adminStatusKeepsOnlyManageableOwnersNeverForeignSeeded() {
+    Instant now = Instant.parse("2026-11-10T06:00:00Z");
+    Repository northstar =
+        new Repository(
+            101L,
+            1001L,
+            10L,
+            "pulse",
+            "northstar/pulse",
+            "d",
+            "PUBLIC",
+            "main",
+            "Java",
+            false,
+            false,
+            1,
+            0,
+            0,
+            0,
+            0,
+            true,
+            now,
+            now,
+            now,
+            now,
+            null,
+            null,
+            now,
+            now);
+    Repository quasar =
+        new Repository(
+            102L,
+            1002L,
+            11L,
+            "beacon",
+            "quasar/beacon",
+            "d",
+            "PUBLIC",
+            "main",
+            "Java",
+            false,
+            false,
+            1,
+            0,
+            0,
+            0,
+            0,
+            true,
+            now,
+            now,
+            now,
+            now,
+            null,
+            null,
+            now,
+            now);
+    Repository atlas =
+        new Repository(
+            199L,
+            1099L,
+            99L,
+            "seed-fixture",
+            "atlas/seed-fixture",
+            "d",
+            "PUBLIC",
+            "main",
+            "Java",
+            false,
+            false,
+            1,
+            0,
+            0,
+            0,
+            0,
+            true,
+            now,
+            now,
+            now,
+            now,
+            null,
+            null,
+            now,
+            now);
+    when(repositories.tracked()).thenReturn(List.of(northstar, quasar, atlas));
+    when(runs.latestPerTrackedRepository()).thenReturn(List.of());
+    when(runs.latestCompletedAtForTracked()).thenReturn(null);
+    when(jobs.findByRunIds(List.of())).thenReturn(List.of());
+
+    var scoped = service.status(null, true, Set.of(10L, 11L));
+    assertThat(scoped.repositories())
+        .extracting(r -> r.fullName())
+        .containsExactly("northstar/pulse", "quasar/beacon");
   }
 }

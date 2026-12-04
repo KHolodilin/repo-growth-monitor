@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
@@ -34,8 +35,17 @@ public class CollectionStatusService {
     this.jobs = jobs;
   }
 
-  public CollectionStatusResponse status(String ownerLogin, boolean includePrivate) {
+  /**
+   * @param manageableOwnerIds when non-null (admin callers), only repositories whose {@code
+   *     ownerId} is in this set appear — foreign seeded owners never inflate Collect progress
+   */
+  public CollectionStatusResponse status(
+      String ownerLogin, boolean includePrivate, Set<Long> manageableOwnerIds) {
     List<Repository> tracked = visibleTracked(repositories.tracked(), includePrivate);
+    if (manageableOwnerIds != null) {
+      tracked =
+          tracked.stream().filter(repo -> manageableOwnerIds.contains(repo.ownerId())).toList();
+    }
     if (ownerLogin != null && !ownerLogin.isBlank()) {
       String needle = ownerLogin.trim().toLowerCase(Locale.ROOT) + "/";
       tracked =
