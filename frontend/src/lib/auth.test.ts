@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anonymousMe, canMutate, mutationBlockedReason, type Me } from "./auth";
+import { anonymousMe, canMutate, mutationBlockedReason, postLogoutPath, type Me } from "./auth";
 
 describe("auth helpers", () => {
   it("detects mutate permission and blocked reasons", () => {
@@ -23,5 +23,18 @@ describe("auth helpers", () => {
     expect(mutationBlockedReason(admin)).toBeNull();
     expect(canMutate(undefined)).toBe(false);
     expect(mutationBlockedReason(undefined)).toContain("Checking");
+  });
+
+  it("sends admin routes home after Sign out and leaves public URLs alone", () => {
+    expect(postLogoutPath("/admin")).toBe("/");
+    expect(postLogoutPath("/admin/")).toBe("/");
+    expect(postLogoutPath("/admin/owners/northstar/badges")).toBe("/");
+    expect(postLogoutPath("/admin/owners/northstar/repositories?x=1")).toBe("/");
+    expect(postLogoutPath("/admin/github-access#token")).toBe("/");
+    expect(postLogoutPath("/")).toBeNull();
+    expect(postLogoutPath("/northstar")).toBeNull();
+    expect(postLogoutPath("/northstar/demo")).toBeNull();
+    expect(postLogoutPath("/me")).toBeNull();
+    expect(postLogoutPath("/administrator")).toBeNull();
   });
 });

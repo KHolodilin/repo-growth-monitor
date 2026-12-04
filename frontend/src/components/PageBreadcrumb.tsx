@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 import type { Repository } from "../lib/api";
+import type { AdminOwner } from "../lib/ownerGitHubAccessApi";
+import { OwnerSwitcher } from "./OwnerSwitcher";
 import { RepoSwitcher } from "./RepoSwitcher";
 
 export type BreadcrumbItem = {
@@ -9,6 +11,12 @@ export type BreadcrumbItem = {
     currentId: number;
     hrefFor: (repository: Repository) => string;
     description?: string;
+  };
+  /** Same Switch owner control as Repositories; only attach when owners.length >= 2. */
+  ownerSwitcher?: {
+    owners: AdminOwner[];
+    currentLogin: string;
+    hrefFor: (owner: AdminOwner) => string;
   };
 };
 
@@ -28,7 +36,13 @@ export function PageBreadcrumb({ items }: { items: BreadcrumbItem[] }) {
               ›
             </span>
           )}
-          {item.repoSwitcher ? (
+          {item.ownerSwitcher ? (
+            <OwnerSwitcher
+              owners={item.ownerSwitcher.owners}
+              currentLogin={item.ownerSwitcher.currentLogin}
+              hrefFor={item.ownerSwitcher.hrefFor}
+            />
+          ) : item.repoSwitcher ? (
             <RepoSwitcher
               currentId={item.repoSwitcher.currentId}
               currentLabel={item.label}

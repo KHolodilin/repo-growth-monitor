@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { anonymousMe, loadMe, signOut, type Me } from "./auth";
+import { useLocation, useNavigate } from "react-router-dom";
+import { anonymousMe, loadMe, postLogoutPath, signOut, type Me } from "./auth";
 
 type AuthContextValue = {
   me: Me;
@@ -86,4 +87,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth(): AuthContextValue {
   return useContext(AuthContext) ?? TEST_ADMIN;
+}
+
+/**
+ * Sign out + admin→home navigation. Must run under a Router (AuthChrome / PublicAccountMenu).
+ */
+export function useSignOut(): () => Promise<void> {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  return useCallback(async () => {
+    const dest = postLogoutPath(pathname);
+    await logout();
+    if (dest) {
+      void navigate(dest, { replace: true });
+    }
+  }, [logout, navigate, pathname]);
 }

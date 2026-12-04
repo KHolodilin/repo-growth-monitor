@@ -101,6 +101,49 @@ describe("BadgesPage", () => {
     expect(tabs.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("keeps a plain owner crumb when only one owner is manageable", async () => {
+    findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
+    api.mockImplementation((path: string) => {
+      if (String(path).includes("/api/v1/me/admin-owners")) {
+        return Promise.resolve([
+          { id: 1, login: "Alpha", type: "USER", canManageGitHubAccess: true },
+        ]);
+      }
+      return Promise.resolve({ items: [], nextCursor: null });
+    });
+    listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
+    previewBadge.mockResolvedValue({ markup: "<svg/>", contentType: "image/svg+xml" });
+    renderAt("/admin/owners/Alpha/badges");
+    expect(await screen.findByRole("tab", { name: "Profile" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Switch owner" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Alpha" })).toHaveAttribute("href", "/Alpha");
+  });
+
+  it("puts Switch owner on the Badges breadcrumb when multiple owners are manageable", async () => {
+    const user = userEvent.setup();
+    findOwnerByLogin.mockImplementation((login: string) =>
+      Promise.resolve({ ownerId: login === "orbit" ? "2" : "1", login }),
+    );
+    api.mockImplementation((path: string) => {
+      if (String(path).includes("/api/v1/me/admin-owners")) {
+        return Promise.resolve([
+          { id: 1, login: "Alpha", type: "USER", canManageGitHubAccess: true },
+          { id: 2, login: "orbit", type: "USER", canManageGitHubAccess: true },
+        ]);
+      }
+      return Promise.resolve({ items: [], nextCursor: null });
+    });
+    listOwnerBadges.mockResolvedValue({ items: [], nextCursor: null });
+    previewBadge.mockResolvedValue({ markup: "<svg/>", contentType: "image/svg+xml" });
+    renderAt("/admin/owners/Alpha/badges");
+    expect(await screen.findByRole("button", { name: "Switch owner" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Alpha" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Switch owner" }));
+    expect(screen.getByRole("option", { name: /orbit/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: /orbit/i }));
+    expect(await screen.findByRole("button", { name: "Switch owner" })).toHaveTextContent("orbit");
+  });
+
   it("keeps Badges flush on the page background without a gray plate", async () => {
     findOwnerByLogin.mockResolvedValue({ ownerId: "1", login: "Alpha" });
     api.mockResolvedValue({ items: [], nextCursor: null });

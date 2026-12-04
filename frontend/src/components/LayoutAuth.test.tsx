@@ -1,12 +1,17 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../lib/api";
 import { AuthProvider } from "../lib/AuthContext";
 import { anonymousMe } from "../lib/auth";
 import { dashboardReady } from "../test/fixtures";
 import { Layout } from "./Layout";
+
+function LocationProbe() {
+  const location = useLocation();
+  return <p data-testid="path">{location.pathname}</p>;
+}
 
 const { api, loadMe, signOut } = vi.hoisted(() => ({
   api: vi.fn(),
@@ -325,6 +330,54 @@ describe("Layout auth chrome", () => {
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
     expect(screen.getByText("Mock Admin")).toBeInTheDocument();
     expect(screen.getByText("Administrator")).toBeInTheDocument();
+  });
+
+  it("navigates to home after Sign out from an admin shell", async () => {
+    const user = userEvent.setup();
+    api.mockResolvedValue(dashboardReady);
+    loadMe.mockResolvedValue(adminMe);
+    signOut.mockResolvedValue(undefined);
+    render(
+      <MemoryRouter initialEntries={["/admin/owners/northstar/badges"]}>
+        <AuthProvider>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route path="/admin/owners/:owner/badges" element={<LocationProbe />} />
+              <Route path="/" element={<LocationProbe />} />
+            </Route>
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByTestId("path")).toHaveTextContent("/admin/owners/northstar/badges");
+    await user.click(await screen.findByRole("button", { name: "Account menu" }));
+    await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
+    await waitFor(() => expect(signOut).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByTestId("path")).toHaveTextContent("/"));
+  });
+
+  it("stays on a public owner page after Sign out", async () => {
+    const user = userEvent.setup();
+    api.mockResolvedValue(dashboardReady);
+    loadMe.mockResolvedValue(adminMe);
+    signOut.mockResolvedValue(undefined);
+    render(
+      <MemoryRouter initialEntries={["/northstar"]}>
+        <AuthProvider>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route path="/:owner" element={<LocationProbe />} />
+              <Route path="/" element={<LocationProbe />} />
+            </Route>
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByTestId("path")).toHaveTextContent("/northstar");
+    await user.click(await screen.findByRole("button", { name: "Account menu" }));
+    await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
+    await waitFor(() => expect(signOut).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByTestId("path")).toHaveTextContent("/northstar"));
   });
 
   it("scopes the Badges menu link to the current owner and repository", async () => {

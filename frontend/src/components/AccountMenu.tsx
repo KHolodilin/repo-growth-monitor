@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LogOut } from "lucide-react";
 import { NavLink } from "react-router-dom";
-import { useAuth } from "../lib/AuthContext";
+import { useAuth, useSignOut } from "../lib/AuthContext";
 import type { Me } from "../lib/auth";
 import {
   githubAccessHrefForOwners,
@@ -22,7 +22,8 @@ const accountMenuIconClass = "h-4 w-4 shrink-0";
  * GitHub-access capability get GitHub access + Sign out (no admin Collect/Badges chrome).
  */
 export function PublicAccountMenu() {
-  const { me, loading, logout } = useAuth();
+  const { me, loading } = useAuth();
+  const signOutAndLeaveAdmin = useSignOut();
   const [githubAccessHref, setGithubAccessHref] = useState<string | null>(null);
 
   useEffect(() => {
@@ -58,7 +59,7 @@ export function PublicAccountMenu() {
     <CompactAccountMenu
       me={me}
       githubAccessHref={githubAccessHref}
-      onLogout={() => void logout()}
+      onLogout={() => void signOutAndLeaveAdmin()}
     />
   );
 }

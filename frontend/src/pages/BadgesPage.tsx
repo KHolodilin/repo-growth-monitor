@@ -8,9 +8,14 @@ import { BadgePreview } from "../components/badges/BadgePreview";
 import { BadgeTypeSelector } from "../components/badges/BadgeTypeSelector";
 import { EmbedCodePanel } from "../components/badges/EmbedCodePanel";
 import type { RepoOption } from "../components/badges/RepositorySelection";
-import { PageBreadcrumb } from "../components/PageBreadcrumb";
+import { PageBreadcrumb, type BreadcrumbItem } from "../components/PageBreadcrumb";
 import { Button, Card } from "../components/ui";
 import { ApiError } from "../lib/api";
+import {
+  listAdminOwners,
+  ownersWithGitHubAccess,
+  type AdminOwner,
+} from "../lib/ownerGitHubAccessApi";
 import {
   copyText,
   createBadge,
@@ -79,6 +84,7 @@ export function BadgesPage() {
   const [savedListError, setSavedListError] = useState<string | null>(null);
   const [statsTarget, setStatsTarget] = useState<SavedBadgeRef | null>(null);
   const [menuBadgeId, setMenuBadgeId] = useState<number | null>(null);
+  const [switchOwners, setSwitchOwners] = useState<AdminOwner[]>([]);
 
   const needsRepository = config.type === "REPOSITORY" && config.repositoryId == null;
   const nameOk = Boolean(config.name.trim()) && config.name.trim().length <= 80;
@@ -157,6 +163,24 @@ export function BadgesPage() {
       cancelled = true;
     };
   }, [ownerParam]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void listAdminOwners()
+      .then((rows) => {
+        /* v8 ignore next */
+        if (cancelled) return;
+        setSwitchOwners(ownersWithGitHubAccess(rows));
+      })
+      .catch(() => {
+        /* v8 ignore next */
+        if (cancelled) return;
+        setSwitchOwners([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!ownerCard) {
@@ -465,7 +489,7 @@ export function BadgesPage() {
   if (ownerStatus === "pick") {
     return (
       <div className="space-y-6">
-        <ConstructorBreadcrumb owner={null} />
+        <ConstructorBreadcrumb owner={null} switchOwners={switchOwners} />
         <p role="alert" className="text-sm text-muted-foreground">
           Admin owner is not configured. Track repositories for your GitHub owner, then reopen
           Badges.
@@ -477,7 +501,7 @@ export function BadgesPage() {
   if (ownerStatus === "loading") {
     return (
       <div className="space-y-6">
-        <ConstructorBreadcrumb owner={ownerParam ?? "…"} />
+        <ConstructorBreadcrumb owner={ownerParam ?? "…"} switchOwners={switchOwners} />
         <p role="status" className="text-sm text-muted-foreground">
           Loading owner…
         </p>
@@ -488,7 +512,7 @@ export function BadgesPage() {
   if (ownerStatus === "forbidden" || ownerStatus === "error" || ownerStatus === "missing") {
     return (
       <div className="space-y-6">
-        <ConstructorBreadcrumb owner={ownerParam ?? "Owner"} />
+        <ConstructorBreadcrumb owner={ownerParam ?? "Owner"} switchOwners={switchOwners} />
         <p
           role="alert"
           className={
@@ -520,7 +544,7 @@ export function BadgesPage() {
     <div>
       <div className="space-y-4">
         <div className="border-b pb-3">
-          <ConstructorBreadcrumb owner={login} ownerTo={`/${login}`} />
+          <ConstructorBreadcrumb owner={login} ownerTo={`/${login}`} switchOwners={switchOwners} />
         </div>
         <BadgeTypeSelector value={activeUiType} onChange={onTypeChange} />
       </div>
@@ -738,10 +762,30 @@ export function BadgesPage() {
   );
 }
 
-function ConstructorBreadcrumb({ owner, ownerTo }: { owner: string | null; ownerTo?: string }) {
-  const items: { label: string; to?: string }[] = [{ label: "Home", to: "/" }];
+function ConstructorBreadcrumb({
+  owner,
+  ownerTo,
+  switchOwners,
+}: {
+  owner: string | null;
+  ownerTo?: string;
+  switchOwners: AdminOwner[];
+}) {
+  const items: BreadcrumbItem[] = [{ label: "Home", to: "/" }];
   if (owner != null) {
-    items.push(ownerTo ? { label: owner, to: ownerTo } : { label: owner });
+    // Match Repositories: Switch owner only when 2+ manageable owners.
+    if (switchOwners.length >= 2) {
+      items.push({
+        label: owner,
+        ownerSwitcher: {
+          owners: switchOwners,
+          currentLogin: owner,
+          hrefFor: (row) => `/admin/owners/${encodeURIComponent(row.login)}/badges`,
+        },
+      });
+    } else {
+      items.push(ownerTo ? { label: owner, to: ownerTo } : { label: owner });
+    }
   }
   items.push({ label: "Badges" });
   return <PageBreadcrumb items={items} />;

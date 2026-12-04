@@ -64,3 +64,15 @@ export async function signOut(logoutUrl: string): Promise<void> {
     credentials: "include",
   });
 }
+
+/**
+ * After Sign out: admin shells (`/admin`, `/admin/**`) go home so guests never land on
+ * Sign-in-required / OwnerAdminGate walls. Public routes stay put (`null` = no navigate).
+ */
+export function postLogoutPath(pathname: string): string | null {
+  const path = (pathname.split(/[?#]/, 1)[0] || "/").trim() || "/";
+  if (path === "/admin" || path.startsWith("/admin/")) {
+    return "/";
+  }
+  return null;
+}

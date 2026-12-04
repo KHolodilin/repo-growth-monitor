@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Layers, LogOut, Shield } from "lucide-react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
-import { useAuth } from "../lib/AuthContext";
+import { useAuth, useSignOut } from "../lib/AuthContext";
 import { canMutate, mutationBlockedReason, type Me } from "../lib/auth";
 import {
   githubAccessHrefForOwners,
@@ -51,7 +51,8 @@ export function Layout() {
   const location = useLocation();
   const homePage = location.pathname === "/";
   const [runAll, setRunAll] = useState<RunAllMenuAction | null>(null);
-  const { me, loading: authLoading, logout } = useAuth();
+  const { me, loading: authLoading } = useAuth();
+  const signOutAndLeaveAdmin = useSignOut();
   const [sync, setSync] = useState<string | null>(null);
   const [rows, setRows] = useState<ProgressRow[] | null>(null);
   const statusRequestId = useRef(0);
@@ -262,7 +263,7 @@ export function Layout() {
           <AuthChrome
             me={me}
             loading={authLoading}
-            onLogout={() => void logout()}
+            onLogout={() => void signOutAndLeaveAdmin()}
             badgesHref={badgesMenuHref(location.pathname, menuOwnerLogin || me.ownerLogin)}
             repositoriesHref={repositoriesMenuHref(
               location.pathname,
