@@ -96,6 +96,11 @@ class GitHubOAuthEmulatorControllerTest {
     assertThat(html).contains("name=\"password\"");
     assertThat(html).contains("type=\"password\"");
     assertThat(html).contains("name=\"state\" value=\"" + oauthState + "\"");
+    assertThat(html).contains("background:#f6f8fa");
+    assertThat(html).contains("background:#ffffff");
+    assertThat(html).contains("background:#1f883d");
+    assertThat(html).doesNotContain("background:#0d1117");
+    assertThat(html).doesNotContain("background:#161b22");
     assertThat(html).doesNotContain("choose a user");
     assertThat(html).doesNotContain("login=admin");
 

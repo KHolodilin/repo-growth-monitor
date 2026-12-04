@@ -333,29 +333,30 @@ public class GitHubOAuthEmulatorController {
     html.append(
         "body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;");
     html.append(
-        "background:#0d1117;color:#e6edf3;font-family:-apple-system,BlinkMacSystemFont,\"Segoe"
+        "background:#f6f8fa;color:#1f2328;font-family:-apple-system,BlinkMacSystemFont,\"Segoe"
             + " UI\",Helvetica,Arial,sans-serif;}");
     html.append(
         ".card{width:100%;max-width:20.5rem;padding:1.5rem;border:1px solid"
-            + " #30363d;border-radius:6px;background:#161b22;}");
-    html.append(".mark{display:flex;justify-content:center;margin-bottom:1rem;color:#e6edf3;}");
+            + " #d0d7de;border-radius:6px;background:#ffffff;box-shadow:0 1px 3px"
+            + " rgba(31,35,40,.04);}");
+    html.append(".mark{display:flex;justify-content:center;margin-bottom:1rem;color:#1f2328;}");
     html.append("h1{margin:0 0 1rem;font-size:1.25rem;font-weight:300;text-align:center;}");
     html.append(
         "label{display:block;font-size:0.875rem;font-weight:600;margin:0.75rem 0 0.35rem;}");
     html.append(
         "input[type=text],input[type=password]{width:100%;box-sizing:border-box;padding:0.4rem"
-            + " 0.75rem;border:1px solid #30363d;border-radius:6px;background:#0d1117;color:#e6edf3;}");
-    html.append("input:focus{outline:2px solid #1f6feb;outline-offset:-1px;border-color:#1f6feb;}");
+            + " 0.75rem;border:1px solid #d0d7de;border-radius:6px;background:#ffffff;color:#1f2328;}");
+    html.append("input:focus{outline:2px solid #0969da;outline-offset:-1px;border-color:#0969da;}");
     html.append(
         "button[type=submit]{width:100%;margin-top:1rem;padding:0.55rem"
-            + " 1rem;border:0;border-radius:6px;background:#238636;color:#fff;font-weight:600;cursor:pointer;}");
-    html.append("button[type=submit]:hover{background:#2ea043;}");
+            + " 1rem;border:0;border-radius:6px;background:#1f883d;color:#fff;font-weight:600;cursor:pointer;}");
+    html.append("button[type=submit]:hover{background:#1a7f37;}");
     html.append(
         ".error{margin:0 0 0.75rem;padding:0.6rem 0.75rem;border:1px solid"
-            + " #da3633;border-radius:6px;background:rgba(248,81,73,.1);color:#ffa198;font-size:0.875rem;}");
+            + " #ff8182;border-radius:6px;background:#ffebe9;color:#cf222e;font-size:0.875rem;}");
     html.append(
-        ".cancel{display:block;margin-top:1rem;text-align:center;color:#2f81f7;font-size:0.875rem;text-decoration:none;}");
-    html.append(".hint{margin:1rem 0 0;color:#8b949e;font-size:0.75rem;text-align:center;}");
+        ".cancel{display:block;margin-top:1rem;text-align:center;color:#0969da;font-size:0.875rem;text-decoration:none;}");
+    html.append(".hint{margin:1rem 0 0;color:#656d76;font-size:0.75rem;text-align:center;}");
     html.append("</style></head><body><main class=\"card\">");
     html.append("<div class=\"mark\" aria-hidden=\"true\">");
     html.append(
@@ -412,7 +413,7 @@ public class GitHubOAuthEmulatorController {
     html.append("<button class=\"cancel\" type=\"submit\" name=\"cancel\" value=\"1\"");
     html.append(
         " style=\"display:block;width:100%;margin-top:1rem;padding:0;border:0;background:transparent;");
-    html.append("color:#2f81f7;font-size:0.875rem;cursor:pointer;\">Cancel</button>");
+    html.append("color:#0969da;font-size:0.875rem;cursor:pointer;\">Cancel</button>");
     html.append("</form>");
     html.append(
         "<p class=\"hint\">Mock GitHub (AUTH_GITHUB_MODE=mock). Use credentials from"
