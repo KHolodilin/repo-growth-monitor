@@ -106,13 +106,29 @@ describe("App routing gates", () => {
 
   it("OwnerPortfolioPage uses Dashboard for admins", async () => {
     loadMe.mockResolvedValue(adminMe);
-    api.mockResolvedValue(dashboardReady);
+    listAdminOwners.mockResolvedValue([
+      { id: 42, login: "northstar", type: "User", canManageGitHubAccess: true },
+    ]);
+    api.mockImplementation((path: string) => {
+      if (String(path).includes("/dashboard")) {
+        return Promise.resolve(dashboardReady);
+      }
+      if (String(path).includes("/collection-status")) {
+        return Promise.resolve({ repositories: dashboardReady.repositories, lastSyncAt: null });
+      }
+      if (String(path).includes("/growth-events")) {
+        return Promise.resolve([]);
+      }
+      return Promise.resolve({});
+    });
     render(
       <MemoryRouter initialEntries={["/northstar"]}>
         <App />
       </MemoryRouter>,
     );
-    expect(await screen.findByRole("group", { name: "Portfolio analytics" })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole("group", { name: "Portfolio analytics" })).toBeInTheDocument();
+    });
   });
 
   it("OwnerPortfolioPage resolves public owner scope for guests", async () => {
