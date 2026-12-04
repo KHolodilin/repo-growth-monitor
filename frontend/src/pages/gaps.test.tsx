@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  adminOwnersFixture,
   dashboardReady,
   repository,
   searchResults,
@@ -45,6 +46,9 @@ describe("coverage gaps", () => {
   it("covers dashboard first collection, all-period KPIs and failed collect", async () => {
     const user = userEvent.setup();
     api.mockImplementation((path: string) => {
+      if (String(path).includes("/me/admin-owners")) {
+        return Promise.resolve(adminOwnersFixture);
+      }
       if (String(path).includes("/collections") || /\/collect(?:\?|$)/.test(String(path))) {
         return Promise.reject(new Error("busy"));
       }

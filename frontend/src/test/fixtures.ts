@@ -17,6 +17,11 @@ export const owner = {
   ownerType: "USER",
 };
 
+/** Layout Collect/banner scope via `/me/admin-owners` for fixture `KHolodilin/*` repos. */
+export const adminOwnersFixture = [
+  { id: 1, login: "KHolodilin", type: "User", canManageGitHubAccess: true },
+];
+
 export const repository: Repository = {
   id: 13,
   githubId: 99,

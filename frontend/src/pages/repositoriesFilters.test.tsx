@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Layout } from "../components/Layout";
 import { TOKEN_MISSING, TOKEN_REJECTED, TRAFFIC_PERMISSION } from "../lib/githubAccess";
-import { dashboardReady, repository, traffic } from "../test/fixtures";
+import { adminOwnersFixture, dashboardReady, repository, traffic } from "../test/fixtures";
 import { respondTrafficResources } from "../test/trafficResources";
 import { DashboardPage } from "./DashboardPage";
 import { RepositoriesPage } from "./RepositoriesPage";
@@ -182,6 +182,9 @@ describe("repository filters", () => {
 
   it("shows token banners and does not start collection", async () => {
     api.mockImplementation((path: string) => {
+      if (String(path).includes("/me/admin-owners")) {
+        return Promise.resolve(adminOwnersFixture);
+      }
       if (String(path).includes("/system/status")) {
         return Promise.resolve({ tokenState: "MISSING", rateLimitReset: null });
       }
@@ -200,7 +203,7 @@ describe("repository filters", () => {
     expect(screen.getByText("No GitHub token")).toBeInTheDocument();
     await waitFor(() => expect(document.title).toBe("Repo Growth Monitor — no token"));
     fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
-    expect(screen.getByRole("menuitem", { name: "Collect 1 repository" })).toBeDisabled();
+    expect(await screen.findByRole("menuitem", { name: "Collect 1 repository" })).toBeDisabled();
     fireEvent.click(screen.getByRole("menuitem", { name: "Collect 1 repository" }));
     expect(api).not.toHaveBeenCalledWith(expect.stringContaining("/collect"), expect.anything());
     missing.unmount();
