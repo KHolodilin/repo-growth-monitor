@@ -30,12 +30,16 @@ public final class LocalGitHubPacer {
       throw new IllegalArgumentException("Invalid pacing identity/resource");
     if (!concurrent.tryAcquire()) return Optional.empty();
     Duration interval = pacing.interval(resource);
+    // Burst capacity matches node concurrency so parallel Collect does not stampede into
+    // empty-bucket 429 defer loops (capacity 1 + many workers → recovery ATTEMPT_LIMIT).
+    int burst = Math.max(1, pacing.concurrency());
     Bucket bucket =
         buckets.get(
             new Key(identity, resource),
             key ->
                 Bucket.builder()
-                    .addLimit(Bandwidth.builder().capacity(1).refillGreedy(1, interval).build())
+                    .addLimit(
+                        Bandwidth.builder().capacity(burst).refillGreedy(burst, interval).build())
                     .build());
     if (!bucket.tryConsume(1)) {
       concurrent.release();
