@@ -99,7 +99,9 @@ describe("App routing gates", () => {
         <App />
       </MemoryRouter>,
     );
-    expect(await screen.findByRole("heading", { name: searchResults.query.query })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: searchResults.query.query }),
+    ).toBeInTheDocument();
   });
 
   it("OwnerPortfolioPage uses Dashboard for admins", async () => {

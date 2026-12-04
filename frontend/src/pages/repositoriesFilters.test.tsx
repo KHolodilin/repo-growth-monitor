@@ -648,9 +648,7 @@ describe("repository filters", () => {
     expect(screen.getByText("Switch owner")).toBeInTheDocument();
     expect(screen.getByRole("option", { name: /orbit/i })).toBeInTheDocument();
     await user.click(screen.getByRole("option", { name: /orbit/i }));
-    expect(
-      await screen.findByRole("heading", { name: "orbit repositories" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "orbit repositories" })).toBeInTheDocument();
   });
 
   it("polls collection requests after Refresh from GitHub accepts work", async () => {
@@ -681,9 +679,7 @@ describe("repository filters", () => {
     await vi.advanceTimersByTimeAsync(1100);
     expect(await screen.findByRole("status")).toHaveTextContent(/Refreshing repositories/);
     await vi.advanceTimersByTimeAsync(5000);
-    expect(
-      await screen.findByText(/Repository refresh did not complete/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Repository refresh did not complete/)).toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     vi.useRealTimers();
   });
