@@ -107,6 +107,26 @@ public final class InMemoryPersistenceStore implements PersistenceStore {
         });
   }
 
+  /**
+   * Rolls back an unfinished acquisition after the owning call fails. Unlike JDBC, this store has
+   * no transaction manager to remove a PROCESSING row when an action or serialization throws.
+   * Completed records and another thread's in-flight operation must remain intact.
+   */
+  public void rollback(IdempotencyKey key) {
+    Objects.requireNonNull(key);
+    Object monitor = monitors.computeIfAbsent(key, ignored -> new Object());
+    synchronized (monitor) {
+      slots.computeIfPresent(
+          key,
+          (ignored, existing) ->
+              existing.record().status() == IdempotencyStatus.PROCESSING
+                      && Thread.currentThread().equals(existing.owner())
+                  ? null
+                  : existing);
+      monitor.notifyAll();
+    }
+  }
+
   /** Test/helper hook to drop all process-local records. */
   public void clear() {
     for (Object monitor : monitors.values()) {

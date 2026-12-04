@@ -5,9 +5,12 @@ import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.logging.CollectorMdc;
 import com.kholodilin.collector.model.AcceptanceSettings;
 import com.kholodilin.collector.model.CapacityExceededException;
+import com.kholodilin.collector.repository.InMemoryPersistenceStore;
 import com.kholodilin.collector.repository.JobQueue;
 import com.kholodilin.collector.repository.ScopedIdempotency;
 import com.kholodilin.idempotency.*;
+import com.kholodilin.idempotency.model.IdempotencyKey;
+import com.kholodilin.idempotency.spi.PersistenceStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -18,7 +21,10 @@ import tools.jackson.databind.json.JsonMapper;
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "collector.runtime.enabled", havingValue = "true")
 public class CollectorAcceptanceService {
+  private static final String OPERATION = "ACCEPT_COLLECTOR_JOB";
+
   private final @Qualifier("collectorIdempotency") IdempotencyService idempotency;
+  private final @Qualifier("collectorIdempotencyStore") PersistenceStore idempotencyStore;
   private final JobQueue queue;
   private final AcceptanceSettings acceptance;
   private final CollectorLifecycleGate gate;
@@ -36,34 +42,41 @@ public class CollectorAcceptanceService {
     CollectorMdc.bindJob(
         request.jobId() == null ? null : request.jobId().toString(),
         request.type() == null ? null : request.type().name());
-    return idempotency
-        .operation("ACCEPT_COLLECTOR_JOB")
-        .key(scoped)
-        .request(request)
-        .execute(
-            JobAccepted.class,
-            () -> {
-              if (!request.attemptId().toString().equals(key)) {
-                throw new IllegalArgumentException("Idempotency-Key must equal attemptId");
-              }
-              var accepted =
-                  queue.accept(
-                      new JobQueue.Submission(
-                          trustedOrigin,
-                          request.jobId(),
-                          request.attemptId(),
-                          json.writeValueAsString(request),
-                          request.destinationRef(),
-                          request.deadlineAt()));
-              return ExecutionResult.success(
-                  new JobAccepted(
-                      CollectorProtocol.VERSION,
-                      accepted.publicId(),
-                      request.jobId(),
-                      request.attemptId(),
-                      JobState.ACCEPTED,
-                      accepted.acceptedAt()));
-            })
-        .valueOrThrow();
+    try {
+      return idempotency
+          .operation(OPERATION)
+          .key(scoped)
+          .request(request)
+          .execute(
+              JobAccepted.class,
+              () -> {
+                if (!request.attemptId().toString().equals(key)) {
+                  throw new IllegalArgumentException("Idempotency-Key must equal attemptId");
+                }
+                var accepted =
+                    queue.accept(
+                        new JobQueue.Submission(
+                            trustedOrigin,
+                            request.jobId(),
+                            request.attemptId(),
+                            json.writeValueAsString(request),
+                            request.destinationRef(),
+                            request.deadlineAt()));
+                return ExecutionResult.success(
+                    new JobAccepted(
+                        CollectorProtocol.VERSION,
+                        accepted.publicId(),
+                        request.jobId(),
+                        request.attemptId(),
+                        JobState.ACCEPTED,
+                        accepted.acceptedAt()));
+              })
+          .valueOrThrow();
+    } catch (RuntimeException | Error failure) {
+      if (idempotencyStore instanceof InMemoryPersistenceStore memory) {
+        memory.rollback(new IdempotencyKey(OPERATION, scoped));
+      }
+      throw failure;
+    }
   }
 }

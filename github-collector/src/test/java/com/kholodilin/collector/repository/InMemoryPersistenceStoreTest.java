@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 class InMemoryPersistenceStoreTest {
@@ -138,6 +139,71 @@ class InMemoryPersistenceStoreTest {
           .extracting(IdempotencyRecord::status)
           .isEqualTo(IdempotencyStatus.COMPLETED);
     }
+  }
+
+  @Test
+  void rollbackWakesAWaitingAcquirer() throws Exception {
+    var memory = (InMemoryPersistenceStore) store;
+    assertThat(store.acquire(key, "hash-a", created, expires)).isTrue();
+    AtomicReference<Thread> waiter = new AtomicReference<>();
+    ExecutorService pool = Executors.newSingleThreadExecutor();
+    try {
+      Future<Boolean> retry =
+          pool.submit(() -> {
+            waiter.set(Thread.currentThread());
+            return store.acquire(key, "hash-a", created, expires);
+          });
+      for (int i = 0;
+          i < 200 && (waiter.get() == null || waiter.get().getState() != Thread.State.WAITING);
+          i++) {
+        Thread.sleep(5);
+      }
+      assertThat(waiter.get()).isNotNull();
+      assertThat(waiter.get().getState()).isEqualTo(Thread.State.WAITING);
+      assertThat(retry.isDone()).isFalse();
+
+      memory.rollback(key);
+
+      assertThat(retry.get(2, TimeUnit.SECONDS)).isTrue();
+    } finally {
+      pool.shutdownNow();
+      assertThat(pool.awaitTermination(2, TimeUnit.SECONDS)).isTrue();
+    }
+  }
+
+  @Test
+  void rollbackCannotRemoveAnotherThreadsAcquisition() throws Exception {
+    var memory = (InMemoryPersistenceStore) store;
+    assertThat(store.acquire(key, "hash-a", created, expires)).isTrue();
+    try (ExecutorService pool = Executors.newSingleThreadExecutor()) {
+      pool.submit(() -> memory.rollback(key)).get(2, TimeUnit.SECONDS);
+    }
+    assertThat(store.find(key))
+        .get()
+        .extracting(IdempotencyRecord::status)
+        .isEqualTo(IdempotencyStatus.PROCESSING);
+    store.complete(key, "JobAccepted", "{}", Instant.now());
+  }
+
+  @Test
+  void rollbackPreservesTerminalResults() {
+    var memory = (InMemoryPersistenceStore) store;
+    assertThat(store.acquire(key, "hash-a", created, expires)).isTrue();
+    store.complete(key, "JobAccepted", "{}", created);
+    memory.rollback(key);
+    assertThat(store.find(key))
+        .get()
+        .extracting(IdempotencyRecord::status)
+        .isEqualTo(IdempotencyStatus.COMPLETED);
+
+    var rejectedKey = new IdempotencyKey("ACCEPT_COLLECTOR_JOB", "rejected");
+    assertThat(store.acquire(rejectedKey, "hash-b", created, expires)).isTrue();
+    store.reject(rejectedKey, "REJECTED", null, created);
+    memory.rollback(rejectedKey);
+    assertThat(store.find(rejectedKey))
+        .get()
+        .extracting(IdempotencyRecord::status)
+        .isEqualTo(IdempotencyStatus.REJECTED);
   }
 
   private static void awaitTrue(AtomicBoolean flag) throws InterruptedException {

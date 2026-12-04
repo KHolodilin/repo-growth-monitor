@@ -9,11 +9,15 @@ import com.kholodilin.collector.configuration.CollectorModuleConfiguration;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.logging.CollectorMdc;
 import com.kholodilin.collector.model.CapacityExceededException;
+import com.kholodilin.collector.model.LocalJobState;
 import com.kholodilin.collector.repository.JobQueue;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
@@ -109,5 +113,53 @@ class CollectorAcceptanceServiceTest {
                   .accept("rgm", attempt.toString(), request(attempt, "rgm-results")))
           .isInstanceOf(CapacityExceededException.class);
     });
+  }
+
+  @Test
+  void capacityFailureCanBeRetriedFromAnotherThreadAndReplayedAfterCapacityIsFreed() {
+    runner
+        .withPropertyValues("collector.capacity.max-jobs=1")
+        .run(context -> {
+          var service = context.getBean(CollectorAcceptanceService.class);
+          var queue = context.getBean(JobQueue.class);
+          UUID firstAttempt = UUID.randomUUID();
+          service.accept("rgm", firstAttempt.toString(), request(firstAttempt, "rgm-results"));
+          UUID retryAttempt = UUID.randomUUID();
+          var retryRequest = request(retryAttempt, "rgm-results");
+
+          assertThatThrownBy(() -> service.accept("rgm", retryAttempt.toString(), retryRequest))
+              .isInstanceOf(CapacityExceededException.class);
+
+          ExecutorService pool = Executors.newSingleThreadExecutor();
+          try {
+            pool.submit(
+                    () -> {
+                      assertThatThrownBy(
+                              () -> service.accept("rgm", retryAttempt.toString(), retryRequest))
+                          .isInstanceOf(CapacityExceededException.class);
+                    })
+                .get(2, TimeUnit.SECONDS);
+
+            var lease = queue.claim("test-executor", Duration.ofMinutes(1)).orElseThrow();
+            assertThat(
+                    queue.complete(
+                        lease, LocalJobState.SUCCEEDED, UUID.randomUUID(), UUID.randomUUID(), "{}"))
+                .isTrue();
+            var delivery =
+                queue.claimDelivery("test-delivery", Duration.ofMinutes(1)).orElseThrow();
+            assertThat(queue.acknowledge(delivery)).isTrue();
+            assertThat(queue.archiveDelivered()).isTrue();
+
+            var accepted =
+                pool.submit(() -> service.accept("rgm", retryAttempt.toString(), retryRequest))
+                    .get(2, TimeUnit.SECONDS);
+            assertThat(service.accept("rgm", retryAttempt.toString(), retryRequest))
+                .isEqualTo(accepted);
+            assertThat(queue.status(accepted.collectorJobId(), "rgm")).isPresent();
+          } finally {
+            pool.shutdownNow();
+            assertThat(pool.awaitTermination(2, TimeUnit.SECONDS)).isTrue();
+          }
+        });
   }
 }
