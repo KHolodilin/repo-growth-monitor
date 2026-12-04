@@ -45,7 +45,7 @@ const defaultAdminOwners = [
   { id: 2, login: "northstar", type: "User", canManageGitHubAccess: true },
 ];
 
-function mockAdminOwners(path: string, owners = defaultAdminOwners): unknown | undefined {
+function mockAdminOwners(path: string, owners = defaultAdminOwners): unknown {
   if (String(path).includes("/me/admin-owners")) {
     return owners;
   }
