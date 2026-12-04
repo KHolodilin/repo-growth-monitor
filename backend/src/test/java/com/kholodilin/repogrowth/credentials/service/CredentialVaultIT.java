@@ -834,6 +834,43 @@ class CredentialVaultIT extends AbstractPostgresTest {
   }
 
   @Test
+  void lostInMemoryJobAfterResultUnavailableReassigns() {
+    var job = typedTask(TaskType.STATS);
+    var monitor = monitor();
+    jdbc.update(
+        "UPDATE collection_attempt SET assigned_at=clock_timestamp()-interval '3 minutes', last_collector_state='RESULT_UNAVAILABLE'");
+    org.mockito.Mockito.when(
+            nodeClient.status(
+                org.mockito.ArgumentMatchers.eq("node-a"),
+                org.mockito.ArgumentMatchers.eq("https://node-a.example"),
+                org.mockito.ArgumentMatchers.nullable(UUID.class),
+                org.mockito.ArgumentMatchers.eq(job.attemptId())))
+        .thenReturn(Optional.empty());
+    due();
+    monitor.tick();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT current_attempt_id FROM collection_task WHERE public_id=?",
+                UUID.class,
+                job.jobId()))
+        .isEqualTo(job.attemptId());
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT status_failures FROM collection_attempt WHERE public_id=?",
+                Integer.class,
+                job.attemptId()))
+        .isEqualTo(1);
+    due();
+    monitor.tick();
+    UUID moved =
+        jdbc.queryForObject(
+            "SELECT current_attempt_id FROM collection_task WHERE public_id=?",
+            UUID.class,
+            job.jobId());
+    assertThat(moved).isNotEqualTo(job.attemptId());
+  }
+
+  @Test
   void concurrentCallbackAndFailoverHaveOneWinningAssignment() throws Exception {
     var job = typedTask(TaskType.STATS);
     jdbc.update("UPDATE collection_attempt SET assigned_at=clock_timestamp()-interval '3 minutes'");
