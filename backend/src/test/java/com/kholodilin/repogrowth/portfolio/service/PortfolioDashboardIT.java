@@ -30,6 +30,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -63,7 +64,7 @@ class PortfolioDashboardIT extends AbstractPostgresTest {
 
   @Test
   void noTrackedRepositoriesReturnsEmptyState() {
-    DashboardResponse dashboard = analyticsService.dashboard("30d", true);
+    DashboardResponse dashboard = dashboard("30d");
     assertThat(dashboard.state()).isEqualTo(DashboardState.NO_REPOSITORIES);
     assertThat(dashboard.summary().repositories()).isZero();
     assertThat(dashboard.traffic()).isEmpty();
@@ -76,7 +77,7 @@ class PortfolioDashboardIT extends AbstractPostgresTest {
   @Test
   void trackedRepositoriesWithoutTrafficReturnFirstCollectionState() {
     createRepos();
-    DashboardResponse dashboard = analyticsService.dashboard("30d", true);
+    DashboardResponse dashboard = dashboard("30d");
     assertThat(dashboard.state()).isEqualTo(DashboardState.FIRST_COLLECTION);
     assertThat(dashboard.summary().repositories()).isEqualTo(2);
     assertThat(dashboard.summary().views().value()).isNull();
@@ -132,7 +133,7 @@ class PortfolioDashboardIT extends AbstractPostgresTest {
     jobRepository.findByRun(outboxRun.id()).forEach(job -> jobRepository.markSuccess(job.id()));
     runRepository.refreshAggregates(outboxRun.id());
 
-    DashboardResponse dashboard = analyticsService.dashboard("7d", true);
+    DashboardResponse dashboard = dashboard("7d");
     assertThat(dashboard.state()).isEqualTo(DashboardState.READY);
     assertThat(dashboard.period()).isEqualTo("7d");
     assertThat(dashboard.summary().repositories()).isEqualTo(2);
@@ -214,7 +215,7 @@ class PortfolioDashboardIT extends AbstractPostgresTest {
         .extracting(DashboardResponse.JobStatus::jobType)
         .contains("TRAFFIC", "POPULAR_PATHS");
 
-    DashboardResponse all = analyticsService.dashboard("all", true);
+    DashboardResponse all = dashboard("all");
     assertThat(all.summary().views().growthPercent()).isNull();
     assertThat(all.summary().stars().change()).isNull();
   }
@@ -594,7 +595,7 @@ class PortfolioDashboardIT extends AbstractPostgresTest {
         null,
         null);
 
-    DashboardResponse dashboard = analyticsService.dashboard("7d", true);
+    DashboardResponse dashboard = dashboard("7d");
     assertThat(dashboard.highlights().rankRise().queryName()).isEqualTo("outbox");
     assertThat(dashboard.highlights().rankRise().fromRank()).isEqualTo(22);
     assertThat(dashboard.highlights().rankRise().toRank()).isEqualTo(14);
@@ -631,7 +632,7 @@ class PortfolioDashboardIT extends AbstractPostgresTest {
     statsJdbcRepository.replaceContributorLogins(
         outbox.id(), today.minusDays(1), java.util.List.of("bob"));
 
-    DashboardResponse week = analyticsService.dashboard("7d", true);
+    DashboardResponse week = dashboard("7d");
     assertThat(week.stats().points())
         .extracting(DashboardResponse.StatsPoint::date)
         .containsExactly(
@@ -655,14 +656,14 @@ class PortfolioDashboardIT extends AbstractPostgresTest {
         .isEqualTo(new DashboardResponse.StatsTotal(2, null, null, false));
     assertThat(week.stats().points().get(3).contributors()).isEqualTo(2);
 
-    DashboardResponse day = analyticsService.dashboard("1d", true);
+    DashboardResponse day = dashboard("1d");
     assertThat(day.stats().points())
         .extracting(DashboardResponse.StatsPoint::date)
         .containsExactly(today.minusDays(1));
     assertThat(day.stats().totals().stars().value()).isEqualTo(160);
     assertThat(day.stats().totals().stars().absoluteChange()).isNull();
 
-    DashboardResponse all = analyticsService.dashboard("all", true);
+    DashboardResponse all = dashboard("all");
     assertThat(all.stats().totals().stars().value()).isEqualTo(160);
     assertThat(all.stats().totals().stars().absoluteChange()).isNull();
     assertThat(all.stats().totals().stars().growthPercent()).isNull();
@@ -723,7 +724,7 @@ class PortfolioDashboardIT extends AbstractPostgresTest {
     var zero = adminTrafficService.traffic(kafka.id(), "1d", false);
     assertThat(zero.totals().views().value()).isZero();
     assertThat(zero.totals().views().growthPercent()).isEqualTo(-100.0);
-    var portfolio = analyticsService.dashboard("1d", true);
+    var portfolio = dashboard("1d");
     assertThat(portfolio.summary().views().coverage().observedDays()).isEqualTo(1);
     assertThat(portfolio.summary().views().coverage().expectedDays()).isEqualTo(2);
     assertThat(portfolio.summary().views().growthPercent()).isNull();
@@ -766,7 +767,7 @@ class PortfolioDashboardIT extends AbstractPostgresTest {
         .param("id", outbox.id())
         .update();
     // Anonymous/public portfolio: private repos and unpublished publics stay hidden.
-    var dashboard = analyticsService.dashboard("1d", false);
+    var dashboard = analyticsService.dashboard("1d", null, false, Set.of()).response();
     assertThat(dashboard.summary().repositories()).isEqualTo(1);
     assertThat(dashboard.summary().views().value()).isEqualTo(5);
     assertThat(dashboard.summary().views().coverage().expectedDays()).isEqualTo(1);
@@ -794,11 +795,19 @@ class PortfolioDashboardIT extends AbstractPostgresTest {
       trafficJdbcRepository.upsertDaily(kafka.id(), date, 5, 2, 1, 1);
       trafficJdbcRepository.upsertDaily(outbox.id(), date, 5, 2, 1, 1);
     }
-    var dashboard = analyticsService.dashboard("7d", true);
+    var dashboard = dashboard("7d");
     // Tip dropped → 5 complete days × 2 repos; KPI matches chart window, not partial tip sum.
     assertThat(dashboard.summary().views().coverage().expectedDays()).isEqualTo(10);
     assertThat(dashboard.summary().views().coverage().observedDays()).isEqualTo(10);
     assertThat(dashboard.summary().views().value()).isEqualTo(150L);
     assertThat(dashboard.summary().views().growthPercent()).isEqualTo(200.0);
+  }
+
+  private DashboardResponse dashboard(String period) {
+    Set<Long> ownerIds =
+        repositoryJdbcRepository.findTracked().stream()
+            .map(Repository::ownerId)
+            .collect(java.util.stream.Collectors.toSet());
+    return analyticsService.dashboard(period, null, true, ownerIds).response();
   }
 }

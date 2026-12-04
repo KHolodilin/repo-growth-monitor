@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { anonymousMe } from "../lib/auth";
@@ -12,6 +12,14 @@ vi.mock("../lib/api", async (original) => ({
 vi.mock("../lib/auth", async (original) => ({
   ...(await original<typeof import("../lib/auth")>()),
   loadMe,
+}));
+vi.mock("echarts-for-react", () => ({
+  default: ({ option }: { option: { series?: { name?: string }[] } }) => (
+    <div
+      data-testid="echart-warning"
+      data-warning={option.series?.some((series) => series.name === "Collection warning")}
+    />
+  ),
 }));
 
 import App from "../App";
@@ -39,6 +47,56 @@ const ownerDashboard = {
 };
 
 describe("owner portfolio route", () => {
+  it.each([
+    ["atlas-11", false],
+    ["quasar", true],
+  ])("scopes collection warnings on the signed-in %s owner route", async (owner, assigned) => {
+    loadMe.mockResolvedValue(admin);
+    const observed = new Date();
+    observed.setUTCDate(observed.getUTCDate() - 2);
+    api.mockImplementation((path: string) => {
+      if (path === "/api/v1/me/admin-owners") {
+        return Promise.resolve([
+          { id: 2, login: "quasar", type: "User", canManageGitHubAccess: true },
+        ]);
+      }
+      if (path.includes("/api/v1/dashboard?")) {
+        return Promise.resolve({
+          ...ownerDashboard,
+          traffic: [
+            {
+              date: observed.toISOString().slice(0, 10),
+              views: 10,
+              visitors: 5,
+              clones: 1,
+              uniqueCloners: 1,
+            },
+          ],
+          repositories: ownerDashboard.repositories.map((repo) => ({
+            ...repo,
+            fullName: `${owner}/core`,
+            collectionStatus: assigned ? "PARTIAL" : null,
+            jobs: assigned ? repo.jobs : [],
+          })),
+        });
+      }
+      return Promise.resolve({});
+    });
+    render(
+      <MemoryRouter initialEntries={[`/${owner}?period=7d`]}>
+        <App />
+      </MemoryRouter>,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("echart-warning")).toHaveAttribute(
+        "data-warning",
+        String(assigned),
+      ),
+    );
+    expect(Boolean(screen.queryByRole("button", { name: "⚠ 1 repository" }))).toBe(assigned);
+    expect(screen.getByRole("link", { name: "core" })).toBeVisible();
+  });
+
   it("shows Disc. and Activity for admin like main Portfolio", async () => {
     loadMe.mockResolvedValue(admin);
     api.mockImplementation((path: string) => {

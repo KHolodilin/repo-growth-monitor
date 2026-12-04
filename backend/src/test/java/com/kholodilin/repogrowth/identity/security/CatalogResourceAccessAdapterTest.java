@@ -14,13 +14,15 @@ import org.junit.jupiter.api.Test;
 class CatalogResourceAccessAdapterTest {
   private ResourceAccessPolicy access;
   private CurrentUserAccess currentUser;
+  private OwnerAccessPolicy ownerAccess;
   private CatalogResourceAccessAdapter adapter;
 
   @BeforeEach
   void setUp() {
     access = mock(ResourceAccessPolicy.class);
     currentUser = mock(CurrentUserAccess.class);
-    adapter = new CatalogResourceAccessAdapter(access, currentUser);
+    ownerAccess = mock(OwnerAccessPolicy.class);
+    adapter = new CatalogResourceAccessAdapter(access, currentUser, ownerAccess);
   }
 
   @Test
@@ -42,5 +44,14 @@ class CatalogResourceAccessAdapterTest {
   void canSeePrivateRepositoriesDelegatesToCurrentUser() {
     when(currentUser.canSeePrivateRepositories()).thenReturn(true);
     assertThat(adapter.canSeePrivateRepositories()).isTrue();
+  }
+
+  @Test
+  void collectionStatusUsesOwnerAccessInsteadOfGlobalVisibility() {
+    when(currentUser.canSeePrivateRepositories()).thenReturn(true);
+    when(ownerAccess.isAdmin(null, 13L)).thenReturn(true);
+    assertThat(adapter.canSeePrivateRepositories()).isTrue();
+    assertThat(adapter.canSeeCollectionStatus(13L)).isTrue();
+    assertThat(adapter.canSeeCollectionStatus(14L)).isFalse();
   }
 }

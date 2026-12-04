@@ -22,6 +22,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -119,9 +120,9 @@ class UserCabinetServiceTest {
     when(memberships.repositoryIds(9L)).thenReturn(List.of(55L));
     when(repositories.get(55L)).thenReturn(repo);
     DashboardResponse response = org.mockito.Mockito.mock(DashboardResponse.class);
-    when(dashboard.dashboardForRepositories(eq("30d"), any(), eq(true))).thenReturn(response);
-    assertThat(service.dashboard(user, "30d")).isSameAs(response);
-    verify(dashboard).dashboardForRepositories(eq("30d"), eq(List.of(repo)), eq(true));
+    when(dashboard.dashboardForRepositories(eq("30d"), any(), eq(Set.of()))).thenReturn(response);
+    assertThat(service.dashboard(user, "30d", Set.of())).isSameAs(response);
+    verify(dashboard).dashboardForRepositories(eq("30d"), eq(List.of(repo)), eq(Set.of()));
   }
 
   @Test
@@ -139,7 +140,8 @@ class UserCabinetServiceTest {
             Instant.now(),
             List.of(AppRole.USER));
     assertThatThrownBy(() -> service.listRepositories(disabled)).isInstanceOf(ApiException.class);
-    assertThatThrownBy(() -> service.dashboard(disabled, "7d")).isInstanceOf(ApiException.class);
+    assertThatThrownBy(() -> service.dashboard(disabled, "7d", Set.of()))
+        .isInstanceOf(ApiException.class);
 
     when(memberships.activeCredential(9L))
         .thenReturn(

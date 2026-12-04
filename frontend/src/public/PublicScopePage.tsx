@@ -170,7 +170,7 @@ export function PublicScopePage() {
       value={{
         ...layoutView,
         public: true,
-        // Keep layout auth policy: anonymous hides collection !; signed-in keeps it.
+        // Keep the layout's owner-specific policy for collection warnings.
         scopeKey: scope,
         heading,
         headerLeading: breadcrumb,

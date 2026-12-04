@@ -76,7 +76,7 @@ describe("PublicLayout", () => {
     expect(signIn).toHaveTextContent("Sign in with GitHub");
   });
 
-  it("hides collection-incomplete markers for anonymous and keeps them for signed-in users", async () => {
+  it("does not show private collection markers in the anonymous shell", async () => {
     mockSyncApis(null);
     function Probe() {
       const view = useDashboardView();
@@ -97,17 +97,6 @@ describe("PublicLayout", () => {
     }
     mountProbe();
     expect(await screen.findByText("public=true expected=false")).toBeInTheDocument();
-
-    cleanup();
-    loadMe.mockResolvedValue({
-      ...anonymousMe,
-      authenticated: true,
-      userId: "1",
-      displayName: "User",
-      roles: ["USER"],
-    });
-    mountProbe();
-    expect(await screen.findByText("public=true expected=true")).toBeInTheDocument();
   });
 
   it("toggles About data on the public home footer", async () => {

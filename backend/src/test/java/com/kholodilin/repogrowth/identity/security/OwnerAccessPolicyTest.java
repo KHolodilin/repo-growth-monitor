@@ -8,6 +8,7 @@ import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.api.ErrorCode;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
+import com.kholodilin.repogrowth.identity.model.OwnerAdminAssignment;
 import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import java.time.Instant;
@@ -57,6 +58,26 @@ class OwnerAccessPolicyTest {
         .extracting(ex -> ((ApiException) ex).code())
         .isEqualTo(ErrorCode.NOT_FOUND);
     assertThat(policy.isAdmin(3L, 10L)).isTrue();
+  }
+
+  @Test
+  void collectionReadsUseAssignmentsAndDoNotInferThemFromInstanceAdmin() {
+    Instant now = Instant.now();
+    AppUser user =
+        new AppUser(4L, "mock", "admin", "Admin", true, now, now, now, List.of(AppRole.ADMIN));
+    var auth =
+        UsernamePasswordAuthenticationToken.authenticated(
+            new AppUserPrincipal(4L, "Admin"), null, List.of());
+    when(users.findById(4L)).thenReturn(Optional.of(user));
+    when(ownerAdmins.listForUser(4L))
+        .thenReturn(List.of(new OwnerAdminAssignment(10L, 100L, "quasar", "USER", true)));
+    when(ownerAdmins.isAdmin(4L, 10L)).thenReturn(true);
+
+    assertThat(policy.administeredOwnerIds(null)).isEmpty();
+    assertThat(policy.administeredOwnerIds(auth)).containsExactly(10L);
+    assertThat(policy.isAdmin(auth, 10L)).isTrue();
+    assertThat(policy.isAdmin(auth, 11L)).isFalse();
+    assertThat(policy.isAdmin(null, 10L)).isFalse();
   }
 
   @Test

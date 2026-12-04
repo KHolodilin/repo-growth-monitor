@@ -3,7 +3,6 @@ package com.kholodilin.repogrowth.portfolio.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -30,6 +29,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class PortfolioDashboardFirstCollectionTest {
@@ -125,11 +125,10 @@ class PortfolioDashboardFirstCollectionTest {
             now,
             now);
     when(repositoryService.tracked()).thenReturn(List.of(repository, unrated));
-    when(repositoryService.signalsFor(anyList())).thenReturn(Map.of());
+    when(repositoryService.signalsFor(any())).thenReturn(Map.of());
     when(traffic.earliestTrackedTrafficDate()).thenReturn(Optional.empty());
     when(traffic.hasTrackedTraffic()).thenReturn(false);
     when(collections.latestPerTrackedRepository()).thenReturn(List.of(run));
-    when(collections.latestCompletedAtForTracked()).thenReturn(null);
     when(collections.findByRunIds(any())).thenReturn(List.of(job));
     when(health.discoverabilityScore(repository))
         .thenReturn(new RepositoryHealthService.DiscoverabilityScore(4, 13));
@@ -148,7 +147,7 @@ class PortfolioDashboardFirstCollectionTest {
             mock(com.kholodilin.repogrowth.administration.service.PublicationService.class),
             Clock.fixed(now, ZoneOffset.UTC));
 
-    var response = service.dashboard("30d", true);
+    var response = service.dashboard("30d", null, true, Set.of(repository.ownerId())).response();
 
     assertThat(response.state()).isEqualTo(DashboardState.FIRST_COLLECTION);
     assertThat(response.repositories())

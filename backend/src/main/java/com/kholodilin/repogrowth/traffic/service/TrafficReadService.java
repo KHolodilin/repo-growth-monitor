@@ -84,6 +84,11 @@ public class TrafficReadService {
   }
 
   public DailyHistoryResponse dailyHistory(long repositoryId, String periodParam) {
+    return dailyHistory(repositoryId, periodParam, false);
+  }
+
+  public DailyHistoryResponse dailyHistory(
+      long repositoryId, String periodParam, boolean includeCollection) {
     DashboardPeriod period = periodForTraffic(List.of(repositoryId), periodParam);
     LocalDate end = publishedEnd(period.to());
     List<TrafficDaily> history = traffic.history(repositoryId, period.from());
@@ -98,7 +103,8 @@ public class TrafficReadService {
                     (long) day.clones(),
                     (long) day.uniqueCloners()))
             .toList();
-    TrafficCollectionRun latestRun = collections.latestForRepository(repositoryId).orElse(null);
+    TrafficCollectionRun latestRun =
+        includeCollection ? collections.latestForRepository(repositoryId).orElse(null) : null;
     return new DailyHistoryResponse(
         KpiScope.REPOSITORY,
         Long.toString(repositoryId),
@@ -106,7 +112,7 @@ public class TrafficReadService {
         new DateRange(period.from(), period.to()),
         points,
         latestRun == null ? null : collectionRunMapper.toResponse(latestRun),
-        trafficGap(repositoryId));
+        includeCollection ? trafficGap(repositoryId) : null);
   }
 
   public DailyHistoryResponse ownerDailyHistory(
@@ -197,6 +203,10 @@ public class TrafficReadService {
 
   public boolean hasTrackedTraffic() {
     return traffic.hasTrackedTraffic();
+  }
+
+  public Instant latestSavedTrafficAt(Set<Long> repositoryIds) {
+    return traffic.latestSavedTrafficAt(repositoryIds);
   }
 
   public TrafficTotals totals(long repositoryId, LocalDate fromInclusive) {

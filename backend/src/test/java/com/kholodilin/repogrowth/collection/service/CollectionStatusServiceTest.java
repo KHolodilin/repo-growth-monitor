@@ -1,6 +1,7 @@
 package com.kholodilin.repogrowth.collection.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.kholodilin.repogrowth.catalog.model.Repository;
@@ -101,7 +102,7 @@ class CollectionStatusServiceTest {
     CollectionRun run =
         new CollectionRun(9L, 13L, day, CollectionRunStatus.RUNNING, 1, 0, 0, sync, null);
     when(runs.latestPerTrackedRepository()).thenReturn(List.of(run));
-    when(runs.latestCompletedAtForTracked()).thenReturn(sync);
+    when(runs.latestCompletedAt(Set.of(13L, 14L))).thenReturn(sync);
     when(jobs.findByRunIds(List.of(9L)))
         .thenReturn(
             List.of(
@@ -121,23 +122,21 @@ class CollectionStatusServiceTest {
                     null,
                     null)));
 
-    var all = service.status(null, true, null);
+    var all = service.status(null, Set.of(1L));
     assertThat(all.repositories()).hasSize(2);
     assertThat(all.lastSyncAt()).isEqualTo(sync);
     assertThat(all.repositories().getFirst().jobs()).hasSize(1);
 
-    assertThat(service.status("Acme", true, null).repositories()).hasSize(2);
-    assertThat(service.status("other", true, null).repositories()).isEmpty();
+    assertThat(service.status("Acme", Set.of(1L)).repositories()).hasSize(2);
+    assertThat(service.status("other", Set.of(1L)).repositories()).isEmpty();
   }
 
   @Test
-  void anonymousCallersOnlySeePublicTrackedRepositories() {
-    when(repositories.tracked()).thenReturn(List.of(publicRepo, privateRepo));
-    when(runs.latestPerTrackedRepository()).thenReturn(List.of());
-    when(runs.latestCompletedAtForTracked()).thenReturn(null);
-    when(jobs.findByRunIds(List.of())).thenReturn(List.of());
-    var status = service.status(null, false, null);
-    assertThat(status.repositories()).extracting(r -> r.fullName()).containsExactly("acme/outbox");
+  void anonymousCallersCannotReadAnyCollectionStatus() {
+    var status = service.status(null, Set.of());
+    assertThat(status.repositories()).isEmpty();
+    assertThat(status.lastSyncAt()).isNull();
+    verifyNoInteractions(repositories, runs, jobs);
   }
 
   @Test
@@ -226,12 +225,13 @@ class CollectionStatusServiceTest {
             now);
     when(repositories.tracked()).thenReturn(List.of(northstar, quasar, atlas));
     when(runs.latestPerTrackedRepository()).thenReturn(List.of());
-    when(runs.latestCompletedAtForTracked()).thenReturn(null);
     when(jobs.findByRunIds(List.of())).thenReturn(List.of());
 
-    var scoped = service.status(null, true, Set.of(10L, 11L));
+    var scoped = service.status(null, Set.of(10L, 11L));
     assertThat(scoped.repositories())
         .extracting(r -> r.fullName())
         .containsExactly("northstar/pulse", "quasar/beacon");
+    assertThat(service.status("atlas", Set.of(10L, 11L)))
+        .isEqualTo(service.status("atlas", Set.of()));
   }
 }

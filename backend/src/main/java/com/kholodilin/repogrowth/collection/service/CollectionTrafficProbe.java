@@ -7,6 +7,7 @@ import com.kholodilin.repogrowth.collection.repository.CollectionRunJdbcReposito
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 
 /**
@@ -29,8 +30,8 @@ public class CollectionTrafficProbe {
     return runs.latestPerTrackedRepository();
   }
 
-  public Instant latestCompletedAtForTracked() {
-    return runs.latestCompletedAtForTracked();
+  public Instant latestCompletedAt(Set<Long> repositoryIds) {
+    return runs.latestCompletedAt(repositoryIds);
   }
 
   public List<CollectionRun> trackedOn(LocalDate businessDate) {

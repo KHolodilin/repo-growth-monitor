@@ -4,6 +4,7 @@ import com.kholodilin.repogrowth.collection.model.CollectionProgressOverlay;
 import com.kholodilin.repogrowth.collection.model.CollectionProgressOverlay.JobView;
 import com.kholodilin.repogrowth.collection.service.AdminCollectionProgress;
 import com.kholodilin.repogrowth.identity.security.CurrentUserAccess;
+import com.kholodilin.repogrowth.identity.security.OwnerAccessPolicy;
 import com.kholodilin.repogrowth.portfolio.service.DashboardResponse;
 import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.ActiveCollection;
 import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.JobStatus;
@@ -11,7 +12,9 @@ import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.RepositoryR
 import com.kholodilin.repogrowth.portfolio.service.PortfolioDashboardService;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -27,19 +30,31 @@ public class PortfolioDashboardController {
 
   private final PortfolioDashboardService dashboard;
   private final CurrentUserAccess currentUser;
+  private final OwnerAccessPolicy ownerAccess;
 
   public PortfolioDashboardController(
-      PortfolioDashboardService dashboard, CurrentUserAccess currentUser) {
+      PortfolioDashboardService dashboard,
+      CurrentUserAccess currentUser,
+      OwnerAccessPolicy ownerAccess) {
     this.dashboard = dashboard;
     this.currentUser = currentUser;
+    this.ownerAccess = ownerAccess;
   }
 
   @GetMapping("/dashboard")
   public DashboardResponse dashboard(
       @RequestParam(defaultValue = "7d") String period,
-      @RequestParam(required = false) String owner) {
-    var result = dashboard.dashboard(period, owner, currentUser.canSeePrivateRepositories());
-    return progress == null ? result : merge(result, progress);
+      @RequestParam(required = false) String owner,
+      Authentication authentication) {
+    var scope =
+        dashboard.dashboard(
+            period,
+            owner,
+            currentUser.canSeePrivateRepositories(),
+            ownerAccess.administeredOwnerIds(authentication));
+    return progress == null
+        ? scope.response()
+        : merge(scope.response(), scope.collectionRepositoryIds(), progress);
   }
 
   @GetMapping("/portfolio")
@@ -49,12 +64,14 @@ public class PortfolioDashboardController {
   }
 
   private static DashboardResponse merge(
-      DashboardResponse dashboard, AdminCollectionProgress progress) {
-    if (dashboard == null || dashboard.repositories().isEmpty()) {
+      DashboardResponse dashboard,
+      Set<Long> collectionRepositoryIds,
+      AdminCollectionProgress progress) {
+    if (collectionRepositoryIds.isEmpty()) {
       return dashboard;
     }
     CollectionProgressOverlay overlay =
-        progress.forRepositories(dashboard.repositories().stream().map(RepositoryRow::id).toList());
+        progress.forRepositories(List.copyOf(collectionRepositoryIds));
     if (overlay.active() == null && overlay.jobsByRepository().isEmpty()) {
       return dashboard;
     }
@@ -67,7 +84,10 @@ public class PortfolioDashboardController {
                 overlay.active().plannedJobs());
     List<RepositoryRow> repositories = new ArrayList<>(dashboard.repositories().size());
     for (RepositoryRow row : dashboard.repositories()) {
-      List<JobView> jobs = overlay.jobsByRepository().get(row.id());
+      List<JobView> jobs =
+          collectionRepositoryIds.contains(row.id())
+              ? overlay.jobsByRepository().get(row.id())
+              : null;
       if (jobs == null || jobs.isEmpty()) {
         repositories.add(row);
         continue;

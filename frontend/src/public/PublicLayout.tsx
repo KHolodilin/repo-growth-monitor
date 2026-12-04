@@ -3,7 +3,6 @@ import { Link, Outlet, useLocation } from "react-router-dom";
 import { PublicAccountMenu } from "../components/AccountMenu";
 import { LogoMark } from "../components/icons";
 import { api } from "../lib/api";
-import { useAuth } from "../lib/AuthContext";
 import { findOwnerByLogin } from "../lib/catalogApi";
 import { DashboardViewContext } from "../lib/dashboardView";
 import type { DashboardViewData } from "../lib/dashboardViewData";
@@ -13,22 +12,17 @@ const PROJECT_GITHUB = "https://github.com/KHolodilin/repo-growth-monitor";
 
 export function PublicLayout() {
   const location = useLocation();
-  const { me } = useAuth();
   const homePage = location.pathname === "/";
   const [syncAt, setSyncAt] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
   const syncTime = formatSyncTime(syncAt);
-  // Anonymous never sees collection-incomplete markers; signed-in users keep them.
-  const collectionExpected = me.authenticated;
 
   const parts = location.pathname.split("/").filter(Boolean);
   const syncPathKey = homePage || parts[0] === "admin" ? null : location.pathname;
   const [seenSyncPathKey, setSeenSyncPathKey] = useState(syncPathKey);
   if (syncPathKey !== seenSyncPathKey) {
     setSeenSyncPathKey(syncPathKey);
-    if (syncPathKey === null) {
-      setSyncAt(null);
-    }
+    setSyncAt(null);
   }
 
   useEffect(() => {
@@ -60,7 +54,7 @@ export function PublicLayout() {
   }, [syncPathKey]);
 
   return (
-    <DashboardViewContext.Provider value={{ public: true, collectionExpected }}>
+    <DashboardViewContext.Provider value={{ public: true, collectionExpected: false }}>
       <div className="flex min-h-screen flex-col bg-background text-foreground">
         <header className="border-b bg-card">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 md:px-6">

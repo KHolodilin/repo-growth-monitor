@@ -82,6 +82,7 @@ const PORTFOLIO_STATS = [
 ] as const;
 
 export function DashboardPage() {
+  const layoutView = useDashboardView();
   const { owner: ownerRoute } = useParams();
   const owner = ownerRoute?.trim() || null;
   const [trafficSeries, setTrafficSeries] = useState("Visitors");
@@ -213,6 +214,7 @@ export function DashboardPage() {
   return (
     <DashboardViewContext.Provider
       value={{
+        ...layoutView,
         heading: owner,
         scopeKey: `admin-owner:${owner}`,
         omitOwnerPrefix: true,

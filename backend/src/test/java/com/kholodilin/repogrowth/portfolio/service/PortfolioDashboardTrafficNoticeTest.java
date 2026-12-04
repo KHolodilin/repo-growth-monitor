@@ -45,6 +45,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class PortfolioDashboardTrafficNoticeTest {
@@ -146,10 +147,11 @@ class PortfolioDashboardTrafficNoticeTest {
                 new LatestTrafficDate(15L, null)));
     CollectionRun run =
         new CollectionRun(5L, 13L, TODAY, CollectionRunStatus.SUCCESS, 2, 2, 0, NOW, NOW);
-    when(collections.trackedOn(TODAY)).thenReturn(List.of(run));
+    CollectionRun otherRun =
+        new CollectionRun(6L, 14L, TODAY, CollectionRunStatus.SUCCESS, 1, 1, 0, NOW, NOW);
+    when(collections.trackedOn(TODAY)).thenReturn(List.of(run, otherRun));
     when(collections.latestPerTrackedRepository()).thenReturn(List.of());
-    when(collections.latestCompletedAtForTracked()).thenReturn(null);
-    when(collections.findByRunIds(any()))
+    when(collections.findByRunIds(List.of(5L, 6L)))
         .thenReturn(
             List.of(
                 job(2L, 13L, CollectionJobType.REFERRERS, CollectionJobStatus.SUCCESS, null, null),
@@ -177,7 +179,7 @@ class PortfolioDashboardTrafficNoticeTest {
             mock(com.kholodilin.repogrowth.administration.service.PublicationService.class),
             Clock.fixed(NOW, ZoneOffset.UTC));
 
-    var dashboard = service.dashboard("7d", true);
+    var dashboard = service.dashboard("7d", null, true, Set.of(complete.ownerId())).response();
 
     assertThat(dashboard.repositories())
         .filteredOn(row -> row.id() == 13L)

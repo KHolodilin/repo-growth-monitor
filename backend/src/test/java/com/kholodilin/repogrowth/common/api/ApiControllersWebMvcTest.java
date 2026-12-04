@@ -136,6 +136,7 @@ class ApiControllersWebMvcTest {
   @MockitoBean com.kholodilin.repogrowth.traffic.service.TrafficReadService trafficReadService;
   @MockitoBean com.kholodilin.repogrowth.stats.service.StatsReadService statsReadService;
   @MockitoBean CurrentUserAccess currentUserAccess;
+  @MockitoBean com.kholodilin.repogrowth.identity.security.OwnerAccessPolicy ownerAccessPolicy;
   @MockitoBean PublicationService publicationService;
   @MockitoBean OperatorAccess operatorAccess;
 
@@ -238,7 +239,7 @@ class ApiControllersWebMvcTest {
                 new CollectionRunMapper.CollectionJobView(
                     2L, "TRAFFIC", "SUCCESS", 1, null, null, now, now)));
     when(collectionRunMapper.toView(any(CollectionRun.class))).thenReturn(runView);
-    when(collectionRunQueryService.get(1L))
+    when(collectionRunQueryService.get(eq(1L), any()))
         .thenReturn(
             new CollectionRunResponses.CollectionRunResponse(
                 1L,
@@ -260,7 +261,7 @@ class ApiControllersWebMvcTest {
                         null,
                         Instant.parse("2026-09-23T06:00:00Z"),
                         Instant.parse("2026-09-23T06:00:00Z")))));
-    when(collectionRunQueryService.get(99L))
+    when(collectionRunQueryService.get(eq(99L), any()))
         .thenThrow(ApiException.notFound("Collection run not found"));
     when(collectionRunMapper.toResponse(any(CollectionRunMapper.CollectionRunView.class)))
         .thenReturn(
@@ -363,7 +364,7 @@ class ApiControllersWebMvcTest {
     when(trafficReadService.ownerKpi(anyLong(), any(), anyString())).thenReturn(null);
     when(trafficReadService.repositoryKpi(anyLong(), anyString())).thenReturn(null);
     when(trafficReadService.ownerDailyHistory(anyLong(), any(), anyString())).thenReturn(null);
-    when(trafficReadService.dailyHistory(anyLong(), anyString())).thenReturn(null);
+    when(trafficReadService.dailyHistory(anyLong(), anyString(), anyBoolean())).thenReturn(null);
     when(trafficReadService.latestReferrers(anyLong())).thenReturn(null);
     when(trafficReadService.latestPaths(anyLong(), anyBoolean())).thenReturn(null);
     when(trafficReadService.referrerHistory(anyLong(), any(), any())).thenReturn(null);
@@ -416,8 +417,10 @@ class ApiControllersWebMvcTest {
                 List.of("kafka"),
                 List.of(new HealthCheckItem("Repository description exists", true)),
                 List.of(new CompetitorCard.CompetitorPoint(LocalDate.of(2026, 9, 23), 10, 2))));
-    when(analyticsService.dashboard(anyString(), any(), anyBoolean()))
-        .thenReturn(org.mockito.Mockito.mock(DashboardResponse.class));
+    when(analyticsService.dashboard(anyString(), any(), anyBoolean(), any()))
+        .thenReturn(
+            new PortfolioDashboardService.ScopedDashboard(
+                org.mockito.Mockito.mock(DashboardResponse.class), java.util.Set.of()));
     when(analyticsService.portfolio(anyString(), anyBoolean()))
         .thenReturn(org.mockito.Mockito.mock(PortfolioDashboardService.PortfolioSnapshot.class));
     when(adminTrafficService.snapshotHistory(eq(13L), any(), any(), any(), anyBoolean()))

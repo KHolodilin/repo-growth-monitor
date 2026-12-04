@@ -170,7 +170,7 @@ class TrafficReadServiceTest {
     when(collections.find(eq(13L), eq(TODAY))).thenReturn(Optional.empty());
     when(planningWindow.isOpen()).thenReturn(true);
     when(traffic.latestDate(13L)).thenReturn(Optional.of(TODAY.minusDays(1)));
-    var history = service.dailyHistory(13L, "7d");
+    var history = service.dailyHistory(13L, "7d", true);
     assertThat(history.points())
         .extracting(TrafficReadService.DailyPoint::date)
         .doesNotContain(TODAY);
@@ -232,9 +232,13 @@ class TrafficReadServiceTest {
     when(planningWindow.isOpen()).thenReturn(true);
     when(traffic.latestDate(13L)).thenReturn(Optional.empty());
 
-    var history = service.dailyHistory(13L, "7d");
+    var history = service.dailyHistory(13L, "7d", true);
     assertThat(history.lastCollection()).isEqualTo(response);
     assertThat(history.trafficGap().reason()).isEqualTo("GITHUB_DATA_MISSING");
+    var publicHistory = service.dailyHistory(13L, "7d");
+    assertThat(publicHistory.points()).isEqualTo(history.points());
+    assertThat(publicHistory.lastCollection()).isNull();
+    assertThat(publicHistory.trafficGap()).isNull();
   }
 
   @Test
@@ -285,10 +289,6 @@ class TrafficReadServiceTest {
     when(traffic.observedDays(eq(Set.of(13L)), any(), any())).thenReturn(1L);
     when(traffic.totalsInRange(eq(13L), any(), any())).thenReturn(new TrafficTotals(1, 1, 0, 0));
     when(traffic.referrerSnapshotsForDelta(eq(13L), any(), any())).thenReturn(List.of());
-    when(collections.latestForRepository(13L)).thenReturn(Optional.empty());
-    when(collections.find(eq(13L), eq(TODAY))).thenReturn(Optional.empty());
-    when(planningWindow.isOpen()).thenReturn(true);
-    when(traffic.latestDate(13L)).thenReturn(Optional.of(TODAY.minusDays(5)));
     var kpi = service.repositoryKpi(13L, "all");
     assertThat(kpi.comparison()).isNull();
     assertThat(service.dailyHistory(13L, "all").points()).isNotEmpty();

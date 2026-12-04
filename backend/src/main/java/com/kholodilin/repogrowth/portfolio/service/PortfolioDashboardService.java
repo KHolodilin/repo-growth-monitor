@@ -104,12 +104,8 @@ public class PortfolioDashboardService {
     this.clock = clock;
   }
 
-  public DashboardResponse dashboard(String periodParam, boolean includePrivate) {
-    return dashboard(periodParam, null, includePrivate);
-  }
-
-  public DashboardResponse dashboard(
-      String periodParam, String ownerLogin, boolean includePrivate) {
+  public ScopedDashboard dashboard(
+      String periodParam, String ownerLogin, boolean includePrivate, Set<Long> administeredOwners) {
     LocalDate today = LocalDate.now(clock);
     DashboardPeriod period =
         DashboardPeriod.of(
@@ -126,33 +122,57 @@ public class PortfolioDashboardService {
                       && repository.fullName().toLowerCase(Locale.ROOT).startsWith(needle))
               .toList();
     }
-    return dashboardForRepositories(period, tracked, includePrivate);
+    return dashboardForRepositories(period, tracked, includePrivate, administeredOwners);
   }
+
+  public record ScopedDashboard(DashboardResponse response, Set<Long> collectionRepositoryIds) {}
 
   /**
    * Portfolio KPIs over an explicit repository set (personal membership cabinets, view-only). Does
    * not fall back to install-wide {@code repository.tracking_enabled} (admin Collect).
    */
   public DashboardResponse dashboardForRepositories(
-      String periodParam, List<Repository> tracked, boolean includePrivate) {
+      String periodParam, List<Repository> tracked, Set<Long> administeredOwners) {
     LocalDate today = LocalDate.now(clock);
     DashboardPeriod period =
         DashboardPeriod.of(
             PeriodParser.parse(periodParam),
             today,
             trafficReads.earliestTrackedTrafficDate().orElse(null));
-    return dashboardForRepositories(period, tracked, includePrivate);
+    return dashboardForRepositories(period, tracked, true, administeredOwners).response();
   }
 
-  private DashboardResponse dashboardForRepositories(
-      DashboardPeriod period, List<Repository> tracked, boolean includePrivate) {
-    if (tracked == null || tracked.isEmpty()) {
-      return empty(period, DashboardState.NO_REPOSITORIES, 0, 0);
+  private ScopedDashboard dashboardForRepositories(
+      DashboardPeriod period,
+      List<Repository> tracked,
+      boolean includePrivate,
+      Set<Long> administeredOwners) {
+    if (tracked.isEmpty()) {
+      return new ScopedDashboard(empty(period, DashboardState.NO_REPOSITORIES, 0, 0), Set.of());
     }
-    if (!trafficReads.hasTrackedTraffic()) {
-      return firstCollection(period, tracked);
+    Set<Long> collectionIds =
+        tracked.stream()
+            .filter(repo -> administeredOwners.contains(repo.ownerId()))
+            .map(Repository::id)
+            .collect(Collectors.toUnmodifiableSet());
+    List<CollectionRun> latestRuns =
+        collectionIds.isEmpty()
+            ? List.of()
+            : collections.latestPerTrackedRepository().stream()
+                .filter(run -> collectionIds.contains(run.repositoryId()))
+                .toList();
+    Instant lastSync = collections.latestCompletedAt(collectionIds);
+    if (lastSync == null) {
+      // Public freshness comes from saved analytics, never from a foreign run's completion.
+      lastSync =
+          trafficReads.latestSavedTrafficAt(
+              tracked.stream().map(Repository::id).collect(Collectors.toSet()));
     }
-    return ready(period, tracked, includePrivate);
+    DashboardResponse response =
+        trafficReads.hasTrackedTraffic()
+            ? ready(period, tracked, includePrivate, collectionIds, latestRuns, lastSync)
+            : firstCollection(period, tracked, collectionIds, latestRuns, lastSync);
+    return new ScopedDashboard(response, collectionIds);
   }
 
   public PortfolioSnapshot portfolio(String period, boolean includePrivate) {
@@ -211,7 +231,12 @@ public class PortfolioDashboardService {
   }
 
   private DashboardResponse ready(
-      DashboardPeriod period, List<Repository> tracked, boolean includePrivate) {
+      DashboardPeriod period,
+      List<Repository> tracked,
+      boolean includePrivate,
+      Set<Long> collectionIds,
+      List<CollectionRun> latestRuns,
+      Instant lastSync) {
     Set<Long> visibleIds = tracked.stream().map(Repository::id).collect(Collectors.toSet());
     // Owner-scoped Portfolio is a subset; never use the global portfolio totals shortcut.
     boolean fullPortfolio =
@@ -236,12 +261,10 @@ public class PortfolioDashboardService {
     long starsTotal = tracked.stream().mapToLong(Repository::stars).sum();
     Long starsChange = period.allTime() ? null : stats.starsChangeSince(period.from(), visibleIds);
     List<TrafficPoint> traffic = series(period, tracked);
-    Map<Long, TrafficNotice> notices = trafficNotices(period, tracked);
+    Map<Long, TrafficNotice> notices =
+        trafficNotices(
+            period, tracked.stream().filter(repo -> collectionIds.contains(repo.id())).toList());
     Map<Long, Long> previousVisitors = previousVisitorsByRepo(period);
-    List<CollectionRun> latestRuns =
-        collections.latestPerTrackedRepository().stream()
-            .filter(run -> visibleIds.contains(run.repositoryId()))
-            .toList();
     Map<Long, CollectionRun> runByRepo =
         latestRuns.stream()
             .collect(
@@ -251,8 +274,7 @@ public class PortfolioDashboardService {
             .collect(Collectors.groupingBy(CollectionJob::collectionRunId));
     Map<Long, RepositoryHealthService.DiscoverabilityScore> discoverability =
         discoverabilityByRepo(tracked);
-    Map<Long, RepositorySignals> signals =
-        repositoryService.signalsFor(tracked.stream().map(Repository::id).toList());
+    Map<Long, RepositorySignals> signals = repositoryService.signalsFor(collectionIds);
     List<RepositoryRow> rows =
         trafficReads.totalsByTrackedRepository(period.from(), publishedEnd(period.to())).stream()
             .filter(row -> visibleIds.contains(row.repositoryId()))
@@ -274,7 +296,7 @@ public class PortfolioDashboardService {
         period.value(),
         period.from(),
         period.to(),
-        collections.latestCompletedAtForTracked(),
+        lastSync,
         DashboardState.READY,
         null,
         collectionWarning(partialCount),
@@ -301,8 +323,12 @@ public class PortfolioDashboardService {
         portfolioStats(period, tracked));
   }
 
-  private DashboardResponse firstCollection(DashboardPeriod period, List<Repository> tracked) {
-    List<CollectionRun> latestRuns = collections.latestPerTrackedRepository();
+  private DashboardResponse firstCollection(
+      DashboardPeriod period,
+      List<Repository> tracked,
+      Set<Long> collectionIds,
+      List<CollectionRun> latestRuns,
+      Instant lastSync) {
     Map<Long, CollectionRun> runByRepo =
         latestRuns.stream()
             .collect(
@@ -314,8 +340,7 @@ public class PortfolioDashboardService {
     long starsTotal = tracked.stream().mapToLong(Repository::stars).sum();
     Map<Long, RepositoryHealthService.DiscoverabilityScore> discoverability =
         discoverabilityByRepo(tracked);
-    Map<Long, RepositorySignals> signals =
-        repositoryService.signalsFor(tracked.stream().map(Repository::id).toList());
+    Map<Long, RepositorySignals> signals = repositoryService.signalsFor(collectionIds);
     List<RepositoryRow> rows =
         tracked.stream()
             .map(repository -> {
@@ -352,7 +377,7 @@ public class PortfolioDashboardService {
         period.value(),
         period.from(),
         period.to(),
-        collections.latestCompletedAtForTracked(),
+        lastSync,
         DashboardState.FIRST_COLLECTION,
         null,
         collectionWarning(
@@ -789,6 +814,9 @@ public class PortfolioDashboardService {
 
   private Map<Long, TrafficNotice> trafficNotices(
       DashboardPeriod period, List<Repository> tracked) {
+    if (tracked.isEmpty()) {
+      return Map.of();
+    }
     LocalDate today = LocalDate.now(clock);
     boolean windowOpen = planningWindow.isOpen();
     Map<Long, Set<LocalDate>> stored = new HashMap<>();
@@ -802,7 +830,12 @@ public class PortfolioDashboardService {
       }
     }
     Map<Long, CollectionJob> trafficJobs = new HashMap<>();
-    List<Long> runIds = collections.trackedOn(today).stream().map(CollectionRun::id).toList();
+    Set<Long> ids = tracked.stream().map(Repository::id).collect(Collectors.toSet());
+    List<Long> runIds =
+        collections.trackedOn(today).stream()
+            .filter(run -> ids.contains(run.repositoryId()))
+            .map(CollectionRun::id)
+            .toList();
     for (CollectionJob job : collections.findByRunIds(runIds)) {
       if (job.jobType() == CollectionJobType.TRAFFIC) {
         trafficJobs.put(job.repositoryId(), job);

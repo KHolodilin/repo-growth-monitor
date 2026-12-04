@@ -78,7 +78,7 @@ class UserCabinetControllerTest {
 
     MetricValue zero = new MetricValue(0L, null);
     LocalDate day = LocalDate.of(2026, 12, 3);
-    when(cabinet.dashboard(eq(user), eq("7d")))
+    when(cabinet.dashboard(eq(user), eq("7d"), eq(java.util.Set.of())))
         .thenReturn(
             new DashboardResponse(
                 "7d",

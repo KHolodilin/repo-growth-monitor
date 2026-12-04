@@ -19,6 +19,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -43,7 +44,7 @@ public class TrafficJdbcRepository {
     this.jdbcClient = jdbcClient;
   }
 
-  public long observedDays(java.util.Set<Long> repositoryIds, LocalDate from, LocalDate to) {
+  public long observedDays(Set<Long> repositoryIds, LocalDate from, LocalDate to) {
     if (repositoryIds.isEmpty() || to.isBefore(from)) return 0;
     return jdbcClient
         .sql(
@@ -522,6 +523,15 @@ public class TrafficJdbcRepository {
             """)
         .query(Boolean.class)
         .single();
+  }
+
+  public Instant latestSavedTrafficAt(Set<Long> repositoryIds) {
+    return jdbcClient
+        .sql("SELECT MAX(updated_at) FROM traffic_daily WHERE repository_id IN (:repositoryIds)")
+        .param("repositoryIds", repositoryIds)
+        .query(Instant.class)
+        .optional()
+        .orElse(null);
   }
 
   public Optional<LocalDate> earliestTrackedTrafficDate() {

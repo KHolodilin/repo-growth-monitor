@@ -5,6 +5,7 @@ import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.api.ApiSurface;
+import com.kholodilin.repogrowth.identity.security.OwnerAccessPolicy;
 import com.kholodilin.repogrowth.identity.security.ResourceAccessPolicy;
 import com.kholodilin.repogrowth.traffic.service.AdminTrafficService;
 import com.kholodilin.repogrowth.traffic.service.TrafficKpiResponse;
@@ -13,6 +14,7 @@ import com.kholodilin.repogrowth.traffic.service.TrafficReadService.DailyHistory
 import com.kholodilin.repogrowth.traffic.service.TrafficReadService.SnapshotHistoryResponse;
 import com.kholodilin.repogrowth.traffic.service.TrafficReadService.SnapshotResponse;
 import java.util.List;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -28,16 +30,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class TrafficController {
 
   private final ResourceAccessPolicy access;
+  private final OwnerAccessPolicy ownerAccess;
   private final RepositoryService repositories;
   private final TrafficReadService traffic;
   private final AdminTrafficService adminTraffic;
 
   public TrafficController(
       ResourceAccessPolicy access,
+      OwnerAccessPolicy ownerAccess,
       RepositoryService repositories,
       TrafficReadService traffic,
       AdminTrafficService adminTraffic) {
     this.access = access;
+    this.ownerAccess = ownerAccess;
     this.repositories = repositories;
     this.traffic = traffic;
     this.adminTraffic = adminTraffic;
@@ -66,9 +71,14 @@ public class TrafficController {
 
   @GetMapping("/repositories/{repositoryId}/traffic-history")
   public DailyHistoryResponse repositoryTrafficHistory(
-      @PathVariable long repositoryId, @RequestParam(defaultValue = "7d") String period) {
+      @PathVariable long repositoryId,
+      @RequestParam(defaultValue = "7d") String period,
+      Authentication authentication) {
     access.requireReadable(repositoryId, PublicationService.Module.TRAFFIC);
-    return traffic.dailyHistory(repositoryId, period);
+    boolean includeCollection =
+        authentication != null
+            && ownerAccess.isAdmin(authentication, repositories.get(repositoryId).ownerId());
+    return traffic.dailyHistory(repositoryId, period, includeCollection);
   }
 
   @GetMapping("/repositories/{repositoryId}/referrers")

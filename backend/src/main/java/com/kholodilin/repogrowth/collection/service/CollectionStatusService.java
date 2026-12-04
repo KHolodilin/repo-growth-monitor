@@ -1,7 +1,6 @@
 package com.kholodilin.repogrowth.collection.service;
 
 import com.kholodilin.repogrowth.catalog.model.Repository;
-import com.kholodilin.repogrowth.catalog.model.RepositoryVisibility;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.collection.model.CollectionJob;
 import com.kholodilin.repogrowth.collection.model.CollectionRun;
@@ -35,17 +34,14 @@ public class CollectionStatusService {
     this.jobs = jobs;
   }
 
-  /**
-   * @param manageableOwnerIds when non-null (admin callers), only repositories whose {@code
-   *     ownerId} is in this set appear — foreign seeded owners never inflate Collect progress
-   */
-  public CollectionStatusResponse status(
-      String ownerLogin, boolean includePrivate, Set<Long> manageableOwnerIds) {
-    List<Repository> tracked = visibleTracked(repositories.tracked(), includePrivate);
-    if (manageableOwnerIds != null) {
-      tracked =
-          tracked.stream().filter(repo -> manageableOwnerIds.contains(repo.ownerId())).toList();
+  public CollectionStatusResponse status(String ownerLogin, Set<Long> manageableOwnerIds) {
+    if (manageableOwnerIds.isEmpty()) {
+      return new CollectionStatusResponse(null, List.of());
     }
+    List<Repository> tracked =
+        repositories.tracked().stream()
+            .filter(repo -> manageableOwnerIds.contains(repo.ownerId()))
+            .toList();
     if (ownerLogin != null && !ownerLogin.isBlank()) {
       String needle = ownerLogin.trim().toLowerCase(Locale.ROOT) + "/";
       tracked =
@@ -53,14 +49,19 @@ public class CollectionStatusService {
               .filter(repo -> repo.fullName().toLowerCase(Locale.ROOT).startsWith(needle))
               .toList();
     }
+    if (tracked.isEmpty()) {
+      return new CollectionStatusResponse(null, List.of());
+    }
+    Set<Long> repositoryIds = tracked.stream().map(Repository::id).collect(Collectors.toSet());
     Map<Long, CollectionRun> runByRepo =
         runs.latestPerTrackedRepository().stream()
+            .filter(run -> repositoryIds.contains(run.repositoryId()))
             .collect(Collectors.toMap(CollectionRun::repositoryId, run -> run, (a, b) -> a));
     List<Long> runIds = runByRepo.values().stream().map(CollectionRun::id).distinct().toList();
     Map<Long, List<CollectionJob>> jobsByRun =
         jobs.findByRunIds(runIds).stream()
             .collect(Collectors.groupingBy(CollectionJob::collectionRunId));
-    Instant lastSync = runs.latestCompletedAtForTracked();
+    Instant lastSync = runs.latestCompletedAt(repositoryIds);
     List<RepositoryStatus> rows = new ArrayList<>();
     for (Repository repository : tracked) {
       CollectionRun run = runByRepo.get(repository.id());
@@ -79,15 +80,6 @@ public class CollectionStatusService {
               jobStatuses));
     }
     return new CollectionStatusResponse(lastSync, rows);
-  }
-
-  private static List<Repository> visibleTracked(List<Repository> tracked, boolean includePrivate) {
-    if (includePrivate) {
-      return tracked;
-    }
-    return tracked.stream()
-        .filter(repository -> RepositoryVisibility.isPublic(repository.visibility()))
-        .toList();
   }
 
   public record CollectionStatusResponse(Instant lastSyncAt, List<RepositoryStatus> repositories) {}

@@ -13,6 +13,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
@@ -77,13 +78,14 @@ public class UserCabinetService {
     return new RefreshResponse(created.coalesced(), credential.ref());
   }
 
-  public DashboardResponse dashboard(AppUser user, String periodParam) {
+  public DashboardResponse dashboard(
+      AppUser user, String periodParam, Set<Long> administeredOwners) {
     requireUser(user);
     List<Repository> membershipRepos = new ArrayList<>();
     for (Long id : memberships.repositoryIds(user.id())) {
       membershipRepos.add(repositories.get(id));
     }
-    return dashboard.dashboardForRepositories(periodParam, membershipRepos, true);
+    return dashboard.dashboardForRepositories(periodParam, membershipRepos, administeredOwners);
   }
 
   public boolean githubAccessConfigured(long userId) {

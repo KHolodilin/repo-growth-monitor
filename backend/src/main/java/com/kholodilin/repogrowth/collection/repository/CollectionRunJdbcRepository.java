@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -69,16 +70,18 @@ public class CollectionRunJdbcRepository {
         .optional();
   }
 
-  public Instant latestCompletedAtForTracked() {
+  public Instant latestCompletedAt(Set<Long> repositoryIds) {
+    if (repositoryIds.isEmpty()) {
+      return null;
+    }
     return jdbcClient
         .sql(
             """
-            SELECT MAX(cr.completed_at)
-            FROM collection_run cr
-            JOIN repository r ON r.id = cr.repository_id
-            WHERE r.tracking_enabled = TRUE
-              AND cr.completed_at IS NOT NULL
+            SELECT MAX(completed_at)
+            FROM collection_run
+            WHERE repository_id IN (:repositoryIds)
             """)
+        .param("repositoryIds", repositoryIds)
         .query(Instant.class)
         .optional()
         .orElse(null);

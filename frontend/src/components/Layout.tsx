@@ -4,6 +4,7 @@ import { matchPath, NavLink, Outlet, useLocation } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { useAuth, useSignOut } from "../lib/AuthContext";
 import { canMutate, mutationBlockedReason, type Me } from "../lib/auth";
+import { DashboardViewContext } from "../lib/dashboardView";
 import {
   githubAccessHrefForOwners,
   listAdminOwners,
@@ -72,6 +73,11 @@ export function Layout() {
   const [menuOwnerLogin, setMenuOwnerLogin] = useState<string | null>(me.ownerLogin);
   // null until /me/admin-owners loads — never treat the whole-instance seed as Collect scope.
   const [manageableOwners, setManageableOwners] = useState<string[] | null>(null);
+  const analyticsOwner = matchPath("/:owner/*", location.pathname)?.params.owner?.toLowerCase();
+  const collectionExpected =
+    analyticsOwner && analyticsOwner !== "admin" && analyticsOwner !== "me"
+      ? manageableOwners?.some((login) => login.toLowerCase() === analyticsOwner) === true
+      : undefined;
   // Poll unscoped status; scope Collect + banner to path owner or Switch-owner set.
   const progressRows = rowsForCollectTarget(rows ?? [], ownerScope, manageableOwners);
   const progress = headerProgress({ repositoryId, rows: progressRows, watching });
@@ -311,7 +317,9 @@ export function Layout() {
       )}
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-1 pb-6 md:px-6 md:pt-1 md:pb-8">
         <RouteScroll />
-        <Outlet context={{ allowMutations, mutateBlocked, setRunAll }} />
+        <DashboardViewContext.Provider value={{ collectionExpected }}>
+          <Outlet context={{ allowMutations, mutateBlocked, setRunAll }} />
+        </DashboardViewContext.Provider>
       </main>
       <footer className="mt-auto border-t bg-card">
         <div className="mx-auto max-w-6xl space-y-2 px-4 py-4 text-xs text-muted-foreground md:px-6">

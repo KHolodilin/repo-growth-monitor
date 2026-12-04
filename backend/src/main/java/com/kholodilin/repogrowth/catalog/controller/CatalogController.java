@@ -155,7 +155,10 @@ public class CatalogController {
     long id = parseId(repositoryId, "repositoryId");
     access.requireReadable(id, PublicationAccess.Module.DASHBOARD);
     Repository repository = repositories.get(id);
-    RepositorySignals signals = repositories.signalsFor(List.of(id)).get(id);
+    RepositorySignals signals =
+        access.canSeeCollectionStatus(repository.ownerId())
+            ? repositories.signalsFor(List.of(id)).get(id)
+            : null;
     return toAbout(repository, signals);
   }
 

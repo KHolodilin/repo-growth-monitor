@@ -13,4 +13,6 @@ public interface CatalogResourceAccess {
   List<Long> filterReadable(Collection<Long> repositoryIds, PublicationAccess.Module module);
 
   boolean canSeePrivateRepositories();
+
+  boolean canSeeCollectionStatus(long ownerId);
 }

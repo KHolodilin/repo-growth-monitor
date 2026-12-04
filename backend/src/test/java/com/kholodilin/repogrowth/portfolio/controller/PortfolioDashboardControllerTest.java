@@ -3,10 +3,10 @@ package com.kholodilin.repogrowth.portfolio.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.kholodilin.repogrowth.collection.model.CollectionProgressOverlay;
@@ -14,6 +14,7 @@ import com.kholodilin.repogrowth.collection.model.CollectionProgressOverlay.Acti
 import com.kholodilin.repogrowth.collection.model.CollectionProgressOverlay.JobView;
 import com.kholodilin.repogrowth.collection.service.AdminCollectionProgress;
 import com.kholodilin.repogrowth.identity.security.CurrentUserAccess;
+import com.kholodilin.repogrowth.identity.security.OwnerAccessPolicy;
 import com.kholodilin.repogrowth.portfolio.service.DashboardResponse;
 import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.ActiveCollection;
 import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.DashboardState;
@@ -24,11 +25,13 @@ import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.PortfolioSt
 import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.RepositoryRow;
 import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.StarsMetric;
 import com.kholodilin.repogrowth.portfolio.service.PortfolioDashboardService;
+import com.kholodilin.repogrowth.portfolio.service.PortfolioDashboardService.ScopedDashboard;
 import com.kholodilin.repogrowth.traffic.model.MetricValue;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -45,7 +48,8 @@ class PortfolioDashboardControllerTest {
     currentUser = mock(CurrentUserAccess.class);
     progress = mock(AdminCollectionProgress.class);
     when(currentUser.canSeePrivateRepositories()).thenReturn(true);
-    controller = new PortfolioDashboardController(dashboard, currentUser);
+    controller =
+        new PortfolioDashboardController(dashboard, currentUser, mock(OwnerAccessPolicy.class));
     ReflectionTestUtils.setField(controller, "progress", progress);
   }
 
@@ -62,27 +66,28 @@ class PortfolioDashboardControllerTest {
   void dashboardWithoutProgressBeanReturnsServiceResult() {
     ReflectionTestUtils.setField(controller, "progress", null);
     DashboardResponse response = sampleDashboard(List.of(row(13L)));
-    when(dashboard.dashboard(eq("7d"), eq(null), anyBoolean())).thenReturn(response);
+    stubDashboard(response, Set.of(13L));
 
-    assertThat(controller.dashboard("7d", null)).isSameAs(response);
+    assertThat(controller.dashboard("7d", null, null)).isSameAs(response);
   }
 
   @Test
-  void dashboardMergeSkippedWhenRepositoriesEmpty() {
-    DashboardResponse empty = sampleDashboard(List.of());
-    when(dashboard.dashboard(anyString(), eq(null), anyBoolean())).thenReturn(empty);
+  void dashboardMergeSkippedWhenCallerDoesNotAdministerVisibleRepositories() {
+    DashboardResponse empty = sampleDashboard(List.of(row(13L)));
+    stubDashboard(empty, Set.of());
 
-    assertThat(controller.dashboard("7d", null)).isSameAs(empty);
+    assertThat(controller.dashboard("7d", null, null)).isSameAs(empty);
+    verifyNoInteractions(progress);
   }
 
   @Test
   void dashboardMergeSkippedWhenOverlayHasNothingToApply() {
     DashboardResponse response = sampleDashboard(List.of(row(13L)));
-    when(dashboard.dashboard(anyString(), eq(null), anyBoolean())).thenReturn(response);
+    stubDashboard(response, Set.of(13L));
     when(progress.forRepositories(anyList()))
         .thenReturn(new CollectionProgressOverlay(null, Map.of()));
 
-    assertThat(controller.dashboard("7d", null)).isSameAs(response);
+    assertThat(controller.dashboard("7d", null, null)).isSameAs(response);
   }
 
   @Test
@@ -91,14 +96,18 @@ class PortfolioDashboardControllerTest {
     RepositoryRow other = row(14L);
     DashboardResponse response =
         sampleDashboard(List.of(idle, other), new ActiveCollection("IDLE", 0, 0));
-    when(dashboard.dashboard(anyString(), eq(null), anyBoolean())).thenReturn(response);
-    when(progress.forRepositories(List.of(13L, 14L)))
+    stubDashboard(response, Set.of(13L));
+    when(progress.forRepositories(List.of(13L)))
         .thenReturn(
             new CollectionProgressOverlay(
                 new ActiveSummary("RUNNING", 2, 5),
-                Map.of(13L, List.of(new JobView("TRAFFIC", "RUNNING", null)), 14L, List.of())));
+                Map.of(
+                    13L,
+                    List.of(new JobView("TRAFFIC", "RUNNING", null)),
+                    14L,
+                    List.of(new JobView("TRAFFIC", "FAILED", "foreign reason")))));
 
-    DashboardResponse merged = controller.dashboard("7d", null);
+    DashboardResponse merged = controller.dashboard("7d", null, null);
 
     assertThat(merged.activeCollection()).isEqualTo(new ActiveCollection("RUNNING", 2, 5));
     assertThat(merged.repositories()).hasSize(2);
@@ -115,16 +124,21 @@ class PortfolioDashboardControllerTest {
   void dashboardKeepsExistingActiveWhenOverlayActiveMissing() {
     DashboardResponse response =
         sampleDashboard(List.of(row(13L)), new ActiveCollection("IDLE", 1, 1));
-    when(dashboard.dashboard(anyString(), eq(null), anyBoolean())).thenReturn(response);
+    stubDashboard(response, Set.of(13L));
     when(progress.forRepositories(anyList()))
         .thenReturn(
             new CollectionProgressOverlay(
                 null, Map.of(13L, List.of(new JobView("STATS", "FAILED", "boom")))));
 
-    DashboardResponse merged = controller.dashboard("7d", null);
+    DashboardResponse merged = controller.dashboard("7d", null, null);
 
     assertThat(merged.activeCollection()).isEqualTo(new ActiveCollection("IDLE", 1, 1));
     assertThat(merged.repositories().getFirst().jobs().getFirst().errorMessage()).isEqualTo("boom");
+  }
+
+  private void stubDashboard(DashboardResponse response, Set<Long> collectionRepositoryIds) {
+    when(dashboard.dashboard(eq("7d"), eq(null), anyBoolean(), eq(Set.of())))
+        .thenReturn(new ScopedDashboard(response, collectionRepositoryIds));
   }
 
   private static DashboardResponse sampleDashboard(List<RepositoryRow> rows) {

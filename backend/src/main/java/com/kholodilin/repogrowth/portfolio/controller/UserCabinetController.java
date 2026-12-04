@@ -45,6 +45,6 @@ public class UserCabinetController {
   public DashboardResponse dashboard(
       @RequestParam(defaultValue = "30d") String period, Authentication authentication) {
     AppUser user = ownerAccess.requireAuthenticated(authentication);
-    return cabinet.dashboard(user, period);
+    return cabinet.dashboard(user, period, ownerAccess.administeredOwnerIdsFor(user));
   }
 }
