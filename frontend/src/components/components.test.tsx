@@ -648,9 +648,9 @@ describe("components", () => {
   });
 
   it.each([
-    ["/OtherOwner/public-repo", [], "You can’t collect this repository."],
+    ["/KHolodilin/public-repo", [], "You can’t collect this repository."],
     [
-      "/OtherOwner/public-repo/traffic/history",
+      "/KHolodilin/public-repo/traffic/history",
       [
         dashboardReady.repositories[0],
         { ...dashboardReady.repositories[0], id: 8, fullName: "KHolodilin/other" },
@@ -659,8 +659,8 @@ describe("components", () => {
     ],
     ["/me/repositories", [], "Select repositories first"],
     ["/me/github-access", [], "Select repositories first"],
-    ["/OtherOwner/public-repo/unknown", [], "Select repositories first"],
-    ["/OtherOwner/public-repo", new Error("Status unavailable"), "Select repositories first"],
+    ["/KHolodilin/public-repo/unknown", [], "Select repositories first"],
+    ["/KHolodilin/public-repo", new Error("Status unavailable"), "Select repositories first"],
   ] as const)("labels disabled Collect on %s after status settles", async (path, rows, label) => {
     const user = userEvent.setup();
     let finishStatus: () => void = () => undefined;

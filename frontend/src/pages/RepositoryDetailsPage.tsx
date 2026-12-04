@@ -44,6 +44,7 @@ import {
   type TopicHistory,
 } from "../lib/api";
 import { collectionFailureReason, JOB_LABELS } from "../lib/collectProgress";
+import { useDashboardView } from "../lib/dashboardView";
 import { loadGitHubAccess, type TokenState } from "../lib/githubAccess";
 import { useMutationAccess } from "../lib/mutationAccess";
 import {
@@ -987,6 +988,7 @@ function Overview({
   trafficGap?: RepositoryTraffic["trafficGap"];
 }) {
   const about = repo.description?.trim();
+  const { collectionExpected } = useDashboardView();
   return (
     <div className="space-y-4">
       {about && (
@@ -1033,7 +1035,9 @@ function Overview({
             </dd>
           </dl>
         </Card>
-        <CollectionStatusCard run={lastCollection} trafficGap={trafficGap} />
+        {collectionExpected !== false && (
+          <CollectionStatusCard run={lastCollection} trafficGap={trafficGap} />
+        )}
       </div>
       {repo.health && <RepositoryHealthSection health={repo.health} />}
     </div>

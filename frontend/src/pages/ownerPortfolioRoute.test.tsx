@@ -1,8 +1,10 @@
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { anonymousMe } from "../lib/auth";
-import { dashboardReady } from "../test/fixtures";
+import { TOKEN_MISSING } from "../lib/githubAccess";
+import { dashboardReady, repository } from "../test/fixtures";
 
 const { api, loadMe } = vi.hoisted(() => ({ api: vi.fn(), loadMe: vi.fn() }));
 vi.mock("../lib/api", async (original) => ({
@@ -28,7 +30,7 @@ const admin = {
   ...anonymousMe,
   authenticated: true,
   userId: "1",
-  displayName: "Admin",
+  displayName: "Mock Admin",
   roles: ["USER", "ADMIN"],
   actions: ["MUTATE"],
 };
@@ -48,9 +50,11 @@ const ownerDashboard = {
 
 describe("owner portfolio route", () => {
   it.each([
-    ["atlas-11", false],
+    ["atlas-13", false],
+    ["atlas-18", false],
     ["quasar", true],
   ])("scopes collection warnings on the signed-in %s owner route", async (owner, assigned) => {
+    const user = userEvent.setup();
     loadMe.mockResolvedValue(admin);
     const observed = new Date();
     observed.setUTCDate(observed.getUTCDate() - 2);
@@ -59,6 +63,15 @@ describe("owner portfolio route", () => {
         return Promise.resolve([
           { id: 2, login: "quasar", type: "User", canManageGitHubAccess: true },
         ]);
+      }
+      if (path === "/api/v1/collection-status") {
+        return Promise.resolve({
+          lastSyncAt: ownerDashboard.lastSyncAt,
+          repositories: [{ ...ownerDashboard.repositories[0], fullName: "quasar/core" }],
+        });
+      }
+      if (path === "/api/v1/admin/system/status") {
+        return Promise.resolve({ tokenState: assigned ? "OK" : "MISSING" });
       }
       if (path.includes("/api/v1/dashboard?")) {
         return Promise.resolve({
@@ -95,6 +108,71 @@ describe("owner portfolio route", () => {
     );
     expect(Boolean(screen.queryByRole("button", { name: "⚠ 1 repository" }))).toBe(assigned);
     expect(screen.getByRole("link", { name: "core" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Account menu" }));
+    expect(screen.getByText("Mock Admin")).toBeVisible();
+    if (assigned) {
+      expect(await screen.findByRole("menuitem", { name: "Collect 1 repository" })).toBeEnabled();
+    } else {
+      expect(
+        screen.queryByRole("menuitem", { name: /collect|select repositories first/i }),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByText("No GitHub token")).not.toBeInTheDocument();
+      expect(screen.queryByText(TOKEN_MISSING)).not.toBeInTheDocument();
+    }
+  });
+
+  it("does not render collection controls or the empty collection warning on a foreign repo", async () => {
+    const user = userEvent.setup();
+    loadMe.mockResolvedValue(admin);
+    api.mockImplementation((path: string) => {
+      if (path === "/api/v1/me/admin-owners") {
+        return Promise.resolve([
+          { id: 2, login: "quasar", type: "User", canManageGitHubAccess: true },
+        ]);
+      }
+      if (path === "/api/v1/collection-status") {
+        return Promise.resolve({ lastSyncAt: null, repositories: [] });
+      }
+      if (path.startsWith("/api/v1/owners?")) {
+        return Promise.resolve({
+          items: [{ ownerId: "18", login: "atlas-18" }],
+          nextCursor: null,
+        });
+      }
+      if (path.startsWith("/api/v1/owners/18/repositories")) {
+        return Promise.resolve({
+          items: [{ repositoryId: "13", name: "core", fullName: "atlas-18/core" }],
+          nextCursor: null,
+        });
+      }
+      if (path === "/api/v1/repositories/13") {
+        return Promise.resolve({
+          ...repository,
+          name: "core",
+          fullName: "atlas-18/core",
+          owner: { ...repository.owner, login: "atlas-18" },
+        });
+      }
+      if (path.includes("/traffic/kpi")) {
+        const zero = { value: 0 };
+        return Promise.resolve({
+          metrics: { views: zero, visitors: zero, clones: zero, uniqueCloners: zero },
+        });
+      }
+      return Promise.resolve([]);
+    });
+    render(
+      <MemoryRouter initialEntries={["/atlas-18/core?tab=overview"]}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("About this repository")).toBeVisible();
+    expect(screen.queryByText("No collection data yet.")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Account menu" }));
+    expect(screen.getByText("Mock Admin")).toBeVisible();
+    expect(
+      screen.queryByRole("menuitem", { name: /collect|select repositories first/i }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows Disc. and Activity for admin like main Portfolio", async () => {

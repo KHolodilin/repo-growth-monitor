@@ -200,6 +200,7 @@ describe("pages", () => {
     const user = userEvent.setup();
     api.mockImplementation((path: string, init?: RequestInit) => {
       const url = String(path);
+      if (url === "/api/v1/me/admin-owners") return json(adminOwnersFixture);
       const switcher = respondCatalogSwitcher(url, [
         repository,
         {

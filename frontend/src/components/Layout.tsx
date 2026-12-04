@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Layers, LogOut, Shield } from "lucide-react";
 import { matchPath, NavLink, Outlet, useLocation } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
@@ -9,6 +9,7 @@ import {
   githubAccessHrefForOwners,
   listAdminOwners,
   ownersWithGitHubAccess,
+  type AdminOwner,
 } from "../lib/ownerGitHubAccessApi";
 import {
   collectButtonLabel,
@@ -71,20 +72,31 @@ export function Layout() {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [githubAccessHref, setGithubAccessHref] = useState<string | null>(null);
   const [menuOwnerLogin, setMenuOwnerLogin] = useState<string | null>(me.ownerLogin);
-  // null until /me/admin-owners loads — never treat the whole-instance seed as Collect scope.
-  const [manageableOwners, setManageableOwners] = useState<string[] | null>(null);
-  const analyticsOwner = matchPath("/:owner/*", location.pathname)?.params.owner?.toLowerCase();
+  const [ownerAssignments, setOwnerAssignments] = useState<{
+    userId: Me["userId"];
+    owners: AdminOwner[];
+  } | null>(null);
+  const assignedOwners = ownerAssignments?.userId === me.userId ? ownerAssignments?.owners : null;
+  const manageableOwners = useMemo(
+    () => (assignedOwners ? ownersWithGitHubAccess(assignedOwners).map((row) => row.login) : null),
+    [assignedOwners],
+  );
+  const ownerParam = matchPath("/:owner/*", location.pathname)?.params.owner;
+  const analyticsOwner = ownerParam && decodeURIComponent(ownerParam).toLowerCase();
+  // Collect's owner_admin gate is independent of whether the owner has tracked repositories.
+  // Until this viewer's assignments load, don't flash controls or private notices.
   const collectionExpected =
     analyticsOwner && analyticsOwner !== "admin" && analyticsOwner !== "me"
-      ? manageableOwners?.some((login) => login.toLowerCase() === analyticsOwner) === true
+      ? assignedOwners?.some(({ login }) => login.toLowerCase() === analyticsOwner) === true
       : undefined;
+  const showScopeCollection = collectionExpected !== false;
   // Poll unscoped status; scope Collect + banner to path owner or Switch-owner set.
   const progressRows = rowsForCollectTarget(rows ?? [], ownerScope, manageableOwners);
   const progress = headerProgress({ repositoryId, rows: progressRows, watching });
   const live = watching || progressRows.some((row) => collectionInProgress(row.collectionStatus));
   const mutateBlocked = mutationBlockedReason(authLoading ? null : me);
   const allowMutations = canMutate(me) && !authLoading;
-  const showOperationalStatus = !authLoading && me.authenticated;
+  const showOperationalStatus = !authLoading && me.authenticated && showScopeCollection;
   const briefState = showOperationalStatus ? collectionBriefState(live, access?.planner) : null;
 
   const applyStatus = useCallback(
@@ -235,8 +247,8 @@ export function Layout() {
       .then((owners) => {
         /* v8 ignore next */
         if (cancelled) return;
+        setOwnerAssignments({ userId: me.userId, owners });
         const manageable = ownersWithGitHubAccess(owners);
-        setManageableOwners(manageable.map((row) => row.login));
         const href = githubAccessHrefForOwners(manageable);
         setGithubAccessHref(href ?? "/admin/github-access");
         const preferred =
@@ -251,7 +263,7 @@ export function Layout() {
       .catch(() => {
         /* v8 ignore next */
         if (cancelled) return;
-        setManageableOwners([]);
+        setOwnerAssignments({ userId: me.userId, owners: [] });
         setGithubAccessHref("/admin/github-access");
         setMenuOwnerLogin(me.ownerLogin);
       });
@@ -294,7 +306,7 @@ export function Layout() {
             githubAccessHref={githubAccessHref}
             runAll={allowMutations && runAll?.locationKey === location.key ? runAll : null}
             collect={
-              allowMutations
+              allowMutations && showScopeCollection
                 ? {
                     label,
                     disabled: collectDisabled,
@@ -346,12 +358,14 @@ export function Layout() {
               </>
             ) : (
               <>
-                <p>
-                  <span className="font-medium text-foreground">
-                    {syncTime ? `Last sync: ${syncTime}` : "No successful sync yet"}
-                  </span>
-                  {briefState ? <span> · {briefState}</span> : null}
-                </p>
+                {(!me.authenticated || showScopeCollection) && (
+                  <p>
+                    <span className="font-medium text-foreground">
+                      {syncTime ? `Last sync: ${syncTime}` : "No successful sync yet"}
+                    </span>
+                    {briefState ? <span> · {briefState}</span> : null}
+                  </p>
+                )}
                 <button
                   type="button"
                   className="font-medium text-primary hover:underline"

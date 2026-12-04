@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { Layout } from "../components/Layout";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { dashboardReady } from "../test/fixtures";
+import { adminOwnersFixture, dashboardReady } from "../test/fixtures";
 import { TRAFFIC_PERMISSION } from "../lib/githubAccess";
 import { DashboardPage } from "./DashboardPage";
 
@@ -206,6 +206,7 @@ describe("first-run portfolio", () => {
     closed.unmount();
 
     api.mockImplementation((path: string) => {
+      if (path === "/api/v1/me/admin-owners") return Promise.resolve(adminOwnersFixture);
       if (String(path).includes("/system/status")) {
         return Promise.resolve(status("OK", true));
       }

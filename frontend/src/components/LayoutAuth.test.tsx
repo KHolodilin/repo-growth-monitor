@@ -1,10 +1,11 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../lib/api";
 import { AuthProvider } from "../lib/AuthContext";
 import { anonymousMe } from "../lib/auth";
+import { TOKEN_MISSING } from "../lib/githubAccess";
 import { dashboardReady } from "../test/fixtures";
 import { Layout } from "./Layout";
 
@@ -62,6 +63,98 @@ function resolveAdminApi(path: string, owners = adminOwnersForFixtures) {
 }
 
 describe("Layout auth chrome", () => {
+  it("uses the current owner assignment at each repaint, even when own selection is empty", async () => {
+    const user = userEvent.setup();
+    const assignment = { id: 2, login: "northstar", type: "USER", canManageGitHubAccess: true };
+    let resolveOwners!: (value: (typeof assignment)[]) => void;
+    loadMe.mockResolvedValue(adminMe);
+    api.mockImplementation((path: string) => {
+      if (path === "/api/v1/me/admin-owners") {
+        return new Promise((resolve) => {
+          resolveOwners = resolve;
+        });
+      }
+      if (path === "/api/v1/admin/system/status") {
+        return Promise.resolve({ tokenState: "MISSING" });
+      }
+      return Promise.resolve({ lastSyncAt: null, repositories: [] });
+    });
+    render(
+      <MemoryRouter initialEntries={["/NORTHSTAR"]}>
+        <AuthProvider>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route
+                path="*"
+                element={
+                  <>
+                    <Link to="/atlas-18/core">Foreign repo</Link>
+                    <Link to="/NORTHSTAR">Own portfolio</Link>
+                    <LocationProbe />
+                  </>
+                }
+              />
+            </Route>
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Account menu" }));
+    const collect = () =>
+      screen.queryByRole("menuitem", { name: /collect|select repositories first/i });
+    expect(collect()).not.toBeInTheDocument();
+    expect(screen.queryByText(TOKEN_MISSING)).not.toBeInTheDocument();
+    await act(() => {
+      resolveOwners([assignment]);
+      return Promise.resolve();
+    });
+    expect(screen.getByRole("menuitem", { name: "Select repositories first" })).toBeDisabled();
+    expect(screen.getByText(TOKEN_MISSING)).toBeVisible();
+
+    // Click without a pointer-down so the existing menu stays open through the route repaint.
+    fireEvent.click(screen.getByRole("link", { name: "Foreign repo" }));
+    expect(screen.getByTestId("path")).toHaveTextContent("/atlas-18/core");
+    expect(screen.getByRole("menu")).toBeVisible();
+    expect(collect()).not.toBeInTheDocument();
+    expect(screen.queryByText(TOKEN_MISSING)).not.toBeInTheDocument();
+    expect(screen.queryByText("No successful sync yet")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: "Own portfolio" }));
+    expect(screen.getByRole("menuitem", { name: "Select repositories first" })).toBeDisabled();
+    expect(await screen.findByText(TOKEN_MISSING)).toBeVisible();
+  });
+
+  it("does not fall back to global ADMIN or ownerLogin if owner assignments fail", async () => {
+    const user = userEvent.setup();
+    loadMe.mockResolvedValue(adminMe);
+    api.mockImplementation((path: string) => {
+      if (path === "/api/v1/me/admin-owners") {
+        return Promise.reject(new ApiError(503, "Owner assignments unavailable"));
+      }
+      return Promise.resolve(
+        path === "/api/v1/admin/system/status" ? { tokenState: "MISSING" } : dashboardReady,
+      );
+    });
+    render(
+      <MemoryRouter initialEntries={["/Alpha"]}>
+        <AuthProvider>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route path="/:owner" element={<p>Stored analytics</p>} />
+            </Route>
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Account menu" }));
+    expect(screen.getByText("Stored analytics")).toBeVisible();
+    expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
+    expect(
+      screen.queryByRole("menuitem", { name: /collect|select repositories first/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(TOKEN_MISSING)).not.toBeInTheDocument();
+  });
+
   it("keeps only the account menu in the header and roles the menu items", async () => {
     const user = userEvent.setup();
     api.mockResolvedValue(dashboardReady);
