@@ -32,17 +32,12 @@ public class PublicHtmlService {
 
   public List<Long> scope(String owner, String repository, PublicationAccess.Module module) {
     var resolved = policy.resolve("/" + owner + (repository == null ? "" : "/" + repository));
-    String flag =
-        switch (module) {
-          case DASHBOARD -> "public_dashboard_enabled";
-          case TRAFFIC -> "public_traffic_enabled";
-          case STATS -> "public_stats_enabled";
-          case SEARCH -> "public_search_enabled";
-          case TOPICS -> "public_topics_enabled";
-          case GROWTH_EVENTS -> "public_growth_events_enabled";
-        };
     var ids =
-        reads.scopedRepositoryIds(resolved.ownerId(), resolved.repositoryId(), flag, ageMillis());
+        reads.scopedRepositoryIds(
+            resolved.ownerId(),
+            resolved.repositoryId(),
+            PublicationModuleFlags.column(module),
+            ageMillis());
     if (ids.isEmpty()) {
       throw missing();
     }

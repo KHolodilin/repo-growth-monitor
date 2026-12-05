@@ -4,7 +4,6 @@ import com.kholodilin.repogrowth.catalog.service.CatalogResourceAccess;
 import com.kholodilin.repogrowth.catalog.service.OwnerDirectoryService;
 import com.kholodilin.repogrowth.catalog.service.PublicationAccess;
 import com.kholodilin.repogrowth.common.api.ApiSurface;
-import com.kholodilin.repogrowth.common.model.page.CursorPage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -45,7 +44,10 @@ public class OwnerDirectoryController {
       OwnerDirectoryService.DirectoryPage page = readModel.directory(sort, order, after, limit);
       return new DirectoryPage(page.items(), page.nextCursor());
     }
-    int pageSize = Math.min(Math.max(limit, 1), 100);
+    return OwnerDirectoryPaging.page(visibleOwners(login), cursor, limit);
+  }
+
+  private List<OwnerCard> visibleOwners(String login) {
     List<OwnerDirectoryService.OwnerRow> rows = readModel.list(login);
     List<OwnerCard> visible = new ArrayList<>();
     for (OwnerDirectoryService.OwnerRow row : rows) {
@@ -56,35 +58,6 @@ public class OwnerDirectoryController {
       }
       visible.add(new OwnerCard(Long.toString(row.ownerId()), row.login()));
     }
-    long afterId = parseCursor(cursor);
-    List<OwnerCard> page = new ArrayList<>();
-    String next = null;
-    for (OwnerCard card : visible) {
-      long id = Long.parseLong(card.ownerId());
-      if (id <= afterId) {
-        continue;
-      }
-      if (page.size() == pageSize) {
-        next = card.ownerId();
-        break;
-      }
-      page.add(card);
-    }
-    return CursorPage.of(page, next);
-  }
-
-  private static long parseCursor(String cursor) {
-    if (cursor == null || cursor.isBlank()) {
-      return 0L;
-    }
-    try {
-      long value = Long.parseLong(cursor.trim());
-      if (value < 0) {
-        throw com.kholodilin.repogrowth.common.api.ApiException.validation("Invalid cursor");
-      }
-      return value;
-    } catch (NumberFormatException ex) {
-      throw com.kholodilin.repogrowth.common.api.ApiException.validation("Invalid cursor");
-    }
+    return visible;
   }
 }

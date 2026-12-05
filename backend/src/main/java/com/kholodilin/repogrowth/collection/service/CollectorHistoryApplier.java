@@ -75,90 +75,90 @@ public class CollectorHistoryApplier {
     Long repositoryId =
         task.get("repository_id") == null ? null : ((Number) task.get("repository_id")).longValue();
     long taskId = ((Number) task.get("id")).longValue();
-    if (job.type() == TaskType.CHECK_GITHUB_ACCESS) {
-      Object rawPublicId = task.get("public_id");
-      UUID taskPublicId = rawPublicId instanceof UUID uuid ? uuid : job.jobId();
-      if (ownerGitHubAccess != null) {
-        ownerGitHubAccess.applyCheckResult(taskPublicId, result);
-      }
-      if (userGitHubAccess != null) {
-        userGitHubAccess.applyCheckResult(taskPublicId, result);
-      }
+    if (applyAccessCheck(task, job, result)) {
       return;
     }
     if (result.status() == JobState.FAILED && job.type() == TaskType.DISCOVER_REPOSITORIES) return;
     if (result.status() == JobState.FAILED) {
-      long repository = Objects.requireNonNull(repositoryId, "repository_id");
-      if (result.failure().code() == ErrorCode.PERMISSION_DENIED
-          && Set.of(TaskType.TRAFFIC, TaskType.REFERRERS, TaskType.POPULAR_PATHS)
-              .contains(job.type())) catalog.setTrafficPermissionMissing(repository, true);
-      recordOutcome(taskId, repository, job, result);
+      applyFailure(taskId, repositoryId, job, result);
       return;
     }
-    Snapshot snapshot = result.snapshot();
-    switch (job.type()) {
-      case DISCOVER_REPOSITORIES -> discover(job, snapshot);
-      case CHECK_GITHUB_ACCESS -> {
-        /* handled above */
-      }
-      case STATS -> stats(requireRepository(repositoryId), job, snapshot);
-      case TRAFFIC -> {
-        long repository = requireRepository(repositoryId);
-        traffic.applyTraffic(repository, snapshot);
-        catalog.setTrafficPermissionMissing(repository, false);
-      }
-      case REFERRERS, POPULAR_PATHS -> {
-        long repository = requireRepository(repositoryId);
-        var date = traffic.applySources(repository, job.type(), snapshot);
-        history.upsertSnapshotHeader(repository, job.type().name(), date, snapshot.observedAt());
-        catalog.setTrafficPermissionMissing(repository, false);
-      }
-      case GROWTH_EVENTS ->
-          growthEvents.apply(
-              requireRepository(repositoryId),
-              task.get("configuration_snapshot").toString(),
-              job.repository().owner(),
-              snapshot);
-      case SEARCH_QUERY, TOPIC_WATCH ->
-          rank(
-              taskId,
-              requireRepository(repositoryId),
-              job,
-              snapshot,
-              (String) task.get("target_key"));
+    applySuccess(task, taskId, repositoryId, job, result);
+  }
+
+  private boolean applyAccessCheck(
+      Map<String, Object> task, JobRequest job, ResultDelivery result) {
+    if (job.type() != TaskType.CHECK_GITHUB_ACCESS) {
+      return false;
     }
-    if (job.type() != TaskType.DISCOVER_REPOSITORIES
-        && job.type() != TaskType.SEARCH_QUERY
-        && job.type() != TaskType.TOPIC_WATCH)
+    Object rawPublicId = task.get("public_id");
+    UUID taskPublicId = rawPublicId instanceof UUID uuid ? uuid : job.jobId();
+    if (ownerGitHubAccess != null) {
+      ownerGitHubAccess.applyCheckResult(taskPublicId, result);
+    }
+    if (userGitHubAccess != null) {
+      userGitHubAccess.applyCheckResult(taskPublicId, result);
+    }
+    return true;
+  }
+
+  private void applyFailure(long taskId, Long repositoryId, JobRequest job, ResultDelivery result) {
+    long repository = Objects.requireNonNull(repositoryId, "repository_id");
+    if (result.failure().code() == ErrorCode.PERMISSION_DENIED
+        && Set.of(TaskType.TRAFFIC, TaskType.REFERRERS, TaskType.POPULAR_PATHS)
+            .contains(job.type())) catalog.setTrafficPermissionMissing(repository, true);
+    recordOutcome(taskId, repository, job, result);
+  }
+
+  private void applySuccess(
+      Map<String, Object> task,
+      long taskId,
+      Long repositoryId,
+      JobRequest job,
+      ResultDelivery result) {
+    applySnapshot(task, taskId, repositoryId, job, result.snapshot());
+    if (recordsLegacyOutcome(job.type()))
       recordOutcome(taskId, requireRepository(repositoryId), job, result);
+  }
+
+  private static boolean recordsLegacyOutcome(TaskType type) {
+    return type != TaskType.DISCOVER_REPOSITORIES
+        && type != TaskType.SEARCH_QUERY
+        && type != TaskType.TOPIC_WATCH;
+  }
+
+  private void applySnapshot(
+      Map<String, Object> task, long taskId, Long repositoryId, JobRequest job, Snapshot snapshot) {
+    CollectorSuccessApplier.apply(
+        task,
+        taskId,
+        repositoryId,
+        job,
+        snapshot,
+        catalog,
+        publication,
+        credentialVault,
+        memberships,
+        repository -> applyTraffic(repository, snapshot),
+        (repository, request) -> applySources(repository, request, snapshot),
+        this::stats,
+        this::rank,
+        growthEvents);
+  }
+
+  private void applyTraffic(long repository, Snapshot snapshot) {
+    traffic.applyTraffic(repository, snapshot);
+    catalog.setTrafficPermissionMissing(repository, false);
+  }
+
+  private void applySources(long repository, JobRequest job, Snapshot snapshot) {
+    var date = traffic.applySources(repository, job.type(), snapshot);
+    history.upsertSnapshotHeader(repository, job.type().name(), date, snapshot.observedAt());
+    catalog.setTrafficPermissionMissing(repository, false);
   }
 
   private static long requireRepository(Long repositoryId) {
     return Objects.requireNonNull(repositoryId, "repository_id");
-  }
-
-  private void discover(JobRequest job, Snapshot snapshot) {
-    for (RepositoryObservation remote : snapshot.discoveredRepositories()) {
-      if (job.repository() != null
-          && (remote.owner() == null
-              || !remote.owner().login().equalsIgnoreCase(job.repository().owner())))
-        throw new IllegalArgumentException("Discovery owner identity mismatch");
-      var discovered = catalog.upsertDiscovered(remote, snapshot.observedAt());
-      publication.metadata(discovered.repositoryId(), discovered.remote(), snapshot.observedAt());
-      if (credentialVault == null || job.authorization() == null) {
-        continue;
-      }
-      String ref = job.authorization().credentialRef();
-      var userId = credentialVault.userIdForCredentialRef(ref);
-      if (userId.isPresent()) {
-        if (memberships != null) {
-          memberships.upsertDiscovered(userId.get(), discovered.repositoryId(), ref, true);
-        }
-        // User PATs must not overwrite the shared repository_credential binding.
-        continue;
-      }
-      credentialVault.bind(discovered.repositoryId(), ref);
-    }
   }
 
   private void stats(long id, JobRequest job, Snapshot snapshot) {
@@ -194,12 +194,7 @@ public class CollectorHistoryApplier {
   private void recordOutcome(long task, long repository, JobRequest job, ResultDelivery result) {
     boolean rank = job.type() == TaskType.SEARCH_QUERY || job.type() == TaskType.TOPIC_WATCH;
     if (rank) {
-      long target = CollectionRequestService.targetId(history.targetKeyForTask(task));
-      String code = result.failure().code().name();
-      String message = result.failure().message();
-      if (job.type() == TaskType.SEARCH_QUERY)
-        searchRanks.applyFailure(target, repository, job, code, message);
-      else topicRanks.applyFailure(target, repository, job, code, message);
+      recordRankFailure(task, repository, job, result);
       return;
     }
     long run = history.ensureLegacyRun(repository, job.businessDate());
@@ -215,5 +210,15 @@ public class CollectorHistoryApplier {
         result.failure() == null ? null : result.failure().message());
     history.refreshLegacyRun(run);
     history.insertHistoryMapping(task, job.type().name(), run);
+  }
+
+  private void recordRankFailure(
+      long task, long repository, JobRequest job, ResultDelivery result) {
+    long target = CollectionRequestService.targetId(history.targetKeyForTask(task));
+    String code = result.failure().code().name();
+    String message = result.failure().message();
+    if (job.type() == TaskType.SEARCH_QUERY)
+      searchRanks.applyFailure(target, repository, job, code, message);
+    else topicRanks.applyFailure(target, repository, job, code, message);
   }
 }

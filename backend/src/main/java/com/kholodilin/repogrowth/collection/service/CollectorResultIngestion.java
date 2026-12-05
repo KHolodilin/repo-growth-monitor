@@ -2,9 +2,7 @@ package com.kholodilin.repogrowth.collection.service;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.idempotency.*;
-import com.kholodilin.idempotency.exception.IdempotencyConflictException;
 import com.kholodilin.idempotency.jackson.CanonicalJsonFingerprintStrategy;
-import com.kholodilin.idempotency.model.IdempotencyKey;
 import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
 import com.kholodilin.repogrowth.collection.repository.CollectorResultIngestionJdbcRepository;
 import com.kholodilin.repogrowth.common.api.*;
@@ -43,43 +41,31 @@ public class CollectorResultIngestion {
     this.json = json;
   }
 
-  private IdempotencyConflictException conflict(ResultDelivery result) {
-    return new IdempotencyConflictException(
-        new IdempotencyKey("APPLY_COLLECTOR_RESULT", result.eventId().toString()),
-        "retained-receipt",
-        "different-result");
-  }
-
   public Applied apply(String node, ResultDelivery result) {
     if (json.writeValueAsString(result).getBytes(StandardCharsets.UTF_8).length > 5 * 1024 * 1024)
       throw ApiException.validation("Collector result exceeds 5MB");
-    return tx.execute(status -> {
-      var requests = ingestion.lockRequestByJob(result.jobId());
-      if (requests.isEmpty()) throw ApiException.notFound("Assigned task not found");
-      var tasks = ingestion.lockTask(result.jobId());
-      var task = tasks.getFirst();
-      var attempts = ingestion.lockAttempt(result.attemptId(), task.get("id"));
-      if (attempts.isEmpty() || !node.equals(attempts.getFirst().get("node_key")))
-        throw ApiException.forbidden("Result is not authorized for this assignment");
-      var attempt = attempts.getFirst();
-      JobRequest job = json.readValue(attempt.get("payload").toString(), JobRequest.class);
-      if (!job.jobId().equals(result.jobId()) || job.type() != result.type())
-        throw conflict(result);
-      String expectedGithubId = job.repository() == null ? null : job.repository().githubId();
-      if (!Objects.equals(expectedGithubId, result.repositoryGithubId())) throw conflict(result);
-      if (attempt.get("collector_job_id") != null
-          && !attempt.get("collector_job_id").equals(result.collectorJobId()))
-        throw conflict(result);
-      validate(result, job);
-      String scoped = ScopedIdempotency.key("node:" + node, result.eventId().toString());
-      return idempotency
-          .operation("APPLY_COLLECTOR_RESULT")
-          .key(scoped)
-          .request(result)
-          .execute(
-              Applied.class, () -> ExecutionResult.success(applyOnce(task, attempt, job, result)))
-          .valueOrThrow();
-    });
+    return tx.execute(status -> applyLocked(node, result));
+  }
+
+  private Applied applyLocked(String node, ResultDelivery result) {
+    var requests = ingestion.lockRequestByJob(result.jobId());
+    if (requests.isEmpty()) throw ApiException.notFound("Assigned task not found");
+    var tasks = ingestion.lockTask(result.jobId());
+    var task = tasks.getFirst();
+    var attempts = ingestion.lockAttempt(result.attemptId(), task.get("id"));
+    var attempt = attempts.isEmpty() ? null : attempts.getFirst();
+    CollectorResultIdentity.requireAuthorized(node, attempt);
+    JobRequest job = json.readValue(attempt.get("payload").toString(), JobRequest.class);
+    CollectorResultIdentity.requireMatching(job, result, attempt);
+    CollectorResultValidator.validate(result, job);
+    String scoped = ScopedIdempotency.key("node:" + node, result.eventId().toString());
+    return idempotency
+        .operation("APPLY_COLLECTOR_RESULT")
+        .key(scoped)
+        .request(result)
+        .execute(
+            Applied.class, () -> ExecutionResult.success(applyOnce(task, attempt, job, result)))
+        .valueOrThrow();
   }
 
   private Applied applyOnce(
@@ -90,11 +76,7 @@ public class CollectorResultIngestion {
     String hash = new CanonicalJsonFingerprintStrategy().calculate(result);
     var receipts = ingestion.lockReceipts(result.attemptId(), result.eventId(), result.resultId());
     if (!receipts.isEmpty()) {
-      var old = receipts.getFirst();
-      if (!hash.equals(old.get("payload_hash"))
-          || !result.eventId().equals(old.get("event_id"))
-          || !result.attemptId().equals(old.get("attempt_id"))) throw conflict(result);
-      return new Applied(result.eventId(), (String) old.get("outcome"));
+      return replay(receipts.getFirst(), result, hash);
     }
     boolean current =
         result.attemptId().equals(task.get("current_attempt_id"))
@@ -118,53 +100,11 @@ public class CollectorResultIngestion {
     return new Applied(result.eventId(), outcome);
   }
 
-  private void validate(ResultDelivery result, JobRequest job) {
-    if (result.snapshot() == null) return;
-    var snapshot = result.snapshot();
-    if (!snapshot.complete())
-      throw ApiException.validation(
-          "Incomplete observations cannot be applied as a successful result");
-    for (Long value : snapshot.metrics().values()) bounded(value);
-    for (var day : snapshot.traffic()) {
-      bounded(day.views());
-      bounded(day.visitors());
-      bounded(day.clones());
-      bounded(day.uniqueCloners());
-    }
-    for (var row : snapshot.sources()) {
-      bounded(row.views());
-      bounded(row.visitors());
-    }
-    if (snapshot.totalResults() != null) bounded(snapshot.totalResults());
-    if (job.type() == TaskType.SEARCH_QUERY || job.type() == TaskType.TOPIC_WATCH) {
-      if (snapshot.totalResults() == null
-          || snapshot.rankings().size()
-              > Objects.requireNonNullElse(job.parameters().resultLimit(), 50))
-        throw ApiException.validation("Invalid ranking window");
-      int expected = 1;
-      Set<String> ids = new HashSet<>();
-      for (var row : snapshot.rankings()) {
-        if (row.position() != expected++ || !ids.add(row.githubId()))
-          throw ApiException.validation("Invalid ranking positions");
-        bounded(row.stars());
-        bounded(row.forks());
-      }
-    }
-    if (job.type() == TaskType.STATS || job.type() == TaskType.GROWTH_EVENTS) {
-      RepositoryObservation remote = snapshot.repository();
-      if (remote == null) throw ApiException.validation("Repository observation is required");
-      if (remote.githubId() == null
-          || remote.githubId().isBlank()
-          || remote.fullName() == null
-          || remote.fullName().isBlank())
-        throw ApiException.validation("Repository observation is incomplete");
-      if (job.repository() != null && !remote.githubId().equals(job.repository().githubId()))
-        throw ApiException.validation("Source repository identity mismatch");
-    }
-  }
-
-  private void bounded(Long value) {
-    if (value != null && (value < 0 || value > Integer.MAX_VALUE))
-      throw ApiException.validation("Observation is outside supported bounds");
+  private Applied replay(Map<String, Object> old, ResultDelivery result, String hash) {
+    if (!hash.equals(old.get("payload_hash"))
+        || !result.eventId().equals(old.get("event_id"))
+        || !result.attemptId().equals(old.get("attempt_id")))
+      throw CollectorResultIdentity.conflict(result);
+    return new Applied(result.eventId(), (String) old.get("outcome"));
   }
 }
