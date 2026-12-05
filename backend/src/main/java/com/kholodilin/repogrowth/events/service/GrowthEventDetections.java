@@ -6,7 +6,6 @@ import com.kholodilin.repogrowth.events.model.ActivityPull;
 import com.kholodilin.repogrowth.events.model.ActivityRelease;
 import com.kholodilin.repogrowth.events.model.ActivityRepository;
 import com.kholodilin.repogrowth.events.model.CandidateEvent;
-import com.kholodilin.repogrowth.events.model.ExternalActor;
 import com.kholodilin.repogrowth.events.model.GitHubActivitySnapshot;
 import com.kholodilin.repogrowth.events.model.GrowthEventCatalog;
 import com.kholodilin.repogrowth.events.model.GrowthEventState;
@@ -66,7 +65,8 @@ public final class GrowthEventDetections {
             .filter(login -> login != null && !login.isBlank())
             .toList();
     boolean firstContributor =
-        previous.firstExternalContributorRecorded() || hasExternalContributor(current, ownerLogin);
+        previous.firstExternalContributorRecorded()
+            || GrowthEventDetectionSupport.hasExternalContributor(current, ownerLogin);
     boolean firstFork = previous.firstExternalForkRecorded() || repository.forksCount() > 0;
     return new GrowthEventState(
         true,
@@ -221,26 +221,6 @@ public final class GrowthEventDetections {
     return GrowthEventMilestoneDetections.detect(previous, current, ownerLogin, collectedAt);
   }
 
-  private static boolean hasExternalContributor(GitHubActivitySnapshot current, String ownerLogin) {
-    return current.contributorsOrEmpty().stream()
-        .anyMatch(contributor ->
-            ExternalActor.isExternal(contributor.login(), contributor.type(), ownerLogin));
-  }
-
-  private static List<Integer> newlyCrossed(
-      List<Integer> already, int previous, int current, List<Integer> thresholds) {
-    List<Integer> result = new ArrayList<>();
-    for (int threshold : thresholds) {
-      if (already.contains(threshold)) {
-        continue;
-      }
-      if (previous < threshold && current >= threshold) {
-        result.add(threshold);
-      }
-    }
-    return result;
-  }
-
   private static List<Integer> crossed(
       List<Integer> already,
       int previous,
@@ -249,7 +229,7 @@ public final class GrowthEventDetections {
       boolean initialized) {
     Set<Integer> next = new HashSet<>(already);
     if (initialized) {
-      next.addAll(newlyCrossed(already, previous, current, thresholds));
+      next.addAll(GrowthEventDetectionSupport.newlyCrossed(already, previous, current, thresholds));
     }
     return next.stream().sorted().toList();
   }

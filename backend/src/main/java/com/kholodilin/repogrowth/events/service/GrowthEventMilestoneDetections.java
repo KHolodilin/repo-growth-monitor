@@ -2,7 +2,6 @@ package com.kholodilin.repogrowth.events.service;
 
 import com.kholodilin.repogrowth.events.model.ActivityRepository;
 import com.kholodilin.repogrowth.events.model.CandidateEvent;
-import com.kholodilin.repogrowth.events.model.ExternalActor;
 import com.kholodilin.repogrowth.events.model.GitHubActivitySnapshot;
 import com.kholodilin.repogrowth.events.model.GrowthEventCatalog;
 import com.kholodilin.repogrowth.events.model.GrowthEventState;
@@ -37,7 +36,7 @@ final class GrowthEventMilestoneDetections {
       Instant collectedAt,
       String repositoryUrl) {
     if (!previous.firstExternalContributorRecorded()
-        && hasExternalContributor(current, ownerLogin)) {
+        && GrowthEventDetectionSupport.hasExternalContributor(current, ownerLogin)) {
       events.add(
           new CandidateEvent(
               collectedAt,
@@ -73,7 +72,7 @@ final class GrowthEventMilestoneDetections {
       String repositoryUrl) {
     ActivityRepository repository = current.repository();
     for (int threshold :
-        newlyCrossed(
+        GrowthEventDetectionSupport.newlyCrossed(
             previous.firedStarMilestonesOrEmpty(),
             previous.stars(),
             repository.stargazersCount(),
@@ -87,7 +86,7 @@ final class GrowthEventMilestoneDetections {
               repositoryUrl));
     }
     for (int threshold :
-        newlyCrossed(
+        GrowthEventDetectionSupport.newlyCrossed(
             previous.firedForkMilestonesOrEmpty(),
             previous.forks(),
             repository.forksCount(),
@@ -102,7 +101,7 @@ final class GrowthEventMilestoneDetections {
     }
     int contributorCount = current.contributorsOrEmpty().size();
     for (int threshold :
-        newlyCrossed(
+        GrowthEventDetectionSupport.newlyCrossed(
             previous.firedContributorMilestonesOrEmpty(),
             previous.contributors(),
             contributorCount,
@@ -128,25 +127,5 @@ final class GrowthEventMilestoneDetections {
         url,
         GrowthEventCatalog.SOURCE_SYSTEM,
         externalId);
-  }
-
-  private static boolean hasExternalContributor(GitHubActivitySnapshot current, String ownerLogin) {
-    return current.contributorsOrEmpty().stream()
-        .anyMatch(contributor ->
-            ExternalActor.isExternal(contributor.login(), contributor.type(), ownerLogin));
-  }
-
-  private static List<Integer> newlyCrossed(
-      List<Integer> already, int previous, int current, List<Integer> thresholds) {
-    List<Integer> result = new ArrayList<>();
-    for (int threshold : thresholds) {
-      if (already.contains(threshold)) {
-        continue;
-      }
-      if (previous < threshold && current >= threshold) {
-        result.add(threshold);
-      }
-    }
-    return result;
   }
 }

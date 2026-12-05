@@ -8,7 +8,6 @@ import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.TrafficLead
 import com.kholodilin.repogrowth.stats.model.RepositoryStatDay;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -248,15 +247,7 @@ final class PortfolioStatsSeriesMath {
       }
       shares.add(new TrafficLeader(row.fullName(), value));
     }
-    return rankLeaders(shares);
-  }
-
-  private static List<TrafficLeader> rankLeaders(List<TrafficLeader> shares) {
-    shares.sort(
-        Comparator.comparingLong(TrafficLeader::value)
-            .reversed()
-            .thenComparing(TrafficLeader::fullName));
-    return List.copyOf(shares.subList(0, Math.min(3, shares.size())));
+    return PortfolioTrafficLeaders.rankTop3(shares);
   }
 
   static <T> List<T> dropTrailingGaps(List<T> points, Function<T, Long> views) {
