@@ -75,14 +75,16 @@ final class GitHubAccessCheckMapping {
               "UNAVAILABLE",
               failure.code().name(),
               "Check temporarily unavailable. Try again later.");
-      default ->
-          new Mapped(
-              "UNAVAILABLE",
-              failure.code().name(),
-              failure.message() == null || failure.message().isBlank()
-                  ? "Check temporarily unavailable. Try again later."
-                  : failure.message());
+      default -> unavailableFailure(failure);
     };
+  }
+
+  private static Mapped unavailableFailure(Failure failure) {
+    String summary =
+        failure.message() == null || failure.message().isBlank()
+            ? "Check temporarily unavailable. Try again later."
+            : failure.message();
+    return new Mapped("UNAVAILABLE", failure.code().name(), summary);
   }
 
   static LastCheck userLastCheck(

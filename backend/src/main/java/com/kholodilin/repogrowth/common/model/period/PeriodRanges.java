@@ -20,17 +20,20 @@ public final class PeriodRanges {
       LocalDate from = earliestInclusive != null ? earliestInclusive : today;
       return new DateRange(from, today);
     }
-    LocalDate from =
-        switch (period) {
-          case D1 -> today.minusDays(1);
-          case D7 -> today.minusDays(6);
-          case D30 -> today.minusDays(29);
-          case D90 -> today.minusDays(89);
-          case Y1 -> today.minusYears(1).plusDays(1);
-          case ALL -> today;
-        };
+    LocalDate from = periodStart(period, today);
     LocalDate to = period == Period.D1 ? from : today;
     return new DateRange(from, to);
+  }
+
+  private static LocalDate periodStart(Period period, LocalDate today) {
+    return switch (period) {
+      case D1 -> today.minusDays(1);
+      case D7 -> today.minusDays(6);
+      case D30 -> today.minusDays(29);
+      case D90 -> today.minusDays(89);
+      case Y1 -> today.minusYears(1).plusDays(1);
+      case ALL -> today;
+    };
   }
 
   public static Optional<ComparisonRange> comparison(DateRange range) {

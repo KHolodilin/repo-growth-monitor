@@ -121,18 +121,6 @@ public class GlobalExceptionHandler {
   }
 
   private static String fallbackMessage(ErrorCode code) {
-    return switch (code) {
-      case NOT_FOUND -> "Not found";
-      case VALIDATION_ERROR -> "Invalid request";
-      case UNAUTHORIZED -> "Authentication required";
-      case FORBIDDEN -> "ADMIN role required";
-      case IDEMPOTENCY_CONFLICT -> "Idempotency key was used for different content";
-      case CONFLICT -> "Conflict";
-      case GITHUB_AUTH_ERROR -> "GitHub authentication failed";
-      case GITHUB_RATE_LIMIT_EXCEEDED -> "GitHub rate limit exceeded";
-      case GITHUB_API_ERROR -> "GitHub API error";
-      case DATABASE_ERROR -> "Data temporarily unavailable";
-      case INTERNAL_ERROR -> "Internal server error";
-    };
+    return code.fallbackMessage();
   }
 }

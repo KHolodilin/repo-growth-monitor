@@ -119,45 +119,7 @@ public class TrafficReadService {
       long ownerId, List<Long> readableRepositoryIds, String periodParam) {
     DashboardPeriod period = periodForTraffic(readableRepositoryIds, periodParam);
     LocalDate end = publishedEnd(period.to());
-    LocalDate from = period.from();
-    // Aggregate per day across readable repositories; missing repo-days stay incomplete, not
-    // zero-filled.
-    java.util.Map<LocalDate, long[]> byDate = new java.util.TreeMap<>();
-    java.util.Map<LocalDate, Integer> observed = new java.util.HashMap<>();
-    for (Long repositoryId : readableRepositoryIds) {
-      for (TrafficDaily day : traffic.history(repositoryId, from)) {
-        if (day.trafficDate().isAfter(end)) {
-          continue;
-        }
-        long[] bucket =
-            byDate.computeIfAbsent(day.trafficDate(), ignored -> new long[] {0, 0, 0, 0});
-        bucket[0] += day.views();
-        bucket[1] += day.uniqueVisitors();
-        bucket[2] += day.clones();
-        bucket[3] += day.uniqueCloners();
-        observed.merge(day.trafficDate(), 1, Integer::sum);
-      }
-    }
-    List<DailyPoint> points = new ArrayList<>();
-    for (var entry : byDate.entrySet()) {
-      long[] v = entry.getValue();
-      boolean complete = observed.getOrDefault(entry.getKey(), 0) == readableRepositoryIds.size();
-      points.add(
-          new DailyPoint(
-              entry.getKey(),
-              complete ? v[0] : null,
-              complete ? v[1] : null,
-              complete ? v[2] : null,
-              complete ? v[3] : null));
-    }
-    return new DailyHistoryResponse(
-        KpiScope.OWNER,
-        Long.toString(ownerId),
-        PeriodParser.parse(period.value()),
-        new DateRange(period.from(), period.to()),
-        points,
-        null,
-        null);
+    return OwnerDailyHistoryAggregator.build(ownerId, readableRepositoryIds, period, end, traffic);
   }
 
   public SnapshotResponse latestReferrers(long repositoryId) {

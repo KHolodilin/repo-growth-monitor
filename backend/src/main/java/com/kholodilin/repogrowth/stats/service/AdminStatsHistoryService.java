@@ -3,7 +3,6 @@ package com.kholodilin.repogrowth.stats.service;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.PeriodParser;
-import com.kholodilin.repogrowth.common.model.GrowthMath;
 import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import com.kholodilin.repogrowth.stats.model.RepositoryDailyStats;
@@ -48,38 +47,7 @@ public class AdminStatsHistoryService {
 
   private static StatsTotals statsTotals(
       RepositoryDailyStats latest, List<StatsHistoryPoint> points, boolean allTime) {
-    boolean comparable = !allTime && points.size() >= 2;
-    StatsHistoryPoint first = comparable ? points.getFirst() : null;
-    StatsHistoryPoint last = comparable ? points.getLast() : null;
-    return new StatsTotals(
-        level(
-            latest == null ? null : latest.stars(),
-            first == null ? 0 : first.stars(),
-            last == null ? 0 : last.stars(),
-            comparable),
-        level(
-            latest == null ? null : latest.forks(),
-            first == null ? 0 : first.forks(),
-            last == null ? 0 : last.forks(),
-            comparable),
-        level(
-            latest == null ? null : latest.watchers(),
-            first == null ? 0 : first.watchers(),
-            last == null ? 0 : last.watchers(),
-            comparable),
-        level(
-            latest == null ? null : latest.contributors(),
-            first == null ? 0 : first.contributors(),
-            last == null ? 0 : last.contributors(),
-            comparable));
-  }
-
-  private static StatsMetricTotal level(
-      Integer latest, int baseline, int current, boolean comparable) {
-    if (!comparable) {
-      return new StatsMetricTotal(latest, null, null);
-    }
-    return new StatsMetricTotal(latest, current - baseline, GrowthMath.percent(current, baseline));
+    return StatsTotalsMath.adminStatsTotals(latest, points, allTime);
   }
 
   private DashboardPeriod periodForStats(long repositoryId, String periodParam) {

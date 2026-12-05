@@ -92,22 +92,26 @@ public final class UsersCli {
     }
     try {
       long resolvedOwnerId = ownerId != null ? ownerId : requireOwnerId(ownerLogin);
-      if (grant) {
-        ownerAdmins.grant(userId, resolvedOwnerId);
-        System.out.printf("Granted owner-admin for user %d on owner %d%n", userId, resolvedOwnerId);
-      } else {
-        boolean removed = ownerAdmins.revoke(userId, resolvedOwnerId);
-        if (!removed) {
-          System.err.println("Owner-admin assignment not found");
-          return 1;
-        }
-        System.out.printf("Revoked owner-admin for user %d on owner %d%n", userId, resolvedOwnerId);
-      }
-      return 0;
+      return applyOwnerAdmin(grant, userId, resolvedOwnerId);
     } catch (IllegalArgumentException ex) {
       System.err.println(ex.getMessage());
       return 1;
     }
+  }
+
+  private int applyOwnerAdmin(boolean grant, long userId, long ownerId) {
+    if (grant) {
+      ownerAdmins.grant(userId, ownerId);
+      System.out.printf("Granted owner-admin for user %d on owner %d%n", userId, ownerId);
+      return 0;
+    }
+    boolean removed = ownerAdmins.revoke(userId, ownerId);
+    if (!removed) {
+      System.err.println("Owner-admin assignment not found");
+      return 1;
+    }
+    System.out.printf("Revoked owner-admin for user %d on owner %d%n", userId, ownerId);
+    return 0;
   }
 
   private long requireOwnerId(String ownerLogin) {
