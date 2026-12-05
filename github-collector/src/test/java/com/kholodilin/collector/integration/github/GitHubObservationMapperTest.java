@@ -376,4 +376,69 @@ class GitHubObservationMapperTest {
     assertThatThrownBy(() -> mapper.contentPresent(json.readTree("[]")))
         .isInstanceOf(IncompleteObservationException.class);
   }
+
+  @Test
+  void issuesPageMapsActorLabelsAndPullRequestFlag() {
+    IssuePage page =
+        mapper.issuesPage(
+            json.readTree(
+                """
+                [{"id":9,"title":"Good","state":"open","html_url":"https://x","created_at":"2026-01-01T00:00:00Z",
+                  "user":{"login":"alice","type":"User"},
+                  "labels":[{"name":"good first issue"}],
+                  "pull_request":{"url":"https://x/pr"}}]
+                """),
+            1);
+    assertThat(page.hasNext()).isTrue();
+    IssueObservation issue = page.items().getFirst();
+    assertThat(issue.id()).isEqualTo(9L);
+    assertThat(issue.actorLogin()).isEqualTo("alice");
+    assertThat(issue.goodFirstIssue()).isTrue();
+    assertThat(issue.pullRequest()).isTrue();
+  }
+
+  @Test
+  void pullsPageTreatsMergedAtAsMerged() {
+    PullPage page =
+        mapper.pullsPage(
+            json.readTree(
+                """
+                [{"id":3,"title":"PR","html_url":"https://x","created_at":"2026-01-01T00:00:00Z",
+                  "merged_at":"2026-01-02T00:00:00Z","merged":false,
+                  "user":{"login":"bob","type":"User"}}]
+                """),
+            10);
+    PullObservation pull = page.items().getFirst();
+    assertThat(pull.merged()).isTrue();
+    assertThat(pull.actorLogin()).isEqualTo("bob");
+    assertThat(page.hasNext()).isFalse();
+  }
+
+  @Test
+  void communityAndReleaseMappingCoverPresentAndAbsentShapes() {
+    assertThat(mapper.community(null).present()).isFalse();
+    CommunityFilesObservation emptyFiles = mapper.community(json.readTree("{\"files\":null}"));
+    assertThat(emptyFiles.present()).isTrue();
+    assertThat(emptyFiles.hasReadme()).isFalse();
+
+    CommunityFilesObservation files =
+        mapper.community(
+            json.readTree(
+                "{\"files\":{\"readme\":{},\"license\":{},\"code_of_conduct\":{},\"contributing\":{},\"issue_template\":{},\"pull_request_template\":{}}}"));
+    assertThat(files.hasLicense()).isTrue();
+    assertThat(files.hasCodeOfConduct()).isTrue();
+
+    assertThat(mapper.release(null).present()).isFalse();
+    ReleaseObservation release =
+        mapper.release(
+            json.readTree(
+                "{\"id\":7,\"draft\":false,\"tag_name\":\"v1\",\"name\":\"One\",\"html_url\":\"https://x\",\"published_at\":\"2026-01-01T00:00:00Z\",\"created_at\":\"2026-01-01T00:00:00Z\"}"));
+    assertThat(release.present()).isTrue();
+    assertThat(release.id()).isEqualTo(7L);
+    assertThat(mapper.releasesPage(json.readTree("[" + releaseJson() + "]"), 1).hasNext()).isTrue();
+  }
+
+  private static String releaseJson() {
+    return "{\"id\":7,\"draft\":false,\"tag_name\":\"v1\",\"name\":\"One\",\"html_url\":\"https://x\",\"published_at\":\"2026-01-01T00:00:00Z\",\"created_at\":\"2026-01-01T00:00:00Z\"}";
+  }
 }
