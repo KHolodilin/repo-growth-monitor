@@ -54,14 +54,19 @@ final class CollectorDispatchExchange {
   }
 
   private static Duration retryAfter(RestClientResponseException error, Clock clock) {
-    String header =
-        error.getResponseHeaders() == null
-            ? null
-            : error.getResponseHeaders().getFirst(HttpHeaders.RETRY_AFTER);
-    if (header == null || header.isBlank()) return null;
+    HttpHeaders headers = error.getResponseHeaders();
+    if (headers == null) {
+      return null;
+    }
+    String header = headers.getFirst(HttpHeaders.RETRY_AFTER);
+    if (header == null || header.isBlank()) {
+      return null;
+    }
     try {
       long seconds = Long.parseLong(header.trim());
-      if (seconds < 0) return null;
+      if (seconds < 0) {
+        return null;
+      }
       return Duration.ofSeconds(Math.min(seconds, 3600));
     } catch (NumberFormatException ignored) {
       return httpDateRetryAfter(header, clock);

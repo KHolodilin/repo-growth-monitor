@@ -169,9 +169,11 @@ final class CollectionRequestCreation {
       AuthorizationScope authorityOverride) {
     String state = requests.lockRequestState(request);
     if (!"ACTIVE".equals(state)) {
-      if (triggerKey != null) return response(request, publicId, true);
+      if (triggerKey != null) {
+        return response(request, publicId, true);
+      }
       // Recreate when the remembered request is no longer ACTIVE.
-      return create(repositoryId, date, triggerKey, false, null, authorityOverride);
+      return recreateInactiveRequest(repositoryId, date, authorityOverride);
     }
     watchSync.sync(repositoryId);
     for (var type :
@@ -515,6 +517,11 @@ final class CollectionRequestCreation {
       return new CollectionTaskSpec(spec.type(), spec.key(), spec.parameters(), taskDate);
     return datedSearchSpec(
         CollectionRequestService.targetId(spec.key()), spec.parameters(), taskDate, requestDate);
+  }
+
+  private Created recreateInactiveRequest(
+      long repositoryId, LocalDate date, AuthorizationScope authorityOverride) {
+    return create(repositoryId, date, null, false, null, authorityOverride);
   }
 
   Created response(long id, UUID publicId, boolean coalesced) {

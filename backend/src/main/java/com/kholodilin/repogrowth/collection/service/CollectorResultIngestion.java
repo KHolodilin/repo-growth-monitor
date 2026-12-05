@@ -53,8 +53,10 @@ public class CollectorResultIngestion {
     var tasks = ingestion.lockTask(result.jobId());
     var task = tasks.getFirst();
     var attempts = ingestion.lockAttempt(result.attemptId(), task.get("id"));
-    var attempt = attempts.isEmpty() ? null : attempts.getFirst();
-    CollectorResultIdentity.requireAuthorized(node, attempt);
+    if (attempts.isEmpty() || !node.equals(attempts.getFirst().get("node_key"))) {
+      throw ApiException.forbidden("Result is not authorized for this assignment");
+    }
+    Map<String, Object> attempt = attempts.getFirst();
     JobRequest job = json.readValue(attempt.get("payload").toString(), JobRequest.class);
     CollectorResultIdentity.requireMatching(job, result, attempt);
     CollectorResultValidator.validate(result, job);
