@@ -1,7 +1,6 @@
 package com.kholodilin.repogrowth.badges.service.render;
 
 import com.kholodilin.repogrowth.badges.model.BadgeType;
-import com.kholodilin.repogrowth.badges.model.NumberFormat;
 import com.kholodilin.repogrowth.badges.model.SvgEscape;
 import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
 import com.kholodilin.repogrowth.badges.model.render.BadgeRenderModel;
@@ -17,13 +16,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
-  private static final int WIDTH = 360;
-  private static final int PAD = 16;
-  private static final int CHART_X = 40;
-  private static final int CHART_W = 304;
-  private static final int CHART_H = 110;
-  private static final int FOOTER = 28;
-  private static final int RX = 10;
   private static final String GRID = "#d0d7de";
   private static final String GRID_DARK = "#30363d";
 
@@ -39,147 +31,112 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
     }
     BadgeThemeColors colors = BadgeThemeColors.of(chart.theme());
     boolean gains = chart.mode() == PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY;
-    boolean hasOwner =
-        chart.showOwner() && chart.ownerLogin() != null && !chart.ownerLogin().isBlank();
-
-    int y = 26;
-    int titleY = y;
-    int ownerY = -1;
-    if (hasOwner) {
-      y += 18;
-      ownerY = y;
-      y += 22;
-    } else {
-      // No subtitle row: keep a compact title→summary gap and drop the empty band.
-      y += 28;
-    }
-    int summaryY = y;
-    y += 28;
-    int firstDividerY = y;
-    y += 14;
-    int plotCaptionY = y;
-    boolean showPlotCaption = chart.plotCaption() != null && !chart.plotCaption().isBlank();
-    if (showPlotCaption) {
-      y += 14;
-    }
-    int chartTop = y;
-    y += CHART_H + 18;
-    int secondDividerY = y;
-    y += FOOTER;
-    int height = y;
+    PortfolioGrowthLayout.Positions layout = PortfolioGrowthLayout.measure(chart);
 
     StringBuilder svg = new StringBuilder();
     svg.append(
-        BadgeSvgPrimitives.openCard(WIDTH, height, RX, colors.background(), colors.border()));
-
-    svg.append(BadgeSvgPrimitives.text(PAD, titleY, 15, "700", colors.title(), chart.title()));
-    if (hasOwner) {
-      svg.append(
-          BadgeSvgPrimitives.text(PAD, ownerY, 12, "600", colors.accent(), chart.ownerLogin()));
-    }
-    svg.append(summary(chart, gains, colors, summaryY));
-
-    svg.append(BadgeSvgDividers.edge(firstDividerY, colors, WIDTH));
-
-    if (showPlotCaption) {
-      svg.append(
-          BadgeSvgPrimitives.text(
-              PAD, plotCaptionY, 11, null, colors.muted(), chart.plotCaption()));
-    }
-
-    svg.append(grid(chartTop, colors));
-    svg.append(yAxis(chart, colors, chartTop));
-    if (chart.points().isEmpty()) {
-      svg.append(
-          BadgeSvgPrimitives.text(
-              CHART_X + 8, chartTop + CHART_H / 2, 12, null, colors.muted(), "No history yet"));
-    } else if (gains) {
-      svg.append(bars(chart.points(), colors, chartTop));
-    } else {
-      String path = SparklinePath.stepPath(chart.points(), CHART_W, CHART_H);
-      svg.append("<path d=\"")
-          .append(path)
-          .append("\" fill=\"none\" stroke=\"")
-          .append(colors.barGreen())
-          .append("\" stroke-width=\"2\" transform=\"translate(")
-          .append(CHART_X)
-          .append(',')
-          .append(chartTop)
-          .append(")\"/>");
-    }
-    svg.append(xAxis(chart, colors, chartTop + CHART_H + 12));
-
-    svg.append(BadgeSvgDividers.edge(secondDividerY, colors, WIDTH));
-    int footerY = height - 10;
-    String footerLeft = BadgeFooterTexts.left(chart.periodLabel(), chart.dataDate());
-    if (!footerLeft.isEmpty()) {
-      svg.append(BadgeSvgPrimitives.text(PAD, footerY, 11, null, colors.muted(), footerLeft));
-    }
+        BadgeSvgPrimitives.openCard(
+            PortfolioGrowthLayout.WIDTH,
+            layout.height(),
+            PortfolioGrowthLayout.RX,
+            colors.background(),
+            colors.border()));
     svg.append(
-        BadgeBrandLinks.footerLink(
-            chart.brandHref(), WIDTH - PAD, footerY, colors.accent(), BadgeSvgPrimitives.FONT));
+        BadgeSvgPrimitives.text(
+            PortfolioGrowthLayout.PAD, layout.titleY(), 15, "700", colors.title(), chart.title()));
+    if (layout.hasOwner()) {
+      svg.append(
+          BadgeSvgPrimitives.text(
+              PortfolioGrowthLayout.PAD,
+              layout.ownerY(),
+              12,
+              "600",
+              colors.accent(),
+              chart.ownerLogin()));
+    }
+    svg.append(PortfolioGrowthSummary.render(chart, gains, colors, layout.summaryY()));
+    svg.append(BadgeSvgDividers.edge(layout.firstDividerY(), colors, PortfolioGrowthLayout.WIDTH));
+    if (layout.showPlotCaption()) {
+      svg.append(
+          BadgeSvgPrimitives.text(
+              PortfolioGrowthLayout.PAD,
+              layout.plotCaptionY(),
+              11,
+              null,
+              colors.muted(),
+              chart.plotCaption()));
+    }
+    svg.append(grid(layout.chartTop(), colors));
+    svg.append(yAxis(chart, colors, layout.chartTop()));
+    svg.append(plot(chart, gains, colors, layout.chartTop()));
+    svg.append(xAxis(chart, colors, layout.chartTop() + PortfolioGrowthLayout.CHART_H + 12));
+    svg.append(BadgeSvgDividers.edge(layout.secondDividerY(), colors, PortfolioGrowthLayout.WIDTH));
+    appendFooter(svg, chart, colors, layout.height());
     svg.append("</svg>");
     return svg.toString();
   }
 
-  private static String summary(
-      PortfolioGrowthModel chart, boolean gains, BadgeThemeColors colors, int y) {
-    String unit = metricUnit(chart);
-    String totalLabel = "total " + unit;
-    String netLabel = "net " + unit;
-    StringBuilder sb = new StringBuilder();
-    if (gains) {
-      String primary = chart.gained() == null ? "—" : NumberFormat.formatChange(chart.gained());
-      String primaryFill =
-          chart.gained() == null
-              ? colors.muted()
-              : chart.gained() > 0
-                  ? colors.changePositive()
-                  : chart.gained() < 0 ? colors.changeNegative() : colors.muted();
-      sb.append(BadgeSvgPrimitives.text(PAD, y, 24, "700", primaryFill, primary));
-      int x = PAD + estimate(primary, 24) + 8;
-      sb.append(BadgeSvgPrimitives.text(x, y, 12, null, colors.muted(), netLabel));
-      x += estimate(netLabel, 12) + 16;
-      String secondary = chart.total() == null ? "—" : NumberFormat.formatExact(chart.total());
-      sb.append(BadgeSvgPrimitives.text(x, y, 14, "700", colors.value(), secondary));
-      x += estimate(secondary, 14) + 6;
-      sb.append(BadgeSvgPrimitives.text(x, y, 12, null, colors.muted(), totalLabel));
-    } else {
-      String primary = chart.total() == null ? "—" : NumberFormat.formatExact(chart.total());
-      sb.append(BadgeSvgPrimitives.text(PAD, y, 24, "700", colors.value(), primary));
-      int x = PAD + estimate(primary, 24) + 8;
-      sb.append(BadgeSvgPrimitives.text(x, y, 12, null, colors.muted(), totalLabel));
-      x += estimate(totalLabel, 12) + 16;
-      String secondary = chart.gained() == null ? "—" : NumberFormat.formatChange(chart.gained());
-      String secondaryFill =
-          chart.gained() == null
-              ? colors.muted()
-              : chart.gained() > 0
-                  ? colors.changePositive()
-                  : chart.gained() < 0 ? colors.changeNegative() : colors.muted();
-      sb.append(BadgeSvgPrimitives.text(x, y, 14, "700", secondaryFill, secondary));
-      x += estimate(secondary, 14) + 6;
-      sb.append(BadgeSvgPrimitives.text(x, y, 12, null, colors.muted(), "net change"));
+  private static String plot(
+      PortfolioGrowthModel chart, boolean gains, BadgeThemeColors colors, int chartTop) {
+    if (chart.points().isEmpty()) {
+      return BadgeSvgPrimitives.text(
+          PortfolioGrowthLayout.CHART_X + 8,
+          chartTop + PortfolioGrowthLayout.CHART_H / 2,
+          12,
+          null,
+          colors.muted(),
+          "No history yet");
     }
-    return sb.toString();
+    if (gains) {
+      return bars(chart.points(), colors, chartTop);
+    }
+    String path =
+        SparklinePath.stepPath(
+            chart.points(), PortfolioGrowthLayout.CHART_W, PortfolioGrowthLayout.CHART_H);
+    return "<path d=\""
+        + path
+        + "\" fill=\"none\" stroke=\""
+        + colors.barGreen()
+        + "\" stroke-width=\"2\" transform=\"translate("
+        + PortfolioGrowthLayout.CHART_X
+        + ','
+        + chartTop
+        + ")\"/>";
   }
 
-  private static String metricUnit(PortfolioGrowthModel chart) {
-    if (chart.metric() == null) {
-      return "stars";
+  private static void appendFooter(
+      StringBuilder svg, PortfolioGrowthModel chart, BadgeThemeColors colors, int height) {
+    int footerY = height - 10;
+    String footerLeft = BadgeFooterTexts.left(chart.periodLabel(), chart.dataDate());
+    if (!footerLeft.isEmpty()) {
+      svg.append(
+          BadgeSvgPrimitives.text(
+              PortfolioGrowthLayout.PAD, footerY, 11, null, colors.muted(), footerLeft));
     }
-    return chart.metric().label().toLowerCase(Locale.ROOT);
+    svg.append(
+        BadgeBrandLinks.footerLink(
+            chart.brandHref(),
+            PortfolioGrowthLayout.WIDTH - PortfolioGrowthLayout.PAD,
+            footerY,
+            colors.accent(),
+            BadgeSvgPrimitives.FONT));
   }
 
   private static String grid(int chartTop, BadgeThemeColors colors) {
     String stroke = colors.isDark() ? GRID_DARK : GRID;
     StringBuilder sb = new StringBuilder();
     for (int i = 0; i <= 2; i++) {
-      int gy = chartTop + CHART_H * i / 2;
-      sb.append(BadgeSvgDividers.horizontal(gy, stroke, 1, CHART_X, CHART_X + CHART_W));
+      int gy = chartTop + PortfolioGrowthLayout.CHART_H * i / 2;
+      sb.append(
+          BadgeSvgDividers.horizontal(
+              gy,
+              stroke,
+              1,
+              PortfolioGrowthLayout.CHART_X,
+              PortfolioGrowthLayout.CHART_X + PortfolioGrowthLayout.CHART_W));
     }
     for (int i = 0; i <= 4; i++) {
-      int gx = CHART_X + CHART_W * i / 4;
+      int gx = PortfolioGrowthLayout.CHART_X + PortfolioGrowthLayout.CHART_W * i / 4;
       sb.append("<line x1=\"")
           .append(gx)
           .append("\" y1=\"")
@@ -187,7 +144,7 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
           .append("\" x2=\"")
           .append(gx)
           .append("\" y2=\"")
-          .append(chartTop + CHART_H)
+          .append(chartTop + PortfolioGrowthLayout.CHART_H)
           .append("\" stroke=\"")
           .append(stroke)
           .append("\" stroke-width=\"1\"/>");
@@ -208,9 +165,13 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
       }
       int ty =
           chartTop
-              + CHART_H
-              - (labels.size() == 1 ? CHART_H / 2 : CHART_H * i / (labels.size() - 1));
-      sb.append(BadgeSvgPrimitives.text(PAD, ty + 4, 10, null, colors.muted(), label));
+              + PortfolioGrowthLayout.CHART_H
+              - (labels.size() == 1
+                  ? PortfolioGrowthLayout.CHART_H / 2
+                  : PortfolioGrowthLayout.CHART_H * i / (labels.size() - 1));
+      sb.append(
+          BadgeSvgPrimitives.text(
+              PortfolioGrowthLayout.PAD, ty + 4, 10, null, colors.muted(), label));
     }
     return sb.toString();
   }
@@ -228,7 +189,11 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
       if (label == null || label.isBlank()) {
         continue;
       }
-      double x = n == 1 ? CHART_X + CHART_W / 2.0 : CHART_X + CHART_W * i / (double) (n - 1);
+      double x =
+          n == 1
+              ? PortfolioGrowthLayout.CHART_X + PortfolioGrowthLayout.CHART_W / 2.0
+              : PortfolioGrowthLayout.CHART_X
+                  + PortfolioGrowthLayout.CHART_W * i / (double) (n - 1);
       String anchor = i == 0 ? "start" : i == n - 1 ? "end" : "middle";
       sb.append("<text x=\"")
           .append(String.format(Locale.US, "%.1f", x))
@@ -260,9 +225,12 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
       max = 0;
     }
     double range = Math.max(1.0, (double) max - (double) min);
-    double zeroY = chartTop + CHART_H - (0 - min) / range * CHART_H;
+    double zeroY =
+        chartTop
+            + PortfolioGrowthLayout.CHART_H
+            - (0 - min) / range * PortfolioGrowthLayout.CHART_H;
     int n = points.size();
-    double slot = CHART_W / (double) n;
+    double slot = PortfolioGrowthLayout.CHART_W / (double) n;
     double barW = Math.max(1.0, Math.min(10.0, slot * 0.7));
     StringBuilder sb = new StringBuilder();
     for (int i = 0; i < n; i++) {
@@ -270,8 +238,11 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
       if (value == 0L) {
         continue;
       }
-      double x = CHART_X + slot * i + (slot - barW) / 2.0;
-      double yVal = chartTop + CHART_H - (value - min) / range * CHART_H;
+      double x = PortfolioGrowthLayout.CHART_X + slot * i + (slot - barW) / 2.0;
+      double yVal =
+          chartTop
+              + PortfolioGrowthLayout.CHART_H
+              - (value - min) / range * PortfolioGrowthLayout.CHART_H;
       double top = Math.min(yVal, zeroY);
       double h = Math.max(1.0, Math.abs(yVal - zeroY));
       String fill = value > 0 ? colors.changePositive() : colors.changeNegative();
@@ -288,12 +259,5 @@ public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
           .append("\"/>");
     }
     return sb.toString();
-  }
-
-  private static int estimate(String text, int fontSize) {
-    if (text == null || text.isEmpty()) {
-      return 0;
-    }
-    return Math.max(fontSize, (int) Math.round(text.length() * fontSize * 0.58));
   }
 }

@@ -5,21 +5,27 @@ import java.util.Optional;
 import java.util.Set;
 
 public enum BadgeMetric {
-  STARS,
-  FORKS,
-  WATCHERS,
-  UNIQUE_CONTRIBUTORS,
-  VIEWS,
-  VISITORS,
-  CLONES,
-  UNIQUE_CLONERS,
-  REPOSITORIES,
-  PROFILE_VIEWS,
-  STARS_GAINED;
+  STARS("Stars"),
+  FORKS("Forks"),
+  WATCHERS("Watchers"),
+  UNIQUE_CONTRIBUTORS("Unique Contributors"),
+  VIEWS("Views"),
+  VISITORS("Visitors"),
+  CLONES("Clones"),
+  UNIQUE_CLONERS("Unique Cloners"),
+  REPOSITORIES("Repositories"),
+  PROFILE_VIEWS("Profile views"),
+  STARS_GAINED("Stars gained");
 
   private static final Set<BadgeMetric> STATS =
       Set.of(STARS, FORKS, WATCHERS, UNIQUE_CONTRIBUTORS, STARS_GAINED);
   private static final Set<BadgeMetric> TRAFFIC = Set.of(VIEWS, VISITORS, CLONES, UNIQUE_CLONERS);
+
+  private final String label;
+
+  BadgeMetric(String label) {
+    this.label = label;
+  }
 
   public boolean isStats() {
     return STATS.contains(this);
@@ -38,19 +44,7 @@ public enum BadgeMetric {
   }
 
   public String label() {
-    return switch (this) {
-      case STARS -> "Stars";
-      case FORKS -> "Forks";
-      case WATCHERS -> "Watchers";
-      case UNIQUE_CONTRIBUTORS -> "Unique Contributors";
-      case VIEWS -> "Views";
-      case VISITORS -> "Visitors";
-      case CLONES -> "Clones";
-      case UNIQUE_CLONERS -> "Unique Cloners";
-      case REPOSITORIES -> "Repositories";
-      case PROFILE_VIEWS -> "Profile views";
-      case STARS_GAINED -> "Stars gained";
-    };
+    return label;
   }
 
   public static Optional<BadgeMetric> tryParse(String raw) {
