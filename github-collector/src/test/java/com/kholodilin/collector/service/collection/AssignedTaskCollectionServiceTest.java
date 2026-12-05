@@ -505,4 +505,72 @@ class AssignedTaskCollectionServiceTest {
     assertThat(page2.get()).isEqualTo(2);
     assertThat(fetchedKeys.stream().filter("contributors:1"::equals).count()).isEqualTo(1);
   }
+
+  private JobRequest accessCheckJob(String ownerLogin) {
+    var base = job(TaskType.CHECK_GITHUB_ACCESS);
+    return new JobRequest(
+        VERSION,
+        base.requestId(),
+        base.jobId(),
+        base.attemptId(),
+        base.type(),
+        base.repository(),
+        base.businessDate(),
+        1,
+        new Parameters(ownerLogin, null, null, null, null, null),
+        base.destinationRef(),
+        base.deadlineAt(),
+        base.authorization());
+  }
+
+  @Test
+  void accessCheckReportsNoReposWhenOwnerHasNone() {
+    fixtures.put("accessible-repositories:1", "[%s]".formatted(accessibleRepoJson(9, "other")));
+    var snapshot = collector.collect(context, accessCheckJob("owner"));
+    assertThat(snapshot.accessCheck().outcome()).isEqualTo("NO_REPOS");
+    assertThat(snapshot.accessCheck().reposChecked()).isZero();
+  }
+
+  @Test
+  void accessCheckSucceedsWhenTrafficProbesPass() {
+    fixtures.put("accessible-repositories:1", "[%s]".formatted(accessibleRepoJson(1, "owner")));
+    fixtures.put("views", "{\"views\":[]}");
+    var snapshot = collector.collect(context, accessCheckJob("owner"));
+    assertThat(snapshot.accessCheck().outcome()).isEqualTo("SUCCESS");
+    assertThat(snapshot.accessCheck().reposChecked()).isEqualTo(1);
+    assertThat(snapshot.accessCheck().trafficOk()).isEqualTo(1);
+  }
+
+  @Test
+  void accessCheckClassifiesPermissionDeniedAsPartial() {
+    fixtures.put("accessible-repositories:1", "[%s]".formatted(accessibleRepoJson(1, "owner")));
+    when(reader.fetch(
+            anyString(), any(), eq("views"), anyString(), anyString(), any(), anyBoolean()))
+        .thenThrow(new RuntimeException("403 permission denied"));
+    var snapshot = collector.collect(context, accessCheckJob("owner"));
+    assertThat(snapshot.accessCheck().outcome()).isEqualTo("PARTIAL");
+    assertThat(snapshot.accessCheck().summary()).contains("Administration");
+  }
+
+  @Test
+  void accessCheckRejectsBadCredentialsImmediately() {
+    fixtures.put("accessible-repositories:1", "[%s]".formatted(accessibleRepoJson(1, "owner")));
+    when(reader.fetch(
+            anyString(), any(), eq("views"), anyString(), anyString(), any(), anyBoolean()))
+        .thenThrow(new RuntimeException("401 bad credentials"));
+    var snapshot = collector.collect(context, accessCheckJob("owner"));
+    assertThat(snapshot.accessCheck().outcome()).isEqualTo("TOKEN_REJECTED");
+    assertThat(snapshot.accessCheck().authenticated()).isFalse();
+  }
+
+  @Test
+  void accessCheckTreatsRateLimitAsIncompletePartial() {
+    fixtures.put("accessible-repositories:1", "[%s]".formatted(accessibleRepoJson(1, "owner")));
+    when(reader.fetch(
+            anyString(), any(), eq("views"), anyString(), anyString(), any(), anyBoolean()))
+        .thenThrow(new RuntimeException("secondary rate limit"));
+    var snapshot = collector.collect(context, accessCheckJob("owner"));
+    assertThat(snapshot.accessCheck().outcome()).isEqualTo("PARTIAL");
+    assertThat(snapshot.accessCheck().summary()).contains("incomplete");
+  }
 }
