@@ -145,6 +145,7 @@ class CatalogControllerTest {
     when(publication.allows(13L, PublicationAccess.Module.STATS)).thenReturn(false);
     when(publication.allows(13L, PublicationAccess.Module.SEARCH)).thenReturn(false);
     when(publication.allows(13L, PublicationAccess.Module.TOPICS)).thenReturn(true);
+    when(publication.allows(13L, PublicationAccess.Module.GROWTH_EVENTS)).thenReturn(false);
 
     mockMvc
         .perform(get("/api/v1/repositories/13"))
@@ -165,7 +166,8 @@ class CatalogControllerTest {
         .andExpect(jsonPath("$.owner.id").value(1))
         .andExpect(jsonPath("$.owner.login").value("acme"))
         .andExpect(jsonPath("$.modules.topics").value(true))
-        .andExpect(jsonPath("$.modules.referrers").value(false));
+        .andExpect(jsonPath("$.modules.stats").value(false))
+        .andExpect(jsonPath("$.modules.growthEvents").value(false));
   }
 
   @Test
