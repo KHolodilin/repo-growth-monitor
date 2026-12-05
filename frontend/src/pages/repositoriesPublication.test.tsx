@@ -123,8 +123,12 @@ describe("repository publication editor", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findAllByText("Published")).toHaveLength(2);
-    const buttons = screen.getAllByRole("button", { name: "Publication" });
+    const publishedLabels = await screen.findAllByText("Published");
+    expect(publishedLabels).toHaveLength(2);
+    for (const label of publishedLabels) {
+      expect(label).toHaveClass("font-bold", "text-emerald-700");
+    }
+    const buttons = screen.getAllByRole("button", { name: "Edit" });
     await user.click(buttons[0]);
     const firstPanel = screen.getByRole("region", {
       name: `${repository.name} publication settings`,
@@ -136,7 +140,10 @@ describe("repository publication editor", () => {
 
     expect(within(firstPanel).getByRole("checkbox", { name: "Track repository" })).toBeChecked();
     await user.click(within(firstPanel).getByRole("checkbox", { name: "Publish repository page" }));
-    expect(screen.getAllByText("Not published").length).toBeGreaterThan(0);
+    const notPublished = screen.getAllByText("Not published");
+    expect(notPublished.length).toBeGreaterThan(0);
+    expect(notPublished[0]).toHaveClass("text-muted-foreground");
+    expect(notPublished[0]).not.toHaveClass("font-bold", "text-emerald-700");
     await user.click(within(firstPanel).getByRole("checkbox", { name: "Publish repository page" }));
     expect(
       within(firstPanel).getByRole("checkbox", { name: "Publish repository page" }),
@@ -203,7 +210,7 @@ describe("repository publication editor", () => {
         <RepositoriesPage />
       </MemoryRouter>,
     );
-    await user.click(await screen.findByRole("button", { name: "Publication" }));
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
     const panel = screen.getByRole("region", {
       name: `${repository.name} publication settings`,
     });
@@ -266,7 +273,7 @@ describe("repository publication editor", () => {
       </MemoryRouter>,
     );
     expect(await screen.findByText("Publication unavailable")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Publication" }));
+    await user.click(screen.getByRole("button", { name: "Edit" }));
     const panel = screen.getByRole("region", {
       name: `${repository.name} publication settings`,
     });
@@ -325,7 +332,7 @@ describe("repository publication editor", () => {
       </MemoryRouter>,
     );
     expect(await screen.findByRole("checkbox", { name: "Tracked" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Publication" }));
+    await user.click(screen.getByRole("button", { name: "Edit" }));
     const panel = screen.getByRole("region", {
       name: `${repository.name} publication settings`,
     });
@@ -366,7 +373,7 @@ describe("repository publication editor", () => {
         <RepositoriesPage />
       </MemoryRouter>,
     );
-    await user.click(await screen.findByRole("button", { name: "Publication" }));
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("publication service offline");
     first.unmount();
 

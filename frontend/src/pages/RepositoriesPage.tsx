@@ -375,8 +375,8 @@ export function RepositoriesPage() {
                       aria-label={repo.trackingEnabled ? "Tracked" : "Not tracked"}
                       title={
                         repo.trackingEnabled
-                          ? "Tracked — change tracking in Publication"
-                          : "Not tracked — change tracking in Publication"
+                          ? "Tracked — change tracking in Edit"
+                          : "Not tracked — change tracking in Edit"
                       }
                     />
                   )}

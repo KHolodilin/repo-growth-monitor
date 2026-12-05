@@ -217,7 +217,7 @@ describe("owner portfolio route", () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(true);
     const coreLink = screen.getByRole("link", { name: "core" });
     const coreRow = coreLink.closest("div.grid") ?? coreLink.parentElement?.parentElement;
-    await user.click(within(coreRow as HTMLElement).getByRole("button", { name: "Publication" }));
+    await user.click(within(coreRow as HTMLElement).getByRole("button", { name: "Edit" }));
     const corePanel = screen.getByRole("region", { name: "core publication settings" });
     await user.click(within(corePanel).getByRole("checkbox", { name: "Track repository" }));
     await user.click(within(corePanel).getByRole("button", { name: "Save" }));

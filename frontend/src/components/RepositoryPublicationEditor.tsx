@@ -172,13 +172,18 @@ export function RepositoryPublicationEditor({
         ? "Saving…"
         : "Save";
   const saveDisabled = !dirty || impactLoading || saving || (publicationDirty && !impact);
+  const statusLabel = publicationStatus(saved, draft, open, loading);
+  const statusClassName =
+    statusLabel === "Published"
+      ? "text-sm font-bold text-emerald-700"
+      : "text-sm text-muted-foreground";
 
   return (
     <>
       <div className="flex w-full min-w-0 max-w-full flex-col gap-3 sm:w-auto sm:items-end">
         <div className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 sm:justify-end">
-          <span className="text-sm text-muted-foreground" aria-live="polite">
-            {publicationStatus(saved, draft, open, loading)}
+          <span className={statusClassName} aria-live="polite">
+            {statusLabel}
           </span>
           <Button
             className="inline-flex min-h-11 shrink-0 items-center gap-2 bg-card text-foreground hover:bg-muted"
@@ -187,7 +192,7 @@ export function RepositoryPublicationEditor({
             onClick={onToggle}
           >
             <SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" />
-            Publication
+            Edit
           </Button>
         </div>
         {activity}

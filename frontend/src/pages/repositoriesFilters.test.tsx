@@ -432,7 +432,7 @@ describe("repository filters", () => {
     const page = renderRepos();
     expect(await screen.findByText("Tracking 3 of 5")).toBeInTheDocument();
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
-    const trackedButtons = screen.getAllByRole("button", { name: "Publication" });
+    const trackedButtons = screen.getAllByRole("button", { name: "Edit" });
     await user.click(trackedButtons[0]);
     const panel = screen.getByRole("region", {
       name: `${tracked.name} publication settings`,
@@ -620,7 +620,7 @@ describe("repository filters", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
-  it("updates the row when Publication Save turns tracking off", async () => {
+  it("updates the row when Edit panel Save turns tracking off", async () => {
     const user = userEvent.setup();
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     api.mockImplementation((path: string) => {
@@ -646,7 +646,7 @@ describe("repository filters", () => {
     });
     renderRepos();
     expect(await screen.findByText(tracked.fullName)).toBeInTheDocument();
-    await user.click(screen.getAllByRole("button", { name: "Publication" })[0]);
+    await user.click(screen.getAllByRole("button", { name: "Edit" })[0]);
     const panel = screen.getByRole("region", {
       name: `${tracked.name} publication settings`,
     });
