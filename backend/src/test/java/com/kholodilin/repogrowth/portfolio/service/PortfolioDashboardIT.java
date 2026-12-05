@@ -20,6 +20,7 @@ import com.kholodilin.repogrowth.search.repository.SearchQueryJdbcRepository;
 import com.kholodilin.repogrowth.search.repository.SearchRunJdbcRepository;
 import com.kholodilin.repogrowth.stats.repository.StatsJdbcRepository;
 import com.kholodilin.repogrowth.stats.service.AdminStatsHistoryService;
+import com.kholodilin.repogrowth.stats.service.StatsReadService;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
 import com.kholodilin.repogrowth.traffic.model.PathRow;
 import com.kholodilin.repogrowth.traffic.model.ReferrerRow;
@@ -42,6 +43,7 @@ class PortfolioDashboardIT extends AbstractPostgresTest {
   @Autowired PublicationService publicationService;
   @Autowired AdminTrafficService adminTrafficService;
   @Autowired AdminStatsHistoryService adminStatsHistoryService;
+  @Autowired StatsReadService statsReadService;
   @Autowired GitHubOwnerJdbcRepository ownerJdbcRepository;
   @Autowired RepositoryJdbcRepository repositoryJdbcRepository;
   @Autowired TrafficJdbcRepository trafficJdbcRepository;
@@ -776,6 +778,155 @@ class PortfolioDashboardIT extends AbstractPostgresTest {
     assertThat(dashboard.traffic().getFirst().viewsLeaders())
         .extracting(DashboardResponse.TrafficLeader::fullName)
         .containsExactly(kafka.fullName());
+  }
+
+  @Test
+  void publicPortfolioUsesCategorySpecificPublicationSets() {
+    GitHubOwner owner =
+        ownerJdbcRepository.upsert(100L, "acme", OwnerType.USER, null, "https://github.com/acme");
+    kafka = track(owner, 201L, "a", "acme/a", 10);
+    outbox = track(owner, 202L, "b", "acme/b", 20);
+    Repository third = track(owner, 203L, "c", "acme/c", 40);
+    LocalDate current = LocalDate.now(clock).minusDays(1);
+    LocalDate previous = current.minusDays(1);
+
+    trafficJdbcRepository.upsertDaily(kafka.id(), previous, 80, 8, 8, 4);
+    trafficJdbcRepository.upsertDaily(outbox.id(), previous, 160, 16, 16, 8);
+    trafficJdbcRepository.upsertDaily(third.id(), previous, 320, 32, 32, 16);
+    trafficJdbcRepository.upsertDaily(kafka.id(), current, 100, 10, 10, 5);
+    trafficJdbcRepository.upsertDaily(outbox.id(), current, 200, 20, 20, 10);
+    trafficJdbcRepository.upsertDaily(third.id(), current, 400, 40, 40, 20);
+
+    statsJdbcRepository.upsertDailyStats(kafka.id(), previous, 8, 1, 1, 0, 2);
+    statsJdbcRepository.upsertDailyStats(outbox.id(), previous, 15, 1, 1, 0, 2);
+    statsJdbcRepository.upsertDailyStats(third.id(), previous, 30, 1, 1, 0, 2);
+    statsJdbcRepository.upsertDailyStats(kafka.id(), current, 10, 1, 1, 0, 2);
+    statsJdbcRepository.upsertDailyStats(outbox.id(), current, 20, 1, 1, 0, 2);
+    statsJdbcRepository.upsertDailyStats(third.id(), current, 40, 1, 1, 0, 2);
+    statsJdbcRepository.replaceContributorLogins(kafka.id(), current, List.of("Alice", " bob "));
+    statsJdbcRepository.replaceContributorLogins(outbox.id(), current, List.of("BOB", "carol"));
+    statsJdbcRepository.replaceContributorLogins(third.id(), current, List.of("carol", "dave"));
+
+    long visibleQuery =
+        searchQueryJdbcRepository.insert(kafka.id(), "visible", "visible", true, 50).id();
+    long hiddenQuery =
+        searchQueryJdbcRepository.insert(outbox.id(), "hidden", "hidden", true, 50).id();
+    succeed(visibleQuery, kafka.id(), previous, 22);
+    succeed(visibleQuery, kafka.id(), current, 14);
+    succeed(hiddenQuery, outbox.id(), previous, 30);
+    succeed(hiddenQuery, outbox.id(), current, 1);
+    growthEventJdbcRepository.insertManual(
+        kafka.id(),
+        current.atStartOfDay(ZoneOffset.UTC).toInstant(),
+        "PROMOTION",
+        "CUSTOM",
+        "Visible",
+        null,
+        null);
+    growthEventJdbcRepository.insertManual(
+        outbox.id(),
+        current.atStartOfDay(ZoneOffset.UTC).toInstant(),
+        "PROMOTION",
+        "CUSTOM",
+        "Hidden",
+        null,
+        null);
+
+    jdbcClient
+        .sql(
+            """
+            UPDATE repository
+            SET visibility = 'PUBLIC', visibility_verified_at = :verified
+            WHERE owner_id = :owner
+            """)
+        .param("owner", owner.id())
+        .param("verified", java.sql.Timestamp.from(Instant.now(clock)))
+        .update();
+    publicationService.publish(
+        kafka.id(), new PublicationService.Policy(true, true, true, true, true, true));
+    publicationService.publish(
+        outbox.id(), new PublicationService.Policy(true, false, true, false, true, false));
+    publicationService.publish(
+        third.id(), new PublicationService.Policy(true, true, false, false, true, false));
+
+    DashboardResponse publicDashboard =
+        analyticsService.dashboard("1d", "acme", false, Set.of()).response();
+    assertThat(publicDashboard.summary().repositories()).isEqualTo(3);
+    assertThat(publicDashboard.summary().views().value()).isEqualTo(500);
+    assertThat(publicDashboard.summary().views().growthPercent()).isEqualTo(25.0);
+    assertThat(publicDashboard.summary().views().coverage().expectedDays()).isEqualTo(2);
+    assertThat(publicDashboard.summary().stars().total()).isEqualTo(30);
+    assertThat(publicDashboard.summary().stars().change()).isEqualTo(7);
+    assertThat(publicDashboard.stats().totals().stars().value()).isEqualTo(30);
+    assertThat(publicDashboard.stats().totals().contributors().value()).isEqualTo(3);
+    assertThat(
+            statsReadService
+                .ownerKpi(owner.id(), List.of(kafka.id(), outbox.id()), "1d")
+                .metrics()
+                .contributors()
+                .value())
+        .hasToString("3");
+    assertThat(publicDashboard.traffic())
+        .singleElement()
+        .satisfies(point -> {
+          assertThat(point.views()).isEqualTo(500);
+          assertThat(point.missingRepositories()).isZero();
+        });
+    assertThat(publicDashboard.repositories())
+        .filteredOn(row -> row.id() == outbox.id())
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row.views()).isNull();
+          assertThat(row.stars()).isEqualTo(20);
+        });
+    assertThat(publicDashboard.repositories())
+        .filteredOn(row -> row.id() == third.id())
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row.views()).isEqualTo(400);
+          assertThat(row.stars()).isNull();
+        });
+    assertThat(publicDashboard.highlights().rankRise().queryName()).isEqualTo("visible");
+    assertThat(publicDashboard.highlights().events().count()).isEqualTo(1);
+    assertThat(publicDashboard.highlights().events().repositoryId()).isEqualTo(kafka.id());
+    PortfolioDashboardService.PortfolioSnapshot publicSnapshot =
+        analyticsService.portfolio("1d", false);
+    assertThat(publicSnapshot.views()).isEqualTo(500);
+    assertThat(publicSnapshot.stars()).isEqualTo(30);
+    assertThat(publicSnapshot.table())
+        .filteredOn(row -> row.id() == outbox.id())
+        .singleElement()
+        .satisfies(row -> assertThat(row.views()).isNull());
+    assertThat(publicSnapshot.table())
+        .filteredOn(row -> row.id() == third.id())
+        .singleElement()
+        .satisfies(row -> assertThat(row.stars()).isNull());
+
+    DashboardResponse adminDashboard =
+        analyticsService.dashboard("1d", "acme", true, Set.of(owner.id())).response();
+    assertThat(adminDashboard.summary().views().value()).isEqualTo(700);
+    assertThat(adminDashboard.summary().stars().total()).isEqualTo(70);
+    assertThat(adminDashboard.stats().totals().contributors().value()).isEqualTo(4);
+    assertThat(adminDashboard.highlights().events().count()).isEqualTo(2);
+    assertThat(analyticsService.portfolio("1d", true).views()).isEqualTo(700);
+    assertThat(analyticsService.portfolio("1d", true).stars()).isEqualTo(70);
+
+    publicationService.publish(
+        kafka.id(), new PublicationService.Policy(true, false, false, false, false, false));
+    publicationService.publish(
+        outbox.id(), new PublicationService.Policy(true, false, false, false, false, false));
+    publicationService.publish(
+        third.id(), new PublicationService.Policy(true, false, false, false, false, false));
+    DashboardResponse noPublishedMetrics =
+        analyticsService.dashboard("1d", "acme", false, Set.of()).response();
+    assertThat(noPublishedMetrics.summary().views().value()).isNull();
+    assertThat(noPublishedMetrics.summary().views().coverage().expectedDays()).isZero();
+    assertThat(noPublishedMetrics.summary().stars().total()).isNull();
+    assertThat(noPublishedMetrics.stats().totals().stars().value()).isNull();
+    assertThat(noPublishedMetrics.stats().totals().contributors().value()).isNull();
+    assertThat(noPublishedMetrics.traffic()).isEmpty();
+    assertThat(analyticsService.portfolio("1d", false).views()).isNull();
+    assertThat(analyticsService.portfolio("1d", false).stars()).isNull();
   }
 
   @Test

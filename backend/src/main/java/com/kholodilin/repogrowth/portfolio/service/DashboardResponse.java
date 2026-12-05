@@ -43,7 +43,7 @@ public record DashboardResponse(
       StarsMetric stars) {}
 
   @JsonInclude(JsonInclude.Include.ALWAYS)
-  public record StarsMetric(long total, Long change) {}
+  public record StarsMetric(Long total, Long change) {}
 
   public record TrafficLeader(String fullName, long value) {}
 
@@ -75,8 +75,8 @@ public record DashboardResponse(
       Long visitors,
       Long views,
       Long clones,
-      int stars,
-      int forks,
+      Integer stars,
+      Integer forks,
       Double growthPercent,
       String collectionStatus,
       List<JobStatus> jobs,
