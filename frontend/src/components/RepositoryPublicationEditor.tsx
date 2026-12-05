@@ -126,13 +126,13 @@ export function RepositoryPublicationEditor({
 
   return (
     <>
-      <div className="flex w-full min-w-0 flex-col gap-3 sm:w-auto sm:items-end">
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 sm:justify-end">
+      <div className="flex w-full min-w-0 max-w-full flex-col gap-3 sm:w-auto sm:items-end">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 sm:justify-end">
           <span className="text-sm text-muted-foreground" aria-live="polite">
             {publicationStatus(saved, loading)}
           </span>
           <Button
-            className="min-h-11 bg-card text-foreground hover:bg-muted"
+            className="min-h-11 shrink-0 bg-card text-foreground hover:bg-muted"
             aria-expanded={open}
             aria-controls={`publication-editor-${repository.id}`}
             onClick={onToggle}
@@ -146,10 +146,12 @@ export function RepositoryPublicationEditor({
         <section
           id={`publication-editor-${repository.id}`}
           aria-label={`${repository.name} publication settings`}
-          className="col-span-full w-full min-w-0 space-y-4 rounded-lg border bg-muted/30 p-4"
+          className="col-span-full w-full min-w-0 max-w-full space-y-4 rounded-lg border bg-muted/30 p-4"
         >
-          <div className="min-w-0">
-            <h2 className="break-words font-medium [overflow-wrap:anywhere]">{repository.name}</h2>
+          <div className="min-w-0 max-w-full">
+            <h2 className="min-w-0 max-w-full break-words font-medium [overflow-wrap:anywhere]">
+              {repository.name}
+            </h2>
             <p className="mt-1 break-all text-sm text-muted-foreground">
               Public path: {saved?.canonicalPath ?? "Loading…"}
             </p>

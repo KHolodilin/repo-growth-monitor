@@ -35,6 +35,7 @@ frontend/coverage/
 e2e/node_modules/
 e2e/test-results/
 e2e/playwright-report/
+e2e/playwright-report-issue257/
 e2e/blob-report/
 e2e/playwright/.cache/
 
