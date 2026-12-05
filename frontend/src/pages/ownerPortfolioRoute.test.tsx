@@ -99,6 +99,41 @@ describe("owner portfolio route", () => {
         repos[1] = { ...repos[1], trackingEnabled: false };
         return Promise.resolve(repos[1]);
       }
+      const publicationMatch = pathname.match(
+        /^\/api\/v1\/admin\/repositories\/(\d+)\/publication(?:\/impact)?$/,
+      );
+      if (publicationMatch) {
+        const repositoryId = Number(publicationMatch[1]);
+        const policy = {
+          dashboard: true,
+          traffic: true,
+          stats: true,
+          search: true,
+          topics: true,
+          growthEvents: true,
+        };
+        if (pathname.endsWith("/impact")) {
+          return Promise.resolve({
+            proposed: policy,
+            revision: 1,
+            affectedBadges: [],
+            fingerprint: "ok",
+          });
+        }
+        return Promise.resolve({
+          repositoryId,
+          ownerId: 1,
+          canonicalPath: `/${repos.find((repo) => repo.id === repositoryId)?.fullName ?? "repo"}`,
+          revision: 1,
+          configured: policy,
+          effective: policy,
+          visibility: "PUBLIC",
+          visibilityVerifiedAt: "2026-12-05T00:00:00Z",
+          publishable: true,
+          blockReasons: [],
+          allowedActions: ["PREVIEW_IMPACT", "UPDATE"],
+        });
+      }
       const collection = pathname.match(/^\/api\/v1\/repositories\/(\d+)\/collections$/);
       if (collection && init?.method === "POST") {
         expect(new Headers(init.headers).get("Idempotency-Key")).toBeTruthy();
@@ -180,7 +215,12 @@ describe("owner portfolio route", () => {
     await user.click(screen.getByRole("menuitem", { name: "Repositories" }));
     expect(await screen.findByRole("heading", { name: "northstar repositories" })).toBeVisible();
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(true);
-    await user.click(screen.getByRole("checkbox", { name: /core/ }));
+    const coreLink = screen.getByRole("link", { name: "core" });
+    const coreRow = coreLink.closest("div.grid") ?? coreLink.parentElement?.parentElement;
+    await user.click(within(coreRow as HTMLElement).getByRole("button", { name: "Edit" }));
+    const corePanel = screen.getByRole("region", { name: "core publication settings" });
+    await user.click(within(corePanel).getByRole("checkbox", { name: "Track repository" }));
+    await user.click(within(corePanel).getByRole("button", { name: "Save" }));
     confirm.mockRestore();
     await openAccount();
     await collect("Collect 1 repository", [11]);

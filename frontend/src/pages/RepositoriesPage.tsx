@@ -3,6 +3,7 @@ import { Link, useOutletContext, useParams, useSearchParams } from "react-router
 import type { OwnerManagementOutlet } from "../components/Layout";
 import { OwnerSwitcher } from "../components/OwnerSwitcher";
 import { RepositoryAccessNote } from "../components/RepositoryAccessNote";
+import { RepositoryPublicationEditor } from "../components/RepositoryPublicationEditor";
 import { Button, Card } from "../components/ui";
 import { api, type Repository } from "../lib/api";
 import { REPOSITORY_TRACKING_CHANGED } from "../lib/collectProgress";
@@ -31,6 +32,7 @@ export function RepositoriesPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [pendingRefresh, setPendingRefresh] = useState<string[]>([]);
+  const [openPublicationId, setOpenPublicationId] = useState<number | null>(null);
   const [search, setSearch] = useState(() => {
     const fromQuery = searchParams.get("repository");
     return fromQuery?.trim() || readSession(SEARCH_KEY);
@@ -174,29 +176,10 @@ export function RepositoriesPage() {
   const showEnable =
     allowMutations && !(tracking === "all" && search.trim() === "") && enableTargets.length > 0;
 
-  async function toggle(repo: Repository) {
-    if (!allowMutations) {
-      setError(mutateBlocked ?? "Admin role required");
-      return;
-    }
-    if (
-      repo.trackingEnabled &&
-      !window.confirm("Stop tracking this repository? Collection stops. Stored data stays.")
-    ) {
-      return;
-    }
-    try {
-      const updated = await api<Repository>(`/api/v1/admin/repositories/${repo.id}/tracking`, {
-        method: "POST",
-        body: JSON.stringify({ enabled: !repo.trackingEnabled }),
-      });
-      setRepos((current) =>
-        current.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)),
-      );
-      window.dispatchEvent(new Event(REPOSITORY_TRACKING_CHANGED));
-    } catch (err) {
-      setError((err as Error).message);
-    }
+  function applyTrackingUpdate(updated: Repository) {
+    setRepos((current) =>
+      current.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)),
+    );
   }
 
   async function applyShown(enabled: boolean) {
@@ -302,8 +285,8 @@ export function RepositoriesPage() {
         </p>
       )}
       {error && <p className="text-red-600">{error}</p>}
-      <Card>
-        <div className="space-y-4">
+      <Card className="min-w-0 max-w-full overflow-x-hidden">
+        <div className="min-w-0 max-w-full space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm font-medium">
               Tracking {trackedCount} of {listed.length}
@@ -378,24 +361,29 @@ export function RepositoriesPage() {
           </div>
           <div className="space-y-3">
             {visible.map((repo) => (
-              <label
+              <div
                 key={repo.id}
-                className="flex items-center justify-between gap-4 rounded-lg border px-3 py-3"
+                className="grid min-w-0 max-w-full grid-cols-1 gap-4 rounded-lg border px-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
               >
-                <div className="flex min-w-0 items-start gap-3">
+                <div className="flex min-w-0 max-w-full items-start gap-3">
                   {allowMutations && (
                     <input
                       type="checkbox"
-                      className="mt-1"
+                      className="mt-1 shrink-0"
                       checked={repo.trackingEnabled}
-                      disabled={repo.accessible === false && !repo.trackingEnabled}
-                      onChange={() => void toggle(repo)}
+                      disabled
+                      aria-label={repo.trackingEnabled ? "Tracked" : "Not tracked"}
+                      title={
+                        repo.trackingEnabled
+                          ? "Tracked — change tracking in Edit"
+                          : "Not tracked — change tracking in Edit"
+                      }
                     />
                   )}
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
+                  <div className="min-w-0 max-w-full flex-1">
+                    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                       <Link
-                        className="break-words [overflow-wrap:anywhere] font-medium text-primary hover:underline"
+                        className="min-w-0 max-w-full break-words [overflow-wrap:anywhere] font-medium text-primary hover:underline"
                         to={`/${encodeURIComponent(repo.owner.login)}/${encodeURIComponent(repo.name)}`}
                       >
                         {ownerFilter ? repo.name : repo.fullName}
@@ -421,10 +409,28 @@ export function RepositoriesPage() {
                     />
                   </div>
                 </div>
-                <div className={`shrink-0 text-sm ${activityClass(repo.activityStatus)}`}>
-                  {formatActivityPresentation(repo.activityStatus, repo.lastActivityAt)}
-                </div>
-              </label>
+                {allowMutations ? (
+                  <RepositoryPublicationEditor
+                    repository={repo}
+                    open={openPublicationId === repo.id}
+                    onToggle={() =>
+                      setOpenPublicationId((current) => (current === repo.id ? null : repo.id))
+                    }
+                    onTrackingSaved={applyTrackingUpdate}
+                    activity={
+                      <div className={`text-sm ${activityClass(repo.activityStatus)}`}>
+                        {formatActivityPresentation(repo.activityStatus, repo.lastActivityAt)}
+                      </div>
+                    }
+                  />
+                ) : (
+                  <div
+                    className={`shrink-0 text-sm sm:text-right ${activityClass(repo.activityStatus)}`}
+                  >
+                    {formatActivityPresentation(repo.activityStatus, repo.lastActivityAt)}
+                  </div>
+                )}
+              </div>
             ))}
             {listed.length === 0 && !loading && (
               <p className="text-sm text-muted-foreground">

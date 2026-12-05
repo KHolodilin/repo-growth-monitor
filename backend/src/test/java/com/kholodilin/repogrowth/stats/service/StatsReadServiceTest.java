@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import com.kholodilin.repogrowth.common.model.kpi.DataStatus;
 import com.kholodilin.repogrowth.common.model.kpi.KpiScope;
 import com.kholodilin.repogrowth.stats.model.RepositoryDailyStats;
+import com.kholodilin.repogrowth.stats.model.RepositoryStatDay;
 import com.kholodilin.repogrowth.stats.repository.StatsJdbcRepository;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -56,19 +57,27 @@ class StatsReadServiceTest {
   }
 
   @Test
-  void ownerAggregatesRequireEveryReadableTip() {
+  void ownerAggregatesUseTheNormalizedContributorUnion() {
     LocalDate from = TODAY.minusDays(6);
-    when(stats.dailyStatsHistory(eq(13L), any()))
-        .thenReturn(List.of(stats(from, 10, 1, 1, 1), stats(TODAY, 12, 2, 1, 1)));
-    when(stats.dailyStatsHistory(eq(14L), any()))
-        .thenReturn(List.of(stats(from, 5, 1, 1, 1), stats(TODAY, 6, 1, 1, 1)));
-    when(stats.latestDailyStatsOnOrBefore(eq(13L), any()))
-        .thenReturn(Optional.of(stats(TODAY, 12, 2, 1, 1)));
-    when(stats.latestDailyStatsOnOrBefore(eq(14L), any()))
-        .thenReturn(Optional.of(stats(TODAY, 6, 1, 1, 1)));
+    List<RepositoryStatDay> days =
+        List.of(
+            statDay(13L, from, 10, List.of("Alice", " bob ")),
+            statDay(14L, from, 5, List.of("BOB", "carol")),
+            statDay(13L, TODAY, 12, List.of("Alice", " bob ")),
+            statDay(14L, TODAY, 6, List.of("BOB", "carol")));
+    when(stats.dailyStats(eq(List.of(13L, 14L)), any(), any())).thenReturn(days);
+    when(stats.latestDailyStatsOnOrBefore(eq(List.of(13L, 14L)), any()))
+        .thenReturn(days.subList(2, 4));
     var kpi = service.ownerKpi(1L, List.of(13L, 14L), "7d");
     assertThat(kpi.scope()).isEqualTo(KpiScope.OWNER);
-    assertThat(service.ownerHistoryResponse(1L, List.of(13L, 14L), "7d").points()).isNotEmpty();
+    assertThat(kpi.metrics().contributors().value()).hasToString("3");
+    assertThat(
+            service
+                .ownerHistoryResponse(1L, List.of(13L, 14L), "7d")
+                .totals()
+                .contributors()
+                .value())
+        .isEqualTo(3);
   }
 
   @Test
@@ -91,8 +100,23 @@ class StatsReadServiceTest {
     assertThat(kpi.metrics().stars().dataStatus()).isEqualTo(DataStatus.MISSING);
   }
 
+  @Test
+  void ownerWithNoStatsPublishedReturnsMissingInsteadOfZero() {
+    var kpi = service.ownerKpi(1L, List.of(), "7d");
+
+    assertThat(kpi.metrics().stars().dataStatus()).isEqualTo(DataStatus.MISSING);
+    assertThat(kpi.metrics().stars().value()).isNull();
+    assertThat(service.ownerHistoryResponse(1L, List.of(), "7d").points()).isEmpty();
+  }
+
   private static RepositoryDailyStats stats(
       LocalDate date, int stars, int forks, int watchers, int contributors) {
     return new RepositoryDailyStats(date, stars, forks, watchers, contributors);
+  }
+
+  private static RepositoryStatDay statDay(
+      long repositoryId, LocalDate date, int stars, List<String> logins) {
+    return new RepositoryStatDay(
+        repositoryId, "acme/" + repositoryId, date, stars, 1, 1, logins.size(), logins);
   }
 }

@@ -140,6 +140,15 @@ export type Owner = {
   htmlUrl?: string;
 };
 
+export type RepositoryModules = {
+  dashboard: boolean;
+  traffic: boolean;
+  stats: boolean;
+  search: boolean;
+  topics: boolean;
+  growthEvents: boolean;
+};
+
 export type Repository = {
   id: number;
   githubId: number;
@@ -168,6 +177,7 @@ export type Repository = {
   lastActivityAt?: string | null;
   topics?: string[];
   health?: RepositoryHealth;
+  modules?: RepositoryModules;
 };
 
 export type HealthCheckItem = {

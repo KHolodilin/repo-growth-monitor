@@ -1,5 +1,5 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { growthEvent, repository, searchHistory, traffic } from "../test/fixtures";
 import { respondTrafficResources } from "../test/trafficResources";
@@ -20,6 +20,11 @@ function renderDetails(path = "/admin/repositories/13") {
       </Routes>
     </MemoryRouter>,
   );
+}
+
+function LocationProbe() {
+  const location = useLocation();
+  return <output aria-label="location">{`${location.pathname}${location.search}`}</output>;
 }
 
 function mockDetailsApi(handlers: { repository?: () => Promise<unknown> }) {
@@ -231,5 +236,67 @@ describe("RepositoryDetailsPage load races", () => {
     });
     expect(await screen.findByText("Recovered launch")).toBeInTheDocument();
     expect(screen.queryByText("events offline")).not.toBeInTheDocument();
+  });
+
+  it("loads only published modules and redirects an old disabled-tab URL to Overview", async () => {
+    api.mockImplementation((path: unknown) => {
+      const url = String(path);
+      if (url.endsWith("/repositories/13")) {
+        return Promise.resolve({
+          ...repository,
+          modules: {
+            dashboard: true,
+            traffic: false,
+            stats: false,
+            search: false,
+            topics: false,
+            growthEvents: false,
+          },
+        });
+      }
+      if (url.includes("/admin/repositories")) return Promise.resolve([repository]);
+      return Promise.resolve([]);
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/admin/repositories/13?tab=stats"]}>
+        <Routes>
+          <Route
+            path="/admin/repositories/:id"
+            element={
+              <>
+                <LocationProbe />
+                <RepositoryDetailsPage />
+              </>
+            }
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Overview" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      ),
+    );
+    expect(screen.getByLabelText("location")).toHaveTextContent(
+      "/admin/repositories/13?tab=overview",
+    );
+    expect(screen.queryByRole("button", { name: "Traffic" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Stats" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Search Visibility" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Topics Visibility" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Growth Events" })).not.toBeInTheDocument();
+    const urls = api.mock.calls.map(([path]) => String(path));
+    for (const disabledPath of [
+      "/traffic/",
+      "/traffic-history",
+      "/search-queries",
+      "/topic-watches",
+      "/growth-events",
+    ]) {
+      expect(urls.some((url) => url.includes(disabledPath))).toBe(false);
+    }
   });
 });

@@ -76,9 +76,10 @@ const repoCard = {
   modules: {
     dashboard: true,
     traffic: true,
-    referrers: true,
-    paths: true,
+    stats: true,
+    search: true,
     topics: true,
+    growthEvents: true,
   },
 };
 

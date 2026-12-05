@@ -348,7 +348,7 @@ public class NorthstarMockSeed implements ApplicationRunner {
       seedContributorLogins(repositoryId, today, contributorCount(spec.githubId()));
     }
     seedReferrersAndPaths(repositoryId, ordinal, today, spec);
-    seedSearch(repositoryId, ordinal, today, spec, publishPublic);
+    seedSearch(repositoryId, ordinal, today, spec);
     seedTopics(repositoryId, ordinal, today, spec);
     seedEvents(repositoryId, ordinal, today, spec);
   }
@@ -571,9 +571,10 @@ public class NorthstarMockSeed implements ApplicationRunner {
               account_accessible = TRUE,
               public_dashboard_enabled = :publish,
               public_traffic_enabled = :publish,
-              public_referrers_enabled = :publish,
-              public_paths_enabled = :publish,
+              public_stats_enabled = :publish,
+              public_search_enabled = :publish,
               public_topics_enabled = :publish,
+              public_growth_events_enabled = :publish,
               visibility_verified_at = :verifiedAt,
               updated_at = NOW()
             WHERE id = :id
@@ -741,27 +742,21 @@ public class NorthstarMockSeed implements ApplicationRunner {
         .update();
   }
 
-  private void seedSearch(
-      long repositoryId, int ordinal, LocalDate today, RepoSpec spec, boolean publishPublic) {
+  private void seedSearch(long repositoryId, int ordinal, LocalDate today, RepoSpec spec) {
     String primaryTopic = spec.topics().getFirst();
     long primaryId =
         upsertSearchQuery(
             repositoryId,
             "Primary",
-            primaryTopic + " " + spec.language().toLowerCase() + " stars:>10",
-            publishPublic);
+            primaryTopic + " " + spec.language().toLowerCase() + " stars:>10");
     long secondaryId =
         upsertSearchQuery(
-            repositoryId,
-            "Discovery",
-            "topic:" + primaryTopic + " language:" + spec.language(),
-            publishPublic);
+            repositoryId, "Discovery", "topic:" + primaryTopic + " language:" + spec.language());
     seedRankRuns(repositoryId, primaryId, ordinal, today, false, 0);
     seedRankRuns(repositoryId, secondaryId, ordinal, today, false, 1);
   }
 
-  private long upsertSearchQuery(
-      long repositoryId, String name, String query, boolean publicEnabled) {
+  private long upsertSearchQuery(long repositoryId, String name, String query) {
     Optional<Long> existing =
         jdbc.sql(
                 """
@@ -782,13 +777,11 @@ public class NorthstarMockSeed implements ApplicationRunner {
                 query = :query,
                 enabled = TRUE,
                 result_limit = 50,
-                public_enabled = :publicEnabled,
                 updated_at = NOW()
               WHERE id = :id
               """)
           .param("name", name)
           .param("query", query)
-          .param("publicEnabled", publicEnabled)
           .param("id", existing.get())
           .update();
       return existing.get();
@@ -796,16 +789,15 @@ public class NorthstarMockSeed implements ApplicationRunner {
     return jdbc.sql(
             """
             INSERT INTO search_query (
-              repository_id, name, query, enabled, result_limit, public_enabled
+              repository_id, name, query, enabled, result_limit
             ) VALUES (
-              :repositoryId, :name, :query, TRUE, 50, :publicEnabled
+              :repositoryId, :name, :query, TRUE, 50
             )
             RETURNING id
             """)
         .param("repositoryId", repositoryId)
         .param("name", name)
         .param("query", query)
-        .param("publicEnabled", publicEnabled)
         .query(Long.class)
         .single();
   }

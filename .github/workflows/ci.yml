@@ -29,18 +29,17 @@ jobs:
         run: mvn -B test
 
       - name: Mutation testing (PIT)
-        # Install reactor deps first (-DskipTests skips Surefire only on that step).
-        # Do not pass -DskipTests to pitest — it treats that as skipping mutation analysis.
-        #
-        # Gate is badges-scoped STRONGER @ 60% (pitest-badges + BadgesMutationLayerGateIT),
-        # owner GitHub access ≥70%, and personal-cabinet ≥71% (#254).
-        # *IT remains excluded in root pom so Testcontainers suites cannot hang minions.
+        # Issue #257: one backend-wide STRONGER PIT via parent pitest-mutation @ verify.
+        # Install reactor deps with PIT skipped, then a single backend verify (tests + one PIT).
+        # Do not invoke mutationCoverage separately before verify — that duplicates analysis.
+        # Backend sets pitest.mutation.threshold=0 so a ~47% whole-module score does not fail
+        # Maven; zone gates (badges layers ≥60%, owner GitHub access ≥70%, cabinet ≥71%) read
+        # backend/target/pit-reports/mutations.xml only via BadgesMutationLayerGateIT.
+        # *IT stay excluded from PIT minions. Other modules keep parent threshold 60.
         run: |
-          mvn -B -pl backend -am install -DskipTests
-          mvn -B -pl backend org.pitest:pitest-maven:mutationCoverage@pitest-badges
-          mvn -B -pl backend org.pitest:pitest-maven:mutationCoverage@pitest-github-access
-          mvn -B -pl backend org.pitest:pitest-maven:mutationCoverage@pitest-user-cabinet
-          mvn -B -pl backend -Dtest=BadgesMutationLayerGateIT -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true test
+          mvn -B -pl backend -am install -DskipTests -Dpitest.skip=true
+          mvn -B -pl backend verify
+          mvn -B -pl backend -Dtest=BadgesMutationLayerGateIT -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true -Dpitest.skip=true test
 
       - name: Upload surefire reports on failure
         if: failure()
@@ -54,11 +53,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: pit-reports
-          path: |
-            backend/target/pit-reports/
-            backend/target/pit-reports-badges/
-            backend/target/pit-reports-github-access/
-            backend/target/pit-reports-user-cabinet/
+          path: backend/target/pit-reports/
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v7

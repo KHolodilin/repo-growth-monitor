@@ -20,6 +20,8 @@
     <dependency-check.skip>true</dependency-check.skip>
     <pitest.target.classes>__set_pitest_target_classes_in_java_module__</pitest.target.classes>
     <pitest.target.tests>__set_pitest_target_tests_in_java_module__</pitest.target.tests>
+    <!-- Backend overrides to 0; zone gates read mutations.xml (issue #257). -->
+    <pitest.mutation.threshold>60</pitest.mutation.threshold>
   </properties>
   <!--
     Shared parent only. Reactors are profile-scoped so collector and backend can build
@@ -216,11 +218,14 @@
           </outputFormats>
           <timestampedReports>false</timestampedReports>
           <!--
-            STRONGER mutators with a 60% mutation score floor for every Java module
-            that enables PIT (collector-contracts, github-collector, backend).
+            STRONGER mutators. Default floor is 60% for focused modules
+            (collector-contracts, github-collector). Backend overrides to 0 and
+            enforces badges / owner-access / cabinet gates on mutations.xml after
+            its unified verify PIT (issue #257) — a whole-backend 47% must not
+            fail Maven before those zone gates run.
             Analyzer/execution failures remain visible (no blanket skip/ignore).
           -->
-          <mutationThreshold>60</mutationThreshold>
+          <mutationThreshold>${pitest.mutation.threshold}</mutationThreshold>
           <coverageThreshold>0</coverageThreshold>
         </configuration>
         <executions>
