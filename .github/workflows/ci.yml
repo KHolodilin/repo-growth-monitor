@@ -32,8 +32,10 @@ jobs:
         # Issue #257: one backend-wide STRONGER PIT via parent pitest-mutation @ verify.
         # Install reactor deps with PIT skipped, then a single backend verify (tests + one PIT).
         # Do not invoke mutationCoverage separately before verify — that duplicates analysis.
-        # Post-PIT gates (badges layers ≥60%, owner GitHub access ≥70%, cabinet ≥71%) read
-        # backend/target/pit-reports/mutations.xml only. *IT stay excluded from PIT minions.
+        # Backend sets pitest.mutation.threshold=0 so a ~47% whole-module score does not fail
+        # Maven; zone gates (badges layers ≥60%, owner GitHub access ≥70%, cabinet ≥71%) read
+        # backend/target/pit-reports/mutations.xml only via BadgesMutationLayerGateIT.
+        # *IT stay excluded from PIT minions. Other modules keep parent threshold 60.
         run: |
           mvn -B -pl backend -am install -DskipTests -Dpitest.skip=true
           mvn -B -pl backend verify

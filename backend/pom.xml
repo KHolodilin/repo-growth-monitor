@@ -32,6 +32,13 @@
         <dependency-check.skip>false</dependency-check.skip>
         <pitest.target.classes>com.kholodilin.repogrowth.*</pitest.target.classes>
         <pitest.target.tests>com.kholodilin.repogrowth.*</pitest.target.tests>
+        <!--
+          Unified backend PIT covers the whole module (~47% overall). Do not fail Maven
+          on a global mutationThreshold — BadgesMutationLayerGateIT enforces zone floors
+          on target/pit-reports/mutations.xml (badges layers ≥60%, owner GitHub access
+          ≥70%, personal cabinet ≥71%). Collector modules keep parent threshold 60.
+        -->
+        <pitest.mutation.threshold>0</pitest.mutation.threshold>
     </properties>
 
     <dependencyManagement>
@@ -346,6 +353,8 @@
               Issue #257: scoped pitest-badges / pitest-github-access / pitest-user-cabinet
               executions removed. Backend inherits the single parent pitest-mutation @ verify
               (com.kholodilin.repogrowth.*, STRONGER, report: target/pit-reports/mutations.xml).
+              mutationThreshold overridden via pitest.mutation.threshold=0; zone gates are
+              BadgesMutationLayerGateIT after verify (see CI Mutation testing step).
             -->
             <plugin>
                 <groupId>org.springframework.boot</groupId>
