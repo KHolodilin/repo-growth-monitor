@@ -77,6 +77,19 @@ public class BadgeJdbcRepository {
         ownerId);
   }
 
+  /** Published badges used by publication-impact analysis, including badges owned by a kit. */
+  public List<BadgeRecord> listPublishedByOwner(long ownerId, boolean lockRows) {
+    String sql =
+        "SELECT * FROM badge WHERE owner_id=? AND published=true ORDER BY id"
+            + (lockRows ? " FOR UPDATE" : "");
+    return jdbc.query(sql, MAPPER, ownerId);
+  }
+
+  /** Serializes publication changes with badge create/update/publish for one owner. */
+  public void lockOwner(long ownerId) {
+    jdbc.queryForList("SELECT id FROM github_owner WHERE id=? FOR UPDATE", ownerId);
+  }
+
   /** Optimistic lock update. Returns empty when version mismatch. */
   public Optional<BadgeRecord> update(
       long id,
@@ -115,6 +128,35 @@ public class BadgeJdbcRepository {
         published,
         id);
     return findById(id);
+  }
+
+  /** Optimistically unpublishes a currently published badge. */
+  public Optional<BadgeRecord> unpublish(long id, long expectedVersion) {
+    int updated =
+        jdbc.update(
+            """
+            UPDATE badge
+            SET published=false, version=version+1, updated_at=clock_timestamp()
+            WHERE id=? AND version=? AND published=true
+            """,
+            id,
+            expectedVersion);
+    return updated == 0 ? Optional.empty() : findById(id);
+  }
+
+  public void insertPublicationAudit(
+      long actorId, long badgeId, String beforeJson, String afterJson, String changeId) {
+    jdbc.update(
+        """
+        INSERT INTO publication_audit(
+          actor_id, entity_type, entity_id, before_policy, after_policy, request_id)
+        VALUES (?, 'BADGE', ?, ?::jsonb, ?::jsonb, ?)
+        """,
+        actorId,
+        badgeId,
+        beforeJson,
+        afterJson,
+        changeId);
   }
 
   /** Hard-delete a badge row. Caller must remove dependent stats/blocks first. */

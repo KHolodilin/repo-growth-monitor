@@ -26,7 +26,6 @@ import com.kholodilin.repogrowth.common.model.period.Period;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -121,10 +120,11 @@ class BadgeManagementAndPublicationTest {
   void publicationTogglesBadgeWithCacheInvalidation() {
     BadgeJdbcRepository badges = mock(BadgeJdbcRepository.class);
     BadgeAnalyticsJdbcRepository analytics = mock(BadgeAnalyticsJdbcRepository.class);
-    BadgeImageService images = mock(BadgeImageService.class);
-    AtomicLong revision = new AtomicLong(1);
+    BadgeConfigCodec codec = new BadgeConfigCodec(JsonMapper.builder().build());
+    BadgeConfigValidator validator = mock(BadgeConfigValidator.class);
+    BadgePublicCacheInvalidator caches = mock(BadgePublicCacheInvalidator.class);
     BadgePublicationService publication =
-        new BadgePublicationService(badges, analytics, images, revision);
+        new BadgePublicationService(badges, analytics, codec, validator, caches);
 
     BadgeRecord badge =
         new BadgeRecord(
@@ -146,21 +146,74 @@ class BadgeManagementAndPublicationTest {
     when(badges.findById(5L)).thenReturn(Optional.of(badge));
     when(badges.setPublished(5L, false)).thenReturn(Optional.of(badge));
     publication.setPublished(5L, false);
-    verify(images).invalidatePublicId("abc");
-    assertThat(revision.get()).isEqualTo(2L);
+    verify(caches).afterCommit(List.of("abc"));
 
     when(badges.findById(9L)).thenReturn(Optional.empty());
     assertThatThrownBy(() -> publication.setPublished(9L, true)).isInstanceOf(ApiException.class);
   }
 
   @Test
+  void manualRepublishRevalidatesTypedConfiguration() {
+    BadgeJdbcRepository badges = mock(BadgeJdbcRepository.class);
+    BadgeAnalyticsJdbcRepository analytics = mock(BadgeAnalyticsJdbcRepository.class);
+    BadgeConfigCodec codec = new BadgeConfigCodec(JsonMapper.builder().build());
+    BadgeConfigValidator validator = mock(BadgeConfigValidator.class);
+    BadgePublicCacheInvalidator caches = mock(BadgePublicCacheInvalidator.class);
+    BadgePublicationService publication =
+        new BadgePublicationService(badges, analytics, codec, validator, caches);
+    ProfileBadgeConfig config = ProfileBadgeConfig.defaults();
+    BadgeRecord unpublished =
+        new BadgeRecord(
+            5L,
+            "abc",
+            1L,
+            null,
+            null,
+            BadgeType.PROFILE,
+            BadgeTheme.LIGHT,
+            Period.D30,
+            codec.write(config),
+            false,
+            2L,
+            0L,
+            0L,
+            Instant.EPOCH,
+            Instant.EPOCH);
+    BadgeRecord published =
+        new BadgeRecord(
+            5L,
+            "abc",
+            1L,
+            null,
+            null,
+            BadgeType.PROFILE,
+            BadgeTheme.LIGHT,
+            Period.D30,
+            codec.write(config),
+            true,
+            3L,
+            0L,
+            0L,
+            Instant.EPOCH,
+            Instant.EPOCH);
+    when(badges.findById(5L)).thenReturn(Optional.of(unpublished));
+    when(badges.setPublished(5L, true)).thenReturn(Optional.of(published));
+
+    assertThat(publication.setPublished(5L, true)).isEqualTo(published);
+
+    verify(validator).validate(BadgeType.PROFILE, config, 1L, null, Period.D30);
+    verify(caches).afterCommit(List.of("abc"));
+  }
+
+  @Test
   void deleteBadgeHardRemovesRowsAndInvalidatesCache() {
     BadgeJdbcRepository badges = mock(BadgeJdbcRepository.class);
     BadgeAnalyticsJdbcRepository analytics = mock(BadgeAnalyticsJdbcRepository.class);
-    BadgeImageService images = mock(BadgeImageService.class);
-    AtomicLong revision = new AtomicLong(1);
+    BadgeConfigCodec codec = new BadgeConfigCodec(JsonMapper.builder().build());
+    BadgeConfigValidator validator = mock(BadgeConfigValidator.class);
+    BadgePublicCacheInvalidator caches = mock(BadgePublicCacheInvalidator.class);
     BadgePublicationService publication =
-        new BadgePublicationService(badges, analytics, images, revision);
+        new BadgePublicationService(badges, analytics, codec, validator, caches);
 
     BadgeRecord standalone =
         new BadgeRecord(
@@ -183,8 +236,7 @@ class BadgeManagementAndPublicationTest {
     when(badges.deleteById(5L)).thenReturn(true);
     publication.deleteBadge(5L);
     verify(analytics).deleteForBadge(5L);
-    verify(images).invalidatePublicId("abc");
-    assertThat(revision.get()).isEqualTo(2L);
+    verify(caches).afterCommit(List.of("abc"));
 
     when(badges.findById(6L)).thenReturn(Optional.empty());
     assertThatThrownBy(() -> publication.deleteBadge(6L)).isInstanceOf(ApiException.class);
@@ -192,6 +244,5 @@ class BadgeManagementAndPublicationTest {
     when(badges.findById(7L)).thenReturn(Optional.of(standalone));
     when(badges.deleteById(7L)).thenReturn(false);
     assertThatThrownBy(() -> publication.deleteBadge(7L)).isInstanceOf(ApiException.class);
-    assertThat(revision.get()).isEqualTo(2L);
   }
 }

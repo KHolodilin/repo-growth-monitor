@@ -28,12 +28,13 @@ public class BadgePublicFilter {
 
   public List<Repository> filterForMetric(List<Repository> repositories, BadgeMetric metric) {
     List<Repository> dashboard = filterDashboard(repositories);
-    if (metric == null || !metric.requiresTrafficPublication()) {
+    PublicationService.Module module = module(metric);
+    if (module == null || module == PublicationService.Module.DASHBOARD) {
       return dashboard;
     }
     List<Repository> out = new ArrayList<>();
     for (Repository repo : dashboard) {
-      if (publication.allows(repo.id(), PublicationService.Module.TRAFFIC)) {
+      if (publication.allows(repo.id(), module)) {
         out.add(repo);
       }
     }
@@ -50,5 +51,24 @@ public class BadgePublicFilter {
 
   public boolean allowsTraffic(long repositoryId) {
     return publication.allows(repositoryId, PublicationService.Module.TRAFFIC);
+  }
+
+  public boolean allowsStats(long repositoryId) {
+    return publication.allows(repositoryId, PublicationService.Module.STATS);
+  }
+
+  private static PublicationService.Module module(BadgeMetric metric) {
+    if (metric == null
+        || metric == BadgeMetric.REPOSITORIES
+        || metric == BadgeMetric.PROFILE_VIEWS) {
+      return PublicationService.Module.DASHBOARD;
+    }
+    if (metric.requiresStatsPublication()) {
+      return PublicationService.Module.STATS;
+    }
+    if (metric.requiresTrafficPublication()) {
+      return PublicationService.Module.TRAFFIC;
+    }
+    return null;
   }
 }

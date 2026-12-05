@@ -74,6 +74,8 @@ class BadgeMetricsSnapshotServiceMutationTest {
         .thenReturn(
             new GitHubOwner(
                 1L, 1L, "owner", OwnerType.USER, null, null, Instant.EPOCH, Instant.EPOCH));
+    when(filter.filterForMetric(anyList(), any())).thenAnswer(inv -> inv.getArgument(0));
+    when(filter.allowsStats(anyLong())).thenReturn(true);
   }
 
   @Test

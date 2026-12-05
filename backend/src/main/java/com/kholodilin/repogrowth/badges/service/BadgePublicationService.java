@@ -2,9 +2,10 @@ package com.kholodilin.repogrowth.badges.service;
 
 import com.kholodilin.repogrowth.badges.model.BadgeRecord;
 import com.kholodilin.repogrowth.badges.repository.BadgeAnalyticsJdbcRepository;
+import com.kholodilin.repogrowth.badges.repository.BadgeConfigCodec;
 import com.kholodilin.repogrowth.badges.repository.BadgeJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,30 +13,45 @@ import org.springframework.transaction.annotation.Transactional;
 public class BadgePublicationService {
   private final BadgeJdbcRepository badges;
   private final BadgeAnalyticsJdbcRepository analytics;
-  private final BadgeImageService images;
-  private final AtomicLong publicationRevision;
+  private final BadgeConfigCodec codec;
+  private final BadgeConfigValidator validator;
+  private final BadgePublicCacheInvalidator caches;
 
   public BadgePublicationService(
       BadgeJdbcRepository badges,
       BadgeAnalyticsJdbcRepository analytics,
-      BadgeImageService images,
-      AtomicLong badgesPublicationRevision) {
+      BadgeConfigCodec codec,
+      BadgeConfigValidator validator,
+      BadgePublicCacheInvalidator caches) {
     this.badges = badges;
     this.analytics = analytics;
-    this.images = images;
-    this.publicationRevision = badgesPublicationRevision;
+    this.codec = codec;
+    this.validator = validator;
+    this.caches = caches;
   }
 
   @Transactional
   public BadgeRecord setPublished(long badgeId, boolean published) {
     BadgeRecord existing =
         badges.findById(badgeId).orElseThrow(() -> ApiException.notFound("Badge not found"));
+    badges.lockOwner(existing.ownerId());
+    existing = badges.findById(badgeId).orElseThrow(() -> ApiException.notFound("Badge not found"));
+    if (existing.published() == published) {
+      return existing;
+    }
+    if (published) {
+      validator.validate(
+          existing.badgeType(),
+          codec.read(existing.badgeType(), existing.configJson()),
+          existing.ownerId(),
+          existing.repositoryId(),
+          existing.period());
+    }
     BadgeRecord updated =
         badges
             .setPublished(badgeId, published)
             .orElseThrow(() -> ApiException.notFound("Badge not found"));
-    publicationRevision.incrementAndGet();
-    images.invalidatePublicId(existing.publicId());
+    caches.afterCommit(List.of(existing.publicId()));
     return updated;
   }
 
@@ -44,11 +60,12 @@ public class BadgePublicationService {
   public void deleteBadge(long badgeId) {
     BadgeRecord existing =
         badges.findById(badgeId).orElseThrow(() -> ApiException.notFound("Badge not found"));
+    badges.lockOwner(existing.ownerId());
+    existing = badges.findById(badgeId).orElseThrow(() -> ApiException.notFound("Badge not found"));
     analytics.deleteForBadge(badgeId);
     if (!badges.deleteById(badgeId)) {
       throw ApiException.notFound("Badge not found");
     }
-    publicationRevision.incrementAndGet();
-    images.invalidatePublicId(existing.publicId());
+    caches.afterCommit(List.of(existing.publicId()));
   }
 }

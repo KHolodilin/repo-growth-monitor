@@ -17,7 +17,8 @@ public enum BadgeMetric {
   PROFILE_VIEWS,
   STARS_GAINED;
 
-  private static final Set<BadgeMetric> STATS = Set.of(STARS, FORKS, WATCHERS, UNIQUE_CONTRIBUTORS);
+  private static final Set<BadgeMetric> STATS =
+      Set.of(STARS, FORKS, WATCHERS, UNIQUE_CONTRIBUTORS, STARS_GAINED);
   private static final Set<BadgeMetric> TRAFFIC = Set.of(VIEWS, VISITORS, CLONES, UNIQUE_CLONERS);
 
   public boolean isStats() {
@@ -29,7 +30,11 @@ public enum BadgeMetric {
   }
 
   public boolean requiresTrafficPublication() {
-    return isTraffic() || this == STARS_GAINED;
+    return isTraffic();
+  }
+
+  public boolean requiresStatsPublication() {
+    return isStats();
   }
 
   public String label() {
