@@ -142,8 +142,8 @@ class CatalogControllerTest {
     when(activity.classify(false, repository.activityAt())).thenReturn(ActivityStatus.ACTIVE);
     when(publication.allows(13L, PublicationAccess.Module.DASHBOARD)).thenReturn(true);
     when(publication.allows(13L, PublicationAccess.Module.TRAFFIC)).thenReturn(true);
-    when(publication.allows(13L, PublicationAccess.Module.REFERRERS)).thenReturn(false);
-    when(publication.allows(13L, PublicationAccess.Module.PATHS)).thenReturn(false);
+    when(publication.allows(13L, PublicationAccess.Module.STATS)).thenReturn(false);
+    when(publication.allows(13L, PublicationAccess.Module.SEARCH)).thenReturn(false);
     when(publication.allows(13L, PublicationAccess.Module.TOPICS)).thenReturn(true);
 
     mockMvc

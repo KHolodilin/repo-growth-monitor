@@ -37,7 +37,7 @@ class PublicationIT extends AbstractPostgresTest {
 
   void publish() {
     service.verify(repo, 202, "PUBLIC", Instant.now());
-    service.publish(repo, new PublicationService.Policy(true, true, false, false, true));
+    service.publish(repo, new PublicationService.Policy(true, true, false, false, true, false));
   }
 
   @Test
@@ -57,7 +57,7 @@ class PublicationIT extends AbstractPostgresTest {
     assertThat(resolved.canonicalPath()).isEqualTo("/ExampleOrg/Project");
     assertThat(resolved.redirect()).isTrue();
     assertThat(service.resolve("/ExampleOrg").ownerId()).isEqualTo(owner);
-    service.publish(repo, new PublicationService.Policy(false, true, false, false, true));
+    service.publish(repo, new PublicationService.Policy(false, true, false, false, true, false));
     assertThatThrownBy(() -> service.resolve("/ExampleOrg/Project")).hasMessage("Page not found");
   }
 
@@ -157,7 +157,7 @@ class PublicationIT extends AbstractPostgresTest {
         }) assertThatThrownBy(() -> service.resolve(path)).hasMessage("Page not found");
     long badge = insert(404, "badge");
     service.verify(badge, 404, "PUBLIC", Instant.now());
-    service.publish(badge, new PublicationService.Policy(true, false, false, false, false));
+    service.publish(badge, new PublicationService.Policy(true, false, false, false, false, false));
     assertThat(service.resolve("/ExampleOrg/badge").repositoryId()).isEqualTo(badge);
   }
 
@@ -182,7 +182,8 @@ class PublicationIT extends AbstractPostgresTest {
   void reservedOwnerCannotBePublished() {
     jdbc.update("UPDATE github_owner SET login='admin' WHERE id=?", owner);
     assertThatThrownBy(() ->
-            service.publish(repo, new PublicationService.Policy(true, false, false, false, false)))
+            service.publish(
+                repo, new PublicationService.Policy(true, false, false, false, false, false)))
         .hasMessageContaining("reserved");
   }
 
@@ -190,24 +191,23 @@ class PublicationIT extends AbstractPostgresTest {
   void moduleAndQueryPublicationNeverBypassParent() {
     publish();
     assertThat(service.allows(repo, PublicationService.Module.TRAFFIC)).isTrue();
-    assertThat(service.allows(repo, PublicationService.Module.PATHS)).isFalse();
+    assertThat(service.allows(repo, PublicationService.Module.SEARCH)).isFalse();
     long query =
         jdbc.queryForObject(
             "INSERT INTO search_query(repository_id,name,query,enabled,result_limit) VALUES (?,'query','stars:>1',true,50) RETURNING id",
             Long.class,
             repo);
-    assertThat(service.queryEligible(query)).isFalse();
     long before =
         jdbc.queryForObject(
             "SELECT publication_revision FROM repository WHERE id=?", Long.class, repo);
-    jdbc.update("UPDATE search_query SET public_enabled=true WHERE id=?", query);
-    assertThat(service.queryEligible(query)).isTrue();
+    service.publish(repo, new PublicationService.Policy(true, true, false, true, true, false));
+    assertThat(service.allows(repo, PublicationService.Module.SEARCH)).isTrue();
     assertThat(
             jdbc.queryForObject(
                 "SELECT publication_revision FROM repository WHERE id=?", Long.class, repo))
         .isGreaterThan(before);
-    service.publish(repo, new PublicationService.Policy(false, true, true, true, true));
-    assertThat(service.queryEligible(query)).isFalse();
+    service.publish(repo, new PublicationService.Policy(false, true, true, true, true, true));
+    assertThat(service.allows(repo, PublicationService.Module.SEARCH)).isFalse();
     assertThat(service.allows(repo, PublicationService.Module.TRAFFIC)).isFalse();
   }
 
@@ -222,7 +222,7 @@ class PublicationIT extends AbstractPostgresTest {
             jdbc.queryForObject(
                 "SELECT publication_revision FROM repository WHERE id=?", Long.class, repo))
         .isEqualTo(revision);
-    service.publish(repo, new PublicationService.Policy(true, false, false, false, true));
+    service.publish(repo, new PublicationService.Policy(true, false, false, false, true, false));
     assertThat(
             jdbc.queryForObject(
                 "SELECT publication_revision FROM repository WHERE id=?", Long.class, repo))
@@ -243,7 +243,7 @@ class PublicationIT extends AbstractPostgresTest {
     jdbc.update("UPDATE github_owner SET login='NewOrg' WHERE id=?", owner);
     long added = insert(909, "Later");
     service.verify(added, 909, "PUBLIC", Instant.now());
-    service.publish(added, new PublicationService.Policy(true, false, false, false, false));
+    service.publish(added, new PublicationService.Policy(true, false, false, false, false, false));
     jdbc.update("UPDATE repository SET name='Latest' WHERE id=?", added);
     assertThat(service.resolve("/ExampleOrg/Later").canonicalPath()).isEqualTo("/NewOrg/Latest");
   }

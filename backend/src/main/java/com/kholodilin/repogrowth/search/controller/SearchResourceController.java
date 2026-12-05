@@ -63,7 +63,7 @@ public class SearchResourceController {
   @GetMapping("/repositories/{repositoryId}/search/kpi")
   public SearchKpiResponse repositorySearchKpi(
       @PathVariable long repositoryId, @RequestParam(defaultValue = "7d") String period) {
-    access.requireReadable(repositoryId, PublicationService.Module.DASHBOARD);
+    access.requireReadable(repositoryId, PublicationService.Module.SEARCH);
     return kpi.repositoryKpi(repositoryId, period);
   }
 
@@ -72,7 +72,7 @@ public class SearchResourceController {
       @PathVariable long repositoryId,
       @RequestParam(required = false) String include,
       @RequestParam(defaultValue = "50") int limit) {
-    access.requireReadable(repositoryId, PublicationService.Module.DASHBOARD);
+    access.requireReadable(repositoryId, PublicationService.Module.SEARCH);
     boolean withHistory = include != null && include.toLowerCase().contains("history");
     return kpi.repositoryQueriesWithHistory(repositoryId, withHistory, limit);
   }
@@ -84,9 +84,7 @@ public class SearchResourceController {
       @PathVariable long repositoryId,
       @Valid @RequestBody SearchQueryController.SearchQueryRequest request) {
     access.requireAction(
-        repositoryId,
-        ResourceAccessPolicy.ResourceAction.MUTATE,
-        PublicationService.Module.DASHBOARD);
+        repositoryId, ResourceAccessPolicy.ResourceAction.MUTATE, PublicationService.Module.SEARCH);
     return searchQueries.create(
         repositoryId, request.name(), request.query(), request.enabled(), request.resultLimit());
   }
@@ -94,7 +92,7 @@ public class SearchResourceController {
   @GetMapping("/search-queries/{queryId}")
   public SearchQuery get(@PathVariable long queryId) {
     SearchQuery query = searchQueries.getQuery(queryId);
-    access.requireReadable(query.repositoryId(), PublicationService.Module.DASHBOARD);
+    access.requireReadable(query.repositoryId(), PublicationService.Module.SEARCH);
     return query;
   }
 
@@ -105,7 +103,7 @@ public class SearchResourceController {
     access.requireAction(
         existing.repositoryId(),
         ResourceAccessPolicy.ResourceAction.MUTATE,
-        PublicationService.Module.DASHBOARD);
+        PublicationService.Module.SEARCH);
     return searchQueries.update(
         queryId, request.name(), request.query(), request.enabled(), request.resultLimit());
   }
@@ -116,28 +114,28 @@ public class SearchResourceController {
     access.requireAction(
         existing.repositoryId(),
         ResourceAccessPolicy.ResourceAction.MUTATE,
-        PublicationService.Module.DASHBOARD);
+        PublicationService.Module.SEARCH);
     searchQueries.delete(queryId);
   }
 
   @GetMapping("/search-queries/{queryId}/history")
   public SearchHistory history(@PathVariable long queryId) {
     SearchQuery query = searchQueries.getQuery(queryId);
-    access.requireReadable(query.repositoryId(), PublicationService.Module.DASHBOARD);
+    access.requireReadable(query.repositoryId(), PublicationService.Module.SEARCH);
     return searchQueries.history(queryId);
   }
 
   @GetMapping("/search-queries/{queryId}/results")
   public SearchRunResults results(@PathVariable long queryId) {
     SearchQuery query = searchQueries.getQuery(queryId);
-    access.requireReadable(query.repositoryId(), PublicationService.Module.DASHBOARD);
+    access.requireReadable(query.repositoryId(), PublicationService.Module.SEARCH);
     return searchQueries.latestResults(queryId);
   }
 
   @GetMapping("/search-queries/{queryId}/series")
   public SearchSeries series(@PathVariable long queryId) {
     SearchQuery query = searchQueries.getQuery(queryId);
-    access.requireReadable(query.repositoryId(), PublicationService.Module.DASHBOARD);
+    access.requireReadable(query.repositoryId(), PublicationService.Module.SEARCH);
     return searchQueries.series(queryId);
   }
 
@@ -145,14 +143,14 @@ public class SearchResourceController {
   public CompetitorCard competitor(
       @PathVariable long queryId, @PathVariable long githubRepositoryId) {
     SearchQuery query = searchQueries.getQuery(queryId);
-    access.requireReadable(query.repositoryId(), PublicationService.Module.DASHBOARD);
+    access.requireReadable(query.repositoryId(), PublicationService.Module.SEARCH);
     return competitors.card(queryId, githubRepositoryId);
   }
 
   @GetMapping("/search-runs/{runId}/results")
   public SearchRunResults runResults(@PathVariable long runId) {
     SearchRunResults results = searchQueries.results(runId);
-    access.requireReadable(results.query().repositoryId(), PublicationService.Module.DASHBOARD);
+    access.requireReadable(results.query().repositoryId(), PublicationService.Module.SEARCH);
     return results;
   }
 
@@ -164,7 +162,7 @@ public class SearchResourceController {
                 .filter(repo -> repo.ownerId() == ownerId)
                 .map(Repository::id)
                 .toList(),
-            PublicationService.Module.DASHBOARD);
+            PublicationService.Module.SEARCH);
     if (readable.isEmpty()) {
       throw ApiException.notFound("Owner not found");
     }

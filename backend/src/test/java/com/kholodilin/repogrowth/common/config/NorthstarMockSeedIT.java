@@ -99,7 +99,7 @@ class NorthstarMockSeedIT extends AbstractPostgresTest {
                     SELECT count(*) FROM search_query q
                     JOIN repository r ON r.id = q.repository_id
                     JOIN github_owner o ON o.id = r.owner_id
-                    WHERE o.login = :login AND q.public_enabled
+                    WHERE o.login = :login AND r.public_search_enabled
                     """)
                 .param("login", NorthstarMockSeed.OWNER_LOGIN)
                 .query(Long.class)
@@ -187,7 +187,7 @@ class NorthstarMockSeedIT extends AbstractPostgresTest {
                     SELECT count(*) FROM search_query q
                     JOIN repository r ON r.id = q.repository_id
                     JOIN github_owner o ON o.id = r.owner_id
-                    WHERE o.login = 'atlas-02' AND q.public_enabled
+                    WHERE o.login = 'atlas-02' AND r.public_search_enabled
                     """)
                 .query(Long.class)
                 .single())

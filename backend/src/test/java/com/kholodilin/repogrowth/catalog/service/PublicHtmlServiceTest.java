@@ -67,11 +67,14 @@ class PublicHtmlServiceTest {
       assertThat(service.scope("o", "r", module)).containsExactly(2L);
     }
     verify(reads)
-        .scopedRepositoryIds(1L, 2L, "public_referrers_enabled", Duration.ofHours(24).toMillis());
+        .scopedRepositoryIds(1L, 2L, "public_stats_enabled", Duration.ofHours(24).toMillis());
     verify(reads)
-        .scopedRepositoryIds(1L, 2L, "public_paths_enabled", Duration.ofHours(24).toMillis());
+        .scopedRepositoryIds(1L, 2L, "public_search_enabled", Duration.ofHours(24).toMillis());
     verify(reads)
         .scopedRepositoryIds(1L, 2L, "public_topics_enabled", Duration.ofHours(24).toMillis());
+    verify(reads)
+        .scopedRepositoryIds(
+            1L, 2L, "public_growth_events_enabled", Duration.ofHours(24).toMillis());
 
     when(reads.scopedRepositoryIds(anyLong(), anyLong(), anyString(), anyLong()))
         .thenReturn(List.of());
@@ -86,7 +89,7 @@ class PublicHtmlServiceTest {
         .thenReturn(new PublicationAccess.Resolved(1L, 13L, "/acme/demo", false));
     when(reads.parentDefinitionOrRun(false, 55L, false))
         .thenReturn(List.of(Map.of("repository_id", 13L, "definition", 55L)));
-    when(policy.queryEligible(55L)).thenReturn(true);
+    when(policy.allows(13L, PublicationAccess.Module.SEARCH)).thenReturn(true);
     when(reads.scopedRepositoryIds(
             1L, 13L, "public_dashboard_enabled", Duration.ofHours(24).toMillis()))
         .thenReturn(List.of(13L));
@@ -115,7 +118,7 @@ class PublicHtmlServiceTest {
 
     when(reads.parentDefinitionOrRun(false, 9L, false))
         .thenReturn(List.of(Map.of("repository_id", 13L, "definition", 9L)));
-    when(policy.queryEligible(9L)).thenReturn(false);
+    when(policy.allows(13L, PublicationAccess.Module.SEARCH)).thenReturn(false);
     assertThatThrownBy(() -> service.validateDefinition("acme", "demo", false, 9L))
         .isInstanceOf(ApiException.class);
   }

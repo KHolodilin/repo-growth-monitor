@@ -83,7 +83,7 @@ public class TrafficController {
 
   @GetMapping("/repositories/{repositoryId}/referrers")
   public SnapshotResponse referrers(@PathVariable long repositoryId) {
-    access.requireReadable(repositoryId, PublicationService.Module.REFERRERS);
+    access.requireReadable(repositoryId, PublicationService.Module.TRAFFIC);
     return traffic.latestReferrers(repositoryId);
   }
 
@@ -91,7 +91,7 @@ public class TrafficController {
   public SnapshotResponse paths(
       @PathVariable long repositoryId,
       @RequestParam(defaultValue = "false") boolean includeServicePaths) {
-    access.requireReadable(repositoryId, PublicationService.Module.PATHS);
+    access.requireReadable(repositoryId, PublicationService.Module.TRAFFIC);
     return traffic.latestPaths(repositoryId, includeServicePaths);
   }
 
@@ -100,7 +100,7 @@ public class TrafficController {
       @PathVariable long repositoryId,
       @RequestParam(required = false) String period,
       @RequestParam(required = false) Integer days) {
-    access.requireReadable(repositoryId, PublicationService.Module.REFERRERS);
+    access.requireReadable(repositoryId, PublicationService.Module.TRAFFIC);
     return traffic.referrerHistory(repositoryId, period, days);
   }
 
@@ -110,7 +110,7 @@ public class TrafficController {
       @RequestParam(required = false) String period,
       @RequestParam(required = false) Integer days,
       @RequestParam(defaultValue = "false") boolean includeServicePaths) {
-    access.requireReadable(repositoryId, PublicationService.Module.PATHS);
+    access.requireReadable(repositoryId, PublicationService.Module.TRAFFIC);
     return traffic.pathHistory(repositoryId, period, days, includeServicePaths);
   }
 
@@ -124,11 +124,7 @@ public class TrafficController {
       @RequestParam(required = false) Integer days,
       @RequestParam(required = false) String period,
       @RequestParam(defaultValue = "false") boolean includeServicePaths) {
-    PublicationService.Module module =
-        kind != null && kind.equalsIgnoreCase("paths")
-            ? PublicationService.Module.PATHS
-            : PublicationService.Module.REFERRERS;
-    access.requireReadable(repositoryId, module);
+    access.requireReadable(repositoryId, PublicationService.Module.TRAFFIC);
     return adminTraffic.snapshotHistory(repositoryId, kind, period, days, includeServicePaths);
   }
 

@@ -47,7 +47,7 @@ public class StatsController {
   @GetMapping("/repositories/{repositoryId}/stats/kpi")
   public StatsKpiResponse repositoryStatsKpi(
       @PathVariable long repositoryId, @RequestParam(defaultValue = "7d") String period) {
-    access.requireReadable(repositoryId, PublicationService.Module.DASHBOARD);
+    access.requireReadable(repositoryId, PublicationService.Module.STATS);
     return stats.repositoryKpi(repositoryId, period);
   }
 
@@ -64,7 +64,7 @@ public class StatsController {
   @GetMapping("/repositories/{repositoryId}/stats-history")
   public AdminStatsHistoryService.RepositoryStatsHistory repositoryStatsHistory(
       @PathVariable long repositoryId, @RequestParam(defaultValue = "7d") String period) {
-    access.requireReadable(repositoryId, PublicationService.Module.DASHBOARD);
+    access.requireReadable(repositoryId, PublicationService.Module.STATS);
     return adminStatsHistory.statsHistory(repositoryId, period);
   }
 
@@ -76,7 +76,7 @@ public class StatsController {
                 .filter(repo -> repo.ownerId() == ownerId)
                 .map(Repository::id)
                 .toList(),
-            PublicationService.Module.DASHBOARD);
+            PublicationService.Module.STATS);
     if (readable.isEmpty()) {
       throw ApiException.notFound("Owner not found");
     }
