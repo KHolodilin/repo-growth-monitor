@@ -1,4 +1,4 @@
-import { api, type Repository } from "./api";
+import { api, type Repository, type RepositoryModules } from "./api";
 
 export type CursorPage<T> = {
   items: T[];
@@ -20,13 +20,7 @@ export type CatalogRepositoryCard = {
   archived: boolean;
   fork: boolean;
   activityStatus: string;
-  modules: {
-    dashboard: boolean;
-    traffic: boolean;
-    referrers: boolean;
-    paths: boolean;
-    topics: boolean;
-  };
+  modules: RepositoryModules;
 };
 
 /** Exact login lookup for F5 / deep links without localStorage. */
@@ -105,6 +99,7 @@ function catalogCardToSwitcherRepository(
     trackingEnabled: true,
     contributors: 0,
     activityStatus: (card.activityStatus as Repository["activityStatus"]) || null,
+    modules: card.modules,
     owner: {
       id: Number(card.ownerId),
       githubId: 0,
