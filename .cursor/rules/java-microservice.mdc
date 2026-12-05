@@ -62,6 +62,7 @@ Integration owns external APIs (HTTP, URL, GraphQL, headers) and response transf
 
 - Use the project’s shared formatter (Spotless).
 - Split large methods by scenario and responsibility.
+- Apply established design patterns when they reduce complexity or coupling and clarify responsibilities. Prefer the simplest suitable design; introduce abstractions only for a concrete need.
 - Do not invent universal frameworks, interfaces, or wrappers without a practical need.
 - Do not extract every literal into a constant mechanically.
 
