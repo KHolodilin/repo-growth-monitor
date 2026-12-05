@@ -15,8 +15,8 @@ import org.junit.jupiter.api.Test;
  * Post-PIT gates against the single backend {@code target/pit-reports/mutations.xml}.
  *
  * <p>Issue #257 collapsed scoped PIT executions into one parent {@code pitest-mutation} verify run.
- * Generate the report with {@code mvn -B -pl backend verify} (exactly one mutation analysis). Do not
- * prefer legacy {@code pit-reports-badges}/{@code pit-reports-github-access}/ {@code
+ * Generate the report with {@code mvn -B -pl backend verify} (exactly one mutation analysis). Do
+ * not prefer legacy {@code pit-reports-badges}/{@code pit-reports-github-access}/ {@code
  * pit-reports-user-cabinet} trees — stale scoped XML must not green-light CI.
  */
 class BadgesMutationLayerGateIT {
