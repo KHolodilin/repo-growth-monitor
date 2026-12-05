@@ -5,6 +5,7 @@ import com.kholodilin.repogrowth.stats.model.RepositoryStatDay;
 import java.sql.Array;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.RowMapper;
@@ -203,6 +204,41 @@ public class StatsJdbcRepository {
         .list();
   }
 
+  public List<RepositoryStatDay> dailyStats(
+      Collection<Long> repositoryIds, LocalDate fromInclusive, LocalDate toInclusive) {
+    if (repositoryIds == null || repositoryIds.isEmpty()) {
+      return List.of();
+    }
+    return jdbcClient
+        .sql(
+            """
+            SELECT s.repository_id,
+                   r.full_name,
+                   s.stat_date,
+                   s.stars,
+                   s.watchers,
+                   s.forks,
+                   s.contributors,
+                   s.contributor_logins_collected,
+                   (
+                       SELECT COALESCE(array_agg(c.login ORDER BY c.login), ARRAY[]::text[])
+                       FROM repository_daily_contributor_login c
+                       WHERE c.repository_id = s.repository_id AND c.stat_date = s.stat_date
+                   ) AS contributor_logins
+            FROM repository_daily_stats s
+            JOIN repository r ON r.id = s.repository_id
+            WHERE s.repository_id IN (:repositoryIds)
+              AND s.stat_date >= :fromDate
+              AND s.stat_date <= :toDate
+            ORDER BY s.stat_date, r.full_name
+            """)
+        .param("repositoryIds", repositoryIds)
+        .param("fromDate", fromInclusive)
+        .param("toDate", toInclusive)
+        .query(StatsJdbcRepository::repositoryStatDay)
+        .list();
+  }
+
   public List<RepositoryStatDay> latestTrackedDailyStats() {
     return latestTrackedDailyStatsOnOrBefore(null);
   }
@@ -246,6 +282,54 @@ public class StatsJdbcRepository {
                     rs.getBoolean("contributor_logins_collected"),
                     rs.getArray("contributor_logins"))))
         .list();
+  }
+
+  public List<RepositoryStatDay> latestDailyStatsOnOrBefore(
+      Collection<Long> repositoryIds, LocalDate asOf) {
+    if (repositoryIds == null || repositoryIds.isEmpty()) {
+      return List.of();
+    }
+    return jdbcClient
+        .sql(
+            """
+            SELECT DISTINCT ON (s.repository_id)
+                   s.repository_id,
+                   r.full_name,
+                   s.stat_date,
+                   s.stars,
+                   s.watchers,
+                   s.forks,
+                   s.contributors,
+                   s.contributor_logins_collected,
+                   (
+                       SELECT COALESCE(array_agg(c.login ORDER BY c.login), ARRAY[]::text[])
+                       FROM repository_daily_contributor_login c
+                       WHERE c.repository_id = s.repository_id AND c.stat_date = s.stat_date
+                   ) AS contributor_logins
+            FROM repository_daily_stats s
+            JOIN repository r ON r.id = s.repository_id
+            WHERE s.repository_id IN (:repositoryIds)
+              AND (:asOf::date IS NULL OR s.stat_date <= :asOf)
+            ORDER BY s.repository_id, s.stat_date DESC
+            """)
+        .param("repositoryIds", repositoryIds)
+        .param("asOf", asOf)
+        .query(StatsJdbcRepository::repositoryStatDay)
+        .list();
+  }
+
+  private static RepositoryStatDay repositoryStatDay(java.sql.ResultSet rs, int rowNum)
+      throws java.sql.SQLException {
+    return new RepositoryStatDay(
+        rs.getLong("repository_id"),
+        rs.getString("full_name"),
+        rs.getObject("stat_date", LocalDate.class),
+        rs.getInt("stars"),
+        rs.getInt("forks"),
+        rs.getInt("watchers"),
+        rs.getInt("contributors"),
+        readLogins(
+            rs.getBoolean("contributor_logins_collected"), rs.getArray("contributor_logins")));
   }
 
   static List<String> readLogins(boolean collected, Array array) {

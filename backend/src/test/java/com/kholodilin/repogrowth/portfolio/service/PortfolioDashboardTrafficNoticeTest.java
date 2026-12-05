@@ -162,7 +162,7 @@ class PortfolioDashboardTrafficNoticeTest {
     when(traffic.totalsByTrackedRepository(any(), any()))
         .thenReturn(List.of(totals(13L, "acme/complete"), totals(14L, "acme/missing")));
     PortfolioHighlightsService highlights = mock(PortfolioHighlightsService.class);
-    when(highlights.build(any(), any())).thenReturn(Highlights.none());
+    when(highlights.build(any(), any(), any(), any())).thenReturn(Highlights.none());
     ActivityClassifier activity = mock(ActivityClassifier.class);
     when(activity.classify(anyBoolean(), nullable(Instant.class)))
         .thenReturn(ActivityStatus.ACTIVE);

@@ -67,29 +67,42 @@ class PublicHtmlJdbcRepositoryIT extends AbstractPostgresTest {
 
   @Test
   void ownersDirectoryExcludesHiddenAndReservedAndPaginates() {
+    long statsHiddenRepoId =
+        insertRepo(
+            1005, "stats-hidden", "PUBLIC", true, true, "clock_timestamp() - interval '1 hour'");
+    jdbc.sql("UPDATE repository SET public_stats_enabled = FALSE WHERE id = :repo")
+        .param("repo", statsHiddenRepoId)
+        .update();
     jdbc.sql(
             """
             INSERT INTO repository_daily_stats (
               repository_id, stat_date, stars, forks, watchers, open_issues, contributors,
               contributor_logins_collected
-            ) VALUES (:repo, CURRENT_DATE - 1, 11, 2, 3, 0, 1, true)
+            ) VALUES
+              (:repo, CURRENT_DATE - 1, 11, 2, 3, 0, 1, true),
+              (:hidden, CURRENT_DATE - 1, 1000, 1000, 1000, 0, 1, true)
             """)
         .param("repo", publicRepoId)
+        .param("hidden", statsHiddenRepoId)
         .update();
     jdbc.sql(
             """
             INSERT INTO repository_daily_contributor_login (repository_id, stat_date, login)
-            VALUES (:repo, CURRENT_DATE - 1, 'alice')
+            VALUES
+              (:repo, CURRENT_DATE - 1, 'Alice'),
+              (:hidden, CURRENT_DATE - 1, 'hidden-user')
             """)
         .param("repo", publicRepoId)
+        .param("hidden", statsHiddenRepoId)
         .update();
 
     var page =
         repository.ownersDirectory("login", "asc", 0, 10, AGE_MS, Set.of("admin", "swagger"));
     assertThat(page).hasSize(1);
     assertThat(page.getFirst().get("login")).isEqualTo("public-owner");
-    assertThat(page.getFirst().get("repositories")).isEqualTo(1L);
+    assertThat(page.getFirst().get("repositories")).isEqualTo(2L);
     assertThat(page.getFirst().get("stars")).isEqualTo(11L);
+    assertThat(page.getFirst().get("contributors")).isEqualTo(1L);
 
     assertThat(
             repository.ownersDirectory("login", "asc", 1, 10, AGE_MS, Set.of("admin", "swagger")))
@@ -144,11 +157,12 @@ class PublicHtmlJdbcRepositoryIT extends AbstractPostgresTest {
             INSERT INTO repository (
               github_id, owner_id, name, full_name, visibility, default_branch,
               stars, watchers, forks, open_issues, contributors, tracking_enabled, account_accessible,
-              public_dashboard_enabled, public_traffic_enabled, visibility_verified_at
+              public_dashboard_enabled, public_traffic_enabled, public_stats_enabled,
+              visibility_verified_at
             ) VALUES (
               :githubId, :ownerId, :name, :fullName, :visibility, 'main',
               1, 1, 0, 0, 1, TRUE, TRUE,
-              :dashboard, :traffic,\
+              :dashboard, :traffic, :dashboard,\
             """
                 + verifiedAtSql
                 + """

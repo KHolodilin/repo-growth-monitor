@@ -60,10 +60,10 @@ public class CatalogController {
       String language,
       boolean fork,
       boolean archived,
-      int stars,
+      Integer stars,
       Integer watchers,
-      int forks,
-      int contributors,
+      Integer forks,
+      Integer contributors,
       int openIssues,
       boolean trackingEnabled,
       boolean accessible,
@@ -192,6 +192,9 @@ public class CatalogController {
     GitHubOwner owner = repositories.owner(repository.ownerId());
     boolean accessible = signals == null || signals.accessible();
     boolean trafficPermissionMissing = signals != null && signals.trafficPermissionMissing();
+    boolean statsReadable =
+        access.canSeePrivateRepositories()
+            || publication.allows(repository.id(), PublicationAccess.Module.STATS);
     String activityStatus =
         activity.classify(repository.archived(), repository.activityAt()).name();
     OwnerDetail ownerDetail =
@@ -213,10 +216,10 @@ public class CatalogController {
         repository.language(),
         repository.fork(),
         repository.archived(),
-        repository.stars(),
-        repository.watchers(),
-        repository.forks(),
-        repository.contributors(),
+        statsReadable ? repository.stars() : null,
+        statsReadable ? repository.watchers() : null,
+        statsReadable ? repository.forks() : null,
+        statsReadable ? repository.contributors() : null,
         repository.openIssues(),
         repository.trackingEnabled(),
         accessible,

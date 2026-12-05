@@ -21,8 +21,11 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import org.springframework.stereotype.Service;
 
@@ -122,64 +125,79 @@ public class StatsReadService {
 
   private History ownerHistory(List<Long> repositoryIds, String periodParam) {
     DashboardPeriod period = periodForStats(repositoryIds, periodParam);
-    TreeMap<LocalDate, int[]> byDate = new TreeMap<>();
-    int tipStars = 0;
-    int tipForks = 0;
-    int tipWatchers = 0;
-    int tipContributors = 0;
-    int tipCount = 0;
-    for (Long repositoryId : repositoryIds) {
-      List<RepositoryDailyStats> raw =
-          stats.dailyStatsHistory(repositoryId, period.allTime() ? null : period.from());
-      for (RepositoryDailyStats day : raw) {
-        if (day.statDate().isAfter(period.to())) {
-          continue;
-        }
-        int[] bucket = byDate.computeIfAbsent(day.statDate(), ignored -> new int[] {0, 0, 0, 0, 0});
-        bucket[0] += day.stars();
-        bucket[1] += day.forks();
-        bucket[2] += day.watchers();
-        bucket[3] += day.contributors();
-        bucket[4] += 1;
-      }
-      RepositoryDailyStats tip =
-          stats.latestDailyStatsOnOrBefore(repositoryId, period.to()).orElse(null);
-      if (tip != null) {
-        tipStars += tip.stars();
-        tipForks += tip.forks();
-        tipWatchers += tip.watchers();
-        tipContributors += tip.contributors();
-        tipCount++;
-      }
+    if (repositoryIds.isEmpty()) {
+      StatsMetricTotal missing = new StatsMetricTotal(null, null, null);
+      return new History(
+          PeriodParser.parse(period.value()),
+          new DateRange(period.from(), period.to()),
+          new StatsTotals(missing, missing, missing, missing),
+          List.of());
+    }
+    TreeMap<LocalDate, List<RepositoryStatDay>> byDate = new TreeMap<>();
+    for (RepositoryStatDay day : stats.dailyStats(repositoryIds, period.from(), period.to())) {
+      byDate.computeIfAbsent(day.date(), ignored -> new ArrayList<>()).add(day);
     }
     List<StatsHistoryPoint> points = new ArrayList<>();
     for (var entry : byDate.entrySet()) {
-      int[] v = entry.getValue();
-      boolean complete = v[4] == repositoryIds.size();
+      List<RepositoryStatDay> rows = entry.getValue();
+      boolean complete = rows.size() == repositoryIds.size();
+      Integer contributors =
+          complete && contributorsComplete(rows) ? uniqueContributorCount(rows) : null;
       points.add(
           new StatsHistoryPoint(
               entry.getKey(),
-              complete ? v[0] : null,
-              complete ? v[1] : null,
-              complete ? v[2] : null,
-              complete ? v[3] : null));
+              complete ? sum(rows, RepositoryStatDay::stars) : null,
+              complete ? sum(rows, RepositoryStatDay::forks) : null,
+              complete ? sum(rows, RepositoryStatDay::watchers) : null,
+              contributors));
     }
+    List<RepositoryStatDay> tips = stats.latestDailyStatsOnOrBefore(repositoryIds, period.to());
+    boolean complete = tips.size() == repositoryIds.size();
+    int tipStars = sum(tips, RepositoryStatDay::stars);
+    int tipForks = sum(tips, RepositoryStatDay::forks);
+    int tipWatchers = sum(tips, RepositoryStatDay::watchers);
+    Integer tipContributors = uniqueContributorCount(tips);
+    boolean contributorsComplete = complete && contributorsComplete(tips);
     // Owner tip uses summed per-repo tips; publish only when every readable repo has a tip.
     StatsTotals totals =
         ownerTotals(
-            tipCount == repositoryIds.size() ? tipStars : null,
-            tipCount == repositoryIds.size() ? tipForks : null,
-            tipCount == repositoryIds.size() ? tipWatchers : null,
-            tipCount == repositoryIds.size() ? tipContributors : null,
+            complete ? tipStars : null,
+            complete ? tipForks : null,
+            complete ? tipWatchers : null,
+            contributorsComplete ? tipContributors : null,
             tipStars,
             tipForks,
             tipWatchers,
-            tipContributors,
+            tipContributors == null ? 0 : tipContributors,
             points,
             period.allTime());
     Period resolved = PeriodParser.parse(period.value());
     DateRange range = new DateRange(period.from(), period.to());
     return new History(resolved, range, totals, points);
+  }
+
+  private static int sum(
+      List<RepositoryStatDay> rows, java.util.function.ToIntFunction<RepositoryStatDay> metric) {
+    return rows.stream().mapToInt(metric).sum();
+  }
+
+  private static boolean contributorsComplete(List<RepositoryStatDay> rows) {
+    return rows.stream().allMatch(row -> row.contributorLogins() != null);
+  }
+
+  private static Integer uniqueContributorCount(List<RepositoryStatDay> rows) {
+    if (rows.stream().noneMatch(row -> row.contributorLogins() != null)) {
+      return null;
+    }
+    Set<String> normalized = new HashSet<>();
+    rows.stream()
+        .map(RepositoryStatDay::contributorLogins)
+        .filter(java.util.Objects::nonNull)
+        .flatMap(List::stream)
+        .filter(login -> login != null && !login.isBlank())
+        .map(login -> login.trim().toLowerCase(Locale.ROOT))
+        .forEach(normalized::add);
+    return normalized.size();
   }
 
   private StatsKpiResponse toKpi(KpiScope scope, String scopeId, History history) {
