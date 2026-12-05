@@ -83,7 +83,12 @@ public class CatalogController {
       long id, long githubId, String login, String ownerType, String avatarUrl, String htmlUrl) {}
 
   public record Modules(
-      boolean dashboard, boolean traffic, boolean referrers, boolean paths, boolean topics) {}
+      boolean dashboard,
+      boolean traffic,
+      boolean stats,
+      boolean search,
+      boolean topics,
+      boolean growthEvents) {}
 
   public record RepositoryHealth(String repositoryId, Object health) {}
 
@@ -246,9 +251,10 @@ public class CatalogController {
     return new Modules(
         publication.allows(repositoryId, PublicationAccess.Module.DASHBOARD),
         publication.allows(repositoryId, PublicationAccess.Module.TRAFFIC),
-        publication.allows(repositoryId, PublicationAccess.Module.REFERRERS),
-        publication.allows(repositoryId, PublicationAccess.Module.PATHS),
-        publication.allows(repositoryId, PublicationAccess.Module.TOPICS));
+        publication.allows(repositoryId, PublicationAccess.Module.STATS),
+        publication.allows(repositoryId, PublicationAccess.Module.SEARCH),
+        publication.allows(repositoryId, PublicationAccess.Module.TOPICS),
+        publication.allows(repositoryId, PublicationAccess.Module.GROWTH_EVENTS));
   }
 
   private static CursorPage<RepositoryCard> page(

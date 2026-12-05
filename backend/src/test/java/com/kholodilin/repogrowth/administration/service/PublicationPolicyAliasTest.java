@@ -12,7 +12,7 @@ class PublicationPolicyAliasTest {
   @Test
   void nestedAliasesRoundTripToModelTypes() {
     PublicationService.Policy policy =
-        new PublicationService.Policy(true, false, true, false, true);
+        new PublicationService.Policy(true, false, true, false, true, false);
     PublicationPolicy model = policy.toModel();
     assertThat(model.dashboard()).isTrue();
     assertThat(PublicationService.Policy.from(model)).isEqualTo(policy);

@@ -124,7 +124,8 @@ class CollectOwnerScopeIT extends AbstractPostgresTest {
     long ownRun = failedTraffic(northstarRepoId, today, "own GitHub job error");
     long foreignRun = failedTraffic(atlasRepoId, today, "foreign GitHub job error");
     jdbc.update("UPDATE repository SET visibility_verified_at=now() WHERE id=?", atlasRepoId);
-    publication.publish(atlasRepoId, new PublicationService.Policy(true, true, true, true, true));
+    publication.publish(
+        atlasRepoId, new PublicationService.Policy(true, true, true, true, true, true));
 
     // First-collection aggregates must count only the authorized subset too.
     mvc.perform(get("/api/v1/dashboard").with(asAdmin()))

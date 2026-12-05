@@ -761,7 +761,7 @@ class PortfolioDashboardIT extends AbstractPostgresTest {
         .param("verified", java.sql.Timestamp.from(java.time.Instant.now(clock)))
         .update();
     publicationService.publish(
-        kafka.id(), new PublicationService.Policy(true, true, true, true, true));
+        kafka.id(), new PublicationService.Policy(true, true, true, true, true, true));
     jdbcClient
         .sql("UPDATE repository SET visibility = 'PRIVATE' WHERE id = :id")
         .param("id", outbox.id())

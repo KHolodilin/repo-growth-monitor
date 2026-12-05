@@ -1098,7 +1098,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
   @Test
   void publishedSearchProofIsCheckedAgainAtProductIngestion() {
     jdbc.update(
-        "INSERT INTO search_query(repository_id,name,query,enabled,result_limit,public_enabled) VALUES (?,'public rank','spring',true,50,true)",
+        "INSERT INTO search_query(repository_id,name,query,enabled,result_limit) VALUES (?,'public rank','spring',true,50)",
         repositoryId);
     var job = typedTask(TaskType.SEARCH_QUERY);
     assertThat(job.parameters().publicOnly()).isTrue();

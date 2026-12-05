@@ -47,16 +47,18 @@ public class PublicationJdbcRepository {
       long repositoryId,
       boolean dashboard,
       boolean traffic,
-      boolean referrers,
-      boolean paths,
-      boolean topics) {
+      boolean stats,
+      boolean search,
+      boolean topics,
+      boolean growthEvents) {
     jdbc.update(
-        "UPDATE repository SET public_dashboard_enabled=?,public_traffic_enabled=?,public_referrers_enabled=?,public_paths_enabled=?,public_topics_enabled=? WHERE id=?",
+        "UPDATE repository SET public_dashboard_enabled=?,public_traffic_enabled=?,public_stats_enabled=?,public_search_enabled=?,public_topics_enabled=?,public_growth_events_enabled=? WHERE id=?",
         dashboard,
         traffic,
-        referrers,
-        paths,
+        stats,
+        search,
         topics,
+        growthEvents,
         repositoryId);
   }
 
@@ -75,9 +77,10 @@ public class PublicationJdbcRepository {
         switch (module) {
           case DASHBOARD -> "public_dashboard_enabled";
           case TRAFFIC -> "public_traffic_enabled";
-          case REFERRERS -> "public_referrers_enabled";
-          case PATHS -> "public_paths_enabled";
+          case STATS -> "public_stats_enabled";
+          case SEARCH -> "public_search_enabled";
           case TOPICS -> "public_topics_enabled";
+          case GROWTH_EVENTS -> "public_growth_events_enabled";
         };
     return jdbc.queryForList(
         "SELECT o.login FROM repository r JOIN github_owner o ON o.id=r.owner_id WHERE r.id=? AND r."
@@ -86,15 +89,6 @@ public class PublicationJdbcRepository {
             + eligibleSql(),
         String.class,
         repositoryId,
-        verificationMaxAge.toMillis());
-  }
-
-  public List<String> queryEligibleOwnerLogins(long queryId, Duration verificationMaxAge) {
-    return jdbc.queryForList(
-        "SELECT o.login FROM search_query q JOIN repository r ON r.id=q.repository_id JOIN github_owner o ON o.id=r.owner_id WHERE q.id=? AND q.public_enabled AND "
-            + eligibleSql(),
-        String.class,
-        queryId,
         verificationMaxAge.toMillis());
   }
 
@@ -171,23 +165,40 @@ public class PublicationJdbcRepository {
         repositoryId);
   }
 
-  public List<Map<String, Object>> publicationAdminRow(long repositoryId) {
-    return jdbc.queryForList(
-        "SELECT (SELECT '/'||o.login||'/'||r.name FROM repository r JOIN github_owner o ON o.id=r.owner_id WHERE r.id=repository.id) AS \"canonicalPath\",public_dashboard_enabled,public_traffic_enabled,public_referrers_enabled,public_paths_enabled,public_topics_enabled,publication_revision,visibility_verified_at FROM repository WHERE id=?",
-        repositoryId);
+  public Optional<PublicationRow> publicationAdminRow(long repositoryId) {
+    List<PublicationRow> rows =
+        jdbc.query(
+            """
+            SELECT r.id,r.owner_id,'/'||o.login||'/'||r.name AS canonical_path,
+              o.login,r.publication_revision,r.public_dashboard_enabled,
+              r.public_traffic_enabled,r.public_stats_enabled,r.public_search_enabled,
+              r.public_topics_enabled,r.public_growth_events_enabled,r.visibility,
+              r.visibility_verified_at
+            FROM repository r
+            JOIN github_owner o ON o.id=r.owner_id
+            WHERE r.id=?
+            """,
+            (rs, rowNum) ->
+                new PublicationRow(
+                    rs.getLong("id"),
+                    rs.getLong("owner_id"),
+                    rs.getString("canonical_path"),
+                    rs.getString("login"),
+                    rs.getLong("publication_revision"),
+                    rs.getBoolean("public_dashboard_enabled"),
+                    rs.getBoolean("public_traffic_enabled"),
+                    rs.getBoolean("public_stats_enabled"),
+                    rs.getBoolean("public_search_enabled"),
+                    rs.getBoolean("public_topics_enabled"),
+                    rs.getBoolean("public_growth_events_enabled"),
+                    rs.getString("visibility"),
+                    SqlTime.instant(rs.getTimestamp("visibility_verified_at"))),
+            repositoryId);
+    return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
   }
 
   public void lockRepositoryId(long repositoryId) {
     jdbc.queryForList("SELECT id FROM repository WHERE id=? FOR UPDATE", repositoryId);
-  }
-
-  public List<Map<String, Object>> lockSearchQueryPublication(long queryId) {
-    return jdbc.queryForList(
-        "SELECT public_enabled,repository_id FROM search_query WHERE id=? FOR UPDATE", queryId);
-  }
-
-  public void updateSearchQueryPublicEnabled(long queryId, boolean enabled) {
-    jdbc.update("UPDATE search_query SET public_enabled=? WHERE id=?", enabled, queryId);
   }
 
   public void insertPublicationAudit(
@@ -206,4 +217,19 @@ public class PublicationJdbcRepository {
         afterPolicyJson,
         requestId);
   }
+
+  public record PublicationRow(
+      long repositoryId,
+      long ownerId,
+      String canonicalPath,
+      String ownerLogin,
+      long revision,
+      boolean dashboard,
+      boolean traffic,
+      boolean stats,
+      boolean search,
+      boolean topics,
+      boolean growthEvents,
+      String visibility,
+      Instant visibilityVerifiedAt) {}
 }
