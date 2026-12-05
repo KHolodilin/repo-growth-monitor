@@ -11,6 +11,7 @@ WORKDIR /build
 COPY pom.xml ./
 COPY .mvn/ ./.mvn/
 COPY checkstyle.xml ./
+COPY pmd-ruleset.xml ./
 COPY collector-contracts/ ./collector-contracts/
 COPY backend/ ./backend/
 COPY --from=frontend /frontend/dist ./backend/src/main/resources/static
