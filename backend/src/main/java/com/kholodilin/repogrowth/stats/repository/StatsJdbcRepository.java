@@ -318,7 +318,7 @@ public class StatsJdbcRepository {
         .list();
   }
 
-  private static RepositoryStatDay repositoryStatDay(java.sql.ResultSet rs, int rowNum)
+  private static RepositoryStatDay repositoryStatDay(java.sql.ResultSet rs, int ignoredRowNum)
       throws java.sql.SQLException {
     return new RepositoryStatDay(
         rs.getLong("repository_id"),

@@ -85,7 +85,7 @@ public class StatsReadService {
   }
 
   /** Portfolio dashboard: tip stars delta scoped to an explicit repository id set. */
-  public Long starsChangeSince(LocalDate fromInclusive, java.util.Set<Long> repositoryIds) {
+  public Long starsChangeSince(LocalDate fromInclusive, Set<Long> repositoryIds) {
     return stats.starsChangeSince(fromInclusive, repositoryIds);
   }
 

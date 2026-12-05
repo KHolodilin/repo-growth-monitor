@@ -8,9 +8,6 @@ import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.service.BadgePublicationImpact;
-import com.kholodilin.repogrowth.common.service.BadgePublicationImpact.AffectedBadge;
-import com.kholodilin.repogrowth.common.service.BadgePublicationImpact.Confirmation;
-import com.kholodilin.repogrowth.common.service.BadgePublicationImpact.Policy;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -45,8 +42,12 @@ public class BadgePublicationImpactAdapter implements BadgePublicationImpact {
   }
 
   @Override
-  public List<AffectedBadge> findAffected(
-      long ownerId, long repositoryId, Policy current, Policy proposed, boolean lockRows) {
+  public List<BadgePublicationImpact.AffectedBadge> findAffected(
+      long ownerId,
+      long repositoryId,
+      BadgePublicationImpact.Policy current,
+      BadgePublicationImpact.Policy proposed,
+      boolean lockRows) {
     if (lockRows) {
       badges.lockOwner(ownerId);
     }
@@ -54,7 +55,7 @@ public class BadgePublicationImpactAdapter implements BadgePublicationImpact {
     if (repository.ownerId() != ownerId) {
       return List.of();
     }
-    List<AffectedBadge> affected = new ArrayList<>();
+    List<BadgePublicationImpact.AffectedBadge> affected = new ArrayList<>();
     for (BadgeRecord badge : badges.listPublishedByOwner(ownerId, lockRows)) {
       BadgeConfig config = codec.read(badge.badgeType(), badge.configJson());
       Set<BadgePublicationDependencyResolver.Module> modules =
@@ -69,7 +70,7 @@ public class BadgePublicationImpactAdapter implements BadgePublicationImpact {
         continue;
       }
       affected.add(
-          new AffectedBadge(
+          new BadgePublicationImpact.AffectedBadge(
               badge.id(),
               badge.publicId(),
               name(badge),
@@ -83,9 +84,10 @@ public class BadgePublicationImpactAdapter implements BadgePublicationImpact {
   }
 
   @Override
-  public void unpublish(List<Confirmation> confirmed, long actorId, String changeId) {
+  public void unpublish(
+      List<BadgePublicationImpact.Confirmation> confirmed, long actorId, String changeId) {
     List<String> invalidated = new ArrayList<>();
-    for (Confirmation confirmation : confirmed) {
+    for (BadgePublicationImpact.Confirmation confirmation : confirmed) {
       BadgeRecord before =
           badges
               .findById(confirmation.id())
@@ -120,7 +122,8 @@ public class BadgePublicationImpactAdapter implements BadgePublicationImpact {
     return json.writeValueAsString(value);
   }
 
-  private static boolean allows(Policy policy, BadgePublicationDependencyResolver.Module module) {
+  private static boolean allows(
+      BadgePublicationImpact.Policy policy, BadgePublicationDependencyResolver.Module module) {
     if (!policy.dashboard()) {
       return false;
     }
