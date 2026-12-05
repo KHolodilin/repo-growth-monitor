@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.badges.service;
 
+import com.kholodilin.repogrowth.administration.service.PublicationService;
 import com.kholodilin.repogrowth.badges.model.BadgeFormat;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.BadgePeriods;
@@ -75,9 +76,16 @@ public class BadgeConfigValidator {
           BadgeMetric.REPOSITORIES);
 
   private final RepositoryService repositories;
+  private final PublicationService publication;
+  private final BadgePublicationDependencyResolver dependencies;
 
-  public BadgeConfigValidator(RepositoryService repositories) {
+  public BadgeConfigValidator(
+      RepositoryService repositories,
+      PublicationService publication,
+      BadgePublicationDependencyResolver dependencies) {
     this.repositories = repositories;
+    this.publication = publication;
+    this.dependencies = dependencies;
   }
 
   public Period requirePeriod(String raw) {
@@ -118,6 +126,7 @@ public class BadgeConfigValidator {
       case TopRepositoriesConfig c -> validateTop(c, ownerId, repositoryId);
       case ViewCounterConfig c -> validateViewCounter(repositoryId);
     }
+    validatePublication(type, config, ownerId, repositoryId);
   }
 
   private void validateProfile(ProfileBadgeConfig config, Long repositoryId) {
@@ -207,5 +216,48 @@ public class BadgeConfigValidator {
         throw ApiException.validation("Duplicate metric: " + metric);
       }
     }
+  }
+
+  private void validatePublication(
+      BadgeType type, BadgeConfig config, long ownerId, Long repositoryId) {
+    List<Set<BadgePublicationDependencyResolver.Module>> groups = dependencies.sourceGroups(config);
+    if (groups.isEmpty()) {
+      return;
+    }
+    List<Repository> candidates = dependencies.candidates(type, config, ownerId, repositoryId);
+    if (candidates.isEmpty()) {
+      throw ApiException.validation("Badge has no publicly available repository source");
+    }
+    boolean everyCandidateRequired =
+        type == BadgeType.REPOSITORY
+            || (config instanceof TopRepositoriesConfig top
+                && top.selectionMode() == TopRepositoriesConfig.SelectionMode.MANUAL);
+    if (everyCandidateRequired) {
+      for (Repository candidate : candidates) {
+        for (Set<BadgePublicationDependencyResolver.Module> group : groups) {
+          requireAllowed(candidate.id(), group);
+        }
+      }
+      return;
+    }
+    for (Set<BadgePublicationDependencyResolver.Module> group : groups) {
+      if (candidates.stream().noneMatch(candidate -> allowed(candidate.id(), group))) {
+        throw ApiException.validation("Required public badge data is not published");
+      }
+    }
+  }
+
+  private void requireAllowed(
+      long repositoryId, Set<BadgePublicationDependencyResolver.Module> modules) {
+    if (!allowed(repositoryId, modules)) {
+      throw ApiException.validation("Required public badge data is not published");
+    }
+  }
+
+  private boolean allowed(
+      long repositoryId, Set<BadgePublicationDependencyResolver.Module> modules) {
+    return modules.stream()
+        .allMatch(module ->
+            publication.allows(repositoryId, PublicationService.Module.valueOf(module.name())));
   }
 }

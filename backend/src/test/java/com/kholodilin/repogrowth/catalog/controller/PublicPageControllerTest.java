@@ -51,20 +51,20 @@ class PublicPageControllerTest {
   void aliasesRedirectPreserveNestedSpaSuffix() throws Exception {
     when(pages.resolve("/Old/project"))
         .thenReturn(new PublicationAccess.Resolved(1, 2L, "/Alpha/new-project", true));
-    when(pages.scope("Old", "project", PublicationAccess.Module.PATHS))
+    when(pages.scope("Old", "project", PublicationAccess.Module.TRAFFIC))
         .thenReturn(java.util.List.of(2L));
     mvc.perform(get("/Old/project/traffic/history?kind=paths&period=7d").accept("text/html"))
         .andExpect(status().isPermanentRedirect())
         .andExpect(
             header().string("Location", "/Alpha/new-project/traffic/history?kind=paths&period=7d"));
-    verify(pages).scope("Old", "project", PublicationAccess.Module.PATHS);
+    verify(pages).scope("Old", "project", PublicationAccess.Module.TRAFFIC);
   }
 
   @Test
   void nestedSpaRoutesRequirePublishedParentAndDefinition() throws Exception {
     when(pages.resolve("/Alpha/project"))
         .thenReturn(new PublicationAccess.Resolved(1, 2L, "/Alpha/project", false));
-    when(pages.scope("Alpha", "project", PublicationAccess.Module.REFERRERS))
+    when(pages.scope("Alpha", "project", PublicationAccess.Module.TRAFFIC))
         .thenReturn(java.util.List.of(2L));
     mvc.perform(get("/Alpha/project/traffic/history?kind=referrers").accept("text/html"))
         .andExpect(status().isOk());

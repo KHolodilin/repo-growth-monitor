@@ -83,7 +83,65 @@ public class PublicHtmlJdbcRepository {
     String query =
         "WITH published AS (SELECT r.* FROM repository r JOIN github_owner o ON o.id=r.owner_id WHERE "
             + gateSql()
-            + " AND lower(o.login) NOT IN (:reserved) AND lower(o.login) NOT LIKE 'swagger-ui%' AND o.login ~ '^[A-Za-z0-9][A-Za-z0-9-]{0,99}$'),latest AS (SELECT DISTINCT ON (s.repository_id) s.* FROM repository_daily_stats s JOIN published p ON p.id=s.repository_id WHERE s.stat_date<=CURRENT_DATE ORDER BY s.repository_id,s.stat_date DESC),totals AS (SELECT p.owner_id,count(*) AS repositories,count(s.repository_id)=count(*) AS complete,CASE WHEN count(s.repository_id)=count(*) THEN sum(s.stars) END AS stars,CASE WHEN count(s.repository_id)=count(*) THEN sum(s.forks) END AS forks,CASE WHEN count(s.repository_id)=count(*) THEN sum(s.watchers) END AS watchers FROM published p LEFT JOIN latest s ON s.repository_id=p.id GROUP BY p.owner_id),contributors AS (SELECT p.owner_id,count(DISTINCT lower(c.login)) AS known,bool_and(coalesce(s.contributor_logins_collected,false) AND s.contributors=(SELECT count(*) FROM repository_daily_contributor_login x WHERE x.repository_id=s.repository_id AND x.stat_date=s.stat_date)) AS complete FROM published p LEFT JOIN latest s ON s.repository_id=p.id LEFT JOIN repository_daily_contributor_login c ON c.repository_id=s.repository_id AND c.stat_date=s.stat_date GROUP BY p.owner_id) SELECT o.id AS \"ownerId\",o.login,o.owner_type AS type,'/'||o.login AS \"canonicalPath\",t.repositories,t.stars,t.forks,t.watchers,t.complete,CASE WHEN c.complete THEN c.known END AS contributors,c.complete AS \"contributorsComplete\" FROM totals t JOIN github_owner o ON o.id=t.owner_id JOIN contributors c ON c.owner_id=o.id ORDER BY "
+            +
+"""
+ AND lower(o.login) NOT IN (:reserved)
+ AND lower(o.login) NOT LIKE 'swagger-ui%'
+ AND o.login ~ '^[A-Za-z0-9][A-Za-z0-9-]{0,99}$'),
+owner_totals AS (
+  SELECT owner_id,count(*) AS repositories
+  FROM published
+  GROUP BY owner_id
+),
+stats_published AS (
+  SELECT * FROM published WHERE public_stats_enabled
+),
+latest AS (
+  SELECT DISTINCT ON (s.repository_id) s.*
+  FROM repository_daily_stats s
+  JOIN stats_published p ON p.id=s.repository_id
+  WHERE s.stat_date<=CURRENT_DATE
+  ORDER BY s.repository_id,s.stat_date DESC
+),
+totals AS (
+  SELECT p.owner_id,
+         count(s.repository_id)=count(*) AS complete,
+         CASE WHEN count(s.repository_id)=count(*) THEN sum(s.stars) END AS stars,
+         CASE WHEN count(s.repository_id)=count(*) THEN sum(s.forks) END AS forks,
+         CASE WHEN count(s.repository_id)=count(*) THEN sum(s.watchers) END AS watchers
+  FROM stats_published p
+  LEFT JOIN latest s ON s.repository_id=p.id
+  GROUP BY p.owner_id
+),
+contributors AS (
+  SELECT p.owner_id,
+         count(DISTINCT lower(btrim(c.login)))
+           FILTER (WHERE c.login IS NOT NULL AND btrim(c.login)<>'') AS known,
+         bool_and(
+           coalesce(s.contributor_logins_collected,false)
+           AND s.contributors=(
+             SELECT count(*)
+             FROM repository_daily_contributor_login x
+             WHERE x.repository_id=s.repository_id AND x.stat_date=s.stat_date
+           )
+         ) AS complete
+  FROM stats_published p
+  LEFT JOIN latest s ON s.repository_id=p.id
+  LEFT JOIN repository_daily_contributor_login c
+    ON c.repository_id=s.repository_id AND c.stat_date=s.stat_date
+  GROUP BY p.owner_id
+)
+SELECT o.id AS "ownerId",o.login,o.owner_type AS type,
+       '/'||o.login AS "canonicalPath",ot.repositories,
+       t.stars,t.forks,t.watchers,t.complete,
+       CASE WHEN c.complete THEN c.known END AS contributors,
+       c.complete AS "contributorsComplete"
+FROM owner_totals ot
+JOIN github_owner o ON o.id=ot.owner_id
+LEFT JOIN totals t ON t.owner_id=o.id
+LEFT JOIN contributors c ON c.owner_id=o.id
+"""
+            + " ORDER BY "
             + column
             + " "
             + order

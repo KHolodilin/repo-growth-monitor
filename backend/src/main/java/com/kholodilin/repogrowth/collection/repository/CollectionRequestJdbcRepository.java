@@ -387,7 +387,9 @@ public class CollectionRequestJdbcRepository {
   public boolean searchPublic(long queryId) {
     return Boolean.TRUE.equals(
         jdbc.queryForObject(
-            "SELECT public_enabled FROM search_query WHERE id=?", Boolean.class, queryId));
+            "SELECT r.public_dashboard_enabled AND r.public_search_enabled FROM search_query q JOIN repository r ON r.id=q.repository_id WHERE q.id=?",
+            Boolean.class,
+            queryId));
   }
 
   public boolean topicsPublic(long repositoryId) {

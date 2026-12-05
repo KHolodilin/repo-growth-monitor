@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.kholodilin.repogrowth.badges.model.BadgeRecord;
@@ -130,6 +132,26 @@ class BadgeJdbcRepositoryTest {
     assertThat(repo.deleteById(5L)).isTrue();
     when(jdbc.update(anyString(), eq(6L))).thenReturn(0);
     assertThat(repo.deleteById(6L)).isFalse();
+  }
+
+  @Test
+  void impactListIncludesKitBadgesAndUnpublishUsesVersion() {
+    when(jdbc.query(contains("published=true"), any(RowMapper.class), eq(9L)))
+        .thenReturn(List.of(mapped));
+    assertThat(repo.listPublishedByOwner(9L, true)).containsExactly(mapped);
+    verify(jdbc).query(contains("ORDER BY id FOR UPDATE"), any(RowMapper.class), eq(9L));
+
+    when(jdbc.update(anyString(), eq(5L), eq(2L))).thenReturn(1);
+    when(jdbc.query(anyString(), any(RowMapper.class), eq(5L))).thenReturn(List.of(mapped));
+    assertThat(repo.unpublish(5L, 2L)).contains(mapped);
+    when(jdbc.update(anyString(), eq(5L), eq(1L))).thenReturn(0);
+    assertThat(repo.unpublish(5L, 1L)).isEmpty();
+
+    repo.lockOwner(9L);
+    verify(jdbc).queryForList(contains("github_owner"), eq(9L));
+    repo.insertPublicationAudit(7L, 5L, "{}", "{}", "change");
+    verify(jdbc)
+        .update(contains("publication_audit"), eq(7L), eq(5L), eq("{}"), eq("{}"), eq("change"));
   }
 
   @Test

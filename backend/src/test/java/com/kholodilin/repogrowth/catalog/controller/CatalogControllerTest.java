@@ -142,9 +142,10 @@ class CatalogControllerTest {
     when(activity.classify(false, repository.activityAt())).thenReturn(ActivityStatus.ACTIVE);
     when(publication.allows(13L, PublicationAccess.Module.DASHBOARD)).thenReturn(true);
     when(publication.allows(13L, PublicationAccess.Module.TRAFFIC)).thenReturn(true);
-    when(publication.allows(13L, PublicationAccess.Module.REFERRERS)).thenReturn(false);
-    when(publication.allows(13L, PublicationAccess.Module.PATHS)).thenReturn(false);
+    when(publication.allows(13L, PublicationAccess.Module.STATS)).thenReturn(false);
+    when(publication.allows(13L, PublicationAccess.Module.SEARCH)).thenReturn(false);
     when(publication.allows(13L, PublicationAccess.Module.TOPICS)).thenReturn(true);
+    when(publication.allows(13L, PublicationAccess.Module.GROWTH_EVENTS)).thenReturn(false);
 
     mockMvc
         .perform(get("/api/v1/repositories/13"))
@@ -152,7 +153,10 @@ class CatalogControllerTest {
         .andExpect(jsonPath("$.id").value(13))
         .andExpect(jsonPath("$.githubId").value(99))
         .andExpect(jsonPath("$.fullName").value("acme/outbox"))
-        .andExpect(jsonPath("$.stars").value(21))
+        .andExpect(jsonPath("$.stars").isEmpty())
+        .andExpect(jsonPath("$.watchers").isEmpty())
+        .andExpect(jsonPath("$.forks").isEmpty())
+        .andExpect(jsonPath("$.contributors").isEmpty())
         .andExpect(jsonPath("$.trackingEnabled").value(true))
         .andExpect(jsonPath("$.accessible").value(true))
         .andExpect(jsonPath("$.trafficPermissionMissing").value(false))
@@ -162,7 +166,8 @@ class CatalogControllerTest {
         .andExpect(jsonPath("$.owner.id").value(1))
         .andExpect(jsonPath("$.owner.login").value("acme"))
         .andExpect(jsonPath("$.modules.topics").value(true))
-        .andExpect(jsonPath("$.modules.referrers").value(false));
+        .andExpect(jsonPath("$.modules.stats").value(false))
+        .andExpect(jsonPath("$.modules.growthEvents").value(false));
   }
 
   @Test

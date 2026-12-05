@@ -2,9 +2,12 @@ package com.kholodilin.repogrowth.badges.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.kholodilin.repogrowth.administration.service.PublicationService;
 import com.kholodilin.repogrowth.badges.model.BadgeFormat;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
@@ -27,12 +30,16 @@ import org.junit.jupiter.api.Test;
 
 class BadgeConfigValidatorTest {
   RepositoryService repositories;
+  PublicationService publication;
   BadgeConfigValidator validator;
 
   @BeforeEach
   void setUp() {
     repositories = mock(RepositoryService.class);
-    validator = new BadgeConfigValidator(repositories);
+    publication = mock(PublicationService.class);
+    validator =
+        new BadgeConfigValidator(
+            repositories, publication, new BadgePublicationDependencyResolver(repositories));
     when(repositories.owner(1L))
         .thenReturn(
             new GitHubOwner(
@@ -43,6 +50,16 @@ class BadgeConfigValidatorTest {
     when(repositories.get(13L)).thenReturn(repo(13L, 1L));
     when(repositories.get(14L)).thenReturn(repo(14L, 1L));
     when(repositories.get(99L)).thenReturn(repo(99L, 2L));
+    when(repositories.list(false))
+        .thenReturn(
+            List.of(
+                repo(10L, 1L),
+                repo(11L, 1L),
+                repo(12L, 1L),
+                repo(13L, 1L),
+                repo(14L, 1L),
+                repo(99L, 2L)));
+    when(publication.allows(anyLong(), any(PublicationService.Module.class))).thenReturn(true);
   }
 
   @Test
@@ -382,6 +399,29 @@ class BadgeConfigValidatorTest {
         .isInstanceOf(ApiException.class);
     assertThatThrownBy(() -> validator.validate(BadgeType.PROFILE, null, 1L, null, Period.D30))
         .isInstanceOf(ApiException.class);
+  }
+
+  @Test
+  void rejectsForbiddenSourcesButAllowsIndependentProfileViews() {
+    when(publication.allows(10L, PublicationService.Module.TRAFFIC)).thenReturn(false);
+    assertThatThrownBy(() ->
+            validator.validate(
+                BadgeType.REPOSITORY,
+                new RepositoryBadgeConfig(
+                    BadgeFormat.COMPACT, List.of(BadgeMetric.VIEWS), false, false, true),
+                1L,
+                10L,
+                Period.D30))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("not published");
+
+    validator.validate(
+        BadgeType.PROFILE,
+        new ProfileBadgeConfig(
+            BadgeFormat.COMPACT, List.of(BadgeMetric.PROFILE_VIEWS), false, false, true, true),
+        1L,
+        null,
+        Period.D30);
   }
 
   private static Repository repo(long id, long ownerId) {

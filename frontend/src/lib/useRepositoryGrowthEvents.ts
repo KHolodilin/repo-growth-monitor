@@ -42,12 +42,12 @@ function bindGrowthEventsRequest(
  * Loads repository growth events with generation + abort guards so period/repo
  * changes and overlapping onChanged reloads cannot apply stale success/error.
  */
-export function useRepositoryGrowthEvents(repositoryId: number, period: string) {
-  const loadKey = `${repositoryId}:${period}`;
+export function useRepositoryGrowthEvents(repositoryId: number, period: string, enabled = true) {
+  const loadKey = `${repositoryId}:${period}:${enabled}`;
   const [seenKey, setSeenKey] = useState(loadKey);
   const [events, setEvents] = useState<GrowthEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
   const requestVersion = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -55,7 +55,7 @@ export function useRepositoryGrowthEvents(repositoryId: number, period: string) 
     setSeenKey(loadKey);
     setEvents([]);
     setError(null);
-    setLoading(true);
+    setLoading(enabled);
   }
 
   const begin = useCallback(() => {
@@ -83,6 +83,11 @@ export function useRepositoryGrowthEvents(repositoryId: number, period: string) 
   );
 
   useEffect(() => {
+    if (!enabled) {
+      requestVersion.current += 1;
+      abortRef.current?.abort();
+      return;
+    }
     const { version, abort } = begin();
     void follow(version, abort);
     return () => {
@@ -90,13 +95,14 @@ export function useRepositoryGrowthEvents(repositoryId: number, period: string) 
       // Cancel whichever request is current, including one started by reload().
       abortRef.current?.abort();
     };
-  }, [begin, follow]);
+  }, [begin, enabled, follow]);
 
   const reload = useCallback(() => {
+    if (!enabled) return;
     const { version, abort } = begin();
     setLoading(true);
     void follow(version, abort);
-  }, [begin, follow]);
+  }, [begin, enabled, follow]);
 
   return { events, error, loading, reload };
 }

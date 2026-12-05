@@ -2,6 +2,8 @@ package com.kholodilin.repogrowth.administration.service;
 
 import static org.assertj.core.api.Assertions.*;
 
+import com.kholodilin.repogrowth.administration.model.PublicationModule;
+import com.kholodilin.repogrowth.administration.model.PublicationPolicy;
 import com.kholodilin.repogrowth.common.model.PublicRoutes;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
 import java.time.*;
@@ -37,7 +39,7 @@ class PublicationIT extends AbstractPostgresTest {
 
   void publish() {
     service.verify(repo, 202, "PUBLIC", Instant.now());
-    service.publish(repo, new PublicationService.Policy(true, true, false, false, true));
+    service.publish(repo, new PublicationService.Policy(true, true, false, false, true, false));
   }
 
   @Test
@@ -57,7 +59,7 @@ class PublicationIT extends AbstractPostgresTest {
     assertThat(resolved.canonicalPath()).isEqualTo("/ExampleOrg/Project");
     assertThat(resolved.redirect()).isTrue();
     assertThat(service.resolve("/ExampleOrg").ownerId()).isEqualTo(owner);
-    service.publish(repo, new PublicationService.Policy(false, true, false, false, true));
+    service.publish(repo, new PublicationService.Policy(false, true, false, false, true, false));
     assertThatThrownBy(() -> service.resolve("/ExampleOrg/Project")).hasMessage("Page not found");
   }
 
@@ -157,7 +159,7 @@ class PublicationIT extends AbstractPostgresTest {
         }) assertThatThrownBy(() -> service.resolve(path)).hasMessage("Page not found");
     long badge = insert(404, "badge");
     service.verify(badge, 404, "PUBLIC", Instant.now());
-    service.publish(badge, new PublicationService.Policy(true, false, false, false, false));
+    service.publish(badge, new PublicationService.Policy(true, false, false, false, false, false));
     assertThat(service.resolve("/ExampleOrg/badge").repositoryId()).isEqualTo(badge);
   }
 
@@ -182,7 +184,8 @@ class PublicationIT extends AbstractPostgresTest {
   void reservedOwnerCannotBePublished() {
     jdbc.update("UPDATE github_owner SET login='admin' WHERE id=?", owner);
     assertThatThrownBy(() ->
-            service.publish(repo, new PublicationService.Policy(true, false, false, false, false)))
+            service.publish(
+                repo, new PublicationService.Policy(true, false, false, false, false, false)))
         .hasMessageContaining("reserved");
   }
 
@@ -190,24 +193,23 @@ class PublicationIT extends AbstractPostgresTest {
   void moduleAndQueryPublicationNeverBypassParent() {
     publish();
     assertThat(service.allows(repo, PublicationService.Module.TRAFFIC)).isTrue();
-    assertThat(service.allows(repo, PublicationService.Module.PATHS)).isFalse();
+    assertThat(service.allows(repo, PublicationService.Module.SEARCH)).isFalse();
     long query =
         jdbc.queryForObject(
             "INSERT INTO search_query(repository_id,name,query,enabled,result_limit) VALUES (?,'query','stars:>1',true,50) RETURNING id",
             Long.class,
             repo);
-    assertThat(service.queryEligible(query)).isFalse();
     long before =
         jdbc.queryForObject(
             "SELECT publication_revision FROM repository WHERE id=?", Long.class, repo);
-    jdbc.update("UPDATE search_query SET public_enabled=true WHERE id=?", query);
-    assertThat(service.queryEligible(query)).isTrue();
+    service.publish(repo, new PublicationService.Policy(true, true, false, true, true, false));
+    assertThat(service.allows(repo, PublicationService.Module.SEARCH)).isTrue();
     assertThat(
             jdbc.queryForObject(
                 "SELECT publication_revision FROM repository WHERE id=?", Long.class, repo))
         .isGreaterThan(before);
-    service.publish(repo, new PublicationService.Policy(false, true, true, true, true));
-    assertThat(service.queryEligible(query)).isFalse();
+    service.publish(repo, new PublicationService.Policy(false, true, true, true, true, true));
+    assertThat(service.allows(repo, PublicationService.Module.SEARCH)).isFalse();
     assertThat(service.allows(repo, PublicationService.Module.TRAFFIC)).isFalse();
   }
 
@@ -222,7 +224,7 @@ class PublicationIT extends AbstractPostgresTest {
             jdbc.queryForObject(
                 "SELECT publication_revision FROM repository WHERE id=?", Long.class, repo))
         .isEqualTo(revision);
-    service.publish(repo, new PublicationService.Policy(true, false, false, false, true));
+    service.publish(repo, new PublicationService.Policy(true, false, false, false, true, false));
     assertThat(
             jdbc.queryForObject(
                 "SELECT publication_revision FROM repository WHERE id=?", Long.class, repo))
@@ -243,8 +245,128 @@ class PublicationIT extends AbstractPostgresTest {
     jdbc.update("UPDATE github_owner SET login='NewOrg' WHERE id=?", owner);
     long added = insert(909, "Later");
     service.verify(added, 909, "PUBLIC", Instant.now());
-    service.publish(added, new PublicationService.Policy(true, false, false, false, false));
+    service.publish(added, new PublicationService.Policy(true, false, false, false, false, false));
     jdbc.update("UPDATE repository SET name='Latest' WHERE id=?", added);
     assertThat(service.resolve("/ExampleOrg/Later").canonicalPath()).isEqualTo("/NewOrg/Latest");
+  }
+
+  @Test
+  void impactIncludesTypedAggregateTopAndKitDependenciesAndApplyIsAtomic() {
+    service.verify(repo, 202, "PUBLIC", Instant.now());
+    PublicationPolicy current = new PublicationPolicy(true, true, true, false, false, false);
+    service.publish(repo, current);
+    long kit =
+        jdbc.queryForObject(
+            """
+            INSERT INTO badge_kit(public_id,owner_id,config_json)
+            VALUES ('kit-impact',?,'{}') RETURNING id
+            """,
+            Long.class,
+            owner);
+    long direct =
+        insertBadge(
+            "impact-direct",
+            "REPOSITORY",
+            repo,
+            null,
+            """
+            {"format":"COMPACT","metrics":["VIEWS"],"name":"Direct views"}
+            """);
+    long aggregate =
+        insertBadge(
+            "impact-kit-profile",
+            "PROFILE",
+            null,
+            kit,
+            """
+            {"format":"COMPACT","metrics":["VIEWS","PROFILE_VIEWS"],"name":"Kit traffic"}
+            """);
+    long top =
+        insertBadge(
+            "impact-top",
+            "TOP_REPOSITORIES",
+            null,
+            null,
+            """
+            {"count":3,"selectionMode":"AUTOMATIC","rankBy":"VIEWS","name":"Top views"}
+            """);
+    long independent =
+        insertBadge(
+            "impact-counter",
+            "VIEW_COUNTER",
+            null,
+            null,
+            """
+            {"label":"Profile views","name":"Independent"}
+            """);
+    jdbc.update("UPDATE badge SET load_count=13,click_count=7 WHERE id=?", aggregate);
+
+    long revision = service.adminPublication(repo).revision();
+    PublicationPolicy proposed = new PublicationPolicy(true, false, true, false, false, false);
+    PublicationService.PublicationImpact impact = service.impact(repo, owner, proposed, revision);
+    assertThat(impact.affectedBadges())
+        .extracting(affected -> affected.id())
+        .containsExactlyInAnyOrder(direct, aggregate, top);
+    assertThat(impact.affectedBadges())
+        .allSatisfy(
+            affected -> assertThat(affected.reasons()).containsExactly(PublicationModule.TRAFFIC));
+
+    service.apply(
+        repo,
+        proposed,
+        revision,
+        impact.fingerprint(),
+        impact.affectedBadges().stream().map(affected -> affected.confirmation()).toList(),
+        77L,
+        owner,
+        "impact-change");
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT id FROM badge WHERE id IN (?,?,?) AND published=false",
+                Long.class,
+                direct,
+                aggregate,
+                top))
+        .containsExactlyInAnyOrder(direct, aggregate, top);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT published FROM badge WHERE id=?", Boolean.class, independent))
+        .isTrue();
+    assertThat(
+            jdbc.queryForMap(
+                "SELECT public_id,config_json,load_count,click_count FROM badge WHERE id=?",
+                aggregate))
+        .containsEntry("public_id", "impact-kit-profile")
+        .containsEntry("load_count", 13L)
+        .containsEntry("click_count", 7L);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM publication_audit WHERE entity_type='BADGE' AND request_id='impact-change'",
+                Integer.class))
+        .isEqualTo(3);
+
+    service.publish(repo, current);
+    assertThat(
+            jdbc.queryForObject("SELECT published FROM badge WHERE id=?", Boolean.class, aggregate))
+        .isFalse();
+  }
+
+  private long insertBadge(
+      String publicId, String type, Long repositoryId, Long kitId, String config) {
+    return jdbc.queryForObject(
+        """
+        INSERT INTO badge(
+          public_id,owner_id,repository_id,kit_id,badge_type,theme,period,config_json,published)
+        VALUES (?,?,?,? ,?,'LIGHT','30d',?,true)
+        RETURNING id
+        """,
+        Long.class,
+        publicId,
+        owner,
+        repositoryId,
+        kitId,
+        type,
+        config);
   }
 }

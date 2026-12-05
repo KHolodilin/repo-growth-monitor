@@ -44,9 +44,10 @@ function toSwitcherCard(repo: Repository) {
     modules: {
       dashboard: true,
       traffic: true,
-      referrers: true,
-      paths: true,
+      stats: true,
+      search: true,
       topics: true,
+      growthEvents: true,
     },
   };
 }
@@ -110,9 +111,10 @@ export function respondCatalogResolve(url: string, repositoryId: string | number
           modules: {
             dashboard: true,
             traffic: true,
-            referrers: true,
-            paths: true,
+            stats: true,
+            search: true,
             topics: true,
+            growthEvents: true,
           },
         },
       ],

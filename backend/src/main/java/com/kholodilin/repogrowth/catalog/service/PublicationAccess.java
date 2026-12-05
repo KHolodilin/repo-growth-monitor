@@ -11,16 +11,15 @@ public interface PublicationAccess {
   enum Module {
     DASHBOARD,
     TRAFFIC,
-    REFERRERS,
-    PATHS,
-    TOPICS
+    STATS,
+    SEARCH,
+    TOPICS,
+    GROWTH_EVENTS
   }
 
   boolean allows(long repositoryId, Module module);
 
   List<Long> filterReadable(Collection<Long> repositoryIds, Module module);
-
-  boolean queryEligible(long queryId);
 
   record Resolved(long ownerId, Long repositoryId, String canonicalPath, boolean redirect) {}
 

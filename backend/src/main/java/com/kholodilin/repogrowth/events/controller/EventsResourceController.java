@@ -59,7 +59,7 @@ public class EventsResourceController {
                 .filter(repo -> repo.ownerId() == ownerId)
                 .map(Repository::id)
                 .toList(),
-            PublicationService.Module.DASHBOARD);
+            PublicationService.Module.GROWTH_EVENTS);
     if (readable.isEmpty()) {
       throw ApiException.notFound("Owner not found");
     }
@@ -74,7 +74,7 @@ public class EventsResourceController {
   @GetMapping("/repositories/{repositoryId}/growth-events")
   public List<GrowthEvent> list(
       @PathVariable long repositoryId, @RequestParam(defaultValue = "7d") String period) {
-    access.requireReadable(repositoryId, PublicationService.Module.DASHBOARD);
+    access.requireReadable(repositoryId, PublicationService.Module.GROWTH_EVENTS);
     return events.list(repositoryId, period);
   }
 

@@ -4,7 +4,8 @@ package com.kholodilin.repogrowth.administration.model;
 public enum PublicationModule {
   DASHBOARD,
   TRAFFIC,
-  REFERRERS,
-  PATHS,
-  TOPICS
+  STATS,
+  SEARCH,
+  TOPICS,
+  GROWTH_EVENTS
 }

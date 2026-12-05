@@ -123,7 +123,9 @@ public class BadgeMetricsSnapshotService {
         }
       }
       case PortfolioGrowthConfig c -> {
-        PortfolioSeries series = portfolioSeries(scoped, period, c.mode(), c.metric());
+        List<Repository> metricScoped =
+            publicProjection ? publicFilter.filterForMetric(scoped, c.metric()) : scoped;
+        PortfolioSeries series = portfolioSeries(metricScoped, period, c.mode(), c.metric());
         portfolioPoints = series.points();
         portfolioTotal = series.total();
         portfolioGained = series.gained();
@@ -166,7 +168,9 @@ public class BadgeMetricsSnapshotService {
       String periodWire,
       ProfileBadgeConfig config,
       boolean publicProjection) {
-    List<Long> ids = publicFilter.ids(scoped);
+    List<Repository> statsScoped =
+        publicProjection ? publicFilter.filterForMetric(scoped, BadgeMetric.STARS) : scoped;
+    List<Long> ids = publicFilter.ids(statsScoped);
     StatsKpiResponse statsKpi = ids.isEmpty() ? null : stats.ownerKpi(ownerId, ids, periodWire);
     List<Repository> trafficScoped =
         publicProjection ? publicFilter.filterForMetric(scoped, BadgeMetric.VIEWS) : scoped;
@@ -183,7 +187,7 @@ public class BadgeMetricsSnapshotService {
             : null;
 
     for (BadgeMetric metric : requested) {
-      putMetric(metrics, metric, statsKpi, trafficKpi, ids.size());
+      putMetric(metrics, metric, statsKpi, trafficKpi, scoped.size());
       if (config.showMiniCharts()) {
         putSparkline(sparklines, metric, statsHistory, trafficHistory);
       }
@@ -203,15 +207,22 @@ public class BadgeMetricsSnapshotService {
       String periodWire,
       boolean miniCharts,
       boolean publicProjection) {
-    StatsKpiResponse statsKpi = stats.repositoryKpi(repositoryId, periodWire);
+    boolean statsAllowed = !publicProjection || publicFilter.allowsStats(repositoryId);
+    StatsKpiResponse statsKpi = statsAllowed ? stats.repositoryKpi(repositoryId, periodWire) : null;
     boolean trafficAllowed = !publicProjection || publicFilter.allowsTraffic(repositoryId);
     TrafficKpiResponse trafficKpi =
         trafficAllowed ? traffic.repositoryKpi(repositoryId, periodWire) : null;
     StatsHistoryResponse statsHistory =
-        miniCharts ? stats.repositoryHistoryResponse(repositoryId, periodWire) : null;
+        miniCharts && statsAllowed
+            ? stats.repositoryHistoryResponse(repositoryId, periodWire)
+            : null;
     DailyHistoryResponse trafficHistory =
         miniCharts && trafficAllowed ? traffic.dailyHistory(repositoryId, periodWire) : null;
     for (BadgeMetric metric : requested) {
+      if (metric.isStats() && !statsAllowed) {
+        metrics.put(metric, BadgeMetricsSnapshot.MetricValue.absent());
+        continue;
+      }
       if (metric.isTraffic() && !trafficAllowed) {
         metrics.put(metric, BadgeMetricsSnapshot.MetricValue.absent());
         continue;
@@ -445,7 +456,8 @@ public class BadgeMetricsSnapshotService {
       }
       filtered.add(repo);
     }
-    if (config.rankBy().requiresTrafficPublication() && publicProjection) {
+    if (publicProjection) {
+      filtered = publicFilter.filterForMetric(filtered, BadgeMetric.STARS);
       filtered = publicFilter.filterForMetric(filtered, config.rankBy());
     }
     String periodWire = BadgePeriods.wire(period);

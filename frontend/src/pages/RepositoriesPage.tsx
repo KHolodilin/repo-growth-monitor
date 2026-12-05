@@ -3,6 +3,7 @@ import { Link, useOutletContext, useParams, useSearchParams } from "react-router
 import type { OwnerManagementOutlet } from "../components/Layout";
 import { OwnerSwitcher } from "../components/OwnerSwitcher";
 import { RepositoryAccessNote } from "../components/RepositoryAccessNote";
+import { RepositoryPublicationEditor } from "../components/RepositoryPublicationEditor";
 import { Button, Card } from "../components/ui";
 import { api, type Repository } from "../lib/api";
 import { REPOSITORY_TRACKING_CHANGED } from "../lib/collectProgress";
@@ -31,6 +32,7 @@ export function RepositoriesPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [pendingRefresh, setPendingRefresh] = useState<string[]>([]);
+  const [openPublicationId, setOpenPublicationId] = useState<number | null>(null);
   const [search, setSearch] = useState(() => {
     const fromQuery = searchParams.get("repository");
     return fromQuery?.trim() || readSession(SEARCH_KEY);
@@ -378,11 +380,11 @@ export function RepositoriesPage() {
           </div>
           <div className="space-y-3">
             {visible.map((repo) => (
-              <label
+              <div
                 key={repo.id}
-                className="flex items-center justify-between gap-4 rounded-lg border px-3 py-3"
+                className="grid min-w-0 grid-cols-1 gap-4 rounded-lg border px-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
               >
-                <div className="flex min-w-0 items-start gap-3">
+                <label className="flex min-w-0 items-start gap-3">
                   {allowMutations && (
                     <input
                       type="checkbox"
@@ -420,11 +422,28 @@ export function RepositoriesPage() {
                       tokenState={access?.tokenState}
                     />
                   </div>
-                </div>
-                <div className={`shrink-0 text-sm ${activityClass(repo.activityStatus)}`}>
-                  {formatActivityPresentation(repo.activityStatus, repo.lastActivityAt)}
-                </div>
-              </label>
+                </label>
+                {allowMutations ? (
+                  <RepositoryPublicationEditor
+                    repository={repo}
+                    open={openPublicationId === repo.id}
+                    onToggle={() =>
+                      setOpenPublicationId((current) => (current === repo.id ? null : repo.id))
+                    }
+                    activity={
+                      <div className={`text-sm ${activityClass(repo.activityStatus)}`}>
+                        {formatActivityPresentation(repo.activityStatus, repo.lastActivityAt)}
+                      </div>
+                    }
+                  />
+                ) : (
+                  <div
+                    className={`shrink-0 text-sm sm:text-right ${activityClass(repo.activityStatus)}`}
+                  >
+                    {formatActivityPresentation(repo.activityStatus, repo.lastActivityAt)}
+                  </div>
+                )}
+              </div>
             ))}
             {listed.length === 0 && !loading && (
               <p className="text-sm text-muted-foreground">

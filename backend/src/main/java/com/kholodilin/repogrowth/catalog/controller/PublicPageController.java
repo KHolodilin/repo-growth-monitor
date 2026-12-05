@@ -70,11 +70,7 @@ public class PublicPageController {
               : "";
       if (repository != null) {
         if (path.endsWith("/traffic/history")) {
-          boolean paths = "paths".equals(kind);
-          pages.scope(
-              owner,
-              repository,
-              paths ? PublicationAccess.Module.PATHS : PublicationAccess.Module.REFERRERS);
+          pages.scope(owner, repository, PublicationAccess.Module.TRAFFIC);
           suffix = "/traffic/history";
         } else if (queryId != null) {
           // HTML shell only needs a published parent definition. Competitor membership is enforced

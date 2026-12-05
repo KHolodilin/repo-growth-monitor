@@ -55,6 +55,7 @@ public class BadgeManagementService {
       Long repositoryId,
       BadgeConfig config,
       String name) {
+    badges.lockOwner(ownerId);
     validator.validate(type, config, ownerId, repositoryId, period);
     String configJson = codec.write(config, name);
     if (idempotencyKey == null || idempotencyKey.isBlank()) {
@@ -96,6 +97,8 @@ public class BadgeManagementService {
       BadgeConfig config,
       String name) {
     BadgeRecord existing = get(badgeId);
+    badges.lockOwner(existing.ownerId());
+    existing = get(badgeId);
     validator.validate(existing.badgeType(), config, existing.ownerId(), repositoryId, period);
     return badges
         .update(
