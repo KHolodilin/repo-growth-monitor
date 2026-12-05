@@ -176,29 +176,10 @@ export function RepositoriesPage() {
   const showEnable =
     allowMutations && !(tracking === "all" && search.trim() === "") && enableTargets.length > 0;
 
-  async function toggle(repo: Repository) {
-    if (!allowMutations) {
-      setError(mutateBlocked ?? "Admin role required");
-      return;
-    }
-    if (
-      repo.trackingEnabled &&
-      !window.confirm("Stop tracking this repository? Collection stops. Stored data stays.")
-    ) {
-      return;
-    }
-    try {
-      const updated = await api<Repository>(`/api/v1/admin/repositories/${repo.id}/tracking`, {
-        method: "POST",
-        body: JSON.stringify({ enabled: !repo.trackingEnabled }),
-      });
-      setRepos((current) =>
-        current.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)),
-      );
-      window.dispatchEvent(new Event(REPOSITORY_TRACKING_CHANGED));
-    } catch (err) {
-      setError((err as Error).message);
-    }
+  function applyTrackingUpdate(updated: Repository) {
+    setRepos((current) =>
+      current.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)),
+    );
   }
 
   async function applyShown(enabled: boolean) {
@@ -384,14 +365,19 @@ export function RepositoriesPage() {
                 key={repo.id}
                 className="grid min-w-0 max-w-full grid-cols-1 gap-4 rounded-lg border px-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
               >
-                <label className="flex min-w-0 max-w-full items-start gap-3">
+                <div className="flex min-w-0 max-w-full items-start gap-3">
                   {allowMutations && (
                     <input
                       type="checkbox"
                       className="mt-1 shrink-0"
                       checked={repo.trackingEnabled}
-                      disabled={repo.accessible === false && !repo.trackingEnabled}
-                      onChange={() => void toggle(repo)}
+                      disabled
+                      aria-label={repo.trackingEnabled ? "Tracked" : "Not tracked"}
+                      title={
+                        repo.trackingEnabled
+                          ? "Tracked — change tracking in Publication"
+                          : "Not tracked — change tracking in Publication"
+                      }
                     />
                   )}
                   <div className="min-w-0 max-w-full flex-1">
@@ -422,7 +408,7 @@ export function RepositoriesPage() {
                       tokenState={access?.tokenState}
                     />
                   </div>
-                </label>
+                </div>
                 {allowMutations ? (
                   <RepositoryPublicationEditor
                     repository={repo}
@@ -430,6 +416,7 @@ export function RepositoriesPage() {
                     onToggle={() =>
                       setOpenPublicationId((current) => (current === repo.id ? null : repo.id))
                     }
+                    onTrackingSaved={applyTrackingUpdate}
                     activity={
                       <div className={`text-sm ${activityClass(repo.activityStatus)}`}>
                         {formatActivityPresentation(repo.activityStatus, repo.lastActivityAt)}

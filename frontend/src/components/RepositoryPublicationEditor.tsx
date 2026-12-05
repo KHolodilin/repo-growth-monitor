@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { SlidersHorizontal } from "lucide-react";
 import { Button } from "./ui";
-import type { Repository } from "../lib/api";
+import { api, type Repository } from "../lib/api";
+import { REPOSITORY_TRACKING_CHANGED } from "../lib/collectProgress";
 import {
   getRepositoryPublication,
   previewRepositoryPublication,
@@ -23,21 +25,30 @@ export function RepositoryPublicationEditor({
   repository,
   open,
   onToggle,
+  onTrackingSaved,
   activity,
 }: {
   repository: Repository;
   open: boolean;
   onToggle: () => void;
+  onTrackingSaved?: (repository: Repository) => void;
   activity: ReactNode;
 }) {
   const [saved, setSaved] = useState<PublicationAdminView | null>(null);
   const [draft, setDraft] = useState<PublicationPolicy | null>(null);
+  const [trackingDraft, setTrackingDraft] = useState(repository.trackingEnabled);
+  const [trackingSource, setTrackingSource] = useState(repository.trackingEnabled);
   const [loading, setLoading] = useState(true);
   const [impact, setImpact] = useState<PublicationImpact | null>(null);
   const [impactLoading, setImpactLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const impactVersion = useRef(0);
+
+  if (repository.trackingEnabled !== trackingSource) {
+    setTrackingSource(repository.trackingEnabled);
+    setTrackingDraft(repository.trackingEnabled);
+  }
 
   useEffect(() => {
     let active = true;
@@ -60,7 +71,10 @@ export function RepositoryPublicationEditor({
     };
   }, [repository.id]);
 
-  const dirty = !samePublicationPolicy(saved?.configured, draft);
+  const publicationDirty = !samePublicationPolicy(saved?.configured, draft);
+  const trackingDirty = trackingDraft !== repository.trackingEnabled;
+  const dirty = publicationDirty || trackingDirty;
+  const trackingBlocked = repository.accessible === false && !repository.trackingEnabled;
 
   async function preview(next: PublicationPolicy) {
     if (!saved || samePublicationPolicy(saved.configured, next)) {
@@ -91,24 +105,58 @@ export function RepositoryPublicationEditor({
     void preview(next);
   }
 
+  function changeTracking(checked: boolean) {
+    if (saving || trackingBlocked) return;
+    setTrackingDraft(checked);
+    setError(null);
+  }
+
   function cancel() {
     if (!saved || saving) return;
     impactVersion.current += 1;
     setDraft(saved.configured);
+    setTrackingDraft(repository.trackingEnabled);
     setImpact(null);
     setImpactLoading(false);
     setError(null);
   }
 
   async function save() {
-    if (!saved || !draft || !impact || !dirty || saving || impactLoading) return;
+    if (!saved || !draft || !dirty || saving || impactLoading) return;
+    if (publicationDirty && !impact) return;
+    if (
+      trackingDirty &&
+      !trackingDraft &&
+      !window.confirm("Stop tracking this repository? Collection stops. Stored data stays.")
+    ) {
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
-      const result = await saveRepositoryPublication(repository.id, draft, saved.revision, impact);
-      setSaved(result.publication);
-      setDraft(result.publication.configured);
-      setImpact(null);
+      if (publicationDirty && impact) {
+        const result = await saveRepositoryPublication(
+          repository.id,
+          draft,
+          saved.revision,
+          impact,
+        );
+        setSaved(result.publication);
+        setDraft(result.publication.configured);
+        setImpact(null);
+      }
+      if (trackingDirty) {
+        const updated = await api<Repository>(
+          `/api/v1/admin/repositories/${repository.id}/tracking`,
+          {
+            method: "POST",
+            body: JSON.stringify({ enabled: trackingDraft }),
+          },
+        );
+        setTrackingDraft(updated.trackingEnabled);
+        onTrackingSaved?.(updated);
+        window.dispatchEvent(new Event(REPOSITORY_TRACKING_CHANGED));
+      }
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -123,20 +171,22 @@ export function RepositoryPublicationEditor({
       : saving
         ? "Saving…"
         : "Save";
+  const saveDisabled = !dirty || impactLoading || saving || (publicationDirty && !impact);
 
   return (
     <>
       <div className="flex w-full min-w-0 max-w-full flex-col gap-3 sm:w-auto sm:items-end">
         <div className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 sm:justify-end">
           <span className="text-sm text-muted-foreground" aria-live="polite">
-            {publicationStatus(saved, loading)}
+            {publicationStatus(saved, draft, open, loading)}
           </span>
           <Button
-            className="min-h-11 shrink-0 bg-card text-foreground hover:bg-muted"
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 bg-card text-foreground hover:bg-muted"
             aria-expanded={open}
             aria-controls={`publication-editor-${repository.id}`}
             onClick={onToggle}
           >
+            <SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" />
             Publication
           </Button>
         </div>
@@ -165,6 +215,20 @@ export function RepositoryPublicationEditor({
           )}
           {!loading && saved && draft && (
             <>
+              <label
+                className={`flex min-h-11 items-center gap-3 rounded-md border bg-card px-3 py-2 ${
+                  trackingBlocked || saving ? "cursor-not-allowed opacity-60" : "cursor-pointer"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={trackingDraft}
+                  disabled={trackingBlocked || saving}
+                  onChange={(event) => changeTracking(event.target.checked)}
+                />
+                <span className="font-medium">Track repository</span>
+              </label>
+
               <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border bg-card px-3 py-2">
                 <input
                   type="checkbox"
@@ -249,7 +313,7 @@ export function RepositoryPublicationEditor({
                 </Button>
                 <Button
                   className="min-h-11 w-full sm:w-auto"
-                  disabled={!dirty || impactLoading || !impact || saving}
+                  disabled={saveDisabled}
                   onClick={() => void save()}
                 >
                   {buttonLabel}
@@ -273,9 +337,17 @@ function isPublicationView(value: unknown): value is PublicationAdminView {
   );
 }
 
-function publicationStatus(publication: PublicationAdminView | null, loading: boolean) {
+function publicationStatus(
+  publication: PublicationAdminView | null,
+  draft: PublicationPolicy | null,
+  open: boolean,
+  loading: boolean,
+) {
   if (loading) return "Loading publication…";
   if (!publication) return "Publication unavailable";
+  if (open && draft) {
+    return draft.dashboard ? "Published" : "Not published";
+  }
   if (publication.effective.dashboard) return "Published";
   if (publication.configured.dashboard) return "Publication unavailable";
   return "Not published";

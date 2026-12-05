@@ -48,6 +48,33 @@ const lost = {
 
 const listed = [tracked, privateRepo, untracked, lost];
 
+function publicationPolicy() {
+  return {
+    dashboard: true,
+    traffic: true,
+    stats: true,
+    search: true,
+    topics: true,
+    growthEvents: true,
+  };
+}
+
+function publicationView(repositoryId: number) {
+  return {
+    repositoryId,
+    ownerId: tracked.owner.id,
+    canonicalPath: "/KHolodilin/repo-growth-monitor",
+    revision: 1,
+    configured: publicationPolicy(),
+    effective: publicationPolicy(),
+    visibility: "PUBLIC",
+    visibilityVerifiedAt: "2026-12-05T00:00:00Z",
+    publishable: true,
+    blockReasons: [],
+    allowedActions: ["PREVIEW_IMPACT", "UPDATE"],
+  };
+}
+
 function renderRepos() {
   return render(
     <MemoryRouter>
@@ -388,31 +415,54 @@ describe("repository filters", () => {
       if (url.includes("/tracking")) {
         return Promise.reject(new Error("tracking failed"));
       }
+      if (url.includes("/publication/impact")) {
+        return Promise.resolve({
+          proposed: publicationPolicy(),
+          revision: 1,
+          affectedBadges: [],
+          fingerprint: "ok",
+        });
+      }
+      if (url.includes("/publication")) {
+        const id = Number(url.match(/repositories\/(\d+)/)?.[1] ?? tracked.id);
+        return Promise.resolve(publicationView(id));
+      }
       return Promise.resolve([...listed, hidden]);
     });
     const page = renderRepos();
     expect(await screen.findByText("Tracking 3 of 5")).toBeInTheDocument();
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
-    const trackedRow = screen.getByText(tracked.fullName).closest("label");
+    const trackedButtons = screen.getAllByRole("button", { name: "Publication" });
+    await user.click(trackedButtons[0]);
+    const panel = screen.getByRole("region", {
+      name: `${tracked.name} publication settings`,
+    });
     const trackingCalls = () =>
       api.mock.calls.filter((call) => String(call[0]).includes("/tracking")).length;
     const beforeCancel = trackingCalls();
-    await user.click(within(trackedRow as HTMLElement).getByRole("checkbox"));
+    await user.click(within(panel).getByRole("checkbox", { name: "Track repository" }));
+    await user.click(within(panel).getByRole("button", { name: "Save" }));
     expect(confirm).toHaveBeenCalledWith(
       "Stop tracking this repository? Collection stops. Stored data stays.",
     );
     expect(trackingCalls()).toBe(beforeCancel);
-    expect(within(trackedRow as HTMLElement).getByRole("checkbox")).toBeChecked();
+    expect(within(panel).getByRole("checkbox", { name: "Track repository" })).not.toBeChecked();
+    expect(
+      screen
+        .getAllByRole("checkbox", { name: "Tracked" })
+        .some((box) => (box as HTMLInputElement).checked),
+    ).toBe(true);
     confirm.mockReturnValueOnce(true);
-    await user.click(within(trackedRow as HTMLElement).getByRole("checkbox"));
+    await user.click(within(panel).getByRole("button", { name: "Save" }));
     expect(await screen.findByText("tracking failed")).toBeInTheDocument();
     confirm.mockRestore();
 
     await user.click(
       within(screen.getByRole("group", { name: "Tracking" })).getByRole("button", { name: "All" }),
     );
-    const hiddenRow = screen.getByText(hidden.fullName).closest("label");
-    expect(within(hiddenRow as HTMLElement).getByRole("checkbox")).toBeDisabled();
+    for (const box of screen.getAllByRole("checkbox", { name: "Not tracked" })) {
+      expect(box).toBeDisabled();
+    }
 
     await user.type(screen.getByRole("textbox", { name: "Search repositories" }), "other");
     await user.click(screen.getByRole("button", { name: /Start tracking/ }));
@@ -570,22 +620,38 @@ describe("repository filters", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
-  it("updates the row when the checkbox turns tracking off", async () => {
+  it("updates the row when Publication Save turns tracking off", async () => {
     const user = userEvent.setup();
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     api.mockImplementation((path: string) => {
-      if (String(path).includes("/system/status")) {
+      const url = String(path);
+      if (url.includes("/system/status")) {
         return Promise.resolve({ tokenState: "OK", rateLimitReset: null });
       }
-      if (String(path).includes("/tracking")) {
+      if (url.includes("/tracking")) {
         return Promise.resolve({ ...tracked, trackingEnabled: false });
+      }
+      if (url.includes("/publication/impact")) {
+        return Promise.resolve({
+          proposed: publicationPolicy(),
+          revision: 1,
+          affectedBadges: [],
+          fingerprint: "ok",
+        });
+      }
+      if (url.includes("/publication")) {
+        return Promise.resolve(publicationView(tracked.id));
       }
       return Promise.resolve([tracked, privateRepo]);
     });
     renderRepos();
     expect(await screen.findByText(tracked.fullName)).toBeInTheDocument();
-    const row = screen.getByText(tracked.fullName).closest("label");
-    await user.click(within(row as HTMLElement).getByRole("checkbox"));
+    await user.click(screen.getAllByRole("button", { name: "Publication" })[0]);
+    const panel = screen.getByRole("region", {
+      name: `${tracked.name} publication settings`,
+    });
+    await user.click(within(panel).getByRole("checkbox", { name: "Track repository" }));
+    await user.click(within(panel).getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Tracking 1 of 2")).toBeInTheDocument();
     confirm.mockRestore();
   });

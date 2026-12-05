@@ -134,6 +134,14 @@ describe("repository publication editor", () => {
     ).toBeInTheDocument();
     expect(within(firstPanel).getByText("Public and verified")).toBeInTheDocument();
 
+    expect(within(firstPanel).getByRole("checkbox", { name: "Track repository" })).toBeChecked();
+    await user.click(within(firstPanel).getByRole("checkbox", { name: "Publish repository page" }));
+    expect(screen.getAllByText("Not published").length).toBeGreaterThan(0);
+    await user.click(within(firstPanel).getByRole("checkbox", { name: "Publish repository page" }));
+    expect(
+      within(firstPanel).getByRole("checkbox", { name: "Publish repository page" }),
+    ).toBeChecked();
+
     await user.click(within(firstPanel).getByRole("checkbox", { name: "Traffic" }));
     expect(await within(firstPanel).findByText("Repository visitors badge")).toBeInTheDocument();
     expect(within(firstPanel).getByText(/Metric.*Traffic/)).toBeInTheDocument();
@@ -287,6 +295,46 @@ describe("repository publication editor", () => {
     );
     expect(within(panel).getByRole("checkbox", { name: "Stats" })).not.toBeChecked();
     expect(within(panel).getByRole("checkbox", { name: "Search Visibility" })).not.toBeChecked();
+  });
+
+  it("saves tracking from the publication panel without a second save path", async () => {
+    const user = userEvent.setup();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    let trackingCalls = 0;
+    api.mockImplementation((path: string, init?: RequestInit) => {
+      const url = String(path);
+      if (url.includes("/system/status")) {
+        return Promise.resolve({ tokenState: "OK", rateLimitReset: null });
+      }
+      if (url.includes("/tracking")) {
+        trackingCalls += 1;
+        return Promise.resolve({ ...repository, trackingEnabled: false });
+      }
+      if (url.endsWith("/publication/impact")) {
+        const body = requestBody(init) as unknown as { configured: PublicationPolicy };
+        return Promise.resolve(impact(body.configured));
+      }
+      if (url.endsWith("/publication")) return Promise.resolve(publication(repository.id));
+      if (url.includes("/admin/repositories")) return Promise.resolve([repository]);
+      return Promise.resolve([]);
+    });
+
+    render(
+      <MemoryRouter>
+        <RepositoriesPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("checkbox", { name: "Tracked" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Publication" }));
+    const panel = screen.getByRole("region", {
+      name: `${repository.name} publication settings`,
+    });
+    await user.click(within(panel).getByRole("checkbox", { name: "Track repository" }));
+    await user.click(within(panel).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(trackingCalls).toBe(1));
+    expect(await screen.findByRole("checkbox", { name: "Not tracked" })).toBeDisabled();
+    expect(screen.queryByRole("checkbox", { name: "Tracked" })).not.toBeInTheDocument();
+    confirm.mockRestore();
   });
 
   it("shows a load failure and an unpublished status", async () => {
