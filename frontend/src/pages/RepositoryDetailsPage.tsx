@@ -39,6 +39,7 @@ import {
   type CollectionRun,
   type Repository,
   type RepositoryHealth,
+  type RepositoryModules,
   type RepositoryTraffic,
   type SearchHistory,
   type TopicHistory,
@@ -135,7 +136,7 @@ function parseTab(tabParam: string | null): Tab {
 
 type RepositoryDetailsBundle = {
   repository: Repository;
-  traffic: RepositoryTraffic;
+  traffic: RepositoryTraffic | null;
   search: SearchHistory[];
   plainTopics: TopicHistory[];
   languageTopics: TopicHistory[];
@@ -147,23 +148,56 @@ function fetchRepositoryDetailsBundle(
   showServicePaths: boolean,
   signal: AbortSignal,
 ): Promise<RepositoryDetailsBundle> {
-  return Promise.all([
-    api<Repository>(`/api/v1/repositories/${id}`, { signal }),
-    fetchRepositoryTrafficResources(id, period, showServicePaths, signal),
-    api<SearchHistory[]>(`/api/v1/repositories/${id}/search-queries?include=history`, { signal }),
-    api<TopicHistory[]>(`/api/v1/repositories/${id}/topic-watches?scope=all&include=history`, {
-      signal,
-    }),
-    api<TopicHistory[]>(`/api/v1/repositories/${id}/topic-watches?scope=language&include=history`, {
-      signal,
-    }),
-  ]).then(([repository, traffic, search, plainTopics, languageTopics]) => ({
-    repository,
-    traffic,
-    search,
-    plainTopics,
-    languageTopics,
-  }));
+  return api<Repository>(`/api/v1/repositories/${id}`, { signal }).then((repository) => {
+    const modules = repositoryModules(repository);
+    return Promise.all([
+      modules.traffic
+        ? fetchRepositoryTrafficResources(id, period, showServicePaths, signal)
+        : Promise.resolve(null),
+      modules.search
+        ? api<SearchHistory[]>(`/api/v1/repositories/${id}/search-queries?include=history`, {
+            signal,
+          })
+        : Promise.resolve([]),
+      modules.topics
+        ? api<TopicHistory[]>(
+            `/api/v1/repositories/${id}/topic-watches?scope=all&include=history`,
+            { signal },
+          )
+        : Promise.resolve([]),
+      modules.topics
+        ? api<TopicHistory[]>(
+            `/api/v1/repositories/${id}/topic-watches?scope=language&include=history`,
+            { signal },
+          )
+        : Promise.resolve([]),
+    ]).then(([traffic, search, plainTopics, languageTopics]) => ({
+      repository,
+      traffic,
+      search,
+      plainTopics,
+      languageTopics,
+    }));
+  });
+}
+
+const ALL_REPOSITORY_MODULES: RepositoryModules = {
+  dashboard: true,
+  traffic: true,
+  stats: true,
+  search: true,
+  topics: true,
+  growthEvents: true,
+};
+
+function repositoryModules(repository: Repository | null): RepositoryModules {
+  return repository?.modules ?? ALL_REPOSITORY_MODULES;
+}
+
+function tabAllowed(tab: Tab, modules: RepositoryModules) {
+  if (tab === "overview") return true;
+  if (tab === "growth-events") return modules.growthEvents;
+  return modules[tab];
 }
 
 function bindDetailsBundleRequest(
@@ -223,6 +257,7 @@ export function RepositoryDetailsPage() {
   }, [periodParam, id, period, setPeriod]);
   const { showServicePaths, setShowServicePaths } = useServicePaths(id);
   const [repo, setRepo] = useState<Repository | null>(null);
+  const modules = repositoryModules(repo);
   const repoBase = repo
     ? repoPath(repo.owner.login, repo.name)
     : owner && repositoryName
@@ -327,6 +362,12 @@ export function RepositoryDetailsPage() {
     }
     setSearchParams({ tab: next }, { replace: true });
   }
+
+  useEffect(() => {
+    if (repo && !tabAllowed(tab, modules)) {
+      setSearchParams({ tab: "overview" }, { replace: true });
+    }
+  }, [modules, repo, setSearchParams, tab]);
 
   function setScope(next: TopicScope) {
     if (!id) {
@@ -663,7 +704,7 @@ export function RepositoryDetailsPage() {
   if (error) {
     return <p className="text-red-600">{error}</p>;
   }
-  if (loading || !repo || !traffic) {
+  if (loading || !repo) {
     return (
       <div className="space-y-4">
         <div className="space-y-3">
@@ -718,22 +759,26 @@ export function RepositoryDetailsPage() {
           tokenState={tokenState}
         />
         <div className="mt-3 hidden flex-wrap items-center gap-x-4 gap-y-2 border-b pb-3 text-sm text-muted-foreground md:flex">
-          <span className="inline-flex items-center gap-1">
-            <StarIcon />
-            {formatNumber(repo.stars)} stars
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <ForkIcon />
-            {formatNumber(repo.forks)} forks
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <WatchIcon />
-            {formatNumber(repo.watchers)} watchers
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <ContributorsIcon />
-            {formatNumber(repo.contributors)} contributors
-          </span>
+          {modules.stats && (
+            <>
+              <span className="inline-flex items-center gap-1">
+                <StarIcon />
+                {formatNumber(repo.stars)} stars
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <ForkIcon />
+                {formatNumber(repo.forks)} forks
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <WatchIcon />
+                {formatNumber(repo.watchers)} watchers
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <ContributorsIcon />
+                {formatNumber(repo.contributors)} contributors
+              </span>
+            </>
+          )}
           {repo.health && (
             <>
               <div className="flex items-center gap-4">
@@ -785,30 +830,32 @@ export function RepositoryDetailsPage() {
               ["overview", "Overview"],
               ["growth-events", "Growth Events"],
             ] as const
-          ).map(([key, label]) => (
-            <NavigationButton
-              key={key}
-              label={label}
-              mobileLabel={
-                key === "search"
-                  ? "Search"
-                  : key === "topics"
-                    ? "Topics"
-                    : key === "growth-events"
-                      ? "Events"
-                      : label
-              }
-              aria-pressed={tab === key}
-              type="button"
-              className={cn(
-                "min-h-11 px-1 md:min-h-0 md:px-3",
-                tab === key
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-              onClick={() => setTab(key)}
-            />
-          ))}
+          )
+            .filter(([key]) => tabAllowed(key, modules))
+            .map(([key, label]) => (
+              <NavigationButton
+                key={key}
+                label={label}
+                mobileLabel={
+                  key === "search"
+                    ? "Search"
+                    : key === "topics"
+                      ? "Topics"
+                      : key === "growth-events"
+                        ? "Events"
+                        : label
+                }
+                aria-pressed={tab === key}
+                type="button"
+                className={cn(
+                  "min-h-11 px-1 md:min-h-0 md:px-3",
+                  tab === key
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+                onClick={() => setTab(key)}
+              />
+            ))}
         </div>
         {(tab === "traffic" ||
           tab === "stats" ||
@@ -844,12 +891,16 @@ export function RepositoryDetailsPage() {
       {tab === "overview" && (
         <Overview
           repo={repo}
-          lastCollection={traffic.lastCollection}
-          trafficGap={traffic.trafficGap}
+          lastCollection={traffic?.lastCollection}
+          trafficGap={traffic?.trafficGap}
+          showStats={modules.stats}
+          showCollectionStatus={modules.traffic}
         />
       )}
-      {tab === "growth-events" && <GrowthEventsTab repositoryId={repo.id} period={period} />}
-      {tab === "traffic" && (
+      {tab === "growth-events" && modules.growthEvents && (
+        <GrowthEventsTab repositoryId={repo.id} period={period} />
+      )}
+      {tab === "traffic" && modules.traffic && traffic && (
         <TrafficPanel
           selectedMobileSeries={trafficSeries}
           onMobileSeriesChange={setTrafficSeries}
@@ -859,9 +910,10 @@ export function RepositoryDetailsPage() {
           period={period}
           showServicePaths={showServicePaths}
           onShowServicePathsChange={setShowServicePaths}
+          showGrowthEvents={modules.growthEvents}
         />
       )}
-      {tab === "stats" && (
+      {tab === "stats" && modules.stats && (
         <RepositoryStatsPanel
           repositoryId={repo.id}
           period={period}
@@ -869,7 +921,7 @@ export function RepositoryDetailsPage() {
           onMobileSeriesChange={setStatsSeries}
         />
       )}
-      {tab === "topics" && (
+      {tab === "topics" && modules.topics && (
         <TopicsPanel
           repositoryId={repo.id}
           repoBase={repoBase}
@@ -881,12 +933,13 @@ export function RepositoryDetailsPage() {
           runningQueryId={runningQueryId}
           runningAll={runningAll}
           allowMutations={allowMutations}
+          showGrowthEvents={modules.growthEvents}
           onRun={(watchId) => {
             void runTopicWatch(watchId);
           }}
         />
       )}
-      {tab === "search" && (
+      {tab === "search" && modules.search && (
         <SearchPanel
           repositoryId={repo.id}
           repoBase={repoBase}
@@ -901,6 +954,7 @@ export function RepositoryDetailsPage() {
           runningQueryId={runningQueryId}
           runningAll={runningAll}
           allowMutations={allowMutations}
+          showGrowthEvents={modules.growthEvents}
           onCreate={() => void createQuery()}
           onRun={(queryId) => {
             void runQuery(queryId);
@@ -982,10 +1036,14 @@ function Overview({
   repo,
   lastCollection,
   trafficGap,
+  showStats,
+  showCollectionStatus,
 }: {
   repo: Repository;
   lastCollection?: CollectionRun;
   trafficGap?: RepositoryTraffic["trafficGap"];
+  showStats: boolean;
+  showCollectionStatus: boolean;
 }) {
   const about = repo.description?.trim();
   const { collectionExpected } = useDashboardView();
@@ -1006,14 +1064,18 @@ function Overview({
             <dd>{repo.owner.login}</dd>
             <FieldLabel icon={LockKeyhole}>Visibility</FieldLabel>
             <dd>{repo.visibility}</dd>
-            <FieldLabel icon={Star}>Stars</FieldLabel>
-            <dd>{formatNumber(repo.stars)}</dd>
-            <FieldLabel icon={Eye}>Watchers</FieldLabel>
-            <dd>{formatNumber(repo.watchers)}</dd>
-            <FieldLabel icon={GitFork}>Forks</FieldLabel>
-            <dd>{formatNumber(repo.forks)}</dd>
-            <FieldLabel icon={UsersRound}>Contributors</FieldLabel>
-            <dd>{formatNumber(repo.contributors)}</dd>
+            {showStats && (
+              <>
+                <FieldLabel icon={Star}>Stars</FieldLabel>
+                <dd>{formatNumber(repo.stars)}</dd>
+                <FieldLabel icon={Eye}>Watchers</FieldLabel>
+                <dd>{formatNumber(repo.watchers)}</dd>
+                <FieldLabel icon={GitFork}>Forks</FieldLabel>
+                <dd>{formatNumber(repo.forks)}</dd>
+                <FieldLabel icon={UsersRound}>Contributors</FieldLabel>
+                <dd>{formatNumber(repo.contributors)}</dd>
+              </>
+            )}
             <FieldLabel icon={Code2}>Language</FieldLabel>
             <dd>{repo.language ?? "—"}</dd>
             <FieldLabel icon={GitBranch}>Default branch</FieldLabel>
@@ -1035,7 +1097,7 @@ function Overview({
             </dd>
           </dl>
         </Card>
-        {collectionExpected !== false && (
+        {showCollectionStatus && collectionExpected !== false && (
           <CollectionStatusCard run={lastCollection} trafficGap={trafficGap} />
         )}
       </div>
@@ -1286,6 +1348,7 @@ function TrafficPanel({
   period,
   showServicePaths,
   onShowServicePathsChange,
+  showGrowthEvents,
 }: {
   repositoryId: number;
   repoBase: string;
@@ -1295,17 +1358,24 @@ function TrafficPanel({
   onMobileSeriesChange: (name: string) => void;
   showServicePaths: boolean;
   onShowServicePathsChange: (next: boolean) => void;
+  showGrowthEvents: boolean;
 }) {
-  const { events, error, loading, reload } = useRepositoryGrowthEvents(repositoryId, period);
+  const { events, error, loading, reload } = useRepositoryGrowthEvents(
+    repositoryId,
+    period,
+    showGrowthEvents,
+  );
 
   return (
     <div className="space-y-3">
-      <GrowthEventsStatus
-        loading={loading}
-        error={error}
-        hasEvents={events.length > 0}
-        onRetry={reload}
-      />
+      {showGrowthEvents && (
+        <GrowthEventsStatus
+          loading={loading}
+          error={error}
+          hasEvents={events.length > 0}
+          onRetry={reload}
+        />
+      )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <TrafficKpiCard
           label="Visitors"
@@ -1346,7 +1416,7 @@ function TrafficPanel({
       </div>
       <ChartCard
         title="Traffic"
-        events={events}
+        events={showGrowthEvents ? events : []}
         repositoryId={repositoryId}
         period={period}
         context={`repository:${repositoryId}:traffic`}
@@ -1408,6 +1478,7 @@ function TopicsPanel({
   runningQueryId,
   runningAll,
   allowMutations = true,
+  showGrowthEvents,
   onRun,
 }: {
   repositoryId: number;
@@ -1420,6 +1491,7 @@ function TopicsPanel({
   runningQueryId: number | null;
   runningAll: boolean;
   allowMutations?: boolean;
+  showGrowthEvents: boolean;
   onRun: (id: number) => void;
 }) {
   const mobile = useIsMobileChart();
@@ -1496,6 +1568,7 @@ function TopicsPanel({
         visibility={visibility}
         selectedSlugs={selectedSlugs}
         highlightWatchId={hoveredWatchId}
+        showGrowthEvents={showGrowthEvents}
       />
       <Card>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -1735,6 +1808,7 @@ function CombinedTopicRankChart({
   visibility,
   selectedSlugs,
   highlightWatchId,
+  showGrowthEvents,
 }: {
   repositoryId: number;
   scope: TopicScope;
@@ -1742,8 +1816,13 @@ function CombinedTopicRankChart({
   visibility: TopicHistory[];
   selectedSlugs: string[];
   highlightWatchId: number | null;
+  showGrowthEvents: boolean;
 }) {
-  const { events, error, loading, reload } = useRepositoryGrowthEvents(repositoryId, period);
+  const { events, error, loading, reload } = useRepositoryGrowthEvents(
+    repositoryId,
+    period,
+    showGrowthEvents,
+  );
 
   const drawn = useMemo(
     () => visibility.filter((item) => selectedSlugs.includes(item.watch.topic)),
@@ -1781,14 +1860,14 @@ function CombinedTopicRankChart({
     [drawn, repositoryId, scope],
   );
 
-  const eventsStatus = (
+  const eventsStatus = showGrowthEvents ? (
     <GrowthEventsStatus
       loading={loading}
       error={error}
       hasEvents={events.length > 0}
       onRetry={reload}
     />
-  );
+  ) : null;
 
   if (drawn.length === 0) {
     return (
@@ -1811,7 +1890,7 @@ function CombinedTopicRankChart({
       {eventsStatus}
       <ChartCard
         title="Rank History"
-        events={events}
+        events={showGrowthEvents ? events : []}
         repositoryId={repositoryId}
         period={period}
         context={`repository:${repositoryId}:topics`}
@@ -1851,6 +1930,7 @@ function SearchPanel({
   runningQueryId,
   runningAll,
   allowMutations = true,
+  showGrowthEvents,
   onCreate,
   onRun,
   onDelete,
@@ -1865,6 +1945,7 @@ function SearchPanel({
   runningQueryId: number | null;
   runningAll: boolean;
   allowMutations?: boolean;
+  showGrowthEvents: boolean;
   onCreate: () => void;
   onRun: (id: number) => void;
   onDelete: (id: number) => void;
@@ -1947,6 +2028,7 @@ function SearchPanel({
         visibility={visibility}
         highlightQueryId={hoveredQueryId}
         selectedIds={selectedIds}
+        showGrowthEvents={showGrowthEvents}
       />
       <Card>
         {allowMutations ? (
@@ -2260,14 +2342,20 @@ function CombinedRankChart({
   visibility,
   highlightQueryId,
   selectedIds,
+  showGrowthEvents,
 }: {
   repositoryId: number;
   period: Period;
   visibility: SearchHistory[];
   highlightQueryId: number | null;
   selectedIds: number[];
+  showGrowthEvents: boolean;
 }) {
-  const { events, error, loading, reload } = useRepositoryGrowthEvents(repositoryId, period);
+  const { events, error, loading, reload } = useRepositoryGrowthEvents(
+    repositoryId,
+    period,
+    showGrowthEvents,
+  );
 
   const drawn = useMemo(
     () => visibility.filter((item) => selectedIds.includes(item.query.id)),
@@ -2300,14 +2388,14 @@ function CombinedRankChart({
     [drawn],
   );
 
-  const eventsStatus = (
+  const eventsStatus = showGrowthEvents ? (
     <GrowthEventsStatus
       loading={loading}
       error={error}
       hasEvents={events.length > 0}
       onRetry={reload}
     />
-  );
+  ) : null;
 
   if (visibility.length === 0) {
     return (
@@ -2360,7 +2448,7 @@ function CombinedRankChart({
       {eventsStatus}
       <ChartCard
         title="Rank History"
-        events={events}
+        events={showGrowthEvents ? events : []}
         repositoryId={repositoryId}
         period={period}
         context={`repository:${repositoryId}:search`}
