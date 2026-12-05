@@ -30,9 +30,10 @@ jobs:
 
       - name: PMD (all Java modules)
         # Issue #259: complexity/NCSS gates via parent maven-pmd-plugin + pmd-ruleset.xml.
-        # Run stock pmd/cpd for collector-contracts, github-collector, and backend so CI
-        # fails on violations even when only backend later runs full verify (PIT/OWASP).
-        run: mvn -B pmd:pmd pmd:check pmd:cpd pmd:cpd-check
+        # Compile first so reactor jars (collector-contracts) resolve for github-collector;
+        # then stock pmd/cpd for all three modules so CI fails on violations even when only
+        # backend later runs full verify (PIT/OWASP).
+        run: mvn -B -DskipTests compile pmd:pmd pmd:check pmd:cpd pmd:cpd-check
 
       - name: Upload PMD reports
         if: always()
