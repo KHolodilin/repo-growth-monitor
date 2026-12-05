@@ -304,8 +304,8 @@ export function RepositoriesPage() {
         </p>
       )}
       {error && <p className="text-red-600">{error}</p>}
-      <Card>
-        <div className="space-y-4">
+      <Card className="min-w-0 max-w-full overflow-x-hidden">
+        <div className="min-w-0 max-w-full space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm font-medium">
               Tracking {trackedCount} of {listed.length}
@@ -382,22 +382,22 @@ export function RepositoriesPage() {
             {visible.map((repo) => (
               <div
                 key={repo.id}
-                className="grid min-w-0 grid-cols-1 gap-4 rounded-lg border px-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+                className="grid min-w-0 max-w-full grid-cols-1 gap-4 rounded-lg border px-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
               >
-                <label className="flex min-w-0 items-start gap-3">
+                <label className="flex min-w-0 max-w-full items-start gap-3">
                   {allowMutations && (
                     <input
                       type="checkbox"
-                      className="mt-1"
+                      className="mt-1 shrink-0"
                       checked={repo.trackingEnabled}
                       disabled={repo.accessible === false && !repo.trackingEnabled}
                       onChange={() => void toggle(repo)}
                     />
                   )}
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
+                  <div className="min-w-0 max-w-full flex-1">
+                    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                       <Link
-                        className="break-words [overflow-wrap:anywhere] font-medium text-primary hover:underline"
+                        className="min-w-0 max-w-full break-words [overflow-wrap:anywhere] font-medium text-primary hover:underline"
                         to={`/${encodeURIComponent(repo.owner.login)}/${encodeURIComponent(repo.name)}`}
                       >
                         {ownerFilter ? repo.name : repo.fullName}
