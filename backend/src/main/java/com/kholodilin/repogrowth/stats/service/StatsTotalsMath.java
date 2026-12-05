@@ -109,7 +109,7 @@ final class StatsTotalsMath {
 
   private static int adminValue(
       AdminStatsHistoryService.StatsHistoryPoint point,
-      java.util.function.ToIntFunction<AdminStatsHistoryService.StatsHistoryPoint> metric) {
+      ToIntFunction<AdminStatsHistoryService.StatsHistoryPoint> metric) {
     return point == null ? 0 : metric.applyAsInt(point);
   }
 

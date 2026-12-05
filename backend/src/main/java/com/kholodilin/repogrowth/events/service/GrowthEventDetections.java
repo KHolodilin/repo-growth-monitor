@@ -221,19 +221,6 @@ public final class GrowthEventDetections {
     return GrowthEventMilestoneDetections.detect(previous, current, ownerLogin, collectedAt);
   }
 
-  private static CandidateEvent milestone(
-      Instant at, String type, String title, String externalId, String url) {
-    return new CandidateEvent(
-        at,
-        GrowthEventCatalog.CATEGORY_MILESTONE,
-        type,
-        title,
-        null,
-        url,
-        GrowthEventCatalog.SOURCE_SYSTEM,
-        externalId);
-  }
-
   private static boolean hasExternalContributor(GitHubActivitySnapshot current, String ownerLogin) {
     return current.contributorsOrEmpty().stream()
         .anyMatch(contributor ->
