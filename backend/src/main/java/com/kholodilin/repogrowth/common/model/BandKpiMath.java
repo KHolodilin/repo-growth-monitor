@@ -146,33 +146,40 @@ public final class BandKpiMath {
 
   private static Integer countOnDay(
       List<RankSample> samples, int band, LocalDate date, DayMode mode) {
-    if (mode == DayMode.STRICT_DAY) {
-      List<RankSample> tracked =
-          samples.stream()
-              .filter(sample -> {
-                LocalDate first = firstDate(sample);
-                return first != null && !first.isAfter(date);
-              })
-              .toList();
-      if (tracked.isEmpty()) {
+    return mode == DayMode.STRICT_DAY
+        ? countStrictDay(samples, band, date)
+        : countCarryForward(samples, band, date);
+  }
+
+  private static Integer countStrictDay(List<RankSample> samples, int band, LocalDate date) {
+    List<RankSample> tracked =
+        samples.stream()
+            .filter(sample -> {
+              LocalDate first = firstDate(sample);
+              return first != null && !first.isAfter(date);
+            })
+            .toList();
+    if (tracked.isEmpty()) {
+      return null;
+    }
+    int count = 0;
+    for (RankSample sample : tracked) {
+      RankPoint point =
+          sample.points().stream()
+              .filter(item -> item.date().equals(date))
+              .findFirst()
+              .orElse(null);
+      if (point == null) {
         return null;
       }
-      int count = 0;
-      for (RankSample sample : tracked) {
-        RankPoint point =
-            sample.points().stream()
-                .filter(item -> item.date().equals(date))
-                .findFirst()
-                .orElse(null);
-        if (point == null) {
-          return null;
-        }
-        if (inBand(point.position(), band)) {
-          count++;
-        }
+      if (inBand(point.position(), band)) {
+        count++;
       }
-      return count;
     }
+    return count;
+  }
+
+  private static Integer countCarryForward(List<RankSample> samples, int band, LocalDate date) {
     List<RankSample> known =
         samples.stream().filter(sample -> latestOnOrBefore(sample, date) != null).toList();
     if (known.isEmpty()) {

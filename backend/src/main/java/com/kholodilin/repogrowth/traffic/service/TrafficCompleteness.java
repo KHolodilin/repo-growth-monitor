@@ -86,32 +86,8 @@ public final class TrafficCompleteness {
       Set<LocalDate> storedInPeriod,
       LocalDate lastStored,
       TrafficJobState job) {
-    boolean todayInPeriod = !today.isBefore(periodFrom) && !today.isAfter(periodTo);
-    boolean yesterdayStored = lastStored != null && !lastStored.isBefore(today.minusDays(1));
-    Notice runNotice = todayInPeriod ? status(today, windowOpen, yesterdayStored, job) : null;
-    if (runNotice != null && runNotice.reason() != Reason.GITHUB_DATA_MISSING) {
-      return new Notice(runNotice.reason(), runNotice.date(), lastStored);
-    }
-
-    LocalDate expectedEnd = periodTo.isBefore(today.minusDays(1)) ? periodTo : today.minusDays(1);
-    LocalDate latestMissing = null;
-    boolean storedAfter = false;
-    if (!periodFrom.isAfter(expectedEnd)) {
-      for (LocalDate day = periodFrom; !day.isAfter(expectedEnd); day = day.plusDays(1)) {
-        if (storedInPeriod.contains(day)) {
-          if (latestMissing != null) {
-            storedAfter = true;
-          }
-          continue;
-        }
-        latestMissing = day;
-        storedAfter = false;
-      }
-    }
-    if (latestMissing == null || storedAfter || runNotice == null) {
-      return null;
-    }
-    return new Notice(Reason.GITHUB_DATA_MISSING, latestMissing, lastStored);
+    return PortfolioTrafficCompleteness.portfolio(
+        today, windowOpen, periodFrom, periodTo, storedInPeriod, lastStored, job);
   }
 
   /** Cap a requested end date at yesterday (published traffic is never “today”). */

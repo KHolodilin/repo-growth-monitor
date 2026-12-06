@@ -32,9 +32,6 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class BadgeRenderModelFactory {
-  private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
-  private static final DateTimeFormatter MONTH =
-      DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH);
   private static final DateTimeFormatter DATA_DAY =
       DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH);
 
@@ -295,86 +292,12 @@ public class BadgeRenderModelFactory {
   }
 
   static List<String> portfolioYLabels(List<ChartPoint> points, boolean gains) {
-    if (points == null || points.isEmpty()) {
-      return List.of();
-    }
-    long min = points.stream().mapToLong(ChartPoint::value).min().orElse(0L);
-    long max = points.stream().mapToLong(ChartPoint::value).max().orElse(0L);
-    if (!gains && min > 0) {
-      min = 0;
-    }
-    if (gains) {
-      if (min > 0) {
-        min = 0;
-      }
-      if (max < 0) {
-        max = 0;
-      }
-    }
-    if (min == max) {
-      return List.of(formatAxis(min), formatAxis(max == 0 ? 1 : max));
-    }
-    long mid = min + (max - min) / 2;
-    return List.of(formatAxis(min), formatAxis(mid), formatAxis(max));
-  }
-
-  private static String formatAxis(long value) {
-    long abs = Math.abs(value);
-    if (abs >= 1000) {
-      double k = value / 1000.0;
-      if (Math.abs(k - Math.rint(k)) < 0.05) {
-        return String.format(Locale.US, "%.0fk", k);
-      }
-      return String.format(Locale.US, "%.1fk", k);
-    }
-    return Long.toString(value);
+    return PortfolioChartLabels.yLabels(points, gains);
   }
 
   static List<String> portfolioXLabels(
       Period period, PortfolioGrowthGrouping grouping, List<ChartPoint> points) {
-    if (points == null || points.isEmpty()) {
-      return List.of();
-    }
-    DateTimeFormatter dayFmt = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH);
-    DateTimeFormatter monthYearFmt = DateTimeFormatter.ofPattern("MMM ''yy", Locale.ENGLISH);
-    DateTimeFormatter formatter =
-        switch (grouping) {
-          case DAILY -> period == Period.D7 || period == Period.D30 ? dayFmt : monthYearFmt;
-          case WEEKLY, MONTHLY -> monthYearFmt;
-        };
-    int targetLabels =
-        switch (period) {
-          case D7, D30 -> 3;
-          case D90 -> 4;
-          case Y1 -> 5;
-          case ALL -> 4;
-          default -> 4;
-        };
-    int n = points.size();
-    List<String> labels = new ArrayList<>(n);
-    for (int i = 0; i < n; i++) {
-      labels.add("");
-    }
-    if (n == 1) {
-      labels.set(0, points.getFirst().date().format(formatter));
-      return labels;
-    }
-    labels.set(0, points.getFirst().date().format(formatter));
-    labels.set(n - 1, points.getLast().date().format(formatter));
-    int inner = Math.max(0, targetLabels - 2);
-    if (inner > 0 && n > 2) {
-      for (int k = 1; k <= inner; k++) {
-        int idx = Math.round(k * (n - 1) / (float) (inner + 1));
-        if (idx <= 0 || idx >= n - 1) {
-          continue;
-        }
-        String candidate = points.get(idx).date().format(formatter);
-        if (!candidate.equals(labels.get(0)) && !candidate.equals(labels.get(n - 1))) {
-          labels.set(idx, candidate);
-        }
-      }
-    }
-    return labels;
+    return PortfolioChartLabels.portfolioXLabels(period, grouping, points);
   }
 
   private static String periodLabelForTop(BadgeMetric rankBy, Period period) {
@@ -385,27 +308,7 @@ public class BadgeRenderModelFactory {
   }
 
   static List<String> xLabels(Period period, List<ChartPoint> points) {
-    if (points == null || points.isEmpty()) {
-      return List.of();
-    }
-    List<String> labels = new ArrayList<>();
-    int step =
-        switch (period) {
-          case D7 -> 1;
-          case D30 -> Math.max(1, points.size() / 5);
-          case D90 -> Math.max(1, points.size() / 4);
-          case ALL -> Math.max(1, points.size() / 6);
-          default -> Math.max(1, points.size() / 5);
-        };
-    DateTimeFormatter formatter = period == Period.ALL ? MONTH : DAY;
-    for (int i = 0; i < points.size(); i++) {
-      if (i == 0 || i == points.size() - 1 || i % step == 0) {
-        labels.add(points.get(i).date().format(formatter));
-      } else {
-        labels.add("");
-      }
-    }
-    return labels;
+    return PortfolioChartLabels.xLabels(period, points);
   }
 
   private static String nullToEmpty(String value) {

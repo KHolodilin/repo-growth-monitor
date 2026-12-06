@@ -88,6 +88,13 @@
           <failOnViolation>true</failOnViolation>
           <printFailingErrors>true</printFailingErrors>
           <linkXRef>false</linkXRef>
+          <!--
+            Resolved via maven.multiModuleProjectDirectory (repo root marked by .mvn/),
+            so the same file works from reactor root, -pl, child cwd, and -f module/pom.xml.
+          -->
+          <rulesets>
+            <ruleset>${maven.multiModuleProjectDirectory}/pmd-ruleset.xml</ruleset>
+          </rulesets>
           <excludeRoots>
             <excludeRoot>${project.build.directory}/generated-sources</excludeRoot>
           </excludeRoots>
@@ -96,6 +103,7 @@
           <execution>
             <id>pmd-check</id>
             <goals>
+              <goal>pmd</goal>
               <goal>check</goal>
               <goal>cpd-check</goal>
             </goals>

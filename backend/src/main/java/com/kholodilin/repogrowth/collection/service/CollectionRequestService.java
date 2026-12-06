@@ -13,9 +13,6 @@ import com.kholodilin.repogrowth.events.service.GrowthEventApply;
 import com.kholodilin.repogrowth.search.service.SearchCancellation;
 import com.kholodilin.repogrowth.search.service.SearchCollectionSupport;
 import com.kholodilin.repogrowth.topics.service.TopicWatchSync;
-import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
-import java.security.*;
 import java.time.*;
 import java.util.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -34,16 +31,6 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
   }
 
   public record ScheduledCounts(int repositories, int queries, int watches) {}
-
-  private record Spec(TaskType type, String key, Parameters parameters, LocalDate date) {
-    Spec(TaskType type, String key, Parameters parameters) {
-      this(type, key, parameters, null);
-    }
-
-    LocalDate dateOr(LocalDate fallback) {
-      return date != null ? date : fallback;
-    }
-  }
 
   @org.springframework.beans.factory.annotation.Autowired(required = false)
   private com.kholodilin.repogrowth.credentials.service.CredentialVault credentialVault;
@@ -80,6 +67,19 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
     this.growthEvents = growthEvents;
     this.json = json;
     this.search = search == null ? new CollectorSearchSettings("best_match", "desc") : search;
+  }
+
+  private CollectionRequestCreation creation() {
+    return new CollectionRequestCreation(
+        requests,
+        settings,
+        searchQueries,
+        watchSync,
+        growthEvents,
+        json,
+        search,
+        id -> credentialVault == null ? null : credentialVault.scope(id),
+        key -> nodeMonitor == null || nodeMonitor.eligible(key));
   }
 
   public Created manual(long repositoryId, LocalDate date) {
@@ -133,7 +133,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
           .toList();
     }
     // Empty install: discover from vault credentials without inventing a seed repository.
-    if (credentialVault == null) throw discoveryCredentialRequired();
+    if (credentialVault == null) throw CollectionRequestCreation.discoveryCredentialRequired();
     var refs =
         requests.activeCredentialRefs().stream()
             // Personal cabinets discover via /api/v1/me/... — admin refresh must not burn user
@@ -142,7 +142,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
             .filter(ref ->
                 allowedOwnerIds == null || ownerAllowedForCredentialRef(ref, allowedOwnerIds))
             .toList();
-    if (refs.isEmpty()) throw discoveryCredentialRequired();
+    if (refs.isEmpty()) throw CollectionRequestCreation.discoveryCredentialRequired();
     return refs.stream().map(ref -> createCredentialDiscovery(ref, date)).toList();
   }
 
@@ -167,8 +167,9 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
 
   /** Credential-scoped discovery for a personal user cabinet (single {@code user-{id}} ref). */
   public Created refreshForCredential(String credentialRef, LocalDate date) {
-    if (credentialVault == null) throw discoveryCredentialRequired();
-    if (credentialRef == null || credentialRef.isBlank()) throw discoveryCredentialRequired();
+    if (credentialVault == null) throw CollectionRequestCreation.discoveryCredentialRequired();
+    if (credentialRef == null || credentialRef.isBlank())
+      throw CollectionRequestCreation.discoveryCredentialRequired();
     return createCredentialDiscovery(credentialRef, date);
   }
 
@@ -177,16 +178,11 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
    * vault.scope()} / default-ref auto-bind.
    */
   public Created manualForCredential(long repositoryId, LocalDate date, String credentialRef) {
-    if (credentialVault == null) throw discoveryCredentialRequired();
+    if (credentialVault == null) throw CollectionRequestCreation.discoveryCredentialRequired();
     AuthorizationScope authority = credentialVault.discoveryScope(credentialRef);
     Created created = create(repositoryId, date, null, false, null, authority);
     repairIncompatibleSearchSortTips(repositoryId, date);
     return created;
-  }
-
-  /** The protocol requires an authorization scope for DISCOVER_REPOSITORIES. */
-  private static ApiException discoveryCredentialRequired() {
-    return ApiException.validation("Configure a credential before refreshing repositories");
   }
 
   private Created createCredentialDiscovery(String credentialRef, LocalDate date) {
@@ -198,11 +194,11 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
         var row = existing.getFirst();
         long request = ((Number) row.get("id")).longValue();
         if (requests.countDiscoverTasks(request) > 0)
-          return response(request, (UUID) row.get("public_id"), true);
+          return creation().response(request, (UUID) row.get("public_id"), true);
         appendCredentialDiscovery(request, authority, date);
-        return response(request, (UUID) row.get("public_id"), true);
+        return creation().response(request, (UUID) row.get("public_id"), true);
       }
-      AssignedNode assigned = ensureCollectorNode(settings.defaultPool(), credentialRef);
+      var assigned = creation().ensureCollectorNode(settings.defaultPool(), credentialRef);
       Long nodeId = assigned.id();
       UUID requestId = UUID.randomUUID();
       Long request = requests.insertCredentialRequest(requestId, date, credentialRef);
@@ -217,7 +213,8 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
       frozenConfiguration.put("growthEventSettings", Map.of());
       String frozen = json.writeValueAsString(frozenConfiguration);
       long revision =
-          revision(TaskType.DISCOVER_REPOSITORIES + "credential:" + credentialRef + frozen);
+          CollectionRequestCreation.revision(
+              TaskType.DISCOVER_REPOSITORIES + "credential:" + credentialRef + frozen);
       Long task =
           requests.insertDiscoverTask(
               taskId,
@@ -249,7 +246,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
           OrchestrationSettings.endpoint(assigned.node()),
           json.writeValueAsString(envelope),
           deadline);
-      return response(request, requestId, false);
+      return creation().response(request, requestId, false);
     });
   }
 
@@ -263,7 +260,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
     configuration.put("growthEventSettings", Map.of());
     String frozen = json.writeValueAsString(configuration);
     long revision =
-        revision(
+        CollectionRequestCreation.revision(
             TaskType.DISCOVER_REPOSITORIES + "credential:" + authority.credentialRef() + frozen);
     var envelope =
         new JobRequest(
@@ -302,22 +299,28 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
 
   public Created searchCommand(long id, LocalDate date) {
     var query = searchQueries.require(id);
+    CollectionRequestCreation creation = creation();
     Created created =
         create(
             query.repositoryId(),
             date,
             null,
             false,
-            List.of(new Spec(TaskType.SEARCH_QUERY, "query:" + id, searchParameters(query), date)));
+            List.of(
+                new CollectionTaskSpec(
+                    TaskType.SEARCH_QUERY, "query:" + id, creation.searchParameters(query), date)));
     repairIncompatibleSearchSortTips(query.repositoryId(), date);
     return created;
   }
 
   public Created searchAllCommand(long id, LocalDate date) {
+    CollectionRequestCreation creation = creation();
     var specs =
         searchQueries.listByRepository(id).stream()
             .filter(q -> q.enabled())
-            .map(q -> new Spec(TaskType.SEARCH_QUERY, "query:" + q.id(), searchParameters(q), date))
+            .map(q ->
+                new CollectionTaskSpec(
+                    TaskType.SEARCH_QUERY, "query:" + q.id(), creation.searchParameters(q), date))
             .toList();
     if (specs.isEmpty()) throw ApiException.validation("No enabled search queries");
     Created created = create(id, date, null, false, specs);
@@ -333,7 +336,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
         null,
         false,
         List.of(
-            new Spec(
+            new CollectionTaskSpec(
                 TaskType.TOPIC_WATCH,
                 "watch:" + id,
                 new Parameters(
@@ -343,17 +346,18 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
                     watch.resultLimit(),
                     watch.sort(),
                     watch.sortOrder(),
-                    topicsPublic(watch.repositoryId())))));
+                    creation().topicsPublic(watch.repositoryId())))));
   }
 
   public Created topicsCommand(long id, String scope, LocalDate date) {
     if (!Set.of("all", "language").contains(scope))
       throw ApiException.validation("Topic scope must be all or language");
     watchSync.sync(id);
+    CollectionRequestCreation creation = creation();
     var specs =
         watchSync.listEnabledByRepository(id, scope.equals("all")).stream()
             .map(w ->
-                new Spec(
+                new CollectionTaskSpec(
                     TaskType.TOPIC_WATCH,
                     "watch:" + w.id(),
                     new Parameters(
@@ -363,7 +367,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
                         w.resultLimit(),
                         w.sort(),
                         w.sortOrder(),
-                        topicsPublic(w.repositoryId()))))
+                        creation.topicsPublic(w.repositoryId()))))
             .toList();
     if (specs.isEmpty()) throw ApiException.validation("No enabled topic watches");
     return create(id, date, null, false, specs);
@@ -374,7 +378,11 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
   }
 
   private Created create(
-      long repositoryId, LocalDate date, String triggerKey, boolean refresh, List<Spec> requested) {
+      long repositoryId,
+      LocalDate date,
+      String triggerKey,
+      boolean refresh,
+      List<CollectionTaskSpec> requested) {
     return create(repositoryId, date, triggerKey, refresh, requested, null);
   }
 
@@ -383,305 +391,10 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
       LocalDate date,
       String triggerKey,
       boolean refresh,
-      List<Spec> requested,
+      List<CollectionTaskSpec> requested,
       AuthorizationScope authorityOverride) {
-    return tx.execute(status -> {
-      requests.advisoryLock(repositoryId);
-      // Serialize creation without blocking history writers under the request lock.
-      var rows = requests.repositoryWithOwner(repositoryId);
-      if (rows.isEmpty()) throw ApiException.notFound("Repository not found");
-      var repository = rows.getFirst();
-      var existing = requests.existingRequest(repositoryId, triggerKey);
-      if (!existing.isEmpty()) {
-        var row = existing.getFirst();
-        long request = ((Number) row.get("id")).longValue();
-        LocalDate existingDate = (LocalDate) row.get("business_date");
-        boolean triggerHit = triggerKey != null && triggerKey.equals(row.get("trigger_key"));
-        boolean active = "ACTIVE".equals(String.valueOf(row.get("state")));
-        // One ACTIVE per repository — attach cross-day search tip repairs onto it with dated target
-        // keys.
-        if (triggerHit || active) {
-          if (requested == null && !refresh) {
-            String state = requests.lockRequestState(request);
-            if (!"ACTIVE".equals(state)) {
-              if (triggerKey != null) return response(request, (UUID) row.get("public_id"), true);
-              return create(repositoryId, date, triggerKey, false, requested, authorityOverride);
-            }
-            watchSync.sync(repositoryId);
-            for (var type :
-                List.of(
-                    TaskType.STATS,
-                    TaskType.TRAFFIC,
-                    TaskType.REFERRERS,
-                    TaskType.POPULAR_PATHS,
-                    TaskType.GROWTH_EVENTS))
-              append(
-                  request,
-                  repositoryId,
-                  new Spec(type, "repository", Parameters.repository(), date),
-                  date);
-            for (var query : searchQueries.listByRepository(repositoryId))
-              if (query.enabled())
-                append(
-                    request,
-                    repositoryId,
-                    datedSearchSpec(query.id(), searchParameters(query), date, existingDate),
-                    date);
-            for (var watch : watchSync.listByRepository(repositoryId))
-              if (watch.enabled())
-                append(
-                    request,
-                    repositoryId,
-                    new Spec(
-                        TaskType.TOPIC_WATCH,
-                        "watch:" + watch.id(),
-                        new Parameters(
-                            watch.searchQuery(),
-                            watch.topic(),
-                            watch.language(),
-                            watch.resultLimit(),
-                            watch.sort(),
-                            watch.sortOrder(),
-                            topicsPublic(watch.repositoryId())),
-                        date),
-                    date);
-          }
-          if (requested != null) {
-            String state = requests.lockRequestState(request);
-            if (!state.equals("ACTIVE")) return create(repositoryId, date, null, false, requested);
-            for (var spec : requested) {
-              LocalDate taskDate = spec.dateOr(date);
-              append(request, repositoryId, datedSpec(spec, taskDate, existingDate), taskDate);
-            }
-          }
-          if (refresh) {
-            String state = requests.lockRequestState(request);
-            if (!state.equals("ACTIVE")) return create(repositoryId, date, null, true);
-            if (requests.countDiscoverTasks(request) == 0) {
-              var parent = json.readValue(requests.firstDispatchPayload(request), JobRequest.class);
-              var taskId = UUID.randomUUID();
-              var attemptId = UUID.randomUUID();
-              if (credentialVault == null) throw discoveryCredentialRequired();
-              var authority = credentialVault.scope(repositoryId);
-              var payload =
-                  new JobRequest(
-                      CollectorProtocol.VERSION,
-                      parent.requestId(),
-                      taskId,
-                      attemptId,
-                      TaskType.DISCOVER_REPOSITORIES,
-                      parent.repository(),
-                      date,
-                      parent.configurationRevision(),
-                      Parameters.repository(),
-                      parent.destinationRef(),
-                      Instant.now().plus(settings.jobTimeout()),
-                      authority);
-              Long nodeId = requests.nodeIdForAttempt(parent.attemptId());
-              Long task =
-                  requests.insertDiscoverTaskWithRepository(
-                      taskId,
-                      request,
-                      repositoryId,
-                      payload.configurationRevision(),
-                      attemptId,
-                      UUID.fromString(authority.context()),
-                      authority.credentialRef());
-              requests.insertAttempt(attemptId, task, nodeId);
-              requests.insertDispatch(
-                  attemptId,
-                  requests.nodeEndpoint(nodeId),
-                  json.writeValueAsString(payload),
-                  payload.deadlineAt());
-            }
-          }
-          return response(request, (UUID) row.get("public_id"), true);
-        }
-      }
-      String owner = (String) repository.get("owner_login"),
-          githubId = repository.get("github_id").toString();
-      AuthorizationScope authorization =
-          authorityOverride != null
-              ? authorityOverride
-              : credentialVault == null ? null : credentialVault.scope(repositoryId);
-      if (refresh && authorization == null) throw discoveryCredentialRequired();
-      if (authorityOverride != null && authorization == null) throw discoveryCredentialRequired();
-      // Stable spread within a pool. Repeated sends use the persisted assignment, never re-route.
-      AssignedNode assigned = ensureCollectorNode(settings.poolFor(owner, githubId), githubId);
-      Long nodeId = assigned.id();
-      UUID requestId = UUID.randomUUID();
-      Long request =
-          requests.insertRepositoryRequest(
-              requestId,
-              repositoryId,
-              triggerKey == null ? "MANUAL" : "SCHEDULED",
-              triggerKey,
-              date);
-      var target = new RepositoryTarget(githubId, owner, (String) repository.get("name"));
-      watchSync.sync(repositoryId);
-      Map<String, Boolean> growthSettings = new TreeMap<>();
-      for (var setting : growthEvents.ensureDefaults(repositoryId))
-        growthSettings.put(setting.eventType(), setting.enabled());
-      List<Spec> specs = new ArrayList<>();
-      for (var type :
-          List.of(
-              TaskType.STATS,
-              TaskType.TRAFFIC,
-              TaskType.REFERRERS,
-              TaskType.POPULAR_PATHS,
-              TaskType.GROWTH_EVENTS))
-        specs.add(new Spec(type, "repository", Parameters.repository(), date));
-      for (var query : searchQueries.listByRepository(repositoryId))
-        if (query.enabled())
-          specs.add(datedSearchSpec(query.id(), searchParameters(query), date, date));
-      for (var watch : watchSync.listByRepository(repositoryId))
-        if (watch.enabled())
-          specs.add(
-              new Spec(
-                  TaskType.TOPIC_WATCH,
-                  "watch:" + watch.id(),
-                  new Parameters(
-                      watch.searchQuery(),
-                      watch.topic(),
-                      watch.language(),
-                      watch.resultLimit(),
-                      watch.sort(),
-                      watch.sortOrder(),
-                      topicsPublic(watch.repositoryId())),
-                  date));
-      if (refresh) {
-        specs.clear();
-        specs.add(
-            new Spec(TaskType.DISCOVER_REPOSITORIES, "repository", Parameters.repository(), date));
-      }
-      if (requested != null) {
-        specs.clear();
-        for (var spec : requested) specs.add(datedSpec(spec, spec.dateOr(date), date));
-      }
-      Instant deadline =
-          Instant.now()
-              .plus(settings.jobTimeout())
-              .truncatedTo(java.time.temporal.ChronoUnit.MICROS);
-      for (var spec : specs) {
-        LocalDate taskDate = spec.dateOr(date);
-        UUID taskId = UUID.randomUUID(), attemptId = UUID.randomUUID();
-        String parameters = json.writeValueAsString(spec.parameters());
-        Map<String, Object> frozenConfiguration = new TreeMap<>();
-        frozenConfiguration.put("repository", target);
-        frozenConfiguration.put("parameters", spec.parameters());
-        frozenConfiguration.put(
-            "growthEventSettings",
-            spec.type() == TaskType.GROWTH_EVENTS ? growthSettings : Map.of());
-        if (authorization != null) frozenConfiguration.put("authorization", authorization);
-        String frozen = json.writeValueAsString(frozenConfiguration);
-        long revision = revision(spec.type() + spec.key() + frozen);
-        Long task =
-            requests.insertTask(
-                taskId,
-                request,
-                repositoryId,
-                spec.type().name(),
-                spec.key(),
-                parameters,
-                frozen,
-                revision,
-                attemptId);
-        if (authorization != null)
-          requests.setTaskAuthorization(
-              UUID.fromString(authorization.context()), authorization.credentialRef(), task);
-        requests.insertAttempt(attemptId, task, nodeId);
-        var envelope =
-            new JobRequest(
-                CollectorProtocol.VERSION,
-                requestId,
-                taskId,
-                attemptId,
-                spec.type(),
-                target,
-                taskDate,
-                revision,
-                spec.parameters(),
-                settings.destinationRef(),
-                deadline,
-                authorization);
-        requests.insertDispatch(
-            attemptId,
-            OrchestrationSettings.endpoint(assigned.node()),
-            json.writeValueAsString(envelope),
-            deadline);
-      }
-      return response(request, requestId, false);
-    });
-  }
-
-  private record AssignedNode(long id, OrchestrationSettings.Node node) {}
-
-  private AssignedNode ensureCollectorNode(String pool, String routingKey) {
-    var candidates =
-        settings.nodes().stream()
-            .filter(n ->
-                n.enabled()
-                    && n.pool().equals(pool)
-                    && (nodeMonitor == null || nodeMonitor.eligible(n.key())))
-            .sorted(Comparator.comparing(OrchestrationSettings.Node::key))
-            .toList();
-    if (candidates.isEmpty())
-      throw ApiException.serviceUnavailable("No collector is configured for the repository pool");
-    var node = candidates.get(Math.floorMod(routingKey.hashCode(), candidates.size()));
-    Long id =
-        requests.upsertCollectorNode(node.key(), node.pool(), OrchestrationSettings.endpoint(node));
-    return new AssignedNode(id, node);
-  }
-
-  private void append(long request, long repository, Spec spec, LocalDate date) {
-    if (requests.countTasks(request, spec.type().name(), spec.key()) > 0) return;
-    var parent = json.readValue(requests.firstDispatchPayload(request), JobRequest.class);
-    var authority = credentialVault == null ? null : credentialVault.scope(repository);
-    var taskId = UUID.randomUUID();
-    var attemptId = UUID.randomUUID();
-    Map<String, Object> configuration = new TreeMap<>();
-    configuration.put("repository", parent.repository());
-    configuration.put("parameters", spec.parameters());
-    if (authority != null) configuration.put("authorization", authority);
-    Map<String, Boolean> growthEventSettings = new TreeMap<>();
-    if (spec.type() == TaskType.GROWTH_EVENTS)
-      for (var setting : growthEvents.ensureDefaults(repository))
-        growthEventSettings.put(setting.eventType(), setting.enabled());
-    configuration.put("growthEventSettings", growthEventSettings);
-    String frozen = json.writeValueAsString(configuration);
-    long revision = revision(spec.type() + spec.key() + frozen);
-    var envelope =
-        new JobRequest(
-            CollectorProtocol.VERSION,
-            parent.requestId(),
-            taskId,
-            attemptId,
-            spec.type(),
-            parent.repository(),
-            date,
-            revision,
-            spec.parameters(),
-            parent.destinationRef(),
-            Instant.now().plus(settings.jobTimeout()),
-            authority);
-    long node = requests.nodeIdForAttempt(parent.attemptId());
-    long task =
-        requests.insertTask(
-            taskId,
-            request,
-            repository,
-            spec.type().name(),
-            spec.key(),
-            json.writeValueAsString(spec.parameters()),
-            frozen,
-            revision,
-            attemptId);
-    if (authority != null)
-      requests.setTaskAuthorization(
-          UUID.fromString(authority.context()), authority.credentialRef(), task);
-    requests.insertAttempt(attemptId, task, node);
-    requests.insertDispatchForNode(
-        attemptId, node, json.writeValueAsString(envelope), envelope.deadlineAt());
+    return tx.execute(status ->
+        creation().create(repositoryId, date, triggerKey, refresh, requested, authorityOverride));
   }
 
   /**
@@ -700,13 +413,15 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
       LocalDate requestDate = (LocalDate) active.getFirst().get("business_date");
       List<LocalDate> tips =
           requests.incompatibleSearchTipDates(repositoryId, asOf.minusDays(14), asOf);
+      CollectionRequestCreation creation = creation();
       for (LocalDate tip : tips) {
         for (var query : searchQueries.listByRepository(repositoryId)) {
           if (!query.enabled() || !needsStarsRepair(query.id(), tip)) continue;
-          append(
+          creation.append(
               request,
               repositoryId,
-              datedSearchSpec(query.id(), searchParameters(query), tip, requestDate),
+              creation.datedSearchSpec(
+                  query.id(), creation.searchParameters(query), tip, requestDate),
               tip);
         }
       }
@@ -715,21 +430,6 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
 
   private boolean needsStarsRepair(long queryId, LocalDate tip) {
     return requests.needsStarsRepair(queryId, tip);
-  }
-
-  private Spec datedSearchSpec(
-      long queryId, Parameters parameters, LocalDate taskDate, LocalDate requestDate) {
-    return new Spec(
-        TaskType.SEARCH_QUERY,
-        searchTargetKey(queryId, taskDate, requestDate),
-        parameters,
-        taskDate);
-  }
-
-  private Spec datedSpec(Spec spec, LocalDate taskDate, LocalDate requestDate) {
-    if (spec.type() != TaskType.SEARCH_QUERY)
-      return new Spec(spec.type(), spec.key(), spec.parameters(), taskDate);
-    return datedSearchSpec(targetId(spec.key()), spec.parameters(), taskDate, requestDate);
   }
 
   public static String searchTargetKey(long queryId, LocalDate taskDate, LocalDate requestDate) {
@@ -756,43 +456,5 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
         requests.cancelRequestIfIdle(request);
       }
     });
-  }
-
-  private Created response(long id, UUID publicId, boolean coalesced) {
-    return new Created(publicId, requests.taskPublicIds(id), coalesced);
-  }
-
-  private boolean searchPublic(long id) {
-    return requests.searchPublic(id);
-  }
-
-  private boolean topicsPublic(long id) {
-    return requests.topicsPublic(id);
-  }
-
-  /**
-   * Freeze the node-configured search sort into the assignment so Rank History matches collection.
-   */
-  private Parameters searchParameters(com.kholodilin.repogrowth.search.model.SearchQuery query) {
-    return new Parameters(
-        query.query(),
-        null,
-        null,
-        query.resultLimit(),
-        search.githubSort(),
-        search.githubOrder(),
-        searchPublic(query.id()));
-  }
-
-  private static long revision(String snapshot) {
-    try {
-      return ByteBuffer.wrap(
-                  MessageDigest.getInstance("SHA-256")
-                      .digest(snapshot.getBytes(StandardCharsets.UTF_8)))
-              .getLong()
-          & Long.MAX_VALUE;
-    } catch (NoSuchAlgorithmException impossible) {
-      throw new IllegalStateException(impossible);
-    }
   }
 }

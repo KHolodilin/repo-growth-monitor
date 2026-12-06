@@ -2,7 +2,6 @@ package com.kholodilin.repogrowth.stats.service;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.kholodilin.repogrowth.common.api.PeriodParser;
-import com.kholodilin.repogrowth.common.model.GrowthMath;
 import com.kholodilin.repogrowth.common.model.kpi.DataStatus;
 import com.kholodilin.repogrowth.common.model.kpi.KpiChange;
 import com.kholodilin.repogrowth.common.model.kpi.KpiScope;
@@ -20,13 +19,9 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeMap;
 import org.springframework.stereotype.Service;
 
 /**
@@ -125,79 +120,9 @@ public class StatsReadService {
 
   private History ownerHistory(List<Long> repositoryIds, String periodParam) {
     DashboardPeriod period = periodForStats(repositoryIds, periodParam);
-    if (repositoryIds.isEmpty()) {
-      StatsMetricTotal missing = new StatsMetricTotal(null, null, null);
-      return new History(
-          PeriodParser.parse(period.value()),
-          new DateRange(period.from(), period.to()),
-          new StatsTotals(missing, missing, missing, missing),
-          List.of());
-    }
-    TreeMap<LocalDate, List<RepositoryStatDay>> byDate = new TreeMap<>();
-    for (RepositoryStatDay day : stats.dailyStats(repositoryIds, period.from(), period.to())) {
-      byDate.computeIfAbsent(day.date(), ignored -> new ArrayList<>()).add(day);
-    }
-    List<StatsHistoryPoint> points = new ArrayList<>();
-    for (var entry : byDate.entrySet()) {
-      List<RepositoryStatDay> rows = entry.getValue();
-      boolean complete = rows.size() == repositoryIds.size();
-      Integer contributors =
-          complete && contributorsComplete(rows) ? uniqueContributorCount(rows) : null;
-      points.add(
-          new StatsHistoryPoint(
-              entry.getKey(),
-              complete ? sum(rows, RepositoryStatDay::stars) : null,
-              complete ? sum(rows, RepositoryStatDay::forks) : null,
-              complete ? sum(rows, RepositoryStatDay::watchers) : null,
-              contributors));
-    }
-    List<RepositoryStatDay> tips = stats.latestDailyStatsOnOrBefore(repositoryIds, period.to());
-    boolean complete = tips.size() == repositoryIds.size();
-    int tipStars = sum(tips, RepositoryStatDay::stars);
-    int tipForks = sum(tips, RepositoryStatDay::forks);
-    int tipWatchers = sum(tips, RepositoryStatDay::watchers);
-    Integer tipContributors = uniqueContributorCount(tips);
-    boolean contributorsComplete = complete && contributorsComplete(tips);
-    // Owner tip uses summed per-repo tips; publish only when every readable repo has a tip.
-    StatsTotals totals =
-        ownerTotals(
-            complete ? tipStars : null,
-            complete ? tipForks : null,
-            complete ? tipWatchers : null,
-            contributorsComplete ? tipContributors : null,
-            tipStars,
-            tipForks,
-            tipWatchers,
-            tipContributors == null ? 0 : tipContributors,
-            points,
-            period.allTime());
-    Period resolved = PeriodParser.parse(period.value());
-    DateRange range = new DateRange(period.from(), period.to());
-    return new History(resolved, range, totals, points);
-  }
-
-  private static int sum(
-      List<RepositoryStatDay> rows, java.util.function.ToIntFunction<RepositoryStatDay> metric) {
-    return rows.stream().mapToInt(metric).sum();
-  }
-
-  private static boolean contributorsComplete(List<RepositoryStatDay> rows) {
-    return rows.stream().allMatch(row -> row.contributorLogins() != null);
-  }
-
-  private static Integer uniqueContributorCount(List<RepositoryStatDay> rows) {
-    if (rows.stream().noneMatch(row -> row.contributorLogins() != null)) {
-      return null;
-    }
-    Set<String> normalized = new HashSet<>();
-    rows.stream()
-        .map(RepositoryStatDay::contributorLogins)
-        .filter(java.util.Objects::nonNull)
-        .flatMap(List::stream)
-        .filter(login -> login != null && !login.isBlank())
-        .map(login -> login.trim().toLowerCase(Locale.ROOT))
-        .forEach(normalized::add);
-    return normalized.size();
+    OwnerStatsHistoryBuilder.History built =
+        OwnerStatsHistoryBuilder.build(repositoryIds, period, stats);
+    return new History(built.period(), built.range(), built.totals(), built.points());
   }
 
   private StatsKpiResponse toKpi(KpiScope scope, String scopeId, History history) {
@@ -233,75 +158,7 @@ public class StatsReadService {
 
   private static StatsTotals statsTotals(
       RepositoryDailyStats latest, List<StatsHistoryPoint> points, boolean allTime) {
-    boolean comparable = !allTime && points.size() >= 2;
-    StatsHistoryPoint first = comparable ? points.getFirst() : null;
-    StatsHistoryPoint last = comparable ? points.getLast() : null;
-    return new StatsTotals(
-        level(
-            latest == null ? null : latest.stars(),
-            first == null || first.stars() == null ? 0 : first.stars(),
-            last == null || last.stars() == null ? 0 : last.stars(),
-            comparable),
-        level(
-            latest == null ? null : latest.forks(),
-            first == null || first.forks() == null ? 0 : first.forks(),
-            last == null || last.forks() == null ? 0 : last.forks(),
-            comparable),
-        level(
-            latest == null ? null : latest.watchers(),
-            first == null || first.watchers() == null ? 0 : first.watchers(),
-            last == null || last.watchers() == null ? 0 : last.watchers(),
-            comparable),
-        level(
-            latest == null ? null : latest.contributors(),
-            first == null || first.contributors() == null ? 0 : first.contributors(),
-            last == null || last.contributors() == null ? 0 : last.contributors(),
-            comparable));
-  }
-
-  private static StatsTotals ownerTotals(
-      Integer publishedStars,
-      Integer publishedForks,
-      Integer publishedWatchers,
-      Integer publishedContributors,
-      int rawStars,
-      int rawForks,
-      int rawWatchers,
-      int rawContributors,
-      List<StatsHistoryPoint> points,
-      boolean allTime) {
-    boolean comparable = !allTime && points.size() >= 2;
-    StatsHistoryPoint first = comparable ? points.getFirst() : null;
-    StatsHistoryPoint last = comparable ? points.getLast() : null;
-    return new StatsTotals(
-        level(
-            publishedStars,
-            first == null || first.stars() == null ? 0 : first.stars(),
-            last == null || last.stars() == null ? rawStars : last.stars(),
-            comparable && publishedStars != null),
-        level(
-            publishedForks,
-            first == null || first.forks() == null ? 0 : first.forks(),
-            last == null || last.forks() == null ? rawForks : last.forks(),
-            comparable && publishedForks != null),
-        level(
-            publishedWatchers,
-            first == null || first.watchers() == null ? 0 : first.watchers(),
-            last == null || last.watchers() == null ? rawWatchers : last.watchers(),
-            comparable && publishedWatchers != null),
-        level(
-            publishedContributors,
-            first == null || first.contributors() == null ? 0 : first.contributors(),
-            last == null || last.contributors() == null ? rawContributors : last.contributors(),
-            comparable && publishedContributors != null));
-  }
-
-  private static StatsMetricTotal level(
-      Integer latest, int baseline, int current, boolean comparable) {
-    if (!comparable) {
-      return new StatsMetricTotal(latest, null, null);
-    }
-    return new StatsMetricTotal(latest, current - baseline, GrowthMath.percent(current, baseline));
+    return StatsTotalsMath.statsTotals(latest, points, allTime);
   }
 
   private DashboardPeriod periodForStats(List<Long> repositoryIds, String periodParam) {

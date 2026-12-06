@@ -1,11 +1,8 @@
 package com.kholodilin.repogrowth.badges.service.render;
 
-import com.kholodilin.repogrowth.badges.model.NumberFormat;
 import com.kholodilin.repogrowth.badges.model.SvgEscape;
 import com.kholodilin.repogrowth.badges.model.render.BadgeRenderModel;
-import com.kholodilin.repogrowth.badges.model.render.MetricLine;
 import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
-import java.util.List;
 import org.springframework.stereotype.Component;
 
 /**
@@ -14,163 +11,82 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class StatisticsCardSvgRenderer {
-  private static final int WIDTH = 360;
-  private static final int RX = 10;
-  private static final int PAD = 16;
-  private static final int FOOTER = 30;
-  private static final int ROW = 40;
-  private static final int COL_HEADER = 22;
-  private static final int REPO_CHARS = 44;
-  private static final int SPARK_W = 56;
-  private static final int SPARK_H = 20;
-  private static final int ICON = 16;
-  private static final int CHANGE_COL = 58;
 
   public String render(BadgeRenderModel model) {
     if (!(model instanceof StatisticsCardModel card)) {
       throw new IllegalArgumentException("StatisticsCardModel required");
     }
     BadgeThemeColors colors = BadgeThemeColors.of(card.theme());
-    boolean hasOwner =
-        card.showOwner() && card.ownerLogin() != null && !card.ownerLogin().isBlank();
-    boolean hasRepo = card.repositoryName() != null && !card.repositoryName().isBlank();
-    List<String> repoLines =
-        hasRepo ? SvgTextWrap.wrap(card.repositoryName(), REPO_CHARS, 1) : List.of();
-    String repoText = repoLines.isEmpty() ? "" : repoLines.getFirst();
-    String periodLabel =
-        card.periodWire() == null || card.periodWire().isBlank()
-            ? ""
-            : BadgeRenderModelFactory.periodLabelFromWire(card.periodWire());
-
-    int headerY = 26;
-    int y = headerY;
-    int ownerY = -1;
-    int repoY = -1;
-    if (hasOwner) {
-      y += 18;
-      ownerY = headerY + 18;
-    }
-    if (hasRepo) {
-      y += 18;
-      repoY = hasOwner ? headerY + 36 : headerY + 18;
-    }
-    y += 10; // gap before thick separator
-    int headerDividerY = y;
-    y += 8 + COL_HEADER;
-    int tableTop = y;
-    int rows = Math.max(1, card.metrics().size());
-    int height = tableTop + rows * ROW + 8 + FOOTER;
-
-    int right = WIDTH - PAD;
-    int sparkRight = right;
-    int changeRight = card.showMiniCharts() ? right - SPARK_W - 10 : right;
-    int totalRight = card.showChange() ? changeRight - CHANGE_COL : changeRight;
-    int metricLabelX = PAD + 22;
+    StatisticsCardLayout.Positions layout = StatisticsCardLayout.measure(card);
 
     StringBuilder svg = new StringBuilder();
     svg.append(
-        BadgeSvgPrimitives.openCard(WIDTH, height, RX, colors.background(), colors.border()));
-
-    svg.append(BadgeSvgPrimitives.text(PAD, headerY, 16, "700", colors.title(), card.title()));
-    if (hasOwner) {
-      svg.append(BadgeSvgPrimitives.text(PAD, ownerY, 12, null, colors.muted(), card.ownerLogin()));
-    }
-    if (hasRepo) {
-      svg.append(linkedText(card.brandHref(), PAD, repoY, 13, "600", colors.accent(), repoText));
-    }
-
-    svg.append(BadgeSvgDividers.edge(headerDividerY, colors, WIDTH));
-
-    int colY = headerDividerY + 8 + 12;
-    svg.append(BadgeSvgPrimitives.text(PAD, colY, 11, null, colors.muted(), "Metric"));
-    svg.append(BadgeSvgPrimitives.endText(totalRight, colY, 11, null, colors.muted(), "Total"));
-    if (card.showChange()) {
-      svg.append(
-          BadgeSvgPrimitives.endText(
-              changeRight, colY, 11, null, colors.muted(), changeHeader(card.periodWire())));
-    }
-    if (card.showMiniCharts()) {
-      svg.append(BadgeSvgPrimitives.endText(sparkRight, colY, 11, null, colors.muted(), "Trend"));
-    }
-
-    int rowY = tableTop;
-    for (int i = 0; i < card.metrics().size(); i++) {
-      MetricLine line = card.metrics().get(i);
-      if (i > 0) {
-        svg.append(
-            BadgeSvgDividers.horizontal(
-                rowY, colors.border(), BadgeSvgDividers.STROKE, PAD, WIDTH - PAD));
-      }
-      int baseline = rowY + 24;
-      svg.append(MetricIconPaths.icon(line.metric(), colors.barGreen(), PAD, rowY + 12, ICON));
-      svg.append(
-          BadgeSvgPrimitives.text(metricLabelX, baseline, 13, "600", colors.value(), line.label()));
-
-      String valueText =
-          line.valueMissing() || line.value() == null
-              ? "—"
-              : NumberFormat.formatExact(line.value());
-      svg.append(
-          BadgeSvgPrimitives.endText(totalRight, baseline, 14, "700", colors.value(), valueText));
-
-      if (card.showChange()) {
-        String changeText;
-        String changeFill;
-        if (line.changePercent() == null) {
-          changeText = "—";
-          changeFill = colors.muted();
-        } else {
-          changeText = NumberFormat.formatPercentChange(line.changePercent());
-          changeFill = changeFill(line.changePercent(), colors);
-        }
-        svg.append(
-            BadgeSvgPrimitives.endText(changeRight, baseline, 13, "600", changeFill, changeText));
-      }
-
-      if (card.showMiniCharts() && !line.sparkline().isEmpty()) {
-        String path = SparklinePath.path(line.sparkline(), SPARK_W, SPARK_H);
-        double sparkX = sparkRight - SPARK_W;
-        double sparkY = rowY + (ROW - SPARK_H) / 2.0;
-        svg.append("<path d=\"")
-            .append(path)
-            .append("\" fill=\"none\" stroke=\"")
-            .append(colors.barGreen())
-            .append(
-                "\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\" transform=\"translate(")
-            .append(sparkX)
-            .append(',')
-            .append(sparkY)
-            .append(")\"/>");
-      }
-      rowY += ROW;
-    }
-
-    int footerDividerY = height - FOOTER;
-    svg.append(BadgeSvgDividers.edge(footerDividerY, colors, WIDTH));
-    int footerY = height - 12;
-    String footerLeft = BadgeFooterTexts.left(periodLabel, card.dataDate());
-    if (!footerLeft.isEmpty()) {
-      svg.append(BadgeSvgPrimitives.text(PAD, footerY, 11, null, colors.muted(), footerLeft));
-    }
-    svg.append(
-        BadgeBrandLinks.footerLink(
-            card.brandHref(), WIDTH - PAD, footerY, colors.accent(), BadgeSvgPrimitives.FONT));
+        BadgeSvgPrimitives.openCard(
+            StatisticsCardLayout.WIDTH,
+            layout.height(),
+            StatisticsCardLayout.RX,
+            colors.background(),
+            colors.border()));
+    appendHeader(svg, card, colors, layout);
+    svg.append(BadgeSvgDividers.edge(layout.headerDividerY(), colors, StatisticsCardLayout.WIDTH));
+    StatisticsCardRows.append(svg, card, colors, layout);
+    appendFooter(svg, card, colors, layout);
     svg.append("</svg>");
     return svg.toString();
   }
 
-  private static String changeHeader(String periodWire) {
-    if (periodWire == null || periodWire.isBlank()) {
-      return "vs prev.";
+  private static void appendHeader(
+      StringBuilder svg,
+      StatisticsCardModel card,
+      BadgeThemeColors colors,
+      StatisticsCardLayout.Positions layout) {
+    svg.append(
+        BadgeSvgPrimitives.text(
+            StatisticsCardLayout.PAD, layout.headerY(), 16, "700", colors.title(), card.title()));
+    if (layout.hasOwner()) {
+      svg.append(
+          BadgeSvgPrimitives.text(
+              StatisticsCardLayout.PAD,
+              layout.ownerY(),
+              12,
+              null,
+              colors.muted(),
+              card.ownerLogin()));
     }
-    return "vs prev. " + periodWire;
+    if (layout.hasRepo()) {
+      svg.append(
+          linkedText(
+              card.brandHref(),
+              StatisticsCardLayout.PAD,
+              layout.repoY(),
+              13,
+              "600",
+              colors.accent(),
+              layout.repoText()));
+    }
   }
 
-  private static String changeFill(Double percent, BadgeThemeColors colors) {
-    if (percent == null || percent == 0.0d) {
-      return colors.muted();
+  private static void appendFooter(
+      StringBuilder svg,
+      StatisticsCardModel card,
+      BadgeThemeColors colors,
+      StatisticsCardLayout.Positions layout) {
+    int footerDividerY = layout.height() - StatisticsCardLayout.FOOTER;
+    svg.append(BadgeSvgDividers.edge(footerDividerY, colors, StatisticsCardLayout.WIDTH));
+    int footerY = layout.height() - 12;
+    String footerLeft = BadgeFooterTexts.left(layout.periodLabel(), card.dataDate());
+    if (!footerLeft.isEmpty()) {
+      svg.append(
+          BadgeSvgPrimitives.text(
+              StatisticsCardLayout.PAD, footerY, 11, null, colors.muted(), footerLeft));
     }
-    return percent > 0.0d ? colors.changePositive() : colors.changeNegative();
+    svg.append(
+        BadgeBrandLinks.footerLink(
+            card.brandHref(),
+            StatisticsCardLayout.WIDTH - StatisticsCardLayout.PAD,
+            footerY,
+            colors.accent(),
+            BadgeSvgPrimitives.FONT));
   }
 
   private static String linkedText(

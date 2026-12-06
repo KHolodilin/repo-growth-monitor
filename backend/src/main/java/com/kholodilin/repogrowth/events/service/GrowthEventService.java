@@ -82,19 +82,16 @@ public class GrowthEventService {
 
   public GrowthEvent updateManual(
       long id, String type, Instant eventAt, String title, String url, String description) {
-    GrowthEvent existing =
-        eventRepository
-            .findById(id)
-            .orElseThrow(() -> ApiException.notFound("Growth event not found"));
-    if (!existing.manual()) {
-      throw ApiException.validation("Automatic growth events cannot be edited");
-    }
+    GrowthEvent existing = requireManual(id);
     String nextType = type == null ? existing.type() : type;
     if (!GrowthEventCatalog.isManualType(nextType)) {
       throw ApiException.validation("Unknown manual growth event type");
     }
     Instant nextAt = eventAt == null ? existing.eventAt() : eventAt;
     String nextTitle = title == null || title.isBlank() ? existing.title() : title.trim();
+    String nextDescription =
+        description == null ? existing.description() : blankToNull(description);
+    String nextUrl = url == null ? existing.url() : blankToNull(url);
     return eventRepository
         .updateManual(
             id,
@@ -102,9 +99,20 @@ public class GrowthEventService {
             nextType,
             GrowthEventCatalog.category(nextType),
             nextTitle,
-            description == null ? existing.description() : blankToNull(description),
-            url == null ? existing.url() : blankToNull(url))
+            nextDescription,
+            nextUrl)
         .orElseThrow(() -> ApiException.notFound("Growth event not found"));
+  }
+
+  private GrowthEvent requireManual(long id) {
+    GrowthEvent existing =
+        eventRepository
+            .findById(id)
+            .orElseThrow(() -> ApiException.notFound("Growth event not found"));
+    if (!existing.manual()) {
+      throw ApiException.validation("Automatic growth events cannot be edited");
+    }
+    return existing;
   }
 
   public void deleteManual(long id) {

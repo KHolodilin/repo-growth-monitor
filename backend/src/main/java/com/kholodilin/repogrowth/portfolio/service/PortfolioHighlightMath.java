@@ -8,9 +8,7 @@ import com.kholodilin.repogrowth.search.model.SuccessfulRank;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 public final class PortfolioHighlightMath {
 
@@ -71,70 +69,6 @@ public final class PortfolioHighlightMath {
   }
 
   private static RankHighlight choose(List<SuccessfulRank> points, LocalDate from, boolean rise) {
-    Map<String, List<SuccessfulRank>> groups = new LinkedHashMap<>();
-    for (SuccessfulRank point : points) {
-      groups
-          .computeIfAbsent(
-              point.repositoryId() + "\0" + point.queryName(), key -> new ArrayList<>())
-          .add(point);
-    }
-    RankHighlight chosen = null;
-    int chosenDelta = 0;
-    for (List<SuccessfulRank> group : groups.values()) {
-      group.sort(Comparator.comparing(SuccessfulRank::date));
-      SuccessfulRank baseline = null;
-      SuccessfulRank firstInWindow = null;
-      SuccessfulRank end = null;
-      for (SuccessfulRank point : group) {
-        if (point.date().isBefore(from)) {
-          baseline = point;
-          continue;
-        }
-        if (firstInWindow == null) {
-          firstInWindow = point;
-        }
-        end = point;
-      }
-      if (end == null) {
-        continue;
-      }
-      SuccessfulRank start = baseline != null ? baseline : firstInWindow;
-      if (start.date().equals(end.date())) {
-        continue;
-      }
-      int delta = start.position() - end.position();
-      if (rise && delta <= 0) {
-        continue;
-      }
-      if (!rise && delta >= 0) {
-        continue;
-      }
-      boolean better =
-          chosen == null
-              || (rise && delta > chosenDelta)
-              || (!rise && delta < chosenDelta)
-              || (delta == chosenDelta && prefer(end, chosen, rise));
-      if (better) {
-        chosen =
-            new RankHighlight(
-                end.repositoryId(),
-                end.fullName(),
-                end.queryName(),
-                start.position(),
-                end.position());
-        chosenDelta = delta;
-      }
-    }
-    return chosen;
-  }
-
-  private static boolean prefer(SuccessfulRank end, RankHighlight chosen, boolean rise) {
-    if (rise && end.position() != chosen.toRank()) {
-      return end.position() < chosen.toRank();
-    }
-    if (!rise && end.position() != chosen.toRank()) {
-      return end.position() > chosen.toRank();
-    }
-    return end.queryName().compareTo(chosen.queryName()) < 0;
+    return PortfolioHighlightChooser.choose(points, from, rise);
   }
 }

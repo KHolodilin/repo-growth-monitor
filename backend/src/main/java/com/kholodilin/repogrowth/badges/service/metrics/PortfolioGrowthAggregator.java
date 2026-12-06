@@ -28,45 +28,20 @@ public final class PortfolioGrowthAggregator {
       int scopedCount,
       Period period,
       PortfolioGrowthConfig.Mode mode) {
-    TreeMap<LocalDate, Long> complete = new TreeMap<>();
-    for (var entry : dailyTotals.entrySet()) {
-      if (observed != null
-          && observed.getOrDefault(entry.getKey(), Set.of()).size() != scopedCount) {
-        continue;
-      }
-      complete.put(entry.getKey(), entry.getValue());
-    }
+    TreeMap<LocalDate, Long> complete =
+        PortfolioGrowthCompleteDays.filter(dailyTotals, observed, scopedCount);
     if (complete.isEmpty()) {
       return new Series(List.of(), null, null);
     }
-
-    Long previous = null;
-    long signedNet = 0L;
-    boolean anyDelta = false;
-    TreeMap<LocalDate, Long> dailyDeltas = new TreeMap<>();
-    for (var entry : complete.entrySet()) {
-      long total = entry.getValue();
-      if (previous != null) {
-        long delta = total - previous;
-        dailyDeltas.put(entry.getKey(), delta);
-        signedNet += delta;
-        anyDelta = true;
-      }
-      previous = total;
-    }
-    Long lastTotal = previous;
-    Long gainedValue = anyDelta ? signedNet : null;
-
+    PortfolioGrowthDeltaSeries.Result deltas = PortfolioGrowthDeltaSeries.fromTotals(complete);
     boolean gainsMode = mode == PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY;
     PortfolioGrowthGrouping grouping =
         gainsMode
             ? PortfolioGrowthGrouping.forGains(period)
             : PortfolioGrowthGrouping.forTotal(period);
-
     List<ChartPoint> points =
-        gainsMode ? groupGains(dailyDeltas, grouping) : groupTotals(complete, grouping);
-
-    return new Series(points, lastTotal, gainedValue);
+        gainsMode ? groupGains(deltas.dailyDeltas(), grouping) : groupTotals(complete, grouping);
+    return new Series(points, deltas.lastTotal(), deltas.gained());
   }
 
   /**

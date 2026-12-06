@@ -6,7 +6,6 @@ import com.kholodilin.repogrowth.events.model.ActivityPull;
 import com.kholodilin.repogrowth.events.model.ActivityRelease;
 import com.kholodilin.repogrowth.events.model.ActivityRepository;
 import com.kholodilin.repogrowth.events.model.CandidateEvent;
-import com.kholodilin.repogrowth.events.model.ExternalActor;
 import com.kholodilin.repogrowth.events.model.GitHubActivitySnapshot;
 import com.kholodilin.repogrowth.events.model.GrowthEventCatalog;
 import com.kholodilin.repogrowth.events.model.GrowthEventState;
@@ -66,7 +65,8 @@ public final class GrowthEventDetections {
             .filter(login -> login != null && !login.isBlank())
             .toList();
     boolean firstContributor =
-        previous.firstExternalContributorRecorded() || hasExternalContributor(current, ownerLogin);
+        previous.firstExternalContributorRecorded()
+            || GrowthEventDetectionSupport.hasExternalContributor(current, ownerLogin);
     boolean firstFork = previous.firstExternalForkRecorded() || repository.forksCount() > 0;
     return new GrowthEventState(
         true,
@@ -181,44 +181,7 @@ public final class GrowthEventDetections {
       GitHubActivitySnapshot current,
       Instant collectedAt,
       String repositoryUrl) {
-    Boolean previousCustom = previous.customSocialPreview();
-    Boolean currentCustom = current.customSocialPreview();
-    if (previousCustom == null || currentCustom == null) {
-      return List.of();
-    }
-    String previousUrl = normalize(previous.socialPreviewUrl());
-    String currentUrl =
-        Boolean.TRUE.equals(currentCustom) ? normalize(current.socialPreviewUrl()) : null;
-    String title = null;
-    if (!previousCustom && currentCustom) {
-      title = "Social preview set";
-    } else if (previousCustom && currentCustom && !Objects.equals(previousUrl, currentUrl)) {
-      title = "Social preview changed";
-    } else if (previousCustom && !currentCustom) {
-      title = "Social preview removed";
-    }
-    if (title == null) {
-      return List.of();
-    }
-    String externalId =
-        "social-preview:"
-            + previousCustom
-            + ":"
-            + Objects.requireNonNullElse(previousUrl, "")
-            + ">"
-            + currentCustom
-            + ":"
-            + Objects.requireNonNullElse(currentUrl, "");
-    return List.of(
-        new CandidateEvent(
-            collectedAt,
-            GrowthEventCatalog.CATEGORY_DISCOVERABILITY,
-            GrowthEventCatalog.SOCIAL_PREVIEW_CHANGED,
-            title,
-            currentUrl,
-            repositoryUrl,
-            GrowthEventCatalog.SOURCE_GITHUB,
-            externalId));
+    return GrowthEventSocialPreview.detect(previous, current, collectedAt, repositoryUrl);
   }
 
   static List<CandidateEvent> community(
@@ -226,75 +189,7 @@ public final class GrowthEventDetections {
       GitHubActivitySnapshot current,
       String ownerLogin,
       Instant collectedAt) {
-    List<CandidateEvent> events = new ArrayList<>();
-    Set<Long> knownIssues = new HashSet<>(previous.issueIdsOrEmpty());
-    Set<Long> knownGfi = new HashSet<>(previous.gfiIssueIdsOrEmpty());
-    for (ActivityIssue issue : current.issuesOrEmpty()) {
-      if (issue.pullRequestIssue()) {
-        continue;
-      }
-      boolean newIssue = !knownIssues.contains(issue.id());
-      boolean newGfi = issue.hasGoodFirstIssueLabel() && !knownGfi.contains(issue.id());
-      if (newGfi && ("open".equalsIgnoreCase(issue.state()) || newIssue)) {
-        events.add(
-            new CandidateEvent(
-                issue.createdAt() != null ? issue.createdAt() : collectedAt,
-                GrowthEventCatalog.CATEGORY_COMMUNITY,
-                GrowthEventCatalog.GOOD_FIRST_ISSUE_PUBLISHED,
-                "Good first issue published",
-                issue.title(),
-                issue.htmlUrl(),
-                GrowthEventCatalog.SOURCE_GITHUB,
-                "gfi:" + issue.id()));
-      }
-      if (newIssue
-          && issue.user() != null
-          && ExternalActor.isExternal(issue.user().login(), issue.user().type(), ownerLogin)) {
-        events.add(
-            new CandidateEvent(
-                issue.createdAt() != null ? issue.createdAt() : collectedAt,
-                GrowthEventCatalog.CATEGORY_COMMUNITY,
-                GrowthEventCatalog.EXTERNAL_ISSUE_OPENED,
-                "External issue opened",
-                issue.title(),
-                issue.htmlUrl(),
-                GrowthEventCatalog.SOURCE_GITHUB,
-                "issue:" + issue.id()));
-      }
-    }
-    Set<Long> knownOpened = new HashSet<>(previous.openedPrIdsOrEmpty());
-    Set<Long> knownMerged = new HashSet<>(previous.mergedPrIdsOrEmpty());
-    for (ActivityPull pull : current.pullsOrEmpty()) {
-      if (pull.user() == null
-          || !ExternalActor.isExternal(pull.user().login(), pull.user().type(), ownerLogin)) {
-        continue;
-      }
-      if (!knownOpened.contains(pull.id())) {
-        events.add(
-            new CandidateEvent(
-                pull.createdAt() != null ? pull.createdAt() : collectedAt,
-                GrowthEventCatalog.CATEGORY_COMMUNITY,
-                GrowthEventCatalog.EXTERNAL_PR_OPENED,
-                "External pull request opened",
-                pull.title(),
-                pull.htmlUrl(),
-                GrowthEventCatalog.SOURCE_GITHUB,
-                "pr-open:" + pull.id()));
-      }
-      if (pull.mergedPull() && !knownMerged.contains(pull.id())) {
-        events.add(
-            new CandidateEvent(
-                pull.mergedAt() != null ? pull.mergedAt() : collectedAt,
-                GrowthEventCatalog.CATEGORY_COMMUNITY,
-                GrowthEventCatalog.EXTERNAL_PR_MERGED,
-                "External pull request merged",
-                pull.title(),
-                pull.htmlUrl(),
-                GrowthEventCatalog.SOURCE_GITHUB,
-                "pr-merged:" + pull.id()));
-      }
-    }
-    return events;
+    return GrowthEventCommunityDetections.detect(previous, current, ownerLogin, collectedAt);
   }
 
   static List<CandidateEvent> releases(GrowthEventState previous, GitHubActivitySnapshot current) {
@@ -323,114 +218,7 @@ public final class GrowthEventDetections {
       GitHubActivitySnapshot current,
       String ownerLogin,
       Instant collectedAt) {
-    List<CandidateEvent> events = new ArrayList<>();
-    ActivityRepository repository = current.repository();
-    if (!previous.firstExternalContributorRecorded()
-        && hasExternalContributor(current, ownerLogin)) {
-      events.add(
-          new CandidateEvent(
-              collectedAt,
-              GrowthEventCatalog.CATEGORY_COMMUNITY,
-              GrowthEventCatalog.FIRST_EXTERNAL_CONTRIBUTOR,
-              "First external contributor",
-              null,
-              repository.htmlUrl(),
-              GrowthEventCatalog.SOURCE_SYSTEM,
-              "first-external-contributor"));
-    }
-    if (!previous.firstExternalForkRecorded()
-        && repository.forksCount() > 0
-        && previous.initialized()) {
-      events.add(
-          new CandidateEvent(
-              collectedAt,
-              GrowthEventCatalog.CATEGORY_MILESTONE,
-              GrowthEventCatalog.FIRST_EXTERNAL_FORK,
-              "First fork",
-              null,
-              repository.htmlUrl(),
-              GrowthEventCatalog.SOURCE_SYSTEM,
-              "first-external-fork"));
-    }
-    if (previous.initialized()) {
-      for (int threshold :
-          newlyCrossed(
-              previous.firedStarMilestonesOrEmpty(),
-              previous.stars(),
-              repository.stargazersCount(),
-              GrowthEventCatalog.STAR_THRESHOLDS)) {
-        events.add(
-            milestone(
-                collectedAt,
-                GrowthEventCatalog.STAR_MILESTONE,
-                threshold + " stars",
-                "star:" + threshold,
-                repository.htmlUrl()));
-      }
-      for (int threshold :
-          newlyCrossed(
-              previous.firedForkMilestonesOrEmpty(),
-              previous.forks(),
-              repository.forksCount(),
-              GrowthEventCatalog.FORK_THRESHOLDS)) {
-        events.add(
-            milestone(
-                collectedAt,
-                GrowthEventCatalog.FORK_MILESTONE,
-                threshold + " forks",
-                "fork:" + threshold,
-                repository.htmlUrl()));
-      }
-      int contributorCount = current.contributorsOrEmpty().size();
-      for (int threshold :
-          newlyCrossed(
-              previous.firedContributorMilestonesOrEmpty(),
-              previous.contributors(),
-              contributorCount,
-              GrowthEventCatalog.CONTRIBUTOR_THRESHOLDS)) {
-        events.add(
-            milestone(
-                collectedAt,
-                GrowthEventCatalog.CONTRIBUTOR_MILESTONE,
-                threshold + " contributors",
-                "contributors:" + threshold,
-                repository.htmlUrl()));
-      }
-    }
-    return events;
-  }
-
-  private static CandidateEvent milestone(
-      Instant at, String type, String title, String externalId, String url) {
-    return new CandidateEvent(
-        at,
-        GrowthEventCatalog.CATEGORY_MILESTONE,
-        type,
-        title,
-        null,
-        url,
-        GrowthEventCatalog.SOURCE_SYSTEM,
-        externalId);
-  }
-
-  private static boolean hasExternalContributor(GitHubActivitySnapshot current, String ownerLogin) {
-    return current.contributorsOrEmpty().stream()
-        .anyMatch(contributor ->
-            ExternalActor.isExternal(contributor.login(), contributor.type(), ownerLogin));
-  }
-
-  private static List<Integer> newlyCrossed(
-      List<Integer> already, int previous, int current, List<Integer> thresholds) {
-    List<Integer> result = new ArrayList<>();
-    for (int threshold : thresholds) {
-      if (already.contains(threshold)) {
-        continue;
-      }
-      if (previous < threshold && current >= threshold) {
-        result.add(threshold);
-      }
-    }
-    return result;
+    return GrowthEventMilestoneDetections.detect(previous, current, ownerLogin, collectedAt);
   }
 
   private static List<Integer> crossed(
@@ -441,7 +229,7 @@ public final class GrowthEventDetections {
       boolean initialized) {
     Set<Integer> next = new HashSet<>(already);
     if (initialized) {
-      next.addAll(newlyCrossed(already, previous, current, thresholds));
+      next.addAll(GrowthEventDetectionSupport.newlyCrossed(already, previous, current, thresholds));
     }
     return next.stream().sorted().toList();
   }

@@ -90,4 +90,46 @@ class AuthConfigTest {
     assertThat(config.authProvider(properties)).isEqualTo(AuthProvider.ZITADEL);
     assertThat(properties.scopes()).containsExactly("openid", "profile");
   }
+
+  @Test
+  void requiresGitHubFieldsAndRejectsMockModeInProduction() {
+    AuthProperties missingClient =
+        new AuthProperties(
+            "github",
+            false,
+            null,
+            null,
+            null,
+            null,
+            new AuthProperties.GitHub("live", " ", "secret", null, null, null, null));
+    assertThatThrownBy(() -> config.authProvider(missingClient))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("client-id");
+
+    AuthProperties missingSecret =
+        new AuthProperties(
+            "github",
+            false,
+            null,
+            null,
+            null,
+            null,
+            new AuthProperties.GitHub("live", "id", "", null, null, null, null));
+    assertThatThrownBy(() -> config.authProvider(missingSecret))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("client-secret");
+
+    AuthProperties mockInProduction =
+        new AuthProperties(
+            "github",
+            true,
+            null,
+            null,
+            null,
+            null,
+            new AuthProperties.GitHub("mock", "id", "secret", null, null, null, null));
+    assertThatThrownBy(() -> config.authProvider(mockInProduction))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("auth.github.mode=mock");
+  }
 }

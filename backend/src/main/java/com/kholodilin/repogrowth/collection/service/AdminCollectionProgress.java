@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.springframework.stereotype.Component;
 
 /**
@@ -34,23 +33,19 @@ public class AdminCollectionProgress {
     }
     int successful = 0;
     for (AdminCollectionTask task : tasks) {
-      if ("SUCCEEDED".equals(task.state())) {
+      if (AdminCollectionJobMapping.succeeded(task.state())) {
         successful++;
       }
     }
     ActiveSummary active = new ActiveSummary("RUNNING", successful, tasks.size());
     Map<Long, List<JobView>> jobsByRepository = new LinkedHashMap<>();
     for (AdminCollectionTask task : tasks) {
-      String type = task.taskType();
-      String state = task.state();
       jobsByRepository
           .computeIfAbsent(task.repositoryId(), id -> new ArrayList<>())
           .add(
               new JobView(
-                  "STATS".equals(type) ? "REPOSITORY_STATS" : type,
-                  "SUCCEEDED".equals(state)
-                      ? "SUCCESS"
-                      : Set.of("READY", "ACCEPTED", "RETRY").contains(state) ? "PLANNED" : state,
+                  AdminCollectionJobMapping.jobType(task.taskType()),
+                  AdminCollectionJobMapping.status(task.state()),
                   null));
     }
     return new CollectionProgressOverlay(active, Map.copyOf(jobsByRepository));

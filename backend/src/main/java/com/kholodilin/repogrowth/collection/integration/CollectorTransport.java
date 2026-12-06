@@ -7,7 +7,6 @@ import com.kholodilin.repogrowth.collection.model.DispatchError;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.ZonedDateTime;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.*;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -66,51 +65,12 @@ public class CollectorTransport {
               .header(CollectorHttpHeaders.IDEMPOTENCY_KEY, claim.attemptId().toString())
               .contentType(MediaType.APPLICATION_JSON)
               .body(request)
-              .exchange((req, response) -> {
-                if (response.getStatusCode().value() != HttpStatus.CREATED.value()) {
-                  if (response.getStatusCode().isError())
-                    throw new HttpClientErrorException(response.getStatusCode());
-                  throw new IllegalArgumentException("Expected durable 201 acceptance");
-                }
-                JobAccepted body = response.bodyTo(JobAccepted.class);
-                if (body == null) throw new IllegalArgumentException("Missing durable acceptance");
-                return body;
-              });
+              .exchange((req, response) ->
+                  CollectorDispatchExchange.requireCreated(
+                      response, response.bodyTo(JobAccepted.class)));
       return new SendResult.Accepted(accepted);
-    } catch (RestClientResponseException error) {
-      int code = error.getStatusCode().value();
-      boolean retry = code == 408 || code == 429 || code >= 500;
-      return new SendResult.Failed(
-          retry ? DispatchError.HTTP_RETRY : DispatchError.HTTP_REJECTED,
-          retry,
-          retry ? retryAfter(error) : null);
-    } catch (RestClientException error) {
-      return new SendResult.Failed(DispatchError.TRANSPORT, true, null);
-    } catch (IllegalArgumentException error) {
-      return new SendResult.Failed(DispatchError.INVALID_ACCEPTANCE, false, null);
-    } catch (IllegalStateException error) {
-      return new SendResult.Failed(DispatchError.UNTRUSTED_NODE, false, null);
-    }
-  }
-
-  private Duration retryAfter(RestClientResponseException error) {
-    String header =
-        error.getResponseHeaders() == null
-            ? null
-            : error.getResponseHeaders().getFirst(HttpHeaders.RETRY_AFTER);
-    if (header == null || header.isBlank()) return null;
-    try {
-      long seconds = Long.parseLong(header.trim());
-      if (seconds < 0) return null;
-      return Duration.ofSeconds(Math.min(seconds, 3600));
-    } catch (NumberFormatException ignored) {
-      try {
-        Duration until =
-            Duration.between(clock.instant(), ZonedDateTime.parse(header.trim()).toInstant());
-        return until.isNegative() ? Duration.ZERO : until;
-      } catch (RuntimeException parse) {
-        return null;
-      }
+    } catch (RuntimeException error) {
+      return CollectorDispatchExchange.failure(error, clock);
     }
   }
 }

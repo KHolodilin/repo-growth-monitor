@@ -73,58 +73,8 @@ public class SharedGitHubBudget {
     return tx.execute(status -> {
       String identity = vault.resolve(node, request.assignment()).quotaIdentity();
       budgets.advisoryLock(identity);
-      Instant now = budgets.clockTimestamp();
-      var previous = budgets.findPermit(request.requestId());
-      if (previous.isPresent()) {
-        var row = previous.get();
-        if (!node.equals(row.nodeKey())
-            || !request.assignment().attemptId().equals(row.attemptId())
-            || !identity.equals(row.identityKey())
-            || !request.resource().equals(row.resource()))
-          throw new IllegalArgumentException("Permit identity conflict");
-        Instant until = row.leasedUntil();
-        return new Grant(request.requestId(), until, until.isAfter(now) ? null : until);
-      }
-      boolean search = request.resource().equals("search");
-      long ceiling = search ? settings.searchPerMinute() : settings.coreHourly();
-      long window = search ? 60 : 3600;
-      budgets.ensureBudgetRow(identity, request.resource(), ceiling, now.plusSeconds(window), now);
-      var budget = budgets.lockBudget(identity, request.resource());
-      Instant reset = budget.resetAt();
-      long remaining = budget.remaining();
-      if (!reset.isAfter(now)) {
-        remaining = ceiling;
-        reset = now.plusSeconds(window);
-      }
-      Instant retry = budget.nextRequestAt();
-      if (budget.cooldownUntil() != null && budget.cooldownUntil().isAfter(retry))
-        retry = budget.cooldownUntil();
-      var active = budgets.activeLeaseUntil(identity);
-      if (active.isPresent() && active.get().isAfter(retry)) retry = active.get();
-      if (remaining <= (search ? settings.searchReserve() : settings.coreReserve())
-          && reset.isAfter(retry)) retry = reset;
-      if (retry.isAfter(now)) {
-        decision(request.resource(), "wait");
-        return new Grant(null, null, retry);
-      }
-      budgets.deleteExpiredPermits(identity, now);
-      Instant until = now.plus(settings.permitLease());
-      budgets.updateBudgetAfterGrant(
-          remaining - 1,
-          reset,
-          now.plusMillis((window * 1000 + ceiling - 1) / ceiling),
-          now,
-          identity,
-          request.resource());
-      budgets.insertPermit(
-          request.requestId(),
-          identity,
-          node,
-          request.assignment().attemptId(),
-          request.resource(),
-          until);
-      decision(request.resource(), "grant");
-      return new Grant(request.requestId(), until, null);
+      return GitHubBudgetAcquisition.acquire(
+          budgets, settings, node, identity, request, this::decision);
     });
   }
 

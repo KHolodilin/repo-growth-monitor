@@ -73,19 +73,6 @@ public class NorthstarMockSeed implements ApplicationRunner {
   private static final List<String> DIRECTORY_LANGUAGES =
       List.of("Java", "Go", "Python", "TypeScript", "Rust");
 
-  private static final List<List<String>> DIRECTORY_TOPIC_BUNDLES =
-      List.of(
-          List.of("observability", "metrics", "ops"),
-          List.of("data", "etl", "pipeline"),
-          List.of("cache", "cdn", "edge"),
-          List.of("security", "secrets", "iam"),
-          List.of("charts", "kpi", "ui"),
-          List.of("search", "ranking", "index"),
-          List.of("agent", "fleet", "runtime"),
-          List.of("schema", "codegen", "api"),
-          List.of("audit", "ledger", "compliance"),
-          List.of("messaging", "events", "queue"));
-
   private static final List<RepoSpec> REPOS =
       List.of(
           northstarRepo(
@@ -1033,86 +1020,47 @@ public class NorthstarMockSeed implements ApplicationRunner {
 
   /** Matches WireMock northstar view scale: base grows by repo ordinal and day. */
   static int viewsFor(int repoOrdinal, int dayIndex) {
-    return 40 + repoOrdinal * 19 + dayIndex * 3;
+    return NorthstarMockMetrics.viewsFor(repoOrdinal, dayIndex);
   }
 
   static int clonesFor(int repoOrdinal, int dayIndex) {
-    return 2 + repoOrdinal + (dayIndex % 5);
+    return NorthstarMockMetrics.clonesFor(repoOrdinal, dayIndex);
   }
 
   /** Aligns with WireMock northstar-referrers.json base counts, nudged by day. */
   static int referrerViews(int repoOrdinal, int dayIndex, int referrerIndex) {
-    int base =
-        switch (referrerIndex) {
-          case 0 -> 40 + repoOrdinal * 3;
-          case 1 -> 25 + repoOrdinal * 2;
-          case 2 -> 10 + repoOrdinal;
-          case 3 -> 5 + (repoOrdinal % 5);
-          default -> 8 + repoOrdinal;
-        };
-    return Math.max(1, base + dayIndex / 3);
+    return NorthstarMockMetrics.referrerViews(repoOrdinal, dayIndex, referrerIndex);
   }
 
   static int referrerUniques(int repoOrdinal, int dayIndex, int referrerIndex) {
-    int base =
-        switch (referrerIndex) {
-          case 0 -> 20 + repoOrdinal;
-          case 1 -> 12 + repoOrdinal;
-          case 2 -> 6 + (repoOrdinal % 4);
-          case 3 -> 3;
-          default -> 4;
-        };
-    return Math.max(
-        1, Math.min(referrerViews(repoOrdinal, dayIndex, referrerIndex), base + dayIndex / 5));
+    return NorthstarMockMetrics.referrerUniques(repoOrdinal, dayIndex, referrerIndex);
   }
 
   /** Aligns with WireMock northstar-paths.json base counts, nudged by day. */
   static int pathViews(int repoOrdinal, int dayIndex, int pathIndex) {
-    int base =
-        switch (pathIndex) {
-          case 0 -> 50 + repoOrdinal * 4;
-          case 1 -> 18 + repoOrdinal;
-          case 2 -> 7 + repoOrdinal;
-          default -> 3;
-        };
-    return Math.max(1, base + dayIndex / 4);
+    return NorthstarMockMetrics.pathViews(repoOrdinal, dayIndex, pathIndex);
   }
 
   static int pathUniques(int repoOrdinal, int dayIndex, int pathIndex) {
-    int base =
-        switch (pathIndex) {
-          case 0 -> 22 + repoOrdinal;
-          case 1 -> 10;
-          case 2 -> 5;
-          default -> 2;
-        };
-    return Math.max(1, Math.min(pathViews(repoOrdinal, dayIndex, pathIndex), base + dayIndex / 6));
+    return NorthstarMockMetrics.pathUniques(repoOrdinal, dayIndex, pathIndex);
   }
 
   /** Rank improves over the 30d window and stays inside the default Top-50 limit. */
   static int rankFor(int repoOrdinal, int dayIndex, int seriesOffset) {
-    return Math.min(50, Math.max(1, 35 - dayIndex + (repoOrdinal % 6) + seriesOffset * 2));
+    return NorthstarMockMetrics.rankFor(repoOrdinal, dayIndex, seriesOffset);
   }
 
   static int nearestStarThreshold(int stars) {
-    if (stars >= 100) {
-      return 100;
-    }
-    if (stars >= 50) {
-      return 50;
-    }
-    return 10;
+    return NorthstarMockMetrics.nearestStarThreshold(stars);
   }
 
   /** Deterministic public directory login: {@code atlas-01} … {@code atlas-30}. */
   static String directoryOwnerLogin(int index) {
-    return "atlas-%02d".formatted(index + 1);
+    return NorthstarMockMetrics.directoryOwnerLogin(index);
   }
 
   static List<String> directoryTopics(int ownerIndex, int repoIndex) {
-    List<String> bundle =
-        DIRECTORY_TOPIC_BUNDLES.get((ownerIndex + repoIndex) % DIRECTORY_TOPIC_BUNDLES.size());
-    return List.copyOf(bundle);
+    return NorthstarMockMetrics.directoryTopics(ownerIndex, repoIndex);
   }
 
   private static RepoSpec northstarRepo(

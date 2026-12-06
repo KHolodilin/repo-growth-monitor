@@ -2,13 +2,11 @@ package com.kholodilin.repogrowth.catalog.service;
 
 import com.kholodilin.repogrowth.catalog.repository.OwnerDirectoryReadModel;
 import com.kholodilin.repogrowth.catalog.repository.PublicHtmlJdbcRepository;
-import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.PublicRoutes;
 import com.kholodilin.repogrowth.common.model.PublicationSettings;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.springframework.stereotype.Service;
 
 /** Catalog owner-directory reads for the resource API. */
@@ -40,39 +38,20 @@ public class OwnerDirectoryService {
 
   /** Published owners directory with sort/offset for the landing page. */
   public DirectoryPage directory(String sort, String order, long offset, int size) {
-    String column =
-        Map.of(
-                "owner",
-                "login",
-                "repositories",
-                "repositories",
-                "stars",
-                "stars",
-                "forks",
-                "forks",
-                "watchers",
-                "watchers",
-                "contributors",
-                "contributors")
-            .get(sort);
-    if (column == null || !Set.of("asc", "desc").contains(order) || offset < 0 || offset > 10000) {
-      throw ApiException.validation("Invalid directory pagination or sort");
-    }
-    if (size < 1 || size > 100) {
-      throw ApiException.validation("limit must be 1..100");
-    }
+    String column = OwnerDirectorySort.column(sort, order, offset);
+    int pageSize = OwnerDirectorySort.pageSize(size);
     var rows =
         htmlReads.ownersDirectory(
             column,
             order,
             offset,
-            size + 1,
+            pageSize + 1,
             settings.verificationMaxAge().toMillis(),
             PublicRoutes.RESERVED);
-    boolean more = rows.size() > size;
-    List<Map<String, Object>> page = more ? rows.subList(0, size) : rows;
+    boolean more = rows.size() > pageSize;
+    List<Map<String, Object>> page = more ? rows.subList(0, pageSize) : rows;
     List<Map<String, Object>> safe = page.stream().map(this::stringifyIds).toList();
-    return new DirectoryPage(safe, more ? Long.toString(offset + size) : null);
+    return new DirectoryPage(safe, more ? Long.toString(offset + pageSize) : null);
   }
 
   private Map<String, Object> stringifyIds(Map<String, Object> row) {

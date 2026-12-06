@@ -1,13 +1,10 @@
 package com.kholodilin.repogrowth.catalog.controller;
 
 import com.kholodilin.repogrowth.catalog.service.PublicHtmlService;
-import com.kholodilin.repogrowth.catalog.service.PublicationAccess;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.PublicRoutes;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
@@ -63,28 +60,16 @@ public class PublicPageController {
       return ResponseEntity.notFound().build();
     try {
       var target = pages.resolve("/" + owner + (repository == null ? "" : "/" + repository));
-      String path = request.getRequestURI();
       String suffix =
-          path.startsWith(target.canonicalPath())
-              ? path.substring(target.canonicalPath().length())
-              : "";
-      if (repository != null) {
-        if (path.endsWith("/traffic/history")) {
-          pages.scope(owner, repository, PublicationAccess.Module.TRAFFIC);
-          suffix = "/traffic/history";
-        } else if (queryId != null) {
-          // HTML shell only needs a published parent definition. Competitor membership is enforced
-          // by
-          // the SPA/API the same way as in-app navigation; gating F5 on public_scope_verified made
-          // reload 404 while click-through still worked for the same URL.
-          pages.validateDefinition(owner, repository, false, queryId);
-          suffix =
-              "/search-queries/" + queryId + (githubId == null ? "" : "/competitors/" + githubId);
-        } else if (topic != null) {
-          pages.validateTopic(owner, repository, decode(topic));
-          suffix = "/topics/" + topic + (githubId == null ? "" : "/competitors/" + githubId);
-        }
-      }
+          PublicPageSuffix.resolve(
+              pages,
+              owner,
+              repository,
+              queryId,
+              topic,
+              githubId,
+              request.getRequestURI(),
+              target.canonicalPath());
       if (target.redirect()) {
         String query = request.getQueryString();
         return ResponseEntity.status(HttpStatus.PERMANENT_REDIRECT)
@@ -102,9 +87,5 @@ public class PublicPageController {
     } catch (ApiException e) {
       return ResponseEntity.notFound().build();
     }
-  }
-
-  private static String decode(String value) {
-    return URLDecoder.decode(value, StandardCharsets.UTF_8);
   }
 }

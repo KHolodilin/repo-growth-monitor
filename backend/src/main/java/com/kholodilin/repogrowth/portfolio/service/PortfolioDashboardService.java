@@ -1,6 +1,5 @@
 package com.kholodilin.repogrowth.portfolio.service;
 
-import com.kholodilin.repogrowth.catalog.model.ActivityStatus;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.model.RepositorySignals;
 import com.kholodilin.repogrowth.catalog.model.RepositoryVisibility;
@@ -9,12 +8,10 @@ import com.kholodilin.repogrowth.catalog.service.PublicationAccess;
 import com.kholodilin.repogrowth.catalog.service.RepositoryHealthService;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.collection.model.CollectionJob;
-import com.kholodilin.repogrowth.collection.model.CollectionJobType;
 import com.kholodilin.repogrowth.collection.model.CollectionRun;
 import com.kholodilin.repogrowth.collection.model.CollectionRunStatus;
 import com.kholodilin.repogrowth.collection.service.CollectionTrafficProbe;
 import com.kholodilin.repogrowth.common.api.PeriodParser;
-import com.kholodilin.repogrowth.common.model.GrowthMath;
 import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
 import com.kholodilin.repogrowth.common.service.PlanningWindow;
 import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.ActiveCollection;
@@ -27,18 +24,13 @@ import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.PortfolioSt
 import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.RepositoryRow;
 import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.StarsMetric;
 import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.StatsPoint;
-import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.StatsTotal;
 import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.TrafficLeader;
 import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.TrafficPoint;
 import com.kholodilin.repogrowth.stats.model.RepositoryStatDay;
 import com.kholodilin.repogrowth.stats.service.StatsReadService;
-import com.kholodilin.repogrowth.traffic.model.LatestTrafficDate;
 import com.kholodilin.repogrowth.traffic.model.MetricValue;
 import com.kholodilin.repogrowth.traffic.model.RepositoryDayTotals;
 import com.kholodilin.repogrowth.traffic.model.RepositoryPeriodTotals;
-import com.kholodilin.repogrowth.traffic.model.StoredTrafficDay;
-import com.kholodilin.repogrowth.traffic.model.TrafficCollectionJob;
-import com.kholodilin.repogrowth.traffic.model.TrafficCollectionJobStatus;
 import com.kholodilin.repogrowth.traffic.model.TrafficCoverage;
 import com.kholodilin.repogrowth.traffic.model.TrafficNotice;
 import com.kholodilin.repogrowth.traffic.model.TrafficTotals;
@@ -49,9 +41,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -212,57 +202,8 @@ public class PortfolioDashboardService {
         allowedForModule(tracked, includePrivate, PublicationAccess.Module.TRAFFIC);
     List<Repository> statsTracked =
         allowedForModule(tracked, includePrivate, PublicationAccess.Module.STATS);
-    Set<Long> trafficIds =
-        trafficTracked.stream().map(Repository::id).collect(Collectors.toUnmodifiableSet());
-    Set<Long> statsIds =
-        statsTracked.stream().map(Repository::id).collect(Collectors.toUnmodifiableSet());
-    Long stars =
-        statsTracked.isEmpty() ? null : statsTracked.stream().mapToLong(Repository::stars).sum();
-    List<RepositoryMetrics> rows =
-        tracked.stream()
-            .map(repository -> {
-              TrafficTotals repoTotals =
-                  trafficIds.contains(repository.id())
-                      ? trafficReads.totals(repository.id(), from)
-                      : null;
-              return new RepositoryMetrics(
-                  repository.id(),
-                  repository.fullName(),
-                  repoTotals == null ? null : repoTotals.uniqueVisitors(),
-                  repoTotals == null ? null : repoTotals.views(),
-                  repoTotals == null ? null : repoTotals.clones(),
-                  statsIds.contains(repository.id()) ? repository.stars() : null);
-            })
-            .toList();
-    Long views =
-        trafficTracked.isEmpty()
-            ? null
-            : rows.stream()
-                .filter(row -> row.views() != null)
-                .mapToLong(RepositoryMetrics::views)
-                .sum();
-    Long visitors =
-        trafficTracked.isEmpty()
-            ? null
-            : rows.stream()
-                .filter(row -> row.visitors() != null)
-                .mapToLong(RepositoryMetrics::visitors)
-                .sum();
-    Long clones =
-        trafficTracked.isEmpty()
-            ? null
-            : rows.stream()
-                .filter(row -> row.clones() != null)
-                .mapToLong(RepositoryMetrics::clones)
-                .sum();
-    Long uniqueCloners =
-        trafficTracked.isEmpty()
-            ? null
-            : trafficTracked.stream()
-                .mapToLong(repository -> trafficReads.totals(repository.id(), from).uniqueCloners())
-                .sum();
-    return new PortfolioSnapshot(
-        tracked.size(), views, visitors, clones, uniqueCloners, stars, rows);
+    return PortfolioSnapshotBuilder.build(
+        from, tracked, trafficTracked, statsTracked, trafficReads);
   }
 
   private List<Repository> visibleTracked(List<Repository> tracked, boolean includePrivate) {
@@ -534,55 +475,34 @@ public class PortfolioDashboardService {
       Map<Long, RepositoryHealthService.DiscoverabilityScore> discoverability,
       Map<Long, RepositorySignals> signals,
       Map<Long, TrafficNotice> notices) {
-    TrafficCoverage coverage =
-        trafficAllowed
-            ? coverage(Set.of(row.repositoryId()), period.from(), period.to())
-            : new TrafficCoverage(0, 0);
-    TrafficCoverage previousCoverage =
-        !trafficAllowed || period.allTime()
-            ? null
-            : coverage(Set.of(row.repositoryId()), comparisonFrom(period), period.previousTo());
-    Double growth =
-        trafficAllowed && AdminTrafficService.comparable(coverage, previousCoverage)
-            ? GrowthMath.percent(
-                row.uniqueVisitors(), previousVisitors.getOrDefault(row.repositoryId(), 0L))
-            : null;
-    CollectionRun run = runByRepo.get(row.repositoryId());
-    List<JobStatus> jobs =
-        run == null
-            ? List.of()
-            : jobsByRun.getOrDefault(run.id(), List.of()).stream()
-                .map(PortfolioDashboardService::jobStatus)
-                .toList();
-    Instant activityAt = row.lastCommitAt() != null ? row.lastCommitAt() : row.githubPushedAt();
-    ActivityStatus activityStatus = activityClassifier.classify(row.archived(), activityAt);
-    return new RepositoryRow(
-        row.repositoryId(),
-        row.fullName(),
-        !trafficAllowed || coverage.observedDays() == 0 ? null : row.uniqueVisitors(),
-        !trafficAllowed || coverage.observedDays() == 0 ? null : row.views(),
-        !trafficAllowed || coverage.observedDays() == 0 ? null : row.clones(),
-        statsAllowed ? row.stars() : null,
-        statsAllowed ? row.forks() : null,
-        growth,
-        run == null ? null : run.status().name(),
-        jobs,
-        row.archived(),
-        activityAt,
-        activityStatus.name(),
-        score(discoverability.get(row.repositoryId())).passed(),
-        score(discoverability.get(row.repositoryId())).total(),
-        accessible(signals.get(row.repositoryId())),
-        trafficMissing(signals.get(row.repositoryId())),
-        notices.get(row.repositoryId()));
+    return PortfolioRowMapper.toRow(
+        row,
+        period,
+        trafficAllowed,
+        statsAllowed,
+        previousVisitors,
+        runByRepo,
+        jobsByRun,
+        discoverability,
+        signals,
+        notices,
+        activityClassifier,
+        this::coverage,
+        this::comparisonFrom,
+        PortfolioDashboardService::jobStatus);
   }
 
   static boolean accessible(RepositorySignals signals) {
-    return signals == null || signals.accessible();
+    return PortfolioRowMapper.accessible(signals);
   }
 
   static boolean trafficMissing(RepositorySignals signals) {
-    return signals != null && signals.trafficPermissionMissing();
+    return PortfolioRowMapper.trafficMissing(signals);
+  }
+
+  private static RepositoryHealthService.DiscoverabilityScore score(
+      RepositoryHealthService.DiscoverabilityScore score) {
+    return score == null ? new RepositoryHealthService.DiscoverabilityScore(null, null) : score;
   }
 
   private Map<Long, RepositoryHealthService.DiscoverabilityScore> discoverabilityByRepo(
@@ -594,11 +514,6 @@ public class PortfolioDashboardService {
     return scores;
   }
 
-  private static RepositoryHealthService.DiscoverabilityScore score(
-      RepositoryHealthService.DiscoverabilityScore score) {
-    return score == null ? new RepositoryHealthService.DiscoverabilityScore(null, null) : score;
-  }
-
   private List<TrafficPoint> series(DashboardPeriod period, List<Repository> tracked) {
     Set<String> names = tracked.stream().map(Repository::fullName).collect(Collectors.toSet());
     Map<LocalDate, List<RepositoryDayTotals>> byDate = new TreeMap<>();
@@ -608,70 +523,6 @@ public class PortfolioDashboardService {
     }
     return portfolioSeries(
         period.from(), period.to(), LocalDate.now(clock), tracked.size(), byDate);
-  }
-
-  static List<TrafficPoint> portfolioSeries(
-      LocalDate from,
-      LocalDate to,
-      LocalDate today,
-      int tracked,
-      Map<LocalDate, List<RepositoryDayTotals>> byDate) {
-    LocalDate expectedEnd = to.isBefore(today.minusDays(1)) ? to : today.minusDays(1);
-    LocalDate first = null;
-    LocalDate last = null;
-    for (var entry : byDate.entrySet()) {
-      LocalDate day = entry.getKey();
-      if (day.isBefore(from) || day.isAfter(expectedEnd)) {
-        continue;
-      }
-      if (entry.getValue().isEmpty()) {
-        continue;
-      }
-      if (first == null || day.isBefore(first)) {
-        first = day;
-      }
-      if (last == null || day.isAfter(last)) {
-        last = day;
-      }
-    }
-    if (first == null) {
-      return List.of();
-    }
-    List<TrafficPoint> points = new ArrayList<>();
-    for (LocalDate day = first; !day.isAfter(last); day = day.plusDays(1)) {
-      List<RepositoryDayTotals> rows = byDate.getOrDefault(day, List.of());
-      if (rows.isEmpty()) {
-        points.add(
-            new TrafficPoint(
-                day, null, null, null, null, List.of(), List.of(), List.of(), tracked));
-        continue;
-      }
-      long views = 0;
-      long visitors = 0;
-      long clones = 0;
-      long uniqueCloners = 0;
-      Set<String> names = new HashSet<>();
-      for (RepositoryDayTotals row : rows) {
-        views += row.views();
-        visitors += row.uniqueVisitors();
-        clones += row.clones();
-        uniqueCloners += row.uniqueCloners();
-        names.add(row.fullName());
-      }
-      int missing = Math.max(0, tracked - names.size());
-      points.add(
-          new TrafficPoint(
-              day,
-              views,
-              visitors,
-              clones,
-              uniqueCloners,
-              topShares(rows, RepositoryDayTotals::views),
-              topShares(rows, RepositoryDayTotals::uniqueVisitors),
-              topShares(rows, RepositoryDayTotals::clones),
-              missing));
-    }
-    return points;
   }
 
   private PortfolioStats portfolioStats(DashboardPeriod period, List<Repository> tracked) {
@@ -696,285 +547,64 @@ public class PortfolioDashboardService {
     return portfolioStats(latest, period.allTime(), trackedCount, points);
   }
 
+  static List<TrafficPoint> portfolioSeries(
+      LocalDate from,
+      LocalDate to,
+      LocalDate today,
+      int tracked,
+      Map<LocalDate, List<RepositoryDayTotals>> byDate) {
+    return PortfolioSeriesMath.portfolioSeries(from, to, today, tracked, byDate);
+  }
+
   static List<StatsPoint> portfolioStatsSeries(
       LocalDate from,
       LocalDate to,
       LocalDate today,
       int tracked,
       Map<LocalDate, List<RepositoryStatDay>> byDate) {
-    LocalDate expectedEnd = to.isBefore(today.minusDays(1)) ? to : today.minusDays(1);
-    LocalDate first = null;
-    LocalDate last = null;
-    for (var entry : byDate.entrySet()) {
-      LocalDate day = entry.getKey();
-      if (day.isBefore(from) || day.isAfter(expectedEnd) || entry.getValue().isEmpty()) {
-        continue;
-      }
-      if (first == null || day.isBefore(first)) {
-        first = day;
-      }
-      if (last == null || day.isAfter(last)) {
-        last = day;
-      }
-    }
-    if (first == null) {
-      return List.of();
-    }
-    List<StatsPoint> points = new ArrayList<>();
-    for (LocalDate day = first; !day.isAfter(last); day = day.plusDays(1)) {
-      List<RepositoryStatDay> rows = byDate.getOrDefault(day, List.of());
-      if (rows.isEmpty()) {
-        points.add(new StatsPoint(day, null, null, null, null, tracked));
-        continue;
-      }
-      int stars = 0;
-      int forks = 0;
-      int watchers = 0;
-      Set<Long> ids = new HashSet<>();
-      for (RepositoryStatDay row : rows) {
-        stars += row.stars();
-        forks += row.forks();
-        watchers += row.watchers();
-        ids.add(row.repositoryId());
-      }
-      Integer uniqueContributors = uniqueContributorCount(rows);
-      points.add(
-          new StatsPoint(
-              day,
-              stars,
-              forks,
-              watchers,
-              uniqueContributors,
-              topStatShares(rows, RepositoryStatDay::stars),
-              topStatShares(rows, RepositoryStatDay::forks),
-              topStatShares(rows, RepositoryStatDay::watchers),
-              topUniqueContributorShares(rows),
-              Math.max(0, tracked - ids.size())));
-    }
-    return points;
+    return PortfolioSeriesMath.portfolioStatsSeries(from, to, today, tracked, byDate);
   }
 
   static PortfolioStats portfolioStats(
       List<RepositoryStatDay> latest, boolean allTime, List<StatsPoint> points) {
-    return portfolioStats(latest, allTime, latest.size(), points);
+    return PortfolioSeriesMath.portfolioStats(latest, allTime, points);
   }
 
   static PortfolioStats portfolioStats(
       List<RepositoryStatDay> latest, boolean allTime, int tracked, List<StatsPoint> points) {
-    List<StatsPoint> present = points.stream().filter(point -> point.stars() != null).toList();
-    List<StatsPoint> uniquePresent =
-        points.stream().filter(point -> point.contributors() != null).toList();
-    boolean comparable = !allTime && present.size() >= 2;
-    boolean uniqueComparable = !allTime && uniquePresent.size() >= 2;
-    StatsPoint first = comparable ? present.getFirst() : null;
-    StatsPoint last = comparable ? present.getLast() : null;
-    StatsPoint uniqueFirst = uniqueComparable ? uniquePresent.getFirst() : null;
-    StatsPoint uniqueLast = uniqueComparable ? uniquePresent.getLast() : null;
-    Integer unique = uniqueContributorCount(latest);
-    boolean uniqueComplete = unique != null && contributorsComplete(latest, tracked);
-    return new PortfolioStats(
-        new DashboardResponse.StatsTotals(
-            portfolioLevel(
-                sum(latest, RepositoryStatDay::stars),
-                comparable,
-                pointValue(first == null ? null : first.stars()),
-                pointValue(last == null ? null : last.stars())),
-            portfolioLevel(
-                sum(latest, RepositoryStatDay::forks),
-                comparable,
-                pointValue(first == null ? null : first.forks()),
-                pointValue(last == null ? null : last.forks())),
-            portfolioLevel(
-                sum(latest, RepositoryStatDay::watchers),
-                comparable,
-                pointValue(first == null ? null : first.watchers()),
-                pointValue(last == null ? null : last.watchers())),
-            portfolioLevel(
-                unique,
-                uniqueComparable,
-                pointValue(uniqueFirst == null ? null : uniqueFirst.contributors()),
-                pointValue(uniqueLast == null ? null : uniqueLast.contributors()),
-                unique == null ? null : uniqueComplete)),
-        points);
+    return PortfolioSeriesMath.portfolioStats(latest, allTime, tracked, points);
   }
 
   static boolean contributorsComplete(List<RepositoryStatDay> latest, int tracked) {
-    if (latest.size() < tracked) {
-      return false;
-    }
-    for (RepositoryStatDay row : latest) {
-      if (row.contributorLogins() == null) {
-        return false;
-      }
-      if (row.contributors() != row.contributorLogins().size()) {
-        return false;
-      }
-    }
-    return true;
+    return PortfolioSeriesMath.contributorsComplete(latest, tracked);
   }
 
   static Integer uniqueContributorCount(List<RepositoryStatDay> rows) {
-    boolean anyCollected = false;
-    Set<String> logins = new HashSet<>();
-    for (RepositoryStatDay row : rows) {
-      if (row.contributorLogins() == null) {
-        continue;
-      }
-      anyCollected = true;
-      row.contributorLogins().stream()
-          .filter(login -> login != null && !login.isBlank())
-          .map(login -> login.trim().toLowerCase(Locale.ROOT))
-          .forEach(logins::add);
-    }
-    return anyCollected ? logins.size() : null;
+    return PortfolioSeriesMath.uniqueContributorCount(rows);
   }
 
   static List<TrafficLeader> topUniqueContributorShares(List<RepositoryStatDay> rows) {
-    List<RepositoryStatDay> withLogins =
-        rows.stream().filter(row -> row.contributorLogins() != null).toList();
-    if (withLogins.isEmpty()) {
-      return List.of();
-    }
-    return topStatShares(withLogins, row -> row.contributorLogins().size());
-  }
-
-  private static Integer sum(
-      List<RepositoryStatDay> rows, ToIntFunction<RepositoryStatDay> metric) {
-    if (rows.isEmpty()) {
-      return null;
-    }
-    int total = 0;
-    for (RepositoryStatDay row : rows) {
-      total += metric.applyAsInt(row);
-    }
-    return total;
-  }
-
-  private static int pointValue(Integer value) {
-    return value == null ? 0 : value;
-  }
-
-  private static StatsTotal portfolioLevel(
-      Integer latest, boolean comparable, int baseline, int current) {
-    return portfolioLevel(latest, comparable, baseline, current, null);
-  }
-
-  private static StatsTotal portfolioLevel(
-      Integer latest, boolean comparable, int baseline, int current, Boolean complete) {
-    if (!comparable) {
-      return new StatsTotal(latest, null, null, complete);
-    }
-    return new StatsTotal(
-        latest, current - baseline, GrowthMath.percent(current, baseline), complete);
+    return PortfolioSeriesMath.topUniqueContributorShares(rows);
   }
 
   static List<TrafficLeader> topShares(
       List<RepositoryDayTotals> rows, ToLongFunction<RepositoryDayTotals> metric) {
-    List<TrafficLeader> shares = new ArrayList<>();
-    for (RepositoryDayTotals row : rows) {
-      long value = metric.applyAsLong(row);
-      if (value <= 0) {
-        continue;
-      }
-      shares.add(new TrafficLeader(row.fullName(), value));
-    }
-    return rankLeaders(shares);
+    return PortfolioSeriesMath.topShares(rows, metric);
   }
 
   static List<TrafficLeader> topStatShares(
       List<RepositoryStatDay> rows, ToIntFunction<RepositoryStatDay> metric) {
-    List<TrafficLeader> shares = new ArrayList<>();
-    for (RepositoryStatDay row : rows) {
-      long value = metric.applyAsInt(row);
-      if (value <= 0) {
-        continue;
-      }
-      shares.add(new TrafficLeader(row.fullName(), value));
-    }
-    return rankLeaders(shares);
-  }
-
-  private static List<TrafficLeader> rankLeaders(List<TrafficLeader> shares) {
-    shares.sort(
-        Comparator.comparingLong(TrafficLeader::value)
-            .reversed()
-            .thenComparing(TrafficLeader::fullName));
-    return List.copyOf(shares.subList(0, Math.min(3, shares.size())));
+    return PortfolioSeriesMath.topStatShares(rows, metric);
   }
 
   static <T> List<T> dropTrailingGaps(List<T> points, Function<T, Long> views) {
-    int end = points.size();
-    while (end > 0 && views.apply(points.get(end - 1)) == null) {
-      end--;
-    }
-    return end == points.size() ? points : new ArrayList<>(points.subList(0, end));
+    return PortfolioSeriesMath.dropTrailingGaps(points, views);
   }
 
   private Map<Long, TrafficNotice> trafficNotices(
       DashboardPeriod period, List<Repository> tracked) {
-    if (tracked.isEmpty()) {
-      return Map.of();
-    }
-    LocalDate today = LocalDate.now(clock);
-    boolean windowOpen = planningWindow.isOpen();
-    Map<Long, Set<LocalDate>> stored = new HashMap<>();
-    for (StoredTrafficDay day : trafficReads.trackedTrafficDays(period.from(), period.to())) {
-      stored.computeIfAbsent(day.repositoryId(), id -> new HashSet<>()).add(day.date());
-    }
-    Map<Long, LocalDate> latest = new HashMap<>();
-    for (LatestTrafficDate day : trafficReads.latestTrackedTrafficDates()) {
-      if (day.date() != null) {
-        latest.put(day.repositoryId(), day.date());
-      }
-    }
-    Map<Long, CollectionJob> trafficJobs = new HashMap<>();
-    Set<Long> ids = tracked.stream().map(Repository::id).collect(Collectors.toSet());
-    List<Long> runIds =
-        collections.trackedOn(today).stream()
-            .filter(run -> ids.contains(run.repositoryId()))
-            .map(CollectionRun::id)
-            .toList();
-    for (CollectionJob job : collections.findByRunIds(runIds)) {
-      if (job.jobType() == CollectionJobType.TRAFFIC) {
-        trafficJobs.put(job.repositoryId(), job);
-      }
-    }
-    Map<Long, TrafficNotice> notices = new HashMap<>();
-    for (Repository repository : tracked) {
-      TrafficCompleteness.Notice notice =
-          TrafficCompleteness.portfolio(
-              today,
-              windowOpen,
-              period.from(),
-              period.to(),
-              stored.getOrDefault(repository.id(), Set.of()),
-              latest.get(repository.id()),
-              TrafficCompleteness.jobState(trafficJob(trafficJobs.get(repository.id()))));
-      if (notice == null) {
-        continue;
-      }
-      notices.put(
-          repository.id(),
-          new TrafficNotice(notice.reason().name(), notice.date(), notice.lastTrafficDate()));
-    }
-    return notices;
-  }
-
-  private static TrafficCollectionJob trafficJob(CollectionJob job) {
-    if (job == null) {
-      return null;
-    }
-    return new TrafficCollectionJob(
-        job.id(),
-        job.collectionRunId(),
-        job.repositoryId(),
-        job.jobType().name(),
-        TrafficCollectionJobStatus.valueOf(job.status().name()),
-        job.attempt(),
-        job.startedAt(),
-        job.completedAt(),
-        job.errorCode(),
-        job.errorMessage());
+    return PortfolioTrafficNotices.build(
+        period, tracked, LocalDate.now(clock), planningWindow.isOpen(), trafficReads, collections);
   }
 
   private static CollectionWarning collectionWarning(int partialCount) {

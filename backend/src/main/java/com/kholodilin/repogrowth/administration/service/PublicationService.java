@@ -88,6 +88,7 @@ public class PublicationService implements PublicationAccess {
   private final PublicationSettings settings;
   private final CatalogSnapshotApply catalog;
   private final BadgePublicationImpactPort badges;
+  private final PublicPathResolver paths;
   private final JsonMapper json;
   private final Clock clock;
 
@@ -96,12 +97,14 @@ public class PublicationService implements PublicationAccess {
       PublicationSettings settings,
       CatalogSnapshotApply catalog,
       BadgePublicationImpactPort badges,
+      PublicPathResolver paths,
       JsonMapper json,
       Clock clock) {
     this.publication = publication;
     this.settings = settings;
     this.catalog = catalog;
     this.badges = badges;
+    this.paths = paths;
     this.json = json;
     this.clock = clock;
   }
@@ -117,17 +120,7 @@ public class PublicationService implements PublicationAccess {
         publication
             .lockRepositoryPublicationRow(repository)
             .orElseThrow(() -> ApiException.notFound("Repository not found"));
-    if (policy.dashboard() && !PublicRoutes.owner((String) row.get("login")))
-      throw ApiException.validation("Owner conflicts with reserved public namespace");
-    if (policy.dashboard()) {
-      Instant checked = (Instant) row.get("visibility_verified_at");
-      Instant now = clock.instant();
-      if (!"PUBLIC".equals(row.get("visibility"))
-          || checked == null
-          || checked.plus(settings.verificationMaxAge()).isBefore(now)
-          || checked.isAfter(now))
-        throw ApiException.validation("Verified public visibility is required before publication");
-    }
+    PublicationPolicyGuard.requirePublishable(row, policy, settings, clock);
     publication.updatePublicationFlags(
         repository,
         policy.dashboard(),
@@ -205,53 +198,7 @@ public class PublicationService implements PublicationAccess {
   }
 
   public PublicPathResolution resolvePath(String path) {
-    if (path == null || !path.startsWith("/")) throw missing();
-    String clean = path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
-    String[] parts = clean.substring(1).split("/", -1);
-    if (parts.length < 1
-        || parts.length > 2
-        || !PublicRoutes.owner(parts[0])
-        || (parts.length == 2 && !PublicRoutes.repository(parts[1]))) throw missing();
-    var owners = publication.findOwnersByLogin(parts[0]);
-    boolean currentOwner = !owners.isEmpty();
-    if (!currentOwner) owners = publication.findOwnersByAlias(parts[0]);
-    if (parts.length == 1) {
-      if (owners.isEmpty()) throw missing();
-      var owner = owners.getFirst();
-      long id = ((Number) owner.get("id")).longValue();
-      if (!PublicRoutes.owner((String) owner.get("login"))
-          || publication.countEligibleRepositories(id, settings.verificationMaxAge()) == 0)
-        throw missing();
-      String canonical = "/" + owner.get("login");
-      return new PublicPathResolution(id, null, canonical, !path.equals(canonical));
-    }
-    List<Long> ids =
-        currentOwner
-            ? publication.findRepositoryIdsByOwnerAndName(
-                ((Number) owners.getFirst().get("id")).longValue(), parts[1])
-            : List.of();
-    // A current canonical entity wins even when unpublished: never fall through to a public alias.
-    if (ids.isEmpty()) ids = publication.findRepositoryIdsByPathAlias(parts[0], parts[1]);
-    if (ids.isEmpty() && !currentOwner && !owners.isEmpty())
-      ids =
-          publication.findRepositoryIdsByOwnerAndName(
-              ((Number) owners.getFirst().get("id")).longValue(), parts[1]);
-    if (ids.isEmpty() && !currentOwner && !owners.isEmpty())
-      ids =
-          publication.findRepositoryIdsByOwnerAndAliasName(
-              ((Number) owners.getFirst().get("id")).longValue(), parts[1]);
-    if (ids.size() != 1 || !eligible(ids.getFirst())) throw missing();
-    var target = publication.repositoryCanonicalPathParts(ids.getFirst());
-    String canonical = "/" + target.get("login") + "/" + target.get("name");
-    return new PublicPathResolution(
-        ((Number) target.get("owner_id")).longValue(),
-        ids.getFirst(),
-        canonical,
-        !path.equals(canonical));
-  }
-
-  private ApiException missing() {
-    return ApiException.notFound("Page not found");
+    return paths.resolve(path, this::eligible);
   }
 
   public PublicationAdminView adminPublication(long repositoryId) {

@@ -28,6 +28,27 @@ jobs:
       - name: Test
         run: mvn -B test
 
+      - name: PMD (all Java modules)
+        # Issue #259: complexity/NCSS gates via parent maven-pmd-plugin + pmd-ruleset.xml.
+        # Compile first so reactor jars (collector-contracts) resolve for github-collector;
+        # then stock pmd/cpd for all three modules so CI fails on violations even when only
+        # backend later runs full verify (PIT/OWASP).
+        run: mvn -B -DskipTests compile pmd:pmd pmd:check pmd:cpd pmd:cpd-check
+
+      - name: Upload PMD reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pmd-reports
+          path: |
+            collector-contracts/target/pmd.xml
+            collector-contracts/target/reports/pmd.html
+            github-collector/target/pmd.xml
+            github-collector/target/reports/pmd.html
+            backend/target/pmd.xml
+            backend/target/reports/pmd.html
+          if-no-files-found: warn
+
       - name: Mutation testing (PIT)
         # Issue #257: one backend-wide STRONGER PIT via parent pitest-mutation @ verify.
         # Install reactor deps with PIT skipped, then a single backend verify (tests + one PIT).
