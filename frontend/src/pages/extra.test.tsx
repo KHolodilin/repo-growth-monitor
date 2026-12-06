@@ -19,6 +19,9 @@ import {
   topicHistory,
   traffic,
 } from "../test/fixtures";
+import { respondTrafficResources } from "../test/trafficResources";
+import { respondCatalogSwitcher } from "../test/repoRoutes";
+import { respondKpi } from "../test/kpiFixtures";
 import { QueryDetailsPage } from "./QueryDetailsPage";
 import { RepositoriesPage } from "./RepositoriesPage";
 import { RepositoryDetailsPage } from "./RepositoryDetailsPage";
@@ -40,15 +43,71 @@ function renderAt(path: string, ui: ReactNode) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/repositories" element={ui} />
-        <Route element={<Layout />}><Route path="/repositories/:id" element={ui} /></Route>
-        <Route path="/repositories/:id/traffic/history" element={ui} />
-        <Route path="/repositories/:repositoryId/search-queries/:queryId" element={ui} />
-        <Route path="/repositories/:repositoryId/topics/:topic" element={ui} />
-        <Route path="/search-runs/:id" element={ui} />
+        <Route path="/admin/repositories" element={ui} />
+        <Route element={<Layout />}>
+          <Route path="/admin/repositories/:id" element={ui} />
+          <Route path="/:owner/:repository" element={ui} />
+        </Route>
+        <Route path="/admin/repositories/:id/traffic/history" element={ui} />
+        <Route path="/:owner/:repository/traffic/history" element={ui} />
+        <Route path="/admin/repositories/:repositoryId/search-queries/:queryId" element={ui} />
+        <Route path="/:owner/:repository/search-queries/:queryId" element={ui} />
+        <Route path="/admin/repositories/:repositoryId/topics/:topic" element={ui} />
+        <Route path="/:owner/:repository/topics/:topic" element={ui} />
+        <Route path="/admin/search-runs/:id" element={ui} />
       </Routes>
     </MemoryRouter>,
   );
+}
+
+function statsKpiFromHistory(history: {
+  repositoryId: number;
+  period: string;
+  totals: Record<
+    string,
+    { value: number | null; absoluteChange: number | null; growthPercent: number | null }
+  >;
+}) {
+  const metric = (total: {
+    value: number | null;
+    absoluteChange: number | null;
+    growthPercent: number | null;
+  }) => ({
+    value: total.value,
+    unit: "COUNT",
+    dataStatus: total.value == null ? "MISSING" : "COMPLETE",
+    change:
+      total.absoluteChange == null && total.growthPercent == null
+        ? null
+        : { absolute: total.absoluteChange, percent: total.growthPercent },
+    coverage: null,
+    asOf: null,
+  });
+  return {
+    scope: "REPOSITORY",
+    scopeId: String(history.repositoryId),
+    period: history.period,
+    metrics: {
+      stars: metric(history.totals.stars),
+      forks: metric(history.totals.forks),
+      watchers: metric(history.totals.watchers),
+      contributors: metric(history.totals.contributors),
+    },
+  };
+}
+
+function mockStatsPanel(
+  history: Parameters<typeof statsKpiFromHistory>[0] & { points: unknown[] },
+) {
+  api.mockImplementation((url: string) => {
+    if (String(url).includes("/stats/kpi")) {
+      return Promise.resolve(statsKpiFromHistory(history));
+    }
+    if (String(url).includes("stats-history")) {
+      return Promise.resolve(history);
+    }
+    return Promise.resolve([]);
+  });
 }
 
 describe("extra coverage", () => {
@@ -69,17 +128,35 @@ describe("extra coverage", () => {
 
   it("covers repo switcher search keyboard and errors", async () => {
     const user = userEvent.setup();
-    api.mockResolvedValue([
+    const switcherRepos = [
       repository,
-      { ...repository, id: 8, name: "other", fullName: "KHolodilin/other", trackingEnabled: false, visibility: "PRIVATE" },
+      {
+        ...repository,
+        id: 8,
+        name: "other",
+        fullName: "KHolodilin/other",
+        trackingEnabled: false,
+        visibility: "PRIVATE",
+      },
       { ...repository, id: 9, name: "extra", fullName: "KHolodilin/extra", trackingEnabled: true },
-    ]);
+    ];
+    api.mockImplementation((path: string) => {
+      const switcher = respondCatalogSwitcher(String(path), switcherRepos);
+      if (switcher) return Promise.resolve(switcher);
+      return Promise.reject(new Error(`unexpected ${path}`));
+    });
     const view = render(
-      <MemoryRouter initialEntries={["/repositories/13"]}>
+      <MemoryRouter initialEntries={["/admin/repositories/13"]}>
         <Routes>
           <Route
-            path="/repositories/:id"
-            element={<RepoSwitcher currentId={13} currentLabel="current" hrefFor={(id) => `/repositories/${id}`} />}
+            path="/admin/repositories/:id"
+            element={
+              <RepoSwitcher
+                currentId={13}
+                currentLabel="current"
+                hrefFor={(repo) => `/${repo.owner.login}/${repo.name}`}
+              />
+            }
           />
         </Routes>
       </MemoryRouter>,
@@ -99,10 +176,15 @@ describe("extra coverage", () => {
     fireEvent.keyDown(search, { key: "Enter" });
     view.unmount();
 
+    api.mockReset();
     api.mockRejectedValueOnce(new Error("switcher down"));
     render(
       <MemoryRouter>
-        <RepoSwitcher currentId={13} currentLabel="current" hrefFor={(id) => `/repositories/${id}`} />
+        <RepoSwitcher
+          currentId={13}
+          currentLabel="current"
+          hrefFor={(repo) => `/${repo.owner.login}/${repo.name}`}
+        />
       </MemoryRouter>,
     );
     await user.click(screen.getByLabelText("Switch repository"));
@@ -113,54 +195,82 @@ describe("extra coverage", () => {
 
   it("covers query topic and traffic history branches", async () => {
     const user = userEvent.setup();
-    api.mockImplementation(async (path: string) => {
+    api.mockImplementation((path: string) => {
       const url = String(path);
       if (url.includes("/run")) {
-        throw new Error("run failed");
+        return Promise.reject(new Error("run failed"));
       }
       if (url.endsWith("/repositories/13")) {
-        return repository;
+        return Promise.resolve(repository);
       }
       if (url.includes("/topics/") && url.includes("history")) {
-        return { ...topicHistory, searchStatus: "SUCCESS", missedDates: ["2026-09-22"] };
+        return Promise.resolve({
+          ...topicHistory,
+          searchStatus: "SUCCESS",
+          missedDates: ["2026-09-22"],
+        });
       }
       if (url.includes("/topics/") && url.includes("results")) {
-        throw new Error("no topic snapshot");
+        return Promise.reject(new Error("no topic snapshot"));
       }
       if (url.includes("/search-queries/") && url.includes("history")) {
-        return { ...searchHistory, searchStatus: "SUCCESS", enrichmentStatus: "SUCCESS", missedDates: ["2026-09-22"] };
+        return Promise.resolve({
+          ...searchHistory,
+          searchStatus: "SUCCESS",
+          enrichmentStatus: "SUCCESS",
+          missedDates: ["2026-09-22"],
+        });
       }
       if (url.includes("/search-queries/") && url.includes("results")) {
-        throw new Error("no search snapshot");
+        return Promise.reject(new Error("no search snapshot"));
       }
       if (url.includes("/search-runs/")) {
-        return { ...searchResults, run: { ...searchResults.run, enrichmentStatus: "PARTIAL" } };
+        return Promise.resolve({
+          ...searchResults,
+          run: { ...searchResults.run, enrichmentStatus: "PARTIAL" },
+        });
       }
-      if (url.includes("traffic-history")) {
-        return snapshotHistory;
+      if (
+        url.includes("traffic-history") ||
+        url.includes("referrer-history") ||
+        url.includes("path-history")
+      ) {
+        return Promise.resolve(snapshotHistory);
       }
-      return [];
+      const kpi = respondKpi(url);
+      if (kpi !== undefined) {
+        return Promise.resolve(kpi);
+      }
+      return Promise.resolve([]);
     });
 
-    const topicView = renderAt("/repositories/13/topics/outbox?scope=language", <TopicDetailsPage />);
+    const topicView = renderAt(
+      "/admin/repositories/13/topics/outbox?scope=language",
+      <TopicDetailsPage />,
+    );
     expect(await screen.findByRole("heading", { name: "outbox" })).toBeInTheDocument();
     expect(screen.getByText("No topic snapshot yet.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Run now" }));
     expect(await screen.findByText("run failed")).toBeInTheDocument();
     topicView.unmount();
 
-    const queryView = renderAt("/repositories/13/search-queries/5", <QueryDetailsPage />);
+    const queryView = renderAt("/admin/repositories/13/search-queries/5", <QueryDetailsPage />);
     expect(await screen.findByText("No search snapshot yet.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Run now" }));
     expect(await screen.findByText("run failed")).toBeInTheDocument();
     queryView.unmount();
 
-    const runView = renderAt("/search-runs/9", <SearchResultsPage />);
+    const runView = renderAt("/admin/search-runs/9", <SearchResultsPage />);
     expect(await screen.findByText(/Enrichment: PARTIAL/)).toBeInTheDocument();
     runView.unmount();
 
-    const historyView = renderAt("/repositories/13/traffic/history?kind=paths&days=7", <TrafficHistoryPage />);
-    expect(await screen.findByRole("heading", { name: "Path Snapshot History" })).toBeInTheDocument();
+    const historyView = renderAt(
+      "/admin/repositories/13/traffic/history?kind=paths&days=7",
+      <TrafficHistoryPage />,
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Path Snapshot History" }),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Referrers" }));
     await user.click(screen.getByRole("button", { name: "1d" }));
     await user.click(screen.getByRole("button", { name: "Popular Paths" }));
@@ -170,63 +280,123 @@ describe("extra coverage", () => {
 
   it("covers repository query errors polling and empty repositories", async () => {
     const user = userEvent.setup();
-    api.mockImplementation(async (path: string, init?: RequestInit) => {
+    api.mockImplementation((path: string, init?: RequestInit) => {
       const url = String(path);
-      if (url.includes("/collect")) {
-        throw new Error("collect failed");
+      if (url.includes("/collections") || /\/collect(?:\?|$)/.test(url)) {
+        return Promise.reject(new Error("collect failed"));
       }
-      if (url.includes("/search-queries") && init?.method === "POST" && url.endsWith("/search-queries")) {
-        throw new Error("create failed");
+      if (
+        url.includes("/search-queries") &&
+        init?.method === "POST" &&
+        url.endsWith("/search-queries")
+      ) {
+        return Promise.reject(new Error("create failed"));
       }
       if (url.includes("/search-queries/run")) {
-        throw new Error("run all failed");
+        return Promise.reject(new Error("run all failed"));
       }
       if (url.includes("/search-queries/") && init?.method === "DELETE") {
-        throw new Error("delete failed");
+        return Promise.reject(new Error("delete failed"));
       }
       if (url.includes("/topic-watches/run")) {
-        throw new Error("topics failed");
+        return Promise.reject(new Error("topics failed"));
       }
       if (url.endsWith("/repositories/13")) {
-        return { ...repository, githubUrl: undefined, defaultBranch: undefined, lastCommitAt: undefined };
+        return Promise.resolve({
+          ...repository,
+          githubUrl: undefined,
+          defaultBranch: undefined,
+          lastCommitAt: undefined,
+        });
       }
-      if (url.includes("/traffic?")) {
-        return {
-          ...traffic,
-          lastCollection: {
-            ...traffic.lastCollection,
-            status: "SUCCESS",
-            jobs: [
-              { jobType: "TRAFFIC", status: "SUCCESS" },
-              { jobType: "CUSTOM_JOB", status: "PLANNED" },
-              { jobType: "GROWTH_EVENTS", status: "RUNNING" },
-              { jobType: "REFERRERS", status: "FAILED", errorMessage: "rate", completedAt: "2026-09-23T06:01:00Z" },
-            ],
-          },
-        };
+      const trafficBundle = respondTrafficResources(url, {
+        ...traffic,
+        lastCollection: {
+          ...traffic.lastCollection!,
+          status: "SUCCESS",
+          jobs: [
+            { jobType: "TRAFFIC", status: "SUCCESS" },
+            { jobType: "CUSTOM_JOB", status: "PLANNED" },
+            { jobType: "GROWTH_EVENTS", status: "RUNNING" },
+            {
+              jobType: "REFERRERS",
+              status: "FAILED",
+              errorMessage: "rate",
+              completedAt: "2026-09-23T06:01:00Z",
+            },
+          ],
+        },
+      });
+      if (trafficBundle !== undefined) {
+        return Promise.resolve(trafficBundle);
       }
-      if (url.includes("search-visibility")) {
-        return [searchHistory];
+      if (url.includes("search-queries")) {
+        return Promise.resolve([searchHistory]);
       }
-      if (url.includes("topics-visibility")) {
-        return [topicHistory];
+      if (url.includes("topic-watches")) {
+        return Promise.resolve([topicHistory]);
       }
       if (url.includes("growth-events") && !url.includes("settings")) {
-        return [];
+        return Promise.resolve([]);
       }
       if (url.includes("growth-event-settings")) {
-        return [{ repositoryId: 13, eventType: "STAR_MILESTONE", enabled: true }];
+        return Promise.resolve([{ repositoryId: 13, eventType: "STAR_MILESTONE", enabled: true }]);
       }
-      if (url.includes("stats-history")) {
-        throw new Error("stats down");
+      if (url.includes("stats-history") || url.includes("/stats/kpi")) {
+        return Promise.reject(new Error("stats down"));
       }
-      return [];
+      if (url.includes("/search/kpi")) {
+        const band = {
+          kpi: {
+            value: null,
+            unit: "COUNT",
+            dataStatus: "MISSING",
+            change: null,
+            coverage: null,
+            asOf: null,
+          },
+          series: [],
+        };
+        return Promise.resolve({
+          scope: "REPOSITORY",
+          scopeId: "13",
+          period: "7d",
+          metrics: { top3: band, top10: band, top20: band },
+          usage: { used: 0, limit: 50, available: 50, progress: 0 },
+        });
+      }
+      if (url.includes("/topics/kpi")) {
+        const band = {
+          kpi: {
+            value: null,
+            unit: "COUNT",
+            dataStatus: "MISSING",
+            change: null,
+            coverage: null,
+            asOf: null,
+          },
+          series: [],
+        };
+        return Promise.resolve({
+          scope: "REPOSITORY",
+          scopeId: "13",
+          period: "7d",
+          topicScope: "all",
+          metrics: { top3: band, top10: band, top20: band },
+        });
+      }
+      return Promise.resolve([]);
     });
 
-    const details = renderAt("/repositories/13?tab=search", <RepositoryDetailsPage />);
+    const details = renderAt("/admin/repositories/13?tab=search", <RepositoryDetailsPage />);
     expect(await screen.findByPlaceholderText(/transactional outbox/)).toBeInTheDocument();
-    await user.type(screen.getByPlaceholderText(/transactional outbox/), "transactional outbox language:java");
-    expect(screen.getByText("This search query is already tracked for the repository")).toBeInTheDocument();
+    await user.type(
+      screen.getByPlaceholderText(/transactional outbox/),
+      "transactional outbox language:java",
+    );
+    expect(
+      screen.getByText("This search query is already tracked for the repository"),
+    ).toBeInTheDocument();
     await user.clear(screen.getByPlaceholderText(/transactional outbox/));
     await user.type(screen.getByPlaceholderText(/transactional outbox/), "brand new query");
     await user.click(screen.getByRole("button", { name: "Add query" }));
@@ -237,13 +407,13 @@ describe("extra coverage", () => {
     expect(within(screen.getByRole("main")).getByText(/successful/)).toBeInTheDocument();
     details.unmount();
 
-    const searchErrors = renderAt("/repositories/13?tab=search", <RepositoryDetailsPage />);
+    const searchErrors = renderAt("/admin/repositories/13?tab=search", <RepositoryDetailsPage />);
     expect(await screen.findByRole("button", { name: "Delete" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Delete" }));
     expect(await screen.findByText("delete failed")).toBeInTheDocument();
     searchErrors.unmount();
 
-    const topicErrors = renderAt("/repositories/13?tab=topics", <RepositoryDetailsPage />);
+    const topicErrors = renderAt("/admin/repositories/13?tab=topics", <RepositoryDetailsPage />);
     expect(await screen.findByRole("link", { name: "outbox" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Run all" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Account menu" }));
@@ -251,58 +421,65 @@ describe("extra coverage", () => {
     expect(await screen.findByText("topics failed")).toBeInTheDocument();
     topicErrors.unmount();
 
-    api.mockImplementation(async (path: string) => {
-      if (String(path).includes("/collect")) {
-        throw new Error("collect failed");
+    api.mockImplementation((path: string) => {
+      if (String(path).includes("/collections") || /\/collect(?:\?|$)/.test(String(path))) {
+        return Promise.reject(new Error("collect failed"));
       }
       if (String(path).endsWith("/repositories/13")) {
-        return repository;
+        return Promise.resolve(repository);
       }
-      if (String(path).includes("/traffic?")) {
-        return { ...traffic, lastCollection: undefined };
+      const trafficBundle = respondTrafficResources(String(path), {
+        ...traffic,
+        lastCollection: undefined,
+      });
+      if (trafficBundle !== undefined) {
+        return Promise.resolve(trafficBundle);
       }
-      return [];
+      return Promise.resolve([]);
     });
-    const collectView = renderAt("/repositories/13?tab=overview", <RepositoryDetailsPage />);
+    const collectView = renderAt("/admin/repositories/13?tab=overview", <RepositoryDetailsPage />);
     expect(await screen.findByText("No collection data yet.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Collect now" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
     collectView.unmount();
 
-    api.mockImplementation(async (path: string) => {
+    api.mockImplementation((path: string) => {
       const url = String(path);
       if (url.endsWith("/repositories/13")) {
-        return repository;
+        return Promise.resolve(repository);
       }
-      if (url.includes("/traffic?")) {
-        return {
-          ...traffic,
-          lastCollection: { ...traffic.lastCollection, status: "RUNNING", jobs: [{ jobType: "TRAFFIC", status: "RUNNING" }] },
-        };
+      const trafficBundle = respondTrafficResources(url, {
+        ...traffic,
+        lastCollection: {
+          ...traffic.lastCollection!,
+          status: "RUNNING",
+          jobs: [{ jobType: "TRAFFIC", status: "RUNNING" }],
+        },
+      });
+      if (trafficBundle !== undefined) {
+        return Promise.resolve(trafficBundle);
       }
-      if (url.includes("topics-visibility")) {
-        return [topicHistory];
+      if (url.includes("topic-watches")) {
+        return Promise.resolve([topicHistory]);
       }
-      if (url.includes("search-visibility")) {
-        return [{ ...searchHistory, searchStatus: "READY" }];
+      if (url.includes("search-queries")) {
+        return Promise.resolve([{ ...searchHistory, searchStatus: "READY" }]);
       }
-      return [];
+      return Promise.resolve([]);
     });
-    const running = renderAt("/repositories/13?tab=overview", <RepositoryDetailsPage />);
+    const running = renderAt("/admin/repositories/13?tab=overview", <RepositoryDetailsPage />);
     expect(await screen.findByText(/RUNNING/)).toBeInTheDocument();
     running.unmount();
 
     api.mockResolvedValue([]);
-    renderAt("/repositories", <RepositoriesPage />);
+    renderAt("/admin/repositories", <RepositoriesPage />);
     expect(await screen.findByText(/No repositories yet/)).toBeInTheDocument();
   });
 
   it("covers growth event form save error and stats panel", async () => {
     const user = userEvent.setup();
     api.mockRejectedValueOnce(new Error("event save failed"));
-    render(
-      <GrowthEventsPanel repositoryId={13} events={[]} onChanged={vi.fn()} />,
-    );
+    render(<GrowthEventsPanel repositoryId={13} events={[]} onChanged={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "+ Add event" }));
     await user.type(screen.getByLabelText("Title"), "Posted");
     await user.selectOptions(screen.getByLabelText("Type"), "CUSTOM");
@@ -311,7 +488,7 @@ describe("extra coverage", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("event save failed")).toBeInTheDocument();
 
-    api.mockResolvedValueOnce({
+    mockStatsPanel({
       repositoryId: 13,
       period: "30d",
       totals: {
@@ -327,7 +504,8 @@ describe("extra coverage", () => {
         <RepositoryStatsPanel repositoryId={13} period="30d" />
       </MemoryRouter>,
     );
-    expect(await screen.findByText("Daily totals")).toBeInTheDocument();
+    expect(await screen.findByText("View historical data")).toBeInTheDocument();
+    expect(screen.queryByText("Daily totals")).not.toBeInTheDocument();
     expect(screen.getAllByText("Stars").length).toBeGreaterThan(1);
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
     expect(screen.queryByText(/vs prev/)).not.toBeInTheDocument();
@@ -335,7 +513,7 @@ describe("extra coverage", () => {
   });
 
   it("shows stats kpi cards from the history totals", async () => {
-    api.mockResolvedValueOnce({
+    mockStatsPanel({
       repositoryId: 13,
       period: "30d",
       totals: {
@@ -359,13 +537,14 @@ describe("extra coverage", () => {
     expect(screen.getByText("— No change")).toHaveClass("text-muted-foreground");
     expect(screen.getByText("↑ +2 (+25.0%)")).toBeInTheDocument();
     expect(screen.getAllByText("vs prev 30d")).toHaveLength(4);
-    expect(screen.getByText("Daily totals")).toBeInTheDocument();
+    expect(screen.getByText("View historical data")).toBeInTheDocument();
+    expect(screen.queryByText("Daily totals")).not.toBeInTheDocument();
     expect(
       [...stats.container.querySelectorAll("polyline")].map((line) => line.getAttribute("stroke")),
-    ).toEqual(statsChartOption([]).series.map(line => line.itemStyle.color));
+    ).toEqual(statsChartOption([]).series.map((line) => line.itemStyle.color));
     stats.unmount();
 
-    api.mockResolvedValueOnce({
+    mockStatsPanel({
       repositoryId: 13,
       period: "all",
       totals: {
@@ -384,11 +563,104 @@ describe("extra coverage", () => {
         <RepositoryStatsPanel repositoryId={13} period="all" />
       </MemoryRouter>,
     );
-    expect(await screen.findByText("Daily totals")).toBeInTheDocument();
+    expect(await screen.findByText("View historical data")).toBeInTheDocument();
+    expect(screen.queryByText("Daily totals")).not.toBeInTheDocument();
     expect(screen.getAllByText("27").length).toBeGreaterThan(0);
     expect(screen.queryByText(/vs prev/)).not.toBeInTheDocument();
     expect(screen.queryByText("↑ +6 (+28.6%)")).not.toBeInTheDocument();
     expect(all.container.querySelector("polyline")).toBeNull();
+  });
+
+  it("clears stats history when the period changes on the same panel", async () => {
+    const history30 = {
+      repositoryId: 13,
+      period: "30d",
+      totals: {
+        stars: { value: 27, absoluteChange: 6, growthPercent: 28.6 },
+        forks: { value: 19, absoluteChange: -3, growthPercent: -13.6 },
+        watchers: { value: 0, absoluteChange: 0, growthPercent: 0 },
+        contributors: { value: 10, absoluteChange: 2, growthPercent: 25 },
+      },
+      points: [
+        { date: "2026-09-01", stars: 21, forks: 22, watchers: 0, contributors: 8 },
+        { date: "2026-09-23", stars: 27, forks: 19, watchers: 0, contributors: 10 },
+      ],
+    };
+    api.mockImplementation((url: string) => {
+      const history = String(url).includes("period=7d")
+        ? { ...history30, period: "7d", points: [history30.points[1]] }
+        : history30;
+      if (String(url).includes("/stats/kpi")) {
+        return Promise.resolve(statsKpiFromHistory(history));
+      }
+      return Promise.resolve(history);
+    });
+    const { rerender } = render(
+      <MemoryRouter>
+        <RepositoryStatsPanel repositoryId={13} period="30d" />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("↑ +6 (+28.6%)")).toBeInTheDocument();
+    rerender(
+      <MemoryRouter>
+        <RepositoryStatsPanel repositoryId={13} period="7d" />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("View historical data")).toBeInTheDocument();
+    expect(api.mock.calls.some(([url]) => String(url).includes("period=7d"))).toBe(true);
+  });
+
+  it("ignores late stats responses after unmount and surfaces load errors", async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    api.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const pending = render(
+      <MemoryRouter>
+        <RepositoryStatsPanel repositoryId={13} period="30d" />
+      </MemoryRouter>,
+    );
+    pending.unmount();
+    const lateHistory = {
+      repositoryId: 13,
+      period: "30d",
+      totals: {
+        stars: { value: 1, absoluteChange: 0, growthPercent: 0 },
+        forks: { value: 0, absoluteChange: 0, growthPercent: 0 },
+        watchers: { value: 0, absoluteChange: 0, growthPercent: 0 },
+        contributors: { value: 0, absoluteChange: 0, growthPercent: 0 },
+      },
+      points: [],
+    };
+    finish(lateHistory);
+    await Promise.resolve();
+
+    let fail: (reason: unknown) => void = () => undefined;
+    api.mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          fail = reject;
+        }),
+    );
+    const lateError = render(
+      <MemoryRouter>
+        <RepositoryStatsPanel repositoryId={42} period="7d" />
+      </MemoryRouter>,
+    );
+    lateError.unmount();
+    fail(new Error("gone"));
+    await Promise.resolve();
+
+    api.mockRejectedValue(new Error("stats offline"));
+    render(
+      <MemoryRouter>
+        <RepositoryStatsPanel repositoryId={13} period="30d" />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("stats offline")).toBeInTheDocument();
   });
 
   it("edits a manual growth event and sorts search topic tables", async () => {
@@ -398,7 +670,10 @@ describe("extra coverage", () => {
     render(
       <GrowthEventsPanel
         repositoryId={13}
-        events={[growthEvent, { ...growthEvent, id: 2, source: "GITHUB", title: "Stars", category: "MILESTONE" }]}
+        events={[
+          growthEvent,
+          { ...growthEvent, id: 2, source: "GITHUB", title: "Stars", category: "MILESTONE" },
+        ]}
         onChanged={onChanged}
       />,
     );
@@ -409,31 +684,56 @@ describe("extra coverage", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
 
-    api.mockImplementation(async (path: string) => {
+    api.mockImplementation((path: string) => {
       const url = String(path);
+      const kpi = respondKpi(url);
+      if (kpi !== undefined) {
+        return Promise.resolve(kpi);
+      }
       if (url.endsWith("/repositories/13")) {
-        return repository;
+        return Promise.resolve(repository);
       }
-      if (url.includes("/traffic?")) {
-        return traffic;
+      const trafficBundle = respondTrafficResources(url, traffic);
+      if (trafficBundle !== undefined) {
+        return Promise.resolve(trafficBundle);
       }
-      if (url.includes("search-visibility")) {
-        return [searchHistory, { ...searchHistory, query: { ...searchHistory.query, id: 6, name: "other", query: "other" } }];
+      if (url.includes("search-queries")) {
+        return Promise.resolve([
+          searchHistory,
+          {
+            ...searchHistory,
+            query: { ...searchHistory.query, id: 6, name: "other", query: "other" },
+          },
+        ]);
       }
-      if (url.includes("topics-visibility")) {
-        return [topicHistory, { ...topicHistory, watch: { ...topicHistory.watch, id: 8, topic: "kafka" } }];
+      if (url.includes("topic-watches")) {
+        return Promise.resolve([
+          topicHistory,
+          { ...topicHistory, watch: { ...topicHistory.watch, id: 8, topic: "kafka" } },
+        ]);
       }
       if (url.includes("growth-events")) {
-        return [];
+        return Promise.resolve([]);
       }
       if (url.includes("growth-event-settings")) {
-        return [{ repositoryId: 13, eventType: "STAR_MILESTONE", enabled: true }];
+        return Promise.resolve([{ repositoryId: 13, eventType: "STAR_MILESTONE", enabled: true }]);
       }
-      return [];
+      return Promise.resolve([]);
     });
-    const details = renderAt("/repositories/13?tab=search", <RepositoryDetailsPage />);
-    expect(await screen.findByRole("link", { name: "transactional outbox language:java" })).toBeInTheDocument();
-    for (const name of ["Search Query", "Rank", "Change", "7d", "30d", "Best", "Results", "Updated"]) {
+    const details = renderAt("/admin/repositories/13?tab=search", <RepositoryDetailsPage />);
+    expect(
+      await screen.findByRole("link", { name: "transactional outbox language:java" }),
+    ).toBeInTheDocument();
+    for (const name of [
+      "Search Query",
+      "Rank",
+      "Change",
+      "7d",
+      "30d",
+      "Best",
+      "Results",
+      "Updated",
+    ]) {
       await user.click(screen.getAllByRole("button", { name: new RegExp(`^${name}`) })[0]);
     }
     await user.click(screen.getByRole("button", { name: "Topics Visibility" }));

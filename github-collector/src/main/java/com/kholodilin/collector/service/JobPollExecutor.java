@@ -1,0 +1,246 @@
+package com.kholodilin.collector.service;
+
+import com.kholodilin.collector.contracts.CollectorProtocol;
+import com.kholodilin.collector.contracts.CollectorProtocol.ErrorCode;
+import com.kholodilin.collector.contracts.CollectorProtocol.Failure;
+import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
+import com.kholodilin.collector.contracts.CollectorProtocol.JobState;
+import com.kholodilin.collector.contracts.CollectorProtocol.ResultDelivery;
+import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
+import com.kholodilin.collector.logging.CollectorMdc;
+import com.kholodilin.collector.model.CollectionContext;
+import com.kholodilin.collector.model.ExecutionSettings;
+import com.kholodilin.collector.model.GitHubAuthenticationFailedException;
+import com.kholodilin.collector.model.GitHubNotFoundException;
+import com.kholodilin.collector.model.GitHubPermissionDeniedException;
+import com.kholodilin.collector.model.GitHubRateLimitedException;
+import com.kholodilin.collector.model.GitHubResponseTooLargeException;
+import com.kholodilin.collector.model.LocalJobState;
+import com.kholodilin.collector.model.PayloadTooLarge;
+import com.kholodilin.collector.model.RetryBackoff;
+import com.kholodilin.collector.model.RetrySettings;
+import com.kholodilin.collector.repository.JobQueue;
+import com.kholodilin.collector.service.collection.AssignedTaskCollectionService;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
+import lombok.extern.slf4j.Slf4j;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Runs one claimed assignment through collect / retry / complete. */
+@Slf4j
+final class JobPollExecutor {
+  private final JobQueue queue;
+  private final AssignedTaskCollectionService collector;
+  private final ExecutionSettings settings;
+  private final RetrySettings githubRetry;
+  private final JsonMapper json;
+  private final Clock clock;
+
+  JobPollExecutor(
+      JobQueue queue,
+      AssignedTaskCollectionService collector,
+      ExecutionSettings settings,
+      RetrySettings githubRetry,
+      JsonMapper json,
+      Clock clock) {
+    this.queue = queue;
+    this.collector = collector;
+    this.settings = settings;
+    this.githubRetry = githubRetry;
+    this.json = json;
+    this.clock = clock;
+  }
+
+  boolean execute(JobQueue.Lease lease, AtomicBoolean live, ScheduledFuture<?> heartbeat) {
+    JobRequest job = parse(lease, heartbeat);
+    if (job == null) {
+      return true;
+    }
+    CollectorMdc.bindAttempt(job.attemptId().toString());
+    CollectorMdc.bindJob(job.jobId().toString(), job.type().name());
+    try {
+      return collect(lease, job, live);
+    } finally {
+      heartbeat.cancel(false);
+      CollectorMdc.clear();
+    }
+  }
+
+  private JobRequest parse(JobQueue.Lease lease, ScheduledFuture<?> heartbeat) {
+    try {
+      return json.readValue(lease.payload(), JobRequest.class);
+    } catch (RuntimeException invalid) {
+      log.warn("Invalid job payload on claim publicId={}; deferring retry", lease.publicId());
+      queue.retry(lease, clock.instant().plusSeconds(60), true);
+      heartbeat.cancel(false);
+      return null;
+    }
+  }
+
+  private boolean collect(JobQueue.Lease lease, JobRequest job, AtomicBoolean live) {
+    log.info("Collect start type={} repository={}", job.type(), repositoryGithubId(job));
+    if (!job.deadlineAt().isAfter(clock.instant())) {
+      finish(
+          lease,
+          job,
+          new Failure(ErrorCode.DEADLINE_EXCEEDED, false, "Assignment deadline exceeded", null),
+          live);
+      return true;
+    }
+    try {
+      Snapshot snapshot = collector.collect(new CollectionContext(lease.origin(), lease.id()), job);
+      if (!live.get()) {
+        log.info("Collect aborted after lease loss type={}", job.type());
+        return true;
+      }
+      succeed(lease, job, snapshot);
+    } catch (RuntimeException failure) {
+      handleFailure(lease, job, live, failure);
+    }
+    return true;
+  }
+
+  private void succeed(JobQueue.Lease lease, JobRequest job, Snapshot snapshot) {
+    var delivery =
+        new ResultDelivery(
+            CollectorProtocol.VERSION,
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            lease.publicId(),
+            job.jobId(),
+            job.attemptId(),
+            job.type(),
+            repositoryGithubId(job),
+            JobState.SUCCEEDED,
+            snapshot,
+            null);
+    String payload = json.writeValueAsString(delivery);
+    if (payload.getBytes(StandardCharsets.UTF_8).length > settings.maximumPayloadBytes()) {
+      throw new PayloadTooLarge();
+    }
+    queue.complete(
+        lease, LocalJobState.SUCCEEDED, delivery.resultId(), delivery.eventId(), payload);
+    log.info("Collect succeeded type={}", job.type());
+  }
+
+  private void handleFailure(
+      JobQueue.Lease lease, JobRequest job, AtomicBoolean live, RuntimeException failure) {
+    if (failure instanceof GitHubRateLimitedException limited) {
+      Instant when = later(limited.retryAt());
+      log.info("GitHub rate-limit/defer retryAt={}", when);
+      queue.retry(lease, when, false);
+      return;
+    }
+    if (failure instanceof GitHubResponseTooLargeException) {
+      finish(
+          lease,
+          job,
+          new Failure(
+              ErrorCode.INVALID_REQUEST,
+              false,
+              "Source response exceeds payload limit; narrow the assignment",
+              null),
+          live);
+      return;
+    }
+    if (failure instanceof GitHubAuthenticationFailedException) {
+      reject(lease, job, ErrorCode.AUTHENTICATION_FAILED, live);
+      return;
+    }
+    if (failure instanceof GitHubNotFoundException) {
+      reject(lease, job, ErrorCode.SOURCE_NOT_FOUND, live);
+      return;
+    }
+    if (failure instanceof GitHubPermissionDeniedException) {
+      reject(lease, job, ErrorCode.PERMISSION_DENIED, live);
+      return;
+    }
+    if (failure instanceof PayloadTooLarge) {
+      finish(
+          lease,
+          job,
+          new Failure(
+              ErrorCode.INVALID_REQUEST,
+              false,
+              "Collection exceeds payload/page limits; narrow or split the assigned work",
+              null),
+          live);
+      return;
+    }
+    log.debug("Technical collect failure type={}: {}", job.type(), failure.toString());
+    retryOrFail(lease, job, live);
+  }
+
+  private static String repositoryGithubId(JobRequest job) {
+    return job.repository() == null ? null : job.repository().githubId();
+  }
+
+  private Instant later(Instant value) {
+    Instant now = clock.instant();
+    return value.isAfter(now) ? value : now.plusSeconds(1);
+  }
+
+  private void reject(JobQueue.Lease lease, JobRequest job, ErrorCode code, AtomicBoolean live) {
+    finish(
+        lease,
+        job,
+        new Failure(code, false, "GitHub rejected the assigned collection", null),
+        live);
+  }
+
+  private void retryOrFail(JobQueue.Lease lease, JobRequest job, AtomicBoolean live) {
+    if (!live.get()) {
+      return;
+    }
+    int failures = lease.failures() + 1;
+    if (failures >= Math.min(settings.maximumFailures(), githubRetry.maxAttempts())) {
+      finish(
+          lease,
+          job,
+          new Failure(
+              ErrorCode.SOURCE_UNAVAILABLE, false, "Collection failed after bounded retries", null),
+          live);
+      return;
+    }
+    Duration wait =
+        RetryBackoff.delay(
+            lease.failures(),
+            githubRetry.initialDelay(),
+            githubRetry.maxDelay(),
+            githubRetry.multiplier(),
+            githubRetry.jitter());
+    log.info("Collect technical retry failures={} delay={}", failures, wait);
+    queue.retry(lease, clock.instant().plus(wait), true);
+  }
+
+  private void finish(JobQueue.Lease lease, JobRequest job, Failure failure, AtomicBoolean live) {
+    if (!live.get()) {
+      return;
+    }
+    log.info("Collect failed type={} code={}", job.type(), failure.code());
+    var delivery =
+        new ResultDelivery(
+            CollectorProtocol.VERSION,
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            lease.publicId(),
+            job.jobId(),
+            job.attemptId(),
+            job.type(),
+            repositoryGithubId(job),
+            JobState.FAILED,
+            null,
+            failure);
+    queue.complete(
+        lease,
+        LocalJobState.FAILED,
+        delivery.resultId(),
+        delivery.eventId(),
+        json.writeValueAsString(delivery));
+  }
+}

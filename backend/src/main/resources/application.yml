@@ -1,6 +1,10 @@
 spring:
   application:
     name: repo-growth-monitor
+  banner:
+    location: classpath:banner.txt
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
   datasource:
     url: jdbc:postgresql://localhost:5432/repogrowth
     username: postgres
@@ -12,12 +16,14 @@ spring:
     password: ${LIQUIBASE_PASSWORD:${spring.datasource.password}}
   jackson:
     default-property-inclusion: non_null
-  lifecycle:
-    timeout-per-shutdown-phase: 30s
 
 server:
   port: 8080
+  shutdown: graceful
   forward-headers-strategy: framework
+  # Allow one-shot load when a legacy bloated badges draft cookie is still present,
+  # so the SPA can migrate drafts to localStorage and clear the cookie.
+  max-http-request-header-size: 64KB
   servlet:
     session:
       cookie:
@@ -30,6 +36,13 @@ app:
   timezone: UTC
   base-url: ${APP_BASE_URL:}
   site-domain: ${SITE_DOMAIN:}
+
+badges:
+  base-url: ${BADGES_BASE_URL:}
+  rate-limit-per-minute: ${BADGES_RATE_LIMIT_PER_MINUTE:120}
+  cache-ttl: ${BADGES_CACHE_TTL:5m}
+  max-svg-bytes: ${BADGES_MAX_SVG_BYTES:256000}
+  analytics-retention-days: ${BADGES_ANALYTICS_RETENTION_DAYS:400}
 
 auth:
   provider: ${AUTH_PROVIDER:}
@@ -44,15 +57,17 @@ auth:
     scope: ${AUTH_OIDC_SCOPE:openid profile email}
   mock:
     users-location: ${AUTH_MOCK_USERS_LOCATION:classpath:auth/mock-users.yml}
-
-github:
-  token: ${GITHUB_TOKEN:}
-  api-base-url: https://api.github.com
-  web-base-url: https://github.com
-  connect-timeout: 10s
-  read-timeout: 30s
+  github:
+    mode: ${AUTH_GITHUB_MODE:mock}
+    client-id: ${AUTH_GITHUB_CLIENT_ID:}
+    client-secret: ${AUTH_GITHUB_CLIENT_SECRET:}
+    redirect-uri: ${AUTH_GITHUB_REDIRECT_URI:}
+    authorization-uri: ${AUTH_GITHUB_AUTHORIZATION_URI:}
+    token-uri: ${AUTH_GITHUB_TOKEN_URI:}
+    user-info-uri: ${AUTH_GITHUB_USER_INFO_URI:}
 
 collection:
+  # workers/job-lease remain for configuration binding; in-process workers were removed.
   workers: 4
   job-lease: 5m
   planner:
@@ -122,6 +137,9 @@ management:
       enabled: false
     logfile:
       enabled: false
+  info:
+    env:
+      enabled: true
   metrics:
     tags:
       application: ${spring.application.name}
@@ -140,3 +158,12 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
     enabled: ${SPRINGDOC_SWAGGER_UI_ENABLED:true}
+    # Must match org.webjars:swagger-ui (see swagger-ui.version in backend/pom.xml).
+    version: @swagger-ui.version@
+
+# Rank-sort frozen into SEARCH_QUERY / TOPIC_WATCH parameters (collector.search.*).
+# Collector GitHub execution is not started in this process — use the standalone boot JAR.
+collector:
+  search:
+    rank-sort: best_match
+    rank-sort-order: desc

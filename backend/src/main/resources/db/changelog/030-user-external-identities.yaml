@@ -1,0 +1,8 @@
+databaseChangeLog:
+  - changeSet:
+      id: 030-user-external-identities
+      author: repo-growth-monitor
+      changes:
+        - sqlFile:
+            path: db/changelog/030-user-external-identities.sql
+            relativeToChangelogFile: false

@@ -25,3 +25,43 @@ databaseChangeLog:
       file: db/changelog/012-contributor-logins.yaml
   - include:
       file: db/changelog/013-app-users.yaml
+  - include:
+      file: db/changelog/014-collector-orchestration.yaml
+  - include:
+      file: db/changelog/015-idempotency.yaml
+  - include:
+      file: db/changelog/016-github-credentials.yaml
+  - include:
+      file: db/changelog/017-shared-github-budget.yaml
+  - include:
+      file: db/changelog/018-graphql-budget.yaml
+  - include:
+      file: db/changelog/019-result-history.yaml
+  - include:
+      file: db/changelog/020-node-recovery.yaml
+  - include:
+      file: db/changelog/021-quota-identities.yaml
+  - include:
+      file: db/changelog/022-publication.yaml
+  - include:
+      file: db/changelog/023-publication-audit.yaml
+  - include:
+      file: db/changelog/024-enable-tracked-public-publication.yaml
+  - include:
+      file: db/changelog/025-search-run-sort-mode.yaml
+  - include:
+      file: db/changelog/026-credential-discovery.yaml
+  - include:
+      file: db/changelog/027-nullable-watchers.yaml
+  - include:
+      file: db/changelog/028-badges.yaml
+  - include:
+      file: db/changelog/029-owner-github-access.yaml
+  - include:
+      file: db/changelog/030-user-external-identities.yaml
+  - include:
+      file: db/changelog/031-user-cabinet.yaml
+  - include:
+      file: db/changelog/032-drop-membership-tracking.yaml
+  - include:
+      file: db/changelog/033-repository-publication-tabs.yaml

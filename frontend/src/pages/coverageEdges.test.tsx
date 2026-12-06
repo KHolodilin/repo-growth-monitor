@@ -26,6 +26,8 @@ import {
   topicResults,
   traffic,
 } from "../test/fixtures";
+import { respondTrafficResources } from "../test/trafficResources";
+import { respondCatalogSwitcher } from "../test/repoRoutes";
 
 const { api } = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock("../lib/api", async (importOriginal) => {
@@ -52,7 +54,13 @@ describe("remaining coverage edges", () => {
             topicRow,
             {
               positionDelta: 3,
-              result: { ...topicRow.result, githubRepositoryId: 3, language: undefined, htmlUrl: undefined, stars: 1 },
+              result: {
+                ...topicRow.result,
+                githubRepositoryId: 3,
+                language: undefined,
+                htmlUrl: undefined,
+                stars: 1,
+              },
             },
           ]}
         />
@@ -89,7 +97,9 @@ describe("remaining coverage edges", () => {
                 githubRepositoryId: 5,
                 fullName: "other/repo",
                 activityAt: null,
-                activityStatus: "BOGUS",
+                activityStatus: "BOGUS" as unknown as NonNullable<
+                  (typeof searchResults.rows)[number]["result"]["activityStatus"]
+                >,
               },
             },
           ]}
@@ -113,7 +123,21 @@ describe("remaining coverage edges", () => {
         />
       </MemoryRouter>,
     );
-    for (const name of ["#", "Repository", "Stars", "Forks", "Language", "Δ", "Watchers", "Contributors", "Activity", "Source", "Path", "Visitors", "Views"]) {
+    for (const name of [
+      "#",
+      "Repository",
+      "Stars",
+      "Forks",
+      "Language",
+      "Δ",
+      "Watchers",
+      "Contributors",
+      "Activity",
+      "Source",
+      "Path",
+      "Visitors",
+      "Views",
+    ]) {
       for (const button of screen.queryAllByRole("button", { name: new RegExp(`^${name}`) })) {
         await user.click(button);
         await user.click(button);
@@ -123,39 +147,64 @@ describe("remaining coverage edges", () => {
   });
 
   it("sorts an empty discoverability column and opens a repository from the row", async () => {
-    const user = userEvent.setup();
-    const base = dashboardReady.repositories[0];
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-12T12:00:00Z"));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const base = { ...dashboardReady.repositories[0], activityAt: "2026-09-12T12:00:00Z" };
     api.mockResolvedValue({
       ...dashboardReady,
       repositories: [
-        { ...base, growthPercent: null, discoverabilityPassed: null, jobs: [...base.jobs, { jobType: "MYSTERY", status: "RUNNING" }] },
-        { ...base, id: 8, fullName: "KHolodilin/other", visitors: 1, growthPercent: null, discoverabilityPassed: 5 },
+        {
+          ...base,
+          growthPercent: null,
+          discoverabilityPassed: null,
+          jobs: [...base.jobs, { jobType: "MYSTERY", status: "RUNNING" }],
+        },
+        {
+          ...base,
+          id: 8,
+          fullName: "KHolodilin/other",
+          visitors: 1,
+          growthPercent: null,
+          discoverabilityPassed: 5,
+        },
       ],
     });
     render(
       <MemoryRouter>
         <Routes>
           <Route path="/" element={<DashboardPage />} />
-          <Route path="/repositories/:id" element={<p>opened</p>} />
+          <Route path="/admin/repositories/:id" element={<p>opened</p>} />
+          <Route path="/:owner/:repo" element={<p>opened</p>} />
         </Routes>
       </MemoryRouter>,
     );
     expect(await screen.findByText("KHolodilin/other")).toBeInTheDocument();
     const originalSort = Array.prototype.sort;
-    const sortSpy = vi.spyOn(Array.prototype, "sort").mockImplementation(function (compareFn) {
+    const sortSpy = vi.spyOn(Array.prototype, "sort").mockImplementation(function (
+      this: Array<{ discoverabilityPassed?: number | null }>,
+      compareFn?: (
+        a: { discoverabilityPassed?: number | null },
+        b: { discoverabilityPassed?: number | null },
+      ) => number,
+    ) {
       if (typeof compareFn === "function") {
-        const rows = this as Array<{ discoverabilityPassed?: number | null }>;
-        const comparable = rows.length > 0 && rows.every((row) => row != null && typeof row === "object" && "discoverabilityPassed" in row);
+        const comparable =
+          this.length > 0 &&
+          this.every(
+            (row) => row != null && typeof row === "object" && "discoverabilityPassed" in row,
+          );
         if (comparable) {
-          const filled = rows.find((row) => row.discoverabilityPassed != null);
-          const empty = rows.find((row) => row.discoverabilityPassed == null);
+          const filled = this.find((row) => row.discoverabilityPassed != null);
+          const empty = this.find((row) => row.discoverabilityPassed == null);
           if (filled && empty) {
             compareFn(empty, filled);
             compareFn(filled, empty);
           }
         }
       }
-      return originalSort.call(this, compareFn);
+      originalSort.call(this, compareFn);
+      return this;
     });
     await user.click(screen.getByRole("button", { name: /Disc\./ }));
     sortSpy.mockRestore();
@@ -167,6 +216,7 @@ describe("remaining coverage edges", () => {
     await user.click(screen.getByRole("button", { name: /Disc\./ }));
     await user.click(screen.getAllByText("1mo ago")[0]);
     expect(await screen.findByText("opened")).toBeInTheDocument();
+    vi.useRealTimers();
   });
 
   it("polls running searches and ignores pages without an id", async () => {
@@ -177,23 +227,32 @@ describe("remaining coverage edges", () => {
       });
       return 1;
     });
-    api.mockImplementation(async (path: string) => {
+    api.mockImplementation((path: string) => {
       const url = String(path);
       if (url.endsWith("/repositories/13")) {
-        return repository;
+        return Promise.resolve(repository);
       }
       if (url.includes("/topics/") && url.includes("/history")) {
-        return { ...topicHistory, searchStatus: "READY" };
+        return Promise.resolve({ ...topicHistory, searchStatus: "READY" });
       }
       if (url.includes("/history")) {
-        return { ...searchHistory, searchStatus: "RETRY", bestRank: null, totalResults: null, lastChecked: null };
+        return Promise.resolve({
+          ...searchHistory,
+          searchStatus: "RETRY",
+          bestRank: null,
+          totalResults: null,
+          lastChecked: null,
+        });
       }
-      throw new Error("none");
+      return Promise.reject(new Error("none"));
     });
     const query = render(
-      <MemoryRouter initialEntries={["/repositories/13/search-queries/5"]}>
+      <MemoryRouter initialEntries={["/admin/repositories/13/search-queries/5"]}>
         <Routes>
-          <Route path="/repositories/:repositoryId/search-queries/:queryId" element={<QueryDetailsPage />} />
+          <Route
+            path="/admin/repositories/:repositoryId/search-queries/:queryId"
+            element={<QueryDetailsPage />}
+          />
         </Routes>
       </MemoryRouter>,
     );
@@ -202,9 +261,12 @@ describe("remaining coverage edges", () => {
     query.unmount();
 
     const topic = render(
-      <MemoryRouter initialEntries={["/repositories/13/topics/outbox?scope=language"]}>
+      <MemoryRouter initialEntries={["/admin/repositories/13/topics/outbox?scope=language"]}>
         <Routes>
-          <Route path="/repositories/:repositoryId/topics/:topic" element={<TopicDetailsPage />} />
+          <Route
+            path="/admin/repositories/:repositoryId/topics/:topic"
+            element={<TopicDetailsPage />}
+          />
         </Routes>
       </MemoryRouter>,
     );
@@ -228,12 +290,7 @@ describe("remaining coverage edges", () => {
       "asc",
     );
     compareQueryRows(searchHistory, searchHistory, "results", "desc");
-    compareQueryRows(
-      { ...searchHistory, lastChecked: null },
-      searchHistory,
-      "updated",
-      "asc",
-    );
+    compareQueryRows({ ...searchHistory, lastChecked: null }, searchHistory, "updated", "asc");
   });
 
   it("covers layout, switcher, settings save and manual event edits", async () => {
@@ -250,23 +307,33 @@ describe("remaining coverage edges", () => {
     await user.click(await screen.findByRole("button", { name: "Account menu" }));
     expect(screen.getByRole("menuitem", { name: "Repositories" })).toBeInTheDocument();
     render(
-      <MemoryRouter initialEntries={["/repositories"]}>
+      <MemoryRouter initialEntries={["/admin/repositories"]}>
         <Routes>
           <Route element={<Layout />}>
-            <Route path="/repositories" element={<p>repos</p>} />
+            <Route path="/admin/repositories" element={<p>repos</p>} />
           </Route>
         </Routes>
       </MemoryRouter>,
     );
     expect(screen.getByText("repos")).toBeInTheDocument();
 
-    api.mockResolvedValue([repository]);
+    api.mockImplementation((path: string) => {
+      const switcher = respondCatalogSwitcher(String(path), [repository]);
+      if (switcher) return Promise.resolve(switcher);
+      return Promise.resolve([]);
+    });
     render(
-      <MemoryRouter initialEntries={["/repositories/13"]}>
+      <MemoryRouter initialEntries={["/admin/repositories/13"]}>
         <Routes>
           <Route
-            path="/repositories/:id"
-            element={<RepoSwitcher currentId={13} currentLabel="current" hrefFor={() => "/repositories/13"} />}
+            path="/admin/repositories/:id"
+            element={
+              <RepoSwitcher
+                currentId={13}
+                currentLabel="current"
+                hrefFor={() => "/admin/repositories/13"}
+              />
+            }
           />
         </Routes>
       </MemoryRouter>,
@@ -300,13 +367,23 @@ describe("remaining coverage edges", () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     expect(onEdit).toHaveBeenCalled();
 
-    api.mockResolvedValue([]);
+    api.mockImplementation((path: string) => {
+      const switcher = respondCatalogSwitcher(String(path), []);
+      if (switcher) return Promise.resolve(switcher);
+      return Promise.resolve({ items: [], nextCursor: null });
+    });
     render(
-      <MemoryRouter initialEntries={["/repositories/13"]}>
+      <MemoryRouter initialEntries={["/admin/repositories/13"]}>
         <Routes>
           <Route
-            path="/repositories/:id"
-            element={<RepoSwitcher currentId={13} currentLabel="empty" hrefFor={() => "/repositories/13"} />}
+            path="/admin/repositories/:id"
+            element={
+              <RepoSwitcher
+                currentId={13}
+                currentLabel="empty"
+                hrefFor={() => "/admin/repositories/13"}
+              />
+            }
           />
         </Routes>
       </MemoryRouter>,
@@ -316,16 +393,22 @@ describe("remaining coverage edges", () => {
     fireEvent.keyDown(screen.getByPlaceholderText("Search repositories"), { key: "Enter" });
 
     let resolveSettings: (value: unknown) => void = () => undefined;
-    api.mockImplementation(() => new Promise((resolve) => {
-      resolveSettings = resolve;
-    }));
+    api.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveSettings = resolve;
+        }),
+    );
     const pending = render(<GrowthEventSettingsCard repositoryId={13} />);
     pending.unmount();
     resolveSettings([]);
     let rejectSettings: (reason?: unknown) => void = () => undefined;
-    api.mockImplementation(() => new Promise((_resolve, reject) => {
-      rejectSettings = reject;
-    }));
+    api.mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectSettings = reject;
+        }),
+    );
     const pendingError = render(<GrowthEventSettingsCard repositoryId={13} />);
     pendingError.unmount();
     rejectSettings(new Error("late"));
@@ -338,21 +421,22 @@ describe("remaining coverage edges", () => {
       if (url.endsWith("/repositories/13")) {
         return Promise.resolve({ ...repository, description: undefined, health: undefined });
       }
-      if (url.includes("/traffic?")) {
-        return Promise.resolve({
-          ...traffic,
-          lastCollection: {
-            ...traffic.lastCollection,
-            status: "PARTIAL",
-            completedAt: null,
-            jobs: [
-              { jobType: "TRAFFIC", status: "SUCCESS" },
-              { jobType: "REFERRERS", status: "FAILED" },
-              { jobType: "CLONES", status: "RUNNING" },
-              { jobType: "MYSTERY", status: "PLANNED" },
-            ],
-          },
-        });
+      const trafficBundle = respondTrafficResources(url, {
+        ...traffic,
+        lastCollection: {
+          ...traffic.lastCollection!,
+          status: "PARTIAL",
+          completedAt: undefined,
+          jobs: [
+            { jobType: "TRAFFIC", status: "SUCCESS" },
+            { jobType: "REFERRERS", status: "FAILED" },
+            { jobType: "CLONES", status: "RUNNING" },
+            { jobType: "MYSTERY", status: "PLANNED" },
+          ],
+        },
+      });
+      if (trafficBundle !== undefined) {
+        return Promise.resolve(trafficBundle);
       }
       if (url.includes("growth-events") && !url.includes("settings")) {
         return Promise.reject(new Error("events down"));
@@ -360,13 +444,15 @@ describe("remaining coverage edges", () => {
       return Promise.resolve([]);
     });
     render(
-      <MemoryRouter initialEntries={["/repositories/13"]}>
+      <MemoryRouter initialEntries={["/admin/repositories/13"]}>
         <Routes>
-          <Route path="/repositories/:id" element={<RepositoryDetailsPage />} />
+          <Route path="/admin/repositories/:id" element={<RepositoryDetailsPage />} />
         </Routes>
       </MemoryRouter>,
     );
     expect(await screen.findByRole("link", { name: "GitHub Traffic" })).toBeInTheDocument();
+    expect(await screen.findByText("events down")).toBeInTheDocument();
+    expect(screen.queryByText(/No growth events/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Discoverability/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Overview" }));
     expect(await screen.findByText(/MYSTERY/)).toBeInTheDocument();
@@ -376,7 +462,9 @@ describe("remaining coverage edges", () => {
     await user.click(screen.getByRole("button", { name: "Topics Visibility" }));
     expect(await screen.findByText(/No topics yet/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Growth Events" }));
-    expect(await screen.findByText(/No growth events/)).toBeInTheDocument();
+    expect(await screen.findByText("events down")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByText(/No growth events/)).not.toBeInTheDocument();
   });
 
   it("covers empty events, result metadata and the first-collection poll", async () => {
@@ -392,23 +480,23 @@ describe("remaining coverage edges", () => {
     expect(screen.getByText(/No growth events/)).toBeInTheDocument();
     render(<GrowthEventsPanel repositoryId={13} events={[growthEvent]} onChanged={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "View all →" }));
-    fireEvent.click(screen.getByText("All Growth Events"));
-    const overlay = screen.getByText("All Growth Events").closest("div.fixed");
-    if (overlay) {
-      fireEvent.click(overlay);
-    }
+    expect(screen.getByText("All Growth Events")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Close all growth events" }));
+    expect(screen.queryByText("All Growth Events")).not.toBeInTheDocument();
     await user.click(screen.getByText("LinkedIn launch"));
     await user.click(screen.getAllByRole("button", { name: "Edit" }).at(-1)!);
-    fireEvent.change(screen.getByLabelText("Date / Time"), { target: { value: "2026-09-23T12:00" } });
+    fireEvent.change(screen.getByLabelText("Date / Time"), {
+      target: { value: "2026-09-23T12:00" },
+    });
 
     api.mockResolvedValue({
       ...searchResults,
       run: { ...searchResults.run, completedAt: null, enrichmentStatus: "SUCCESS" },
     });
     const results = render(
-      <MemoryRouter initialEntries={["/search-runs/9"]}>
+      <MemoryRouter initialEntries={["/admin/search-runs/9"]}>
         <Routes>
-          <Route path="/search-runs/:id" element={<SearchResultsPage />} />
+          <Route path="/admin/search-runs/:id" element={<SearchResultsPage />} />
         </Routes>
       </MemoryRouter>,
     );
@@ -420,9 +508,9 @@ describe("remaining coverage edges", () => {
       run: { ...searchResults.run, enrichmentStatus: null },
     });
     const plainResults = render(
-      <MemoryRouter initialEntries={["/search-runs/9"]}>
+      <MemoryRouter initialEntries={["/admin/search-runs/9"]}>
         <Routes>
-          <Route path="/search-runs/:id" element={<SearchResultsPage />} />
+          <Route path="/admin/search-runs/:id" element={<SearchResultsPage />} />
         </Routes>
       </MemoryRouter>,
     );

@@ -5,10 +5,10 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.2</version>
-        <relativePath/>
+        <groupId>com.kholodilin</groupId>
+        <artifactId>repo-growth-monitor-parent</artifactId>
+        <version>0.4.1</version>
+        <relativePath>../pom.xml</relativePath>
     </parent>
 
     <groupId>com.kholodilin</groupId>
@@ -20,8 +20,25 @@
     <properties>
         <java.version>25</java.version>
         <springdoc.version>3.2.0</springdoc.version>
+        <!--
+          springdoc-openapi 3.2.0 still pulls org.webjars:swagger-ui:5.34.0 (bundled
+          DOMPurify 3.4.16: CVE-2026-116802/803/804). 5.34.1 ships DOMPurify 3.4.17.
+          Keep springdoc.swagger-ui.version in application.yml in sync (resource filter).
+        -->
+        <swagger-ui.version>5.34.1</swagger-ui.version>
         <wiremock.version>3.13.2</wiremock.version>
-        <jacoco.version>0.8.16</jacoco.version>
+        <archunit.version>1.4.1</archunit.version>
+        <pitest.skip>false</pitest.skip>
+        <dependency-check.skip>false</dependency-check.skip>
+        <pitest.target.classes>com.kholodilin.repogrowth.*</pitest.target.classes>
+        <pitest.target.tests>com.kholodilin.repogrowth.*</pitest.target.tests>
+        <!--
+          Unified backend PIT covers the whole module (~47% overall). Do not fail Maven
+          on a global mutationThreshold — BadgesMutationLayerGateIT enforces zone floors
+          on target/pit-reports/mutations.xml (badges layers ≥60%, owner GitHub access
+          ≥70%, personal cabinet ≥71%). Collector modules keep parent threshold 60.
+        -->
+        <pitest.mutation.threshold>0</pitest.mutation.threshold>
     </properties>
 
     <dependencyManagement>
@@ -33,10 +50,34 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+            <dependency>
+                <groupId>org.webjars</groupId>
+                <artifactId>swagger-ui</artifactId>
+                <version>${swagger-ui.version}</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 
     <dependencies>
+        <dependency>
+            <groupId>com.kholodilin</groupId>
+            <artifactId>collector-contracts</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.kholodilin</groupId>
+            <artifactId>spring-boot-idempotency-starter</artifactId>
+            <version>${idempotency-starter.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-core</artifactId>
+            <version>8.14.0</version>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
@@ -133,19 +174,74 @@
             <version>${wiremock.version}</version>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit-junit5</artifactId>
+            <version>${archunit.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>com.github.spotbugs</groupId>
+                    <artifactId>spotbugs-maven-plugin</artifactId>
+                    <configuration>
+                        <excludeFilterFile>${project.basedir}/spotbugs-exclude.xml</excludeFilterFile>
+                    </configuration>
+                </plugin>
+            </plugins>
+        </pluginManagement>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <configuration>
-                    <includes>
-                        <include>**/*Test.java</include>
-                        <include>**/*IT.java</include>
-                    </includes>
-                </configuration>
+                <executions>
+                    <!--
+                      Unit-only badges run first → jacoco-unit.exec for PACKAGE gates.
+                      Full *Test + *IT suite follows so CI `mvn test` BUNDLE ≥95% still
+                      counts integration coverage (same as today).
+                    -->
+                    <execution>
+                        <id>default-test</id>
+                        <phase>none</phase>
+                    </execution>
+                    <execution>
+                        <!--
+                          process-test-classes so jacoco report-unit/check-unit in the test
+                          phase always see jacoco-unit.exec, regardless of plugin order.
+                        -->
+                        <id>badges-unit-jacoco</id>
+                        <phase>process-test-classes</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>**/badges/**/*Test.java</include>
+                            </includes>
+                            <excludes>
+                                <exclude>**/*IT.java</exclude>
+                            </excludes>
+                            <argLine>@{jacoco.badges.unit.argLine}</argLine>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>unit-and-it</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>**/*Test.java</include>
+                                <include>**/*IT.java</include>
+                            </includes>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -163,25 +259,63 @@
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
-                <version>${jacoco.version}</version>
                 <executions>
                     <execution>
-                        <id>prepare-agent</id>
+                        <id>prepare-agent-badges-unit</id>
                         <goals>
                             <goal>prepare-agent</goal>
                         </goals>
+                        <configuration>
+                            <destFile>${project.build.directory}/jacoco-unit.exec</destFile>
+                            <propertyName>jacoco.badges.unit.argLine</propertyName>
+                            <append>false</append>
+                        </configuration>
                     </execution>
                     <execution>
-                        <id>report</id>
+                        <id>report-unit</id>
                         <phase>test</phase>
                         <goals>
                             <goal>report</goal>
                         </goals>
                         <configuration>
+                            <dataFile>${project.build.directory}/jacoco-unit.exec</dataFile>
+                            <outputDirectory>${project.build.directory}/site/jacoco-unit</outputDirectory>
                             <formats>
                                 <format>HTML</format>
                                 <format>XML</format>
                             </formats>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>check-unit</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                        <configuration>
+                            <dataFile>${project.build.directory}/jacoco-unit.exec</dataFile>
+                            <rules>
+                                <rule>
+                                    <element>PACKAGE</element>
+                                    <includes>
+                                        <include>com.kholodilin.repogrowth.badges.controller</include>
+                                        <include>com.kholodilin.repogrowth.badges.service</include>
+                                        <include>com.kholodilin.repogrowth.badges.service.render</include>
+                                        <include>com.kholodilin.repogrowth.badges.service.export</include>
+                                        <include>com.kholodilin.repogrowth.badges.service.metrics</include>
+                                        <include>com.kholodilin.repogrowth.badges.service.tracking</include>
+                                        <include>com.kholodilin.repogrowth.badges.repository</include>
+                                        <include>com.kholodilin.repogrowth.badges.configuration</include>
+                                    </includes>
+                                    <limits>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>0.95</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                            </rules>
                         </configuration>
                     </execution>
                     <execution>
@@ -215,9 +349,24 @@
                     </excludes>
                 </configuration>
             </plugin>
+            <!--
+              Issue #257: scoped pitest-badges / pitest-github-access / pitest-user-cabinet
+              executions removed. Backend inherits the single parent pitest-mutation @ verify
+              (com.kholodilin.repogrowth.*, STRONGER, report: target/pit-reports/mutations.xml).
+              mutationThreshold overridden via pitest.mutation.threshold=0; zone gates are
+              BadgesMutationLayerGateIT after verify (see CI Mutation testing step).
+            -->
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>build-info</id>
+                        <goals>
+                            <goal>build-info</goal>
+                        </goals>
+                    </execution>
+                </executions>
                 <configuration>
                     <excludes>
                         <exclude>
