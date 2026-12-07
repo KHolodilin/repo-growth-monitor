@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mutations>
+  <mutation detected="true">
+    <status>KILLED</status>
+  </mutation>
+  <mutation detected="true">
+    <status>KILLED</status>
+  </mutation>
+  <mutation detected="true">
+    <status>KILLED</status>
+  </mutation>
+  <mutation detected="false">
+    <status>SURVIVED</status>
+  </mutation>
+  <mutation detected="false">
+    <status>NO_COVERAGE</status>
+  </mutation>
+</mutations>

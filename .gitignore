@@ -97,3 +97,6 @@ target/
 
 # Frontend dist copied into backend during local Docker/image builds
 backend/src/main/resources/static/
+
+# Quality metrics tool
+tools/quality-metrics/target/

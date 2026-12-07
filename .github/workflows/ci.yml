@@ -6,11 +6,199 @@ on:
   pull_request:
     branches: [main, issue-209-public-dashboard-collector]
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  ANALYZED_SHA: ${{ github.sha }}
+
 jobs:
+  prepare-java:
+    runs-on: ubuntu-latest
+    outputs:
+      odc-version: ${{ steps.odc-version.outputs.version }}
+      analyzed-sha: ${{ steps.meta.outputs.analyzed-sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Record analyzed SHA
+        id: meta
+        run: |
+          SHA="$(git rev-parse HEAD)"
+          echo "analyzed-sha=${SHA}" >> "$GITHUB_OUTPUT"
+          echo "ANALYZED_SHA=${SHA}" >> "$GITHUB_ENV"
+          echo "Analyzed SHA=${SHA}"
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: temurin
+          cache: maven
+
+      - name: Fast checks (Spotless + Checkstyle)
+        run: mvn -B -ntp -Pfull spotless:check checkstyle:check
+
+      - name: Resolve Dependency-Check version from Maven
+        id: odc-version
+        run: |
+          VERSION="$(bash .github/scripts/ci-odc-version.sh .)"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Dependency-Check version=${VERSION}"
+          echo "utc_date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare ODC_DATA directory
+        run: |
+          echo "ODC_DATA=${RUNNER_TEMP}/dependency-check-data" >> "$GITHUB_ENV"
+          mkdir -p "${RUNNER_TEMP}/dependency-check-data"
+
+      - name: Restore OWASP Dependency-Check database cache
+        id: odc-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.ODC_DATA }}
+          key: odc-${{ runner.os }}-${{ steps.odc-version.outputs.version }}-${{ steps.odc-version.outputs.utc_date }}-${{ github.run_id }}
+          restore-keys: |
+            odc-${{ runner.os }}-${{ steps.odc-version.outputs.version }}-${{ steps.odc-version.outputs.utc_date }}-
+            odc-${{ runner.os }}-${{ steps.odc-version.outputs.version }}-
+
+      - name: Require NVD_API_KEY without printing it
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: |
+          if [ -z "${NVD_API_KEY}" ]; then
+            echo "NVD_API_KEY secret is not available to this job" >&2
+            exit 1
+          fi
+          echo "NVD_API_KEY is present (length withheld)"
+
+      - name: Update OWASP NVD database (update-only)
+        id: odc-update
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: |
+          set -euo pipefail
+          START=$(date +%s)
+          mvn -B -ntp -N dependency-check:update-only \
+            -Ddependency-check.skip=false \
+            "-DdataDirectory=${ODC_DATA}" | tee "${RUNNER_TEMP}/odc-update.log"
+          if grep -Eiq 'Skipping|skipping Dependency-Check|Update skipped' "${RUNNER_TEMP}/odc-update.log"; then
+            if ! grep -Eiq 'Update complete|download|NVD|Updating' "${RUNNER_TEMP}/odc-update.log"; then
+              echo "dependency-check:update-only appears skipped; failing prepare-java" >&2
+              exit 1
+            fi
+          fi
+          END=$(date +%s)
+          echo "odc_update_seconds=$((END-START))" >> "$GITHUB_OUTPUT"
+          echo "OWASP update-only finished in $((END-START))s"
+
+      - name: Save OWASP Dependency-Check database cache
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.ODC_DATA }}
+          key: odc-${{ runner.os }}-${{ steps.odc-version.outputs.version }}-${{ steps.odc-version.outputs.utc_date }}-${{ github.run_id }}
+
+      - name: Upload OWASP database snapshot for Java module jobs
+        uses: actions/upload-artifact@v7
+        with:
+          name: odc-data-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.ODC_DATA }}
+          include-hidden-files: true
+          retention-days: 3
+
+  collector-contracts:
+    runs-on: ubuntu-latest
+    needs: prepare-java
+    outputs:
+      conclusion: ${{ steps.conclude.outputs.conclusion }}
+      duration-seconds: ${{ steps.verify.outputs.duration-seconds }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: temurin
+          cache: maven
+
+      - name: Download OWASP database snapshot
+        uses: actions/download-artifact@v7
+        with:
+          name: odc-data-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dependency-check-data
+
+      - name: Verify collector-contracts (tests, analyzers, PIT, OWASP)
+        id: verify
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+          ODC_DATA: ${{ runner.temp }}/dependency-check-data
+        run: |
+          set -euo pipefail
+          START=$(date +%s)
+          mvn -B -ntp -f collector-contracts/pom.xml clean verify \
+            "-DdataDirectory=${ODC_DATA}"
+          END=$(date +%s)
+          echo "duration-seconds=$((END-START))" >> "$GITHUB_OUTPUT"
+
+      - name: Pack verified contracts artifact
+        if: success()
+        run: |
+          bash .github/scripts/ci-pack-contracts.sh \
+            "${RUNNER_TEMP}/contracts-artifact" \
+            "$(git rev-parse HEAD)" \
+            "${{ github.run_id }}" \
+            "${{ github.run_attempt }}"
+
+      - name: Upload contracts dependency artifact
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: contracts-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/contracts-artifact/
+          retention-days: 3
+
+      - name: Upload collector-contracts reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports-collector-contracts-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            collector-contracts/target/site/jacoco/
+            collector-contracts/target/pit-reports/
+            collector-contracts/target/pmd.xml
+            collector-contracts/target/dependency-check-report.*
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload coverage to Codecov
+        if: always()
+        uses: codecov/codecov-action@v7
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: collector-contracts/target/site/jacoco/jacoco.xml
+          flags: collector-contracts
+          fail_ci_if_error: false
+
+      - name: Record conclusion
+        id: conclude
+        if: always()
+        run: echo "conclusion=${{ job.status }}" >> "$GITHUB_OUTPUT"
+
   backend:
     runs-on: ubuntu-latest
+    needs: collector-contracts
     env:
       TESTCONTAINERS_RYUK_DISABLED: true
+    outputs:
+      conclusion: ${{ steps.conclude.outputs.conclusion }}
+      duration-seconds: ${{ steps.verify.outputs.duration-seconds }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -25,69 +213,185 @@ jobs:
       - name: Verify Docker is available
         run: docker info
 
-      - name: Test
-        run: mvn -B test
+      - name: Download OWASP database snapshot
+        uses: actions/download-artifact@v7
+        with:
+          name: odc-data-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dependency-check-data
 
-      - name: PMD (all Java modules)
-        # Issue #259: complexity/NCSS gates via parent maven-pmd-plugin + pmd-ruleset.xml.
-        # Compile first so reactor jars (collector-contracts) resolve for github-collector;
-        # then stock pmd/cpd for all three modules so CI fails on violations even when only
-        # backend later runs full verify (PIT/OWASP).
-        run: mvn -B -DskipTests compile pmd:pmd pmd:check pmd:cpd pmd:cpd-check
+      - name: Download verified contracts artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: contracts-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .ci-inputs/contracts
 
-      - name: Upload PMD reports
+      - name: Verify contracts manifest and checksums
+        run: |
+          mvn -B -ntp -f tools/quality-metrics/pom.xml -q -DskipTests package
+          java -jar tools/quality-metrics/target/quality-metrics-0.4.1.jar verify-manifest \
+            --dir .ci-inputs/contracts
+
+      - name: Install Parent POM and contracts via install-file
+        run: |
+          mvn -B -ntp -N install:install-file \
+            -Dfile=.ci-inputs/contracts/parent-pom.xml \
+            -DpomFile=.ci-inputs/contracts/parent-pom.xml \
+            -DgeneratePom=false
+          mvn -B -ntp -N install:install-file \
+            -Dfile=.ci-inputs/contracts/collector-contracts.jar \
+            -DpomFile=.ci-inputs/contracts/collector-contracts.pom \
+            -DgeneratePom=false
+
+      - name: Verify backend (tests, analyzers, PIT and zonal gates)
+        id: verify
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+          ODC_DATA: ${{ runner.temp }}/dependency-check-data
+        run: |
+          set -euo pipefail
+          START=$(date +%s)
+          mvn -B -ntp -f backend/pom.xml clean verify \
+            "-DdataDirectory=${ODC_DATA}" | tee "${RUNNER_TEMP}/backend-verify.log"
+          END=$(date +%s)
+          echo "duration-seconds=$((END-START))" >> "$GITHUB_OUTPUT"
+          python3 - <<PY
+          from pathlib import Path
+          text = Path("${RUNNER_TEMP}/backend-verify.log").read_text(encoding="utf-8", errors="replace")
+          pit_hits = [i for i, line in enumerate(text.splitlines()) if "pitest" in line.lower() or "mutationCoverage" in line]
+          zonal_hits = [i for i, line in enumerate(text.splitlines()) if "BadgesMutationLayerGateIT" in line]
+          if not pit_hits:
+              raise SystemExit("PIT output not found in backend verify log")
+          if not zonal_hits:
+              raise SystemExit("BadgesMutationLayerGateIT not found after PIT in backend verify log")
+          if min(zonal_hits) < min(pit_hits):
+              raise SystemExit("BadgesMutationLayerGateIT ran before PIT")
+          print("backend order ok: PIT then BadgesMutationLayerGateIT")
+          PY
+
+      - name: Upload backend reports
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: pmd-reports
+          name: reports-backend-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            collector-contracts/target/pmd.xml
-            collector-contracts/target/reports/pmd.html
-            github-collector/target/pmd.xml
-            github-collector/target/reports/pmd.html
+            backend/target/site/jacoco/
+            backend/target/site/jacoco-unit/
+            backend/target/pit-reports/
             backend/target/pmd.xml
-            backend/target/reports/pmd.html
+            backend/target/surefire-reports/
+            backend/target/failsafe-reports/
+            backend/target/dependency-check-report.*
           if-no-files-found: warn
-
-      - name: Mutation testing (PIT)
-        # Issue #257/#262 follow-up: one backend-wide STRONGER PIT via parent pitest-mutation @ verify.
-        # Install reactor deps with PIT skipped, then a single backend verify:
-        # tests → PIT (threshold 61) → zonal-pit-gates (BadgesMutationLayerGateIT on fresh
-        # mutations.xml: badges ≥60%, owner GH access ≥70%, cabinet ≥71%) → verify end.
-        # Do not invoke mutationCoverage separately before verify — that duplicates analysis.
-        # Do not re-run BadgesMutationLayerGateIT after verify — failsafe zonal-pit-gates owns it.
-        # *IT stay excluded from PIT minions. Collector modules inherit the same parent threshold.
-        run: |
-          mvn -B -pl backend -am install -DskipTests -Dpitest.skip=true
-          mvn -B -pl backend verify
-
-      - name: Upload surefire reports on failure
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: surefire-reports
-          path: backend/target/surefire-reports/
-
-      - name: Upload PIT reports on failure
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: pit-reports
-          path: backend/target/pit-reports/
+          retention-days: 7
 
       - name: Upload coverage to Codecov
+        if: always()
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: backend/target/site/jacoco/jacoco.xml,backend/target/site/jacoco-unit/jacoco.xml,collector-contracts/target/site/jacoco/jacoco.xml,github-collector/target/site/jacoco/jacoco.xml
+          files: backend/target/site/jacoco/jacoco.xml,backend/target/site/jacoco-unit/jacoco.xml
           flags: backend
           fail_ci_if_error: false
+
+      - name: Record conclusion
+        id: conclude
+        if: always()
+        run: echo "conclusion=${{ job.status }}" >> "$GITHUB_OUTPUT"
+
+  github-collector:
+    runs-on: ubuntu-latest
+    needs: collector-contracts
+    outputs:
+      conclusion: ${{ steps.conclude.outputs.conclusion }}
+      duration-seconds: ${{ steps.verify.outputs.duration-seconds }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: temurin
+          cache: maven
+
+      - name: Download OWASP database snapshot
+        uses: actions/download-artifact@v7
+        with:
+          name: odc-data-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dependency-check-data
+
+      - name: Download verified contracts artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: contracts-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .ci-inputs/contracts
+
+      - name: Verify contracts manifest and checksums
+        run: |
+          mvn -B -ntp -f tools/quality-metrics/pom.xml -q -DskipTests package
+          java -jar tools/quality-metrics/target/quality-metrics-0.4.1.jar verify-manifest \
+            --dir .ci-inputs/contracts
+
+      - name: Install Parent POM and contracts via install-file
+        run: |
+          mvn -B -ntp -N install:install-file \
+            -Dfile=.ci-inputs/contracts/parent-pom.xml \
+            -DpomFile=.ci-inputs/contracts/parent-pom.xml \
+            -DgeneratePom=false
+          mvn -B -ntp -N install:install-file \
+            -Dfile=.ci-inputs/contracts/collector-contracts.jar \
+            -DpomFile=.ci-inputs/contracts/collector-contracts.pom \
+            -DgeneratePom=false
+
+      - name: Verify github-collector (tests, analyzers, PIT, OWASP)
+        id: verify
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+          ODC_DATA: ${{ runner.temp }}/dependency-check-data
+        run: |
+          set -euo pipefail
+          START=$(date +%s)
+          mvn -B -ntp -f github-collector/pom.xml clean verify \
+            "-DdataDirectory=${ODC_DATA}"
+          END=$(date +%s)
+          echo "duration-seconds=$((END-START))" >> "$GITHUB_OUTPUT"
+
+      - name: Upload github-collector reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports-github-collector-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            github-collector/target/site/jacoco/
+            github-collector/target/pit-reports/
+            github-collector/target/pmd.xml
+            github-collector/target/dependency-check-report.*
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload coverage to Codecov
+        if: always()
+        uses: codecov/codecov-action@v7
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: github-collector/target/site/jacoco/jacoco.xml
+          flags: github-collector
+          fail_ci_if_error: false
+
+      - name: Record conclusion
+        id: conclude
+        if: always()
+        run: echo "conclusion=${{ job.status }}" >> "$GITHUB_OUTPUT"
 
   frontend:
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: frontend
+    outputs:
+      conclusion: ${{ steps.conclude.outputs.conclusion }}
+      duration-seconds: ${{ steps.verify.outputs.duration-seconds }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -99,25 +403,467 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Verify
+      - name: npm ci and npm run verify
+        id: verify
         run: |
+          set -euo pipefail
+          START=$(date +%s)
           npm ci
           npm run verify
+          END=$(date +%s)
+          echo "duration-seconds=$((END-START))" >> "$GITHUB_OUTPUT"
 
-      - name: Upload Vitest coverage on failure
-        if: failure()
+      - name: Upload Vitest coverage
+        if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: frontend-coverage
+          name: reports-frontend-${{ github.run_id }}-${{ github.run_attempt }}
           path: frontend/coverage/
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Upload coverage to Codecov
+        if: always()
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: frontend/coverage/lcov.info
           flags: frontend
           fail_ci_if_error: false
+
+      - name: Record conclusion
+        id: conclude
+        if: always()
+        run: echo "conclusion=${{ job.status }}" >> "$GITHUB_OUTPUT"
+
+  baseline:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      cache-hit: ${{ steps.cache.outputs.cache-hit }}
+    steps:
+      - name: Checkout PR head (for tooling)
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: temurin
+          cache: maven
+
+      - name: Set up Node 26
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build quality-metrics tool
+        run: mvn -B -ntp -f tools/quality-metrics/pom.xml -q package
+
+      - name: Compute baseline fingerprint
+        id: fp
+        run: |
+          FP="$(java -jar tools/quality-metrics/target/quality-metrics-0.4.1.jar fingerprint \
+            --jacoco 0.8.16 --pit 1.30.2 --pmd 7.17.0 --scope src/main/java --exclusions none --mode verify)"
+          echo "fingerprint=${FP}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore baseline cache for exact baseSha
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: .ci-baseline
+          key: quality-baseline-v1-${{ github.event.pull_request.base.sha }}-${{ steps.fp.outputs.fingerprint }}
+
+      - name: Collect baseline for baseSha when cache miss
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          ANALYZED: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p .ci-baseline
+          rm -rf "${RUNNER_TEMP}/base-src"
+          git fetch --no-tags origin "${BASE_SHA}"
+          git worktree add --detach "${RUNNER_TEMP}/base-src" "${BASE_SHA}"
+          BASE_ROOT="${RUNNER_TEMP}/base-src"
+          TOOL_JAR="${GITHUB_WORKSPACE}/tools/quality-metrics/target/quality-metrics-0.4.1.jar"
+          FP="${{ steps.fp.outputs.fingerprint }}"
+
+          measure_java_if_present() {
+            local module="$1"
+            if [[ -f "${BASE_ROOT}/${module}/pom.xml" ]]; then
+              echo "Baseline measuring ${module} on ${BASE_SHA}"
+              if [[ -f "${BASE_ROOT}/pom.xml" ]]; then
+                # Parent reactor present: full clean verify for comparable methodology.
+                mvn -B -ntp -f "${BASE_ROOT}/${module}/pom.xml" clean verify || true
+              else
+                # Historical main: standalone backend/module without root Parent.
+                # Run tests for JaCoCo; PIT/OWASP methodology differs → report will mark gaps.
+                (cd "${BASE_ROOT}/${module}" && mvn -B -ntp test) || true
+              fi
+              java -jar "${TOOL_JAR}" measure-java \
+                --module "${module}" \
+                --module-root "${BASE_ROOT}/${module}" \
+                --base-sha "${BASE_SHA}" \
+                --head-sha "${HEAD_SHA}" \
+                --analyzed-sha "${ANALYZED}" \
+                --run-id "${{ github.run_id }}" \
+                --run-attempt "${{ github.run_attempt }}" \
+                --event pull_request \
+                --conclusion success \
+                --fingerprint "${FP}" \
+                --out ".ci-baseline/${module}.json" || true
+            else
+              python3 - <<PY
+          import json, pathlib
+          pathlib.Path('.ci-baseline/${module}.json').write_text(json.dumps({
+            "schemaVersion":"1","module":"${module}","baseSha":"${BASE_SHA}",
+            "headSha":"${HEAD_SHA}","analyzedSha":"${ANALYZED}",
+            "executionStatus":"added","jobConclusion":"not_in_base",
+            "metrics":{},"reason":"module absent on baseSha (added in head)"
+          }, indent=2)+"\n")
+          PY
+            fi
+          }
+
+          measure_java_if_present collector-contracts
+          measure_java_if_present backend
+          measure_java_if_present github-collector
+
+          if [[ -f "${BASE_ROOT}/frontend/package.json" ]]; then
+            (cd "${BASE_ROOT}/frontend" && npm ci && npm test) || true
+            java -jar "${TOOL_JAR}" measure-frontend \
+              --frontend-root "${BASE_ROOT}/frontend" \
+              --base-sha "${BASE_SHA}" \
+              --head-sha "${HEAD_SHA}" \
+              --analyzed-sha "${ANALYZED}" \
+              --run-id "${{ github.run_id }}" \
+              --run-attempt "${{ github.run_attempt }}" \
+              --event pull_request \
+              --conclusion success \
+              --fingerprint "${FP}" \
+              --out .ci-baseline/frontend.json || true
+          fi
+
+          java -jar "${TOOL_JAR}" aggregate \
+            --module-collector-contracts .ci-baseline/collector-contracts.json \
+            --module-backend .ci-baseline/backend.json \
+            --module-github-collector .ci-baseline/github-collector.json \
+            --module-frontend .ci-baseline/frontend.json \
+            --conclusion-collector-contracts success \
+            --conclusion-backend success \
+            --conclusion-github-collector success \
+            --conclusion-frontend success \
+            --overall success \
+            --out .ci-baseline/aggregate.json
+
+      - name: Upload baseline artifact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: baseline-${{ github.event.pull_request.base.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .ci-baseline/
+          if-no-files-found: warn
+          retention-days: 14
+
+  quality-report:
+    runs-on: ubuntu-latest
+    needs: [collector-contracts, backend, github-collector, frontend, baseline]
+    if: always()
+    outputs:
+      overall: ${{ steps.aggregate.outputs.overall }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: temurin
+          cache: maven
+
+      - name: Build quality-metrics tool
+        run: mvn -B -ntp -f tools/quality-metrics/pom.xml -q package
+
+      - name: Download module report trees
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          pattern: reports-*-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .ci-reports
+          merge-multiple: false
+
+      - name: Materialize module workspaces from report artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p \
+            collector-contracts/target/site/jacoco collector-contracts/target/pit-reports \
+            backend/target/site/jacoco backend/target/pit-reports \
+            github-collector/target/site/jacoco github-collector/target/pit-reports \
+            frontend/coverage
+          # Copy whatever report trees were uploaded (module jobs may have failed mid-way).
+          python3 - <<'PY'
+          import pathlib, shutil
+          root = pathlib.Path('.ci-reports')
+          mapping = {
+            'reports-collector-contracts': 'collector-contracts/target',
+            'reports-backend': 'backend/target',
+            'reports-github-collector': 'github-collector/target',
+            'reports-frontend': 'frontend',
+          }
+          if not root.exists():
+            print('no report artifacts')
+            raise SystemExit(0)
+          for child in root.iterdir():
+            name = child.name
+            for prefix, dest in mapping.items():
+              if name.startswith(prefix):
+                dest_path = pathlib.Path(dest)
+                if prefix == 'reports-frontend':
+                  # artifact contains coverage/
+                  for item in child.rglob('*'):
+                    if item.is_file():
+                      rel = item.relative_to(child)
+                      target = dest_path / rel
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      shutil.copy2(item, target)
+                else:
+                  for item in child.rglob('*'):
+                    if item.is_file():
+                      # strip leading module/target if present
+                      parts = item.parts
+                      try:
+                        idx = parts.index('target')
+                        rel = pathlib.Path(*parts[idx+1:])
+                      except ValueError:
+                        rel = item.relative_to(child)
+                      target = dest_path / rel
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      shutil.copy2(item, target)
+                print('materialized', name, '->', dest)
+          PY
+
+      - name: Download baseline aggregate when present
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          pattern: baseline-*-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .ci-baseline-in
+          merge-multiple: true
+
+      - name: Measure modules into versioned JSON
+        id: measure
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          JAR=tools/quality-metrics/target/quality-metrics-0.4.1.jar
+          FP="$(java -jar "$JAR" fingerprint --jacoco 0.8.16 --pit 1.30.2 --pmd 7.17.0 --scope src/main/java --exclusions none --mode verify)"
+          ANALYZED="$(git rev-parse HEAD)"
+          mkdir -p .ci-quality
+          measure_one() {
+            local module="$1" conclusion="$2" duration="$3"
+            java -jar "$JAR" measure-java \
+              --module "$module" \
+              --module-root "$module" \
+              --base-sha "$BASE_SHA" \
+              --head-sha "$HEAD_SHA" \
+              --analyzed-sha "$ANALYZED" \
+              --run-id "${{ github.run_id }}" \
+              --run-attempt "${{ github.run_attempt }}" \
+              --event "${{ github.event_name }}" \
+              --conclusion "$conclusion" \
+              --duration-seconds "${duration:-0}" \
+              --fingerprint "$FP" \
+              --out ".ci-quality/${module}.json"
+          }
+          measure_one collector-contracts "${{ needs.collector-contracts.result }}" "${{ needs.collector-contracts.outputs.duration-seconds }}"
+          measure_one backend "${{ needs.backend.result }}" "${{ needs.backend.outputs.duration-seconds }}"
+          measure_one github-collector "${{ needs.github-collector.result }}" "${{ needs.github-collector.outputs.duration-seconds }}"
+          java -jar "$JAR" measure-frontend \
+            --frontend-root frontend \
+            --base-sha "$BASE_SHA" \
+            --head-sha "$HEAD_SHA" \
+            --analyzed-sha "$ANALYZED" \
+            --run-id "${{ github.run_id }}" \
+            --run-attempt "${{ github.run_attempt }}" \
+            --event "${{ github.event_name }}" \
+            --conclusion "${{ needs.frontend.result }}" \
+            --duration-seconds "${{ needs.frontend.outputs.duration-seconds || 0 }}" \
+            --fingerprint "$FP" \
+            --out .ci-quality/frontend.json
+
+      - name: Aggregate quality JSON
+        id: aggregate
+        run: |
+          set -euo pipefail
+          JAR=tools/quality-metrics/target/quality-metrics-0.4.1.jar
+          OVERALL=success
+          PRIMARY=""
+          for pair in \
+            "collector-contracts:${{ needs.collector-contracts.result }}" \
+            "backend:${{ needs.backend.result }}" \
+            "github-collector:${{ needs.github-collector.result }}" \
+            "frontend:${{ needs.frontend.result }}"; do
+            mod="${pair%%:*}"
+            res="${pair##*:}"
+            if [[ "$res" != "success" ]]; then
+              OVERALL=failure
+              if [[ -z "$PRIMARY" ]]; then
+                PRIMARY="${mod} ${res}"
+              fi
+            fi
+          done
+          # Contracts failure implies dependents skipped — keep overall failed.
+          if [[ "${{ needs.collector-contracts.result }}" != "success" ]]; then
+            OVERALL=failure
+            PRIMARY="collector-contracts ${{ needs.collector-contracts.result }}"
+          fi
+          echo "overall=${OVERALL}" >> "$GITHUB_OUTPUT"
+          ARGS=(
+            aggregate
+            --module-collector-contracts .ci-quality/collector-contracts.json
+            --module-backend .ci-quality/backend.json
+            --module-github-collector .ci-quality/github-collector.json
+            --module-frontend .ci-quality/frontend.json
+            --conclusion-collector-contracts "${{ needs.collector-contracts.result }}"
+            --conclusion-backend "${{ needs.backend.result }}"
+            --conclusion-github-collector "${{ needs.github-collector.result }}"
+            --conclusion-frontend "${{ needs.frontend.result }}"
+            --overall "${OVERALL}"
+            --out .ci-quality/aggregate.json
+          )
+          if [[ -n "${PRIMARY}" ]]; then
+            ARGS+=(--primary-failure "${PRIMARY}")
+          fi
+          java -jar "$JAR" "${ARGS[@]}"
+
+      - name: Render Markdown summary and PR comment body
+        run: |
+          JAR=tools/quality-metrics/target/quality-metrics-0.4.1.jar
+          BEFORE=""
+          if [[ -f .ci-baseline-in/aggregate.json ]]; then
+            BEFORE=--before
+            BEFORE_PATH=.ci-baseline-in/aggregate.json
+          elif [[ -f .ci-baseline-in/baseline-*/aggregate.json ]]; then
+            BEFORE=--before
+            BEFORE_PATH=$(ls .ci-baseline-in/baseline-*/aggregate.json | head -1)
+          else
+            BEFORE_PATH=""
+          fi
+          if [[ -n "${BEFORE_PATH}" ]]; then
+            java -jar "$JAR" render \
+              --aggregate .ci-quality/aggregate.json \
+              --before "${BEFORE_PATH}" \
+              --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+              --out .ci-quality/comment.md \
+              --summary-out .ci-quality/summary.md
+          else
+            java -jar "$JAR" render \
+              --aggregate .ci-quality/aggregate.json \
+              --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+              --out .ci-quality/comment.md \
+              --summary-out .ci-quality/summary.md
+          fi
+          cat .ci-quality/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload quality report artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: quality-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .ci-quality/
+          retention-days: 14
+
+      - name: Fail job when required module checks failed
+        if: steps.aggregate.outputs.overall != 'success'
+        run: |
+          echo "Required module checks did not all succeed (${{ steps.aggregate.outputs.overall }})." >&2
+          exit 1
+
+  publish-quality-report:
+    runs-on: ubuntu-latest
+    needs: quality-report
+    if: always() && github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout scripts only
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            .github/scripts
+            tools/quality-metrics
+          sparse-checkout-cone-mode: true
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: temurin
+          cache: maven
+
+      - name: Build quality-metrics publisher helpers
+        run: mvn -B -ntp -f tools/quality-metrics/pom.xml -q -DskipTests package
+
+      - name: Download quality report artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: quality-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .ci-quality
+
+      - name: Decide publish (freshness + update-in-place)
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "/repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}" > /tmp/pr.json
+          gh api "/repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments?per_page=100" > /tmp/pr-comments.json
+          python3 - <<'PY'
+          import json, os
+          pr = json.load(open("/tmp/pr.json", encoding="utf-8"))
+          agg = json.load(open(".ci-quality/aggregate.json", encoding="utf-8"))
+          modules = agg.get("modules") or {}
+          first = next(iter(modules.values()), {})
+          payload = {
+              "expectedHeadSha": pr["head"]["sha"],
+              "actualHeadSha": pr["head"]["sha"],
+              "expectedBaseSha": pr["base"]["sha"],
+              "actualBaseSha": pr["base"]["sha"],
+              "currentRunId": int(os.environ["GITHUB_RUN_ID"]),
+              "currentAttempt": int(os.environ["GITHUB_RUN_ATTEMPT"]),
+              "artifactRunId": int(str(first.get("workflowRunId") or os.environ["GITHUB_RUN_ID"])),
+              "artifactAttempt": int(first.get("runAttempt") or os.environ["GITHUB_RUN_ATTEMPT"]),
+          }
+          open("/tmp/freshness.json", "w", encoding="utf-8").write(json.dumps(payload))
+          open("/tmp/pr-open.txt", "w", encoding="utf-8").write(
+              "true" if pr.get("state") == "open" else "false"
+          )
+          PY
+          java -jar tools/quality-metrics/target/quality-metrics-0.4.1.jar decide-publish \
+            --freshness-file /tmp/freshness.json \
+            --comments-json /tmp/pr-comments.json \
+            --markdown .ci-quality/comment.md \
+            --pr-open "$(cat /tmp/pr-open.txt)" \
+            --expected-author "github-actions[bot]" \
+            --out /tmp/publish-decision.json
+          cat /tmp/publish-decision.json
+
+      - name: Publish or update PR comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash .github/scripts/ci-publish-quality-comment.sh \
+            .ci-quality/comment.md \
+            /tmp/publish-decision.json \
+            "${{ github.event.pull_request.number }}"
 
   e2e:
     runs-on: ubuntu-latest

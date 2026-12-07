@@ -1,0 +1,15 @@
+{
+  "analyzedSha": "abc123",
+  "workflowRunId": "1",
+  "runAttempt": 1,
+  "coordinates": {
+    "groupId": "com.kholodilin",
+    "artifactId": "collector-contracts",
+    "version": "0.4.1"
+  },
+  "sha256": {
+    "parent-pom.xml": "REPLACE",
+    "collector-contracts.pom": "REPLACE",
+    "collector-contracts.jar": "REPLACE"
+  }
+}
