@@ -11,6 +11,7 @@
   <artifactId>github-collector</artifactId>
   <properties>
     <archunit.version>1.4.1</archunit.version>
+    <jacoco.skip>false</jacoco.skip>
     <pitest.skip>false</pitest.skip>
     <dependency-check.skip>false</dependency-check.skip>
     <pitest.target.classes>com.kholodilin.collector.*</pitest.target.classes>

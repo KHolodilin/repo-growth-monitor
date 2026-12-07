@@ -180,6 +180,72 @@ class CollectorResultValidatorTest {
         .hasMessageContaining("identity mismatch");
   }
 
+  @Test
+  void overflowBoundsAreRejectedWhileMaxIntIsAccepted() {
+    long overflow = Integer.MAX_VALUE + 1L;
+    var tooLarge = snapshotWithRepository(observation(), Map.of(Metric.STARS, overflow), null);
+    assertThatThrownBy(
+            () -> CollectorResultValidator.validate(delivery(tooLarge, TaskType.STATS), statsJob()))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("outside supported bounds");
+
+    var atMax =
+        snapshotWithRepository(observation(), Map.of(Metric.STARS, (long) Integer.MAX_VALUE), null);
+    assertThatCode(
+            () -> CollectorResultValidator.validate(delivery(atMax, TaskType.STATS), statsJob()))
+        .doesNotThrowAnyException();
+
+    var negativeTotal =
+        Snapshot.of(
+            AT, true, Map.of(), null, List.of(), List.of(), List.of(ranking(1, "101")), -1L, null);
+    assertThatThrownBy(() ->
+            CollectorResultValidator.validate(
+                delivery(negativeTotal, TaskType.SEARCH_QUERY), searchJob(50)))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("outside supported bounds");
+  }
+
+  @Test
+  void validRankingsAndZeroMetricBoundsPass() {
+    var rankings =
+        Snapshot.of(
+            AT,
+            true,
+            Map.of(),
+            null,
+            List.of(),
+            List.of(),
+            List.of(ranking(1, "101"), ranking(2, "102")),
+            2L,
+            null);
+    assertThatCode(() ->
+            CollectorResultValidator.validate(
+                delivery(rankings, TaskType.SEARCH_QUERY), searchJob(50)))
+        .doesNotThrowAnyException();
+
+    var zeroMetric = snapshotWithRepository(observation(), Map.of(Metric.STARS, 0L), null);
+    assertThatCode(() ->
+            CollectorResultValidator.validate(delivery(zeroMetric, TaskType.STATS), statsJob()))
+        .doesNotThrowAnyException();
+
+    var overLimit =
+        Snapshot.of(
+            AT,
+            true,
+            Map.of(),
+            null,
+            List.of(),
+            List.of(),
+            List.of(ranking(1, "101"), ranking(2, "102"), ranking(3, "103")),
+            3L,
+            null);
+    assertThatThrownBy(() ->
+            CollectorResultValidator.validate(
+                delivery(overLimit, TaskType.SEARCH_QUERY), searchJob(2)))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("Invalid ranking window");
+  }
+
   private static JobRequest statsJob() {
     return new JobRequest(
         VERSION,

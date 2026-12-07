@@ -67,6 +67,62 @@ class PortfolioHighlightMathTest {
   }
 
   @Test
+  void ignoresFlatOrOppositeMovesAndUsesBaselineBeforeWindow() {
+    List<SuccessfulRank> points =
+        List.of(
+            new SuccessfulRank(1, "acme/flat", "flat", FROM.minusDays(3), 10),
+            new SuccessfulRank(1, "acme/flat", "flat", FROM.plusDays(2), 10),
+            new SuccessfulRank(2, "acme/drop", "drop-only", FROM.minusDays(1), 3),
+            new SuccessfulRank(2, "acme/drop", "drop-only", FROM.plusDays(2), 9),
+            new SuccessfulRank(3, "acme/rise", "rise-only", FROM.minusDays(1), 20),
+            new SuccessfulRank(3, "acme/rise", "rise-only", FROM.plusDays(2), 8),
+            new SuccessfulRank(4, "acme/same-day", "same", FROM.plusDays(1), 5));
+    assertThat(PortfolioHighlightMath.strongestRise(points, FROM).queryName())
+        .isEqualTo("rise-only");
+    assertThat(PortfolioHighlightMath.strongestRise(points, FROM).fromRank()).isEqualTo(20);
+    assertThat(PortfolioHighlightMath.strongestRise(points, FROM).toRank()).isEqualTo(8);
+    assertThat(PortfolioHighlightMath.worstDrop(points, FROM).queryName()).isEqualTo("drop-only");
+    assertThat(PortfolioHighlightMath.worstDrop(points, FROM).fromRank()).isEqualTo(3);
+    assertThat(PortfolioHighlightMath.worstDrop(points, FROM).toRank()).isEqualTo(9);
+  }
+
+  @Test
+  void equalRisePrefersBetterFinishThenEarlierQueryName() {
+    List<SuccessfulRank> points =
+        List.of(
+            new SuccessfulRank(1, "acme/z", "zeta", FROM.plusDays(1), 30),
+            new SuccessfulRank(1, "acme/z", "zeta", FROM.plusDays(3), 20),
+            new SuccessfulRank(2, "acme/a", "alpha", FROM.plusDays(1), 25),
+            new SuccessfulRank(2, "acme/a", "alpha", FROM.plusDays(3), 15),
+            new SuccessfulRank(3, "acme/b", "beta", FROM.plusDays(1), 28),
+            new SuccessfulRank(3, "acme/b", "beta", FROM.plusDays(3), 18));
+    // deltas are all +10; better finish rank wins (15), then query name
+    assertThat(PortfolioHighlightMath.strongestRise(points, FROM).queryName()).isEqualTo("alpha");
+    assertThat(PortfolioHighlightMath.strongestRise(points, FROM).toRank()).isEqualTo(15);
+
+    List<SuccessfulRank> sameFinish =
+        List.of(
+            new SuccessfulRank(1, "acme/z", "zeta", FROM.plusDays(1), 20),
+            new SuccessfulRank(1, "acme/z", "zeta", FROM.plusDays(2), 10),
+            new SuccessfulRank(2, "acme/a", "alpha", FROM.plusDays(1), 20),
+            new SuccessfulRank(2, "acme/a", "alpha", FROM.plusDays(2), 10));
+    assertThat(PortfolioHighlightMath.strongestRise(sameFinish, FROM).queryName())
+        .isEqualTo("alpha");
+
+    List<SuccessfulRank> drops =
+        List.of(
+            new SuccessfulRank(1, "acme/z", "zeta", FROM.plusDays(1), 5),
+            new SuccessfulRank(1, "acme/z", "zeta", FROM.plusDays(2), 15),
+            new SuccessfulRank(2, "acme/a", "alpha", FROM.plusDays(1), 2),
+            new SuccessfulRank(2, "acme/a", "alpha", FROM.plusDays(2), 12),
+            new SuccessfulRank(3, "acme/b", "beta", FROM.plusDays(1), 4),
+            new SuccessfulRank(3, "acme/b", "beta", FROM.plusDays(2), 14));
+    // deltas all -10; worse finish rank wins (15), then query name when finish ties
+    assertThat(PortfolioHighlightMath.worstDrop(drops, FROM).queryName()).isEqualTo("zeta");
+    assertThat(PortfolioHighlightMath.worstDrop(drops, FROM).toRank()).isEqualTo(15);
+  }
+
+  @Test
   void countsPromotionEventsAndNamesEveryRepository() {
     assertThat(PortfolioHighlightMath.promotionEvents(List.of())).isNull();
     assertThat(

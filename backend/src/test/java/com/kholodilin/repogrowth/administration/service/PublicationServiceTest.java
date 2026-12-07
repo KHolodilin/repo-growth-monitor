@@ -73,6 +73,14 @@ class PublicationServiceTest {
         .thenReturn(List.of("acme"));
     assertThat(service.allows(1L, PublicationService.Module.TRAFFIC)).isTrue();
     assertThat(service.allows(1L, PublicationAccess.Module.TRAFFIC)).isTrue();
+
+    when(publication.allowedOwnerLogins(3L, PublicationModule.TRAFFIC, Duration.ofDays(7)))
+        .thenReturn(List.of());
+    assertThat(service.allows(3L, PublicationService.Module.TRAFFIC)).isFalse();
+    assertThat(service.allows(3L, PublicationAccess.Module.TRAFFIC)).isFalse();
+    when(publication.allowedOwnerLogins(4L, PublicationModule.STATS, Duration.ofDays(7)))
+        .thenReturn(List.of("not-a-valid-owner-route!!!"));
+    assertThat(service.allows(4L, PublicationModule.STATS)).isFalse();
   }
 
   @Test

@@ -427,6 +427,9 @@ class GitHubObservationMapperTest {
                 "{\"files\":{\"readme\":{},\"license\":{},\"code_of_conduct\":{},\"contributing\":{},\"issue_template\":{},\"pull_request_template\":{}}}"));
     assertThat(files.hasLicense()).isTrue();
     assertThat(files.hasCodeOfConduct()).isTrue();
+    CommunityFilesObservation codeOfConductFile =
+        mapper.community(json.readTree("{\"files\":{\"code_of_conduct_file\":{}}}"));
+    assertThat(codeOfConductFile.hasCodeOfConduct()).isTrue();
 
     assertThat(mapper.release(null).present()).isFalse();
     ReleaseObservation release =
@@ -436,6 +439,100 @@ class GitHubObservationMapperTest {
     assertThat(release.present()).isTrue();
     assertThat(release.id()).isEqualTo(7L);
     assertThat(mapper.releasesPage(json.readTree("[" + releaseJson() + "]"), 1).hasNext()).isTrue();
+  }
+
+  @Test
+  void commitsPreferCommitterThenAuthorAndRejectCorruptDates() {
+    assertThat(mapper.commits(null).present()).isFalse();
+    assertThat(mapper.commits(json.readTree("null")).present()).isFalse();
+    assertThat(mapper.commits(json.readTree("[]")).committedAt()).isNull();
+
+    CommitObservation committerWins =
+        mapper.commits(
+            json.readTree(
+                """
+                [
+                  {"commit":{"committer":{"date":"2026-01-02T00:00:00Z"},"author":{"date":"2026-01-01T00:00:00Z"}}},
+                  {"commit":{"author":{"date":"2025-12-31T00:00:00Z"}}},
+                  {"sha":"no-commit"},
+                  {"commit":null},
+                  {"commit":{"committer":{"date":1}}},
+                  {"commit":{"author":{}}}
+                ]
+                """));
+    assertThat(committerWins.present()).isTrue();
+    assertThat(committerWins.committedAt())
+        .isEqualTo(java.time.Instant.parse("2026-01-02T00:00:00Z"));
+    assertThat(committerWins.committedAts()).hasSize(2);
+
+    assertThatThrownBy(() ->
+            mapper.commits(
+                json.readTree("[{\"commit\":{\"committer\":{\"date\":\"not-an-instant\"}}}]")))
+        .isInstanceOf(IncompleteObservationException.class);
+    assertThatThrownBy(() -> mapper.commits(json.readTree("{\"commit\":{}}")))
+        .isInstanceOf(IncompleteObservationException.class);
+  }
+
+  @Test
+  void issuesPullsAndRepositoryScalarsCoverMissingActorsLabelsTopicsAndLicense() {
+    IssuePage noActor =
+        mapper.issuesPage(
+            json.readTree("[{\"id\":1,\"title\":null,\"labels\":\"x\",\"pull_request\":null}]"),
+            10);
+    assertThat(noActor.items().getFirst().actorLogin()).isNull();
+    assertThat(noActor.items().getFirst().title()).isEmpty();
+    assertThat(noActor.items().getFirst().goodFirstIssue()).isFalse();
+    assertThat(noActor.items().getFirst().pullRequest()).isFalse();
+
+    IssuePage ignoredLabels =
+        mapper.issuesPage(
+            json.readTree(
+                "[{\"id\":2,\"labels\":[null,{\"name\":1},{\"name\":\"bug\"},{\"name\":\" Good First Issue \"}]}]"),
+            10);
+    assertThat(ignoredLabels.items().getFirst().goodFirstIssue()).isTrue();
+
+    PullPage unmerged = mapper.pullsPage(json.readTree("[{\"id\":3,\"merged\":false}]"), 10);
+    assertThat(unmerged.items().getFirst().merged()).isFalse();
+    assertThat(unmerged.items().getFirst().actorLogin()).isNull();
+
+    RepositoryObservation repo =
+        mapper.repository(
+            json.readTree(
+                """
+                {
+                  "id":9,"name":"repo","full_name":"owner/repo","private":false,"fork":false,"archived":false,
+                  "stargazers_count":1,"forks_count":0,"open_issues_count":0,
+                  "topics":[" java ", "", 1, null],"license":{"key":"mit"},
+                  "owner":{"id":1,"login":"owner"}
+                }
+                """));
+    assertThat(repo.topics()).containsExactly("java");
+    assertThat(repo.licenseKey()).isEqualTo("mit");
+    assertThat(
+            mapper
+                .repository(
+                    json.readTree(
+                        "{\"id\":9,\"name\":\"repo\",\"full_name\":\"owner/repo\",\"private\":false,\"fork\":false,\"archived\":false,\"stargazers_count\":1,\"forks_count\":0,\"open_issues_count\":0,\"license\":\"mit\"}"))
+                .licenseKey())
+        .isNull();
+
+    assertThatThrownBy(() ->
+            mapper.repository(
+                json.readTree(
+                    "{\"id\":9,\"name\":\"repo\",\"full_name\":\"owner/repo\",\"private\":\"no\",\"fork\":false,\"archived\":false,\"stargazers_count\":1,\"forks_count\":0,\"open_issues_count\":0}")))
+        .isInstanceOf(IncompleteObservationException.class);
+    assertThatThrownBy(() ->
+            mapper.release(
+                json.readTree(
+                    "{\"id\":7,\"draft\":\"no\",\"tag_name\":\"v1\",\"published_at\":\"bad\"}")))
+        .isInstanceOf(IncompleteObservationException.class);
+    SocialPreview coerced =
+        mapper.socialPreview(
+            json.readTree(
+                "{\"data\":{\"repository\":{\"usesCustomOpenGraphImage\":\"yes\",\"openGraphImageUrl\":1}}}"));
+    assertThat(coerced.usable()).isTrue();
+    assertThat(coerced.usesCustomOpenGraphImage()).isNull();
+    assertThat(coerced.openGraphImageUrl()).isNull();
   }
 
   private static String releaseJson() {

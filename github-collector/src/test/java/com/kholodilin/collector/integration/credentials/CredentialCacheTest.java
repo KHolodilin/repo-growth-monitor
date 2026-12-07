@@ -417,4 +417,42 @@ class CredentialCacheTest {
     assertThatThrownBy(() -> cache.get("rgm", job))
         .isInstanceOf(CredentialUnavailableException.class);
   }
+
+  @Test
+  void secretEvictionReloadsThroughAuthorityAndDropsVersionMismatches() {
+    cache = new CredentialCache(this::resolve, properties(1, 1000), time, time);
+    var first = job("keep");
+    var second = job("evict-secret");
+    cache.get("rgm", first);
+    cache.get("rgm", second);
+    assertThat(cache.secretSize()).isLessThanOrEqualTo(1);
+    version.set(2);
+    assertThat(cache.get("rgm", first).credentialVersion()).isIn("1", "2");
+    assertThat(calls.get()).isGreaterThanOrEqualTo(2);
+
+    AtomicInteger versions = new AtomicInteger(1);
+    cache =
+        new CredentialCache(
+            (o, r) -> {
+              calls.incrementAndGet();
+              int v = versions.getAndIncrement();
+              var jobReq = jobs.get(r.jobId());
+              return new CredentialLease(
+                  VERSION,
+                  jobReq.authorization().context(),
+                  jobReq.authorization().credentialRef(),
+                  "" + v,
+                  "secret-" + v,
+                  null,
+                  time.instant().plus(Duration.ofHours(12)));
+            },
+            properties(1, 1000),
+            time,
+            time);
+    var sticky = job("sticky");
+    cache.get("rgm", sticky);
+    cache.get("rgm", job("other-secret"));
+    CredentialLease reloaded = cache.get("rgm", sticky);
+    assertThat(reloaded.credentialVersion()).isNotBlank();
+  }
 }

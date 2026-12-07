@@ -1,7 +1,6 @@
 package com.kholodilin.repogrowth.architecture;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,11 +14,12 @@ import org.junit.jupiter.api.Test;
  * Post-PIT gates against the single backend {@code target/pit-reports/mutations.xml}.
  *
  * <p>Issue #257 collapsed scoped PIT executions into one parent {@code pitest-mutation} verify run.
- * Generate the report with {@code mvn -B -pl backend verify} (exactly one mutation analysis). Issue
- * #262 restores the parent whole-module {@code mutationThreshold} to 60; these tests still enforce
- * the preserved zone floors (badges layers ≥60%, owner GitHub access ≥70%, personal cabinet ≥71%).
- * Do not prefer legacy {@code pit-reports-badges}/{@code pit-reports-github-access}/{@code
- * pit-reports-user-cabinet} trees — stale scoped XML must not green-light CI.
+ * Bound to failsafe {@code zonal-pit-gates} @ {@code verify} after that PIT (not ordinary {@code
+ * mvn test}, which must not read skip/stale XML). Issue #262 follow-up keeps parent whole-module
+ * {@code mutationThreshold} at 61; these tests still enforce the preserved zone floors (badges
+ * layers ≥60%, owner GitHub access ≥70%, personal cabinet ≥71%). Do not prefer legacy {@code
+ * pit-reports-badges}/{@code pit-reports-github-access}/{@code pit-reports-user-cabinet} trees —
+ * stale scoped XML must not green-light CI.
  */
 class BadgesMutationLayerGateIT {
 
@@ -81,13 +81,13 @@ class BadgesMutationLayerGateIT {
 
   private static Path requireReport() {
     Path report = resolveReport();
-    // Ordinary `mvn test` must not fail before PIT has run (issue §18.1). CI mutation step runs
-    // this class after `mvn -pl backend verify`, when the unified report must exist.
-    assumeTrue(
-        report != null && Files.isRegularFile(report),
-        () ->
-            "Unified PIT mutations.xml not found under target/pit-reports; skip gate until"
-                + " `mvn -B -pl backend verify` produces it (no scoped-report fallback)");
+    // verify lifecycle only: pitest-mutation must have written a fresh report already.
+    assertThat(report)
+        .as(
+            "Unified PIT mutations.xml required under target/pit-reports after pitest-mutation;"
+                + " ordinary mvn test excludes this class (no skip/stale-XML path)")
+        .isNotNull()
+        .isRegularFile();
     return report;
   }
 

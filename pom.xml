@@ -13,15 +13,20 @@
     <!-- 13.0.0 treats a missing NVD key as "" and aborts; stay on 12.1.9 until a fixed 13.x. -->
     <dependency-check.version>12.1.9</dependency-check.version>
     <!--
-      Parent packaging=pom has no Java sources. Java modules must set both skips to false
-      and override pitest.target.classes / pitest.target.tests for their packages.
+      Parent packaging=pom has no Java sources. Java modules must set jacoco.skip,
+      pitest.skip and dependency-check.skip to false and override
+      pitest.target.classes / pitest.target.tests for their packages.
     -->
+    <jacoco.skip>true</jacoco.skip>
     <pitest.skip>true</pitest.skip>
     <dependency-check.skip>true</dependency-check.skip>
     <pitest.target.classes>__set_pitest_target_classes_in_java_module__</pitest.target.classes>
     <pitest.target.tests>__set_pitest_target_tests_in_java_module__</pitest.target.tests>
-    <!-- Backend overrides to 0; zone gates read mutations.xml (issue #257). -->
-    <pitest.mutation.threshold>60</pitest.mutation.threshold>
+    <!--
+      Whole-module STRONGER floor (>60%). Zone gates (badges / owner-access / cabinet)
+      still read mutations.xml after unified verify PIT (issue #262 follow-up).
+    -->
+    <pitest.mutation.threshold>61</pitest.mutation.threshold>
   </properties>
   <!--
     Shared parent only. Reactors are profile-scoped so collector and backend can build
@@ -61,6 +66,10 @@
         <groupId>org.jacoco</groupId>
         <artifactId>jacoco-maven-plugin</artifactId>
         <version>${jacoco.version}</version>
+        <configuration>
+          <!-- packaging=pom parent skips; Java modules set jacoco.skip=false. -->
+          <skip>${jacoco.skip}</skip>
+        </configuration>
         <executions>
           <execution>
             <id>prepare-agent</id>
@@ -75,6 +84,30 @@
                 <format>HTML</format>
                 <format>XML</format>
               </formats>
+            </configuration>
+          </execution>
+          <execution>
+            <id>check</id>
+            <phase>test</phase>
+            <goals><goal>check</goal></goals>
+            <configuration>
+              <rules>
+                <rule>
+                  <element>BUNDLE</element>
+                  <limits>
+                    <limit>
+                      <counter>LINE</counter>
+                      <value>COVEREDRATIO</value>
+                      <minimum>0.95</minimum>
+                    </limit>
+                    <limit>
+                      <counter>BRANCH</counter>
+                      <value>COVEREDRATIO</value>
+                      <minimum>0.80</minimum>
+                    </limit>
+                  </limits>
+                </rule>
+              </rules>
             </configuration>
           </execution>
         </executions>
@@ -226,9 +259,9 @@
           </outputFormats>
           <timestampedReports>false</timestampedReports>
           <!--
-            STRONGER mutators. Default floor is 60% (issue #262 restores backend to
-            the same parent threshold). Zone floors for badges / owner-access /
-            cabinet remain enforced on mutations.xml after unified verify PIT.
+            STRONGER mutators. Parent floor is 61% (issue #262 follow-up). Zone floors
+            for badges / owner-access / cabinet run after this report in backend verify
+            (BadgesMutationLayerGateIT), not during ordinary mvn test.
             Analyzer/execution failures remain visible (no blanket skip/ignore).
           -->
           <mutationThreshold>${pitest.mutation.threshold}</mutationThreshold>

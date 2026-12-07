@@ -192,6 +192,18 @@ class BandKpiMathTest {
     assertThat(complete.value()).isEqualTo(BigDecimal.valueOf(3));
     assertThat(complete.change().absolute()).isEqualTo(BigDecimal.ONE);
     assertThat(complete.change().percent()).isEqualTo(BigDecimal.valueOf(50.0));
+
+    var absoluteOnly = BandKpiMath.toKpiValue(new BandKpiMath.BandKpi(4, 2, null, List.of(4)));
+    assertThat(absoluteOnly.change().absolute()).isEqualTo(BigDecimal.valueOf(2));
+    assertThat(absoluteOnly.change().percent()).isNull();
+
+    var percentOnly = BandKpiMath.toKpiValue(new BandKpiMath.BandKpi(5, null, 25.0, List.of(5)));
+    assertThat(percentOnly.change().absolute()).isNull();
+    assertThat(percentOnly.change().percent()).isEqualTo(BigDecimal.valueOf(25.0));
+
+    var noChange = BandKpiMath.toKpiValue(new BandKpiMath.BandKpi(1, null, null, List.of(1)));
+    assertThat(noChange.change()).isNull();
+    assertThat(noChange.dataStatus()).isEqualTo(DataStatus.COMPLETE);
   }
 
   @Test
@@ -200,6 +212,39 @@ class BandKpiMathTest {
     var kpi = BandKpiMath.bandKpi(List.of(onlyYesterday), 3, Period.D7, TODAY, DayMode.STRICT_DAY);
     assertThat(kpi.series().get(kpi.series().size() - 1)).isNull();
     assertThat(kpi.series().get(kpi.series().size() - 2)).isEqualTo(1);
+  }
+
+  @Test
+  void allTimeWithEmptySamplesUsesTodayAndSkipsChange() {
+    var emptyAll = BandKpiMath.bandKpi(List.of(), 3, Period.ALL, TODAY, DayMode.STRICT_DAY);
+    assertThat(emptyAll.value()).isNull();
+    assertThat(emptyAll.absoluteChange()).isNull();
+    assertThat(emptyAll.series()).containsExactly((Integer) null);
+
+    RankSample futureOnly = sample(1, true, 1, List.of(new RankPoint(TODAY.plusDays(1), 1)));
+    var beforeFirst =
+        BandKpiMath.bandKpi(List.of(futureOnly), 3, Period.D7, TODAY, DayMode.STRICT_DAY);
+    assertThat(beforeFirst.series()).containsOnlyNulls();
+    assertThat(beforeFirst.value()).isEqualTo(1);
+    assertThat(beforeFirst.absoluteChange()).isNull();
+  }
+
+  @Test
+  void carryForwardReturnsNullSeriesWhenNoKnownPointsYet() {
+    RankSample later = sample(1, true, 2, List.of(new RankPoint(TODAY, 2)));
+    var kpi = BandKpiMath.bandKpi(List.of(later), 5, Period.D7, TODAY, DayMode.CARRY_FORWARD);
+    assertThat(kpi.series().getFirst()).isNull();
+    assertThat(kpi.series().getLast()).isEqualTo(1);
+    assertThat(kpi.absoluteChange()).isNull();
+  }
+
+  @Test
+  void previousWindowWithNoExistingSamplesLeavesChangeNull() {
+    RankSample brandNew =
+        sample(1, true, 1, List.of(new RankPoint(TODAY.minusDays(1), 1), new RankPoint(TODAY, 1)));
+    var kpi = BandKpiMath.bandKpi(List.of(brandNew), 3, Period.D1, TODAY, DayMode.STRICT_DAY);
+    assertThat(kpi.series()).containsExactly(1);
+    assertThat(kpi.absoluteChange()).isNull();
   }
 
   private static RankSample sample(
