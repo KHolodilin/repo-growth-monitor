@@ -129,7 +129,7 @@ final class InMemoryJobQueries {
     lock.lock();
     try {
       InMemoryQueuedJob job = jobs.get(jobId);
-      if (job == null || job.generation != expectedGeneration) {
+      if (job == null || job.generation.get() != expectedGeneration) {
         return false;
       }
       if (!job.state.isTerminal() || job.deliveryState != DeliveryState.DELIVERED) {
@@ -154,7 +154,7 @@ final class InMemoryJobQueries {
     var jobNode = root.putObject("job");
     jobNode.put("id", job.id);
     jobNode.put("state", job.state.name());
-    jobNode.put("generation", job.generation);
+    jobNode.put("generation", job.generation.get());
     if (job.resultPayload != null) {
       var result = root.putObject("result");
       result.put("public_id", job.resultId.toString());

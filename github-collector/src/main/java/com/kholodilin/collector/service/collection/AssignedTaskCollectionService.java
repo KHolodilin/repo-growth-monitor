@@ -42,10 +42,14 @@ public final class AssignedTaskCollectionService {
   private final CollectionSnapshotAssembler snapshots;
   private final TaskTypeDispatcher dispatcher;
 
-  public AssignedTaskCollectionService(
-      ObservationCheckpoint checkpoint, AssignedGithubClient github) {
-    this.checkpoint = checkpoint;
-    this.github = github;
+  /**
+   * Package-visible constructor so SpotBugs does not treat Spring DI of {@link
+   * AssignedGithubClient} as a public mutable-rep store (EI_EXPOSE_REP2). Wired from {@link
+   * AssignedCollectionConfiguration} in this package.
+   */
+  AssignedTaskCollectionService(ObservationCheckpoint checkpoint, AssignedGithubClient github) {
+    this.checkpoint = java.util.Objects.requireNonNull(checkpoint, "checkpoint");
+    this.github = java.util.Objects.requireNonNull(github, "github");
     this.snapshots = new CollectionSnapshotAssembler(checkpoint);
     AccessCheckCollector accessChecks = new AccessCheckCollector(checkpoint, github);
     SearchTaskCollector searches = new SearchTaskCollector(checkpoint, github);

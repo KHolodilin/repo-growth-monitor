@@ -45,7 +45,7 @@ final class InMemoryJobLeaseOps {
         return Optional.empty();
       }
       job.state = LocalJobState.RUNNING;
-      job.generation++;
+      long generation = job.generation.incrementAndGet();
       job.lockedBy = worker;
       job.lockedUntil = now.plusMillis(ms);
       job.nextAttemptAt = now;
@@ -53,12 +53,12 @@ final class InMemoryJobLeaseOps {
           new Lease(
               job.id,
               worker,
-              job.generation,
+              generation,
               job.payload,
               job.deadline,
               job.origin,
               job.publicId,
-              job.failures));
+              job.failures.get()));
     } finally {
       lock.unlock();
     }
@@ -93,7 +93,7 @@ final class InMemoryJobLeaseOps {
       job.lockedUntil = null;
       job.nextAttemptAt = nextAttempt;
       if (countFailure) {
-        job.failures++;
+        job.failures.incrementAndGet();
       }
       return true;
     } finally {
@@ -130,7 +130,7 @@ final class InMemoryJobLeaseOps {
       job.resultBytes = bytes;
       job.deliveryId = job.id;
       job.deliveryState = DeliveryState.READY;
-      job.deliveryGeneration = 0;
+      job.deliveryGeneration.set(0);
       job.deliveryNextAttemptAt = Instant.EPOCH;
       job.deliveryLockedBy = null;
       job.deliveryLockedUntil = null;
@@ -163,7 +163,7 @@ final class InMemoryJobLeaseOps {
     return job != null
         && job.state.isRunning()
         && lease.owner().equals(job.lockedBy)
-        && lease.generation() == job.generation
+        && lease.generation() == job.generation.get()
         && job.lockedUntil != null
         && job.lockedUntil.isAfter(now);
   }

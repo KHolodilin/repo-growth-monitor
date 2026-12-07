@@ -78,12 +78,6 @@ public class CollectorExecutionConfiguration {
     return new ObservationCheckpoint(store, json);
   }
 
-  @Bean
-  AssignedTaskCollectionService assignedTaskCollectionService(
-      ObservationCheckpoint checkpoint, AssignedGithubClient github) {
-    return new AssignedTaskCollectionService(checkpoint, github);
-  }
-
   @Bean(destroyMethod = "close")
   JobExecutionService jobExecutionService(
       JobQueue queue,

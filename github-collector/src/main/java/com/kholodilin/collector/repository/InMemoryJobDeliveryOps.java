@@ -40,19 +40,19 @@ final class InMemoryJobDeliveryOps {
         return Optional.empty();
       }
       job.deliveryState = DeliveryState.SENDING;
-      job.deliveryGeneration++;
+      long deliveryGeneration = job.deliveryGeneration.incrementAndGet();
       job.deliveryLockedBy = worker;
       job.deliveryLockedUntil = now.plusMillis(ms);
       return Optional.of(
           new Delivery(
               job.deliveryId,
               worker,
-              job.deliveryGeneration,
+              deliveryGeneration,
               job.destination,
               job.resultPayload,
               job.origin,
               job.id,
-              job.generation));
+              job.generation.get()));
     } finally {
       lock.unlock();
     }
@@ -152,7 +152,7 @@ final class InMemoryJobDeliveryOps {
       job.deliveryState = DeliveryState.READY;
       job.deliveryLockedBy = null;
       job.deliveryLockedUntil = null;
-      job.deliveryGeneration++;
+      job.deliveryGeneration.incrementAndGet();
       job.deliveryNextAttemptAt = Instant.EPOCH;
       return true;
     } finally {
@@ -189,7 +189,7 @@ final class InMemoryJobDeliveryOps {
         && job.deliveryState != null
         && job.deliveryState.isSending()
         && d.owner().equals(job.deliveryLockedBy)
-        && d.generation() == job.deliveryGeneration
+        && d.generation() == job.deliveryGeneration.get()
         && job.deliveryLockedUntil != null
         && job.deliveryLockedUntil.isAfter(now);
   }

@@ -11,6 +11,7 @@ import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.repository.ObservationStore;
 import com.kholodilin.collector.service.JobExecutionService;
 import com.kholodilin.collector.service.ObservationCheckpoint;
+import com.kholodilin.collector.service.collection.AssignedCollectionConfiguration;
 import com.kholodilin.collector.service.collection.AssignedTaskCollectionService;
 import java.lang.reflect.Constructor;
 import java.net.URI;
@@ -45,7 +46,9 @@ class ExecutionLayerWiringTest {
                               URI.create("https://rgm.example"),
                               "node-service-secret-0123456789012345"))))
           .withUserConfiguration(
-              CollectorMemoryConfiguration.class, CollectorExecutionConfiguration.class)
+              CollectorMemoryConfiguration.class,
+              CollectorExecutionConfiguration.class,
+              AssignedCollectionConfiguration.class)
           .withPropertyValues(
               "collector.runtime.enabled=true",
               "collector.execution.enabled=true",

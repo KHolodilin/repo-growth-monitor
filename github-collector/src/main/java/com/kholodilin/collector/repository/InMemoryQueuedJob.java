@@ -4,6 +4,8 @@ import com.kholodilin.collector.model.DeliveryState;
 import com.kholodilin.collector.model.LocalJobState;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /** Mutable process-local job row for {@link InMemoryJobQueue}. */
 final class InMemoryQueuedJob {
@@ -18,8 +20,13 @@ final class InMemoryQueuedJob {
   final Instant deadline;
   final Instant acceptedAt;
   volatile LocalJobState state;
-  volatile long generation;
-  volatile int failures;
+
+  /** Claim generation; AtomicLong avoids VO_VOLATILE_INCREMENT under concurrent readers. */
+  final AtomicLong generation = new AtomicLong();
+
+  /** Failure count for retries. */
+  final AtomicInteger failures = new AtomicInteger();
+
   volatile String lockedBy;
   volatile Instant lockedUntil;
   volatile Instant nextAttemptAt;
@@ -29,7 +36,10 @@ final class InMemoryQueuedJob {
   volatile int resultBytes;
   volatile long deliveryId;
   volatile DeliveryState deliveryState;
-  volatile long deliveryGeneration;
+
+  /** Delivery claim generation. */
+  final AtomicLong deliveryGeneration = new AtomicLong();
+
   volatile String deliveryLockedBy;
   volatile Instant deliveryLockedUntil;
   volatile Instant deliveryNextAttemptAt;
