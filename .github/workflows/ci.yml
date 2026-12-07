@@ -129,10 +129,9 @@ jobs:
           cache: maven
 
       - name: Download OWASP database snapshot
-        uses: actions/download-artifact@v7
-        with:
-          name: odc-data-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/dependency-check-data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/ci-download-run-artifact.sh odc-data "${{ runner.temp }}/dependency-check-data"
 
       - name: Verify collector-contracts (tests, analyzers, PIT, OWASP)
         id: verify
@@ -214,16 +213,14 @@ jobs:
         run: docker info
 
       - name: Download OWASP database snapshot
-        uses: actions/download-artifact@v7
-        with:
-          name: odc-data-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/dependency-check-data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/ci-download-run-artifact.sh odc-data "${{ runner.temp }}/dependency-check-data"
 
       - name: Download verified contracts artifact
-        uses: actions/download-artifact@v7
-        with:
-          name: contracts-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ci-inputs/contracts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/ci-download-run-artifact.sh contracts ci-inputs/contracts
 
       - name: Verify contracts manifest and checksums
         run: |
@@ -316,16 +313,14 @@ jobs:
           cache: maven
 
       - name: Download OWASP database snapshot
-        uses: actions/download-artifact@v7
-        with:
-          name: odc-data-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/dependency-check-data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/ci-download-run-artifact.sh odc-data "${{ runner.temp }}/dependency-check-data"
 
       - name: Download verified contracts artifact
-        uses: actions/download-artifact@v7
-        with:
-          name: contracts-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ci-inputs/contracts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/ci-download-run-artifact.sh contracts ci-inputs/contracts
 
       - name: Verify contracts manifest and checksums
         run: |
@@ -477,6 +472,7 @@ jobs:
           key: quality-baseline-v1-${{ github.event.pull_request.base.sha }}-${{ steps.fp.outputs.fingerprint }}
 
       - name: Collect baseline for baseSha when cache miss
+        id: collect
         if: steps.cache.outputs.cache-hit != 'true'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -491,18 +487,28 @@ jobs:
           BASE_ROOT="${RUNNER_TEMP}/base-src"
           TOOL_JAR="${GITHUB_WORKSPACE}/tools/quality-metrics/target/quality-metrics-0.4.1.jar"
           FP="${{ steps.fp.outputs.fingerprint }}"
+          COMPLETE=true
 
           measure_java_if_present() {
             local module="$1"
+            local conclusion="success"
             if [[ -f "${BASE_ROOT}/${module}/pom.xml" ]]; then
               echo "Baseline measuring ${module} on ${BASE_SHA}"
+              local module_fp="${FP}"
               if [[ -f "${BASE_ROOT}/pom.xml" ]]; then
-                # Parent reactor present: full clean verify for comparable methodology.
-                mvn -B -ntp -f "${BASE_ROOT}/${module}/pom.xml" clean verify || true
+                if ! mvn -B -ntp -f "${BASE_ROOT}/${module}/pom.xml" clean verify; then
+                  conclusion="failure"
+                  COMPLETE=false
+                fi
               else
-                # Historical main: standalone backend/module without root Parent.
-                # Run tests for JaCoCo; PIT/OWASP methodology differs → report will mark gaps.
-                (cd "${BASE_ROOT}/${module}" && mvn -B -ntp test) || true
+                # Historical main without Parent: tests only. Distinct fingerprint so deltas are omitted.
+                # Do not cache under the full-verify fingerprint key.
+                module_fp="${FP}-no-parent"
+                COMPLETE=false
+                echo "Base lacks root Parent POM; measuring ${module} with partial methodology fingerprint" >&2
+                if ! (cd "${BASE_ROOT}/${module}" && mvn -B -ntp test); then
+                  conclusion="failure"
+                fi
               fi
               java -jar "${TOOL_JAR}" measure-java \
                 --module "${module}" \
@@ -513,9 +519,9 @@ jobs:
                 --run-id "${{ github.run_id }}" \
                 --run-attempt "${{ github.run_attempt }}" \
                 --event pull_request \
-                --conclusion success \
-                --fingerprint "${FP}" \
-                --out "ci-baseline/${module}.json" || true
+                --conclusion "${conclusion}" \
+                --fingerprint "${module_fp}" \
+                --out "ci-baseline/${module}.json"
             else
               python3 - <<PY
           import json, pathlib
@@ -523,6 +529,7 @@ jobs:
             "schemaVersion":"1","module":"${module}","baseSha":"${BASE_SHA}",
             "headSha":"${HEAD_SHA}","analyzedSha":"${ANALYZED}",
             "executionStatus":"added","jobConclusion":"not_in_base",
+            "measurementFingerprint":"${FP}",
             "metrics":{},"reason":"module absent on baseSha (added in head)"
           }, indent=2)+"\n")
           PY
@@ -533,8 +540,12 @@ jobs:
           measure_java_if_present backend
           measure_java_if_present github-collector
 
+          FRONTEND_CONCLUSION="success"
           if [[ -f "${BASE_ROOT}/frontend/package.json" ]]; then
-            (cd "${BASE_ROOT}/frontend" && npm ci && npm test) || true
+            if ! (cd "${BASE_ROOT}/frontend" && npm ci && npm test); then
+              FRONTEND_CONCLUSION="failure"
+              COMPLETE=false
+            fi
             java -jar "${TOOL_JAR}" measure-frontend \
               --frontend-root "${BASE_ROOT}/frontend" \
               --base-sha "${BASE_SHA}" \
@@ -543,9 +554,34 @@ jobs:
               --run-id "${{ github.run_id }}" \
               --run-attempt "${{ github.run_attempt }}" \
               --event pull_request \
-              --conclusion success \
+              --conclusion "${FRONTEND_CONCLUSION}" \
               --fingerprint "${FP}" \
-              --out ci-baseline/frontend.json || true
+              --out ci-baseline/frontend.json
+          else
+            python3 - <<PY
+          import json, pathlib
+          pathlib.Path('ci-baseline/frontend.json').write_text(json.dumps({
+            "schemaVersion":"1","module":"frontend","baseSha":"${BASE_SHA}",
+            "headSha":"${HEAD_SHA}","analyzedSha":"${ANALYZED}",
+            "executionStatus":"added","jobConclusion":"not_in_base",
+            "measurementFingerprint":"${FP}",
+            "metrics":{},"reason":"module absent on baseSha (added in head)"
+          }, indent=2)+"\n")
+          PY
+            FRONTEND_CONCLUSION="not_in_base"
+          fi
+
+          for required in collector-contracts.json backend.json github-collector.json frontend.json; do
+            if [[ ! -f "ci-baseline/${required}" ]]; then
+              echo "Missing baseline module JSON: ${required}" >&2
+              COMPLETE=false
+              exit 1
+            fi
+          done
+
+          OVERALL=success
+          if [[ "${COMPLETE}" != "true" ]]; then
+            OVERALL=failure
           fi
 
           java -jar "${TOOL_JAR}" aggregate \
@@ -553,12 +589,18 @@ jobs:
             --module-backend ci-baseline/backend.json \
             --module-github-collector ci-baseline/github-collector.json \
             --module-frontend ci-baseline/frontend.json \
-            --conclusion-collector-contracts success \
-            --conclusion-backend success \
-            --conclusion-github-collector success \
-            --conclusion-frontend success \
-            --overall success \
+            --conclusion-collector-contracts "$(python3 -c 'import json;print(json.load(open("ci-baseline/collector-contracts.json"))["jobConclusion"])')" \
+            --conclusion-backend "$(python3 -c 'import json;print(json.load(open("ci-baseline/backend.json"))["jobConclusion"])')" \
+            --conclusion-github-collector "$(python3 -c 'import json;print(json.load(open("ci-baseline/github-collector.json"))["jobConclusion"])')" \
+            --conclusion-frontend "${FRONTEND_CONCLUSION}" \
+            --overall "${OVERALL}" \
             --out ci-baseline/aggregate.json
+
+          echo "complete=${COMPLETE}" >> "$GITHUB_OUTPUT"
+          if [[ "${COMPLETE}" != "true" ]]; then
+            echo "Baseline incomplete/error — refusing to cache as success (job fails so actions/cache will not save)" >&2
+            exit 1
+          fi
 
       - name: Upload baseline artifact
         if: always()
@@ -593,7 +635,8 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@v7
         with:
-          pattern: reports-*-${{ github.run_id }}-${{ github.run_attempt }}
+          # Include prior attempts so "Re-run failed jobs" can still measure successful producers.
+          pattern: reports-*-${{ github.run_id }}-*
           path: ci-reports
           merge-multiple: false
 
@@ -605,10 +648,10 @@ jobs:
             backend/target/site/jacoco backend/target/pit-reports \
             github-collector/target/site/jacoco github-collector/target/pit-reports \
             frontend/coverage
-          # Copy whatever report trees were uploaded (module jobs may have failed mid-way).
           python3 - <<'PY'
-          import pathlib, shutil
+          import pathlib, shutil, re, os
           root = pathlib.Path('ci-reports')
+          current_attempt = int(os.environ.get('GITHUB_RUN_ATTEMPT', '1'))
           mapping = {
             'reports-collector-contracts': 'collector-contracts/target',
             'reports-backend': 'backend/target',
@@ -618,40 +661,65 @@ jobs:
           if not root.exists():
             print('no report artifacts')
             raise SystemExit(0)
+
+          def attempt_of(name: str) -> int:
+            m = re.search(r'-(\d+)$', name)
+            return int(m.group(1)) if m else 0
+
+          # Prefer the newest attempt <= current for each module prefix.
+          chosen = {}
           for child in root.iterdir():
-            name = child.name
-            for prefix, dest in mapping.items():
-              if name.startswith(prefix):
-                dest_path = pathlib.Path(dest)
-                if prefix == 'reports-frontend':
-                  # artifact contains coverage/
-                  for item in child.rglob('*'):
-                    if item.is_file():
-                      rel = item.relative_to(child)
-                      target = dest_path / rel
-                      target.parent.mkdir(parents=True, exist_ok=True)
-                      shutil.copy2(item, target)
-                else:
-                  for item in child.rglob('*'):
-                    if item.is_file():
-                      # strip leading module/target if present
-                      parts = item.parts
-                      try:
-                        idx = parts.index('target')
-                        rel = pathlib.Path(*parts[idx+1:])
-                      except ValueError:
-                        rel = item.relative_to(child)
-                      target = dest_path / rel
-                      target.parent.mkdir(parents=True, exist_ok=True)
-                      shutil.copy2(item, target)
-                print('materialized', name, '->', dest)
+            if not child.is_dir():
+              continue
+            for prefix in mapping:
+              if child.name.startswith(prefix + '-') or child.name == prefix:
+                att = attempt_of(child.name)
+                if att > current_attempt:
+                  continue
+                prev = chosen.get(prefix)
+                if prev is None or att > attempt_of(prev.name):
+                  chosen[prefix] = child
+
+          for prefix, child in chosen.items():
+            dest = mapping[prefix]
+            dest_path = pathlib.Path(dest)
+            if prefix == 'reports-frontend':
+              # Always land Vitest LCOV at frontend/coverage/lcov.info for the parser.
+              lcov_candidates = list(child.rglob('lcov.info'))
+              if not lcov_candidates:
+                print('WARNING: no lcov.info in', child)
+              else:
+                target = pathlib.Path('frontend/coverage/lcov.info')
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(lcov_candidates[0], target)
+                print('materialized frontend LCOV', lcov_candidates[0], '->', target)
+              for item in child.rglob('*'):
+                if item.is_file() and item.name != 'lcov.info':
+                  # Keep sibling coverage files under frontend/coverage/
+                  rel_name = item.name
+                  target = pathlib.Path('frontend/coverage') / rel_name
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copy2(item, target)
+            else:
+              for item in child.rglob('*'):
+                if item.is_file():
+                  parts = item.parts
+                  try:
+                    idx = parts.index('target')
+                    rel = pathlib.Path(*parts[idx+1:])
+                  except ValueError:
+                    rel = item.relative_to(child)
+                  target = dest_path / rel
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copy2(item, target)
+              print('materialized', child.name, '->', dest)
           PY
 
       - name: Download baseline aggregate when present
         continue-on-error: true
         uses: actions/download-artifact@v7
         with:
-          pattern: baseline-*-${{ github.run_id }}-${{ github.run_attempt }}
+          pattern: baseline-*-${{ github.run_id }}-*
           path: ci-baseline-in
           merge-multiple: true
 
@@ -795,24 +863,8 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - name: Checkout scripts only
-        uses: actions/checkout@v7
-        with:
-          sparse-checkout: |
-            .github/scripts
-            tools/quality-metrics
-          sparse-checkout-cone-mode: true
-
-      - name: Set up JDK 25
-        uses: actions/setup-java@v6
-        with:
-          java-version: "25"
-          distribution: temurin
-          cache: maven
-
-      - name: Build quality-metrics publisher helpers
-        run: mvn -B -ntp -f tools/quality-metrics/pom.xml -q -DskipTests package
-
+      # Trusted publish path: NO checkout of PR sources, NO Maven, NO repo scripts.
+      # Only download report artifacts as data and use inline Python + gh API.
       - name: Download quality report artifact
         id: download-report
         continue-on-error: true
@@ -835,52 +887,104 @@ jobs:
           test -f ci-quality/aggregate.json
           ls -la ci-quality
 
-      - name: Decide publish (freshness + update-in-place)
-        id: decide
+      - name: Decide and publish PR comment (data-only, trusted inline)
         env:
           GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          gh api "/repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}" > /tmp/pr.json
-          gh api "/repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments?per_page=100" > /tmp/pr-comments.json
+          gh api "/repos/${REPO}/pulls/${PR_NUMBER}" > /tmp/pr.json
+          gh api "/repos/${REPO}/issues/${PR_NUMBER}/comments?per_page=100" > /tmp/pr-comments.json
           python3 - <<'PY'
-          import json, os
-          pr = json.load(open("/tmp/pr.json", encoding="utf-8"))
-          agg = json.load(open("ci-quality/aggregate.json", encoding="utf-8"))
-          modules = agg.get("modules") or {}
-          first = next(iter(modules.values()), {})
-          payload = {
-              "expectedHeadSha": pr["head"]["sha"],
-              "actualHeadSha": pr["head"]["sha"],
-              "expectedBaseSha": pr["base"]["sha"],
-              "actualBaseSha": pr["base"]["sha"],
-              "currentRunId": int(os.environ["GITHUB_RUN_ID"]),
-              "currentAttempt": int(os.environ["GITHUB_RUN_ATTEMPT"]),
-              "artifactRunId": int(str(first.get("workflowRunId") or os.environ["GITHUB_RUN_ID"])),
-              "artifactAttempt": int(first.get("runAttempt") or os.environ["GITHUB_RUN_ATTEMPT"]),
-          }
-          open("/tmp/freshness.json", "w", encoding="utf-8").write(json.dumps(payload))
-          open("/tmp/pr-open.txt", "w", encoding="utf-8").write(
-              "true" if pr.get("state") == "open" else "false"
-          )
-          PY
-          java -jar tools/quality-metrics/target/quality-metrics-0.4.1.jar decide-publish \
-            --freshness-file /tmp/freshness.json \
-            --comments-json /tmp/pr-comments.json \
-            --markdown ci-quality/comment.md \
-            --pr-open "$(cat /tmp/pr-open.txt)" \
-            --expected-author "github-actions[bot]" \
-            --out /tmp/publish-decision.json
-          cat /tmp/publish-decision.json
+          import json, os, pathlib, urllib.request
 
-      - name: Publish or update PR comment
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          bash .github/scripts/ci-publish-quality-comment.sh \
-            ci-quality/comment.md \
-            /tmp/publish-decision.json \
-            "${{ github.event.pull_request.number }}"
+          MARKER = "<!-- rgm-quality-report:v1 -->"
+          EXPECTED_AUTHOR = "github-actions[bot]"
+          MAX_LEN = 60000
+
+          pr = json.load(open("/tmp/pr.json", encoding="utf-8"))
+          comments = json.load(open("/tmp/pr-comments.json", encoding="utf-8"))
+          agg = json.load(open("ci-quality/aggregate.json", encoding="utf-8"))
+          markdown = pathlib.Path("ci-quality/comment.md").read_text(encoding="utf-8")
+
+          modules = agg.get("modules") or {}
+          first = next(iter(modules.values()), {}) if isinstance(modules, dict) else {}
+
+          expected_head = pr["head"]["sha"]
+          expected_base = pr["base"]["sha"]
+          # Compare live PR refs against SHA recorded in the quality artifact (not against themselves).
+          actual_head = first.get("headSha") or ""
+          actual_base = first.get("baseSha") or ""
+          current_run = int(os.environ["GITHUB_RUN_ID"])
+          current_attempt = int(os.environ["GITHUB_RUN_ATTEMPT"])
+          artifact_run = int(str(first.get("workflowRunId") or current_run))
+          artifact_attempt = int(first.get("runAttempt") or current_attempt)
+
+          def skip(reason: str) -> None:
+              print(f"publish skipped: {reason}")
+              raise SystemExit(0)
+
+          if pr.get("state") != "open":
+              skip("PR is not open")
+          if expected_head != actual_head:
+              skip(f"stale head SHA: expected {expected_head} actual {actual_head}")
+          if expected_base != actual_base:
+              skip(f"base SHA mismatch: expected {expected_base} actual {actual_base}")
+          if artifact_run != current_run:
+              skip(f"artifact runId {artifact_run} does not match current run {current_run}")
+          if artifact_attempt < current_attempt:
+              skip(f"stale run attempt {artifact_attempt} < current {current_attempt}")
+          if MARKER not in markdown:
+              skip("markdown missing required marker")
+
+          # Bound size; full JSON stays in artifacts.
+          body = markdown
+          if len(body) > MAX_LEN:
+              body = body[:MAX_LEN] + "\n\n_Comment truncated; see workflow artifacts for full report._\n"
+
+          owned = []
+          for c in comments:
+              login = ((c.get("user") or {}).get("login")) or ""
+              text = c.get("body") or ""
+              if MARKER in text and login == EXPECTED_AUTHOR:
+                  owned.append(c)
+
+          token = os.environ["GH_TOKEN"]
+          repo = os.environ["REPO"]
+          pr_number = os.environ["PR_NUMBER"]
+
+          def api(method: str, url: str, payload: dict) -> dict:
+              req = urllib.request.Request(
+                  url,
+                  data=json.dumps(payload).encode("utf-8"),
+                  method=method,
+                  headers={
+                      "Accept": "application/vnd.github+json",
+                      "Authorization": f"Bearer {token}",
+                      "Content-Type": "application/json",
+                      "X-GitHub-Api-Version": "2022-11-28",
+                  },
+              )
+              with urllib.request.urlopen(req) as resp:
+                  return json.load(resp)
+
+          if not owned:
+              result = api(
+                  "POST",
+                  f"https://api.github.com/repos/{repo}/issues/{pr_number}/comments",
+                  {"body": body},
+              )
+              print("created", result.get("html_url"))
+          else:
+              comment_id = owned[0]["id"]
+              result = api(
+                  "PATCH",
+                  f"https://api.github.com/repos/{repo}/issues/comments/{comment_id}",
+                  {"body": body},
+              )
+              print("updated", result.get("html_url"))
+          PY
 
   e2e:
     runs-on: ubuntu-latest

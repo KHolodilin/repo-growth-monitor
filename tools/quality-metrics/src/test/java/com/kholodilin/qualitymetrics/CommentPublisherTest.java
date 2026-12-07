@@ -39,4 +39,15 @@ class CommentPublisherTest {
     assertThat(decision.skip()).isTrue();
     assertThat(decision.skipReason()).contains("stale run attempt");
   }
+
+  @Test
+  void rejectsStaleHeadShaFromArtifactVersusLivePr() {
+    String body = CommentPublisher.MARKER + "\nhello";
+    // expected = live PR head; actual = artifact-recorded head
+    CommentPublisher.Freshness freshness =
+        new CommentPublisher.Freshness("live-head", "artifact-head", "b1", "b1", 10, 1, 10L, 1);
+    var decision = publisher.decide(true, freshness, List.of(), body, "github-actions[bot]");
+    assertThat(decision.skip()).isTrue();
+    assertThat(decision.skipReason()).contains("stale head SHA");
+  }
 }

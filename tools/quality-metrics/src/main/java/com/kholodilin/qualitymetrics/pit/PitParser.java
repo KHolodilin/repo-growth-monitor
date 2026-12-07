@@ -78,7 +78,14 @@ public final class PitParser {
       if (isDetected) {
         detected++;
       }
-      MutationStatus status = mapStatus(textChild(mutation, "status"));
+      // PIT 1.30.x writes status as an XML attribute on <mutation>, not a child element.
+      MutationStatus status = mapStatus(mutation.getAttribute("status"));
+      if (status == MutationStatus.OTHER) {
+        String child = textChild(mutation, "status");
+        if (!child.isBlank()) {
+          status = mapStatus(child);
+        }
+      }
       dist.put(status, dist.get(status) + 1);
     }
     if (total == 0) {

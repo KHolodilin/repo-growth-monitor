@@ -20,6 +20,24 @@ class PitParserTest {
     assertThat(report.distribution().get(PitParser.MutationStatus.KILLED)).isEqualTo(3);
     assertThat(report.distribution().get(PitParser.MutationStatus.SURVIVED)).isEqualTo(1);
     assertThat(report.distribution().get(PitParser.MutationStatus.NO_COVERAGE)).isEqualTo(1);
+    assertThat(report.distribution().get(PitParser.MutationStatus.OTHER)).isEqualTo(0);
+  }
+
+  @Test
+  void readsStatusAttributeNotChildElement() throws Exception {
+    String xml =
+        """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <mutations>
+          <mutation detected="true" status="KILLED"/>
+          <mutation detected="false" status="SURVIVED"/>
+        </mutations>
+        """;
+    var report =
+        new PitParser().parse(new java.io.ByteArrayInputStream(xml.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    assertThat(report.distribution().get(PitParser.MutationStatus.KILLED)).isEqualTo(1);
+    assertThat(report.distribution().get(PitParser.MutationStatus.SURVIVED)).isEqualTo(1);
+    assertThat(report.distribution().get(PitParser.MutationStatus.OTHER)).isEqualTo(0);
   }
 
   @Test

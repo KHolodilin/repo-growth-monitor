@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <mutations partial="true">
-  <mutation detected="true">
-    <status>KILLED</status>
-  </mutation>
+  <mutation detected="true" status="KILLED" numberOfTestsRun="1"/>
 </mutations>

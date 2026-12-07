@@ -1,18 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <mutations>
-  <mutation detected="true">
-    <status>KILLED</status>
-  </mutation>
-  <mutation detected="true">
-    <status>KILLED</status>
-  </mutation>
-  <mutation detected="true">
-    <status>KILLED</status>
-  </mutation>
-  <mutation detected="false">
-    <status>SURVIVED</status>
-  </mutation>
-  <mutation detected="false">
-    <status>NO_COVERAGE</status>
-  </mutation>
+  <mutation detected="true" status="KILLED" numberOfTestsRun="1"/>
+  <mutation detected="true" status="KILLED" numberOfTestsRun="1"/>
+  <mutation detected="true" status="KILLED" numberOfTestsRun="2"/>
+  <mutation detected="false" status="SURVIVED" numberOfTestsRun="3"/>
+  <mutation detected="false" status="NO_COVERAGE" numberOfTestsRun="0"/>
 </mutations>
