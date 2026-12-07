@@ -1,8 +1,6 @@
 name: CI
 
 on:
-  push:
-    branches: [main, issue-209-public-dashboard-collector, github-user-onboarding]
   pull_request:
     branches: [main, issue-209-public-dashboard-collector]
 
