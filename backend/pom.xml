@@ -28,15 +28,17 @@
         <swagger-ui.version>5.34.1</swagger-ui.version>
         <wiremock.version>3.13.2</wiremock.version>
         <archunit.version>1.4.1</archunit.version>
+        <jacoco.skip>false</jacoco.skip>
         <pitest.skip>false</pitest.skip>
         <dependency-check.skip>false</dependency-check.skip>
         <pitest.target.classes>com.kholodilin.repogrowth.*</pitest.target.classes>
         <pitest.target.tests>com.kholodilin.repogrowth.*</pitest.target.tests>
         <!--
-          Issue #262: restore parent pitest.mutation.threshold 60 for whole-module backend
-          PIT. BadgesMutationLayerGateIT still enforces zone floors on
-          target/pit-reports/mutations.xml (badges layers ≥60%, owner GitHub access ≥70%,
-          personal cabinet ≥71%).
+          Issue #262 follow-up: inherit parent pitest.mutation.threshold 61.
+          BadgesMutationLayerGateIT runs in verify after pitest-mutation (not during
+          ordinary mvn test) against target/pit-reports/mutations.xml
+          (badges layers ≥60%, owner GitHub access ≥70%, personal cabinet ≥71%).
+          Parent JaCoCo BUNDLE LINE≥0.95 / BRANCH≥0.80; badges unit PACKAGE extras kept.
         -->
     </properties>
 
@@ -238,6 +240,14 @@
                                 <include>**/*Test.java</include>
                                 <include>**/*IT.java</include>
                             </includes>
+                            <!--
+                              Zonal PIT floors need fresh mutations.xml from pitest-mutation.
+                              Run only in verify after PIT (zonal-pit-gates), never on stale
+                              XML during ordinary mvn test.
+                            -->
+                            <excludes>
+                                <exclude>**/BadgesMutationLayerGateIT.java</exclude>
+                            </excludes>
                         </configuration>
                     </execution>
                 </executions>
@@ -317,27 +327,10 @@
                             </rules>
                         </configuration>
                     </execution>
-                    <execution>
-                        <id>check</id>
-                        <phase>test</phase>
-                        <goals>
-                            <goal>check</goal>
-                        </goals>
-                        <configuration>
-                            <rules>
-                                <rule>
-                                    <element>BUNDLE</element>
-                                    <limits>
-                                        <limit>
-                                            <counter>LINE</counter>
-                                            <value>COVEREDRATIO</value>
-                                            <minimum>0.95</minimum>
-                                        </limit>
-                                    </limits>
-                                </rule>
-                            </rules>
-                        </configuration>
-                    </execution>
+                    <!--
+                      General BUNDLE LINE/BRANCH check lives on the parent jacoco plugin
+                      (LINE≥0.95, BRANCH≥0.80). Do not duplicate it here.
+                    -->
                 </executions>
                 <configuration>
                     <excludes>
@@ -349,12 +342,37 @@
                 </configuration>
             </plugin>
             <!--
-              Issue #257/#262: scoped pitest-badges / pitest-github-access / pitest-user-cabinet
-              executions removed. Backend inherits the single parent pitest-mutation @ verify
-              (com.kholodilin.repogrowth.*, STRONGER, mutationThreshold 60, report:
-              target/pit-reports/mutations.xml). Zone floors remain BadgesMutationLayerGateIT
-              after verify (see CI Mutation testing step).
+              Issue #257/#262: pitest-mutation stays on the parent plugin (verify). Failsafe is
+              declared only here so it appends after parent verify plugins → PIT then zonal gates
+              on fresh mutations.xml. Surefire cannot host this (ordered before parent plugins).
+              Spring Boot’s default Failsafe execution also matches *IT in integration-test
+              (before PIT); disable it so BadgesMutationLayerGateIT runs only post-PIT.
             -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <!-- Spring Boot binds integration-test+verify with id default. -->
+                        <id>default</id>
+                        <phase>none</phase>
+                    </execution>
+                    <execution>
+                        <id>zonal-pit-gates</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>**/BadgesMutationLayerGateIT.java</include>
+                            </includes>
+                            <summaryFile>${project.build.directory}/failsafe-reports/zonal-pit-gates.txt</summaryFile>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>

@@ -66,5 +66,80 @@ class PortfolioChartLabelsTest {
     assertThat(d30.get(0)).isEqualTo("1 Jun");
     assertThat(d30.get(4)).isEqualTo("5 Jun");
     assertThat(d30.get(3)).isEmpty();
+
+    assertThat(PortfolioChartLabels.xLabels(Period.ALL, null)).isEmpty();
+    assertThat(PortfolioChartLabels.xLabels(Period.ALL, List.of())).isEmpty();
+    List<ChartPoint> year =
+        IntStream.range(0, 12)
+            .mapToObj(i -> new ChartPoint(LocalDate.of(2024, 1, 1).plusMonths(i), i))
+            .toList();
+    List<String> all = PortfolioChartLabels.xLabels(Period.ALL, year);
+    assertThat(all.getFirst()).isEqualTo("Jan 2024");
+    assertThat(all.getLast()).isEqualTo("Dec 2024");
+  }
+
+  @Test
+  void yLabelsClampPositiveMinsForLevelsAndGainsAndFormatExactThousands() {
+    List<ChartPoint> positiveLevels =
+        List.of(
+            new ChartPoint(LocalDate.of(2024, 2, 1), 1000),
+            new ChartPoint(LocalDate.of(2024, 2, 2), 2000));
+    assertThat(PortfolioChartLabels.yLabels(positiveLevels, false))
+        .containsExactly("0", "1k", "2k");
+    assertThat(PortfolioChartLabels.yLabels(positiveLevels, true)).containsExactly("0", "1k", "2k");
+
+    List<ChartPoint> flatPositive = List.of(new ChartPoint(LocalDate.of(2024, 2, 1), 7));
+    // min clamps to 0 while max stays 7, so the axis still emits three ticks
+    assertThat(PortfolioChartLabels.yLabels(flatPositive, false)).containsExactly("0", "3", "7");
+
+    List<ChartPoint> nearThousand =
+        List.of(
+            new ChartPoint(LocalDate.of(2024, 2, 1), 0),
+            new ChartPoint(LocalDate.of(2024, 2, 2), 1500));
+    assertThat(PortfolioChartLabels.yLabels(nearThousand, false))
+        .containsExactly("0", "750", "1.5k");
+  }
+
+  @Test
+  void portfolioXLabelsCoverGroupingsPeriodsAndSinglePoint() {
+    List<ChartPoint> single = List.of(new ChartPoint(LocalDate.of(2024, 3, 5), 1));
+    assertThat(
+            PortfolioChartLabels.portfolioXLabels(Period.D7, PortfolioGrowthGrouping.DAILY, single))
+        .containsExactly("Mar 5");
+
+    assertThat(
+            PortfolioChartLabels.portfolioXLabels(Period.D30, PortfolioGrowthGrouping.DAILY, null))
+        .isEmpty();
+    assertThat(
+            PortfolioChartLabels.portfolioXLabels(
+                Period.D30, PortfolioGrowthGrouping.DAILY, List.of()))
+        .isEmpty();
+
+    List<ChartPoint> longSeries =
+        IntStream.range(0, 8)
+            .mapToObj(i -> new ChartPoint(LocalDate.of(2024, 1, 1).plusDays(i * 40L), i))
+            .toList();
+    List<String> weekly =
+        PortfolioChartLabels.portfolioXLabels(
+            Period.Y1, PortfolioGrowthGrouping.WEEKLY, longSeries);
+    assertThat(weekly.getFirst()).isEqualTo("Jan '24");
+    assertThat(weekly.getLast()).contains("'24");
+    assertThat(weekly.stream().filter(label -> !label.isEmpty()).count()).isGreaterThanOrEqualTo(2);
+
+    List<String> dailyLong =
+        PortfolioChartLabels.portfolioXLabels(Period.Y1, PortfolioGrowthGrouping.DAILY, longSeries);
+    assertThat(dailyLong.getFirst()).isEqualTo("Jan '24");
+
+    List<ChartPoint> two =
+        List.of(
+            new ChartPoint(LocalDate.of(2024, 4, 1), 1),
+            new ChartPoint(LocalDate.of(2024, 4, 2), 2));
+    assertThat(PortfolioChartLabels.portfolioXLabels(Period.D7, PortfolioGrowthGrouping.DAILY, two))
+        .containsExactly("Apr 1", "Apr 2");
+
+    List<String> d90 =
+        PortfolioChartLabels.portfolioXLabels(
+            Period.D90, PortfolioGrowthGrouping.MONTHLY, longSeries);
+    assertThat(d90.stream().filter(label -> !label.isEmpty()).count()).isGreaterThanOrEqualTo(2);
   }
 }

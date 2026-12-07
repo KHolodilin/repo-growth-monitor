@@ -206,6 +206,62 @@ class InMemoryPersistenceStoreTest {
         .isEqualTo(IdempotencyStatus.REJECTED);
   }
 
+  @Test
+  void clearWakesWaitersAndDropsAllSlots() throws Exception {
+    var memory = (InMemoryPersistenceStore) store;
+    assertThat(store.acquire(key, "hash-a", created, expires)).isTrue();
+    AtomicReference<Thread> waiter = new AtomicReference<>();
+    ExecutorService pool = Executors.newSingleThreadExecutor();
+    try {
+      Future<Boolean> retry =
+          pool.submit(() -> {
+            waiter.set(Thread.currentThread());
+            return store.acquire(key, "hash-a", created, expires);
+          });
+      for (int i = 0;
+          i < 200 && (waiter.get() == null || waiter.get().getState() != Thread.State.WAITING);
+          i++) {
+        Thread.sleep(5);
+      }
+      memory.clear();
+      assertThat(retry.get(2, TimeUnit.SECONDS)).isTrue();
+      assertThat(store.find(key)).isPresent();
+      memory.clear();
+      assertThat(store.find(key)).isEmpty();
+    } finally {
+      pool.shutdownNow();
+      assertThat(pool.awaitTermination(2, TimeUnit.SECONDS)).isTrue();
+    }
+  }
+
+  @Test
+  void interruptedAcquireSurfacesIllegalStateAndRestoresInterrupt() throws Exception {
+    var memory = (InMemoryPersistenceStore) store;
+    assertThat(store.acquire(key, "hash-a", created, expires)).isTrue();
+    AtomicReference<Thread> waiter = new AtomicReference<>();
+    ExecutorService pool = Executors.newSingleThreadExecutor();
+    try {
+      Future<?> failed =
+          pool.submit(() -> {
+            waiter.set(Thread.currentThread());
+            return store.acquire(key, "hash-b", created, expires);
+          });
+      for (int i = 0;
+          i < 200 && (waiter.get() == null || waiter.get().getState() != Thread.State.WAITING);
+          i++) {
+        Thread.sleep(5);
+      }
+      waiter.get().interrupt();
+      assertThatThrownBy(() -> failed.get(2, TimeUnit.SECONDS))
+          .hasCauseInstanceOf(IllegalStateException.class)
+          .cause()
+          .hasMessageContaining("Interrupted while waiting");
+    } finally {
+      pool.shutdownNow();
+      assertThat(pool.awaitTermination(2, TimeUnit.SECONDS)).isTrue();
+    }
+  }
+
   private static void awaitTrue(AtomicBoolean flag) throws InterruptedException {
     for (int i = 0; i < 200 && !flag.get(); i++) {
       Thread.sleep(5);

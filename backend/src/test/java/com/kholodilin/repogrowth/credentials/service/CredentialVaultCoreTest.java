@@ -151,6 +151,34 @@ class CredentialVaultCoreTest {
     assertThat(stored.ownerId()).isEqualTo(1L);
     assertThat(stored.name()).isEqualTo("Owner");
     verify(credentials).upsertRepositoryBinding(eq(10L), eq(50L), any(UUID.class));
+    verify(credentials).updateOwnerMetadata(eq(50L), eq(1L), eq("Owner PAT"), eq("desc"), eq(9L));
+  }
+
+  @Test
+  void blankOwnerDescriptionBecomesNullAndTokenBoundsAreEnforced() {
+    when(credentials.lockActiveOwnerCredential(4L)).thenReturn(Optional.empty());
+    when(credentials.lockCredentialByRef("owner-4"))
+        .thenReturn(credentialRow("owner-4", 60L, 0L, null));
+    when(credentials.activeOwnerCredential(4L)).thenReturn(Optional.of(ownerActive(4L, 1L)));
+    when(credentials.repositoryIdsForOwner(4L)).thenReturn(List.of());
+    when(credentials.activeCredentialIdByRef("owner-4")).thenReturn(Optional.of(60L));
+
+    vault.putOwnerToken(4L, "Owner", "   ", "ghp_blank_desc_token", null, 2L);
+    verify(credentials).updateOwnerMetadata(eq(60L), eq(4L), eq("Owner"), eq(null), eq(2L));
+
+    assertThatThrownBy(() -> vault.putOwnerToken(5L, "Owner", null, null, null, 1L))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("Invalid credential");
+    assertThatThrownBy(() -> vault.putOwnerToken(5L, "Owner", null, "   ", null, 1L))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("Invalid credential");
+    assertThatThrownBy(
+            () -> vault.putOwnerToken(5L, "Owner", null, "ghp token with space", null, 1L))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("Invalid credential");
+    assertThatThrownBy(() -> vault.putOwnerToken(5L, "Owner", null, "x".repeat(4097), null, 1L))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("Invalid credential");
   }
 
   @Test

@@ -297,4 +297,254 @@ class PropertiesSettingsMappingTest {
         new DeliverySettings(Duration.ofSeconds(36), Duration.ofMillis(1), retry, List.of()),
         credentials);
   }
+
+  @Test
+  void credentialPropertiesRejectBoundsDurationsAndMalformedOrigins() {
+    var https =
+        new CollectorCredentialProperties.Origin(
+            "rgm", URI.create("https://rgm.example/credentials"), TOKEN);
+    assertThatThrownBy(() ->
+            new CollectorCredentialProperties(
+                false, null, -1, 0, null, null, null, true, List.of()))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new CollectorCredentialProperties(
+                false, Duration.ofDays(2), 1, 1, null, null, null, true, List.of()))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new CollectorCredentialProperties(
+                false, Duration.ZERO, 1, 1, null, null, null, true, List.of()))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new CollectorCredentialProperties(true, null, 0, 0, null, null, null, true, List.of()))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new CollectorCredentialProperties(
+                false,
+                null,
+                0,
+                0,
+                null,
+                null,
+                null,
+                true,
+                List.of(
+                    new CollectorCredentialProperties.Origin(
+                        null, URI.create("https://rgm.example/credentials"), TOKEN))))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new CollectorCredentialProperties(
+                false,
+                null,
+                0,
+                0,
+                null,
+                null,
+                null,
+                true,
+                List.of(
+                    new CollectorCredentialProperties.Origin(
+                        "rgm", URI.create("https://user@rgm.example/credentials"), TOKEN))))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new CollectorCredentialProperties(
+                false,
+                null,
+                0,
+                0,
+                null,
+                null,
+                null,
+                true,
+                List.of(
+                    new CollectorCredentialProperties.Origin(
+                        "rgm", URI.create("https://rgm.example/credentials?x=1"), TOKEN))))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new CollectorCredentialProperties(
+                false,
+                null,
+                0,
+                0,
+                null,
+                null,
+                null,
+                true,
+                List.of(
+                    new CollectorCredentialProperties.Origin(
+                        "rgm", URI.create("https://rgm.example/credentials#frag"), TOKEN))))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new CollectorCredentialProperties(
+                false,
+                null,
+                0,
+                0,
+                null,
+                null,
+                null,
+                true,
+                List.of(
+                    new CollectorCredentialProperties.Origin(
+                        "rgm", URI.create("ftp://rgm.example/credentials"), TOKEN))))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new CollectorCredentialProperties(
+                false,
+                null,
+                0,
+                0,
+                null,
+                null,
+                null,
+                true,
+                List.of(
+                    new CollectorCredentialProperties.Origin(
+                        "rgm", URI.create("https://rgm.example/credentials"), "short"))))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new CollectorCredentialProperties(
+                false, null, 0, 0, null, null, null, true, List.of(https, https)))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(https.toString()).contains("REDACTED").doesNotContain(TOKEN);
+  }
+
+  @Test
+  void deliveryPropertiesRejectPolicyBoundsRetryAndHttpDestinations() {
+    var destination =
+        new DeliveryProperties.Destination("ref", "rgm", URI.create("https://rgm.example/results"));
+    assertThatThrownBy(() ->
+            new DeliveryProperties(
+                false, Duration.ofSeconds(10), null, null, 0, false, List.of(destination), null))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new DeliveryProperties(
+                false, Duration.ofMinutes(11), null, null, 0, false, List.of(destination), null))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new DeliveryProperties(
+                false, null, Duration.ZERO, null, 0, false, List.of(destination), null))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new DeliveryProperties(
+                false, null, null, Duration.ZERO, 0, false, List.of(destination), null))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new DeliveryProperties(false, null, null, null, 101, false, List.of(destination), null))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new DeliveryProperties(
+                false,
+                null,
+                null,
+                null,
+                0,
+                false,
+                List.of(
+                    new DeliveryProperties.Destination(
+                        "ref", "rgm", URI.create("http://rgm.example/results"))),
+                null))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new DeliveryProperties(
+                false,
+                null,
+                null,
+                null,
+                0,
+                false,
+                List.of(
+                    new DeliveryProperties.Destination(
+                        null, "rgm", URI.create("https://rgm.example/results"))),
+                null))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new DeliveryProperties(
+                false,
+                null,
+                null,
+                null,
+                0,
+                false,
+                List.of(
+                    new DeliveryProperties.Destination(
+                        "ref", "rgm", URI.create("https://user@rgm.example/results"))),
+                null))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(new DeliveryProperties.Retry(0, null, null, 0, 0).maxAttempts()).isEqualTo(12);
+    assertThatThrownBy(() -> new DeliveryProperties.Retry(101, null, null, 2, 0.2))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new DeliveryProperties.Retry(1, Duration.ofSeconds(10), Duration.ofSeconds(1), 2, 0.2))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new DeliveryProperties.Retry(1, null, null, 0.5, 0.2))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new DeliveryProperties.Retry(1, null, null, 2, -0.1))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new DeliveryProperties.Retry(1, null, null, 2, 1.1))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(
+            new DeliveryProperties(
+                    false,
+                    null,
+                    null,
+                    null,
+                    0,
+                    true,
+                    List.of(
+                        new DeliveryProperties.Destination(
+                            "ref", "rgm", URI.create("http://rgm.example/results"))),
+                    new DeliveryProperties.Retry(
+                        3, Duration.ofSeconds(1), Duration.ofSeconds(2), 1.5, 0.5))
+                .toSettings()
+                .retry()
+                .maxAttempts())
+        .isEqualTo(3);
+  }
+
+  @Test
+  void searchPropertiesNormalizeValidateAndExposeGithubSort() {
+    assertThat(new SearchProperties(null, null).githubSort()).isNull();
+    assertThat(new SearchProperties(" ", " ").githubOrder()).isNull();
+    assertThat(new SearchProperties("STARS", "ASC").githubSort()).isEqualTo("stars");
+    assertThat(new SearchProperties("stars", "asc").githubOrder()).isEqualTo("asc");
+    assertThat(new SearchProperties("best_match", "desc").sortModeLabel()).isEqualTo("best_match");
+    assertThatThrownBy(() -> new SearchProperties("forks", "desc"))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new SearchProperties("stars", "sideways"))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void gitHubPacingDefaultsIntervalsAndRejectsInvalidBounds() {
+    var pacing = new GitHubClientProperties.Pacing(0, null, null, null);
+    assertThat(pacing.concurrency()).isEqualTo(1);
+    assertThat(pacing.interval("search")).isEqualTo(Duration.ofMillis(3000));
+    assertThat(pacing.interval("graphql")).isEqualTo(Duration.ofMillis(1200));
+    assertThat(pacing.interval("core")).isEqualTo(Duration.ofMillis(1200));
+    assertThatThrownBy(() ->
+            new GitHubClientProperties.Pacing(
+                0, Duration.ZERO, Duration.ofMillis(1), Duration.ofMillis(1)))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new GitHubClientProperties.Pacing(
+                33, Duration.ofMillis(1), Duration.ofMillis(1), Duration.ofMillis(1)))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void httpPropertiesRejectDuplicateTokensAndEnabledWithoutClients() {
+    assertThatThrownBy(() ->
+            new CollectorHttpProperties(
+                true,
+                List.of(
+                    new CollectorHttpProperties.Client("a", TOKEN),
+                    new CollectorHttpProperties.Client("b", TOKEN))))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new CollectorHttpProperties(true, List.of()))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(new CollectorHttpProperties.Client("rgm", TOKEN).toString())
+        .contains("REDACTED")
+        .doesNotContain(TOKEN);
+  }
 }

@@ -11,6 +11,7 @@
   </parent>
   <artifactId>collector-contracts</artifactId>
   <properties>
+    <jacoco.skip>false</jacoco.skip>
     <pitest.skip>false</pitest.skip>
     <dependency-check.skip>false</dependency-check.skip>
     <pitest.target.classes>com.kholodilin.collector.contracts.*</pitest.target.classes>

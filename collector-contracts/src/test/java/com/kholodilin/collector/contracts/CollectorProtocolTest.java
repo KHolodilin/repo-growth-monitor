@@ -374,6 +374,166 @@ class CollectorProtocolTest {
   }
 
   @Test
+  void observationRecordsCoverValidationHelpersAndAccessCheck() {
+    var owner =
+        new OwnerObservation("1", "Owner", "User", "https://avatar", "https://github.com/Owner");
+    assertThatThrownBy(() -> new OwnerObservation(" ", "Owner", null, null, null))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new OwnerObservation("1", " ", null, null, null))
+        .isInstanceOf(IllegalArgumentException.class);
+
+    var repo =
+        new RepositoryObservation(
+            "12",
+            "repo",
+            "Owner/repo",
+            "desc",
+            false,
+            " public ",
+            "main",
+            "Java",
+            false,
+            false,
+            3L,
+            1L,
+            2L,
+            0L,
+            "https://github.com/Owner/repo",
+            at,
+            at,
+            at,
+            owner,
+            Arrays.asList(" beta ", " ", "alpha", "beta"),
+            " https://example.com ",
+            " mit ");
+    assertThat(repo.resolvedVisibility()).isEqualTo("PUBLIC");
+    assertThat(repo.topicsOrEmpty()).containsExactly("alpha", "beta");
+    assertThat(repo.hasHomepage()).isTrue();
+    assertThat(repo.hasLicense()).isTrue();
+    assertThat(repo.githubIdAsLong()).isEqualTo(12L);
+    assertThat(
+            new RepositoryObservation(
+                    "12",
+                    "repo",
+                    "Owner/repo",
+                    null,
+                    true,
+                    null,
+                    null,
+                    null,
+                    false,
+                    false,
+                    0L,
+                    null,
+                    0L,
+                    0L,
+                    null,
+                    null,
+                    null,
+                    null,
+                    owner,
+                    null,
+                    " ",
+                    "")
+                .resolvedVisibility())
+        .isEqualTo("PRIVATE");
+    assertThat(
+            new RepositoryObservation(
+                    "12",
+                    "repo",
+                    "Owner/repo",
+                    null,
+                    false,
+                    " ",
+                    null,
+                    null,
+                    false,
+                    false,
+                    0L,
+                    null,
+                    0L,
+                    0L,
+                    null,
+                    null,
+                    null,
+                    null,
+                    owner,
+                    List.of(),
+                    null,
+                    null)
+                .resolvedVisibility())
+        .isEqualTo("PUBLIC");
+    assertThatThrownBy(() ->
+            new RepositoryObservation(
+                " ",
+                "repo",
+                "Owner/repo",
+                null,
+                false,
+                null,
+                null,
+                null,
+                false,
+                false,
+                0L,
+                null,
+                0L,
+                0L,
+                null,
+                null,
+                null,
+                null,
+                owner,
+                null,
+                null,
+                null))
+        .isInstanceOf(IllegalArgumentException.class);
+
+    var access = new AccessCheckObservation("SUCCESS", "ok", 2, 1, true);
+    assertThat(access.authenticated()).isTrue();
+    assertThatThrownBy(() -> new AccessCheckObservation(" ", "ok", 0, 0, false))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new AccessCheckObservation("SUCCESS", " ", 0, 0, false))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new AccessCheckObservation("SUCCESS", "ok", -1, 0, false))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new AccessCheckObservation("SUCCESS", "ok", 1, -1, false))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new AccessCheckObservation("SUCCESS", "ok", 1, 2, false))
+        .isInstanceOf(IllegalArgumentException.class);
+
+    assertThat(CommunityFilesObservation.empty().hasReadme()).isFalse();
+    assertThat(new ReadmeObservation("README.md", "sha", "# hi").text()).isEqualTo("# hi");
+    assertThat(new SocialPreviewObservation(true, "https://img").openGraphImageUrl())
+        .isEqualTo("https://img");
+    assertThat(
+            new IssueObservation(1L, "title", "open", "u", at, "actor", "User", false, true)
+                .goodFirstIssue())
+        .isTrue();
+    assertThat(new PullObservation(2L, "pr", "u", at, at, "actor", "User", true).merged()).isTrue();
+    var release = new ReleaseObservation(3L, false, "v1", "n", "u", at, at.minusSeconds(1));
+    assertThat(release.timestamp()).isEqualTo(at);
+    assertThat(new ReleaseObservation(3L, true, "v1", "n", "u", null, at).timestamp())
+        .isEqualTo(at);
+    assertThat(new ContributorObservation("alice", "User").login()).isEqualTo("alice");
+
+    var cancelled =
+        new ResultDelivery(
+            VERSION,
+            id,
+            id,
+            id,
+            id,
+            id,
+            TaskType.CHECK_GITHUB_ACCESS,
+            null,
+            JobState.FAILED,
+            null,
+            new Failure(ErrorCode.SOURCE_UNAVAILABLE, false, "x", at));
+    assertThat(cancelled.repositoryGithubId()).isNull();
+  }
+
+  @Test
   void protocolRecordsRejectBlankTextAndBoundaryValues() {
     assertThatThrownBy(() -> new RepositoryTarget("1", "owner", " "))
         .isInstanceOf(IllegalArgumentException.class);
