@@ -345,11 +345,18 @@
               Issue #257/#262: pitest-mutation stays on the parent plugin (verify). Failsafe is
               declared only here so it appends after parent verify plugins → PIT then zonal gates
               on fresh mutations.xml. Surefire cannot host this (ordered before parent plugins).
+              Spring Boot’s default Failsafe execution also matches *IT in integration-test
+              (before PIT); disable it so BadgesMutationLayerGateIT runs only post-PIT.
             -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>
                 <executions>
+                    <execution>
+                        <!-- Spring Boot binds integration-test+verify with id default. -->
+                        <id>default</id>
+                        <phase>none</phase>
+                    </execution>
                     <execution>
                         <id>zonal-pit-gates</id>
                         <phase>verify</phase>

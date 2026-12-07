@@ -14,10 +14,12 @@ import org.junit.jupiter.api.Test;
  * Post-PIT gates against the single backend {@code target/pit-reports/mutations.xml}.
  *
  * <p>Issue #257 collapsed scoped PIT executions into one parent {@code pitest-mutation} verify run.
- * Bound to failsafe {@code zonal-pit-gates} @ {@code verify} after that PIT (not ordinary {@code
- * mvn test}, which must not read skip/stale XML). Issue #262 follow-up keeps parent whole-module
- * {@code mutationThreshold} at 61; these tests still enforce the preserved zone floors (badges
- * layers ≥60%, owner GitHub access ≥70%, personal cabinet ≥71%). Do not prefer legacy {@code
+ * Bound only to failsafe {@code zonal-pit-gates} @ {@code verify} after that PIT. Spring Boot’s
+ * default Failsafe {@code *IT} run is disabled ({@code default} phase {@code none}) so this class
+ * is not executed in {@code integration-test} before PIT. Ordinary {@code mvn test} excludes it
+ * too (no skip/stale XML). Issue #262 follow-up keeps parent whole-module {@code
+ * mutationThreshold} at 61; these tests still enforce the preserved zone floors (badges layers
+ * ≥60%, owner GitHub access ≥70%, personal cabinet ≥71%). Do not prefer legacy {@code
  * pit-reports-badges}/{@code pit-reports-github-access}/{@code pit-reports-user-cabinet} trees —
  * stale scoped XML must not green-light CI.
  */
