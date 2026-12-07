@@ -38,4 +38,13 @@ class JacocoParserTest {
     var bundle = parser.parse(bad);
     assertThat(bundle.line().status()).isEqualTo(MetricStatus.ERROR);
   }
+
+  @Test
+  void acceptsJacocoDoctypeWithoutFetchingExternalDtd() {
+    var bundle =
+        parser.parse(Path.of("src/test/resources/fixtures/jacoco/with-doctype.xml"));
+    assertThat(bundle.line().status()).isEqualTo(MetricStatus.MEASURED);
+    assertThat(bundle.line().covered()).isEqualTo(8);
+    assertThat(bundle.line().missed()).isEqualTo(2);
+  }
 }

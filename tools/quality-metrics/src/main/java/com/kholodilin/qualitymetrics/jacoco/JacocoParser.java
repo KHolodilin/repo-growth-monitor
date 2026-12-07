@@ -31,7 +31,10 @@ public final class JacocoParser {
 
   public JacocoBundle parse(InputStream in) throws Exception {
     DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-    factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+    // JaCoCo emits a DOCTYPE; allow it but block external entity resolution.
+    factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+    factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+    factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
     factory.setExpandEntityReferences(false);
     Document doc = factory.newDocumentBuilder().parse(in);
     Element report = doc.getDocumentElement();

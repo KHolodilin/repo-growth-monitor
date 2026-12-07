@@ -223,23 +223,23 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           name: contracts-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .ci-inputs/contracts
+          path: ci-inputs/contracts
 
       - name: Verify contracts manifest and checksums
         run: |
           mvn -B -ntp -f tools/quality-metrics/pom.xml -q -DskipTests package
           java -jar tools/quality-metrics/target/quality-metrics-0.4.1.jar verify-manifest \
-            --dir .ci-inputs/contracts
+            --dir ci-inputs/contracts
 
       - name: Install Parent POM and contracts via install-file
         run: |
           mvn -B -ntp -N install:install-file \
-            -Dfile=.ci-inputs/contracts/parent-pom.xml \
-            -DpomFile=.ci-inputs/contracts/parent-pom.xml \
+            -Dfile=ci-inputs/contracts/parent-pom.xml \
+            -DpomFile=ci-inputs/contracts/parent-pom.xml \
             -DgeneratePom=false
           mvn -B -ntp -N install:install-file \
-            -Dfile=.ci-inputs/contracts/collector-contracts.jar \
-            -DpomFile=.ci-inputs/contracts/collector-contracts.pom \
+            -Dfile=ci-inputs/contracts/collector-contracts.jar \
+            -DpomFile=ci-inputs/contracts/collector-contracts.pom \
             -DgeneratePom=false
 
       - name: Verify backend (tests, analyzers, PIT and zonal gates)
@@ -325,23 +325,23 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           name: contracts-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .ci-inputs/contracts
+          path: ci-inputs/contracts
 
       - name: Verify contracts manifest and checksums
         run: |
           mvn -B -ntp -f tools/quality-metrics/pom.xml -q -DskipTests package
           java -jar tools/quality-metrics/target/quality-metrics-0.4.1.jar verify-manifest \
-            --dir .ci-inputs/contracts
+            --dir ci-inputs/contracts
 
       - name: Install Parent POM and contracts via install-file
         run: |
           mvn -B -ntp -N install:install-file \
-            -Dfile=.ci-inputs/contracts/parent-pom.xml \
-            -DpomFile=.ci-inputs/contracts/parent-pom.xml \
+            -Dfile=ci-inputs/contracts/parent-pom.xml \
+            -DpomFile=ci-inputs/contracts/parent-pom.xml \
             -DgeneratePom=false
           mvn -B -ntp -N install:install-file \
-            -Dfile=.ci-inputs/contracts/collector-contracts.jar \
-            -DpomFile=.ci-inputs/contracts/collector-contracts.pom \
+            -Dfile=ci-inputs/contracts/collector-contracts.jar \
+            -DpomFile=ci-inputs/contracts/collector-contracts.pom \
             -DgeneratePom=false
 
       - name: Verify github-collector (tests, analyzers, PIT, OWASP)
@@ -473,7 +473,7 @@ jobs:
         id: cache
         uses: actions/cache@v4
         with:
-          path: .ci-baseline
+          path: ci-baseline
           key: quality-baseline-v1-${{ github.event.pull_request.base.sha }}-${{ steps.fp.outputs.fingerprint }}
 
       - name: Collect baseline for baseSha when cache miss
@@ -484,7 +484,7 @@ jobs:
           ANALYZED: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          mkdir -p .ci-baseline
+          mkdir -p ci-baseline
           rm -rf "${RUNNER_TEMP}/base-src"
           git fetch --no-tags origin "${BASE_SHA}"
           git worktree add --detach "${RUNNER_TEMP}/base-src" "${BASE_SHA}"
@@ -515,11 +515,11 @@ jobs:
                 --event pull_request \
                 --conclusion success \
                 --fingerprint "${FP}" \
-                --out ".ci-baseline/${module}.json" || true
+                --out "ci-baseline/${module}.json" || true
             else
               python3 - <<PY
           import json, pathlib
-          pathlib.Path('.ci-baseline/${module}.json').write_text(json.dumps({
+          pathlib.Path('ci-baseline/${module}.json').write_text(json.dumps({
             "schemaVersion":"1","module":"${module}","baseSha":"${BASE_SHA}",
             "headSha":"${HEAD_SHA}","analyzedSha":"${ANALYZED}",
             "executionStatus":"added","jobConclusion":"not_in_base",
@@ -545,27 +545,27 @@ jobs:
               --event pull_request \
               --conclusion success \
               --fingerprint "${FP}" \
-              --out .ci-baseline/frontend.json || true
+              --out ci-baseline/frontend.json || true
           fi
 
           java -jar "${TOOL_JAR}" aggregate \
-            --module-collector-contracts .ci-baseline/collector-contracts.json \
-            --module-backend .ci-baseline/backend.json \
-            --module-github-collector .ci-baseline/github-collector.json \
-            --module-frontend .ci-baseline/frontend.json \
+            --module-collector-contracts ci-baseline/collector-contracts.json \
+            --module-backend ci-baseline/backend.json \
+            --module-github-collector ci-baseline/github-collector.json \
+            --module-frontend ci-baseline/frontend.json \
             --conclusion-collector-contracts success \
             --conclusion-backend success \
             --conclusion-github-collector success \
             --conclusion-frontend success \
             --overall success \
-            --out .ci-baseline/aggregate.json
+            --out ci-baseline/aggregate.json
 
       - name: Upload baseline artifact
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: baseline-${{ github.event.pull_request.base.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .ci-baseline/
+          path: ci-baseline/
           if-no-files-found: warn
           retention-days: 14
 
@@ -594,7 +594,7 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           pattern: reports-*-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .ci-reports
+          path: ci-reports
           merge-multiple: false
 
       - name: Materialize module workspaces from report artifacts
@@ -608,7 +608,7 @@ jobs:
           # Copy whatever report trees were uploaded (module jobs may have failed mid-way).
           python3 - <<'PY'
           import pathlib, shutil
-          root = pathlib.Path('.ci-reports')
+          root = pathlib.Path('ci-reports')
           mapping = {
             'reports-collector-contracts': 'collector-contracts/target',
             'reports-backend': 'backend/target',
@@ -652,7 +652,7 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           pattern: baseline-*-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .ci-baseline-in
+          path: ci-baseline-in
           merge-multiple: true
 
       - name: Measure modules into versioned JSON
@@ -665,7 +665,7 @@ jobs:
           JAR=tools/quality-metrics/target/quality-metrics-0.4.1.jar
           FP="$(java -jar "$JAR" fingerprint --jacoco 0.8.16 --pit 1.30.2 --pmd 7.17.0 --scope src/main/java --exclusions none --mode verify)"
           ANALYZED="$(git rev-parse HEAD)"
-          mkdir -p .ci-quality
+          mkdir -p ci-quality
           measure_one() {
             local module="$1" conclusion="$2" duration="$3"
             java -jar "$JAR" measure-java \
@@ -680,7 +680,7 @@ jobs:
               --conclusion "$conclusion" \
               --duration-seconds "${duration:-0}" \
               --fingerprint "$FP" \
-              --out ".ci-quality/${module}.json"
+              --out "ci-quality/${module}.json"
           }
           measure_one collector-contracts "${{ needs.collector-contracts.result }}" "${{ needs.collector-contracts.outputs.duration-seconds }}"
           measure_one backend "${{ needs.backend.result }}" "${{ needs.backend.outputs.duration-seconds }}"
@@ -696,7 +696,7 @@ jobs:
             --conclusion "${{ needs.frontend.result }}" \
             --duration-seconds "${{ needs.frontend.outputs.duration-seconds || 0 }}" \
             --fingerprint "$FP" \
-            --out .ci-quality/frontend.json
+            --out ci-quality/frontend.json
 
       - name: Aggregate quality JSON
         id: aggregate
@@ -727,16 +727,16 @@ jobs:
           echo "overall=${OVERALL}" >> "$GITHUB_OUTPUT"
           ARGS=(
             aggregate
-            --module-collector-contracts .ci-quality/collector-contracts.json
-            --module-backend .ci-quality/backend.json
-            --module-github-collector .ci-quality/github-collector.json
-            --module-frontend .ci-quality/frontend.json
+            --module-collector-contracts ci-quality/collector-contracts.json
+            --module-backend ci-quality/backend.json
+            --module-github-collector ci-quality/github-collector.json
+            --module-frontend ci-quality/frontend.json
             --conclusion-collector-contracts "${{ needs.collector-contracts.result }}"
             --conclusion-backend "${{ needs.backend.result }}"
             --conclusion-github-collector "${{ needs.github-collector.result }}"
             --conclusion-frontend "${{ needs.frontend.result }}"
             --overall "${OVERALL}"
-            --out .ci-quality/aggregate.json
+            --out ci-quality/aggregate.json
           )
           if [[ -n "${PRIMARY}" ]]; then
             ARGS+=(--primary-failure "${PRIMARY}")
@@ -747,41 +747,42 @@ jobs:
         run: |
           JAR=tools/quality-metrics/target/quality-metrics-0.4.1.jar
           BEFORE=""
-          if [[ -f .ci-baseline-in/aggregate.json ]]; then
+          if [[ -f ci-baseline-in/aggregate.json ]]; then
             BEFORE=--before
-            BEFORE_PATH=.ci-baseline-in/aggregate.json
-          elif [[ -f .ci-baseline-in/baseline-*/aggregate.json ]]; then
+            BEFORE_PATH=ci-baseline-in/aggregate.json
+          elif [[ -f ci-baseline-in/baseline-*/aggregate.json ]]; then
             BEFORE=--before
-            BEFORE_PATH=$(ls .ci-baseline-in/baseline-*/aggregate.json | head -1)
+            BEFORE_PATH=$(ls ci-baseline-in/baseline-*/aggregate.json | head -1)
           else
             BEFORE_PATH=""
           fi
           if [[ -n "${BEFORE_PATH}" ]]; then
             java -jar "$JAR" render \
-              --aggregate .ci-quality/aggregate.json \
+              --aggregate ci-quality/aggregate.json \
               --before "${BEFORE_PATH}" \
               --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-              --out .ci-quality/comment.md \
-              --summary-out .ci-quality/summary.md
+              --out ci-quality/comment.md \
+              --summary-out ci-quality/summary.md
           else
             java -jar "$JAR" render \
-              --aggregate .ci-quality/aggregate.json \
+              --aggregate ci-quality/aggregate.json \
               --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-              --out .ci-quality/comment.md \
-              --summary-out .ci-quality/summary.md
+              --out ci-quality/comment.md \
+              --summary-out ci-quality/summary.md
           fi
-          cat .ci-quality/summary.md >> "$GITHUB_STEP_SUMMARY"
+          cat ci-quality/summary.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload quality report artifacts
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: quality-report-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .ci-quality/
+          path: ci-quality/
+          if-no-files-found: error
           retention-days: 14
 
       - name: Fail job when required module checks failed
-        if: steps.aggregate.outputs.overall != 'success'
+        if: always() && steps.aggregate.outputs.overall != 'success'
         run: |
           echo "Required module checks did not all succeed (${{ steps.aggregate.outputs.overall }})." >&2
           exit 1
@@ -813,10 +814,26 @@ jobs:
         run: mvn -B -ntp -f tools/quality-metrics/pom.xml -q -DskipTests package
 
       - name: Download quality report artifact
+        id: download-report
+        continue-on-error: true
         uses: actions/download-artifact@v7
         with:
           name: quality-report-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .ci-quality
+          path: ci-quality
+
+      - name: Download quality report artifact by pattern fallback
+        if: steps.download-report.outcome != 'success'
+        uses: actions/download-artifact@v7
+        with:
+          pattern: quality-report-${{ github.run_id }}-*
+          path: ci-quality
+          merge-multiple: true
+
+      - name: Require comment markdown artifact
+        run: |
+          test -f ci-quality/comment.md
+          test -f ci-quality/aggregate.json
+          ls -la ci-quality
 
       - name: Decide publish (freshness + update-in-place)
         id: decide
@@ -829,7 +846,7 @@ jobs:
           python3 - <<'PY'
           import json, os
           pr = json.load(open("/tmp/pr.json", encoding="utf-8"))
-          agg = json.load(open(".ci-quality/aggregate.json", encoding="utf-8"))
+          agg = json.load(open("ci-quality/aggregate.json", encoding="utf-8"))
           modules = agg.get("modules") or {}
           first = next(iter(modules.values()), {})
           payload = {
@@ -850,7 +867,7 @@ jobs:
           java -jar tools/quality-metrics/target/quality-metrics-0.4.1.jar decide-publish \
             --freshness-file /tmp/freshness.json \
             --comments-json /tmp/pr-comments.json \
-            --markdown .ci-quality/comment.md \
+            --markdown ci-quality/comment.md \
             --pr-open "$(cat /tmp/pr-open.txt)" \
             --expected-author "github-actions[bot]" \
             --out /tmp/publish-decision.json
@@ -861,7 +878,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           bash .github/scripts/ci-publish-quality-comment.sh \
-            .ci-quality/comment.md \
+            ci-quality/comment.md \
             /tmp/publish-decision.json \
             "${{ github.event.pull_request.number }}"
 
