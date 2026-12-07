@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.ApiException;
+import com.kholodilin.repogrowth.common.model.CollectorSearchSettings;
 import com.kholodilin.repogrowth.search.model.SearchQuery;
 import com.kholodilin.repogrowth.search.model.SearchRun;
 import com.kholodilin.repogrowth.search.model.SearchRunStatus;
@@ -101,5 +102,101 @@ class SearchQueryServiceUnitTest {
         .isEqualTo("stars");
     assertThat(service.visibility(9L)).hasSize(1);
     verify(repositories, org.mockito.Mockito.atLeastOnce()).get(9L);
+  }
+
+  @Test
+  void createHonorsExplicitEnabledAndResultLimit() {
+    when(queries.findNormalized(anyLong(), anyString(), any())).thenReturn(Optional.empty());
+    when(queries.insert(9L, "custom", "stars:>3", false, 12))
+        .thenReturn(new SearchQuery(2L, 9L, "custom", "stars:>3", false, 12, now, now));
+    SearchQuery created = service.create(9L, "custom", "stars:>3", false, 12);
+    assertThat(created.enabled()).isFalse();
+    assertThat(created.resultLimit()).isEqualTo(12);
+    verify(queries).insert(9L, "custom", "stars:>3", false, 12);
+  }
+
+  @Test
+  void createRejectsDuplicateNormalizedQuery() {
+    when(queries.findNormalized(9L, "stars:>1", null))
+        .thenReturn(Optional.of(new SearchQuery(99L, 9L, "dup", "stars:>1", true, 50, now, now)));
+    assertThatThrownBy(() -> service.create(9L, "dup", "stars:>1", true, 50))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("already tracked");
+  }
+
+  @Test
+  void nullRankSortFallsBackToBestMatchDefaults() {
+    SearchQueryService defaults =
+        new SearchQueryService(
+            queries,
+            runs,
+            results,
+            repositories,
+            new SearchRuntimeSettings(1, 50, Duration.ofHours(1), 30),
+            null);
+    when(queries.findById(3L))
+        .thenReturn(Optional.of(new SearchQuery(3L, 9L, "n", "q", true, 50, now, now)));
+    when(runs.snapshots(3L)).thenReturn(List.of());
+    when(runs.latest(3L)).thenReturn(Optional.empty());
+    assertThat(defaults.history(3L).sortMode()).isEqualTo("best_match");
+  }
+
+  @Test
+  void historyBuildsChangeBestAndMissedDatesForComparableRuns() {
+    SearchQuery query = new SearchQuery(4L, 9L, "search", "language:java", true, 50, now, now);
+    when(queries.findById(4L)).thenReturn(Optional.of(query));
+    SearchRun monthBaseline =
+        run(9L, LocalDate.of(2026, 10, 15), 20, "stars", Instant.parse("2026-10-15T08:00:00Z"));
+    SearchRun baseline =
+        run(10L, LocalDate.of(2026, 11, 10), 12, "stars", Instant.parse("2026-11-10T08:00:00Z"));
+    SearchRun latest =
+        run(12L, LocalDate.of(2026, 11, 22), 5, "stars", Instant.parse("2026-11-22T08:00:00Z"));
+    when(runs.snapshots(4L)).thenReturn(List.of(monthBaseline, baseline, latest));
+    when(runs.latest(4L)).thenReturn(Optional.of(latest));
+    when(runs.missedDates(4L))
+        .thenReturn(List.of(LocalDate.of(2026, 11, 15), LocalDate.of(2026, 11, 20)));
+
+    SearchQueryService starsPreferred =
+        new SearchQueryService(
+            queries,
+            runs,
+            results,
+            repositories,
+            new SearchRuntimeSettings(1, 50, Duration.ofHours(1), 30),
+            new CollectorSearchSettings("stars", "desc"));
+    var history = starsPreferred.history(4L);
+
+    assertThat(history.currentRank()).isEqualTo(5);
+    assertThat(history.bestRank()).isEqualTo(5);
+    assertThat(history.change7d()).isEqualTo(7);
+    assertThat(history.change30d()).isEqualTo(15);
+    assertThat(history.sortMode()).isEqualTo("stars");
+    assertThat(history.missedDates())
+        .containsExactly(LocalDate.of(2026, 11, 15), LocalDate.of(2026, 11, 20));
+    assertThat(history.points()).hasSize(3);
+    assertThat(history.lastChecked()).isEqualTo(Instant.parse("2026-11-22T08:00:00Z"));
+  }
+
+  private static SearchRun run(
+      long id, LocalDate date, Integer position, String sortMode, Instant snapshotAt) {
+    return new SearchRun(
+        id,
+        4L,
+        9L,
+        date,
+        SearchRunStatus.SUCCESS,
+        1,
+        null,
+        null,
+        null,
+        snapshotAt,
+        snapshotAt,
+        snapshotAt,
+        10,
+        position,
+        null,
+        sortMode,
+        null,
+        null);
   }
 }

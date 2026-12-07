@@ -130,8 +130,13 @@ final class CollectorAttemptReconciler {
       throw new IllegalStateException("Node status identity mismatch");
     remember.accept(status);
     if (status.status() == JobState.SUCCEEDED || status.status() == JobState.FAILED) {
-      applyTerminal(id, job, node, endpoint, status, client, nodesDb, ingestion);
-      return new Outcome(false, true);
+      // Persist terminalKnown before result recovery so apply/confirm failures never re-queue.
+      try {
+        applyTerminal(id, job, node, endpoint, status, client, nodesDb, ingestion);
+        return new Outcome(false, true);
+      } catch (RuntimeException error) {
+        return new Outcome(true, true);
+      }
     }
     Instant progress = status.updatedAt();
     Instant deadline = (Instant) attempt.get("deadline_at");

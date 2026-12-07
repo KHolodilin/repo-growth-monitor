@@ -84,15 +84,17 @@ final class JobPollExecutor {
 
   private boolean collect(JobQueue.Lease lease, JobRequest job, AtomicBoolean live) {
     log.info("Collect start type={} repository={}", job.type(), repositoryGithubId(job));
-    if (!job.deadlineAt().isAfter(clock.instant())) {
-      finish(
-          lease,
-          job,
-          new Failure(ErrorCode.DEADLINE_EXCEEDED, false, "Assignment deadline exceeded", null),
-          live);
-      return true;
-    }
     try {
+      // Deadline finish stays inside technical-error handling so queue.complete failures
+      // take the bounded retry/backoff path instead of escaping the poll loop.
+      if (!job.deadlineAt().isAfter(clock.instant())) {
+        finish(
+            lease,
+            job,
+            new Failure(ErrorCode.DEADLINE_EXCEEDED, false, "Assignment deadline exceeded", null),
+            live);
+        return true;
+      }
       Snapshot snapshot = collector.collect(new CollectionContext(lease.origin(), lease.id()), job);
       if (!live.get()) {
         log.info("Collect aborted after lease loss type={}", job.type());

@@ -15,12 +15,11 @@ import org.junit.jupiter.api.Test;
  * Post-PIT gates against the single backend {@code target/pit-reports/mutations.xml}.
  *
  * <p>Issue #257 collapsed scoped PIT executions into one parent {@code pitest-mutation} verify run.
- * Generate the report with {@code mvn -B -pl backend verify} (exactly one mutation analysis).
- * Backend Maven {@code mutationThreshold} is 0 so a whole-module score (~47%) does not fail verify;
- * these tests enforce the preserved zone floors (badges layers ≥60%, owner GitHub access ≥70%,
- * personal cabinet ≥71%). Do not prefer legacy {@code pit-reports-badges}/{@code
- * pit-reports-github-access}/{@code pit-reports-user-cabinet} trees — stale scoped XML must not
- * green-light CI.
+ * Generate the report with {@code mvn -B -pl backend verify} (exactly one mutation analysis). Issue
+ * #262 restores the parent whole-module {@code mutationThreshold} to 60; these tests still enforce
+ * the preserved zone floors (badges layers ≥60%, owner GitHub access ≥70%, personal cabinet ≥71%).
+ * Do not prefer legacy {@code pit-reports-badges}/{@code pit-reports-github-access}/{@code
+ * pit-reports-user-cabinet} trees — stale scoped XML must not green-light CI.
  */
 class BadgesMutationLayerGateIT {
 
