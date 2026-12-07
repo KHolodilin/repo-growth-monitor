@@ -11,7 +11,6 @@ import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.repository.ObservationStore;
 import com.kholodilin.collector.service.JobExecutionService;
 import com.kholodilin.collector.service.ObservationCheckpoint;
-import com.kholodilin.collector.service.collection.AssignedCollectionConfiguration;
 import com.kholodilin.collector.service.collection.AssignedTaskCollectionService;
 import java.lang.reflect.Constructor;
 import java.net.URI;

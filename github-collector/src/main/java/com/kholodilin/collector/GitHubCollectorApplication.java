@@ -1,5 +1,6 @@
 package com.kholodilin.collector;
 
+import com.kholodilin.collector.configuration.AssignedCollectionConfiguration;
 import com.kholodilin.collector.configuration.CollectorCredentialConfiguration;
 import com.kholodilin.collector.configuration.CollectorDeliveryConfiguration;
 import com.kholodilin.collector.configuration.CollectorExecutionConfiguration;
@@ -7,7 +8,6 @@ import com.kholodilin.collector.configuration.CollectorHttpConfiguration;
 import com.kholodilin.collector.configuration.CollectorMemoryConfiguration;
 import com.kholodilin.collector.configuration.CollectorModuleConfiguration;
 import com.kholodilin.collector.configuration.CollectorObservabilityConfiguration;
-import com.kholodilin.collector.service.collection.AssignedCollectionConfiguration;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Import;
