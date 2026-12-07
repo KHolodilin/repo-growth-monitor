@@ -66,6 +66,19 @@ jobs:
             odc-${{ runner.os }}-${{ steps.odc-version.outputs.version }}-${{ steps.odc-version.outputs.utc_date }}-
             odc-${{ runner.os }}-${{ steps.odc-version.outputs.version }}-
 
+      - name: Record ODC cache restore result
+        id: odc-cache-meta
+        run: |
+          HIT="${{ steps.odc-cache.outputs.cache-hit }}"
+          echo "cache-hit=${HIT}" >> "$GITHUB_OUTPUT"
+          echo "ODC_CACHE_HIT=${HIT}" >> "$GITHUB_ENV"
+          if [[ "${HIT}" == "true" ]]; then
+            echo "ODC cache restore: HIT (warm path)"
+          else
+            echo "ODC cache restore: MISS (cold path; will populate via update-only)"
+          fi
+          ls -la "${ODC_DATA}" | head -20 || true
+
       - name: Require NVD_API_KEY without printing it
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
@@ -83,6 +96,7 @@ jobs:
         run: |
           set -euo pipefail
           START=$(date +%s)
+          echo "Starting dependency-check:update-only (prior ODC_CACHE_HIT=${ODC_CACHE_HIT:-unknown})"
           mvn -B -ntp -N dependency-check:update-only \
             -Ddependency-check.skip=false \
             "-DdataDirectory=${ODC_DATA}" | tee "${RUNNER_TEMP}/odc-update.log"
@@ -94,7 +108,7 @@ jobs:
           fi
           END=$(date +%s)
           echo "odc_update_seconds=$((END-START))" >> "$GITHUB_OUTPUT"
-          echo "OWASP update-only finished in $((END-START))s"
+          echo "OWASP update-only finished in $((END-START))s (ODC_CACHE_HIT=${ODC_CACHE_HIT:-unknown})"
 
       - name: Save OWASP Dependency-Check database cache
         if: success()
