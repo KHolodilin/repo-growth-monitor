@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- True incomplete analysis: unfinished mutant statuses (NOT_STARTED/STARTED).
+     PIT 1.30.x also sets root partial="true" whenever coverage reporting is on; that
+     alone is NOT incompleteness. -->
 <mutations partial="true">
   <mutation detected="true" status="KILLED" numberOfTestsRun="1"/>
+  <mutation detected="false" status="STARTED" numberOfTestsRun="0"/>
+  <mutation detected="false" status="NOT_STARTED" numberOfTestsRun="0"/>
 </mutations>

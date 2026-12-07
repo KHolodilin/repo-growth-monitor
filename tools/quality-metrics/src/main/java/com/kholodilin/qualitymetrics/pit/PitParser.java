@@ -14,7 +14,15 @@ import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
-/** Parses PIT mutations.xml using native detected=true semantics. */
+/**
+ * Parses PIT mutations.xml using native detected=true semantics.
+ *
+ * <p>Important for PIT 1.30.x: the root {@code partial} attribute is written from {@code
+ * ReportOptions.shouldReportCoverage()} (see {@code XMLReportFactory} / {@code XMLReportListener}).
+ * With default coverage reporting enabled it is {@code true} even for a finished, threshold-passing
+ * run. It must not be treated as “incomplete mutation analysis”. True incompleteness is detected
+ * from non-terminal mutant statuses ({@code NOT_STARTED}, {@code STARTED}).
+ */
 public final class PitParser {
   public enum MutationStatus {
     KILLED,
@@ -24,6 +32,8 @@ public final class PitParser {
     MEMORY_ERROR,
     RUN_ERROR,
     NON_VIABLE,
+    NOT_STARTED,
+    STARTED,
     OTHER
   }
 
@@ -59,13 +69,13 @@ public final class PitParser {
     if (root == null || !"mutations".equals(root.getNodeName())) {
       return incomplete(MetricStatus.ERROR, "root element is not mutations");
     }
-    boolean partial = "true".equalsIgnoreCase(root.getAttribute("partial"));
     Map<MutationStatus, Long> dist = new EnumMap<>(MutationStatus.class);
     for (MutationStatus s : MutationStatus.values()) {
       dist.put(s, 0L);
     }
     long total = 0;
     long detected = 0;
+    long unfinished = 0;
     NodeList children = root.getChildNodes();
     for (int i = 0; i < children.getLength(); i++) {
       Node n = children.item(i);
@@ -86,6 +96,9 @@ public final class PitParser {
           status = mapStatus(child);
         }
       }
+      if (status == MutationStatus.NOT_STARTED || status == MutationStatus.STARTED) {
+        unfinished++;
+      }
       dist.put(status, dist.get(status) + 1);
     }
     if (total == 0) {
@@ -97,21 +110,32 @@ public final class PitParser {
           null,
           null,
           Map.copyOf(dist),
-          !partial);
+          true);
+    }
+    if (unfinished > 0) {
+      return new PitReport(
+          MetricStatus.ERROR,
+          "mutations.xml contains "
+              + unfinished
+              + " unfinished mutant(s) (NOT_STARTED/STARTED); analysis incomplete",
+          total,
+          detected,
+          null,
+          null,
+          Map.copyOf(dist),
+          false);
     }
     double raw = 100.0 * detected / total;
     int nativeScore = PitPercentage.nativeScore(total, detected);
-    MetricStatus status = partial ? MetricStatus.ERROR : MetricStatus.MEASURED;
-    String reason = partial ? "mutations.xml marked partial (incomplete analysis)" : null;
     return new PitReport(
-        status,
-        reason,
+        MetricStatus.MEASURED,
+        null,
         total,
         detected,
         (int) Math.floor(raw),
         nativeScore,
         Map.copyOf(dist),
-        !partial);
+        true);
   }
 
   private static PitReport incomplete(MetricStatus status, String reason) {
