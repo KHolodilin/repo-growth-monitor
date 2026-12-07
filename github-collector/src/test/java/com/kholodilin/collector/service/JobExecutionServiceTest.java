@@ -283,6 +283,49 @@ class JobExecutionServiceTest {
   }
 
   @Test
+  void deadlineCompleteFailureUsesTechnicalRetryBackoff() {
+    Instant now = Instant.parse("2026-06-01T12:00:00Z");
+    Clock fixed = Clock.fixed(now, ZoneOffset.UTC);
+    var late =
+        new JobRequest(
+            VERSION,
+            job.requestId(),
+            job.jobId(),
+            job.attemptId(),
+            job.type(),
+            job.repository(),
+            job.businessDate(),
+            1,
+            job.parameters(),
+            job.destinationRef(),
+            now.minusSeconds(1));
+    var expired =
+        new JobQueue.Lease(
+            1,
+            "worker",
+            1,
+            json.writeValueAsString(late),
+            late.deadlineAt(),
+            "rgm",
+            UUID.randomUUID(),
+            0);
+    when(queue.claim(anyString(), any())).thenReturn(Optional.of(expired));
+    doThrow(new IllegalStateException("queue down"))
+        .when(queue)
+        .complete(
+            eq(expired), eq(LocalJobState.FAILED), any(), any(), contains("DEADLINE_EXCEEDED"));
+
+    try (var executor = new JobExecutionService(queue, collector, properties, RETRY, json, fixed)) {
+      assertThat(executor.poll("worker")).isTrue();
+    }
+
+    verify(collector, never()).collect(any(), any());
+    var next = ArgumentCaptor.forClass(Instant.class);
+    verify(queue).retry(eq(expired), next.capture(), eq(true));
+    assertThat(next.getValue()).isAfter(now);
+  }
+
+  @Test
   void unreadablePayloadIsDeferredNotFailedOrCollected() {
     var broken =
         new JobQueue.Lease(1, "worker", 1, "not-json", Instant.now(), "rgm", UUID.randomUUID(), 0);

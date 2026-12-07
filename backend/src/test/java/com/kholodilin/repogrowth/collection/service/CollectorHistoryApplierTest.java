@@ -1,0 +1,382 @@
+package com.kholodilin.repogrowth.collection.service;
+
+import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.spy;
+
+import com.kholodilin.collector.contracts.CollectorProtocol.AuthorizationScope;
+import com.kholodilin.collector.contracts.CollectorProtocol.ErrorCode;
+import com.kholodilin.collector.contracts.CollectorProtocol.Failure;
+import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
+import com.kholodilin.collector.contracts.CollectorProtocol.JobState;
+import com.kholodilin.collector.contracts.CollectorProtocol.Metric;
+import com.kholodilin.collector.contracts.CollectorProtocol.Parameters;
+import com.kholodilin.collector.contracts.CollectorProtocol.RepositoryObservation;
+import com.kholodilin.collector.contracts.CollectorProtocol.RepositoryTarget;
+import com.kholodilin.collector.contracts.CollectorProtocol.ResultDelivery;
+import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
+import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
+import com.kholodilin.repogrowth.administration.service.PublicationService;
+import com.kholodilin.repogrowth.catalog.model.Repository;
+import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
+import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
+import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
+import com.kholodilin.repogrowth.collection.repository.CollectorHistoryJdbcRepository;
+import com.kholodilin.repogrowth.credentials.service.OwnerGitHubAccessService;
+import com.kholodilin.repogrowth.events.service.GrowthEventApply;
+import com.kholodilin.repogrowth.search.service.SearchRankApply;
+import com.kholodilin.repogrowth.stats.service.StatsSnapshotApply;
+import com.kholodilin.repogrowth.topics.service.TopicRankApply;
+import com.kholodilin.repogrowth.topics.service.TopicWatchSync;
+import com.kholodilin.repogrowth.traffic.service.TrafficSnapshotApply;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+
+class CollectorHistoryApplierTest {
+
+  private static final Instant NOW = Instant.parse("2026-06-01T12:00:00Z");
+  private static final long REPOSITORY_ID = 42L;
+
+  private CollectorHistoryJdbcRepository history;
+  private CatalogSnapshotApply catalog;
+  private TrafficSnapshotApply traffic;
+  private StatsSnapshotApply stats;
+  private TopicWatchSync watches;
+  private GrowthEventApply growthEvents;
+  private SearchRankApply searchRanks;
+  private TopicRankApply topicRanks;
+  private CollectorHistoryApplier applier;
+  private OwnerGitHubAccessService ownerAccess;
+
+  @BeforeEach
+  void setUp() {
+    history = mock(CollectorHistoryJdbcRepository.class);
+    catalog =
+        spy(
+            new CatalogSnapshotApply(
+                mock(RepositoryJdbcRepository.class), mock(GitHubOwnerJdbcRepository.class)));
+    traffic = mock(TrafficSnapshotApply.class);
+    stats = mock(StatsSnapshotApply.class);
+    watches = mock(TopicWatchSync.class);
+    growthEvents = mock(GrowthEventApply.class);
+    searchRanks = mock(SearchRankApply.class);
+    topicRanks = mock(TopicRankApply.class);
+    ownerAccess = mock(OwnerGitHubAccessService.class);
+    applier =
+        new CollectorHistoryApplier(
+            history, catalog, traffic, stats, watches, growthEvents, searchRanks, topicRanks);
+    ReflectionTestUtils.setField(applier, "publication", mock(PublicationService.class));
+    ReflectionTestUtils.setField(applier, "ownerGitHubAccess", ownerAccess);
+  }
+
+  @Test
+  void accessCheckDelegatesWithoutTouchingCatalogHistory() {
+    UUID taskPublic = UUID.randomUUID();
+    Map<String, Object> task = taskMap(taskPublic);
+    var job = job(TaskType.CHECK_GITHUB_ACCESS);
+    var result =
+        successResult(
+            TaskType.CHECK_GITHUB_ACCESS,
+            Snapshot.of(NOW, true, Map.of(), null, List.of(), List.of(), List.of(), null, null));
+
+    applier.apply(task, job, result);
+
+    verify(ownerAccess).applyCheckResult(taskPublic, result);
+    verify(catalog, never()).applyStats(anyLong(), any());
+    verifyNoInteractions(history, traffic, stats);
+  }
+
+  @Test
+  void trafficPermissionFailureMarksCatalogAndRecordsLegacyOutcome() {
+    Map<String, Object> task = taskMap(null);
+    var job = job(TaskType.TRAFFIC);
+    var result = failedResult(TaskType.TRAFFIC, ErrorCode.PERMISSION_DENIED, "denied");
+
+    applier.apply(task, job, result);
+
+    verify(catalog).setTrafficPermissionMissing(REPOSITORY_ID, true);
+    verify(history).ensureLegacyRun(REPOSITORY_ID, job.businessDate());
+    verify(history)
+        .upsertLegacyJob(
+            anyLong(),
+            eq(REPOSITORY_ID),
+            eq("TRAFFIC"),
+            eq(job.businessDate()),
+            eq("FAILED"),
+            anyString(),
+            anyString());
+  }
+
+  @Test
+  void discoverFailureIsIgnoredWithoutLegacyRows() {
+    Map<String, Object> task = taskMap(null);
+    var job = job(TaskType.DISCOVER_REPOSITORIES);
+    var result =
+        failedResult(TaskType.DISCOVER_REPOSITORIES, ErrorCode.SOURCE_UNAVAILABLE, "missing");
+
+    applier.apply(task, job, result);
+
+    verifyNoInteractions(history, catalog, traffic);
+  }
+
+  @Test
+  void successfulTrafficClearsPermissionFlag() {
+    Map<String, Object> task = taskMap(null);
+    var job = job(TaskType.TRAFFIC);
+    var snapshot = statsSnapshot(observation(), Map.of(), null);
+    var result = successResult(TaskType.TRAFFIC, snapshot);
+
+    applier.apply(task, job, result);
+
+    verify(traffic).applyTraffic(REPOSITORY_ID, snapshot);
+    verify(catalog).setTrafficPermissionMissing(REPOSITORY_ID, false);
+    verify(history).ensureLegacyRun(REPOSITORY_ID, job.businessDate());
+  }
+
+  @Test
+  void searchRankFailureRoutesToSearchRankApply() {
+    Map<String, Object> task = taskMap(null);
+    var job = job(TaskType.SEARCH_QUERY);
+    when(history.targetKeyForTask(7L)).thenReturn("query:11");
+    var result = failedResult(TaskType.SEARCH_QUERY, ErrorCode.SOURCE_UNAVAILABLE, "rank failed");
+
+    applier.apply(task, job, result);
+
+    verify(searchRanks)
+        .applyFailure(
+            eq(11L), eq(REPOSITORY_ID), eq(job), eq("SOURCE_UNAVAILABLE"), eq("rank failed"));
+    verify(history, never()).ensureLegacyRun(anyLong(), any());
+  }
+
+  @Test
+  void statsSuccessAppliesDailyMetrics() {
+    Map<String, Object> task = taskMap(null);
+    var job = job(TaskType.STATS);
+    var snapshot = statsSnapshot(observation(), Map.of(Metric.CONTRIBUTORS, 3L), List.of("alice"));
+    doReturn(Optional.of(repository())).when(catalog).findById(REPOSITORY_ID);
+    doReturn(new CatalogSnapshotApply.StatsApplyResult(REPOSITORY_ID, observation(), List.of()))
+        .when(catalog)
+        .applyStats(REPOSITORY_ID, snapshot);
+
+    applier.apply(task, job, successResult(TaskType.STATS, snapshot));
+
+    verify(stats)
+        .applyDaily(
+            eq(REPOSITORY_ID),
+            eq(job.businessDate()),
+            anyInt(),
+            any(),
+            anyInt(),
+            anyInt(),
+            anyInt(),
+            eq(List.of("alice")));
+    verify(watches).sync(REPOSITORY_ID);
+    verify(history).ensureLegacyRun(REPOSITORY_ID, job.businessDate());
+  }
+
+  private Map<String, Object> taskMap(UUID publicId) {
+    Map<String, Object> task = new HashMap<>();
+    task.put("id", 7L);
+    task.put("repository_id", REPOSITORY_ID);
+    if (publicId != null) {
+      task.put("public_id", publicId);
+    }
+    task.put("target_key", "query:11");
+    task.put("configuration_snapshot", "{}");
+    return task;
+  }
+
+  private static JobRequest job(TaskType type) {
+    UUID requestId = UUID.randomUUID();
+    UUID jobId = UUID.randomUUID();
+    UUID attemptId = UUID.randomUUID();
+    LocalDate date = LocalDate.parse("2026-06-01");
+    Instant deadline = NOW.plusSeconds(3600);
+    AuthorizationScope authority =
+        new AuthorizationScope(UUID.randomUUID().toString(), "github-main");
+    RepositoryTarget target = new RepositoryTarget("202", "owner", "repo");
+    return switch (type) {
+      case DISCOVER_REPOSITORIES ->
+          new JobRequest(
+              VERSION,
+              requestId,
+              jobId,
+              attemptId,
+              type,
+              null,
+              date,
+              1,
+              Parameters.repository(),
+              "rgm-results",
+              deadline,
+              authority);
+      case CHECK_GITHUB_ACCESS ->
+          new JobRequest(
+              VERSION,
+              requestId,
+              jobId,
+              attemptId,
+              type,
+              null,
+              date,
+              1,
+              new Parameters("orbit", null, null, 50, null, null, true),
+              "rgm-results",
+              deadline,
+              authority);
+      case SEARCH_QUERY ->
+          new JobRequest(
+              VERSION,
+              requestId,
+              jobId,
+              attemptId,
+              type,
+              target,
+              date,
+              1,
+              new Parameters("stars:>1", null, null, 50, "stars", "desc", true),
+              "rgm-results",
+              deadline);
+      default ->
+          new JobRequest(
+              VERSION,
+              requestId,
+              jobId,
+              attemptId,
+              type,
+              target,
+              date,
+              1,
+              Parameters.repository(),
+              "rgm-results",
+              deadline);
+    };
+  }
+
+  private static ResultDelivery successResult(TaskType type, Snapshot snapshot) {
+    return new ResultDelivery(
+        VERSION,
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        type,
+        "202",
+        JobState.SUCCEEDED,
+        snapshot,
+        null);
+  }
+
+  private static ResultDelivery failedResult(TaskType type, ErrorCode code, String message) {
+    return new ResultDelivery(
+        VERSION,
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        type,
+        "202",
+        JobState.FAILED,
+        null,
+        new Failure(code, false, message, null));
+  }
+
+  private static Repository repository() {
+    return new Repository(
+        REPOSITORY_ID,
+        202L,
+        1L,
+        "repo",
+        "owner/repo",
+        "d",
+        "PUBLIC",
+        "main",
+        "Java",
+        false,
+        false,
+        10,
+        1,
+        2,
+        0,
+        0,
+        true,
+        NOW,
+        NOW,
+        NOW,
+        NOW,
+        NOW,
+        NOW,
+        NOW,
+        NOW);
+  }
+
+  private static Snapshot statsSnapshot(
+      RepositoryObservation repository, Map<Metric, Long> metrics, List<String> contributors) {
+    return new Snapshot(
+        NOW,
+        true,
+        metrics,
+        contributors,
+        List.of(),
+        List.of(),
+        List.of(),
+        null,
+        null,
+        repository,
+        List.of(),
+        null,
+        null,
+        null,
+        null,
+        false,
+        false,
+        false,
+        null,
+        List.of(),
+        List.of(),
+        List.of(),
+        List.of(),
+        null,
+        null,
+        0,
+        List.of(),
+        null);
+  }
+
+  private static RepositoryObservation observation() {
+    return new RepositoryObservation(
+        "202",
+        "demo",
+        "owner/repo",
+        "d",
+        false,
+        "PUBLIC",
+        "main",
+        "Java",
+        false,
+        false,
+        10L,
+        1L,
+        2L,
+        0L,
+        "https://github.com/owner/repo",
+        NOW,
+        NOW,
+        NOW,
+        null,
+        List.of(),
+        null,
+        null);
+  }
+}

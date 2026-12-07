@@ -5,6 +5,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.collector.model.CollectionContext;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.Objects;
 
 /** Routes an assigned job type to its collection handler. */
 final class TaskTypeDispatcher {
@@ -16,7 +17,22 @@ final class TaskTypeDispatcher {
   private final Map<TaskType, Handler> handlers = new EnumMap<>(TaskType.class);
 
   TaskTypeDispatcher put(TaskType type, Handler handler) {
+    Objects.requireNonNull(type, "type");
+    Objects.requireNonNull(handler, "handler");
+    if (handlers.containsKey(type)) {
+      throw new IllegalStateException("Duplicate handler for task type: " + type);
+    }
     handlers.put(type, handler);
+    return this;
+  }
+
+  /** Fails closed when any {@link TaskType} lacks a registered handler. */
+  TaskTypeDispatcher requireComplete() {
+    for (TaskType type : TaskType.values()) {
+      if (!handlers.containsKey(type)) {
+        throw new IllegalStateException("Missing handler for task type: " + type);
+      }
+    }
     return this;
   }
 

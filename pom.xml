@@ -226,11 +226,9 @@
           </outputFormats>
           <timestampedReports>false</timestampedReports>
           <!--
-            STRONGER mutators. Default floor is 60% for focused modules
-            (collector-contracts, github-collector). Backend overrides to 0 and
-            enforces badges / owner-access / cabinet gates on mutations.xml after
-            its unified verify PIT (issue #257) — a whole-backend 47% must not
-            fail Maven before those zone gates run.
+            STRONGER mutators. Default floor is 60% (issue #262 restores backend to
+            the same parent threshold). Zone floors for badges / owner-access /
+            cabinet remain enforced on mutations.xml after unified verify PIT.
             Analyzer/execution failures remain visible (no blanket skip/ignore).
           -->
           <mutationThreshold>${pitest.mutation.threshold}</mutationThreshold>

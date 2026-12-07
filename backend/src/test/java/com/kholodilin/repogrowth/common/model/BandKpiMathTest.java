@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.kholodilin.repogrowth.common.model.BandKpiMath.DayMode;
 import com.kholodilin.repogrowth.common.model.BandKpiMath.RankPoint;
 import com.kholodilin.repogrowth.common.model.BandKpiMath.RankSample;
+import com.kholodilin.repogrowth.common.model.kpi.DataStatus;
 import com.kholodilin.repogrowth.common.model.period.Period;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -130,6 +132,74 @@ class BandKpiMathTest {
     RankSample empty = sample(1, true, null, List.of());
     assertThat(BandKpiMath.bandKpi(List.of(empty), 3, Period.D7, TODAY, DayMode.STRICT_DAY).value())
         .isNull();
+  }
+
+  @Test
+  void inBandTreatsNullAndOutOfRangePositionsAsOutside() {
+    RankSample nullRank = sample(1, true, null, List.of(new RankPoint(TODAY, null)));
+    RankSample aboveBand = sample(2, true, 4, List.of(new RankPoint(TODAY, 4)));
+    RankSample inBand = sample(3, true, 2, List.of(new RankPoint(TODAY, 2)));
+    var kpi =
+        BandKpiMath.bandKpi(
+            List.of(nullRank, aboveBand, inBand), 3, Period.D7, TODAY, DayMode.CARRY_FORWARD);
+    assertThat(kpi.value()).isEqualTo(1);
+    assertThat(kpi.series().get(kpi.series().size() - 1)).isEqualTo(1);
+  }
+
+  @Test
+  void rankOnBandBoundaryCountsInsideBandOnly() {
+    RankSample top = sample(1, true, 1, List.of(new RankPoint(TODAY, 1)));
+    RankSample edge = sample(2, true, 3, List.of(new RankPoint(TODAY, 3)));
+    RankSample outside = sample(3, true, 4, List.of(new RankPoint(TODAY, 4)));
+    assertThat(
+            BandKpiMath.bandKpi(
+                    List.of(top, edge, outside), 3, Period.D7, TODAY, DayMode.STRICT_DAY)
+                .value())
+        .isEqualTo(2);
+  }
+
+  @Test
+  void carryForwardWithNoSamplesReportsZeroCurrent() {
+    assertThat(BandKpiMath.bandKpi(List.of(), 5, Period.D7, TODAY, DayMode.CARRY_FORWARD).value())
+        .isZero();
+  }
+
+  @Test
+  void countAsOfUsesLatestPointOnOrBeforeTargetDay() {
+    RankSample topic =
+        sample(
+            1,
+            true,
+            2,
+            List.of(
+                new RankPoint(TODAY.minusDays(10), 8),
+                new RankPoint(TODAY.minusDays(4), 4),
+                new RankPoint(TODAY.minusDays(1), 2)));
+    var kpi = BandKpiMath.bandKpi(List.of(topic), 5, Period.D7, TODAY, DayMode.CARRY_FORWARD);
+    assertThat(kpi.absoluteChange()).isEqualTo(1);
+    assertThat(kpi.series().get(kpi.series().size() - 1)).isEqualTo(1);
+    assertThat(kpi.series().get(kpi.series().size() - 3)).isEqualTo(1);
+  }
+
+  @Test
+  void toKpiValueMapsMissingAndCompleteBands() {
+    var missing = BandKpiMath.toKpiValue(new BandKpiMath.BandKpi(null, null, null, List.of()));
+    assertThat(missing.dataStatus()).isEqualTo(DataStatus.MISSING);
+    assertThat(missing.value()).isNull();
+
+    var complete = BandKpiMath.toKpiValue(new BandKpiMath.BandKpi(3, 1, 50.0, List.of(1, 2, 3)));
+    assertThat(complete.dataStatus()).isEqualTo(DataStatus.COMPLETE);
+    assertThat(complete.value()).isEqualTo(BigDecimal.valueOf(3));
+    assertThat(complete.change().absolute()).isEqualTo(BigDecimal.ONE);
+    assertThat(complete.change().percent()).isEqualTo(BigDecimal.valueOf(50.0));
+  }
+
+  @Test
+  void strictDayRequiresObservationOnEachTrackedDay() {
+    RankSample onlyYesterday = sample(1, true, 2, List.of(new RankPoint(TODAY.minusDays(1), 2)));
+    var kpi = BandKpiMath.bandKpi(List.of(onlyYesterday), 3, Period.D7, TODAY, DayMode.STRICT_DAY);
+    assertThat(kpi.series().get(kpi.series().size() - 1)).isNull();
+    assertThat(kpi.series().get(kpi.series().size() - 2)).isEqualTo(1);
   }
 
   private static RankSample sample(

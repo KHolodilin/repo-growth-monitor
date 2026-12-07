@@ -59,7 +59,8 @@ public final class AssignedTaskCollectionService {
             .put(TaskType.REFERRERS, this::collectPopularSources)
             .put(TaskType.POPULAR_PATHS, this::collectPopularSources)
             .put(TaskType.SEARCH_QUERY, searches::collect)
-            .put(TaskType.TOPIC_WATCH, searches::collect);
+            .put(TaskType.TOPIC_WATCH, searches::collect)
+            .requireComplete();
   }
 
   private static final class TrafficAcc {

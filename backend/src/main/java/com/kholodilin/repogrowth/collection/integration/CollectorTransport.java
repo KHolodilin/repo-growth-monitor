@@ -65,9 +65,7 @@ public class CollectorTransport {
               .header(CollectorHttpHeaders.IDEMPOTENCY_KEY, claim.attemptId().toString())
               .contentType(MediaType.APPLICATION_JSON)
               .body(request)
-              .exchange((req, response) ->
-                  CollectorDispatchExchange.requireCreated(
-                      response, response.bodyTo(JobAccepted.class)));
+              .exchange((req, response) -> CollectorDispatchExchange.requireCreated(response));
       return new SendResult.Accepted(accepted);
     } catch (RuntimeException error) {
       return CollectorDispatchExchange.failure(error, clock);
