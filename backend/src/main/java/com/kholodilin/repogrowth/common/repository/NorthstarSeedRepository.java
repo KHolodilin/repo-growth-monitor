@@ -368,30 +368,33 @@ public class NorthstarSeedRepository {
       long repositoryId, long definitionId, boolean topics, NorthstarRankDay day) {
     String table = topics ? "topic_run" : "search_run";
     String fk = topics ? "topic_watch_id" : "search_query_id";
-    jdbc.sql(
-            """
-            INSERT INTO %s (
-              %s, repository_id, business_date, status,
-              started_at, completed_at, snapshot_at, total_count, tracked_repository_position,
-              public_scope_verified
-            ) VALUES (
-              :definitionId, :repositoryId, :businessDate, 'SUCCESS',
-              :snapshotAt, :snapshotAt, :snapshotAt, :totalCount, :position,
-              TRUE
-            )
-            ON CONFLICT (%s, business_date) DO UPDATE SET
-              status = 'SUCCESS',
-              started_at = EXCLUDED.started_at,
-              completed_at = EXCLUDED.completed_at,
-              snapshot_at = EXCLUDED.snapshot_at,
-              total_count = EXCLUDED.total_count,
-              tracked_repository_position = EXCLUDED.tracked_repository_position,
-              public_scope_verified = TRUE,
-              error_code = NULL,
-              error_message = NULL,
-              updated_at = NOW()
-            """
-                .formatted(table, fk, fk))
+    // Avoid String.formatted on a multiline SQL text block: SpotBugs flags \n in format strings.
+    String sql =
+        """
+        INSERT INTO __TABLE__ (
+          __FK__, repository_id, business_date, status,
+          started_at, completed_at, snapshot_at, total_count, tracked_repository_position,
+          public_scope_verified
+        ) VALUES (
+          :definitionId, :repositoryId, :businessDate, 'SUCCESS',
+          :snapshotAt, :snapshotAt, :snapshotAt, :totalCount, :position,
+          TRUE
+        )
+        ON CONFLICT (__FK__, business_date) DO UPDATE SET
+          status = 'SUCCESS',
+          started_at = EXCLUDED.started_at,
+          completed_at = EXCLUDED.completed_at,
+          snapshot_at = EXCLUDED.snapshot_at,
+          total_count = EXCLUDED.total_count,
+          tracked_repository_position = EXCLUDED.tracked_repository_position,
+          public_scope_verified = TRUE,
+          error_code = NULL,
+          error_message = NULL,
+          updated_at = NOW()
+        """
+            .replace("__TABLE__", table)
+            .replace("__FK__", fk);
+    jdbc.sql(sql)
         .param("definitionId", definitionId)
         .param("repositoryId", repositoryId)
         .param("businessDate", day.businessDate())
