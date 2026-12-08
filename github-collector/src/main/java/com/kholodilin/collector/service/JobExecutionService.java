@@ -9,7 +9,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -18,7 +17,6 @@ import tools.jackson.databind.json.JsonMapper;
  * from semantic collection errors. No HTTP status code is interpreted here.
  */
 @Slf4j
-@RequiredArgsConstructor
 public final class JobExecutionService implements AutoCloseable {
   private final JobQueue queue;
   private final AssignedTaskCollectionService collector;
@@ -26,14 +24,45 @@ public final class JobExecutionService implements AutoCloseable {
   private final RetrySettings githubRetry;
   private final JsonMapper json;
   private final Clock clock;
-  private final ScheduledExecutorService heartbeats =
-      Executors.newScheduledThreadPool(
-          1,
-          r -> {
-            Thread t = new Thread(r, "collector-lease-heartbeat");
-            t.setDaemon(true);
-            return t;
-          });
+  private final ScheduledExecutorService heartbeats;
+
+  public JobExecutionService(
+      JobQueue queue,
+      AssignedTaskCollectionService collector,
+      ExecutionSettings settings,
+      RetrySettings githubRetry,
+      JsonMapper json,
+      Clock clock) {
+    this(queue, collector, settings, githubRetry, json, clock, defaultHeartbeats());
+  }
+
+  /** Package-visible for tests that drive heartbeats with a controllable scheduler. */
+  JobExecutionService(
+      JobQueue queue,
+      AssignedTaskCollectionService collector,
+      ExecutionSettings settings,
+      RetrySettings githubRetry,
+      JsonMapper json,
+      Clock clock,
+      ScheduledExecutorService heartbeats) {
+    this.queue = queue;
+    this.collector = collector;
+    this.settings = settings;
+    this.githubRetry = githubRetry;
+    this.json = json;
+    this.clock = clock;
+    this.heartbeats = heartbeats;
+  }
+
+  private static ScheduledExecutorService defaultHeartbeats() {
+    return Executors.newScheduledThreadPool(
+        1,
+        r -> {
+          Thread t = new Thread(r, "collector-lease-heartbeat");
+          t.setDaemon(true);
+          return t;
+        });
+  }
 
   public boolean poll(String owner) {
     var pending = queue.claim(owner, settings.lease());

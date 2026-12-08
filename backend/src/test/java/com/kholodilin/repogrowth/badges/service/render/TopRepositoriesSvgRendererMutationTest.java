@@ -79,8 +79,14 @@ class TopRepositoriesSvgRendererMutationTest {
     int height = Integer.parseInt(attr(svg, "height=\"(\\d+)\""));
     assertThat(height).isBetween(280, 400);
     assertThat(svg).contains("height=\"" + height + "\"");
+    assertThat(svg).contains("viewBox=\"0 0 360 " + height + "\"");
     // Card chrome inset: bottom stroke under footer must remain inside the viewBox.
     assertThat(svg).contains("x=\"0.5\" y=\"0.5\" width=\"359\" height=\"" + (height - 1) + "\"");
+
+    int lastRowY = firstYAfter(svg, ">19</text>");
+    int footerY = firstYAfter(svg, "Repo Growth Monitor");
+    assertThat(footerY).isGreaterThan(lastRowY);
+    assertAllSampledYInsideViewBox(svg, height, lastRowY, footerY, nameY, barY);
   }
 
   @Test
@@ -334,5 +340,22 @@ class TopRepositoriesSvgRendererMutationTest {
     }
     assertThat(y).isGreaterThan(0);
     return y;
+  }
+
+  private static void assertAllSampledYInsideViewBox(String svg, int height, int... samples) {
+    Matcher m = Pattern.compile("\\by=\"(-?\\d+(?:\\.\\d+)?)\"").matcher(svg);
+    int count = 0;
+    while (m.find()) {
+      double y = Double.parseDouble(m.group(1));
+      assertThat(y)
+          .as("sampled y=%s must stay strictly inside viewBox height %s", y, height)
+          .isGreaterThan(0)
+          .isLessThan(height);
+      count++;
+    }
+    assertThat(count).isGreaterThan(10);
+    for (int y : samples) {
+      assertThat(y).isGreaterThan(0).isLessThan(height);
+    }
   }
 }

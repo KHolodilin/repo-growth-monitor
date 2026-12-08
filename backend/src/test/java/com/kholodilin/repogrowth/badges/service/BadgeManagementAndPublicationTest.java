@@ -3,11 +3,16 @@ package com.kholodilin.repogrowth.badges.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -28,6 +33,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import tools.jackson.databind.json.JsonMapper;
 
 class BadgeManagementAndPublicationTest {
@@ -42,25 +48,9 @@ class BadgeManagementAndPublicationTest {
         new BadgeManagementService(badges, codec, validator, idempotency);
 
     ProfileBadgeConfig config = ProfileBadgeConfig.defaults();
-    BadgeRecord created =
-        new BadgeRecord(
-            5L,
-            "abc",
-            1L,
-            null,
-            null,
-            BadgeType.PROFILE,
-            BadgeTheme.LIGHT,
-            Period.D30,
-            codec.write(config),
-            true,
-            0,
-            0,
-            0,
-            Instant.EPOCH,
-            Instant.EPOCH);
+    ArgumentCaptor<String> publicId = ArgumentCaptor.forClass(String.class);
     when(badges.insert(
-            anyString(),
+            publicId.capture(),
             eq(1L),
             isNull(),
             isNull(),
@@ -69,13 +59,32 @@ class BadgeManagementAndPublicationTest {
             eq("30d"),
             anyString(),
             eq(true)))
-        .thenReturn(created);
+        .thenAnswer(inv -> {
+          String id = inv.getArgument(0);
+          return new BadgeRecord(
+              5L,
+              id,
+              1L,
+              null,
+              null,
+              BadgeType.PROFILE,
+              BadgeTheme.LIGHT,
+              Period.D30,
+              codec.write(config),
+              true,
+              0,
+              0,
+              0,
+              Instant.EPOCH,
+              Instant.EPOCH);
+        });
+    BadgeRecord created =
+        management.create(
+            1L, 7L, null, BadgeType.PROFILE, BadgeTheme.LIGHT, Period.D30, null, config, null);
+    assertThat(publicId.getValue()).hasSize(24).matches("[0-9a-f]{24}");
+    assertThat(created.publicId()).isEqualTo(publicId.getValue());
     when(badges.listByOwner(1L)).thenReturn(List.of(created));
     assertThat(management.list(1L)).containsExactly(created);
-    assertThat(
-            management.create(
-                1L, 7L, null, BadgeType.PROFILE, BadgeTheme.LIGHT, Period.D30, null, config, null))
-        .isEqualTo(created);
     assertThat(management.configOf(created)).isInstanceOf(ProfileBadgeConfig.class);
     assertThat(management.nameOf(created)).isNull();
 
@@ -89,18 +98,10 @@ class BadgeManagementAndPublicationTest {
             })
         .when(call)
         .execute(eq(BadgeRecord.class), any());
-    assertThat(
-            management.create(
-                1L,
-                7L,
-                "idem-1",
-                BadgeType.PROFILE,
-                BadgeTheme.LIGHT,
-                Period.D30,
-                null,
-                config,
-                null))
-        .isEqualTo(created);
+    BadgeRecord idempotent =
+        management.create(
+            1L, 7L, "idem-1", BadgeType.PROFILE, BadgeTheme.LIGHT, Period.D30, null, config, null);
+    assertThat(idempotent.publicId()).hasSize(24).matches("[0-9a-f]{24}");
 
     when(badges.findById(5L)).thenReturn(Optional.of(created));
     when(badges.update(eq(5L), eq(1L), eq(BadgeTheme.DARK), eq("7d"), anyString(), isNull()))
@@ -114,6 +115,36 @@ class BadgeManagementAndPublicationTest {
         .isInstanceOf(ApiException.class);
     when(badges.findById(99L)).thenReturn(Optional.empty());
     assertThatThrownBy(() -> management.get(99L)).isInstanceOf(ApiException.class);
+  }
+
+  @Test
+  void validationFailureNeverPersists() {
+    BadgeJdbcRepository badges = mock(BadgeJdbcRepository.class);
+    BadgeConfigCodec codec = new BadgeConfigCodec(JsonMapper.builder().build());
+    BadgeConfigValidator validator = mock(BadgeConfigValidator.class);
+    IdempotencyService idempotency = mock(IdempotencyService.class);
+    BadgeManagementService management =
+        new BadgeManagementService(badges, codec, validator, idempotency);
+    ProfileBadgeConfig config = ProfileBadgeConfig.defaults();
+    doThrow(ApiException.validation("bad config"))
+        .when(validator)
+        .validate(BadgeType.PROFILE, config, 1L, null, Period.D30);
+
+    assertThatThrownBy(() ->
+            management.create(
+                1L, 7L, null, BadgeType.PROFILE, BadgeTheme.LIGHT, Period.D30, null, config, null))
+        .isInstanceOf(ApiException.class);
+    verify(badges, never())
+        .insert(
+            anyString(),
+            anyLong(),
+            nullable(Long.class),
+            nullable(Long.class),
+            any(),
+            any(),
+            anyString(),
+            anyString(),
+            anyBoolean());
   }
 
   @Test

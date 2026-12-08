@@ -2,6 +2,7 @@ package com.kholodilin.collector.repository;
 
 import com.kholodilin.collector.model.PayloadTooLarge;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -9,15 +10,21 @@ import java.util.concurrent.ConcurrentHashMap;
 /** Process-local observation checkpoints for one RUNNING observation job. */
 public final class InMemoryObservationStore implements ObservationStore {
   private final int maximum;
+  private final Clock clock;
   private final ConcurrentHashMap<Long, ConcurrentHashMap<String, Entry>> byJob =
       new ConcurrentHashMap<>();
   private final ConcurrentHashMap<Long, Instant> first = new ConcurrentHashMap<>();
   private final ConcurrentHashMap<Long, Object> locks = new ConcurrentHashMap<>();
 
   public InMemoryObservationStore(int maximum) {
+    this(maximum, Clock.systemUTC());
+  }
+
+  public InMemoryObservationStore(int maximum, Clock clock) {
     if (maximum < 256)
       throw new IllegalArgumentException("Observation maximum must be at least 256 bytes");
     this.maximum = maximum;
+    this.clock = Objects.requireNonNull(clock);
   }
 
   private record Entry(String payload, int bytes, Instant observedAt) {}
@@ -51,7 +58,7 @@ public final class InMemoryObservationStore implements ObservationStore {
               .mapToLong(e -> e.getValue().bytes())
               .sum();
       if (existing + bytes > maximum) throw new PayloadTooLarge();
-      Instant at = Instant.now();
+      Instant at = clock.instant();
       map.put(observationKey, new Entry(payload, bytes, at));
       first.putIfAbsent(observationJobId, at);
     }
@@ -71,6 +78,6 @@ public final class InMemoryObservationStore implements ObservationStore {
 
   @Override
   public Instant firstObserved(long observationJobId) {
-    return first.getOrDefault(observationJobId, Instant.now());
+    return first.getOrDefault(observationJobId, clock.instant());
   }
 }

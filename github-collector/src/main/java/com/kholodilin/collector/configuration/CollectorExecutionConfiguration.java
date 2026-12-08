@@ -14,7 +14,6 @@ import com.kholodilin.collector.service.JobExecutionService;
 import com.kholodilin.collector.service.ObservationCheckpoint;
 import com.kholodilin.collector.service.collection.AssignedTaskCollectionService;
 import java.time.Clock;
-import java.util.concurrent.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -91,39 +90,11 @@ public class CollectorExecutionConfiguration {
 
   @Bean
   SmartLifecycle collectorExecutionLoop(JobExecutionService executor, ExecutionSettings settings) {
-    return new SmartLifecycle() {
-      private ScheduledExecutorService loop;
-      private volatile boolean running;
-
-      public void start() {
-        running = true;
-        loop =
-            Executors.newSingleThreadScheduledExecutor(r -> {
-              Thread t = new Thread(r, "collector-assigned-execution");
-              t.setDaemon(true);
-              return t;
-            });
-        loop.scheduleWithFixedDelay(
-            () -> {
-              try {
-                executor.poll("collector-executor");
-              } catch (RuntimeException error) {
-                log.warn("Collector execution loop failed; continuing", error);
-              }
-            },
-            0,
-            settings.pollInterval().toMillis(),
-            TimeUnit.MILLISECONDS);
-      }
-
-      public void stop() {
-        running = false;
-        if (loop != null) loop.shutdownNow();
-      }
-
-      public boolean isRunning() {
-        return running;
-      }
-    };
+    return new CollectorBackgroundLoop(
+        "collector-assigned-execution",
+        settings.pollInterval(),
+        () -> executor.poll("collector-executor"),
+        log,
+        "Collector execution loop failed; continuing");
   }
 }

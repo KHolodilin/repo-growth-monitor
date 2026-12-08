@@ -4,7 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.kholodilin.collector.model.PayloadTooLarge;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import org.junit.jupiter.api.Test;
 
 class InMemoryObservationStoreTest {
@@ -23,18 +26,21 @@ class InMemoryObservationStoreTest {
   }
 
   @Test
-  void firstObservedIsStableUntilTheLastCheckpointIsRemoved() throws Exception {
-    var store = new InMemoryObservationStore(1024);
+  void firstObservedIsStableUntilTheLastCheckpointIsRemoved() {
+    Instant t0 = Instant.parse("2026-06-01T12:00:00Z");
+    MutableClock clock = new MutableClock(t0);
+    var store = new InMemoryObservationStore(1024, clock);
 
     store.save(1, "a", "1");
     Instant first = store.firstObserved(1);
-    Thread.sleep(5);
+    clock.advance(ChronoUnit.SECONDS.getDuration().multipliedBy(5));
     store.save(1, "b", "2");
 
     assertThat(store.firstObserved(1)).isEqualTo(first);
     store.remove(1, "a");
     assertThat(store.firstObserved(1)).isEqualTo(first);
     store.remove(1, "b");
+    assertThat(store.firstObserved(1)).isEqualTo(clock.instant());
     assertThat(store.firstObserved(1)).isAfter(first);
   }
 
@@ -64,5 +70,33 @@ class InMemoryObservationStoreTest {
     assertThatThrownBy(() -> store.find(1, "")).isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> new InMemoryObservationStore(255))
         .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  /** Controllable clock for deterministic firstObserved assertions. */
+  private static final class MutableClock extends Clock {
+    private Instant instant;
+
+    MutableClock(Instant instant) {
+      this.instant = instant;
+    }
+
+    void advance(java.time.Duration by) {
+      instant = instant.plus(by);
+    }
+
+    @Override
+    public ZoneOffset getZone() {
+      return ZoneOffset.UTC;
+    }
+
+    @Override
+    public Clock withZone(java.time.ZoneId zone) {
+      return this;
+    }
+
+    @Override
+    public Instant instant() {
+      return instant;
+    }
   }
 }

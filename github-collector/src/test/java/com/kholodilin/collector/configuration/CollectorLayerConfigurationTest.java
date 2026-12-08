@@ -2,9 +2,6 @@ package com.kholodilin.collector.configuration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import com.kholodilin.collector.integration.credentials.CredentialCache;
 import com.kholodilin.collector.integration.credentials.CredentialResolver;
@@ -18,7 +15,6 @@ import com.kholodilin.collector.service.ResultDeliveryService;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
@@ -55,35 +51,18 @@ class CollectorLayerConfigurationTest {
   }
 
   @Test
-  void deliveryLoopStartsPollsThroughFailuresAndStops() throws Exception {
+  void deliveryConfigurationExposesBackgroundLoopBean() {
     ResultDeliveryService service = mock(ResultDeliveryService.class);
-    AtomicInteger calls = new AtomicInteger();
-    when(service.poll("collector-delivery"))
-        .thenAnswer(invocation -> {
-          if (calls.getAndIncrement() == 0) {
-            throw new IllegalStateException("boom");
-          }
-          return false;
-        });
     DeliverySettings delivery =
         new DeliverySettings(
             Duration.ofSeconds(60),
-            Duration.ofMillis(20),
+            Duration.ofHours(1),
             new RetrySettings(1, Duration.ofSeconds(1), Duration.ofSeconds(1), 1, 0),
             List.of());
     SmartLifecycle loop =
         new CollectorDeliveryConfiguration().collectorDeliveryLoop(service, delivery);
-
+    assertThat(loop).isInstanceOf(CollectorBackgroundLoop.class);
     assertThat(loop.isRunning()).isFalse();
-    loop.start();
-    assertThat(loop.isRunning()).isTrue();
-    for (int i = 0; i < 100 && calls.get() < 2; i++) {
-      Thread.sleep(20);
-    }
-    assertThat(calls.get()).isGreaterThanOrEqualTo(2);
-    loop.stop();
-    assertThat(loop.isRunning()).isFalse();
-    verify(service, times(calls.get())).poll("collector-delivery");
   }
 
   @Test

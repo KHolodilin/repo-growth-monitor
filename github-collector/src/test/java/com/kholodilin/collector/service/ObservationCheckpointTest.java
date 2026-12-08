@@ -7,15 +7,37 @@ import com.kholodilin.collector.model.PayloadTooLarge;
 import com.kholodilin.collector.model.github.RepositoryObservation;
 import com.kholodilin.collector.repository.InMemoryObservationStore;
 import com.kholodilin.collector.repository.ObservationStore;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 class ObservationCheckpointTest {
   JsonMapper json = JsonMapper.builder().build();
-  ObservationStore store = new InMemoryObservationStore(1024);
+  AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-06-01T12:00:00Z"));
+  Clock clock =
+      new Clock() {
+        @Override
+        public ZoneOffset getZone() {
+          return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(java.time.ZoneId zone) {
+          return this;
+        }
+
+        @Override
+        public Instant instant() {
+          return now.get();
+        }
+      };
+  ObservationStore store = new InMemoryObservationStore(1024, clock);
   ObservationCheckpoint checkpoint = new ObservationCheckpoint(store, json);
   CollectionContext context = new CollectionContext("rgm", 7);
 
@@ -88,15 +110,16 @@ class ObservationCheckpointTest {
   }
 
   @Test
-  void firstObservedStaysStableAcrossKeysAndResetsWhenEmpty() throws Exception {
+  void firstObservedStaysStableAcrossKeysAndResetsWhenEmpty() {
     checkpoint.get(context, "repository", RepositoryObservation.class, () -> observation(0));
     Instant first = checkpoint.observedAt(context);
-    Thread.sleep(5);
+    now.set(first.plus(Duration.ofSeconds(5)));
     checkpoint.get(context, "readme", Boolean.class, () -> Boolean.TRUE);
 
     assertThat(checkpoint.observedAt(context)).isEqualTo(first);
     checkpoint.invalidate(context, "repository");
     checkpoint.invalidate(context, "readme");
+    assertThat(checkpoint.observedAt(context)).isEqualTo(now.get());
     assertThat(checkpoint.observedAt(context)).isAfter(first);
   }
 

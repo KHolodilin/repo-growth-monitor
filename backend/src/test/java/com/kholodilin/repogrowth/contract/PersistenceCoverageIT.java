@@ -186,14 +186,53 @@ class PersistenceCoverageIT extends AbstractPostgresTest {
     searchRunJdbcRepository.insertIgnore(query.id(), repository.id(), today.minusDays(1));
     searchRunJdbcRepository.insertIgnore(query.id(), repository.id(), today);
     searchRunJdbcRepository.markMissedDays(today, 30);
+    assertThat(searchRunJdbcRepository.find(query.id(), today).orElseThrow().status())
+        .isEqualTo(SearchRunStatus.READY);
+
     var claimed = searchRunJdbcRepository.claim("worker", Duration.ofMinutes(5)).orElseThrow();
+    assertThat(claimed.status()).isEqualTo(SearchRunStatus.RUNNING);
+
     searchRunJdbcRepository.markSuccess(claimed.id(), 10, 2);
+    assertThat(searchRunJdbcRepository.findById(claimed.id()).orElseThrow().status())
+        .isEqualTo(SearchRunStatus.SUCCESS);
+    assertThat(searchRunJdbcRepository.findById(claimed.id()).orElseThrow().totalCount())
+        .isEqualTo(10);
+    assertThat(
+            searchRunJdbcRepository
+                .findById(claimed.id())
+                .orElseThrow()
+                .trackedRepositoryPosition())
+        .isEqualTo(2);
+
     searchRunJdbcRepository.markEnrichment(claimed.id(), "SUCCESS");
+    assertThat(searchRunJdbcRepository.findById(claimed.id()).orElseThrow().enrichmentStatus())
+        .isEqualTo("SUCCESS");
+
     searchRunJdbcRepository.requeueCompleted(claimed.id());
+    assertThat(searchRunJdbcRepository.findById(claimed.id()).orElseThrow().status())
+        .isEqualTo(SearchRunStatus.READY);
+
     searchRunJdbcRepository.markRetry(
         claimed.id(), Instant.parse("2026-09-23T07:00:00Z"), "RATE", "slow");
+    assertThat(searchRunJdbcRepository.findById(claimed.id()).orElseThrow().status())
+        .isEqualTo(SearchRunStatus.RETRY);
+    assertThat(searchRunJdbcRepository.findById(claimed.id()).orElseThrow().errorCode())
+        .isEqualTo("RATE");
+
     searchRunJdbcRepository.markFailed(claimed.id(), "RATE", "slow");
+    assertThat(searchRunJdbcRepository.findById(claimed.id()).orElseThrow().status())
+        .isEqualTo(SearchRunStatus.FAILED);
+
     searchRunJdbcRepository.releaseClaim(claimed.id(), SearchRunStatus.READY);
+    assertThat(searchRunJdbcRepository.findById(claimed.id()).orElseThrow().status())
+        .isEqualTo(SearchRunStatus.READY);
+
+    searchRunJdbcRepository.upsertFailed(query.id(), repository.id(), today, "UPSERT", "failed");
+    assertThat(searchRunJdbcRepository.find(query.id(), today).orElseThrow().status())
+        .isEqualTo(SearchRunStatus.FAILED);
+    assertThat(searchRunJdbcRepository.find(query.id(), today).orElseThrow().errorCode())
+        .isEqualTo("UPSERT");
+
     assertThat(
             searchRunJdbcRepository
                 .find(query.id(), today.minusDays(1))
@@ -205,7 +244,7 @@ class PersistenceCoverageIT extends AbstractPostgresTest {
     assertThat(searchRunJdbcRepository.latest(query.id())).isPresent();
     assertThat(searchRunJdbcRepository.latestSnapshot(query.id())).isNotNull();
     assertThat(searchRunJdbcRepository.missedDates(query.id())).isNotNull();
-    assertThat(searchRunJdbcRepository.countByStatus(SearchRunStatus.READY)).isNotNegative();
+    assertThat(searchRunJdbcRepository.countByStatus(SearchRunStatus.FAILED)).isPositive();
 
     SearchResult row =
         new SearchResult(

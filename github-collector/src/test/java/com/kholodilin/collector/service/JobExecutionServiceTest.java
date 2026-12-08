@@ -12,6 +12,8 @@ import com.kholodilin.collector.service.collection.AssignedTaskCollectionService
 import java.net.URI;
 import java.time.*;
 import java.util.*;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.*;
 import org.mockito.ArgumentCaptor;
 import tools.jackson.databind.json.JsonMapper;
@@ -22,7 +24,8 @@ class JobExecutionServiceTest {
   JsonMapper json = JsonMapper.builder().build();
   static final RetrySettings RETRY =
       new RetrySettings(5, Duration.ofSeconds(5), Duration.ofMinutes(5), 2.0, 0.2);
-  static final Clock CLOCK = Clock.systemUTC();
+  static final Instant NOW = Instant.parse("2026-12-08T12:00:00Z");
+  static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
   ExecutionSettings properties = settings(Duration.ofMinutes(1), Duration.ofSeconds(10));
 
   static ExecutionSettings settings(Duration lease, Duration requestTimeout) {
@@ -44,11 +47,11 @@ class JobExecutionServiceTest {
           UUID.randomUUID(),
           TaskType.STATS,
           new RepositoryTarget("202", "owner", "repo"),
-          LocalDate.now(),
+          LocalDate.of(2026, 12, 8),
           1,
           Parameters.repository(),
           "rgm-results",
-          Instant.now().plusSeconds(3600));
+          NOW.plusSeconds(3600));
   JobQueue.Lease lease =
       new JobQueue.Lease(
           1,
@@ -146,44 +149,55 @@ class JobExecutionServiceTest {
   }
 
   @Test
-  void longWorkRenewsLeaseAndLostOwnershipPreventsCompletion() throws Exception {
+  void longWorkRenewsLeaseAndLostOwnershipPreventsCompletion() {
     var shortLease = settings(Duration.ofMillis(90), Duration.ofMillis(20));
-    var renewed = new java.util.concurrent.CountDownLatch(2);
-    when(queue.renew(any(), any()))
-        .thenAnswer(invocation -> {
-          renewed.countDown();
-          return true;
-        });
+    AtomicReference<Runnable> heartbeat = new AtomicReference<>();
+    ScheduledExecutorService controllable = controllableHeartbeats(heartbeat);
+
+    when(queue.renew(any(), any())).thenReturn(true);
     when(collector.collect(any(CollectionContext.class), eq(job)))
         .thenAnswer(invocation -> {
-          assertThat(renewed.await(3, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+          heartbeat.get().run();
+          heartbeat.get().run();
           return Snapshot.of(
-              Instant.now(), true, Map.of(), null, List.of(), List.of(), List.of(), null, null);
+              CLOCK.instant(), true, Map.of(), null, List.of(), List.of(), List.of(), null, null);
         });
-    try (var executor = new JobExecutionService(queue, collector, shortLease, RETRY, json, CLOCK)) {
+    try (var executor =
+        new JobExecutionService(queue, collector, shortLease, RETRY, json, CLOCK, controllable)) {
       executor.poll("worker");
     }
     verify(queue, atLeast(2)).renew(lease, shortLease.lease());
     verify(queue).complete(eq(lease), eq(LocalJobState.SUCCEEDED), any(), any(), anyString());
+
     reset(queue, collector);
     when(queue.claim(anyString(), any())).thenReturn(Optional.of(lease));
-    var fenced = new java.util.concurrent.CountDownLatch(1);
-    when(queue.renew(any(), any()))
-        .thenAnswer(invocation -> {
-          fenced.countDown();
-          return false;
-        });
+    heartbeat.set(null);
+    controllable = controllableHeartbeats(heartbeat);
+    when(queue.renew(any(), any())).thenReturn(false);
     when(collector.collect(any(CollectionContext.class), eq(job)))
         .thenAnswer(invocation -> {
-          assertThat(fenced.await(3, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
-          Thread.sleep(20);
+          heartbeat.get().run();
           return Snapshot.of(
-              Instant.now(), true, Map.of(), null, List.of(), List.of(), List.of(), null, null);
+              CLOCK.instant(), true, Map.of(), null, List.of(), List.of(), List.of(), null, null);
         });
-    try (var executor = new JobExecutionService(queue, collector, shortLease, RETRY, json, CLOCK)) {
+    try (var executor =
+        new JobExecutionService(queue, collector, shortLease, RETRY, json, CLOCK, controllable)) {
       executor.poll("worker");
     }
     verify(queue, never()).complete(any(), any(), any(), any(), anyString());
+  }
+
+  @SuppressWarnings("unchecked")
+  private static ScheduledExecutorService controllableHeartbeats(
+      AtomicReference<Runnable> heartbeat) {
+    ScheduledExecutorService scheduler = mock(ScheduledExecutorService.class);
+    when(scheduler.scheduleWithFixedDelay(any(Runnable.class), anyLong(), anyLong(), any()))
+        .thenAnswer(invocation -> {
+          heartbeat.set(invocation.getArgument(0));
+          return mock(java.util.concurrent.ScheduledFuture.class);
+        });
+    when(scheduler.shutdownNow()).thenReturn(List.of());
+    return scheduler;
   }
 
   @Test
@@ -238,13 +252,13 @@ class JobExecutionServiceTest {
   @Test
   void rateLimitDeferralInThePastIsPushedToTheNextSecond() {
     when(collector.collect(any(CollectionContext.class), eq(job)))
-        .thenThrow(new GitHubRateLimitedException(Instant.now().minusSeconds(30)));
+        .thenThrow(new GitHubRateLimitedException(NOW.minusSeconds(30)));
     try (var executor = new JobExecutionService(queue, collector, properties, RETRY, json, CLOCK)) {
       executor.poll("worker");
     }
     var next = ArgumentCaptor.forClass(Instant.class);
     verify(queue).retry(eq(lease), next.capture(), eq(false));
-    assertThat(next.getValue()).isAfter(Instant.now().minusSeconds(1));
+    assertThat(next.getValue()).isAfter(NOW.minusSeconds(1));
   }
 
   @Test
@@ -261,7 +275,7 @@ class JobExecutionServiceTest {
             1,
             job.parameters(),
             job.destinationRef(),
-            Instant.now().minusSeconds(1));
+            NOW.minusSeconds(1));
     var expired =
         new JobQueue.Lease(
             1,

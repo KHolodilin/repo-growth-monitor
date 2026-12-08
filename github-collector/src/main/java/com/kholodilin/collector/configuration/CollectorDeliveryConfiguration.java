@@ -6,7 +6,6 @@ import com.kholodilin.collector.model.DeliverySettings;
 import com.kholodilin.collector.repository.JobQueue;
 import com.kholodilin.collector.service.ResultDeliveryService;
 import java.time.Duration;
-import java.util.concurrent.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -53,39 +52,11 @@ public class CollectorDeliveryConfiguration {
 
   @Bean
   SmartLifecycle collectorDeliveryLoop(ResultDeliveryService service, DeliverySettings delivery) {
-    return new SmartLifecycle() {
-      private ScheduledExecutorService loop;
-      private volatile boolean running;
-
-      public void start() {
-        running = true;
-        loop =
-            Executors.newSingleThreadScheduledExecutor(r -> {
-              Thread t = new Thread(r, "collector-result-delivery");
-              t.setDaemon(true);
-              return t;
-            });
-        loop.scheduleWithFixedDelay(
-            () -> {
-              try {
-                service.poll("collector-delivery");
-              } catch (RuntimeException error) {
-                log.warn("Collector delivery loop failed; continuing", error);
-              }
-            },
-            0,
-            delivery.pollInterval().toMillis(),
-            TimeUnit.MILLISECONDS);
-      }
-
-      public void stop() {
-        running = false;
-        if (loop != null) loop.shutdownNow();
-      }
-
-      public boolean isRunning() {
-        return running;
-      }
-    };
+    return new CollectorBackgroundLoop(
+        "collector-result-delivery",
+        delivery.pollInterval(),
+        () -> service.poll("collector-delivery"),
+        log,
+        "Collector delivery loop failed; continuing");
   }
 }
