@@ -109,8 +109,16 @@ public class NorthstarSeedService {
       Instant now,
       int trafficDays) {
     long repositoryId = repository.upsertRepository(ownerId, spec, now);
-    boolean publishPublic = !spec.privateRepo();
-    repository.publishAndTrack(repositoryId, publishPublic, now);
+    repository.publishAndTrack(repositoryId, !spec.privateRepo(), now);
+    seedDailyMetrics(repositoryId, spec, ordinal, today, trafficDays);
+    seedReferrersAndPaths(repositoryId, spec, ordinal, today, trafficDays);
+    seedSearchHistory(repositoryId, spec, ordinal, today, trafficDays);
+    seedTopicHistory(repositoryId, spec, ordinal, today, trafficDays);
+    seedGrowthEvents(repositoryId, spec, ordinal, today);
+  }
+
+  private void seedDailyMetrics(
+      long repositoryId, NorthstarRepoSpec spec, int ordinal, LocalDate today, int trafficDays) {
     for (NorthstarTrafficDay day : generator.trafficDays(ordinal, today, trafficDays)) {
       repository.upsertTrafficDay(repositoryId, day);
     }
@@ -120,6 +128,10 @@ public class NorthstarSeedService {
     for (NorthstarContributorDay day : generator.contributorDays(spec, today, trafficDays)) {
       repository.replaceContributorDay(repositoryId, day);
     }
+  }
+
+  private void seedReferrersAndPaths(
+      long repositoryId, NorthstarRepoSpec spec, int ordinal, LocalDate today, int trafficDays) {
     for (NorthstarReferrerSnapshot snapshot :
         generator.referrerSnapshots(ordinal, today, trafficDays)) {
       repository.upsertReferrerSnapshot(repositoryId, snapshot);
@@ -128,21 +140,42 @@ public class NorthstarSeedService {
         generator.pathSnapshots(spec, ordinal, today, trafficDays)) {
       repository.upsertPathSnapshot(repositoryId, snapshot);
     }
+  }
+
+  private void seedSearchHistory(
+      long repositoryId, NorthstarRepoSpec spec, int ordinal, LocalDate today, int trafficDays) {
     for (NorthstarSearchQuerySpec query : generator.searchQueries(spec)) {
       long queryId = repository.upsertSearchQuery(repositoryId, query.name(), query.query());
-      for (NorthstarRankDay day :
-          generator.rankDays(ordinal, today, trafficDays, query.seriesOffset())) {
-        repository.upsertRankDay(repositoryId, queryId, false, day);
-      }
+      seedRankSeries(
+          repositoryId, queryId, false, ordinal, today, trafficDays, query.seriesOffset());
     }
+  }
+
+  private void seedTopicHistory(
+      long repositoryId, NorthstarRepoSpec spec, int ordinal, LocalDate today, int trafficDays) {
     repository.replaceRepositoryTopics(repositoryId, spec.topics());
     for (NorthstarTopicWatchSpec watch : generator.topicWatches(spec)) {
       long watchId = repository.upsertTopicWatch(repositoryId, watch.topic(), watch.language());
-      for (NorthstarRankDay day :
-          generator.rankDays(ordinal, today, trafficDays, watch.seriesOffset())) {
-        repository.upsertRankDay(repositoryId, watchId, true, day);
-      }
+      seedRankSeries(
+          repositoryId, watchId, true, ordinal, today, trafficDays, watch.seriesOffset());
     }
+  }
+
+  private void seedRankSeries(
+      long repositoryId,
+      long definitionId,
+      boolean topics,
+      int ordinal,
+      LocalDate today,
+      int trafficDays,
+      int seriesOffset) {
+    for (NorthstarRankDay day : generator.rankDays(ordinal, today, trafficDays, seriesOffset)) {
+      repository.upsertRankDay(repositoryId, definitionId, topics, day);
+    }
+  }
+
+  private void seedGrowthEvents(
+      long repositoryId, NorthstarRepoSpec spec, int ordinal, LocalDate today) {
     for (NorthstarGrowthEvent event : generator.growthEvents(spec, ordinal, today)) {
       repository.insertGrowthEvent(repositoryId, event);
     }
