@@ -4,14 +4,16 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Objects;
 import javax.sql.DataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 
 /** JDBC against product schema readiness and demo_seed_config row binding. */
@@ -30,10 +32,17 @@ public class DemoSeedJdbcRepository {
 
   private final DataSource dataSource;
   private final DemoSqlScriptRepository scripts;
+  private final Clock clock;
 
   public DemoSeedJdbcRepository(DataSource dataSource, DemoSqlScriptRepository scripts) {
+    this(dataSource, scripts, Clock.systemUTC());
+  }
+
+  public DemoSeedJdbcRepository(
+      DataSource dataSource, DemoSqlScriptRepository scripts, Clock clock) {
     this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
     this.scripts = Objects.requireNonNull(scripts, "scripts");
+    this.clock = Objects.requireNonNull(clock, "clock");
   }
 
   /**
@@ -49,9 +58,9 @@ public class DemoSeedJdbcRepository {
   }
 
   void waitForProductSchema(Connection connection, Duration timeout) throws SQLException {
-    Instant deadline = Instant.now().plus(timeout);
+    Instant deadline = clock.instant().plus(timeout);
     SQLException last = null;
-    while (Instant.now().isBefore(deadline)) {
+    while (clock.instant().isBefore(deadline)) {
       try (Statement st = connection.createStatement();
           ResultSet rs =
               st.executeQuery(
@@ -117,7 +126,24 @@ public class DemoSeedJdbcRepository {
    * Inserts the single {@code demo_seed_config} row with bound parameters (DDL comes from {@code
    * 00-config-schema.sql} via ScriptUtils).
    */
-  void insertConfig(Connection connection, SqlParameterSource params) {
+  void insertConfig(
+      Connection connection,
+      String preset,
+      long seed,
+      Integer userCount,
+      Integer ownerCount,
+      Integer repositoryCount,
+      int historyDays,
+      LocalDate baseDate) {
+    MapSqlParameterSource params =
+        new MapSqlParameterSource()
+            .addValue("preset", preset)
+            .addValue("seed", seed)
+            .addValue("userCount", userCount)
+            .addValue("ownerCount", ownerCount)
+            .addValue("repositoryCount", repositoryCount)
+            .addValue("historyDays", historyDays)
+            .addValue("baseDate", baseDate);
     try {
       SingleConnectionDataSource single = new SingleConnectionDataSource(connection, true);
       NamedParameterJdbcTemplate named = new NamedParameterJdbcTemplate(single);
@@ -168,8 +194,16 @@ public class DemoSeedJdbcRepository {
     }
 
     @Override
-    public void insertConfig(SqlParameterSource params) {
-      DemoSeedJdbcRepository.this.insertConfig(connection, params);
+    public void insertConfig(
+        String preset,
+        long seed,
+        Integer userCount,
+        Integer ownerCount,
+        Integer repositoryCount,
+        int historyDays,
+        LocalDate baseDate) {
+      DemoSeedJdbcRepository.this.insertConfig(
+          connection, preset, seed, userCount, ownerCount, repositoryCount, historyDays, baseDate);
     }
   }
 }

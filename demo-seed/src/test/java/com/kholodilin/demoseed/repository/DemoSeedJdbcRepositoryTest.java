@@ -22,8 +22,6 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-
 class DemoSeedJdbcRepositoryTest {
 
   private DataSource dataSource;
@@ -102,16 +100,7 @@ class DemoSeedJdbcRepositoryTest {
         .thenReturn(prepared);
     when(prepared.executeUpdate()).thenReturn(1);
 
-    MapSqlParameterSource params =
-        new MapSqlParameterSource()
-            .addValue("preset", "ui")
-            .addValue("seed", 1L)
-            .addValue("userCount", 2)
-            .addValue("ownerCount", 3)
-            .addValue("repositoryCount", 4)
-            .addValue("historyDays", 30)
-            .addValue("baseDate", LocalDate.of(2026, 3, 9));
-    jdbc.insertConfig(connection, params);
+    jdbc.insertConfig(connection, "ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9));
 
     verify(connection).prepareStatement(contains("INSERT INTO demo_seed_config"));
     verify(prepared).setString(1, "ui");
@@ -131,17 +120,10 @@ class DemoSeedJdbcRepositoryTest {
         .thenReturn(prepared);
     when(prepared.executeUpdate()).thenThrow(new SQLException("constraint"));
 
-    MapSqlParameterSource params =
-        new MapSqlParameterSource()
-            .addValue("preset", "ui")
-            .addValue("seed", 1L)
-            .addValue("userCount", 2)
-            .addValue("ownerCount", 3)
-            .addValue("repositoryCount", 4)
-            .addValue("historyDays", 30)
-            .addValue("baseDate", LocalDate.of(2026, 3, 9));
-
-    assertThatThrownBy(() -> jdbc.insertConfig(connection, params))
+    assertThatThrownBy(
+            () ->
+                jdbc.insertConfig(
+                    connection, "ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9)))
         .isInstanceOf(RuntimeException.class)
         .hasRootCauseInstanceOf(SQLException.class);
   }
@@ -243,17 +225,8 @@ class DemoSeedJdbcRepositoryTest {
         .thenReturn(prepared);
     when(prepared.executeUpdate()).thenReturn(1);
 
-    MapSqlParameterSource params =
-        new MapSqlParameterSource()
-            .addValue("preset", "ui")
-            .addValue("seed", 1L)
-            .addValue("userCount", 2)
-            .addValue("ownerCount", 3)
-            .addValue("repositoryCount", 4)
-            .addValue("historyDays", 30)
-            .addValue("baseDate", LocalDate.of(2026, 3, 9));
-
-    jdbc.inTransaction(tx -> tx.insertConfig(params));
+    jdbc.inTransaction(
+        tx -> tx.insertConfig("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9)));
 
     verify(prepared).executeUpdate();
     verify(connection).commit();

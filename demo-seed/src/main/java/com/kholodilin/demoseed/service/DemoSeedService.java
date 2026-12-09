@@ -7,7 +7,6 @@ import com.kholodilin.demoseed.repository.DemoSqlScriptRepository;
 import java.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 
 /** Orchestrates schema wait then demo SQL fixtures; repositories own JDBC resources. */
 public class DemoSeedService {
@@ -81,17 +80,13 @@ public class DemoSeedService {
 
   private void applyConfig(DemoSeedTx tx, DemoSeedSettings settings) throws Exception {
     tx.executeScript(CONFIG_SCHEMA_SCRIPT);
-    tx.insertConfig(configParams(settings));
-  }
-
-  static MapSqlParameterSource configParams(DemoSeedSettings settings) {
-    return new MapSqlParameterSource()
-        .addValue("preset", settings.preset())
-        .addValue("seed", settings.seed())
-        .addValue("userCount", settings.userCount())
-        .addValue("ownerCount", settings.ownerCount())
-        .addValue("repositoryCount", settings.repositoryCount())
-        .addValue("historyDays", settings.historyDays())
-        .addValue("baseDate", settings.baseDate());
+    tx.insertConfig(
+        settings.preset(),
+        settings.seed(),
+        settings.userCount(),
+        settings.ownerCount(),
+        settings.repositoryCount(),
+        settings.historyDays(),
+        settings.baseDate());
   }
 }

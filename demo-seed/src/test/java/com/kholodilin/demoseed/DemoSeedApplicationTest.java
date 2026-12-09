@@ -26,21 +26,29 @@ import org.springframework.core.io.Resource;
 class DemoSeedApplicationTest {
 
   @Test
-  void demoSeedRunnerDelegatesToServiceRun() throws Exception {
+  void demoSeedServiceBeanUsesFactory() {
     DataSource dataSource = mock(DataSource.class);
     DemoSeedProperties properties = new DemoSeedProperties();
-    properties.setSchemaWaitSeconds(0);
     DemoSeedService service = mock(DemoSeedService.class);
 
     try (MockedStatic<DemoSeedFactory> factoryMock = Mockito.mockStatic(DemoSeedFactory.class)) {
       factoryMock.when(() -> DemoSeedFactory.create(dataSource, properties)).thenReturn(service);
-
-      ApplicationRunner runner = new DemoSeedApplication().demoSeedRunner(dataSource, properties);
-      runner.run(mock(ApplicationArguments.class));
-
+      assertThat(new DemoSeedApplication().demoSeedService(dataSource, properties))
+          .isSameAs(service);
       factoryMock.verify(() -> DemoSeedFactory.create(dataSource, properties));
-      verify(service).run(properties.toSettings());
     }
+  }
+
+  @Test
+  void demoSeedRunnerDelegatesToServiceRun() throws Exception {
+    DemoSeedProperties properties = new DemoSeedProperties();
+    properties.setSchemaWaitSeconds(0);
+    DemoSeedService service = mock(DemoSeedService.class);
+
+    ApplicationRunner runner = new DemoSeedApplication().demoSeedRunner(service, properties);
+    runner.run(mock(ApplicationArguments.class));
+
+    verify(service).run(properties.toSettings());
   }
 
   @Test

@@ -3,6 +3,8 @@ package com.kholodilin.demoseed.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
@@ -46,7 +48,15 @@ class DemoSeedServiceTest {
 
     InOrder order = inOrder(tx, scripts);
     order.verify(tx).executeScript("00-config-schema.sql");
-    order.verify(tx).insertConfig(any());
+    order.verify(tx)
+        .insertConfig(
+            eq("ui"),
+            eq(1L),
+            isNull(),
+            isNull(),
+            isNull(),
+            eq(30),
+            eq(LocalDate.of(2026, 3, 9)));
     order.verify(scripts).listSqlScripts();
     order.verify(tx).executeScript("00-a.sql");
     order.verify(tx).executeScript("10-b.sql");
@@ -83,7 +93,15 @@ class DemoSeedServiceTest {
 
     InOrder order = inOrder(tx);
     order.verify(tx).executeScript("00-config-schema.sql");
-    order.verify(tx).insertConfig(any());
+    order.verify(tx)
+        .insertConfig(
+            eq("ui"),
+            eq(1L),
+            isNull(),
+            isNull(),
+            isNull(),
+            eq(30),
+            eq(LocalDate.of(2026, 3, 9)));
     order.verify(tx).executeScript("05-users.sql");
   }
 
@@ -156,17 +174,6 @@ class DemoSeedServiceTest {
     assertThat(counts.repositories()).isEqualTo(71L);
     assertThat(counts.mockLogins()).isEqualTo(5L);
     verify(jdbc).count();
-  }
-
-  @Test
-  void configParamsBindSettings() {
-    DemoSeedSettings settings =
-        DemoSeedSettings.forLoad("ui", 9L, 1, 2, 3, 30, LocalDate.of(2026, 3, 9));
-    var params = DemoSeedService.configParams(settings);
-    assertThat(params.getValue("preset")).isEqualTo("ui");
-    assertThat(params.getValue("seed")).isEqualTo(9L);
-    assertThat(params.getValue("userCount")).isEqualTo(1);
-    assertThat(params.getValue("baseDate")).isEqualTo(LocalDate.of(2026, 3, 9));
   }
 
   @Test
