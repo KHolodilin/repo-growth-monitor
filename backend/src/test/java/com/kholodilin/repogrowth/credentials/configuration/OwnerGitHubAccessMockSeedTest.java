@@ -15,8 +15,10 @@ import com.kholodilin.repogrowth.credentials.model.OwnerCredentialMetadata;
 import com.kholodilin.repogrowth.credentials.service.CredentialVault;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
+import com.kholodilin.repogrowth.identity.model.MockUserDefinition;
 import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -59,22 +61,42 @@ class OwnerGitHubAccessMockSeedTest {
 
   @BeforeEach
   void commonStubs() {
-    when(catalog.requireSynced("admin")).thenReturn(admin);
-    when(catalog.requireSynced("admin2")).thenReturn(admin2);
-    when(ownerAdmins.findOwnerIdByLogin(DemoUiIds.OWNER_LOGIN)).thenReturn(Optional.of(11L));
-    when(ownerAdmins.findOwnerIdByLogin(DemoUiIds.ORBIT_OWNER_LOGIN)).thenReturn(Optional.of(22L));
+    lenient().when(catalog.requireSynced("admin")).thenReturn(admin);
+    lenient().when(catalog.requireSynced("admin2")).thenReturn(admin2);
+    lenient().when(catalog.find("admin")).thenReturn(Optional.of(mockDef("admin")));
+    lenient().when(catalog.find("admin2")).thenReturn(Optional.of(mockDef("admin2")));
+    lenient()
+        .when(ownerAdmins.findOwnerIdByLogin(DemoUiIds.OWNER_LOGIN))
+        .thenReturn(Optional.of(11L));
+    lenient()
+        .when(ownerAdmins.findOwnerIdByLogin(DemoUiIds.ORBIT_OWNER_LOGIN))
+        .thenReturn(Optional.of(22L));
     // Lenient: missing-orbit fails before quasar is resolved.
     lenient()
         .when(ownerAdmins.findOwnerIdByLogin(DemoUiIds.QUASAR_OWNER_LOGIN))
         .thenReturn(Optional.of(33L));
   }
 
+  private static MockUserDefinition mockDef(String username) {
+    return new MockUserDefinition(
+        username,
+        username,
+        username,
+        true,
+        1L,
+        username,
+        new MockUserDefinition.LegacyIdentity("mock", username));
+  }
+
+  private OwnerGitHubAccessMockSeed seed(String defaultRef) {
+    return new OwnerGitHubAccessMockSeed(vault, ownerAdmins, catalog, defaultRef, Duration.ZERO);
+  }
+
   @Test
   void grantsExclusiveOwnersAndLinksNorthstarCredential() {
     when(vault.findActiveOwnerCredential(11L)).thenReturn(Optional.empty());
 
-    new OwnerGitHubAccessMockSeed(vault, ownerAdmins, catalog, "mock-github")
-        .run(new DefaultApplicationArguments());
+    seed("mock-github").run(new DefaultApplicationArguments());
 
     verify(catalog).syncMissingUsers();
     verify(ownerAdmins).revoke(1L, 22L);
@@ -98,8 +120,7 @@ class OwnerGitHubAccessMockSeedTest {
   void blankDefaultRefFallsBackToMockGithub() {
     when(vault.findActiveOwnerCredential(11L)).thenReturn(Optional.empty());
 
-    new OwnerGitHubAccessMockSeed(vault, ownerAdmins, catalog, "  ")
-        .run(new DefaultApplicationArguments());
+    seed("  ").run(new DefaultApplicationArguments());
 
     verify(vault)
         .attachOwnerToExistingRef(eq(11L), eq("mock-github"), anyString(), anyString(), eq(1L));
@@ -112,8 +133,7 @@ class OwnerGitHubAccessMockSeedTest {
             Optional.of(
                 new OwnerCredentialMetadata("owner-11", 11L, "n", null, 1L, false, null, 1L)));
 
-    new OwnerGitHubAccessMockSeed(vault, ownerAdmins, catalog, "mock-github")
-        .run(new DefaultApplicationArguments());
+    seed("mock-github").run(new DefaultApplicationArguments());
 
     verify(vault, never())
         .attachOwnerToExistingRef(anyLong(), anyString(), anyString(), anyString(), anyLong());
@@ -126,8 +146,7 @@ class OwnerGitHubAccessMockSeedTest {
         .when(vault)
         .attachOwnerToExistingRef(anyLong(), anyString(), anyString(), anyString(), anyLong());
 
-    new OwnerGitHubAccessMockSeed(vault, ownerAdmins, catalog, null)
-        .run(new DefaultApplicationArguments());
+    seed(null).run(new DefaultApplicationArguments());
 
     verify(ownerAdmins).grant(1L, 11L);
     verify(ownerAdmins).grant(1L, 33L);
@@ -138,21 +157,17 @@ class OwnerGitHubAccessMockSeedTest {
   void missingOrbitOwnerFailsFast() {
     when(ownerAdmins.findOwnerIdByLogin(DemoUiIds.ORBIT_OWNER_LOGIN)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() ->
-            new OwnerGitHubAccessMockSeed(vault, ownerAdmins, catalog, "mock-github")
-                .run(new DefaultApplicationArguments()))
+    assertThatThrownBy(() -> seed("mock-github").run(new DefaultApplicationArguments()))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("orbit owner missing");
+        .hasMessageContaining("demo-seed");
   }
 
   @Test
   void missingQuasarOwnerFailsFast() {
     when(ownerAdmins.findOwnerIdByLogin(DemoUiIds.QUASAR_OWNER_LOGIN)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() ->
-            new OwnerGitHubAccessMockSeed(vault, ownerAdmins, catalog, "mock-github")
-                .run(new DefaultApplicationArguments()))
+    assertThatThrownBy(() -> seed("mock-github").run(new DefaultApplicationArguments()))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("quasar owner missing");
+        .hasMessageContaining("demo-seed");
   }
 }

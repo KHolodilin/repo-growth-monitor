@@ -1,0 +1,53 @@
+package com.kholodilin.demoseed;
+
+import com.kholodilin.demoseed.configuration.DemoSeedSettings;
+import com.kholodilin.demoseed.service.DemoSeedService;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.time.Duration;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Compose oneshot entrypoint: wait for backend Liquibase schema, apply demo SQL, exit.
+ *
+ * <p>Not part of the production application image.
+ */
+public final class DemoSeedApplication {
+
+  private static final Logger log = LoggerFactory.getLogger(DemoSeedApplication.class);
+
+  private DemoSeedApplication() {}
+
+  public static void main(String[] args) throws Exception {
+    run(DemoSeedSettings.fromEnvironment(), new DemoSeedService());
+  }
+
+  /** Testable entry: open JDBC, wait for schema, load fixtures, log counts. */
+  static void run(DemoSeedSettings settings, DemoSeedService service) throws Exception {
+    log.info(
+        "demo-seed: preset={} seed={} history={} base={} jdbc={}",
+        settings.preset(),
+        settings.seed(),
+        settings.historyDays(),
+        settings.baseDate(),
+        settings.jdbcUrl());
+    try (Connection connection = openConnection(settings)) {
+      if (settings.schemaWaitSeconds() > 0) {
+        service.waitForProductSchema(connection, Duration.ofSeconds(settings.schemaWaitSeconds()));
+      }
+      service.load(connection, settings);
+      DemoSeedService.SeedCounts counts = service.count(connection);
+      log.info(
+          "demo-seed: done owners={} repos={} mock_logins={}",
+          counts.owners(),
+          counts.repositories(),
+          counts.mockLogins());
+    }
+  }
+
+  static Connection openConnection(DemoSeedSettings settings) throws Exception {
+    return DriverManager.getConnection(
+        settings.jdbcUrl(), settings.username(), settings.password());
+  }
+}

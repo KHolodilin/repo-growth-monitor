@@ -6,6 +6,8 @@ import com.kholodilin.repogrowth.credentials.service.CredentialVault;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
+import java.time.Duration;
+import java.time.Instant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,6 +23,9 @@ import org.springframework.stereotype.Component;
  * credential to northstar. Leaves orbit without a token for admin2's empty-state UI path. Admin and
  * admin2 never share an owner — tokens are owner-scoped, so a shared owner would make one admin's
  * Remove clear the other's connection.
+ *
+ * <p>Waits for the {@code demo-seed} oneshot (SQL) because Liquibase now runs in this process and
+ * the oneshot starts after the container process is up.
  */
 @Component
 @Order(250)
@@ -34,20 +39,24 @@ public class OwnerGitHubAccessMockSeed implements ApplicationRunner {
   private final OwnerAdminService ownerAdmins;
   private final MockUserCatalog catalog;
   private final String defaultRef;
+  private final Duration catalogWait;
 
   public OwnerGitHubAccessMockSeed(
       CredentialVault vault,
       OwnerAdminService ownerAdmins,
       MockUserCatalog catalog,
-      @Value("${rgm.credentials.default-ref:mock-github}") String defaultRef) {
+      @Value("${rgm.credentials.default-ref:mock-github}") String defaultRef,
+      @Value("${rgm.mock.demo-catalog-wait:180s}") Duration catalogWait) {
     this.vault = vault;
     this.ownerAdmins = ownerAdmins;
     this.catalog = catalog;
     this.defaultRef = defaultRef;
+    this.catalogWait = catalogWait == null ? Duration.ofSeconds(180) : catalogWait;
   }
 
   @Override
   public void run(ApplicationArguments args) {
+    waitForDemoCatalog();
     catalog.syncMissingUsers();
     AppUser admin = catalog.requireSynced("admin");
     AppUser admin2 = catalog.requireSynced("admin2");
@@ -95,5 +104,31 @@ public class OwnerGitHubAccessMockSeed implements ApplicationRunner {
         DemoUiIds.OWNER_LOGIN,
         DemoUiIds.QUASAR_OWNER_LOGIN,
         DemoUiIds.ORBIT_OWNER_LOGIN);
+  }
+
+  private void waitForDemoCatalog() {
+    Instant deadline = Instant.now().plus(catalogWait);
+    while (true) {
+      catalog.reload();
+      boolean ownersReady =
+          ownerAdmins.findOwnerIdByLogin(DemoUiIds.OWNER_LOGIN).isPresent()
+              && ownerAdmins.findOwnerIdByLogin(DemoUiIds.ORBIT_OWNER_LOGIN).isPresent()
+              && ownerAdmins.findOwnerIdByLogin(DemoUiIds.QUASAR_OWNER_LOGIN).isPresent();
+      boolean usersReady = catalog.find("admin").isPresent() && catalog.find("admin2").isPresent();
+      if (ownersReady && usersReady) {
+        log.info("Demo SQL catalog ready for owner-admin bootstrap");
+        return;
+      }
+      if (!Instant.now().isBefore(deadline)) {
+        throw new IllegalStateException(
+            "Timed out waiting for demo-seed (northstar/orbit/quasar + mock logins)");
+      }
+      try {
+        Thread.sleep(2000L);
+      } catch (InterruptedException ie) {
+        Thread.currentThread().interrupt();
+        throw new IllegalStateException("Interrupted while waiting for demo-seed", ie);
+      }
+    }
   }
 }

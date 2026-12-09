@@ -18,6 +18,8 @@ import com.kholodilin.collector.contracts.CollectorProtocol.ResultDelivery;
 import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.collector.contracts.CollectorProtocol.TrafficDay;
+import com.kholodilin.demoseed.configuration.DemoSeedSettings;
+import com.kholodilin.demoseed.service.DemoSeedService;
 import com.kholodilin.repogrowth.credentials.service.CredentialVault;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
@@ -25,7 +27,6 @@ import com.kholodilin.repogrowth.identity.security.SecurityAuthorities;
 import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
-import com.kholodilin.repogrowth.support.DemoSqlFixtureLoader;
 import com.kholodilin.repogrowth.traffic.service.TrafficReadService;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -117,8 +118,7 @@ class CollectContentProofIT extends AbstractPostgresTest {
         """);
     wipeRepositoryData(jdbcClient);
     try (var connection = jdbc.getDataSource().getConnection()) {
-      DemoSqlFixtureLoader.load(
-          connection, DemoSqlFixtureLoader.Params.ui(LocalDate.of(2026, 3, 9)));
+      new DemoSeedService().load(connection, DemoSeedSettings.ui(LocalDate.of(2026, 3, 9)));
     }
     repositoryId =
         jdbc.queryForObject("SELECT id FROM repository WHERE github_id = ?", Long.class, 91_001L);

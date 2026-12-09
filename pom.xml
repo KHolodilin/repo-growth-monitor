@@ -41,6 +41,7 @@
       </activation>
       <modules>
         <module>collector-contracts</module>
+        <module>demo-seed</module>
         <module>github-collector</module>
         <module>backend</module>
       </modules>
@@ -56,7 +57,14 @@
       <id>backend</id>
       <modules>
         <module>collector-contracts</module>
+        <module>demo-seed</module>
         <module>backend</module>
+      </modules>
+    </profile>
+    <profile>
+      <id>demo-seed</id>
+      <modules>
+        <module>demo-seed</module>
       </modules>
     </profile>
   </profiles>

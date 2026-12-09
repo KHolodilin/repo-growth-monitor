@@ -162,7 +162,7 @@ No live GitHub token — WireMock stands in for GitHub (collector sidecar path).
 
 Fixtures include legacy `acme/*` plus deterministic owner **`northstar`** (10 repos, 30 days of
 traffic/clones for period/chart regression). Manifest: `wiremock/northstar-fixture-manifest.json`.
-WireMock serves GitHub; SQL demo fixtures (`demo-seed` oneshot + `RGM_MOCK_SEED_DEMO=true` for vault/owner-admin) seed Postgres so the public
+WireMock serves GitHub; the `demo-seed` module JAR oneshot (plus `RGM_MOCK_SEED_DEMO=true` for vault/owner-admin) seeds Postgres so the public
 owners directory and charts are non-empty without waiting for collect. Mock enables the credential
 vault with a dummy token, sets `RGM_MOCK_ADMIN_OWNER=northstar` so Account menu Badges/Repositories
 open `/admin/owners/northstar/...`, and turns on `rgm.orchestration` plus a `collector` sidecar that

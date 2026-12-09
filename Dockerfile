@@ -13,8 +13,10 @@ COPY .mvn/ ./.mvn/
 COPY checkstyle.xml ./
 COPY pmd-ruleset.xml ./
 COPY collector-contracts/ ./collector-contracts/
+COPY demo-seed/ ./demo-seed/
 COPY backend/ ./backend/
 COPY --from=frontend /frontend/dist ./backend/src/main/resources/static
+# demo-seed is a reactor sibling (backend profile); product image only copies the backend jar.
 RUN mvn -q '-Pbackend,!full' -DskipTests package
 
 FROM eclipse-temurin:25-jre-alpine

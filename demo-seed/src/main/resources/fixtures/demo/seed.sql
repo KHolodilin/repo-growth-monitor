@@ -1,5 +1,5 @@
 -- Demo fixture entrypoint (documentation + ordered file list).
--- Do not rely on psql \ir here: JDBC IT loader and tools/demo-seed/run.sh both execute
+-- Do not rely on psql \ir here: JDBC IT loader and demo-seed DemoSeedService both execute
 -- the same relative files in this order after creating demo_seed_config:
 --
 --   00-params.sql

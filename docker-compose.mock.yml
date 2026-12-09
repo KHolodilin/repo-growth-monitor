@@ -1,5 +1,5 @@
 # Mock GitHub via WireMock — no live GITHUB_TOKEN.
-# Fixtures: WireMock northstar mappings + SQL demo seed (71 repos, 30d traffic).
+# Fixtures: WireMock northstar mappings + demo-seed module JAR (71 repos, 30d traffic).
 # Manifest: wiremock/northstar-fixture-manifest.json
 name: repo-growth-mock
 
@@ -11,10 +11,14 @@ services:
       POSTGRES_DB: repogrowth_mock
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
+      POSTGRES_RUNTIME_USER: repogrowth
+      POSTGRES_RUNTIME_PASSWORD: postgres
     ports:
       - "5433:5432"
     volumes:
       - pgdata_mock_18:/var/lib/postgresql
+      # Fresh volumes get the runtime role so backend Liquibase/grants paths match deploy.
+      - ./deploy/postgres/init-runtime-role.sh:/docker-entrypoint-initdb.d/01-runtime-role.sh:ro
     healthcheck:
       # Require a real query so Liquibase does not race Postgres "starting up"
       # (pg_isready alone can pass too early after engine/volume restart).
@@ -38,93 +42,6 @@ services:
       - ./wiremock/mappings:/home/wiremock/mappings
       - ./wiremock/northstar-fixture-manifest.json:/home/wiremock/__files/northstar-fixture-manifest.json:ro
 
-  migrate:
-    build: .
-    restart: "no"
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/repogrowth_mock
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: postgres
-      LIQUIBASE_USER: postgres
-      LIQUIBASE_PASSWORD: postgres
-      SPRING_LIQUIBASE_ENABLED: "true"
-      SPRING_PROFILES_ACTIVE: migrate
-      AUTH_PROVIDER: mock
-      AUTH_PRODUCTION: "false"
-      APP_TIMEZONE: UTC
-    depends_on:
-      postgres:
-        condition: service_healthy
-
-  demo-seed:
-    image: postgres:18.6
-    restart: "no"
-    environment:
-      PGHOST: postgres
-      PGPORT: 5432
-      PGUSER: postgres
-      PGPASSWORD: postgres
-      PGDATABASE: repogrowth_mock
-      DEMO_PRESET: ui
-      DEMO_SEED: "1"
-      DEMO_HISTORY_DAYS: "30"
-      FIXTURES_DIR: /fixtures
-    volumes:
-      - ./backend/src/test/resources/fixtures/demo:/fixtures:ro
-      - ./tools/demo-seed/run.sh:/run-demo-seed.sh:ro
-    entrypoint: ["/bin/bash", "/run-demo-seed.sh"]
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-
-  repo-growth-monitor:
-    build: .
-    restart: unless-stopped
-    ports:
-      - "8082:8080"
-    environment:
-      # Product has no GitHub API client/base URL. WireMock is for the collector sidecar.
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/repogrowth_mock
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: postgres
-      APP_TIMEZONE: UTC
-      # Absolute public origin for badge/kit README embed markdown (GitHub cannot resolve /api… paths).
-      APP_BASE_URL: http://localhost:8082
-      # Orchestration stays on for manual Collect/Refresh; auto planner stays off so WireMock
-      # is not flooded (always-open window + 1m ticks exhaust connections → UI "Failed to fetch").
-      COLLECTION_PLANNER_ENABLED: "false"
-      COLLECTION_PLANNER_FROM: "00:00"
-      COLLECTION_PLANNER_TO: "23:59"
-      COLLECTION_PLANNER_INTERVAL: 1m
-      AUTH_PROVIDER: github
-      AUTH_GITHUB_MODE: mock
-      AUTH_GITHUB_CLIENT_ID: rgm-mock-github
-      AUTH_GITHUB_CLIENT_SECRET: rgm-mock-github-secret
-      # Browser hits the published origin; backend exchanges token/user-info on loopback.
-      AUTH_GITHUB_AUTHORIZATION_URI: http://localhost:8082/mock/github/login/oauth/authorize
-      AUTH_GITHUB_TOKEN_URI: http://127.0.0.1:8080/mock/github/login/oauth/access_token
-      AUTH_GITHUB_USER_INFO_URI: http://127.0.0.1:8080/mock/github/user
-      AUTH_PRODUCTION: "false"
-      # Vault/owner-admin mock bootstrap only; catalog/history come from demo-seed SQL oneshot.
-      RGM_MOCK_SEED_DEMO: "true"
-      SPRING_LIQUIBASE_ENABLED: "false"
-      # Vault + orchestration + dummy token for collector status (WireMock).
-      # Map keys must use JSON — RGM_CREDENTIALS_ENCRYPTION_KEYS_MOCK does not bind encryption-keys.mock.
-      # recovery.enabled: reclaim ACCEPTED work lost when the in-memory collector restarts (single-node same-node reassign).
-      # github-budget ceilings are raised for WireMock Collect (default search 20/min + local pacing
-      # 1@3s defer-loops into recovery ATTEMPT_LIMIT and freezes the banner on orphan RUNNING).
-      SPRING_APPLICATION_JSON: '{"rgm":{"credentials":{"enabled":true,"active-key-id":"mock","encryption-keys":{"mock":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="},"default-ref":"mock-github"},"github-budget":{"core-hourly":5000,"search-per-minute":600,"core-reserve":10,"search-reserve":1,"permit-lease":"60s"},"orchestration":{"enabled":true,"allow-http":true,"recovery":{"enabled":true,"node-interval":"10s","stalled-after":"5m","failure-threshold":5,"minimum-age":"45s","maximum-attempts":8},"nodes":[{"key":"mock-collector","pool":"default","endpoint":"http://collector:8080","enabled":true,"service-token":"mock-collector-service-token-32chars!!","resolve-token":"mock-collector-resolve-token-32chars!!!"}]}}}'
-      RGM_MOCK_GITHUB_TOKEN: mock-token
-      # Account menu / login land on this owner (directory atlas-* owners stay public-only fixtures).
-      RGM_MOCK_ADMIN_OWNER: northstar
-    depends_on:
-      demo-seed:
-        condition: service_completed_successfully
-      github-mock:
-        condition: service_started
-      collector:
-        condition: service_started
-
   # Standalone github-collector against WireMock (in-memory queue; no collector Postgres).
   collector:
     build:
@@ -145,6 +62,79 @@ services:
       SPRING_APPLICATION_JSON: '{"collector":{"http":{"enabled":true,"clients":[{"origin":"rgm","token":"mock-collector-service-token-32chars!!"}]},"credentials":{"enabled":true,"allow-http":true,"origins":[{"origin":"rgm","endpoint":"http://repo-growth-monitor:8080","service-token":"mock-collector-resolve-token-32chars!!!"}]},"github":{"pacing":{"concurrency":16,"core-interval":"50ms","search-interval":"50ms","graphql-interval":"50ms"}},"execution":{"enabled":true,"allow-http":true,"api-base-url":"http://github-mock:8080"},"delivery":{"enabled":true,"allow-http":true,"destinations":[{"ref":"rgm-results","origin":"rgm","endpoint":"http://repo-growth-monitor:8080/internal/v1/collector-results"}]}}}'
     depends_on:
       github-mock:
+        condition: service_started
+
+  repo-growth-monitor:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8082:8080"
+    environment:
+      # Product has no GitHub API client/base URL. WireMock is for the collector sidecar.
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/repogrowth_mock
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      LIQUIBASE_USER: postgres
+      LIQUIBASE_PASSWORD: postgres
+      # Migrations run in this process (no separate migrate oneshot).
+      SPRING_LIQUIBASE_ENABLED: "true"
+      APP_TIMEZONE: UTC
+      # Absolute public origin for badge/kit README embed markdown (GitHub cannot resolve /api… paths).
+      APP_BASE_URL: http://localhost:8082
+      # Orchestration stays on for manual Collect/Refresh; auto planner stays off so WireMock
+      # is not flooded (always-open window + 1m ticks exhaust connections → UI "Failed to fetch").
+      COLLECTION_PLANNER_ENABLED: "false"
+      COLLECTION_PLANNER_FROM: "00:00"
+      COLLECTION_PLANNER_TO: "23:59"
+      COLLECTION_PLANNER_INTERVAL: 1m
+      AUTH_PROVIDER: github
+      AUTH_GITHUB_MODE: mock
+      AUTH_GITHUB_CLIENT_ID: rgm-mock-github
+      AUTH_GITHUB_CLIENT_SECRET: rgm-mock-github-secret
+      # Browser hits the published origin; backend exchanges token/user-info on loopback.
+      AUTH_GITHUB_AUTHORIZATION_URI: http://localhost:8082/mock/github/login/oauth/authorize
+      AUTH_GITHUB_TOKEN_URI: http://127.0.0.1:8080/mock/github/login/oauth/access_token
+      AUTH_GITHUB_USER_INFO_URI: http://127.0.0.1:8080/mock/github/user
+      AUTH_PRODUCTION: "false"
+      # Vault/owner-admin mock bootstrap; catalog/history come from demo-seed oneshot (waits in-runner).
+      RGM_MOCK_SEED_DEMO: "true"
+      # Vault + orchestration + dummy token for collector status (WireMock).
+      # Map keys must use JSON — RGM_CREDENTIALS_ENCRYPTION_KEYS_MOCK does not bind encryption-keys.mock.
+      # recovery.enabled: reclaim ACCEPTED work lost when the in-memory collector restarts (single-node same-node reassign).
+      # github-budget ceilings are raised for WireMock Collect (default search 20/min + local pacing
+      # 1@3s defer-loops into recovery ATTEMPT_LIMIT and freezes the banner on orphan RUNNING).
+      SPRING_APPLICATION_JSON: '{"rgm":{"credentials":{"enabled":true,"active-key-id":"mock","encryption-keys":{"mock":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="},"default-ref":"mock-github"},"github-budget":{"core-hourly":5000,"search-per-minute":600,"core-reserve":10,"search-reserve":1,"permit-lease":"60s"},"orchestration":{"enabled":true,"allow-http":true,"recovery":{"enabled":true,"node-interval":"10s","stalled-after":"5m","failure-threshold":5,"minimum-age":"45s","maximum-attempts":8},"nodes":[{"key":"mock-collector","pool":"default","endpoint":"http://collector:8080","enabled":true,"service-token":"mock-collector-service-token-32chars!!","resolve-token":"mock-collector-resolve-token-32chars!!!"}]}}}'
+      RGM_MOCK_GITHUB_TOKEN: mock-token
+      # Account menu / login land on this owner (directory atlas-* owners stay public-only fixtures).
+      RGM_MOCK_ADMIN_OWNER: northstar
+    depends_on:
+      postgres:
+        condition: service_healthy
+      github-mock:
+        condition: service_started
+      collector:
+        condition: service_started
+
+  # Java JDBC oneshot from the demo-seed module (fixtures packaged in this JAR only).
+  demo-seed:
+    build:
+      context: .
+      dockerfile: Dockerfile.demo-seed
+    restart: "no"
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: repogrowth_mock
+      DEMO_PRESET: ui
+      DEMO_SEED: "1"
+      DEMO_HISTORY_DAYS: "30"
+      DEMO_SCHEMA_WAIT_SECONDS: "180"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      repo-growth-monitor:
         condition: service_started
 
 volumes:

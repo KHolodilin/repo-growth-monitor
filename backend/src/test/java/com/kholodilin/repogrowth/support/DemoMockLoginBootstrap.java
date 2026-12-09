@@ -1,8 +1,10 @@
 package com.kholodilin.repogrowth.support;
 
+import com.kholodilin.demoseed.configuration.DemoSeedSettings;
+import com.kholodilin.demoseed.service.DemoSeedService;
 import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import java.sql.Connection;
-import java.sql.Statement;
+import java.time.LocalDate;
 import javax.sql.DataSource;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -20,31 +22,8 @@ public class DemoMockLoginBootstrap {
   @Order(Ordered.HIGHEST_PRECEDENCE)
   ApplicationRunner demoMockLoginSeed(DataSource dataSource, MockUserCatalog catalog) {
     return args -> {
-      try (Connection connection = dataSource.getConnection();
-          Statement st = connection.createStatement()) {
-        st.execute(
-            """
-            CREATE TABLE IF NOT EXISTS demo_seed_config (
-              preset text NOT NULL,
-              seed bigint NOT NULL,
-              user_count int,
-              owner_count int,
-              repository_count int,
-              history_days int NOT NULL,
-              base_date date NOT NULL
-            )
-            """);
-        st.execute("DELETE FROM demo_seed_config");
-        st.execute(
-            """
-            INSERT INTO demo_seed_config (
-              preset, seed, user_count, owner_count, repository_count, history_days, base_date
-            ) VALUES ('ui', 1, NULL, NULL, NULL, 30, CURRENT_DATE)
-            """);
-        DemoSqlFixtureLoader.executeScript(
-            connection,
-            DemoSqlFixtureLoader.readClasspath(DemoSqlFixtureLoader.CLASSPATH_DIR + "05-users.sql"),
-            "05-users.sql");
+      try (Connection connection = dataSource.getConnection()) {
+        new DemoSeedService().loadUsersOnly(connection, DemoSeedSettings.ui(LocalDate.now()));
       }
       catalog.reload();
     };
