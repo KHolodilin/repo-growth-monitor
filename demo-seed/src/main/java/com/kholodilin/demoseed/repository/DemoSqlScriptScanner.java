@@ -2,9 +2,11 @@ package com.kholodilin.demoseed.repository;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Objects;
 import java.util.TreeSet;
+import lombok.NonNull;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.ResourcePatternResolver;
@@ -19,17 +21,15 @@ import org.springframework.util.StringUtils;
  */
 @Slf4j
 @Repository
+@RequiredArgsConstructor
 public class DemoSqlScriptScanner {
 
-  private final ResourcePatternResolver resolver;
+  @NonNull private final ResourcePatternResolver resolver;
 
+  /** Boot default: classpath pattern resolver. Tests may pass a custom resolver. */
+  @Autowired
   public DemoSqlScriptScanner() {
     this(defaultResolver());
-  }
-
-  /** Tests may pass a custom resolver. */
-  public DemoSqlScriptScanner(ResourcePatternResolver resolver) {
-    this.resolver = Objects.requireNonNull(resolver, "resolver");
   }
 
   /**

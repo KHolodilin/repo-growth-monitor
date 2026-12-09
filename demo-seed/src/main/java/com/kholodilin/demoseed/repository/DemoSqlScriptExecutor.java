@@ -6,6 +6,8 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Objects;
 import javax.sql.DataSource;
+import lombok.NonNull;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
@@ -25,13 +27,10 @@ import org.springframework.util.StringUtils;
  */
 @Slf4j
 @Repository
+@RequiredArgsConstructor
 public class DemoSqlScriptExecutor {
 
-  private final DataSource dataSource;
-
-  public DemoSqlScriptExecutor(DataSource dataSource) {
-    this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
-  }
+  @NonNull private final DataSource dataSource;
 
   /**
    * Executes one classpath script at {@code fullPath}.

@@ -3,7 +3,10 @@ package com.kholodilin.demoseed.repository;
 import com.kholodilin.demoseed.model.DemoSeedSettings;
 import java.util.Objects;
 import javax.sql.DataSource;
+import lombok.NonNull;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -14,6 +17,7 @@ import org.springframework.stereotype.Repository;
  */
 @Slf4j
 @Repository
+@RequiredArgsConstructor
 public class DemoSeedConfigRepository {
 
   private static final String INSERT_CONFIG =
@@ -25,10 +29,12 @@ public class DemoSeedConfigRepository {
       )
       """;
 
-  private final NamedParameterJdbcTemplate jdbc;
+  @NonNull private final NamedParameterJdbcTemplate jdbc;
 
+  /** Boot / tests can pass {@link DataSource}; wraps into {@link NamedParameterJdbcTemplate}. */
+  @Autowired
   public DemoSeedConfigRepository(DataSource dataSource) {
-    this.jdbc = new NamedParameterJdbcTemplate(Objects.requireNonNull(dataSource, "dataSource"));
+    this(new NamedParameterJdbcTemplate(Objects.requireNonNull(dataSource, "dataSource")));
   }
 
   public void insertConfig(DemoSeedSettings settings) {
