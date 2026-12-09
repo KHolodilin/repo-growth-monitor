@@ -4,6 +4,7 @@ import com.kholodilin.repogrowth.common.persistence.SqlTime;
 import com.kholodilin.repogrowth.analytics.application.PortfolioHighlightMath.RankPoint;
 import com.kholodilin.repogrowth.search.domain.SearchRun;
 import com.kholodilin.repogrowth.search.domain.SearchRunStatus;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
+@RequiredArgsConstructor
 public class SearchRunJdbcRepository {
 
     static final RowMapper<SearchRun> MAPPER = (rs, rowNum) -> new SearchRun(
@@ -39,10 +41,6 @@ public class SearchRunJdbcRepository {
     );
 
     private final JdbcClient jdbcClient;
-
-    public SearchRunJdbcRepository(JdbcClient jdbcClient) {
-        this.jdbcClient = jdbcClient;
-    }
 
     public void insertIgnore(long searchQueryId, long repositoryId, LocalDate businessDate) {
         jdbcClient.sql("""

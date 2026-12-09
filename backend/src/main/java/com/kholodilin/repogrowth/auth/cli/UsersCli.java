@@ -4,16 +4,15 @@ import com.kholodilin.repogrowth.auth.application.UserAccountService;
 import com.kholodilin.repogrowth.auth.domain.AppRole;
 import com.kholodilin.repogrowth.auth.domain.AppUser;
 
+import lombok.RequiredArgsConstructor;
+
 import java.util.Locale;
 import java.util.stream.Collectors;
 
+@RequiredArgsConstructor
 public final class UsersCli {
 
     private final UserAccountService users;
-
-    public UsersCli(UserAccountService users) {
-        this.users = users;
-    }
 
     public int run(String[] args) {
         if (args.length < 2) {

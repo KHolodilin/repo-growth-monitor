@@ -3,6 +3,7 @@ package com.kholodilin.repogrowth.repository.persistence;
 import com.kholodilin.repogrowth.common.persistence.SqlTime;
 import com.kholodilin.repogrowth.repository.domain.Repository;
 import com.kholodilin.repogrowth.repository.domain.RepositoryHealthFacts;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -16,6 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 
 @Component
+@RequiredArgsConstructor
 public class RepositoryJdbcRepository {
 
     static final RowMapper<Repository> MAPPER = (rs, rowNum) -> new Repository(
@@ -47,10 +49,6 @@ public class RepositoryJdbcRepository {
     );
 
     private final JdbcClient jdbcClient;
-
-    public RepositoryJdbcRepository(JdbcClient jdbcClient) {
-        this.jdbcClient = jdbcClient;
-    }
 
     public Repository upsertKeepingTracking(Repository incoming) {
         return jdbcClient.sql("""

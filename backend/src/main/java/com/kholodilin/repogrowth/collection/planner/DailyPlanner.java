@@ -5,6 +5,7 @@ import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.config.CollectionProperties;
 import com.kholodilin.repogrowth.search.planner.SearchPlanner;
 import com.kholodilin.repogrowth.topic.planner.TopicPlanner;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -15,6 +16,7 @@ import java.util.Optional;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class DailyPlanner {
 
     private final PlanningWindow planningWindow;
@@ -24,24 +26,6 @@ public class DailyPlanner {
     private final CollectionProperties collectionProperties;
     private final SnapshotSchedule snapshotSchedule;
     private final PlannerSlotJdbcRepository slotRepository;
-
-    public DailyPlanner(
-            PlanningWindow planningWindow,
-            CollectionPlanner collectionPlanner,
-            SearchPlanner searchPlanner,
-            TopicPlanner topicPlanner,
-            CollectionProperties collectionProperties,
-            SnapshotSchedule snapshotSchedule,
-            PlannerSlotJdbcRepository slotRepository
-    ) {
-        this.planningWindow = planningWindow;
-        this.collectionPlanner = collectionPlanner;
-        this.searchPlanner = searchPlanner;
-        this.topicPlanner = topicPlanner;
-        this.collectionProperties = collectionProperties;
-        this.snapshotSchedule = snapshotSchedule;
-        this.slotRepository = slotRepository;
-    }
 
     @Scheduled(fixedDelayString = "${collection.planner.interval}")
     public void tick() {
@@ -74,6 +58,14 @@ public class DailyPlanner {
             slotRepository.save(date, slot.get());
             log.info("Planner snapshot slot={} businessDate={}", slot.get(), date);
         }
+        log.info(
+                "Daily planner finished businessDate={} snapshotDue={} collectionRepos={} searchQueries={} topicWatches={}",
+                date,
+                snapshotDue,
+                collection,
+                search,
+                topics
+        );
         return new PlannerResult(true, collection, search, topics, date.toString());
     }
 

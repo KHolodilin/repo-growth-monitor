@@ -6,6 +6,7 @@ import com.kholodilin.repogrowth.topic.application.TopicWatchSync;
 import com.kholodilin.repogrowth.topic.domain.TopicWatch;
 import com.kholodilin.repogrowth.topic.persistence.TopicRunJdbcRepository;
 import com.kholodilin.repogrowth.topic.persistence.TopicWatchJdbcRepository;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,24 +16,13 @@ import java.util.List;
 
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class TopicPlanner {
 
     private final TopicWatchJdbcRepository watchRepository;
     private final TopicRunJdbcRepository runRepository;
     private final TopicWatchSync topicWatchSync;
     private final SearchProperties searchProperties;
-
-    public TopicPlanner(
-            TopicWatchJdbcRepository watchRepository,
-            TopicRunJdbcRepository runRepository,
-            TopicWatchSync topicWatchSync,
-            SearchProperties searchProperties
-    ) {
-        this.watchRepository = watchRepository;
-        this.runRepository = runRepository;
-        this.topicWatchSync = topicWatchSync;
-        this.searchProperties = searchProperties;
-    }
 
     @Transactional
     public int planAll(LocalDate businessDate) {

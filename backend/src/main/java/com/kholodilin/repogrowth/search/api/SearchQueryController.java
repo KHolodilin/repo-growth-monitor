@@ -4,6 +4,7 @@ import com.kholodilin.repogrowth.search.application.CompetitorCardService;
 import com.kholodilin.repogrowth.search.application.SearchQueryService;
 import com.kholodilin.repogrowth.search.domain.SearchQuery;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,15 +18,11 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1")
+@RequiredArgsConstructor
 public class SearchQueryController {
 
     private final SearchQueryService searchQueryService;
     private final CompetitorCardService competitorCardService;
-
-    public SearchQueryController(SearchQueryService searchQueryService, CompetitorCardService competitorCardService) {
-        this.searchQueryService = searchQueryService;
-        this.competitorCardService = competitorCardService;
-    }
 
     @GetMapping("/repositories/{id}/search-queries")
     public List<SearchQuery> list(@PathVariable long id) {

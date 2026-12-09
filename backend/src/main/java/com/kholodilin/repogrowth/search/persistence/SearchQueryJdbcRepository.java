@@ -1,6 +1,7 @@
 package com.kholodilin.repogrowth.search.persistence;
 
 import com.kholodilin.repogrowth.search.domain.SearchQuery;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
+@RequiredArgsConstructor
 public class SearchQueryJdbcRepository {
 
     static final RowMapper<SearchQuery> MAPPER = (rs, rowNum) -> new SearchQuery(
@@ -25,10 +27,6 @@ public class SearchQueryJdbcRepository {
     );
 
     private final JdbcClient jdbcClient;
-
-    public SearchQueryJdbcRepository(JdbcClient jdbcClient) {
-        this.jdbcClient = jdbcClient;
-    }
 
     public SearchQuery insert(long repositoryId, String name, String query, boolean enabled, int resultLimit) {
         return jdbcClient.sql("""

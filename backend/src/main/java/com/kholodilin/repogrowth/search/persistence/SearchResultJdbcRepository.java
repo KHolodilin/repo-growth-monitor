@@ -3,6 +3,7 @@ package com.kholodilin.repogrowth.search.persistence;
 import com.kholodilin.repogrowth.common.persistence.SqlTime;
 import com.kholodilin.repogrowth.search.domain.ActivityStatus;
 import com.kholodilin.repogrowth.search.domain.SearchResult;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -13,6 +14,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 @Repository
+@RequiredArgsConstructor
 public class SearchResultJdbcRepository {
 
     static final RowMapper<SearchResult> MAPPER = (rs, rowNum) -> new SearchResult(
@@ -37,10 +39,6 @@ public class SearchResultJdbcRepository {
     );
 
     private final JdbcClient jdbcClient;
-
-    public SearchResultJdbcRepository(JdbcClient jdbcClient) {
-        this.jdbcClient = jdbcClient;
-    }
 
     public void replaceAll(long searchRunId, List<SearchResult> results) {
         jdbcClient.sql("DELETE FROM search_result WHERE search_run_id = :searchRunId")

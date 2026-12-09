@@ -5,6 +5,7 @@ import com.kholodilin.repogrowth.repository.domain.Repository;
 import com.kholodilin.repogrowth.repository.persistence.RepositoryJdbcRepository;
 import com.kholodilin.repogrowth.topic.domain.TopicWatch;
 import com.kholodilin.repogrowth.topic.persistence.TopicWatchJdbcRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.HashSet;
@@ -13,21 +14,12 @@ import java.util.Locale;
 import java.util.Set;
 
 @Service
+@RequiredArgsConstructor
 public class TopicWatchSync {
 
     private final RepositoryJdbcRepository repositoryJdbcRepository;
     private final TopicWatchJdbcRepository watchRepository;
     private final SearchProperties searchProperties;
-
-    public TopicWatchSync(
-            RepositoryJdbcRepository repositoryJdbcRepository,
-            TopicWatchJdbcRepository watchRepository,
-            SearchProperties searchProperties
-    ) {
-        this.repositoryJdbcRepository = repositoryJdbcRepository;
-        this.watchRepository = watchRepository;
-        this.searchProperties = searchProperties;
-    }
 
     public void syncTracked() {
         for (Repository repository : repositoryJdbcRepository.findTracked()) {

@@ -7,6 +7,7 @@ import com.kholodilin.repogrowth.collection.persistence.CollectionRunJdbcReposit
 import com.kholodilin.repogrowth.repository.domain.Repository;
 import com.kholodilin.repogrowth.repository.persistence.RepositoryJdbcRepository;
 import com.kholodilin.repogrowth.traffic.persistence.TrafficJdbcRepository;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +17,7 @@ import java.util.List;
 
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class CollectionPlanner {
 
     private static final CollectionJobType[] JOB_TYPES = CollectionJobType.values();
@@ -30,18 +32,6 @@ public class CollectionPlanner {
     private final CollectionRunJdbcRepository runRepository;
     private final CollectionJobJdbcRepository jobRepository;
     private final TrafficJdbcRepository trafficJdbcRepository;
-
-    public CollectionPlanner(
-            RepositoryJdbcRepository repositoryJdbcRepository,
-            CollectionRunJdbcRepository runRepository,
-            CollectionJobJdbcRepository jobRepository,
-            TrafficJdbcRepository trafficJdbcRepository
-    ) {
-        this.repositoryJdbcRepository = repositoryJdbcRepository;
-        this.runRepository = runRepository;
-        this.jobRepository = jobRepository;
-        this.trafficJdbcRepository = trafficJdbcRepository;
-    }
 
     @Transactional
     public int planAll(LocalDate businessDate) {

@@ -2,6 +2,7 @@ package com.kholodilin.repogrowth.event.persistence;
 
 import com.kholodilin.repogrowth.event.domain.GrowthEventCatalog;
 import com.kholodilin.repogrowth.event.domain.GrowthEventSetting;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 @Repository
+@RequiredArgsConstructor
 public class GrowthEventSettingJdbcRepository {
 
     static final RowMapper<GrowthEventSetting> MAPPER = (rs, rowNum) -> new GrowthEventSetting(
@@ -24,10 +26,6 @@ public class GrowthEventSettingJdbcRepository {
     );
 
     private final JdbcClient jdbcClient;
-
-    public GrowthEventSettingJdbcRepository(JdbcClient jdbcClient) {
-        this.jdbcClient = jdbcClient;
-    }
 
     public List<GrowthEventSetting> ensureDefaults(long repositoryId) {
         for (Map.Entry<String, Boolean> entry : GrowthEventCatalog.automaticDefaults().entrySet()) {

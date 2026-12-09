@@ -15,6 +15,7 @@ import com.kholodilin.repogrowth.github.exception.GitHubException;
 import com.kholodilin.repogrowth.github.model.GitHubReadmeResponse;
 import com.kholodilin.repogrowth.github.model.GitHubRepositoryResponse;
 import com.kholodilin.repogrowth.github.model.GitHubSocialPreview;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -28,6 +29,7 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class GrowthEventsCollector implements Collector {
 
     private final GitHubClient gitHubClient;
@@ -36,22 +38,6 @@ public class GrowthEventsCollector implements Collector {
     private final GrowthEventStateJdbcRepository stateRepository;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
-
-    public GrowthEventsCollector(
-            GitHubClient gitHubClient,
-            GrowthEventJdbcRepository eventRepository,
-            GrowthEventSettingJdbcRepository settingRepository,
-            GrowthEventStateJdbcRepository stateRepository,
-            TransactionTemplate transactionTemplate,
-            Clock clock
-    ) {
-        this.gitHubClient = gitHubClient;
-        this.eventRepository = eventRepository;
-        this.settingRepository = settingRepository;
-        this.stateRepository = stateRepository;
-        this.transactionTemplate = transactionTemplate;
-        this.clock = clock;
-    }
 
     @Override
     public CollectionJobType type() {
@@ -62,6 +48,7 @@ public class GrowthEventsCollector implements Collector {
     public void collect(CollectionContext context) {
         String owner = context.ownerLogin();
         String name = context.repository().name();
+        log.info("Growth events collection started repository={}", context.repository().fullName());
         GitHubRepositoryResponse remote = readGitHub("Could not load the repository", () -> gitHubClient.getRepository(owner, name));
         GitHubReadmeResponse readme = readGitHub("Could not load the readme", () -> gitHubClient.getReadmeDetails(owner, name).orElse(null));
         Instant readmeCommittedAt = readme == null || readme.name() == null || readme.name().isBlank()
@@ -92,6 +79,7 @@ public class GrowthEventsCollector implements Collector {
                 previewUrl
         );
         Instant collectedAt = Instant.now(clock);
+        int[] inserted = {0};
         transactionTemplate.executeWithoutResult(status -> {
             List<GrowthEventSetting> settings = settingRepository.ensureDefaults(context.repository().id());
             Map<String, Boolean> enabled = settings.stream()
@@ -103,6 +91,7 @@ public class GrowthEventsCollector implements Collector {
                     continue;
                 }
                 eventRepository.insertIgnore(context.repository().id(), candidate);
+                inserted[0]++;
             }
             if (readmeCommittedAt != null) {
                 eventRepository.pullEventAtBack(
@@ -133,6 +122,11 @@ public class GrowthEventsCollector implements Collector {
                     GrowthEventDetections.snapshot(previous, snapshot, owner)
             );
         });
+        log.info(
+                "Growth events collection finished repository={} candidatesStored={}",
+                context.repository().fullName(),
+                inserted[0]
+        );
     }
 
     private <T> T readGitHub(String context, Supplier<T> call) {

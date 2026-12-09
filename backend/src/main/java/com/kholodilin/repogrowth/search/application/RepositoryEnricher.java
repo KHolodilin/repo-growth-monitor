@@ -13,6 +13,7 @@ import com.kholodilin.repogrowth.repository.persistence.GitHubOwnerJdbcRepositor
 import com.kholodilin.repogrowth.repository.persistence.RepositoryJdbcRepository;
 import com.kholodilin.repogrowth.search.domain.ActivityStatus;
 import com.kholodilin.repogrowth.search.domain.SearchResult;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -22,6 +23,7 @@ import java.time.Instant;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class RepositoryEnricher {
 
     private final GitHubClient gitHubClient;
@@ -30,22 +32,6 @@ public class RepositoryEnricher {
     private final ActivityClassifier activityClassifier;
     private final SearchProperties searchProperties;
     private final Clock clock;
-
-    public RepositoryEnricher(
-            GitHubClient gitHubClient,
-            GitHubOwnerJdbcRepository ownerRepository,
-            RepositoryJdbcRepository repositoryJdbcRepository,
-            ActivityClassifier activityClassifier,
-            SearchProperties searchProperties,
-            Clock clock
-    ) {
-        this.gitHubClient = gitHubClient;
-        this.ownerRepository = ownerRepository;
-        this.repositoryJdbcRepository = repositoryJdbcRepository;
-        this.activityClassifier = activityClassifier;
-        this.searchProperties = searchProperties;
-        this.clock = clock;
-    }
 
     public SearchResult fromSearchItem(long searchRunId, int position, GitHubSearchItem item) {
         String ownerLogin = item.owner() == null ? "" : item.owner().login();

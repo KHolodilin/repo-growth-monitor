@@ -16,6 +16,7 @@ import com.kholodilin.repogrowth.repository.persistence.GitHubOwnerJdbcRepositor
 import com.kholodilin.repogrowth.repository.persistence.RepositoryJdbcRepository;
 import io.micrometer.core.instrument.Metrics;
 import io.micrometer.core.instrument.Timer;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -26,6 +27,7 @@ import java.util.Optional;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class CollectionWorker {
 
     private final CollectionJobJdbcRepository jobRepository;
@@ -37,28 +39,6 @@ public class CollectionWorker {
     private final RetryPolicy retryPolicy;
     private final CollectionProperties collectionProperties;
     private final TransactionTemplate transactionTemplate;
-
-    public CollectionWorker(
-            CollectionJobJdbcRepository jobRepository,
-            CollectionRunJdbcRepository runRepository,
-            RepositoryJdbcRepository repositoryJdbcRepository,
-            GitHubOwnerJdbcRepository ownerJdbcRepository,
-            CollectorRegistry collectorRegistry,
-            RepositoryLock repositoryLock,
-            RetryPolicy retryPolicy,
-            CollectionProperties collectionProperties,
-            TransactionTemplate transactionTemplate
-    ) {
-        this.jobRepository = jobRepository;
-        this.runRepository = runRepository;
-        this.repositoryJdbcRepository = repositoryJdbcRepository;
-        this.ownerJdbcRepository = ownerJdbcRepository;
-        this.collectorRegistry = collectorRegistry;
-        this.repositoryLock = repositoryLock;
-        this.retryPolicy = retryPolicy;
-        this.collectionProperties = collectionProperties;
-        this.transactionTemplate = transactionTemplate;
-    }
 
     public boolean poll(String workerId) {
         Optional<CollectionJob> claimed = transactionTemplate.execute(status ->
@@ -87,6 +67,12 @@ public class CollectionWorker {
             try {
                 Repository repository = repositoryJdbcRepository.findById(job.repositoryId()).orElseThrow();
                 GitHubOwner owner = ownerJdbcRepository.getById(repository.ownerId());
+                log.info(
+                        "Collection job started jobType={} repository={} attempt={}",
+                        job.jobType(),
+                        repository.fullName(),
+                        job.attempt()
+                );
                 CollectionContext context = new CollectionContext(job, repository, owner.login());
                 collectorRegistry.get(job.jobType()).collect(context);
                 transactionTemplate.executeWithoutResult(status -> {
@@ -96,7 +82,12 @@ public class CollectionWorker {
                         repositoryJdbcRepository.setTrafficPermissionMissing(job.repositoryId(), false);
                     }
                 });
-                log.info("Collection job succeeded jobType={} attempt={}", job.jobType(), job.attempt());
+                log.info(
+                        "Collection job succeeded jobType={} repository={} attempt={}",
+                        job.jobType(),
+                        repository.fullName(),
+                        job.attempt()
+                );
             } finally {
                 repositoryLock.unlock(lockConnection, job.repositoryId());
             }
@@ -118,15 +109,31 @@ public class CollectionWorker {
             String message,
             java.time.Instant rateLimitReset
     ) {
-        log.warn("Collection job failed jobType={} retryable={} errorCode={} attempt={}",
-                job.jobType(), retryable, errorCode, job.attempt());
+        boolean willRetry = retryable && !retryPolicy.exhausted(job.attempt());
+        if (willRetry) {
+            log.warn(
+                    "Collection job failed, will retry jobType={} errorCode={} attempt={} message={}",
+                    job.jobType(),
+                    errorCode,
+                    job.attempt(),
+                    message
+            );
+        } else {
+            log.error(
+                    "Collection job failed jobType={} errorCode={} attempt={} message={}",
+                    job.jobType(),
+                    errorCode,
+                    job.attempt(),
+                    message
+            );
+        }
         transactionTemplate.executeWithoutResult(status -> {
             if (job.jobType() == CollectionJobType.TRAFFIC
                     && statusCode == 403
                     && "GITHUB_API_ERROR".equals(errorCode)) {
                 repositoryJdbcRepository.setTrafficPermissionMissing(job.repositoryId(), true);
             }
-            if (retryable && !retryPolicy.exhausted(job.attempt())) {
+            if (willRetry) {
                 jobRepository.markRetry(
                         job.id(),
                         retryPolicy.nextAttemptAt(job.attempt(), rateLimitReset),

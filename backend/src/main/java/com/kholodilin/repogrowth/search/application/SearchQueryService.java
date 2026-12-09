@@ -11,6 +11,7 @@ import com.kholodilin.repogrowth.search.planner.SearchPlanner;
 import com.kholodilin.repogrowth.search.persistence.SearchQueryJdbcRepository;
 import com.kholodilin.repogrowth.search.persistence.SearchResultJdbcRepository;
 import com.kholodilin.repogrowth.search.persistence.SearchRunJdbcRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -23,6 +24,7 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class SearchQueryService {
 
     private final SearchQueryJdbcRepository queryRepository;
@@ -32,24 +34,6 @@ public class SearchQueryService {
     private final PlanningWindow planningWindow;
     private final RepositoryService repositoryService;
     private final SearchProperties searchProperties;
-
-    public SearchQueryService(
-            SearchQueryJdbcRepository queryRepository,
-            SearchRunJdbcRepository runRepository,
-            SearchResultJdbcRepository resultRepository,
-            SearchPlanner searchPlanner,
-            PlanningWindow planningWindow,
-            RepositoryService repositoryService,
-            SearchProperties searchProperties
-    ) {
-        this.queryRepository = queryRepository;
-        this.runRepository = runRepository;
-        this.resultRepository = resultRepository;
-        this.searchPlanner = searchPlanner;
-        this.planningWindow = planningWindow;
-        this.repositoryService = repositoryService;
-        this.searchProperties = searchProperties;
-    }
 
     public List<SearchQuery> list(long repositoryId) {
         repositoryService.get(repositoryId);

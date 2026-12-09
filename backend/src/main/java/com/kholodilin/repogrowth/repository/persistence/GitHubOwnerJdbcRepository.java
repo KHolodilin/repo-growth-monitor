@@ -2,6 +2,7 @@ package com.kholodilin.repogrowth.repository.persistence;
 
 import com.kholodilin.repogrowth.repository.domain.GitHubOwner;
 import com.kholodilin.repogrowth.repository.domain.OwnerType;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -10,6 +11,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 
 @Repository
+@RequiredArgsConstructor
 public class GitHubOwnerJdbcRepository {
 
     private static final RowMapper<GitHubOwner> MAPPER = (rs, rowNum) -> new GitHubOwner(
@@ -24,10 +26,6 @@ public class GitHubOwnerJdbcRepository {
     );
 
     private final JdbcClient jdbcClient;
-
-    public GitHubOwnerJdbcRepository(JdbcClient jdbcClient) {
-        this.jdbcClient = jdbcClient;
-    }
 
     public GitHubOwner upsert(long githubId, String login, OwnerType type, String avatarUrl, String htmlUrl) {
         return jdbcClient.sql("""

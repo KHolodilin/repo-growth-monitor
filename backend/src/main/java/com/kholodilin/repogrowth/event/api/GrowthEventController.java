@@ -4,6 +4,7 @@ import com.kholodilin.repogrowth.event.application.GrowthEventService;
 import com.kholodilin.repogrowth.event.domain.GrowthEvent;
 import com.kholodilin.repogrowth.event.domain.GrowthEventSetting;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,13 +20,10 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1")
+@RequiredArgsConstructor
 public class GrowthEventController {
 
     private final GrowthEventService growthEventService;
-
-    public GrowthEventController(GrowthEventService growthEventService) {
-        this.growthEventService = growthEventService;
-    }
 
     @GetMapping("/repositories/{id}/growth-events")
     public List<GrowthEvent> list(@PathVariable long id, @RequestParam(defaultValue = "30d") String period) {

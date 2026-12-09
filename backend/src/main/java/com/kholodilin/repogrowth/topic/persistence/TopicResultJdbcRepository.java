@@ -1,6 +1,7 @@
 package com.kholodilin.repogrowth.topic.persistence;
 
 import com.kholodilin.repogrowth.topic.domain.TopicResult;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -9,6 +10,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 @Repository
+@RequiredArgsConstructor
 public class TopicResultJdbcRepository {
 
     static final RowMapper<TopicResult> MAPPER = (rs, rowNum) -> new TopicResult(
@@ -27,10 +29,6 @@ public class TopicResultJdbcRepository {
     );
 
     private final JdbcClient jdbcClient;
-
-    public TopicResultJdbcRepository(JdbcClient jdbcClient) {
-        this.jdbcClient = jdbcClient;
-    }
 
     public void replaceAll(long topicRunId, List<TopicResult> results) {
         jdbcClient.sql("DELETE FROM topic_result WHERE topic_run_id = :topicRunId")

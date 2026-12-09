@@ -48,6 +48,7 @@ import com.kholodilin.repogrowth.traffic.persistence.TrafficJdbcRepository.Repos
 import com.kholodilin.repogrowth.traffic.persistence.TrafficJdbcRepository.RepositoryStatDay;
 import com.kholodilin.repogrowth.traffic.persistence.TrafficJdbcRepository.RepositoryPeriodTotals;
 import com.kholodilin.repogrowth.traffic.persistence.TrafficJdbcRepository.TrafficTotals;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -70,6 +71,7 @@ import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class AnalyticsService {
 
     private static final Logger log = LoggerFactory.getLogger(AnalyticsService.class);
@@ -87,32 +89,6 @@ public class AnalyticsService {
     private final PlanningWindow planningWindow;
     private final Clock clock;
     private final CurrentUserAccess currentUserAccess;
-
-    public AnalyticsService(
-            RepositoryService repositoryService,
-            TrafficJdbcRepository trafficJdbcRepository,
-            CollectionRunJdbcRepository runRepository,
-            CollectionJobJdbcRepository jobRepository,
-            CollectionController collectionController,
-            ActivityClassifier activityClassifier,
-            RepositoryHealthService healthService,
-            PortfolioHighlightsService highlightsService,
-            PlanningWindow planningWindow,
-            Clock clock,
-            CurrentUserAccess currentUserAccess
-    ) {
-        this.repositoryService = repositoryService;
-        this.trafficJdbcRepository = trafficJdbcRepository;
-        this.runRepository = runRepository;
-        this.jobRepository = jobRepository;
-        this.collectionController = collectionController;
-        this.activityClassifier = activityClassifier;
-        this.healthService = healthService;
-        this.highlightsService = highlightsService;
-        this.planningWindow = planningWindow;
-        this.clock = clock;
-        this.currentUserAccess = currentUserAccess;
-    }
 
     public DashboardResponse dashboard(String periodParam) {
         LocalDate today = LocalDate.now(clock);

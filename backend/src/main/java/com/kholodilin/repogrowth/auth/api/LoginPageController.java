@@ -1,6 +1,7 @@
 package com.kholodilin.repogrowth.auth.api;
 
 import com.kholodilin.repogrowth.auth.config.AuthProvider;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -9,13 +10,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 @Controller
 @Profile("!cli")
+@RequiredArgsConstructor
 public class LoginPageController {
 
     private final AuthProvider provider;
-
-    public LoginPageController(AuthProvider provider) {
-        this.provider = provider;
-    }
 
     @GetMapping("/login")
     public String login(

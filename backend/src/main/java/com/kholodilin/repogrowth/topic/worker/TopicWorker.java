@@ -19,6 +19,7 @@ import com.kholodilin.repogrowth.topic.persistence.TopicRunJdbcRepository;
 import com.kholodilin.repogrowth.topic.persistence.TopicWatchJdbcRepository;
 import io.micrometer.core.instrument.Metrics;
 import io.micrometer.core.instrument.Timer;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -31,6 +32,7 @@ import java.util.Optional;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class TopicWorker {
 
     private final TopicRunJdbcRepository runRepository;
@@ -42,28 +44,6 @@ public class TopicWorker {
     private final RetryPolicy retryPolicy;
     private final CollectionProperties collectionProperties;
     private final TransactionTemplate transactionTemplate;
-
-    public TopicWorker(
-            TopicRunJdbcRepository runRepository,
-            TopicWatchJdbcRepository watchRepository,
-            TopicResultJdbcRepository resultRepository,
-            RepositoryJdbcRepository repositoryJdbcRepository,
-            GitHubClient gitHubClient,
-            RepositoryLock repositoryLock,
-            RetryPolicy retryPolicy,
-            CollectionProperties collectionProperties,
-            TransactionTemplate transactionTemplate
-    ) {
-        this.runRepository = runRepository;
-        this.watchRepository = watchRepository;
-        this.resultRepository = resultRepository;
-        this.repositoryJdbcRepository = repositoryJdbcRepository;
-        this.gitHubClient = gitHubClient;
-        this.repositoryLock = repositoryLock;
-        this.retryPolicy = retryPolicy;
-        this.collectionProperties = collectionProperties;
-        this.transactionTemplate = transactionTemplate;
-    }
 
     public boolean poll(String workerId) {
         Optional<TopicRun> claimed = transactionTemplate.execute(status ->
@@ -84,11 +64,18 @@ public class TopicWorker {
             if (!locked) {
                 SearchRunStatus rollback = run.attempt() <= 1 ? SearchRunStatus.READY : SearchRunStatus.RETRY;
                 runRepository.releaseClaim(run.id(), rollback);
+                log.info("Repository lock busy, topic run released watchId={}", run.topicWatchId());
                 return;
             }
             try {
                 TopicWatch watch = watchRepository.findById(run.topicWatchId()).orElseThrow();
                 Repository repository = repositoryJdbcRepository.findById(run.repositoryId()).orElseThrow();
+                log.info(
+                        "Topic run started watchId={} repository={} attempt={}",
+                        watch.id(),
+                        repository.fullName(),
+                        run.attempt()
+                );
                 GitHubSearchResponse response = gitHubClient.searchRepositories(
                         watch.searchQuery(),
                         watch.resultLimit(),
@@ -154,9 +141,14 @@ public class TopicWorker {
 
     private void retryIncomplete(TopicRun run) {
         String message = "Search results were shorter than the requested depth";
-        log.warn("Topic run incomplete attempt={} watchId={}", run.attempt(), run.topicWatchId());
+        boolean exhausted = retryPolicy.exhausted(run.attempt());
+        if (exhausted) {
+            log.error("Topic run incomplete, giving up attempt={} watchId={}", run.attempt(), run.topicWatchId());
+        } else {
+            log.warn("Topic run incomplete, will retry attempt={} watchId={}", run.attempt(), run.topicWatchId());
+        }
         transactionTemplate.executeWithoutResult(status -> {
-            if (retryPolicy.exhausted(run.attempt())) {
+            if (exhausted) {
                 runRepository.markFailed(run.id(), "SEARCH_RESULTS_INCOMPLETE", message);
             } else {
                 runRepository.markRetry(
@@ -215,9 +207,26 @@ public class TopicWorker {
             String message,
             java.time.Instant rateLimitReset
     ) {
-        log.warn("Topic run failed retryable={} errorCode={} attempt={}", retryable, errorCode, run.attempt());
+        boolean willRetry = retryable && !retryPolicy.exhausted(run.attempt());
+        if (willRetry) {
+            log.warn(
+                    "Topic run failed, will retry watchId={} errorCode={} attempt={} message={}",
+                    run.topicWatchId(),
+                    errorCode,
+                    run.attempt(),
+                    message
+            );
+        } else {
+            log.error(
+                    "Topic run failed watchId={} errorCode={} attempt={} message={}",
+                    run.topicWatchId(),
+                    errorCode,
+                    run.attempt(),
+                    message
+            );
+        }
         transactionTemplate.executeWithoutResult(status -> {
-            if (retryable && !retryPolicy.exhausted(run.attempt())) {
+            if (willRetry) {
                 runRepository.markRetry(
                         run.id(),
                         retryPolicy.nextAttemptAt(run.attempt(), rateLimitReset),

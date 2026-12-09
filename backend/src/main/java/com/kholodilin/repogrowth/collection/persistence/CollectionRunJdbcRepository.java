@@ -2,6 +2,7 @@ package com.kholodilin.repogrowth.collection.persistence;
 
 import com.kholodilin.repogrowth.collection.domain.CollectionRun;
 import com.kholodilin.repogrowth.collection.domain.CollectionRunStatus;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
+@RequiredArgsConstructor
 public class CollectionRunJdbcRepository {
 
     private static final RowMapper<CollectionRun> MAPPER = (rs, rowNum) -> new CollectionRun(
@@ -28,10 +30,6 @@ public class CollectionRunJdbcRepository {
     );
 
     private final JdbcClient jdbcClient;
-
-    public CollectionRunJdbcRepository(JdbcClient jdbcClient) {
-        this.jdbcClient = jdbcClient;
-    }
 
     public CollectionRun insertIgnore(long repositoryId, LocalDate businessDate, int plannedJobs) {
         jdbcClient.sql("""

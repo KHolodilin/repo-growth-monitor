@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.collection.worker;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
@@ -9,15 +10,12 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 
 @Component
+@RequiredArgsConstructor
 public class RepositoryLock {
 
     private static final int LOCK_NAMESPACE = 17;
 
     private final DataSource dataSource;
-
-    public RepositoryLock(DataSource dataSource) {
-        this.dataSource = dataSource;
-    }
 
     public Connection openConnection() throws SQLException {
         Connection connection = dataSource.getConnection();

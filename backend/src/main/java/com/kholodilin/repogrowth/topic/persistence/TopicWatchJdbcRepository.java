@@ -1,6 +1,7 @@
 package com.kholodilin.repogrowth.topic.persistence;
 
 import com.kholodilin.repogrowth.topic.domain.TopicWatch;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
+@RequiredArgsConstructor
 public class TopicWatchJdbcRepository {
 
     static final RowMapper<TopicWatch> MAPPER = (rs, rowNum) -> new TopicWatch(
@@ -27,10 +29,6 @@ public class TopicWatchJdbcRepository {
     );
 
     private final JdbcClient jdbcClient;
-
-    public TopicWatchJdbcRepository(JdbcClient jdbcClient) {
-        this.jdbcClient = jdbcClient;
-    }
 
     public TopicWatch insert(long repositoryId, String topic, String language, int resultLimit) {
         return jdbcClient.sql("""

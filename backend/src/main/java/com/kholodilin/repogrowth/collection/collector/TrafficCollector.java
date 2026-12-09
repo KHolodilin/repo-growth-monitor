@@ -6,6 +6,8 @@ import com.kholodilin.repogrowth.github.model.GitHubTrafficClonesResponse;
 import com.kholodilin.repogrowth.github.model.GitHubTrafficDay;
 import com.kholodilin.repogrowth.github.model.GitHubTrafficViewsResponse;
 import com.kholodilin.repogrowth.traffic.persistence.TrafficJdbcRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -13,22 +15,14 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
 
+@Slf4j
 @Component
+@RequiredArgsConstructor
 public class TrafficCollector implements Collector {
 
     private final GitHubClient gitHubClient;
     private final TrafficJdbcRepository trafficJdbcRepository;
     private final TransactionTemplate transactionTemplate;
-
-    public TrafficCollector(
-            GitHubClient gitHubClient,
-            TrafficJdbcRepository trafficJdbcRepository,
-            TransactionTemplate transactionTemplate
-    ) {
-        this.gitHubClient = gitHubClient;
-        this.trafficJdbcRepository = trafficJdbcRepository;
-        this.transactionTemplate = transactionTemplate;
-    }
 
     @Override
     public CollectionJobType type() {
@@ -65,6 +59,13 @@ public class TrafficCollector implements Collector {
                 );
             }
         });
+        log.info(
+                "Traffic collected repository={} days={} viewDays={} cloneDays={}",
+                context.repository().fullName(),
+                merged.size(),
+                views.days().size(),
+                clones.days().size()
+        );
     }
 
     static void fillOmittedDays(Map<LocalDate, int[]> merged) {

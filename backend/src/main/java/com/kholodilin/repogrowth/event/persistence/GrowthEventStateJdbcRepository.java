@@ -1,6 +1,7 @@
 package com.kholodilin.repogrowth.event.persistence;
 
 import com.kholodilin.repogrowth.event.domain.GrowthEventState;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.json.JsonMapper;
@@ -8,15 +9,11 @@ import tools.jackson.databind.json.JsonMapper;
 import java.util.Optional;
 
 @Repository
+@RequiredArgsConstructor
 public class GrowthEventStateJdbcRepository {
 
     private final JdbcClient jdbcClient;
     private final JsonMapper jsonMapper;
-
-    public GrowthEventStateJdbcRepository(JdbcClient jdbcClient, JsonMapper jsonMapper) {
-        this.jdbcClient = jdbcClient;
-        this.jsonMapper = jsonMapper;
-    }
 
     public GrowthEventState find(long repositoryId) {
         Optional<String> raw = jdbcClient.sql("SELECT state::text FROM growth_event_state WHERE repository_id = :repositoryId")

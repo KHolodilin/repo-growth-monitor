@@ -2,6 +2,7 @@ package com.kholodilin.repogrowth.search.worker;
 
 import com.kholodilin.repogrowth.common.config.SearchProperties;
 import com.kholodilin.repogrowth.topic.worker.TopicWorker;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
@@ -15,6 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class SearchWorkerPool {
 
     private final SearchWorker searchWorker;
@@ -22,12 +24,6 @@ public class SearchWorkerPool {
     private final SearchProperties properties;
     private final AtomicBoolean running = new AtomicBoolean(false);
     private ExecutorService executor;
-
-    public SearchWorkerPool(SearchWorker searchWorker, TopicWorker topicWorker, SearchProperties properties) {
-        this.searchWorker = searchWorker;
-        this.topicWorker = topicWorker;
-        this.properties = properties;
-    }
 
     @EventListener(ApplicationReadyEvent.class)
     public void start() {

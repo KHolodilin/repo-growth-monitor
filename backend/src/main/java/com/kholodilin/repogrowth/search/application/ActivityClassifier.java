@@ -2,6 +2,7 @@ package com.kholodilin.repogrowth.search.application;
 
 import com.kholodilin.repogrowth.common.config.SearchProperties;
 import com.kholodilin.repogrowth.search.domain.ActivityStatus;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
@@ -9,15 +10,11 @@ import java.time.Duration;
 import java.time.Instant;
 
 @Component
+@RequiredArgsConstructor
 public class ActivityClassifier {
 
     private final SearchProperties searchProperties;
     private final Clock clock;
-
-    public ActivityClassifier(SearchProperties searchProperties, Clock clock) {
-        this.searchProperties = searchProperties;
-        this.clock = clock;
-    }
 
     public ActivityStatus classify(Instant activityAt) {
         return classify(false, activityAt);

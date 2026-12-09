@@ -10,6 +10,7 @@ import com.kholodilin.repogrowth.repository.domain.RepositoryHealthFacts;
 import com.kholodilin.repogrowth.repository.persistence.RepositoryJdbcRepository;
 import com.kholodilin.repogrowth.topic.application.TopicWatchSync;
 import com.kholodilin.repogrowth.traffic.persistence.TrafficJdbcRepository;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -19,6 +20,7 @@ import java.util.List;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class RepositoryStatsCollector implements Collector {
 
     private final GitHubClient gitHubClient;
@@ -26,20 +28,6 @@ public class RepositoryStatsCollector implements Collector {
     private final TrafficJdbcRepository trafficJdbcRepository;
     private final TopicWatchSync topicWatchSync;
     private final TransactionTemplate transactionTemplate;
-
-    public RepositoryStatsCollector(
-            GitHubClient gitHubClient,
-            RepositoryJdbcRepository repositoryJdbcRepository,
-            TrafficJdbcRepository trafficJdbcRepository,
-            TopicWatchSync topicWatchSync,
-            TransactionTemplate transactionTemplate
-    ) {
-        this.gitHubClient = gitHubClient;
-        this.repositoryJdbcRepository = repositoryJdbcRepository;
-        this.trafficJdbcRepository = trafficJdbcRepository;
-        this.topicWatchSync = topicWatchSync;
-        this.transactionTemplate = transactionTemplate;
-    }
 
     @Override
     public CollectionJobType type() {
@@ -50,6 +38,7 @@ public class RepositoryStatsCollector implements Collector {
     public void collect(CollectionContext context) {
         String owner = context.ownerLogin();
         String name = context.repository().name();
+        log.info("Repository stats collection started repository={}", context.repository().fullName());
         GitHubRepositoryResponse remote = gitHubClient.getRepository(owner, name);
         int contributors = context.repository().contributors();
         try {
@@ -190,5 +179,12 @@ public class RepositoryStatsCollector implements Collector {
                 );
             }
         });
+        log.info(
+                "Repository stats collection finished repository={} stars={} forks={} contributors={}",
+                context.repository().fullName(),
+                remote.stargazersCount(),
+                remote.forksCount(),
+                resolvedContributors
+        );
     }
 }

@@ -3,6 +3,7 @@ package com.kholodilin.repogrowth.auth.application;
 import com.kholodilin.repogrowth.auth.domain.AppRole;
 import com.kholodilin.repogrowth.auth.domain.AppUser;
 import com.kholodilin.repogrowth.auth.persistence.AppUserJdbcRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,15 +13,11 @@ import java.util.List;
 import java.util.Optional;
 
 @Service
+@RequiredArgsConstructor
 public class UserAccountService {
 
     private final AppUserJdbcRepository users;
     private final Clock clock;
-
-    public UserAccountService(AppUserJdbcRepository users, Clock clock) {
-        this.users = users;
-        this.clock = clock;
-    }
 
     public Optional<AppUser> findById(long id) {
         return users.findById(id);

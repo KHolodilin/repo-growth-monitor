@@ -5,6 +5,8 @@ import com.kholodilin.repogrowth.github.client.GitHubClient;
 import com.kholodilin.repogrowth.github.model.GitHubPathResponse;
 import com.kholodilin.repogrowth.traffic.ServicePathClassifier;
 import com.kholodilin.repogrowth.traffic.persistence.TrafficJdbcRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -12,25 +14,15 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
+@Slf4j
 @Component
+@RequiredArgsConstructor
 public class PopularPathsCollector implements Collector {
 
     private final GitHubClient gitHubClient;
     private final TrafficJdbcRepository trafficJdbcRepository;
     private final ServicePathClassifier servicePathClassifier;
     private final TransactionTemplate transactionTemplate;
-
-    public PopularPathsCollector(
-            GitHubClient gitHubClient,
-            TrafficJdbcRepository trafficJdbcRepository,
-            ServicePathClassifier servicePathClassifier,
-            TransactionTemplate transactionTemplate
-    ) {
-        this.gitHubClient = gitHubClient;
-        this.trafficJdbcRepository = trafficJdbcRepository;
-        this.servicePathClassifier = servicePathClassifier;
-        this.transactionTemplate = transactionTemplate;
-    }
 
     @Override
     public CollectionJobType type() {
@@ -63,5 +55,11 @@ public class PopularPathsCollector implements Collector {
                 );
             }
         });
+        log.info(
+                "Popular paths collected repository={} snapshotDate={} count={}",
+                context.repository().fullName(),
+                snapshotDate,
+                paths.size()
+        );
     }
 }

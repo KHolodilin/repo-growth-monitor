@@ -3,6 +3,7 @@ package com.kholodilin.repogrowth.topic.api;
 import com.kholodilin.repogrowth.search.application.CompetitorCardService;
 import com.kholodilin.repogrowth.topic.application.TopicCompetitorService;
 import com.kholodilin.repogrowth.topic.application.TopicVisibilityService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -14,18 +15,11 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1")
+@RequiredArgsConstructor
 public class TopicVisibilityController {
 
     private final TopicVisibilityService topicVisibilityService;
     private final TopicCompetitorService topicCompetitorService;
-
-    public TopicVisibilityController(
-            TopicVisibilityService topicVisibilityService,
-            TopicCompetitorService topicCompetitorService
-    ) {
-        this.topicVisibilityService = topicVisibilityService;
-        this.topicCompetitorService = topicCompetitorService;
-    }
 
     @GetMapping("/repositories/{id}/topics-visibility")
     public List<TopicVisibilityService.TopicHistory> visibility(

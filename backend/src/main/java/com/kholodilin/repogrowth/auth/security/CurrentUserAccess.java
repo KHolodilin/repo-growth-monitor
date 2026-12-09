@@ -2,18 +2,16 @@ package com.kholodilin.repogrowth.auth.security;
 
 import com.kholodilin.repogrowth.auth.application.UserAccountService;
 import com.kholodilin.repogrowth.auth.domain.AppUser;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 public class CurrentUserAccess {
 
     private final UserAccountService users;
-
-    public CurrentUserAccess(UserAccountService users) {
-        this.users = users;
-    }
 
     /** Admins may see private/internal repositories; guests and USER may not. */
     public boolean canSeePrivateRepositories() {

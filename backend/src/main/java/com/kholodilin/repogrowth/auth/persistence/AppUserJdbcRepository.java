@@ -3,6 +3,7 @@ package com.kholodilin.repogrowth.auth.persistence;
 import com.kholodilin.repogrowth.auth.domain.AppRole;
 import com.kholodilin.repogrowth.auth.domain.AppUser;
 import com.kholodilin.repogrowth.common.persistence.SqlTime;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -15,13 +16,10 @@ import java.util.Map;
 import java.util.Optional;
 
 @Repository
+@RequiredArgsConstructor
 public class AppUserJdbcRepository {
 
     private final JdbcClient jdbcClient;
-
-    public AppUserJdbcRepository(JdbcClient jdbcClient) {
-        this.jdbcClient = jdbcClient;
-    }
 
     public Optional<AppUser> findById(long id) {
         return loadOne("""

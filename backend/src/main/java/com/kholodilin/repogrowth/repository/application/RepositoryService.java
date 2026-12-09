@@ -15,6 +15,7 @@ import com.kholodilin.repogrowth.repository.domain.Repository;
 import com.kholodilin.repogrowth.repository.persistence.GitHubOwnerJdbcRepository;
 import com.kholodilin.repogrowth.repository.persistence.RepositoryJdbcRepository;
 import com.kholodilin.repogrowth.repository.persistence.RepositoryJdbcRepository.RepositorySignals;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +26,7 @@ import java.util.Map;
 import java.util.Set;
 
 @Service
+@RequiredArgsConstructor
 public class RepositoryService {
 
     private final GitHubClient gitHubClient;
@@ -34,24 +36,6 @@ public class RepositoryService {
     private final AppMetrics metrics;
     private final CollectionPlanner collectionPlanner;
     private final PlanningWindow planningWindow;
-
-    public RepositoryService(
-            GitHubClient gitHubClient,
-            GitHubProperties gitHubProperties,
-            GitHubOwnerJdbcRepository ownerRepository,
-            RepositoryJdbcRepository repositoryJdbcRepository,
-            AppMetrics metrics,
-            CollectionPlanner collectionPlanner,
-            PlanningWindow planningWindow
-    ) {
-        this.gitHubClient = gitHubClient;
-        this.gitHubProperties = gitHubProperties;
-        this.ownerRepository = ownerRepository;
-        this.repositoryJdbcRepository = repositoryJdbcRepository;
-        this.metrics = metrics;
-        this.collectionPlanner = collectionPlanner;
-        this.planningWindow = planningWindow;
-    }
 
     @Transactional
     public List<Repository> list(boolean refresh) {

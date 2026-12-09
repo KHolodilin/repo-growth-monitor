@@ -2,6 +2,7 @@ package com.kholodilin.repogrowth.auth.security;
 
 import com.kholodilin.repogrowth.auth.application.UserAccountService;
 import com.kholodilin.repogrowth.auth.domain.AppUser;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
@@ -14,13 +15,10 @@ import org.springframework.stereotype.Component;
 import java.util.function.Supplier;
 
 @Component
+@RequiredArgsConstructor
 public class AdminAuthorizationManager implements AuthorizationManager<RequestAuthorizationContext> {
 
     private final UserAccountService users;
-
-    public AdminAuthorizationManager(UserAccountService users) {
-        this.users = users;
-    }
 
     @Override
     public AuthorizationResult authorize(Supplier<? extends Authentication> authentication, RequestAuthorizationContext context) {

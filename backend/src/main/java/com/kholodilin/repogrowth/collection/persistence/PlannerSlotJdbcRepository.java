@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.collection.persistence;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -8,13 +9,10 @@ import java.time.LocalTime;
 import java.util.Optional;
 
 @Repository
+@RequiredArgsConstructor
 public class PlannerSlotJdbcRepository {
 
     private final JdbcClient jdbcClient;
-
-    public PlannerSlotJdbcRepository(JdbcClient jdbcClient) {
-        this.jdbcClient = jdbcClient;
-    }
 
     public Optional<LocalTime> find(LocalDate businessDate) {
         return jdbcClient.sql("""

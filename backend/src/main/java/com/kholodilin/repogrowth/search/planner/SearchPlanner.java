@@ -5,6 +5,7 @@ import com.kholodilin.repogrowth.search.domain.SearchQuery;
 import com.kholodilin.repogrowth.search.domain.SearchRunStatus;
 import com.kholodilin.repogrowth.search.persistence.SearchQueryJdbcRepository;
 import com.kholodilin.repogrowth.search.persistence.SearchRunJdbcRepository;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,21 +15,12 @@ import java.util.List;
 
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class SearchPlanner {
 
     private final SearchQueryJdbcRepository queryRepository;
     private final SearchRunJdbcRepository runRepository;
     private final SearchProperties searchProperties;
-
-    public SearchPlanner(
-            SearchQueryJdbcRepository queryRepository,
-            SearchRunJdbcRepository runRepository,
-            SearchProperties searchProperties
-    ) {
-        this.queryRepository = queryRepository;
-        this.runRepository = runRepository;
-        this.searchProperties = searchProperties;
-    }
 
     @Transactional
     public int planAll(LocalDate businessDate) {

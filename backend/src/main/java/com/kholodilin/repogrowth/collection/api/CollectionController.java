@@ -15,6 +15,8 @@ import com.kholodilin.repogrowth.repository.application.RepositoryService;
 import com.kholodilin.repogrowth.search.application.SearchQueryService;
 import com.kholodilin.repogrowth.topic.application.TopicWatchSync;
 import com.kholodilin.repogrowth.topic.planner.TopicPlanner;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,8 +26,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 import java.util.List;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/v1")
+@RequiredArgsConstructor
 public class CollectionController {
 
     private final CollectionPlanner collectionPlanner;
@@ -40,32 +44,6 @@ public class CollectionController {
     private final TopicWatchSync topicWatchSync;
     private final TopicPlanner topicPlanner;
 
-    public CollectionController(
-            CollectionPlanner collectionPlanner,
-            PlanningWindow planningWindow,
-            DailyPlanner dailyPlanner,
-            RepositoryService repositoryService,
-            CollectionRunJdbcRepository runRepository,
-            CollectionJobJdbcRepository jobRepository,
-            GitHubProperties gitHubProperties,
-            GitHubClient gitHubClient,
-            SearchQueryService searchQueryService,
-            TopicWatchSync topicWatchSync,
-            TopicPlanner topicPlanner
-    ) {
-        this.collectionPlanner = collectionPlanner;
-        this.planningWindow = planningWindow;
-        this.dailyPlanner = dailyPlanner;
-        this.repositoryService = repositoryService;
-        this.runRepository = runRepository;
-        this.jobRepository = jobRepository;
-        this.gitHubProperties = gitHubProperties;
-        this.gitHubClient = gitHubClient;
-        this.searchQueryService = searchQueryService;
-        this.topicWatchSync = topicWatchSync;
-        this.topicPlanner = topicPlanner;
-    }
-
     @PostMapping("/repositories/{id}/collect")
     public CollectionRunResponse collect(@PathVariable long id) {
         if (!gitHubProperties.tokenConfigured()) {
@@ -76,16 +54,27 @@ public class CollectionController {
         }
         repositoryService.get(id);
         LocalDate businessDate = planningWindow.businessDate();
+        log.info("Manual collect requested repositoryId={} businessDate={}", id, businessDate);
         CollectionRun run = collectionPlanner.planRepository(id, businessDate, true);
         searchQueryService.runAll(id);
         topicWatchSync.sync(id);
         topicPlanner.planRepository(id, businessDate);
+        log.info("Manual collect queued repositoryId={} collectionRunId={}", id, run.id());
         return toResponse(run);
     }
 
     @PostMapping("/collection/plan")
     public DailyPlanner.PlannerResult plan() {
-        return dailyPlanner.planNow(true);
+        log.info("Manual daily plan requested");
+        DailyPlanner.PlannerResult result = dailyPlanner.planNow(true);
+        log.info(
+                "Manual daily plan finished businessDate={} collectionRepos={} searchQueries={} topicWatches={}",
+                result.businessDate(),
+                result.collectionRepositories(),
+                result.searchQueries(),
+                result.topicWatches()
+        );
+        return result;
     }
 
     @GetMapping("/collection-runs/{id}")

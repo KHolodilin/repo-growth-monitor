@@ -9,6 +9,7 @@ import com.kholodilin.repogrowth.event.domain.GrowthEventSetting;
 import com.kholodilin.repogrowth.event.persistence.GrowthEventJdbcRepository;
 import com.kholodilin.repogrowth.event.persistence.GrowthEventSettingJdbcRepository;
 import com.kholodilin.repogrowth.repository.application.RepositoryService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -18,24 +19,13 @@ import java.util.List;
 import java.util.Map;
 
 @Service
+@RequiredArgsConstructor
 public class GrowthEventService {
 
     private final RepositoryService repositoryService;
     private final GrowthEventJdbcRepository eventRepository;
     private final GrowthEventSettingJdbcRepository settingRepository;
     private final PlanningWindow planningWindow;
-
-    public GrowthEventService(
-            RepositoryService repositoryService,
-            GrowthEventJdbcRepository eventRepository,
-            GrowthEventSettingJdbcRepository settingRepository,
-            PlanningWindow planningWindow
-    ) {
-        this.repositoryService = repositoryService;
-        this.eventRepository = eventRepository;
-        this.settingRepository = settingRepository;
-        this.planningWindow = planningWindow;
-    }
 
     public List<GrowthEvent> list(long repositoryId, String periodParam) {
         repositoryService.get(repositoryId);

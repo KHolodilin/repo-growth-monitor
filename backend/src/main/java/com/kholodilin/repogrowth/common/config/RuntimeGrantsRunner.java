@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.common.config;
 
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,20 +19,13 @@ import org.springframework.util.StringUtils;
 @Component
 @Profile("migrate")
 @Order(Ordered.HIGHEST_PRECEDENCE)
+@RequiredArgsConstructor
 public class RuntimeGrantsRunner implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(RuntimeGrantsRunner.class);
 
     private final JdbcTemplate jdbc;
     private final String runtimeUser;
-
-    public RuntimeGrantsRunner(
-            JdbcTemplate jdbc,
-            @Value("${POSTGRES_RUNTIME_USER:repogrowth}") String runtimeUser
-    ) {
-        this.jdbc = jdbc;
-        this.runtimeUser = runtimeUser;
-    }
 
     @Override
     public void run(ApplicationArguments args) {

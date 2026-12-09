@@ -11,6 +11,7 @@ import com.kholodilin.repogrowth.search.domain.CompetitorProfile;
 import com.kholodilin.repogrowth.search.persistence.CompetitorProfileJdbcRepository;
 import com.kholodilin.repogrowth.search.persistence.SearchResultJdbcRepository;
 import com.kholodilin.repogrowth.search.persistence.SearchRunJdbcRepository;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 
 @Service
+@RequiredArgsConstructor
 public class CompetitorCardService {
 
     private static final Logger log = LoggerFactory.getLogger(CompetitorCardService.class);
@@ -33,22 +35,6 @@ public class CompetitorCardService {
     private final CompetitorProfileJdbcRepository profileRepository;
     private final GitHubClient gitHubClient;
     private final RepositoryHealthEvaluator healthEvaluator;
-
-    public CompetitorCardService(
-            SearchQueryService searchQueryService,
-            SearchResultJdbcRepository resultRepository,
-            SearchRunJdbcRepository runRepository,
-            CompetitorProfileJdbcRepository profileRepository,
-            GitHubClient gitHubClient,
-            RepositoryHealthEvaluator healthEvaluator
-    ) {
-        this.searchQueryService = searchQueryService;
-        this.resultRepository = resultRepository;
-        this.runRepository = runRepository;
-        this.profileRepository = profileRepository;
-        this.gitHubClient = gitHubClient;
-        this.healthEvaluator = healthEvaluator;
-    }
 
     public CompetitorCard card(long searchQueryId, long githubRepositoryId) {
         searchQueryService.getQuery(searchQueryId);

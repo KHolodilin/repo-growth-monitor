@@ -4,6 +4,7 @@ import com.kholodilin.repogrowth.collection.domain.CollectionJob;
 import com.kholodilin.repogrowth.common.persistence.SqlTime;
 import com.kholodilin.repogrowth.collection.domain.CollectionJobStatus;
 import com.kholodilin.repogrowth.collection.domain.CollectionJobType;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
+@RequiredArgsConstructor
 public class CollectionJobJdbcRepository {
 
     static final RowMapper<CollectionJob> MAPPER = (rs, rowNum) -> new CollectionJob(
@@ -36,10 +38,6 @@ public class CollectionJobJdbcRepository {
     );
 
     private final JdbcClient jdbcClient;
-
-    public CollectionJobJdbcRepository(JdbcClient jdbcClient) {
-        this.jdbcClient = jdbcClient;
-    }
 
     public void insertIgnore(long runId, long repositoryId, LocalDate businessDate, CollectionJobType type) {
         jdbcClient.sql("""

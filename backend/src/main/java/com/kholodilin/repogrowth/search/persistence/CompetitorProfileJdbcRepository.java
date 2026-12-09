@@ -2,6 +2,7 @@ package com.kholodilin.repogrowth.search.persistence;
 
 import com.kholodilin.repogrowth.common.persistence.SqlTime;
 import com.kholodilin.repogrowth.search.domain.CompetitorProfile;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -12,13 +13,10 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
+@RequiredArgsConstructor
 public class CompetitorProfileJdbcRepository {
 
     private final JdbcClient jdbcClient;
-
-    public CompetitorProfileJdbcRepository(JdbcClient jdbcClient) {
-        this.jdbcClient = jdbcClient;
-    }
 
     public Optional<CompetitorProfile> find(long githubRepositoryId) {
         return jdbcClient.sql("""

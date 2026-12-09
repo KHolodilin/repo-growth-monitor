@@ -4,6 +4,7 @@ import com.kholodilin.repogrowth.common.persistence.SqlTime;
 import com.kholodilin.repogrowth.analytics.application.PortfolioHighlightMath.PromotionCount;
 import com.kholodilin.repogrowth.event.detect.CandidateEvent;
 import com.kholodilin.repogrowth.event.domain.GrowthEvent;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
+@RequiredArgsConstructor
 public class GrowthEventJdbcRepository {
 
     static final RowMapper<GrowthEvent> MAPPER = (rs, rowNum) -> new GrowthEvent(
@@ -33,10 +35,6 @@ public class GrowthEventJdbcRepository {
     );
 
     private final JdbcClient jdbcClient;
-
-    public GrowthEventJdbcRepository(JdbcClient jdbcClient) {
-        this.jdbcClient = jdbcClient;
-    }
 
     public Optional<GrowthEvent> insertIgnore(long repositoryId, CandidateEvent candidate) {
         return jdbcClient.sql("""

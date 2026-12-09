@@ -5,6 +5,7 @@ import com.kholodilin.repogrowth.auth.config.AuthProvider;
 import com.kholodilin.repogrowth.auth.domain.AppUser;
 import com.kholodilin.repogrowth.auth.security.AppUserPrincipal;
 import com.kholodilin.repogrowth.auth.security.SecurityAuthorities;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
@@ -14,17 +15,12 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 public class MockAuthenticationProvider implements AuthenticationProvider {
 
     private final AuthProvider provider;
     private final MockUserCatalog catalog;
     private final UserAccountService users;
-
-    public MockAuthenticationProvider(AuthProvider provider, MockUserCatalog catalog, UserAccountService users) {
-        this.provider = provider;
-        this.catalog = catalog;
-        this.users = users;
-    }
 
     @Override
     public Authentication authenticate(Authentication authentication) throws AuthenticationException {

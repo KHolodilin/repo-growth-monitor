@@ -11,6 +11,7 @@ import com.kholodilin.repogrowth.topic.planner.TopicPlanner;
 import com.kholodilin.repogrowth.topic.persistence.TopicResultJdbcRepository;
 import com.kholodilin.repogrowth.topic.persistence.TopicRunJdbcRepository;
 import com.kholodilin.repogrowth.topic.persistence.TopicWatchJdbcRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -22,6 +23,7 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class TopicVisibilityService {
 
     private final TopicWatchJdbcRepository watchRepository;
@@ -31,24 +33,6 @@ public class TopicVisibilityService {
     private final TopicPlanner topicPlanner;
     private final PlanningWindow planningWindow;
     private final RepositoryService repositoryService;
-
-    public TopicVisibilityService(
-            TopicWatchJdbcRepository watchRepository,
-            TopicRunJdbcRepository runRepository,
-            TopicResultJdbcRepository resultRepository,
-            TopicWatchSync topicWatchSync,
-            TopicPlanner topicPlanner,
-            PlanningWindow planningWindow,
-            RepositoryService repositoryService
-    ) {
-        this.watchRepository = watchRepository;
-        this.runRepository = runRepository;
-        this.resultRepository = resultRepository;
-        this.topicWatchSync = topicWatchSync;
-        this.topicPlanner = topicPlanner;
-        this.planningWindow = planningWindow;
-        this.repositoryService = repositoryService;
-    }
 
     public List<TopicHistory> visibility(long repositoryId, String scope) {
         repositoryService.get(repositoryId);

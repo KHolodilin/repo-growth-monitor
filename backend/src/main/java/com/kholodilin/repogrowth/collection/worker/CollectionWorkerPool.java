@@ -1,6 +1,7 @@
 package com.kholodilin.repogrowth.collection.worker;
 
 import com.kholodilin.repogrowth.common.config.CollectionProperties;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -14,17 +15,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class CollectionWorkerPool {
 
     private final CollectionWorker collectionWorker;
     private final CollectionProperties properties;
     private final AtomicBoolean running = new AtomicBoolean(false);
     private ExecutorService executor;
-
-    public CollectionWorkerPool(CollectionWorker collectionWorker, CollectionProperties properties) {
-        this.collectionWorker = collectionWorker;
-        this.properties = properties;
-    }
 
     @EventListener(ApplicationReadyEvent.class)
     public void start() {

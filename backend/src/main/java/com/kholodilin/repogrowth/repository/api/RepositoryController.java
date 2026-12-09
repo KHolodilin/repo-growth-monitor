@@ -10,6 +10,7 @@ import com.kholodilin.repogrowth.repository.domain.RepositoryVisibility;
 import com.kholodilin.repogrowth.repository.persistence.RepositoryJdbcRepository.RepositorySignals;
 import com.kholodilin.repogrowth.search.application.ActivityClassifier;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,24 +24,13 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/repositories")
+@RequiredArgsConstructor
 public class RepositoryController {
 
     private final RepositoryService repositoryService;
     private final RepositoryHealthService repositoryHealthService;
     private final ActivityClassifier activityClassifier;
     private final CurrentUserAccess currentUserAccess;
-
-    public RepositoryController(
-            RepositoryService repositoryService,
-            RepositoryHealthService repositoryHealthService,
-            ActivityClassifier activityClassifier,
-            CurrentUserAccess currentUserAccess
-    ) {
-        this.repositoryService = repositoryService;
-        this.repositoryHealthService = repositoryHealthService;
-        this.activityClassifier = activityClassifier;
-        this.currentUserAccess = currentUserAccess;
-    }
 
     @GetMapping
     public List<RepositoryResponse> list(@RequestParam(defaultValue = "false") boolean refresh) {

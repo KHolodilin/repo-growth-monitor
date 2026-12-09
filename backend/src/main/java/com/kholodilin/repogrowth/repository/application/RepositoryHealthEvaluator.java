@@ -4,6 +4,7 @@ import com.kholodilin.repogrowth.repository.api.HealthCheckItem;
 import com.kholodilin.repogrowth.repository.api.RepositoryHealthResponse;
 import com.kholodilin.repogrowth.repository.domain.Repository;
 import com.kholodilin.repogrowth.repository.domain.RepositoryHealthFacts;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 @Component
+@RequiredArgsConstructor
 public class RepositoryHealthEvaluator {
 
     public static final int MIN_DESCRIPTION_LENGTH = 50;
@@ -23,10 +25,6 @@ public class RepositoryHealthEvaluator {
     private static final Pattern MARKDOWN_H1 = Pattern.compile("(?m)^#\\s+\\S");
 
     private final Clock clock;
-
-    public RepositoryHealthEvaluator(Clock clock) {
-        this.clock = clock;
-    }
 
     public RepositoryHealthResponse evaluate(
             Repository repository,

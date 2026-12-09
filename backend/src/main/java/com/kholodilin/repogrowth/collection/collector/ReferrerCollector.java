@@ -4,6 +4,8 @@ import com.kholodilin.repogrowth.collection.domain.CollectionJobType;
 import com.kholodilin.repogrowth.github.client.GitHubClient;
 import com.kholodilin.repogrowth.github.model.GitHubReferrerResponse;
 import com.kholodilin.repogrowth.traffic.persistence.TrafficJdbcRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -11,22 +13,14 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
+@Slf4j
 @Component
+@RequiredArgsConstructor
 public class ReferrerCollector implements Collector {
 
     private final GitHubClient gitHubClient;
     private final TrafficJdbcRepository trafficJdbcRepository;
     private final TransactionTemplate transactionTemplate;
-
-    public ReferrerCollector(
-            GitHubClient gitHubClient,
-            TrafficJdbcRepository trafficJdbcRepository,
-            TransactionTemplate transactionTemplate
-    ) {
-        this.gitHubClient = gitHubClient;
-        this.trafficJdbcRepository = trafficJdbcRepository;
-        this.transactionTemplate = transactionTemplate;
-    }
 
     @Override
     public CollectionJobType type() {
@@ -57,5 +51,11 @@ public class ReferrerCollector implements Collector {
                 );
             }
         });
+        log.info(
+                "Referrers collected repository={} snapshotDate={} count={}",
+                context.repository().fullName(),
+                snapshotDate,
+                referrers.size()
+        );
     }
 }

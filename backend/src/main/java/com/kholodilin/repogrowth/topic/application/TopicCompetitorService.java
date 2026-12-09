@@ -7,6 +7,7 @@ import com.kholodilin.repogrowth.search.application.CompetitorCardService.Compet
 import com.kholodilin.repogrowth.topic.persistence.TopicResultJdbcRepository;
 import com.kholodilin.repogrowth.topic.persistence.TopicResultJdbcRepository.SnapshotValue;
 import com.kholodilin.repogrowth.topic.persistence.TopicRunJdbcRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -16,24 +17,13 @@ import java.util.List;
 import java.util.Map;
 
 @Service
+@RequiredArgsConstructor
 public class TopicCompetitorService {
 
     private final TopicVisibilityService topicVisibilityService;
     private final TopicRunJdbcRepository runRepository;
     private final TopicResultJdbcRepository resultRepository;
     private final CompetitorCardService competitorCardService;
-
-    public TopicCompetitorService(
-            TopicVisibilityService topicVisibilityService,
-            TopicRunJdbcRepository runRepository,
-            TopicResultJdbcRepository resultRepository,
-            CompetitorCardService competitorCardService
-    ) {
-        this.topicVisibilityService = topicVisibilityService;
-        this.runRepository = runRepository;
-        this.resultRepository = resultRepository;
-        this.competitorCardService = competitorCardService;
-    }
 
     /** Authorization and scope resolution are shared with the topic detail history. */
     public List<RankSeries> series(long repositoryId, String topic, String scope) {

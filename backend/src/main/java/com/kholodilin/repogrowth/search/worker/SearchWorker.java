@@ -20,6 +20,7 @@ import com.kholodilin.repogrowth.search.persistence.SearchResultJdbcRepository;
 import com.kholodilin.repogrowth.search.persistence.SearchRunJdbcRepository;
 import io.micrometer.core.instrument.Metrics;
 import io.micrometer.core.instrument.Timer;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -32,6 +33,7 @@ import java.util.Optional;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class SearchWorker {
 
     private final SearchRunJdbcRepository runRepository;
@@ -44,30 +46,6 @@ public class SearchWorker {
     private final CollectionProperties collectionProperties;
     private final TransactionTemplate transactionTemplate;
     private final RepositoryEnricher repositoryEnricher;
-
-    public SearchWorker(
-            SearchRunJdbcRepository runRepository,
-            SearchQueryJdbcRepository queryRepository,
-            SearchResultJdbcRepository resultRepository,
-            RepositoryJdbcRepository repositoryJdbcRepository,
-            GitHubClient gitHubClient,
-            RepositoryLock repositoryLock,
-            RetryPolicy retryPolicy,
-            CollectionProperties collectionProperties,
-            TransactionTemplate transactionTemplate,
-            RepositoryEnricher repositoryEnricher
-    ) {
-        this.runRepository = runRepository;
-        this.queryRepository = queryRepository;
-        this.resultRepository = resultRepository;
-        this.repositoryJdbcRepository = repositoryJdbcRepository;
-        this.gitHubClient = gitHubClient;
-        this.repositoryLock = repositoryLock;
-        this.retryPolicy = retryPolicy;
-        this.collectionProperties = collectionProperties;
-        this.transactionTemplate = transactionTemplate;
-        this.repositoryEnricher = repositoryEnricher;
-    }
 
     public boolean poll(String workerId) {
         Optional<SearchRun> claimed = transactionTemplate.execute(status ->
@@ -89,11 +67,18 @@ public class SearchWorker {
             if (!locked) {
                 SearchRunStatus rollback = run.attempt() <= 1 ? SearchRunStatus.READY : SearchRunStatus.RETRY;
                 runRepository.releaseClaim(run.id(), rollback);
+                log.info("Repository lock busy, search run released queryId={}", run.searchQueryId());
                 return;
             }
             try {
                 SearchQuery query = queryRepository.findById(run.searchQueryId()).orElseThrow();
                 Repository repository = repositoryJdbcRepository.findById(run.repositoryId()).orElseThrow();
+                log.info(
+                        "Search run started queryId={} repository={} attempt={}",
+                        query.id(),
+                        repository.fullName(),
+                        run.attempt()
+                );
                 GitHubSearchResponse response = gitHubClient.searchRepositories(query.query(), query.resultLimit());
                 List<GitHubSearchItem> items = response.itemsOrEmpty();
                 Integer position = trackedPosition(items, repository.githubId(), query.resultLimit());
@@ -177,9 +162,14 @@ public class SearchWorker {
 
     private void retryIncomplete(SearchRun run) {
         String message = "Search results were shorter than the requested depth";
-        log.warn("Search run incomplete attempt={} queryId={}", run.attempt(), run.searchQueryId());
+        boolean exhausted = retryPolicy.exhausted(run.attempt());
+        if (exhausted) {
+            log.error("Search run incomplete, giving up attempt={} queryId={}", run.attempt(), run.searchQueryId());
+        } else {
+            log.warn("Search run incomplete, will retry attempt={} queryId={}", run.attempt(), run.searchQueryId());
+        }
         transactionTemplate.executeWithoutResult(status -> {
-            if (retryPolicy.exhausted(run.attempt())) {
+            if (exhausted) {
                 runRepository.markFailed(run.id(), "SEARCH_RESULTS_INCOMPLETE", message);
             } else {
                 runRepository.markRetry(
@@ -223,9 +213,26 @@ public class SearchWorker {
             String message,
             java.time.Instant rateLimitReset
     ) {
-        log.warn("Search run failed retryable={} errorCode={} attempt={}", retryable, errorCode, run.attempt());
+        boolean willRetry = retryable && !retryPolicy.exhausted(run.attempt());
+        if (willRetry) {
+            log.warn(
+                    "Search run failed, will retry queryId={} errorCode={} attempt={} message={}",
+                    run.searchQueryId(),
+                    errorCode,
+                    run.attempt(),
+                    message
+            );
+        } else {
+            log.error(
+                    "Search run failed queryId={} errorCode={} attempt={} message={}",
+                    run.searchQueryId(),
+                    errorCode,
+                    run.attempt(),
+                    message
+            );
+        }
         transactionTemplate.executeWithoutResult(status -> {
-            if (retryable && !retryPolicy.exhausted(run.attempt())) {
+            if (willRetry) {
                 runRepository.markRetry(
                         run.id(),
                         retryPolicy.nextAttemptAt(run.attempt(), rateLimitReset),

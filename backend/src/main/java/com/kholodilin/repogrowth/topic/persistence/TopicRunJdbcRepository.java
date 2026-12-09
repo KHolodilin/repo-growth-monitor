@@ -3,6 +3,7 @@ package com.kholodilin.repogrowth.topic.persistence;
 import com.kholodilin.repogrowth.common.persistence.SqlTime;
 import com.kholodilin.repogrowth.search.domain.SearchRunStatus;
 import com.kholodilin.repogrowth.topic.domain.TopicRun;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
+@RequiredArgsConstructor
 public class TopicRunJdbcRepository {
 
     static final RowMapper<TopicRun> MAPPER = (rs, rowNum) -> new TopicRun(
@@ -37,10 +39,6 @@ public class TopicRunJdbcRepository {
     );
 
     private final JdbcClient jdbcClient;
-
-    public TopicRunJdbcRepository(JdbcClient jdbcClient) {
-        this.jdbcClient = jdbcClient;
-    }
 
     public void insertIgnore(long topicWatchId, long repositoryId, LocalDate businessDate) {
         jdbcClient.sql("""

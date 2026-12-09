@@ -3,6 +3,7 @@ package com.kholodilin.repogrowth.traffic.persistence;
 import com.kholodilin.repogrowth.common.persistence.SqlTime;
 import com.kholodilin.repogrowth.traffic.SnapshotHistoryMath.Observation;
 import com.kholodilin.repogrowth.traffic.domain.TrafficDaily;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
+@RequiredArgsConstructor
 public class TrafficJdbcRepository {
 
     private static final RowMapper<RepositoryDailyStats> DAILY_STATS_MAPPER = (rs, rowNum) -> new RepositoryDailyStats(
@@ -37,10 +39,6 @@ public class TrafficJdbcRepository {
     );
 
     private final JdbcClient jdbcClient;
-
-    public TrafficJdbcRepository(JdbcClient jdbcClient) {
-        this.jdbcClient = jdbcClient;
-    }
 
     public long observedDays(java.util.Set<Long> repositoryIds, LocalDate from, LocalDate to) {
         if (repositoryIds.isEmpty() || to.isBefore(from)) return 0;

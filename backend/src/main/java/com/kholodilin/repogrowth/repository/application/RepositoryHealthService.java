@@ -6,26 +6,18 @@ import com.kholodilin.repogrowth.repository.domain.Repository;
 import com.kholodilin.repogrowth.repository.domain.RepositoryHealthFacts;
 import com.kholodilin.repogrowth.repository.persistence.RepositoryJdbcRepository;
 import com.kholodilin.repogrowth.search.persistence.SearchQueryJdbcRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class RepositoryHealthService {
 
     private final RepositoryJdbcRepository repositoryJdbcRepository;
     private final SearchQueryJdbcRepository searchQueryJdbcRepository;
     private final RepositoryHealthEvaluator evaluator;
-
-    public RepositoryHealthService(
-            RepositoryJdbcRepository repositoryJdbcRepository,
-            SearchQueryJdbcRepository searchQueryJdbcRepository,
-            RepositoryHealthEvaluator evaluator
-    ) {
-        this.repositoryJdbcRepository = repositoryJdbcRepository;
-        this.searchQueryJdbcRepository = searchQueryJdbcRepository;
-        this.evaluator = evaluator;
-    }
 
     public RepositoryHealthResponse forRepository(Repository repository) {
         RepositoryHealthFacts facts = repositoryJdbcRepository.findHealth(repository.id())
