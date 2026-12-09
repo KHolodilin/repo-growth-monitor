@@ -33,6 +33,21 @@ Docker mounts this directory read-only into the `demo-seed` oneshot.
 `ui` rejects `USER/OWNER/REPOSITORY_COUNT`. System admin is not counted in `USER_COUNT`.
 `newcomer` stays in `demo_mock_login` with `sync_on_boot=false` (no `app_user` until first login).
 
+The five canonical mock logins (`admin`, `admin2`, `user`, `blocked`, `newcomer`) are always present.
+`DEMO_USER_COUNT` adds that many `gen-user-*` ordinary users on top; it is not a total including the canonical five.
+
+## Defaults when counts are omitted (`generated`)
+
+When `DEMO_PRESET=generated` and a count is `NULL`, choose deterministically in **2..5**:
+
+| Count | Expression |
+|-------|------------|
+| users | `2 + demo_stable_hash(seed, 'user_count', 'all') % 4` |
+| owners | `2 + demo_stable_hash(seed, 'owner_count', 'global') % 4` |
+| repositories | `max(owners, 2 + demo_stable_hash(seed, 'repo_count', 'global') % 4)` |
+
+Explicit counts win over these ranges. The range is a default, not a hard cap (e.g. `USER_COUNT=100` is valid).
+
 ## stableHash
 
 ```
@@ -40,12 +55,11 @@ stableHash(seed, kind, key) =
   abs( reinterpret first 16 hex chars of md5(seed || unitSep || kind || unitSep || key) as signed bigint )
 ```
 
-Used for generated owner/repo counts and per-owner share when counts are omitted.
-Explicit counts win over ranges. Default range when omitted: 2–5 (not a hard cap).
+Used for generated user/owner/repo counts and per-owner share when counts are omitted.
 
 ## Runners
 
-- **IT / JDBC:** `com.kholodilin.repogrowth.demo.DemoSqlFixtureLoader`
+- **IT / JDBC:** `com.kholodilin.repogrowth.support.DemoSqlFixtureLoader`
 - **Docker:** `tools/demo-seed/run.sh` via compose service `demo-seed` (image `postgres`, host `psql` not required)
 
 Both create `demo_seed_config`, then execute the ordered files inside one transaction.

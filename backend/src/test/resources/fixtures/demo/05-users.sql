@@ -1,5 +1,7 @@
 -- Mock-only login catalog (not product Liquibase). newcomer has sync_on_boot=false
 -- so no app_user until first login. Passwords match historical mock-users.yml.
+-- Canonical five mock logins always exist. DEMO_USER_COUNT adds ordinary gen-user-* rows
+-- (system admin is not counted in USER_COUNT).
 
 CREATE TABLE IF NOT EXISTS demo_mock_login (
   username text PRIMARY KEY,
@@ -32,29 +34,43 @@ ON CONFLICT (username) DO UPDATE SET
   legacy_subject = EXCLUDED.legacy_subject,
   sync_on_boot = EXCLUDED.sync_on_boot;
 
--- generated preset may add extra ordinary users (beyond the five canonical logins).
+-- generated preset: ordinary users beyond the five canonical logins.
+-- When DEMO_USER_COUNT is omitted, choose deterministically in 2..5 via
+-- demo_stable_hash(seed, 'user_count', 'all') % 4 + 2 (parity with owner/repo defaults).
 DO $$
 DECLARE
   cfg record;
-  i int;
-  uname text;
+  effective_users int;
 BEGIN
   SELECT * INTO cfg FROM demo_seed_config;
-  IF cfg.preset = 'generated' AND cfg.user_count IS NOT NULL AND cfg.user_count > 0 THEN
-    FOR i IN 1..cfg.user_count LOOP
-      uname := 'gen-user-' || lpad(i::text, 4, '0');
+  IF cfg.preset = 'generated' THEN
+    effective_users := COALESCE(
+      cfg.user_count,
+      2 + (demo_stable_hash(cfg.seed, 'user_count', 'all') % 4)::int);
+    IF effective_users < 0 THEN
+      RAISE EXCEPTION 'DEMO_USER_COUNT must be >= 0';
+    END IF;
+    IF effective_users > 0 THEN
       INSERT INTO demo_mock_login (
         username, password, display_name, enabled, github_id, github_login,
         legacy_issuer, legacy_subject, sync_on_boot
-      ) VALUES (
-        uname, uname, 'Generated User ' || i, TRUE,
-        98000000 + i, uname, 'mock', uname, TRUE
       )
+      SELECT
+        'gen-user-' || lpad(g.i::text, 4, '0'),
+        'gen-user-' || lpad(g.i::text, 4, '0'),
+        'Generated User ' || g.i,
+        TRUE,
+        98000000 + g.i,
+        'gen-user-' || lpad(g.i::text, 4, '0'),
+        'mock',
+        'gen-user-' || lpad(g.i::text, 4, '0'),
+        TRUE
+      FROM generate_series(1, effective_users) AS g(i)
       ON CONFLICT (username) DO UPDATE SET
         password = EXCLUDED.password,
         display_name = EXCLUDED.display_name,
         github_id = EXCLUDED.github_id,
         github_login = EXCLUDED.github_login;
-    END LOOP;
+    END IF;
   END IF;
 END $$;

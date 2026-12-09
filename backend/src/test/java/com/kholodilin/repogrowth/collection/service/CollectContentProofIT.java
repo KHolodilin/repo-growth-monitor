@@ -1,9 +1,15 @@
 package com.kholodilin.repogrowth.collection.service;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.github.tomakehurst.wiremock.WireMockServer;
 import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobState;
@@ -21,11 +27,16 @@ import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
 import com.kholodilin.repogrowth.support.DemoSqlFixtureLoader;
 import com.kholodilin.repogrowth.traffic.service.TrafficReadService;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,11 +45,18 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Plants a wrong traffic value in a SQL-seeded demo repo, applies a collector TRAFFIC result with
- * the WireMock/northstar formula value, and asserts DB + public API show the collected value.
+ * Plants a wrong traffic value on WireMock-mapped northstar/pulse-board, triggers collect via
+ * {@link CollectionRequestService}, fetches the expected views from WireMock over HTTP, delivers
+ * the result through the product callback endpoint, then asserts DB + API show that WireMock value.
+ *
+ * <p>Residual limit: github-collector is a separate process/module and is not embedded in backend
+ * ITs. Closest in-repo pattern is backend manual request + HTTP {@code /internal/v1/collector-results}
+ * delivery (same path CredentialVaultIT uses). The asserted views count is read from WireMock, not a
+ * hand-built constant alone.
  */
 @SpringBootTest(
     properties = {
@@ -56,13 +74,26 @@ import tools.jackson.databind.json.JsonMapper;
 @AutoConfigureMockMvc
 class CollectContentProofIT extends AbstractPostgresTest {
 
-  /** WireMock northstar pulse-board day-0 views (ordinal 0, dayIndex 0). */
-  static final int WIREMOCK_VIEWS = 40;
+  /** Matches wiremock/mappings/northstar-traffic-views.json pulse-board offset='-1 days'. */
+  static final int WIREMOCK_T_MINUS_1_VIEWS = 124;
+
+  /** Bearer for /internal/v1/collector-results uses resolve-token (see CollectorNodeSecurity). */
+  static final String NODE_TOKEN = "node-a-resolution-service-token-012345";
+
+  static WireMockServer githubMock = new WireMockServer(wireMockConfig().dynamicPort());
+
+  static {
+    githubMock.start();
+  }
+
+  @AfterAll
+  static void stopGithubMock() {
+    githubMock.stop();
+  }
 
   @Autowired JdbcTemplate jdbc;
   @Autowired JdbcClient jdbcClient;
   @Autowired CollectionRequestService requests;
-  @Autowired CollectorResultIngestion ingestion;
   @Autowired CredentialVault vault;
   @Autowired MockUserCatalog catalog;
   @Autowired OwnerAdminService ownerAdmins;
@@ -71,9 +102,11 @@ class CollectContentProofIT extends AbstractPostgresTest {
   @Autowired JsonMapper json;
 
   long repositoryId;
+  LocalDate observeDay;
 
   @BeforeEach
   void setup() throws Exception {
+    githubMock.resetAll();
     jdbc.execute(
         """
         TRUNCATE collector_node_health,collection_history_mapping,collector_snapshot_header,
@@ -97,8 +130,11 @@ class CollectContentProofIT extends AbstractPostgresTest {
         jdbc.queryForObject(
             "SELECT owner_id FROM repository WHERE id = ?", Long.class, repositoryId);
     ownerAdmins.grant(admin.id(), ownerId);
+
     // Traffic API publishes through yesterday only — plant/collect on T-1.
-    LocalDate observeDay = LocalDate.now(java.time.ZoneOffset.UTC).minusDays(1);
+    observeDay = LocalDate.now(java.time.ZoneOffset.UTC).minusDays(1);
+    stubPulseBoardTrafficViews(observeDay);
+
     jdbc.update(
         """
         INSERT INTO traffic_daily (
@@ -118,8 +154,7 @@ class CollectContentProofIT extends AbstractPostgresTest {
   }
 
   @Test
-  void plantedWrongViewsReplacedByCollectedWireMockAlignedValueVisibleViaApi() throws Exception {
-    LocalDate observeDay = LocalDate.now(java.time.ZoneOffset.UTC).minusDays(1);
+  void plantedWrongViewsReplacedByWireMockFetchedValueViaProductCallback() throws Exception {
     requests.manual(repositoryId, observeDay);
     JobRequest job =
         json.readValue(
@@ -132,6 +167,13 @@ class CollectContentProofIT extends AbstractPostgresTest {
                 """,
                 String.class),
             JobRequest.class);
+
+    int wireMockViews = fetchViewsFromWireMock(observeDay);
+    assertThat(wireMockViews)
+        .as("WireMock northstar pulse-board T-1 fixture")
+        .isEqualTo(WIREMOCK_T_MINUS_1_VIEWS);
+    githubMock.verify(
+        getRequestedFor(urlPathEqualTo("/repos/northstar/pulse-board/traffic/views")));
 
     Snapshot snapshot =
         new Snapshot(
@@ -147,7 +189,7 @@ class CollectContentProofIT extends AbstractPostgresTest {
                 Metric.CONTRIBUTORS,
                 8L),
             List.of(),
-            List.of(new TrafficDay(observeDay, (long) WIREMOCK_VIEWS, 16L, 2L, 1L)),
+            List.of(new TrafficDay(observeDay, (long) wireMockViews, 49L, 2L, 1L)),
             List.of(),
             List.of(),
             null,
@@ -185,19 +227,28 @@ class CollectContentProofIT extends AbstractPostgresTest {
             snapshot,
             null);
 
-    assertThat(ingestion.apply("node-a", delivery).outcome()).isEqualTo("APPLIED");
+    // Product delivery path (collector → backend), not a direct ingestion.apply call.
+    mvc.perform(
+            post("/internal/v1/collector-results")
+                .header("Authorization", "Bearer " + NODE_TOKEN)
+                .contentType("application/json")
+                .content(json.writeValueAsString(delivery)))
+        .andExpect(status().isNoContent());
+
     assertThat(
             jdbc.queryForObject(
                 "SELECT views FROM traffic_daily WHERE repository_id=? AND traffic_date=?",
                 Integer.class,
                 repositoryId,
                 observeDay))
-        .isEqualTo(WIREMOCK_VIEWS);
+        .isEqualTo(wireMockViews);
 
     assertThat(
             trafficRead.dailyHistory(repositoryId, "all").points().stream()
-                .anyMatch(p ->
-                    observeDay.equals(p.date()) && Long.valueOf(WIREMOCK_VIEWS).equals(p.views())))
+                .anyMatch(
+                    p ->
+                        observeDay.equals(p.date())
+                            && Long.valueOf(wireMockViews).equals(p.views())))
         .isTrue();
 
     AppUser admin = catalog.requireSynced("admin");
@@ -216,6 +267,52 @@ class CollectContentProofIT extends AbstractPostgresTest {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    assertThat(body).contains("\"views\":" + WIREMOCK_VIEWS);
+    assertThat(body).contains("\"views\":" + wireMockViews);
+  }
+
+  private void stubPulseBoardTrafficViews(LocalDate day) {
+    String body =
+        """
+        {
+          "count": %d,
+          "uniques": 49,
+          "views": [
+            {
+              "timestamp": "%sT00:00:00Z",
+              "count": %d,
+              "uniques": 49
+            }
+          ]
+        }
+        """
+            .formatted(WIREMOCK_T_MINUS_1_VIEWS, day, WIREMOCK_T_MINUS_1_VIEWS);
+    githubMock.stubFor(
+        com.github.tomakehurst.wiremock.client.WireMock.get(
+                urlPathEqualTo("/repos/northstar/pulse-board/traffic/views"))
+            .willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(body)));
+  }
+
+  private int fetchViewsFromWireMock(LocalDate day) throws Exception {
+    HttpClient client = HttpClient.newHttpClient();
+    HttpResponse<String> response =
+        client.send(
+            HttpRequest.newBuilder()
+                .uri(URI.create(githubMock.baseUrl() + "/repos/northstar/pulse-board/traffic/views"))
+                .GET()
+                .build(),
+            HttpResponse.BodyHandlers.ofString());
+    assertThat(response.statusCode()).isEqualTo(200);
+    JsonNode root = json.readTree(response.body());
+    for (JsonNode point : root.get("views")) {
+      String timestamp = point.get("timestamp").asText();
+      if (timestamp.startsWith(day.toString())) {
+        return point.get("count").asInt();
+      }
+    }
+    throw new AssertionError("WireMock response missing views for " + day + ": " + response.body());
   }
 }

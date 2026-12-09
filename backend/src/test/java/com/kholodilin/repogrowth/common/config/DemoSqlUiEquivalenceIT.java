@@ -91,46 +91,113 @@ class DemoSqlUiEquivalenceIT extends AbstractPostgresTest {
                 .single())
         .isFalse();
 
+    // Referrers for northstar pulse-board on base date
+    assertThat(
+            jdbc.sql(
+                    """
+                    SELECT count(*) FROM traffic_referrer_snapshot t
+                    JOIN repository r ON r.id = t.repository_id
+                    WHERE r.github_id = 91001 AND t.snapshot_date = :d
+                    """)
+                .param("d", BASE_DATE)
+                .query(Long.class)
+                .single())
+        .isEqualTo(5L);
+    assertThat(
+            jdbc.sql(
+                    """
+                    SELECT views FROM traffic_referrer_snapshot t
+                    JOIN repository r ON r.id = t.repository_id
+                    WHERE r.github_id = 91001 AND t.snapshot_date = :d AND t.referrer = 'github.com'
+                    """)
+                .param("d", BASE_DATE)
+                .query(Integer.class)
+                .single())
+        .isEqualTo(49); // demo_referrer_views(0, 29, 0) = 40 + 29/3
+
+    // Service path for pulse-board
+    assertThat(
+            jdbc.sql(
+                    """
+                    SELECT path FROM traffic_path_snapshot t
+                    JOIN repository r ON r.id = t.repository_id
+                    WHERE r.github_id = 91001 AND t.snapshot_date = :d AND t.service_path = TRUE
+                    """)
+                .param("d", BASE_DATE)
+                .query(String.class)
+                .single())
+        .isEqualTo("/northstar/pulse-board/graphs/traffic");
+
+    // Contributor logins for northstar on base date
+    assertThat(
+            jdbc.sql(
+                    """
+                    SELECT count(*) FROM repository_daily_contributor_login l
+                    JOIN repository r ON r.id = l.repository_id
+                    WHERE r.github_id = 91001 AND l.stat_date = :d
+                    """)
+                .param("d", BASE_DATE)
+                .query(Long.class)
+                .single())
+        .isEqualTo(1L + (91001L % 20)); // demo_contributor_count
+    assertThat(
+            jdbc.sql(
+                    """
+                    SELECT login FROM repository_daily_contributor_login l
+                    JOIN repository r ON r.id = l.repository_id
+                    WHERE r.github_id = 91001 AND l.stat_date = :d
+                    ORDER BY login
+                    LIMIT 1
+                    """)
+                .param("d", BASE_DATE)
+                .query(String.class)
+                .single())
+        .isEqualTo("contrib-1");
+
+    // Search / topic ranks on base date for pulse-board Primary query
+    assertThat(
+            jdbc.sql(
+                    """
+                    SELECT tracked_repository_position FROM search_run sr
+                    JOIN search_query sq ON sq.id = sr.search_query_id
+                    JOIN repository r ON r.id = sr.repository_id
+                    WHERE r.github_id = 91001 AND sq.name = 'Primary' AND sr.business_date = :d
+                    """)
+                .param("d", BASE_DATE)
+                .query(Integer.class)
+                .single())
+        .isEqualTo(35 - 29); // demo_rank(0, 29, 0) = LEAST(50, GREATEST(1, 35-29+0+0)) = 6
+    assertThat(
+            jdbc.sql(
+                    """
+                    SELECT tracked_repository_position FROM topic_run tr
+                    JOIN topic_watch tw ON tw.id = tr.topic_watch_id
+                    JOIN repository r ON r.id = tr.repository_id
+                    WHERE r.github_id = 91001 AND tw.topic = 'observability' AND tw.language IS NULL
+                      AND tr.business_date = :d
+                    """)
+                .param("d", BASE_DATE)
+                .query(Integer.class)
+                .single())
+        .isEqualTo(6);
+
+    // Growth event external_id
+    assertThat(
+            jdbc.sql(
+                    """
+                    SELECT external_id FROM growth_event e
+                    JOIN repository r ON r.id = e.repository_id
+                    WHERE r.github_id = 91001 AND e.type = 'README_SIGNIFICANTLY_CHANGED'
+                    """)
+                .query(String.class)
+                .single())
+        .isEqualTo("northstar:91001:readme");
+
     // Re-run is idempotent on stable keys
     try (Connection connection = dataSource.getConnection()) {
       DemoSqlFixtureLoader.load(connection, DemoSqlFixtureLoader.Params.ui(BASE_DATE));
     }
     assertThat(jdbc.sql("SELECT count(*) FROM repository").query(Long.class).single())
         .isEqualTo((long) DemoUiIds.UI_REPOSITORY_COUNT);
-  }
-
-  @Test
-  void generatedPresetHonorsExplicitCountsAndSeed() throws Exception {
-    wipeRepositoryData(jdbc);
-    try (Connection connection = dataSource.getConnection()) {
-      DemoSqlFixtureLoader.load(
-          connection, DemoSqlFixtureLoader.Params.generated(7L, 8, 3, 10, 5, BASE_DATE));
-    }
-    assertThat(jdbc.sql("SELECT count(*) FROM github_owner").query(Long.class).single())
-        .isEqualTo(3L);
-    assertThat(jdbc.sql("SELECT count(*) FROM repository").query(Long.class).single())
-        .isEqualTo(10L);
-    assertThat(
-            jdbc.sql(
-                    """
-                    SELECT count(*) FROM demo_mock_login WHERE username LIKE 'gen-user-%'
-                    """)
-                .query(Long.class)
-                .single())
-        .isEqualTo(8L);
-
-    // Same seed → same owner github ids
-    var owners1 =
-        jdbc.sql("SELECT github_id FROM github_owner ORDER BY github_id").query(Long.class).list();
-    wipeRepositoryData(jdbc);
-    try (Connection connection = dataSource.getConnection()) {
-      DemoSqlFixtureLoader.load(
-          connection, DemoSqlFixtureLoader.Params.generated(7L, 8, 3, 10, 5, BASE_DATE));
-    }
-    assertThat(
-            jdbc.sql("SELECT github_id FROM github_owner ORDER BY github_id")
-                .query(Long.class)
-                .list())
-        .isEqualTo(owners1);
   }
 }

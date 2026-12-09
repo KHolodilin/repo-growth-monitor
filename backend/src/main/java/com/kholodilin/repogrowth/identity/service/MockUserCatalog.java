@@ -5,8 +5,10 @@ import com.kholodilin.repogrowth.identity.model.AuthSettings;
 import com.kholodilin.repogrowth.identity.model.MockUserDefinition;
 import com.kholodilin.repogrowth.identity.model.MockUserDefinition.LegacyIdentity;
 import com.kholodilin.repogrowth.identity.security.OidcLoginSuccessHandler;
+import java.sql.SQLException;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -164,9 +166,33 @@ public final class MockUserCatalog {
       }
       return map;
     } catch (RuntimeException ex) {
-      // Table absent until demo seed / test bootstrap — empty catalog.
-      return Map.of();
+      if (isMissingDemoMockLoginTable(ex)) {
+        // Table absent until demo seed / test bootstrap — empty catalog.
+        return Map.of();
+      }
+      throw ex;
     }
+  }
+
+  /** Empty catalog only when the mock-only table is undefined; other SQL errors propagate. */
+  static boolean isMissingDemoMockLoginTable(Throwable ex) {
+    for (Throwable cursor = ex; cursor != null; cursor = cursor.getCause()) {
+      if (cursor instanceof SQLException sql && "42P01".equals(sql.getSQLState())) {
+        return true;
+      }
+      String message = cursor.getMessage();
+      if (message == null) {
+        continue;
+      }
+      String lower = message.toLowerCase(Locale.ROOT);
+      if (lower.contains("demo_mock_login")
+          && (lower.contains("does not exist")
+              || lower.contains("не существует")
+              || lower.contains("undefined table"))) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static String blankTo(String value, String fallback) {
