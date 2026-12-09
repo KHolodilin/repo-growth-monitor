@@ -6,7 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.kholodilin.demoseed.configuration.DemoSeedSettings;
+import com.kholodilin.demoseed.model.DemoSeedSettings;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
 import com.kholodilin.repogrowth.support.DemoSeedTestSupport;
 import java.sql.Connection;

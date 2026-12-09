@@ -1,6 +1,7 @@
 package com.kholodilin.demoseed.service;
 
-import com.kholodilin.demoseed.configuration.DemoSeedSettings;
+import com.kholodilin.demoseed.model.DemoSeedSettings;
+import com.kholodilin.demoseed.model.SeedCounts;
 import com.kholodilin.demoseed.repository.DemoSeedConfigRepository;
 import com.kholodilin.demoseed.repository.DemoSeedCountRepository;
 import com.kholodilin.demoseed.repository.DemoSeedSchemaRepository;
@@ -63,13 +64,7 @@ public class DemoSeedService {
    * swallows failures — each step logs ERROR then rethrows.
    */
   public void run(DemoSeedSettings settings) throws Exception {
-    log.info(
-        "demo-seed: start preset={} seed={} history={} base={} schemaWaitSeconds={}",
-        settings.preset(),
-        settings.seed(),
-        settings.historyDays(),
-        settings.baseDate(),
-        settings.schemaWaitSeconds());
+    log.info("demo-seed: start {}", settings);
 
     if (settings.schemaWaitSeconds() > 0) {
       Duration timeout = Duration.ofSeconds(settings.schemaWaitSeconds());
@@ -87,12 +82,8 @@ public class DemoSeedService {
 
     log.info("demo-seed: count start");
     try {
-      DemoSeedCountRepository.SeedCounts counted = counts.count();
-      log.info(
-          "demo-seed: count finish owners={} repos={} mock_logins={}",
-          counted.owners(),
-          counted.repositories(),
-          counted.mockLogins());
+      SeedCounts counted = counts.count();
+      log.info("demo-seed: count finish {}", counted);
     } catch (Exception ex) {
       log.error("demo-seed: count failed", ex);
       throw ex;
@@ -118,15 +109,7 @@ public class DemoSeedService {
       }
     }
 
-    log.info(
-        "demo-seed: insertConfig start preset={} seed={} users={} owners={} repos={} history={} base={}",
-        settings.preset(),
-        settings.seed(),
-        settings.userCount(),
-        settings.ownerCount(),
-        settings.repositoryCount(),
-        settings.historyDays(),
-        settings.baseDate());
+    log.info("demo-seed: insertConfig start {}", settings);
     try {
       config.insertConfig(
           settings.preset(),

@@ -1,4 +1,4 @@
-package com.kholodilin.demoseed.configuration;
+package com.kholodilin.demoseed.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -48,5 +48,15 @@ class DemoSeedSettingsTest {
         .isInstanceOf(NullPointerException.class);
     assertThatThrownBy(() -> new DemoSeedSettings("ui", 1L, null, null, null, 30, null, 0))
         .isInstanceOf(NullPointerException.class);
+  }
+
+  @Test
+  void toStringListsBoundSeedFields() {
+    LocalDate day = LocalDate.of(2026, 6, 1);
+    DemoSeedSettings settings = DemoSeedSettings.forLoad("generated", 42L, 5, 7, 11, 14, day);
+    assertThat(settings.toString())
+        .isEqualTo(
+            "preset=generated seed=42 users=5 owners=7 repos=11 historyDays=14 baseDate=2026-06-01"
+                + " schemaWaitSeconds=0");
   }
 }

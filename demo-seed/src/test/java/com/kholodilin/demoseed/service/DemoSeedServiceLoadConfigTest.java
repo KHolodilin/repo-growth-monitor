@@ -10,7 +10,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.kholodilin.demoseed.configuration.DemoSeedProperties;
-import com.kholodilin.demoseed.configuration.DemoSeedSettings;
+import com.kholodilin.demoseed.model.DemoSeedSettings;
+import com.kholodilin.demoseed.model.SeedCounts;
 import com.kholodilin.demoseed.repository.DemoSeedConfigRepository;
 import com.kholodilin.demoseed.repository.DemoSeedCountRepository;
 import com.kholodilin.demoseed.repository.DemoSeedSchemaRepository;
@@ -55,7 +56,7 @@ class DemoSeedServiceLoadConfigTest {
     when(catalog.listBootstrapScripts()).thenReturn(List.of("00-config-schema.sql"));
     when(catalog.listFixtureScripts()).thenReturn(List.of("05-users.sql"));
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
-    when(counts.count()).thenReturn(new DemoSeedCountRepository.SeedCounts(1L, 1L, 1L));
+    when(counts.count()).thenReturn(new SeedCounts(1L, 1L, 1L));
 
     DemoSeedService service = transactionalService(dataSource, catalog, counts);
 

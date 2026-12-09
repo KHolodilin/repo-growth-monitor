@@ -11,8 +11,9 @@ Spring Boot oneshot that loads mock SQL into Postgres. Not shipped in the produc
 Optional schema wait (`DemoSeedSchemaRepository` / `github_owner`) runs before step 1 when
 `schema-wait-seconds > 0`. Public API is `DemoSeedService.run` only: wait → transactional
 bootstrap / insertConfig / fixtures → counts. Each step logs INFO start/finish and ERROR then
-rethrows on failure (`@EnableTransactionManagement`). JDBC responsibilities are split: schema
-wait, config insert, script apply, and counts.
+rethrows on failure (`@EnableTransactionManagement`). Shared DTOs live in `com.kholodilin.demoseed.model`
+(`DemoSeedSettings`, `SeedCounts`). JDBC responsibilities are split: schema wait, config insert,
+script apply, and counts.
 
 ## YAML (`application.yml`)
 

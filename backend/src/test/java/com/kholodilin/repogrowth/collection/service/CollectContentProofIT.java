@@ -18,7 +18,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.ResultDelivery;
 import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.collector.contracts.CollectorProtocol.TrafficDay;
-import com.kholodilin.demoseed.configuration.DemoSeedSettings;
+import com.kholodilin.demoseed.model.DemoSeedSettings;
 import com.kholodilin.repogrowth.credentials.service.CredentialVault;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;

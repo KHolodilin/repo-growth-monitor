@@ -12,7 +12,10 @@ import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 import org.springframework.context.annotation.Bean;
 
-/** Thin layered CLI: main → configuration → service → repository. No controllers / web stack. */
+/**
+ * Thin layered CLI: main → configuration → service → repository (+ shared model). No controllers /
+ * web stack.
+ */
 @AnalyzeClasses(
     packages = "com.kholodilin.demoseed",
     importOptions = ImportOption.DoNotIncludeTests.class)
@@ -20,6 +23,7 @@ class DemoSeedArchitectureTest {
 
   private static final String ROOT = "com.kholodilin.demoseed";
   private static final String CONFIGURATION = ROOT + ".configuration..";
+  private static final String MODEL = ROOT + ".model..";
   private static final String SERVICE = ROOT + ".service..";
   private static final String REPOSITORY = ROOT + ".repository..";
 
@@ -35,6 +39,8 @@ class DemoSeedArchitectureTest {
           .definedBy(APPLICATION)
           .layer("Configuration")
           .definedBy(CONFIGURATION)
+          .layer("Model")
+          .definedBy(MODEL)
           .layer("Service")
           .definedBy(SERVICE)
           .layer("Repository")
@@ -43,6 +49,8 @@ class DemoSeedArchitectureTest {
           .mayNotBeAccessedByAnyLayer()
           .whereLayer("Configuration")
           .mayOnlyBeAccessedByLayers("Application", "Service")
+          .whereLayer("Model")
+          .mayOnlyBeAccessedByLayers("Service", "Repository", "Application", "Configuration")
           .whereLayer("Service")
           .mayOnlyBeAccessedByLayers("Application")
           .whereLayer("Repository")

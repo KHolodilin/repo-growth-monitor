@@ -1,5 +1,6 @@
 package com.kholodilin.demoseed.configuration;
 
+import com.kholodilin.demoseed.model.DemoSeedSettings;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneOffset;

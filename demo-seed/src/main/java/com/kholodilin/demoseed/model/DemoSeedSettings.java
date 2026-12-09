@@ -1,4 +1,4 @@
-package com.kholodilin.demoseed.configuration;
+package com.kholodilin.demoseed.model;
 
 import java.time.LocalDate;
 import java.util.Objects;
@@ -51,5 +51,25 @@ public record DemoSeedSettings(
       LocalDate baseDate) {
     return forLoad(
         "generated", seed, userCount, ownerCount, repositoryCount, historyDays, baseDate);
+  }
+
+  @Override
+  public String toString() {
+    return "preset="
+        + preset
+        + " seed="
+        + seed
+        + " users="
+        + userCount
+        + " owners="
+        + ownerCount
+        + " repos="
+        + repositoryCount
+        + " historyDays="
+        + historyDays
+        + " baseDate="
+        + baseDate
+        + " schemaWaitSeconds="
+        + schemaWaitSeconds;
   }
 }

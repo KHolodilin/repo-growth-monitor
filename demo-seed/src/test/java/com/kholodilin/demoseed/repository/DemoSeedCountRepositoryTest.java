@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.kholodilin.demoseed.model.SeedCounts;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -43,10 +44,11 @@ class DemoSeedCountRepositoryTest {
     when(repos.getLong(1)).thenReturn(71L);
     when(logins.getLong(1)).thenReturn(5L);
 
-    DemoSeedCountRepository.SeedCounts counted = counts.count();
+    SeedCounts counted = counts.count();
     assertThat(counted.owners()).isEqualTo(34L);
     assertThat(counted.repositories()).isEqualTo(71L);
     assertThat(counted.mockLogins()).isEqualTo(5L);
+    assertThat(counted.toString()).isEqualTo("owners=34 repos=71 mock_logins=5");
   }
 
   @Test

@@ -9,7 +9,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.kholodilin.demoseed.configuration.DemoSeedSettings;
+import com.kholodilin.demoseed.model.DemoSeedSettings;
+import com.kholodilin.demoseed.model.SeedCounts;
 import com.kholodilin.demoseed.repository.DemoSeedConfigRepository;
 import com.kholodilin.demoseed.repository.DemoSeedCountRepository;
 import com.kholodilin.demoseed.repository.DemoSeedSchemaRepository;
@@ -34,7 +35,7 @@ class DemoSeedServiceTest {
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     when(catalog.listBootstrapScripts()).thenReturn(List.of("00-config-schema.sql"));
     when(catalog.listFixtureScripts()).thenReturn(List.of("00-a.sql", "10-b.sql"));
-    when(counts.count()).thenReturn(new DemoSeedCountRepository.SeedCounts(1L, 2L, 3L));
+    when(counts.count()).thenReturn(new SeedCounts(1L, 2L, 3L));
 
     DemoSeedSettings settings =
         DemoSeedSettings.forLoad("generated", 42L, 5, 7, 11, 14, LocalDate.of(2026, 6, 1));
@@ -69,7 +70,7 @@ class DemoSeedServiceTest {
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     when(catalog.listBootstrapScripts()).thenReturn(List.of("00-config-schema.sql"));
     when(catalog.listFixtureScripts()).thenReturn(List.of());
-    when(counts.count()).thenReturn(new DemoSeedCountRepository.SeedCounts(34L, 71L, 5L));
+    when(counts.count()).thenReturn(new SeedCounts(34L, 71L, 5L));
     DemoSeedSettings settings =
         new DemoSeedSettings("ui", 1L, null, null, null, 30, LocalDate.of(2026, 3, 9), 12);
 
@@ -195,7 +196,7 @@ class DemoSeedServiceTest {
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     when(catalog.listBootstrapScripts()).thenReturn(List.of());
     when(catalog.listFixtureScripts()).thenReturn(List.of());
-    when(counts.count()).thenReturn(new DemoSeedCountRepository.SeedCounts(1L, 1L, 1L));
+    when(counts.count()).thenReturn(new SeedCounts(1L, 1L, 1L));
 
     AtomicReference<DemoSeedService> self = new AtomicReference<>();
     @SuppressWarnings("unchecked")

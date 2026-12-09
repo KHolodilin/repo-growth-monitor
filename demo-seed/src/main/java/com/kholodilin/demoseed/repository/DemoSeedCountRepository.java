@@ -1,5 +1,6 @@
 package com.kholodilin.demoseed.repository;
 
+import com.kholodilin.demoseed.model.SeedCounts;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -32,8 +33,6 @@ public class DemoSeedCountRepository {
       return new SeedCounts(owners, repos, logins);
     }
   }
-
-  public record SeedCounts(long owners, long repositories, long mockLogins) {}
 
   private static long singleLong(Statement st, String sql) throws SQLException {
     try (ResultSet rs = st.executeQuery(sql)) {

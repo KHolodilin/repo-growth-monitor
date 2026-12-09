@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.support;
 
-import com.kholodilin.demoseed.configuration.DemoSeedSettings;
+import com.kholodilin.demoseed.model.DemoSeedSettings;
 import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import java.time.LocalDate;
 import javax.sql.DataSource;
