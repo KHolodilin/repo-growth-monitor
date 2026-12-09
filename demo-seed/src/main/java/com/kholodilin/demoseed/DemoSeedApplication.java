@@ -39,10 +39,17 @@ public final class DemoSeedApplication {
                 .replace("${application.version}", version));
       }
     }
-    run(DemoSeedSettings.fromEnvironment(), new DemoSeedService());
+    run(DemoSeedSettings.fromEnvironment());
   }
 
-  /** Testable entry: open JDBC, wait for schema, load fixtures, log counts. */
+  /** Opens JDBC, wires repositories into the service, waits, loads, logs counts. */
+  static void run(DemoSeedSettings settings) throws Exception {
+    try (Connection connection = openConnection(settings)) {
+      run(settings, DemoSeedFactory.create(connection));
+    }
+  }
+
+  /** Testable entry: wait for schema, load fixtures, log counts (service already wired). */
   static void run(DemoSeedSettings settings, DemoSeedService service) throws Exception {
     log.info(
         "demo-seed: preset={} seed={} history={} base={} jdbc={}",
@@ -51,18 +58,16 @@ public final class DemoSeedApplication {
         settings.historyDays(),
         settings.baseDate(),
         settings.jdbcUrl());
-    try (Connection connection = openConnection(settings)) {
-      if (settings.schemaWaitSeconds() > 0) {
-        service.waitForProductSchema(connection, Duration.ofSeconds(settings.schemaWaitSeconds()));
-      }
-      service.load(connection, settings);
-      DemoSeedService.SeedCounts counts = service.count(connection);
-      log.info(
-          "demo-seed: done owners={} repos={} mock_logins={}",
-          counts.owners(),
-          counts.repositories(),
-          counts.mockLogins());
+    if (settings.schemaWaitSeconds() > 0) {
+      service.waitForProductSchema(Duration.ofSeconds(settings.schemaWaitSeconds()));
     }
+    service.load(settings);
+    DemoSeedService.SeedCounts counts = service.count();
+    log.info(
+        "demo-seed: done owners={} repos={} mock_logins={}",
+        counts.owners(),
+        counts.repositories(),
+        counts.mockLogins());
   }
 
   static Connection openConnection(DemoSeedSettings settings) throws Exception {

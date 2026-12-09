@@ -1,15 +1,13 @@
 package com.kholodilin.demoseed.service;
 
-import com.kholodilin.demoseed.configuration.DemoSeedFixturesConfig;
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
 import com.kholodilin.demoseed.repository.DemoSeedJdbcRepository;
+import com.kholodilin.demoseed.repository.DemoSeedTx;
 import com.kholodilin.demoseed.repository.DemoSqlScriptRepository;
-import java.sql.Connection;
-import java.sql.SQLException;
 import java.time.Duration;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 
-/** Orchestrates schema wait then demo SQL fixtures in one transaction. */
+/** Orchestrates schema wait then demo SQL fixtures; repositories own JDBC resources. */
 public class DemoSeedService {
 
   /** DDL for {@code demo_seed_config}; applied before the bound-parameter insert. */
@@ -23,67 +21,43 @@ public class DemoSeedService {
     this.jdbc = jdbc;
   }
 
-  public DemoSeedService(DemoSqlScriptRepository scripts) {
-    this(scripts, new DemoSeedJdbcRepository());
-  }
-
-  public DemoSeedService() {
-    this(
-        new DemoSqlScriptRepository(DemoSeedFixturesConfig.fixturesDir()),
-        new DemoSeedJdbcRepository());
-  }
-
   /** Schema readiness lives in {@link DemoSeedJdbcRepository}; service only delegates. */
-  public void waitForProductSchema(Connection connection, Duration timeout) throws SQLException {
-    jdbc.waitForProductSchema(connection, timeout);
+  public void waitForProductSchema(Duration timeout) throws Exception {
+    jdbc.waitForProductSchema(timeout);
   }
 
-  public void load(Connection connection, DemoSeedSettings settings) throws SQLException {
-    boolean previous = connection.getAutoCommit();
-    connection.setAutoCommit(false);
-    try {
-      applyConfig(connection, settings);
-      for (String file : scripts.listSqlScripts()) {
-        if (CONFIG_SCHEMA_SCRIPT.equals(file)) {
-          continue;
-        }
-        scripts.executeScript(connection, file);
-      }
-      connection.commit();
-    } catch (SQLException | RuntimeException ex) {
-      connection.rollback();
-      throw ex instanceof SQLException sqlEx ? sqlEx : new SQLException(ex);
-    } finally {
-      connection.setAutoCommit(previous);
-    }
+  public void load(DemoSeedSettings settings) throws Exception {
+    jdbc.inTransaction(
+        tx -> {
+          applyConfig(tx, settings);
+          for (String file : scripts.listSqlScripts()) {
+            if (CONFIG_SCHEMA_SCRIPT.equals(file)) {
+              continue;
+            }
+            tx.executeScript(file);
+          }
+        });
   }
 
   /** Loads only {@code 05-users.sql} (mock login catalog) for focused ITs. */
-  public void loadUsersOnly(Connection connection, DemoSeedSettings settings) throws SQLException {
-    boolean previous = connection.getAutoCommit();
-    connection.setAutoCommit(false);
-    try {
-      applyConfig(connection, settings);
-      scripts.executeScript(connection, "05-users.sql");
-      connection.commit();
-    } catch (SQLException | RuntimeException ex) {
-      connection.rollback();
-      throw ex instanceof SQLException sqlEx ? sqlEx : new SQLException(ex);
-    } finally {
-      connection.setAutoCommit(previous);
-    }
+  public void loadUsersOnly(DemoSeedSettings settings) throws Exception {
+    jdbc.inTransaction(
+        tx -> {
+          applyConfig(tx, settings);
+          tx.executeScript("05-users.sql");
+        });
   }
 
-  public SeedCounts count(Connection connection) throws SQLException {
-    DemoSeedJdbcRepository.SeedCounts counted = jdbc.count(connection);
+  public SeedCounts count() throws Exception {
+    DemoSeedJdbcRepository.SeedCounts counted = jdbc.count();
     return new SeedCounts(counted.owners(), counted.repositories(), counted.mockLogins());
   }
 
   public record SeedCounts(long owners, long repositories, long mockLogins) {}
 
-  private void applyConfig(Connection connection, DemoSeedSettings settings) throws SQLException {
-    scripts.executeScript(connection, CONFIG_SCHEMA_SCRIPT);
-    jdbc.insertConfig(connection, configParams(settings));
+  private void applyConfig(DemoSeedTx tx, DemoSeedSettings settings) throws Exception {
+    tx.executeScript(CONFIG_SCHEMA_SCRIPT);
+    tx.insertConfig(configParams(settings));
   }
 
   static MapSqlParameterSource configParams(DemoSeedSettings settings) {

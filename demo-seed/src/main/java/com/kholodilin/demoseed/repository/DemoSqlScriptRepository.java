@@ -19,6 +19,8 @@ import java.util.TreeSet;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.stream.Stream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.jdbc.datasource.init.ScriptException;
@@ -29,6 +31,8 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * {@link ResourceDatabasePopulator} / {@link ScriptUtils}.
  */
 public class DemoSqlScriptRepository {
+
+  private static final Logger log = LoggerFactory.getLogger(DemoSqlScriptRepository.class);
 
   private final String fixturesDir;
 
@@ -79,12 +83,19 @@ public class DemoSqlScriptRepository {
    */
   public void executeScript(Connection connection, String fileName) throws SQLException {
     String path = fixturesDir + fileName;
+    log.info("SQL script start: {}", fileName);
+    log.debug("SQL script classpath path: {}", path);
+    if (log.isDebugEnabled()) {
+      log.debug("SQL script body ({}):\n{}", fileName, readClasspath(path));
+    }
     ResourceDatabasePopulator populator = new ResourceDatabasePopulator();
     populator.setSeparator(ScriptUtils.EOF_STATEMENT_SEPARATOR);
     populator.addScript(new ClassPathResource(path));
     try {
       populator.populate(connection);
+      log.info("SQL script finish: {}", fileName);
     } catch (ScriptException ex) {
+      log.error("SQL script failed: {}", fileName, ex);
       throw new SQLException("Failed in " + fileName + ": " + ex.getMessage(), ex);
     }
   }

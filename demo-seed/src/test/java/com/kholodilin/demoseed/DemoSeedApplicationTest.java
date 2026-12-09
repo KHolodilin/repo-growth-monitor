@@ -24,8 +24,7 @@ class DemoSeedApplicationTest {
   @Test
   void runLoadsAfterOptionalSchemaWait() throws Exception {
     DemoSeedService service = mock(DemoSeedService.class);
-    Connection connection = mock(Connection.class);
-    when(service.count(connection)).thenReturn(new DemoSeedService.SeedCounts(34, 71, 5));
+    when(service.count()).thenReturn(new DemoSeedService.SeedCounts(34, 71, 5));
     DemoSeedSettings settings =
         new DemoSeedSettings(
             "jdbc:postgresql://localhost/x",
@@ -40,32 +39,41 @@ class DemoSeedApplicationTest {
             LocalDate.of(2026, 3, 9),
             12);
 
-    try (MockedStatic<DemoSeedApplication> mocked =
-        Mockito.mockStatic(DemoSeedApplication.class, Mockito.CALLS_REAL_METHODS)) {
-      mocked.when(() -> DemoSeedApplication.openConnection(settings)).thenReturn(connection);
-      assertThatCode(() -> DemoSeedApplication.run(settings, service)).doesNotThrowAnyException();
-    }
+    assertThatCode(() -> DemoSeedApplication.run(settings, service)).doesNotThrowAnyException();
 
-    verify(service).waitForProductSchema(any(), any());
-    verify(service).load(connection, settings);
-    verify(service).count(connection);
+    verify(service).waitForProductSchema(any());
+    verify(service).load(settings);
+    verify(service).count();
   }
 
   @Test
   void runSkipsWaitWhenConfiguredZero() throws Exception {
     DemoSeedService service = mock(DemoSeedService.class);
-    Connection connection = mock(Connection.class);
-    when(service.count(connection)).thenReturn(new DemoSeedService.SeedCounts(1, 1, 1));
+    when(service.count()).thenReturn(new DemoSeedService.SeedCounts(1, 1, 1));
     DemoSeedSettings settings = DemoSeedSettings.ui(LocalDate.of(2026, 3, 9));
 
-    try (MockedStatic<DemoSeedApplication> mocked =
-        Mockito.mockStatic(DemoSeedApplication.class, Mockito.CALLS_REAL_METHODS)) {
-      mocked.when(() -> DemoSeedApplication.openConnection(settings)).thenReturn(connection);
-      DemoSeedApplication.run(settings, service);
-    }
+    DemoSeedApplication.run(settings, service);
 
-    verify(service, Mockito.never()).waitForProductSchema(any(), any());
-    verify(service).load(connection, settings);
+    verify(service, Mockito.never()).waitForProductSchema(any());
+    verify(service).load(settings);
+  }
+
+  @Test
+  void runOpensConnectionAndWiresFactory() throws Exception {
+    DemoSeedSettings settings = DemoSeedSettings.ui(LocalDate.of(2026, 3, 9));
+    Connection connection = mock(Connection.class);
+    DemoSeedService service = mock(DemoSeedService.class);
+    when(service.count()).thenReturn(new DemoSeedService.SeedCounts(1, 1, 1));
+
+    try (MockedStatic<DemoSeedApplication> appMock =
+            Mockito.mockStatic(DemoSeedApplication.class, Mockito.CALLS_REAL_METHODS);
+        MockedStatic<DemoSeedFactory> factoryMock = Mockito.mockStatic(DemoSeedFactory.class)) {
+      appMock.when(() -> DemoSeedApplication.openConnection(settings)).thenReturn(connection);
+      factoryMock.when(() -> DemoSeedFactory.create(connection)).thenReturn(service);
+      DemoSeedApplication.run(settings);
+      factoryMock.verify(() -> DemoSeedFactory.create(connection));
+      verify(service).load(settings);
+    }
   }
 
   @Test
@@ -79,9 +87,9 @@ class DemoSeedApplicationTest {
         PrintStream capture = new PrintStream(captured, true, StandardCharsets.UTF_8)) {
       System.setOut(capture);
       settingsMock.when(DemoSeedSettings::fromEnvironment).thenReturn(settings);
-      appMock.when(() -> DemoSeedApplication.run(any(), any())).thenAnswer(inv -> null);
+      appMock.when(() -> DemoSeedApplication.run(any(DemoSeedSettings.class))).thenAnswer(inv -> null);
       DemoSeedApplication.main(new String[0]);
-      appMock.verify(() -> DemoSeedApplication.run(eq(settings), any(DemoSeedService.class)));
+      appMock.verify(() -> DemoSeedApplication.run(eq(settings)));
     } finally {
       System.setOut(originalOut);
     }

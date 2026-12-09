@@ -3,8 +3,7 @@ package com.kholodilin.demoseed.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -14,8 +13,9 @@ import static org.mockito.Mockito.when;
 
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
 import com.kholodilin.demoseed.repository.DemoSeedJdbcRepository;
+import com.kholodilin.demoseed.repository.DemoSeedTx;
+import com.kholodilin.demoseed.repository.DemoSeedTxWork;
 import com.kholodilin.demoseed.repository.DemoSqlScriptRepository;
-import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -29,112 +29,86 @@ class DemoSeedServiceTest {
   void loadAppliesConfigSchemaThenBoundInsertThenDiscoveredScripts() throws Exception {
     DemoSqlScriptRepository scripts = mock(DemoSqlScriptRepository.class);
     DemoSeedJdbcRepository jdbc = mock(DemoSeedJdbcRepository.class);
+    DemoSeedTx tx = mock(DemoSeedTx.class);
     when(scripts.listSqlScripts())
         .thenReturn(List.of("00-config-schema.sql", "00-a.sql", "10-b.sql"));
-    Connection connection = mock(Connection.class);
-    when(connection.getAutoCommit()).thenReturn(true);
+    doAnswer(
+            inv -> {
+              inv.getArgument(0, DemoSeedTxWork.class).execute(tx);
+              return null;
+            })
+        .when(jdbc)
+        .inTransaction(any());
 
     DemoSeedSettings settings = DemoSeedSettings.ui(LocalDate.of(2026, 3, 9));
-    new DemoSeedService(scripts, jdbc).load(connection, settings);
+    new DemoSeedService(scripts, jdbc).load(settings);
 
-    InOrder order = inOrder(connection, scripts, jdbc);
-    order.verify(connection).setAutoCommit(false);
-    order.verify(scripts).executeScript(connection, "00-config-schema.sql");
-    order.verify(jdbc).insertConfig(eq(connection), any());
+    InOrder order = inOrder(tx, scripts);
+    order.verify(tx).executeScript("00-config-schema.sql");
+    order.verify(tx).insertConfig(any());
     order.verify(scripts).listSqlScripts();
-    order.verify(scripts).executeScript(connection, "00-a.sql");
-    order.verify(scripts).executeScript(connection, "10-b.sql");
-    order.verify(connection).commit();
-    order.verify(connection).setAutoCommit(true);
-    verify(scripts, times(1)).executeScript(connection, "00-config-schema.sql");
+    order.verify(tx).executeScript("00-a.sql");
+    order.verify(tx).executeScript("10-b.sql");
+    verify(tx, times(1)).executeScript("00-config-schema.sql");
   }
 
   @Test
-  void loadRollsBackOnScriptFailure() throws Exception {
+  void loadPropagatesRepositoryFailures() throws Exception {
     DemoSqlScriptRepository scripts = mock(DemoSqlScriptRepository.class);
     DemoSeedJdbcRepository jdbc = mock(DemoSeedJdbcRepository.class);
-    when(scripts.listSqlScripts()).thenReturn(List.of("00-params.sql"));
-    doThrow(new SQLException("nope")).when(scripts).executeScript(any(), eq("00-params.sql"));
-    Connection connection = mock(Connection.class);
-    when(connection.getAutoCommit()).thenReturn(true);
+    doThrow(new SQLException("nope")).when(jdbc).inTransaction(any());
 
     assertThatThrownBy(() ->
             new DemoSeedService(scripts, jdbc)
-                .load(connection, DemoSeedSettings.ui(LocalDate.of(2026, 3, 9))))
+                .load(DemoSeedSettings.ui(LocalDate.of(2026, 3, 9))))
         .isInstanceOf(SQLException.class);
-    verify(connection).rollback();
-    verify(connection).setAutoCommit(true);
   }
 
   @Test
   void loadUsersOnlyRunsSchemaInsertAndUsersScript() throws Exception {
     DemoSqlScriptRepository scripts = mock(DemoSqlScriptRepository.class);
     DemoSeedJdbcRepository jdbc = mock(DemoSeedJdbcRepository.class);
-    Connection connection = mock(Connection.class);
-    when(connection.getAutoCommit()).thenReturn(false);
+    DemoSeedTx tx = mock(DemoSeedTx.class);
+    doAnswer(
+            inv -> {
+              inv.getArgument(0, DemoSeedTxWork.class).execute(tx);
+              return null;
+            })
+        .when(jdbc)
+        .inTransaction(any());
     DemoSeedSettings settings = DemoSeedSettings.ui(LocalDate.of(2026, 3, 9));
 
-    new DemoSeedService(scripts, jdbc).loadUsersOnly(connection, settings);
+    new DemoSeedService(scripts, jdbc).loadUsersOnly(settings);
 
-    InOrder order = inOrder(scripts, jdbc);
-    order.verify(scripts).executeScript(connection, "00-config-schema.sql");
-    order.verify(jdbc).insertConfig(eq(connection), any());
-    order.verify(scripts).executeScript(connection, "05-users.sql");
-    verify(scripts, times(2)).executeScript(any(), anyString());
-    verify(connection).commit();
+    InOrder order = inOrder(tx);
+    order.verify(tx).executeScript("00-config-schema.sql");
+    order.verify(tx).insertConfig(any());
+    order.verify(tx).executeScript("05-users.sql");
   }
 
   @Test
   void waitForProductSchemaDelegatesToJdbcRepository() throws Exception {
     DemoSqlScriptRepository scripts = mock(DemoSqlScriptRepository.class);
     DemoSeedJdbcRepository jdbc = mock(DemoSeedJdbcRepository.class);
-    Connection connection = mock(Connection.class);
     Duration timeout = Duration.ofSeconds(3);
 
-    new DemoSeedService(scripts, jdbc).waitForProductSchema(connection, timeout);
+    new DemoSeedService(scripts, jdbc).waitForProductSchema(timeout);
 
-    verify(jdbc).waitForProductSchema(connection, timeout);
+    verify(jdbc).waitForProductSchema(timeout);
   }
 
   @Test
   void countDelegatesToJdbcRepository() throws Exception {
     DemoSqlScriptRepository scripts = mock(DemoSqlScriptRepository.class);
     DemoSeedJdbcRepository jdbc = mock(DemoSeedJdbcRepository.class);
-    Connection connection = mock(Connection.class);
-    when(jdbc.count(connection)).thenReturn(new DemoSeedJdbcRepository.SeedCounts(34L, 71L, 5L));
+    when(jdbc.count()).thenReturn(new DemoSeedJdbcRepository.SeedCounts(34L, 71L, 5L));
 
-    DemoSeedService.SeedCounts counts = new DemoSeedService(scripts, jdbc).count(connection);
+    DemoSeedService.SeedCounts counts = new DemoSeedService(scripts, jdbc).count();
 
     assertThat(counts.owners()).isEqualTo(34L);
     assertThat(counts.repositories()).isEqualTo(71L);
     assertThat(counts.mockLogins()).isEqualTo(5L);
-    verify(jdbc).count(connection);
-  }
-
-  @Test
-  void loadRollsBackRuntimeExceptions() throws Exception {
-    DemoSqlScriptRepository scripts = mock(DemoSqlScriptRepository.class);
-    DemoSeedJdbcRepository jdbc = mock(DemoSeedJdbcRepository.class);
-    when(scripts.listSqlScripts()).thenThrow(new IllegalStateException("missing"));
-    Connection connection = mock(Connection.class);
-    when(connection.getAutoCommit()).thenReturn(true);
-
-    assertThatThrownBy(() ->
-            new DemoSeedService(scripts, jdbc)
-                .load(connection, DemoSeedSettings.ui(LocalDate.of(2026, 3, 9))))
-        .isInstanceOf(SQLException.class);
-    verify(connection).rollback();
-  }
-
-  @Test
-  void defaultConstructorUsesClasspathRepository() {
-    assertThat(new DemoSeedService()).isNotNull();
-  }
-
-  @Test
-  void scriptsOnlyConstructorWiresDefaultJdbc() {
-    DemoSqlScriptRepository scripts = mock(DemoSqlScriptRepository.class);
-    assertThat(new DemoSeedService(scripts)).isNotNull();
+    verify(jdbc).count();
   }
 
   @Test
@@ -149,17 +123,15 @@ class DemoSeedServiceTest {
   }
 
   @Test
-  void loadUsersOnlyRollsBackOnFailure() throws Exception {
+  void loadUsersOnlyPropagatesFailures() throws Exception {
     DemoSqlScriptRepository scripts = mock(DemoSqlScriptRepository.class);
     DemoSeedJdbcRepository jdbc = mock(DemoSeedJdbcRepository.class);
-    doThrow(new SQLException("x")).when(scripts).executeScript(any(), eq("05-users.sql"));
-    Connection connection = mock(Connection.class);
-    when(connection.getAutoCommit()).thenReturn(true);
+    doThrow(new SQLException("x")).when(jdbc).inTransaction(any());
 
     assertThatThrownBy(() ->
             new DemoSeedService(scripts, jdbc)
-                .loadUsersOnly(connection, DemoSeedSettings.ui(LocalDate.of(2026, 3, 9))))
+                .loadUsersOnly(DemoSeedSettings.ui(LocalDate.of(2026, 3, 9))))
         .isInstanceOf(SQLException.class);
-    verify(connection).rollback();
+    verify(jdbc).inTransaction(any());
   }
 }

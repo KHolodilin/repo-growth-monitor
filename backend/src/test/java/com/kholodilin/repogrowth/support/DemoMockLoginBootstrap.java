@@ -1,9 +1,8 @@
 package com.kholodilin.repogrowth.support;
 
+import com.kholodilin.demoseed.DemoSeedFactory;
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
-import com.kholodilin.demoseed.service.DemoSeedService;
 import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
-import java.sql.Connection;
 import java.time.LocalDate;
 import javax.sql.DataSource;
 import org.springframework.boot.ApplicationRunner;
@@ -22,9 +21,7 @@ public class DemoMockLoginBootstrap {
   @Order(Ordered.HIGHEST_PRECEDENCE)
   ApplicationRunner demoMockLoginSeed(DataSource dataSource, MockUserCatalog catalog) {
     return args -> {
-      try (Connection connection = dataSource.getConnection()) {
-        new DemoSeedService().loadUsersOnly(connection, DemoSeedSettings.ui(LocalDate.now()));
-      }
+      DemoSeedFactory.create(dataSource).loadUsersOnly(DemoSeedSettings.ui(LocalDate.now()));
       catalog.reload();
     };
   }
