@@ -16,7 +16,10 @@ class DemoSeedApplicationTest {
     assertThat(DemoSeedApplication.class.getAnnotation(EnableConfigurationProperties.class))
         .isNotNull();
     assertThat(DemoSeedApplication.class.getDeclaredMethod("main", String[].class)).isNotNull();
-    assertThat(Arrays.stream(DemoSeedApplication.class.getDeclaredMethods()).map(Method::getName))
+    assertThat(
+            Arrays.stream(DemoSeedApplication.class.getDeclaredMethods())
+                .map(Method::getName)
+                .filter(name -> !name.startsWith("$")))
         .containsExactly("main");
   }
 }
