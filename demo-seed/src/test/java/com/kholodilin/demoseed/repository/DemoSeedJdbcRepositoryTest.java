@@ -22,6 +22,7 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
+
 class DemoSeedJdbcRepositoryTest {
 
   private DataSource dataSource;
@@ -121,9 +122,7 @@ class DemoSeedJdbcRepositoryTest {
     when(prepared.executeUpdate()).thenThrow(new SQLException("constraint"));
 
     assertThatThrownBy(
-            () ->
-                jdbc.insertConfig(
-                    connection, "ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9)))
+            () -> jdbc.insertConfig(connection, "ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9)))
         .isInstanceOf(RuntimeException.class)
         .hasRootCauseInstanceOf(SQLException.class);
   }
@@ -191,12 +190,10 @@ class DemoSeedJdbcRepositoryTest {
   void inTransactionWrapsRuntimeFailures() throws Exception {
     when(connection.getAutoCommit()).thenReturn(true);
 
-    assertThatThrownBy(
-            () ->
-                jdbc.inTransaction(
-                    tx -> {
-                      throw new IllegalStateException("missing");
-                    }))
+    assertThatThrownBy(() ->
+            jdbc.inTransaction(tx -> {
+              throw new IllegalStateException("missing");
+            }))
         .isInstanceOf(SQLException.class)
         .hasCauseInstanceOf(IllegalStateException.class);
     verify(connection).rollback();
@@ -206,12 +203,10 @@ class DemoSeedJdbcRepositoryTest {
   void inTransactionWrapsCheckedFailures() throws Exception {
     when(connection.getAutoCommit()).thenReturn(true);
 
-    assertThatThrownBy(
-            () ->
-                jdbc.inTransaction(
-                    tx -> {
-                      throw new Exception("checked");
-                    }))
+    assertThatThrownBy(() ->
+            jdbc.inTransaction(tx -> {
+              throw new Exception("checked");
+            }))
         .isInstanceOf(SQLException.class)
         .hasCauseInstanceOf(Exception.class);
     verify(connection).rollback();
@@ -225,8 +220,7 @@ class DemoSeedJdbcRepositoryTest {
         .thenReturn(prepared);
     when(prepared.executeUpdate()).thenReturn(1);
 
-    jdbc.inTransaction(
-        tx -> tx.insertConfig("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9)));
+    jdbc.inTransaction(tx -> tx.insertConfig("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9)));
 
     verify(prepared).executeUpdate();
     verify(connection).commit();

@@ -48,15 +48,10 @@ class DemoSeedServiceTest {
 
     InOrder order = inOrder(tx, scripts);
     order.verify(tx).executeScript("00-config-schema.sql");
-    order.verify(tx)
+    order
+        .verify(tx)
         .insertConfig(
-            eq("ui"),
-            eq(1L),
-            isNull(),
-            isNull(),
-            isNull(),
-            eq(30),
-            eq(LocalDate.of(2026, 3, 9)));
+            eq("ui"), eq(1L), isNull(), isNull(), isNull(), eq(30), eq(LocalDate.of(2026, 3, 9)));
     order.verify(scripts).listSqlScripts();
     order.verify(tx).executeScript("00-a.sql");
     order.verify(tx).executeScript("10-b.sql");
@@ -70,8 +65,7 @@ class DemoSeedServiceTest {
     doThrow(new SQLException("nope")).when(jdbc).inTransaction(any());
 
     assertThatThrownBy(() ->
-            new DemoSeedService(scripts, jdbc)
-                .load(DemoSeedSettings.ui(LocalDate.of(2026, 3, 9))))
+            new DemoSeedService(scripts, jdbc).load(DemoSeedSettings.ui(LocalDate.of(2026, 3, 9))))
         .isInstanceOf(SQLException.class);
   }
 
@@ -93,15 +87,10 @@ class DemoSeedServiceTest {
 
     InOrder order = inOrder(tx);
     order.verify(tx).executeScript("00-config-schema.sql");
-    order.verify(tx)
+    order
+        .verify(tx)
         .insertConfig(
-            eq("ui"),
-            eq(1L),
-            isNull(),
-            isNull(),
-            isNull(),
-            eq(30),
-            eq(LocalDate.of(2026, 3, 9)));
+            eq("ui"), eq(1L), isNull(), isNull(), isNull(), eq(30), eq(LocalDate.of(2026, 3, 9)));
     order.verify(tx).executeScript("05-users.sql");
   }
 

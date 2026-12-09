@@ -6,10 +6,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Configuration;
 
-@SpringBootTest(classes = DemoSeedConfiguration.class)
+@SpringBootTest(classes = DemoSeedPropertiesTest.PropsOnly.class)
 class DemoSeedPropertiesTest {
+
+  @Configuration
+  @EnableConfigurationProperties(DemoSeedProperties.class)
+  static class PropsOnly {}
 
   @Autowired private DemoSeedProperties properties;
 

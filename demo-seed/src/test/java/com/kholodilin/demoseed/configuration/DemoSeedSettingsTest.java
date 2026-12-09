@@ -37,8 +37,7 @@ class DemoSeedSettingsTest {
     LocalDate day = LocalDate.of(2026, 3, 9);
     assertThatThrownBy(() -> DemoSeedSettings.forLoad("ui", 1L, null, null, null, 0, day))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(
-            () -> new DemoSeedSettings("ui", 1L, null, null, null, 30, day, -1))
+    assertThatThrownBy(() -> new DemoSeedSettings("ui", 1L, null, null, null, 30, day, -1))
         .isInstanceOf(IllegalArgumentException.class);
   }
 

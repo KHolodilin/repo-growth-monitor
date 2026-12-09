@@ -106,13 +106,6 @@ public class DemoSeedProperties {
   public DemoSeedSettings toSettings() {
     LocalDate day = baseDate != null ? baseDate : LocalDate.now(ZoneOffset.UTC);
     return new DemoSeedSettings(
-        preset,
-        seed,
-        userCount,
-        ownerCount,
-        repositoryCount,
-        historyDays,
-        day,
-        schemaWaitSeconds);
+        preset, seed, userCount, ownerCount, repositoryCount, historyDays, day, schemaWaitSeconds);
   }
 }

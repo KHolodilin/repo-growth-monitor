@@ -4,55 +4,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.kholodilin.demoseed.configuration.DemoSeedProperties;
-import com.kholodilin.demoseed.repository.DemoSeedJdbcRepository;
-import com.kholodilin.demoseed.repository.DemoSqlScriptRepository;
-import com.kholodilin.demoseed.service.DemoSeedService;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
-import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.io.Resource;
 
 class DemoSeedApplicationTest {
-
-  @Test
-  void beansWireScriptJdbcAndService() {
-    DemoSeedProperties properties = new DemoSeedProperties();
-    DataSource dataSource = mock(DataSource.class);
-    DemoSeedApplication app = new DemoSeedApplication();
-
-    DemoSqlScriptRepository scripts = app.demoSqlScriptRepository(properties);
-    DemoSeedJdbcRepository jdbc = app.demoSeedJdbcRepository(dataSource, scripts);
-    DemoSeedService service = app.demoSeedService(scripts, jdbc);
-
-    assertThat(scripts.fixturesDir()).isEqualTo("fixtures/demo/");
-    assertThat(jdbc).isNotNull();
-    assertThat(service).isNotNull();
-  }
-
-  @Test
-  void demoSeedRunnerDelegatesToServiceRun() throws Exception {
-    DemoSeedProperties properties = new DemoSeedProperties();
-    properties.setSchemaWaitSeconds(0);
-    DemoSeedService service = mock(DemoSeedService.class);
-
-    ApplicationRunner runner = new DemoSeedApplication().demoSeedRunner(service, properties);
-    runner.run(mock(ApplicationArguments.class));
-
-    verify(service).run(properties.toSettings());
-  }
 
   @Test
   void bootstrapAndMainSucceedWhenSpringExitsZero() throws Exception {

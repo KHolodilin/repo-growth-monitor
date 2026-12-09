@@ -12,11 +12,14 @@ import java.util.Objects;
 import javax.sql.DataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
+import org.springframework.stereotype.Repository;
 
 /** JDBC against product schema readiness and demo_seed_config row binding. */
+@Repository
 public class DemoSeedJdbcRepository {
 
   private static final Logger log = LoggerFactory.getLogger(DemoSeedJdbcRepository.class);
@@ -34,6 +37,7 @@ public class DemoSeedJdbcRepository {
   private final DemoSqlScriptRepository scripts;
   private final Clock clock;
 
+  @Autowired
   public DemoSeedJdbcRepository(DataSource dataSource, DemoSqlScriptRepository scripts) {
     this(dataSource, scripts, Clock.systemUTC());
   }

@@ -4,12 +4,13 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.TreeSet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.core.io.Resource;
@@ -18,6 +19,7 @@ import org.springframework.core.io.support.ResourcePatternUtils;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.jdbc.datasource.init.ScriptException;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
+import org.springframework.stereotype.Repository;
 import org.springframework.util.StreamUtils;
 import org.springframework.util.StringUtils;
 
@@ -26,6 +28,7 @@ import org.springframework.util.StringUtils;
  * ResourcePatternUtils} / {@code classpath*:…/*.sql} and applies them with {@link
  * ResourceDatabasePopulator}.
  */
+@Repository
 public class DemoSqlScriptRepository {
 
   private static final Logger log = LoggerFactory.getLogger(DemoSqlScriptRepository.class);
@@ -33,7 +36,10 @@ public class DemoSqlScriptRepository {
   private final String fixturesDir;
   private final ResourcePatternResolver resolver;
 
-  public DemoSqlScriptRepository(String fixturesDir) {
+  /** Boot injects {@code demo-seed.fixtures-dir}; tests may pass a directory directly. */
+  @Autowired
+  public DemoSqlScriptRepository(
+      @Value("${demo-seed.fixtures-dir:fixtures/demo/}") String fixturesDir) {
     this(fixturesDir, defaultResolver());
   }
 
@@ -57,7 +63,8 @@ public class DemoSqlScriptRepository {
   /** Lists {@code *.sql} under an arbitrary classpath directory (tests / reuse). */
   public List<String> listSqlScripts(String classpathDir) {
     String dir = normalizeDir(classpathDir);
-    String pattern = ResourcePatternResolver.CLASSPATH_ALL_URL_PREFIX + trimTrailingSlash(dir) + "/*.sql";
+    String pattern =
+        ResourcePatternResolver.CLASSPATH_ALL_URL_PREFIX + trimTrailingSlash(dir) + "/*.sql";
     try {
       Resource[] resources = resolver.getResources(pattern);
       TreeSet<String> names = new TreeSet<>();
@@ -68,8 +75,7 @@ public class DemoSqlScriptRepository {
         }
       }
       if (names.isEmpty()) {
-        IllegalStateException empty =
-            new IllegalStateException("No *.sql scripts under " + dir);
+        IllegalStateException empty = new IllegalStateException("No *.sql scripts under " + dir);
         log.error("SQL fixture discovery found no scripts under {}", dir, empty);
         throw empty;
       }

@@ -123,7 +123,8 @@ class DemoSqlScriptRepositoryTest {
     ResourcePatternResolver resolver = mock(ResourcePatternResolver.class);
     when(resolver.getResources(anyString())).thenThrow(new IOException("boom"));
 
-    assertThatThrownBy(() -> new DemoSqlScriptRepository("fixtures/demo/", resolver).listSqlScripts())
+    assertThatThrownBy(
+            () -> new DemoSqlScriptRepository("fixtures/demo/", resolver).listSqlScripts())
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("Could not list");
   }
@@ -148,12 +149,10 @@ class DemoSqlScriptRepositoryTest {
       jar.closeEntry();
     }
     ClassLoader previous = Thread.currentThread().getContextClassLoader();
-    try (URLClassLoader loader =
-        new URLClassLoader(new URL[] {jarPath.toUri().toURL()}, null)) {
+    try (URLClassLoader loader = new URLClassLoader(new URL[] {jarPath.toUri().toURL()}, null)) {
       Thread.currentThread().setContextClassLoader(loader);
       DemoSqlScriptRepository jarRepo =
-          new DemoSqlScriptRepository(
-              "bundle/", new PathMatchingResourcePatternResolver(loader));
+          new DemoSqlScriptRepository("bundle/", new PathMatchingResourcePatternResolver(loader));
       assertThat(jarRepo.listSqlScripts()).containsExactly("01-a.sql", "02-b.sql");
     } finally {
       Thread.currentThread().setContextClassLoader(previous);

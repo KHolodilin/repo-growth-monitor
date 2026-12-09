@@ -7,8 +7,10 @@ import com.kholodilin.demoseed.repository.DemoSqlScriptRepository;
 import java.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
 
 /** Orchestrates schema wait then demo SQL fixtures; repositories own JDBC resources. */
+@Service
 public class DemoSeedService {
 
   private static final Logger log = LoggerFactory.getLogger(DemoSeedService.class);
@@ -50,25 +52,23 @@ public class DemoSeedService {
   }
 
   public void load(DemoSeedSettings settings) throws Exception {
-    jdbc.inTransaction(
-        tx -> {
-          applyConfig(tx, settings);
-          for (String file : scripts.listSqlScripts()) {
-            if (CONFIG_SCHEMA_SCRIPT.equals(file)) {
-              continue;
-            }
-            tx.executeScript(file);
-          }
-        });
+    jdbc.inTransaction(tx -> {
+      applyConfig(tx, settings);
+      for (String file : scripts.listSqlScripts()) {
+        if (CONFIG_SCHEMA_SCRIPT.equals(file)) {
+          continue;
+        }
+        tx.executeScript(file);
+      }
+    });
   }
 
   /** Loads only {@code 05-users.sql} (mock login catalog) for focused ITs. */
   public void loadUsersOnly(DemoSeedSettings settings) throws Exception {
-    jdbc.inTransaction(
-        tx -> {
-          applyConfig(tx, settings);
-          tx.executeScript("05-users.sql");
-        });
+    jdbc.inTransaction(tx -> {
+      applyConfig(tx, settings);
+      tx.executeScript("05-users.sql");
+    });
   }
 
   public SeedCounts count() throws Exception {
