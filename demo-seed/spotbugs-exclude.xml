@@ -25,7 +25,7 @@
   <!-- requireNonNull after field assignment; fail-fast ctors. -->
   <Match>
     <Bug pattern="CT_CONSTRUCTOR_THROW"/>
-    <Class name="com.kholodilin.demoseed.repository.DemoSeedSchemaRepository"/>
+    <Class name="com.kholodilin.demoseed.repository.DemoSeedSchemaWaiter"/>
   </Match>
   <Match>
     <Bug pattern="CT_CONSTRUCTOR_THROW"/>

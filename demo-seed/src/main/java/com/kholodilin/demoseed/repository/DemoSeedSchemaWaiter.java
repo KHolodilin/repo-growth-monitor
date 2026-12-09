@@ -18,13 +18,13 @@ import org.springframework.stereotype.Repository;
 @Slf4j
 @Repository
 @RequiredArgsConstructor
-public class DemoSeedSchemaRepository {
+public class DemoSeedSchemaWaiter {
 
   @NonNull private final DataSource dataSource;
   @NonNull private final Clock clock;
 
   @Autowired
-  public DemoSeedSchemaRepository(DataSource dataSource) {
+  public DemoSeedSchemaWaiter(DataSource dataSource) {
     this(dataSource, Clock.systemUTC());
   }
 

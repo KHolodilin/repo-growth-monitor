@@ -5,7 +5,7 @@ import com.kholodilin.demoseed.model.DemoSeedSettings;
 import com.kholodilin.demoseed.model.SeedCounts;
 import com.kholodilin.demoseed.repository.DemoSeedParameterInserter;
 import com.kholodilin.demoseed.repository.DemoSeedCountRepository;
-import com.kholodilin.demoseed.repository.DemoSeedSchemaRepository;
+import com.kholodilin.demoseed.repository.DemoSeedSchemaWaiter;
 import com.kholodilin.demoseed.repository.DemoSqlScriptExecutor;
 import com.kholodilin.demoseed.repository.DemoSqlScriptScanner;
 import java.time.Duration;
@@ -27,7 +27,7 @@ public class DemoSeedService {
 
   private final DemoSeedProperties properties;
   private final DemoSqlScriptScanner scanner;
-  private final DemoSeedSchemaRepository schema;
+  private final DemoSeedSchemaWaiter schema;
   private final DemoSqlScriptExecutor scripts;
   private final DemoSeedParameterInserter config;
   private final DemoSeedCountRepository counts;

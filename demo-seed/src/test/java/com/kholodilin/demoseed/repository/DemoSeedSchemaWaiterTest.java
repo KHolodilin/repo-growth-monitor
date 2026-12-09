@@ -14,18 +14,18 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-class DemoSeedSchemaRepositoryTest {
+class DemoSeedSchemaWaiterTest {
 
   private DataSource dataSource;
   private Connection connection;
-  private DemoSeedSchemaRepository schema;
+  private DemoSeedSchemaWaiter schema;
 
   @BeforeEach
   void setUp() throws Exception {
     dataSource = mock(DataSource.class);
     connection = mock(Connection.class);
     when(dataSource.getConnection()).thenReturn(connection);
-    schema = new DemoSeedSchemaRepository(dataSource);
+    schema = new DemoSeedSchemaWaiter(dataSource);
   }
 
   @Test

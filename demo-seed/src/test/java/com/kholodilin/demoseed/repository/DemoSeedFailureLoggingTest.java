@@ -49,7 +49,7 @@ class DemoSeedFailureLoggingTest {
     executorLogger = (Logger) LoggerFactory.getLogger(DemoSqlScriptExecutor.class);
     scannerLogger = (Logger) LoggerFactory.getLogger(DemoSqlScriptScanner.class);
     configLogger = (Logger) LoggerFactory.getLogger(DemoSeedParameterInserter.class);
-    schemaLogger = (Logger) LoggerFactory.getLogger(DemoSeedSchemaRepository.class);
+    schemaLogger = (Logger) LoggerFactory.getLogger(DemoSeedSchemaWaiter.class);
     executorLogs = attach(executorLogger);
     scannerLogs = attach(scannerLogger);
     configLogs = attach(configLogger);
@@ -149,7 +149,7 @@ class DemoSeedFailureLoggingTest {
     when(connection.createStatement()).thenReturn(statement);
     when(statement.executeQuery(anyString())).thenReturn(empty);
     when(empty.next()).thenReturn(false);
-    DemoSeedSchemaRepository schema = new DemoSeedSchemaRepository(dataSource);
+    DemoSeedSchemaWaiter schema = new DemoSeedSchemaWaiter(dataSource);
 
     assertThatThrownBy(() -> schema.waitForProductSchema(Duration.ofMillis(10)))
         .isInstanceOf(SQLException.class)
@@ -164,7 +164,7 @@ class DemoSeedFailureLoggingTest {
   void schemaWaitConnectionFailureLogsErrorWithGithubOwnerAndException() throws Exception {
     DataSource dataSource = mock(DataSource.class);
     when(dataSource.getConnection()).thenThrow(new SQLException("down"));
-    DemoSeedSchemaRepository schema = new DemoSeedSchemaRepository(dataSource);
+    DemoSeedSchemaWaiter schema = new DemoSeedSchemaWaiter(dataSource);
 
     assertThatThrownBy(() -> schema.waitForProductSchema(Duration.ofSeconds(1)))
         .isInstanceOf(SQLException.class)

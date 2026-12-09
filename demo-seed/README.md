@@ -8,7 +8,7 @@ Spring Boot oneshot that loads mock SQL into Postgres. Not shipped in the produc
 2. **`insertConfig`** — Java `NamedParameterJdbcTemplate` binds preset / seed / counts / history / baseDate into `demo_seed_config`
 3. **Demo fixtures** — every `*.sql` under `demo-seed.fixtures-dir` (filename order): params, users, catalog, publication, traffic, topics, events
 
-Optional schema wait (`DemoSeedSchemaRepository` / `github_owner`) runs before step 1 when
+Optional schema wait (`DemoSeedSchemaWaiter` / `github_owner`) runs before step 1 when
 `schema-wait-seconds > 0`. Public API is `DemoSeedService.run` only: wait → each bootstrap script /
 `insertConfig` / each fixture script → counts. Script apply is `@Transactional` per call; a single
 `insertConfig` INSERT needs no TX. Each step logs INFO start/finish and ERROR then rethrows on

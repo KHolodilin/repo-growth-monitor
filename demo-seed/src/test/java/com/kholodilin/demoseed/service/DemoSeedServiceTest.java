@@ -13,7 +13,7 @@ import com.kholodilin.demoseed.model.DemoSeedSettings;
 import com.kholodilin.demoseed.model.SeedCounts;
 import com.kholodilin.demoseed.repository.DemoSeedParameterInserter;
 import com.kholodilin.demoseed.repository.DemoSeedCountRepository;
-import com.kholodilin.demoseed.repository.DemoSeedSchemaRepository;
+import com.kholodilin.demoseed.repository.DemoSeedSchemaWaiter;
 import com.kholodilin.demoseed.repository.DemoSqlScriptExecutor;
 import com.kholodilin.demoseed.repository.DemoSqlScriptScanner;
 import java.sql.SQLException;
@@ -29,7 +29,7 @@ class DemoSeedServiceTest {
   void runAppliesBootstrapInsertThenFixturesThenCounts() throws Exception {
     DemoSeedProperties properties = new DemoSeedProperties();
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
-    DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
+    DemoSeedSchemaWaiter schema = mock(DemoSeedSchemaWaiter.class);
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
     DemoSeedParameterInserter config = mock(DemoSeedParameterInserter.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
@@ -60,7 +60,7 @@ class DemoSeedServiceTest {
   void runWaitsBeforeFixturesWhenConfigured() throws Exception {
     DemoSeedProperties properties = new DemoSeedProperties();
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
-    DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
+    DemoSeedSchemaWaiter schema = mock(DemoSeedSchemaWaiter.class);
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
     DemoSeedParameterInserter config = mock(DemoSeedParameterInserter.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
@@ -84,7 +84,7 @@ class DemoSeedServiceTest {
   void runRethrowsSchemaWaitFailures() throws Exception {
     DemoSeedProperties properties = new DemoSeedProperties();
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
-    DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
+    DemoSeedSchemaWaiter schema = mock(DemoSeedSchemaWaiter.class);
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
     DemoSeedParameterInserter config = mock(DemoSeedParameterInserter.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
@@ -105,7 +105,7 @@ class DemoSeedServiceTest {
   void runRethrowsScriptFailures() throws Exception {
     DemoSeedProperties properties = new DemoSeedProperties();
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
-    DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
+    DemoSeedSchemaWaiter schema = mock(DemoSeedSchemaWaiter.class);
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
     DemoSeedParameterInserter config = mock(DemoSeedParameterInserter.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
@@ -127,7 +127,7 @@ class DemoSeedServiceTest {
   void runRethrowsInsertConfigFailures() throws Exception {
     DemoSeedProperties properties = new DemoSeedProperties();
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
-    DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
+    DemoSeedSchemaWaiter schema = mock(DemoSeedSchemaWaiter.class);
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
     DemoSeedParameterInserter config = mock(DemoSeedParameterInserter.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
@@ -147,7 +147,7 @@ class DemoSeedServiceTest {
   void runRethrowsFixtureScriptFailures() throws Exception {
     DemoSeedProperties properties = new DemoSeedProperties();
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
-    DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
+    DemoSeedSchemaWaiter schema = mock(DemoSeedSchemaWaiter.class);
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
     DemoSeedParameterInserter config = mock(DemoSeedParameterInserter.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
@@ -170,7 +170,7 @@ class DemoSeedServiceTest {
   void runRethrowsCountFailures() throws Exception {
     DemoSeedProperties properties = new DemoSeedProperties();
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
-    DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
+    DemoSeedSchemaWaiter schema = mock(DemoSeedSchemaWaiter.class);
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
     DemoSeedParameterInserter config = mock(DemoSeedParameterInserter.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
@@ -189,7 +189,7 @@ class DemoSeedServiceTest {
   private static DemoSeedService service(
       DemoSeedProperties properties,
       DemoSqlScriptScanner scanner,
-      DemoSeedSchemaRepository schema,
+      DemoSeedSchemaWaiter schema,
       DemoSqlScriptExecutor scripts,
       DemoSeedParameterInserter config,
       DemoSeedCountRepository counts) {

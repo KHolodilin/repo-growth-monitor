@@ -14,7 +14,7 @@ import com.kholodilin.demoseed.model.DemoSeedSettings;
 import com.kholodilin.demoseed.model.SeedCounts;
 import com.kholodilin.demoseed.repository.DemoSeedParameterInserter;
 import com.kholodilin.demoseed.repository.DemoSeedCountRepository;
-import com.kholodilin.demoseed.repository.DemoSeedSchemaRepository;
+import com.kholodilin.demoseed.repository.DemoSeedSchemaWaiter;
 import com.kholodilin.demoseed.repository.DemoSqlScriptExecutor;
 import com.kholodilin.demoseed.repository.DemoSqlScriptScanner;
 import java.sql.Connection;
@@ -103,7 +103,7 @@ class DemoSeedServiceLoadConfigTest {
     return new DemoSeedService(
         properties,
         scanner,
-        new DemoSeedSchemaRepository(dataSource),
+        new DemoSeedSchemaWaiter(dataSource),
         executor,
         new DemoSeedParameterInserter(dataSource),
         counts);
