@@ -11,21 +11,23 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 
 class DemoSeedConfigRepositoryTest {
 
-  private final DemoSeedConfigRepository config = new DemoSeedConfigRepository();
-
   @Test
   void insertConfigBindsPresetAndCounts() throws Exception {
+    DataSource dataSource = mock(DataSource.class);
     Connection connection = mock(Connection.class);
     PreparedStatement prepared = mock(PreparedStatement.class);
+    when(dataSource.getConnection()).thenReturn(connection);
     when(connection.prepareStatement(contains("INSERT INTO demo_seed_config")))
         .thenReturn(prepared);
     when(prepared.executeUpdate()).thenReturn(1);
 
-    config.insertConfig(connection, "ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9));
+    new DemoSeedConfigRepository(dataSource)
+        .insertConfig("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9));
 
     verify(connection).prepareStatement(contains("INSERT INTO demo_seed_config"));
     verify(prepared).setString(1, "ui");
@@ -40,14 +42,18 @@ class DemoSeedConfigRepositoryTest {
 
   @Test
   void insertConfigFailurePropagates() throws Exception {
+    DataSource dataSource = mock(DataSource.class);
     Connection connection = mock(Connection.class);
     PreparedStatement prepared = mock(PreparedStatement.class);
+    when(dataSource.getConnection()).thenReturn(connection);
     when(connection.prepareStatement(contains("INSERT INTO demo_seed_config")))
         .thenReturn(prepared);
     when(prepared.executeUpdate()).thenThrow(new SQLException("constraint"));
 
     assertThatThrownBy(
-            () -> config.insertConfig(connection, "ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9)))
+            () ->
+                new DemoSeedConfigRepository(dataSource)
+                    .insertConfig("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9)))
         .isInstanceOf(RuntimeException.class)
         .hasRootCauseInstanceOf(SQLException.class);
   }

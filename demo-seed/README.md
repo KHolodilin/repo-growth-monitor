@@ -9,8 +9,9 @@ Spring Boot oneshot that loads mock SQL into Postgres. Not shipped in the produc
 3. **Demo fixtures** — every `*.sql` under `demo-seed.fixtures-dir` (filename order): params, users, catalog, publication, traffic, topics, events
 
 Optional schema wait (`DemoSeedSchemaRepository` / `github_owner`) runs before step 1 when
-`schema-wait-seconds > 0`. JDBC responsibilities are split: schema wait, config insert, counts,
-and connection transactions.
+`schema-wait-seconds > 0`. Fixture load runs in one Spring `@Transactional` boundary on
+`DemoSeedService.load` (`@EnableTransactionManagement`). JDBC responsibilities are split: schema
+wait, config insert, script apply, and counts.
 
 ## YAML (`application.yml`)
 

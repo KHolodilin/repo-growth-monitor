@@ -29,7 +29,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.core.io.support.ResourcePatternResolver;
 
 /**
- * Locks INFO start/finish per script and ERROR(+exception) on discover/apply/insert/tx/schema-wait
+ * Locks INFO start/finish per script and ERROR(+exception) on discover/apply/insert/schema-wait
  * failure paths.
  */
 class DemoSeedFailureLoggingTest {
@@ -37,12 +37,10 @@ class DemoSeedFailureLoggingTest {
   private ListAppender<ILoggingEvent> executorLogs;
   private ListAppender<ILoggingEvent> catalogLogs;
   private ListAppender<ILoggingEvent> configLogs;
-  private ListAppender<ILoggingEvent> txLogs;
   private ListAppender<ILoggingEvent> schemaLogs;
   private Logger executorLogger;
   private Logger catalogLogger;
   private Logger configLogger;
-  private Logger txLogger;
   private Logger schemaLogger;
 
   @BeforeEach
@@ -50,12 +48,10 @@ class DemoSeedFailureLoggingTest {
     executorLogger = (Logger) LoggerFactory.getLogger(DemoSqlScriptExecutor.class);
     catalogLogger = (Logger) LoggerFactory.getLogger(DemoSqlScriptCatalog.class);
     configLogger = (Logger) LoggerFactory.getLogger(DemoSeedConfigRepository.class);
-    txLogger = (Logger) LoggerFactory.getLogger(DemoSeedTransactions.class);
     schemaLogger = (Logger) LoggerFactory.getLogger(DemoSeedSchemaRepository.class);
     executorLogs = attach(executorLogger);
     catalogLogs = attach(catalogLogger);
     configLogs = attach(configLogger);
-    txLogs = attach(txLogger);
     schemaLogs = attach(schemaLogger);
   }
 
@@ -64,28 +60,29 @@ class DemoSeedFailureLoggingTest {
     executorLogger.detachAppender(executorLogs);
     catalogLogger.detachAppender(catalogLogs);
     configLogger.detachAppender(configLogs);
-    txLogger.detachAppender(txLogs);
     schemaLogger.detachAppender(schemaLogs);
   }
 
   @Test
   void applyLogsInfoStartFinishAndErrorWithScriptName() throws Exception {
+    DataSource dataSource = mock(DataSource.class);
     Connection connection = mock(Connection.class);
     Statement statement = mock(Statement.class);
+    when(dataSource.getConnection()).thenReturn(connection);
     when(connection.createStatement()).thenReturn(statement);
     when(statement.execute(anyString())).thenReturn(false);
     when(statement.getUpdateCount()).thenReturn(-1);
     when(statement.getMoreResults()).thenReturn(false);
 
     DemoSqlScriptExecutor executor =
-        new DemoSqlScriptExecutor("fixtures/bootstrap/", "fixtures/demo-discovery/");
-    executor.executeFixtureScript(connection, "01-first.sql");
+        new DemoSqlScriptExecutor(dataSource, "fixtures/bootstrap/", "fixtures/demo-discovery/");
+    executor.executeFixtureScript("01-first.sql");
 
     assertThat(messages(executorLogs, Level.INFO))
         .contains("SQL script start: 01-first.sql", "SQL script finish: 01-first.sql");
 
     doThrow(new SQLException("boom")).when(statement).execute(anyString());
-    assertThatThrownBy(() -> executor.executeFixtureScript(connection, "01-first.sql"))
+    assertThatThrownBy(() -> executor.executeFixtureScript("01-first.sql"))
         .isInstanceOf(SQLException.class);
 
     ILoggingEvent error = last(executorLogs, Level.ERROR);
@@ -123,38 +120,22 @@ class DemoSeedFailureLoggingTest {
 
   @Test
   void insertLogsErrorWithDemoSeedConfigNameAndException() throws Exception {
+    DataSource dataSource = mock(DataSource.class);
     Connection connection = mock(Connection.class);
     PreparedStatement prepared = mock(PreparedStatement.class);
+    when(dataSource.getConnection()).thenReturn(connection);
     when(connection.prepareStatement(contains("INSERT INTO demo_seed_config")))
         .thenReturn(prepared);
     when(prepared.executeUpdate()).thenThrow(new SQLException("constraint"));
-    DemoSeedConfigRepository config = new DemoSeedConfigRepository();
 
     assertThatThrownBy(
-            () -> config.insertConfig(connection, "ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9)))
+            () ->
+                new DemoSeedConfigRepository(dataSource)
+                    .insertConfig("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9)))
         .isInstanceOf(RuntimeException.class);
 
     ILoggingEvent error = last(configLogs, Level.ERROR);
     assertThat(error.getFormattedMessage()).contains("demo_seed_config insert failed");
-    assertThat(error.getThrowableProxy()).isNotNull();
-  }
-
-  @Test
-  void transactionLogsErrorWithException() throws Exception {
-    DataSource dataSource = mock(DataSource.class);
-    Connection connection = mock(Connection.class);
-    DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
-    when(dataSource.getConnection()).thenReturn(connection);
-    when(connection.getAutoCommit()).thenReturn(true);
-    doThrow(new SQLException("boom")).when(scripts).executeFixtureScript(connection, "bad.sql");
-    DemoSeedTransactions transactions =
-        new DemoSeedTransactions(dataSource, scripts, new DemoSeedConfigRepository());
-
-    assertThatThrownBy(() -> transactions.inTransaction(tx -> tx.executeFixtureScript("bad.sql")))
-        .isInstanceOf(SQLException.class);
-
-    ILoggingEvent error = last(txLogs, Level.ERROR);
-    assertThat(error.getFormattedMessage()).contains("Demo seed transaction failed");
     assertThat(error.getThrowableProxy()).isNotNull();
   }
 
@@ -192,24 +173,6 @@ class DemoSeedFailureLoggingTest {
     ILoggingEvent error = last(schemaLogs, Level.ERROR);
     assertThat(error.getFormattedMessage())
         .contains("Schema wait failed to obtain connection (github_owner)");
-    assertThat(error.getThrowableProxy()).isNotNull();
-  }
-
-  @Test
-  void transactionConnectionFailureLogsErrorWithException() throws Exception {
-    DataSource dataSource = mock(DataSource.class);
-    when(dataSource.getConnection()).thenThrow(new SQLException("down"));
-    DemoSeedTransactions transactions =
-        new DemoSeedTransactions(
-            dataSource, mock(DemoSqlScriptExecutor.class), new DemoSeedConfigRepository());
-
-    assertThatThrownBy(() -> transactions.inTransaction(tx -> {}))
-        .isInstanceOf(SQLException.class)
-        .hasMessageContaining("down");
-
-    ILoggingEvent error = last(txLogs, Level.ERROR);
-    assertThat(error.getFormattedMessage())
-        .contains("Demo seed transaction failed to obtain connection");
     assertThat(error.getThrowableProxy()).isNotNull();
   }
 

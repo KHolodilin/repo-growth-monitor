@@ -1,16 +1,17 @@
 package com.kholodilin.demoseed.repository;
 
-import java.sql.Connection;
 import java.time.LocalDate;
+import java.util.Objects;
+import javax.sql.DataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.springframework.stereotype.Repository;
 
 /**
- * Inserts the bound {@code demo_seed_config} row (table DDL comes from bootstrap scripts).
+ * Inserts the bound {@code demo_seed_config} row (table DDL comes from bootstrap scripts). Uses the
+ * Spring-managed transaction DataSource when a transaction is active.
  */
 @Repository
 public class DemoSeedConfigRepository {
@@ -26,8 +27,13 @@ public class DemoSeedConfigRepository {
       )
       """;
 
-  void insertConfig(
-      Connection connection,
+  private final NamedParameterJdbcTemplate jdbc;
+
+  public DemoSeedConfigRepository(DataSource dataSource) {
+    this.jdbc = new NamedParameterJdbcTemplate(Objects.requireNonNull(dataSource, "dataSource"));
+  }
+
+  public void insertConfig(
       String preset,
       long seed,
       Integer userCount,
@@ -45,9 +51,7 @@ public class DemoSeedConfigRepository {
             .addValue("historyDays", historyDays)
             .addValue("baseDate", baseDate);
     try {
-      SingleConnectionDataSource single = new SingleConnectionDataSource(connection, true);
-      NamedParameterJdbcTemplate named = new NamedParameterJdbcTemplate(single);
-      named.update(INSERT_CONFIG, params);
+      jdbc.update(INSERT_CONFIG, params);
     } catch (RuntimeException ex) {
       log.error("demo_seed_config insert failed", ex);
       throw ex;

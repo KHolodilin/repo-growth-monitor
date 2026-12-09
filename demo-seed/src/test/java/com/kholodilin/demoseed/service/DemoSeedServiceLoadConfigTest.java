@@ -9,11 +9,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.kholodilin.demoseed.configuration.DemoSeedProperties;
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
 import com.kholodilin.demoseed.repository.DemoSeedConfigRepository;
 import com.kholodilin.demoseed.repository.DemoSeedCountRepository;
 import com.kholodilin.demoseed.repository.DemoSeedSchemaRepository;
-import com.kholodilin.demoseed.repository.DemoSeedTransactions;
 import com.kholodilin.demoseed.repository.DemoSqlScriptCatalog;
 import com.kholodilin.demoseed.repository.DemoSqlScriptExecutor;
 import java.sql.Connection;
@@ -21,13 +21,18 @@ import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
 
 /**
  * Asserts bootstrap → insertConfig → fixtures fills {@code demo_seed_config} from settings via
- * {@code NamedParameterJdbcTemplate}.
+ * {@code NamedParameterJdbcTemplate} under Spring {@code @Transactional}.
  */
 class DemoSeedServiceLoadConfigTest {
 
@@ -49,15 +54,8 @@ class DemoSeedServiceLoadConfigTest {
     DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
     when(catalog.listBootstrapScripts()).thenReturn(List.of("00-config-schema.sql"));
     when(catalog.listFixtureScripts()).thenReturn(List.of("05-users.sql"));
-    DemoSqlScriptExecutor executor =
-        new DemoSqlScriptExecutor("fixtures/bootstrap/", "fixtures/demo/");
-    DemoSeedConfigRepository config = new DemoSeedConfigRepository();
-    DemoSeedService service =
-        new DemoSeedService(
-            catalog,
-            new DemoSeedSchemaRepository(dataSource),
-            new DemoSeedTransactions(dataSource, executor, config),
-            new DemoSeedCountRepository(dataSource));
+
+    DemoSeedService service = transactionalService(dataSource, catalog);
 
     LocalDate baseDate = LocalDate.of(2026, 6, 1);
     DemoSeedSettings settings =
@@ -77,7 +75,6 @@ class DemoSeedServiceLoadConfigTest {
     order.verify(insert).setObject(eq(7), eq(baseDate));
     order.verify(insert).executeUpdate();
     order.verify(connection).createStatement();
-    order.verify(connection).commit();
 
     verify(catalog).listBootstrapScripts();
     verify(catalog).listFixtureScripts();
@@ -88,5 +85,32 @@ class DemoSeedServiceLoadConfigTest {
     assertThat(settings.repositoryCount()).isEqualTo(11);
     assertThat(settings.historyDays()).isEqualTo(14);
     assertThat(settings.baseDate()).isEqualTo(baseDate);
+  }
+
+  private static DemoSeedService transactionalService(
+      DataSource dataSource, DemoSqlScriptCatalog catalog) {
+    DemoSeedProperties properties = new DemoSeedProperties();
+    String bootstrapDir = properties.normalizedBootstrapDir();
+    String fixturesDir = properties.normalizedFixturesDir();
+    DemoSqlScriptExecutor executor =
+        new DemoSqlScriptExecutor(dataSource, bootstrapDir, fixturesDir);
+    DemoSeedConfigRepository config = new DemoSeedConfigRepository(dataSource);
+    AtomicReference<DemoSeedService> proxy = new AtomicReference<>();
+    DemoSeedService target =
+        new DemoSeedService(
+            catalog,
+            new DemoSeedSchemaRepository(dataSource),
+            executor,
+            config,
+            new DemoSeedCountRepository(dataSource),
+            proxy::get);
+    DataSourceTransactionManager txManager = new DataSourceTransactionManager(dataSource);
+    TransactionInterceptor interceptor =
+        new TransactionInterceptor(txManager, new AnnotationTransactionAttributeSource());
+    ProxyFactory factory = new ProxyFactory(target);
+    factory.addAdvice(interceptor);
+    DemoSeedService proxied = (DemoSeedService) factory.getProxy();
+    proxy.set(proxied);
+    return proxied;
   }
 }

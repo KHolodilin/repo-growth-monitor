@@ -1,15 +1,19 @@
 package com.kholodilin.demoseed.service;
 
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
+import com.kholodilin.demoseed.repository.DemoSeedConfigRepository;
 import com.kholodilin.demoseed.repository.DemoSeedCountRepository;
 import com.kholodilin.demoseed.repository.DemoSeedSchemaRepository;
-import com.kholodilin.demoseed.repository.DemoSeedTransactions;
-import com.kholodilin.demoseed.repository.DemoSeedTx;
 import com.kholodilin.demoseed.repository.DemoSqlScriptCatalog;
+import com.kholodilin.demoseed.repository.DemoSqlScriptExecutor;
 import java.time.Duration;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Orchestrates schema wait then demo SQL fixtures; repositories own JDBC resources. */
 @Service
@@ -19,18 +23,36 @@ public class DemoSeedService {
 
   private final DemoSqlScriptCatalog catalog;
   private final DemoSeedSchemaRepository schema;
-  private final DemoSeedTransactions transactions;
+  private final DemoSqlScriptExecutor scripts;
+  private final DemoSeedConfigRepository config;
   private final DemoSeedCountRepository counts;
+  private final Supplier<DemoSeedService> self;
 
+  @Autowired
   public DemoSeedService(
       DemoSqlScriptCatalog catalog,
       DemoSeedSchemaRepository schema,
-      DemoSeedTransactions transactions,
-      DemoSeedCountRepository counts) {
+      DemoSqlScriptExecutor scripts,
+      DemoSeedConfigRepository config,
+      DemoSeedCountRepository counts,
+      ObjectProvider<DemoSeedService> self) {
+    this(catalog, schema, scripts, config, counts, self::getObject);
+  }
+
+  /** Tests may pass an explicit self supplier (for a transactional proxy). */
+  public DemoSeedService(
+      DemoSqlScriptCatalog catalog,
+      DemoSeedSchemaRepository schema,
+      DemoSqlScriptExecutor scripts,
+      DemoSeedConfigRepository config,
+      DemoSeedCountRepository counts,
+      Supplier<DemoSeedService> self) {
     this.catalog = catalog;
     this.schema = schema;
-    this.transactions = transactions;
+    this.scripts = scripts;
+    this.config = config;
     this.counts = counts;
+    this.self = self;
   }
 
   /** Full oneshot: optional schema wait, load fixtures, log catalog counts. */
@@ -44,7 +66,7 @@ public class DemoSeedService {
     if (settings.schemaWaitSeconds() > 0) {
       waitForProductSchema(Duration.ofSeconds(settings.schemaWaitSeconds()));
     }
-    load(settings);
+    self.get().load(settings);
     SeedCounts counted = count();
     log.info(
         "demo-seed: done owners={} repos={} mock_logins={}",
@@ -60,18 +82,24 @@ public class DemoSeedService {
 
   /**
    * Applies bootstrap {@code *.sql}, then bound {@code demo_seed_config} insert, then fixtures
-   * {@code *.sql} — each catalog in filename order.
+   * {@code *.sql} — each catalog in filename order. One Spring JDBC transaction.
    */
+  @Transactional
   public void load(DemoSeedSettings settings) throws Exception {
-    transactions.inTransaction(tx -> {
-      for (String file : catalog.listBootstrapScripts()) {
-        tx.executeBootstrapScript(file);
-      }
-      insertConfig(tx, settings);
-      for (String file : catalog.listFixtureScripts()) {
-        tx.executeFixtureScript(file);
-      }
-    });
+    for (String file : catalog.listBootstrapScripts()) {
+      scripts.executeBootstrapScript(file);
+    }
+    config.insertConfig(
+        settings.preset(),
+        settings.seed(),
+        settings.userCount(),
+        settings.ownerCount(),
+        settings.repositoryCount(),
+        settings.historyDays(),
+        settings.baseDate());
+    for (String file : catalog.listFixtureScripts()) {
+      scripts.executeFixtureScript(file);
+    }
   }
 
   public SeedCounts count() throws Exception {
@@ -80,15 +108,4 @@ public class DemoSeedService {
   }
 
   public record SeedCounts(long owners, long repositories, long mockLogins) {}
-
-  private static void insertConfig(DemoSeedTx tx, DemoSeedSettings settings) {
-    tx.insertConfig(
-        settings.preset(),
-        settings.seed(),
-        settings.userCount(),
-        settings.ownerCount(),
-        settings.repositoryCount(),
-        settings.historyDays(),
-        settings.baseDate());
-  }
 }
