@@ -1,6 +1,5 @@
 package com.kholodilin.repogrowth.support;
 
-import com.kholodilin.demoseed.DemoSeedFactory;
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
 import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import java.time.LocalDate;
@@ -21,7 +20,7 @@ public class DemoMockLoginBootstrap {
   @Order(Ordered.HIGHEST_PRECEDENCE)
   ApplicationRunner demoMockLoginSeed(DataSource dataSource, MockUserCatalog catalog) {
     return args -> {
-      DemoSeedFactory.create(dataSource).loadUsersOnly(DemoSeedSettings.ui(LocalDate.now()));
+      DemoSeedTestSupport.service(dataSource).loadUsersOnly(DemoSeedSettings.ui(LocalDate.now()));
       catalog.reload();
     };
   }

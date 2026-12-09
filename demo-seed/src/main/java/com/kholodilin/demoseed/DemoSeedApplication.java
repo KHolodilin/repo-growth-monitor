@@ -1,6 +1,8 @@
 package com.kholodilin.demoseed;
 
 import com.kholodilin.demoseed.configuration.DemoSeedProperties;
+import com.kholodilin.demoseed.repository.DemoSeedJdbcRepository;
+import com.kholodilin.demoseed.repository.DemoSqlScriptRepository;
 import com.kholodilin.demoseed.service.DemoSeedService;
 import java.nio.charset.StandardCharsets;
 import javax.sql.DataSource;
@@ -15,9 +17,9 @@ import org.springframework.util.StreamUtils;
 import org.springframework.util.StringUtils;
 
 /**
- * Bootstrap only: banner + Spring Boot run. Seeding lives in {@link DemoSeedService}.
+ * Bootstrap only: banner + Spring Boot beans. Seeding lives in {@link DemoSeedService}.
  *
- * <p>Wiring stays in the application layer (ArchUnit forbids configuration → repository).
+ * <p>Repository beans are declared here because ArchUnit forbids configuration → repository.
  *
  * <p>Not part of the production application image.
  */
@@ -39,8 +41,20 @@ public class DemoSeedApplication {
   }
 
   @Bean
-  DemoSeedService demoSeedService(DataSource dataSource, DemoSeedProperties properties) {
-    return DemoSeedFactory.create(dataSource, properties);
+  DemoSqlScriptRepository demoSqlScriptRepository(DemoSeedProperties properties) {
+    return new DemoSqlScriptRepository(properties.normalizedFixturesDir());
+  }
+
+  @Bean
+  DemoSeedJdbcRepository demoSeedJdbcRepository(
+      DataSource dataSource, DemoSqlScriptRepository scripts) {
+    return new DemoSeedJdbcRepository(dataSource, scripts);
+  }
+
+  @Bean
+  DemoSeedService demoSeedService(
+      DemoSqlScriptRepository scripts, DemoSeedJdbcRepository jdbc) {
+    return new DemoSeedService(scripts, jdbc);
   }
 
   @Bean

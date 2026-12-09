@@ -8,6 +8,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.kholodilin.demoseed.configuration.DemoSeedProperties;
+import com.kholodilin.demoseed.repository.DemoSeedJdbcRepository;
+import com.kholodilin.demoseed.repository.DemoSqlScriptRepository;
 import com.kholodilin.demoseed.service.DemoSeedService;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -26,17 +28,18 @@ import org.springframework.core.io.Resource;
 class DemoSeedApplicationTest {
 
   @Test
-  void demoSeedServiceBeanUsesFactory() {
-    DataSource dataSource = mock(DataSource.class);
+  void beansWireScriptJdbcAndService() {
     DemoSeedProperties properties = new DemoSeedProperties();
-    DemoSeedService service = mock(DemoSeedService.class);
+    DataSource dataSource = mock(DataSource.class);
+    DemoSeedApplication app = new DemoSeedApplication();
 
-    try (MockedStatic<DemoSeedFactory> factoryMock = Mockito.mockStatic(DemoSeedFactory.class)) {
-      factoryMock.when(() -> DemoSeedFactory.create(dataSource, properties)).thenReturn(service);
-      assertThat(new DemoSeedApplication().demoSeedService(dataSource, properties))
-          .isSameAs(service);
-      factoryMock.verify(() -> DemoSeedFactory.create(dataSource, properties));
-    }
+    DemoSqlScriptRepository scripts = app.demoSqlScriptRepository(properties);
+    DemoSeedJdbcRepository jdbc = app.demoSeedJdbcRepository(dataSource, scripts);
+    DemoSeedService service = app.demoSeedService(scripts, jdbc);
+
+    assertThat(scripts.fixturesDir()).isEqualTo("fixtures/demo/");
+    assertThat(jdbc).isNotNull();
+    assertThat(service).isNotNull();
   }
 
   @Test

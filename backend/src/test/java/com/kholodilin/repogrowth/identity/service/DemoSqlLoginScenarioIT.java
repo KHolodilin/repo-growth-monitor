@@ -7,7 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
-import com.kholodilin.demoseed.DemoSeedFactory;
+import com.kholodilin.repogrowth.support.DemoSeedTestSupport;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
 import java.sql.Connection;
 import java.time.LocalDate;
@@ -41,7 +41,7 @@ class DemoSqlLoginScenarioIT extends AbstractPostgresTest {
     wipeRepositoryData(jdbc);
     jdbc.sql("DELETE FROM demo_mock_login WHERE username LIKE 'gen-user-%'").update();
     try (Connection connection = dataSource.getConnection()) {
-      DemoSeedFactory.create(connection).load(DemoSeedSettings.ui(BASE_DATE));
+      DemoSeedTestSupport.service(connection).load(DemoSeedSettings.ui(BASE_DATE));
     }
     catalog.reload();
   }

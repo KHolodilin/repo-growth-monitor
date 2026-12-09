@@ -3,7 +3,7 @@ package com.kholodilin.repogrowth.common.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
-import com.kholodilin.demoseed.DemoSeedFactory;
+import com.kholodilin.repogrowth.support.DemoSeedTestSupport;
 import com.kholodilin.repogrowth.common.model.DemoUiIds;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
 import java.sql.Connection;
@@ -30,7 +30,7 @@ class DemoSqlUiEquivalenceIT extends AbstractPostgresTest {
     wipeRepositoryData(jdbc);
     jdbc.sql("DELETE FROM demo_mock_login WHERE username LIKE 'gen-user-%'").update();
     try (Connection connection = dataSource.getConnection()) {
-      DemoSeedFactory.create(connection).load(DemoSeedSettings.ui(BASE_DATE));
+      DemoSeedTestSupport.service(connection).load(DemoSeedSettings.ui(BASE_DATE));
     }
 
     assertThat(jdbc.sql("SELECT count(*) FROM github_owner").query(Long.class).single())
@@ -216,7 +216,7 @@ class DemoSqlUiEquivalenceIT extends AbstractPostgresTest {
 
     // Re-run is idempotent on stable keys
     try (Connection connection = dataSource.getConnection()) {
-      DemoSeedFactory.create(connection).load(DemoSeedSettings.ui(BASE_DATE));
+      DemoSeedTestSupport.service(connection).load(DemoSeedSettings.ui(BASE_DATE));
     }
     assertThat(jdbc.sql("SELECT count(*) FROM repository").query(Long.class).single())
         .isEqualTo((long) DemoUiIds.UI_REPOSITORY_COUNT);
