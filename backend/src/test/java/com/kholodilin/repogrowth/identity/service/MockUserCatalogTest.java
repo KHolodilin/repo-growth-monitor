@@ -9,19 +9,17 @@ import static org.mockito.Mockito.when;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.model.AuthSettings;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
+import com.kholodilin.repogrowth.identity.model.MockUserDefinition;
+import com.kholodilin.repogrowth.identity.model.MockUserDefinition.LegacyIdentity;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.core.io.ByteArrayResource;
-import org.springframework.core.io.DefaultResourceLoader;
-import org.springframework.core.io.Resource;
-import org.springframework.core.io.ResourceLoader;
 
 @ExtendWith(MockitoExtension.class)
 class MockUserCatalogTest {
@@ -30,10 +28,8 @@ class MockUserCatalogTest {
 
   @Test
   void loadsUsersAndSkipsSyncWhenNotMock() {
-    AuthSettings settings =
-        new AuthSettings(
-            Duration.ofHours(1), Duration.ofHours(2), null, "classpath:auth/mock-users.yml", false);
-    MockUserCatalog catalog = new MockUserCatalog(settings, users, new DefaultResourceLoader());
+    AuthSettings settings = new AuthSettings(Duration.ofHours(1), Duration.ofHours(2), null, false);
+    MockUserCatalog catalog = new MockUserCatalog(settings, users, canonicalUsers());
     assertThat(catalog.find(null)).isEmpty();
     assertThat(catalog.find("admin")).isPresent();
     assertThat(catalog.all()).hasSize(5);
@@ -50,10 +46,8 @@ class MockUserCatalogTest {
 
   @Test
   void requireSyncedCreatesUser() {
-    AuthSettings settings =
-        new AuthSettings(
-            Duration.ofHours(8), Duration.ofHours(24), null, "classpath:auth/mock-users.yml", true);
-    MockUserCatalog catalog = new MockUserCatalog(settings, users, new DefaultResourceLoader());
+    AuthSettings settings = new AuthSettings(Duration.ofHours(8), Duration.ofHours(24), null, true);
+    MockUserCatalog catalog = new MockUserCatalog(settings, users, canonicalUsers());
     AppUser user =
         new AppUser(
             1L,
@@ -86,136 +80,64 @@ class MockUserCatalogTest {
   }
 
   @Test
-  void loadHandlesEmptyMalformedAndBooleanStrings() {
-    String yaml =
-        """
-        users:
-          - not-a-map
-          - username: ""
-          - username: "ok"
-            password: "p"
-            displayName: "Ok"
-            enabled: "false"
-            githubId: 99000111
-            githubLogin: ok-gh
-            legacyIdentity:
-              issuer: mock
-              subject: ok
-          - username: "on"
-            enabled: true
-        """;
-    AuthSettings settings =
-        new AuthSettings(Duration.ofHours(8), Duration.ofHours(24), null, "mem:users", true);
-    MockUserCatalog catalog = new MockUserCatalog(settings, users, resourceLoader(yaml));
-    assertThat(catalog.find("ok")).isPresent();
-    assertThat(catalog.find("ok").orElseThrow().enabled()).isFalse();
-    assertThat(catalog.find("ok").orElseThrow().githubId()).isEqualTo(99_000_111L);
-    assertThat(catalog.find("ok").orElseThrow().githubLogin()).isEqualTo("ok-gh");
-    assertThat(catalog.find("ok").orElseThrow().legacyIdentity().subject()).isEqualTo("ok");
-    assertThat(catalog.find("on")).isPresent();
-    assertThat(catalog.find("on").orElseThrow().githubId())
+  void emptyFixedCatalog() {
+    AuthSettings settings = new AuthSettings(Duration.ofHours(8), Duration.ofHours(24), null, true);
+    assertThat(new MockUserCatalog(settings, users, Map.of()).all()).isEmpty();
+  }
+
+  @Test
+  void defaultGithubIdIsStablePositive() {
+    assertThat(MockUserCatalog.defaultGithubId("on")).isPositive();
+    assertThat(MockUserCatalog.defaultGithubId("on"))
         .isEqualTo(MockUserCatalog.defaultGithubId("on"));
-    assertThat(catalog.find("on").orElseThrow().githubLogin()).isEqualTo("on");
-    assertThat(catalog.find("")).isEmpty();
   }
 
-  @Test
-  void loadReturnsEmptyWhenRootOrUsersMissing() {
-    AuthSettings settings =
-        new AuthSettings(Duration.ofHours(8), Duration.ofHours(24), null, "mem:empty", true);
-    assertThat(new MockUserCatalog(settings, users, resourceLoader("")).all()).isEmpty();
-    assertThat(new MockUserCatalog(settings, users, resourceLoader("users: {}")).all()).isEmpty();
-    assertThat(new MockUserCatalog(settings, users, resourceLoader("other: 1")).all()).isEmpty();
-  }
-
-  @Test
-  void loadWrapsIoException() {
-    AuthSettings properties =
-        new AuthSettings(Duration.ofHours(8), Duration.ofHours(24), null, "broken", true);
-    ResourceLoader loader =
-        new ResourceLoader() {
-          @Override
-          public Resource getResource(String location) {
-            return new Resource() {
-              @Override
-              public java.io.InputStream getInputStream() throws IOException {
-                throw new IOException("boom");
-              }
-
-              @Override
-              public boolean exists() {
-                return true;
-              }
-
-              @Override
-              public java.net.URL getURL() {
-                throw new UnsupportedOperationException();
-              }
-
-              @Override
-              public java.net.URI getURI() {
-                throw new UnsupportedOperationException();
-              }
-
-              @Override
-              public java.io.File getFile() {
-                throw new UnsupportedOperationException();
-              }
-
-              @Override
-              public long contentLength() {
-                return 0;
-              }
-
-              @Override
-              public long lastModified() {
-                return 0;
-              }
-
-              @Override
-              public Resource createRelative(String relativePath) {
-                throw new UnsupportedOperationException();
-              }
-
-              @Override
-              public String getFilename() {
-                return "broken";
-              }
-
-              @Override
-              public String getDescription() {
-                return "broken";
-              }
-            };
-          }
-
-          @Override
-          public ClassLoader getClassLoader() {
-            return getClass().getClassLoader();
-          }
-        };
-    assertThatThrownBy(() -> new MockUserCatalog(properties, users, loader))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("Could not load mock users");
-  }
-
-  private static ResourceLoader resourceLoader(String yaml) {
-    byte[] bytes = yaml.getBytes(StandardCharsets.UTF_8);
-    return new ResourceLoader() {
-      @Override
-      public Resource getResource(String location) {
-        return new ByteArrayResource(bytes) {
-          @Override
-          public String getDescription() {
-            return location;
-          }
-        };
-      }
-
-      @Override
-      public ClassLoader getClassLoader() {
-        return getClass().getClassLoader();
-      }
-    };
+  private static Map<String, MockUserDefinition> canonicalUsers() {
+    Map<String, MockUserDefinition> map = new LinkedHashMap<>();
+    map.put(
+        "user",
+        new MockUserDefinition(
+            "user",
+            "user",
+            "Mock User",
+            true,
+            99_000_001L,
+            "user",
+            new LegacyIdentity("mock", "user")));
+    map.put(
+        "admin",
+        new MockUserDefinition(
+            "admin",
+            "admin",
+            "Mock Admin",
+            true,
+            99_000_002L,
+            "admin",
+            new LegacyIdentity("mock", "admin")));
+    map.put(
+        "admin2",
+        new MockUserDefinition(
+            "admin2",
+            "admin2",
+            "Mock Owner Admin",
+            true,
+            99_000_003L,
+            "admin2",
+            new LegacyIdentity("mock", "admin2")));
+    map.put(
+        "blocked",
+        new MockUserDefinition(
+            "blocked",
+            "blocked",
+            "Mock Blocked",
+            false,
+            99_000_004L,
+            "blocked",
+            new LegacyIdentity("mock", "blocked")));
+    map.put(
+        "newcomer",
+        new MockUserDefinition(
+            "newcomer", "newcomer", "Mock Newcomer", true, 99_000_099L, "newcomer", null));
+    return map;
   }
 }

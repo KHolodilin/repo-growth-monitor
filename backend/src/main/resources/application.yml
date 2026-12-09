@@ -55,8 +55,6 @@ auth:
     client-secret: ${AUTH_OIDC_CLIENT_SECRET:}
     redirect-uri: ${AUTH_OIDC_REDIRECT_URI:}
     scope: ${AUTH_OIDC_SCOPE:openid profile email}
-  mock:
-    users-location: ${AUTH_MOCK_USERS_LOCATION:classpath:auth/mock-users.yml}
   github:
     mode: ${AUTH_GITHUB_MODE:mock}
     client-id: ${AUTH_GITHUB_CLIENT_ID:}

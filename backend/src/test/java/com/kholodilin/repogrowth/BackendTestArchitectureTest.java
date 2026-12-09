@@ -114,23 +114,6 @@ class BackendTestArchitectureTest {
           .because("the test root package holds architecture and classpath guards only");
 
   @ArchTest
-  static final ArchRule northstarTestsMirrorProductionPackages =
-      classes()
-          .that()
-          .haveSimpleNameContaining("Northstar")
-          .and()
-          .areNotAnnotatedWith(ArchitectureFixture.class)
-          .should()
-          .resideInAnyPackage(
-              ROOT + ".common.model.northstar..",
-              ROOT + ".common.service..",
-              ROOT + ".common.repository..",
-              ROOT + ".common.config..",
-              ROOT + ".contract..")
-          .because(
-              "northstar tests follow the generator/service/repository/config split from production");
-
-  @ArchTest
   static final ArchRule controllerTestsDoNotDependOnRepository =
       noClasses()
           .that()

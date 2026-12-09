@@ -1,12 +1,14 @@
 package com.kholodilin.repogrowth.support;
 
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @SpringBootTest
+@Import(DemoMockLoginBootstrap.class)
 public abstract class AbstractPostgresTest {
 
   static final PostgreSQLContainer POSTGRES =

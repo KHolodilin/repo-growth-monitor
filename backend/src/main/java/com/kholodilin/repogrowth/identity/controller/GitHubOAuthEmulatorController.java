@@ -25,7 +25,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 /**
  * Mock GitHub OAuth endpoints used when {@code auth.github.mode=mock}. Browser authorize shows a
- * GitHub-styled username/password form backed by {@code auth/mock-users.yml}; live mode uses real
+ * GitHub-styled username/password form backed by {@code demo_mock_login}; live mode uses real
  * GitHub and never loads this controller.
  */
 @Controller

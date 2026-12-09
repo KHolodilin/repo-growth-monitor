@@ -106,7 +106,7 @@ final class GitHubOAuthEmulatorPages {
     html.append("</form>");
     html.append(
         "<p class=\"hint\">Mock GitHub (AUTH_GITHUB_MODE=mock). Use credentials from"
-            + " mock-users.yml.</p>");
+            + " demo_mock_login.</p>");
     html.append("</main></body></html>");
     return html.toString();
   }

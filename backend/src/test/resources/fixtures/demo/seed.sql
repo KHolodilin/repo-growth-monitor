@@ -1,0 +1,25 @@
+-- Demo fixture entrypoint (documentation + ordered file list).
+-- Do not rely on psql \ir here: JDBC IT loader and tools/demo-seed/run.sh both execute
+-- the same relative files in this order after creating demo_seed_config:
+--
+--   00-params.sql
+--   05-users.sql
+--   10-catalog.sql
+--   20-publication.sql
+--   30-traffic-stats.sql
+--   40-search-topics.sql
+--   50-events.sql
+--
+-- Parameters (loader / env):
+--   DEMO_PRESET          ui | generated
+--   DEMO_SEED            bigint (generated distribution; default 1)
+--   DEMO_USER_COUNT      ordinary users beyond canonical mock logins (generated only)
+--   DEMO_OWNER_COUNT     GitHub owners (generated only)
+--   DEMO_REPOSITORY_COUNT total repositories (generated only)
+--   DEMO_HISTORY_DAYS    history length (default 30)
+--   DEMO_BASE_DATE       YYYY-MM-DD (IT fixed; mock stand defaults to current UTC date)
+--
+-- stableHash(seed, kind, key) = abs(bigint from first 16 hex of md5(seed||US||kind||US||key))
+-- See README.md.
+
+SELECT 'demo seed orchestrated externally' AS info;

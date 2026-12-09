@@ -5,44 +5,71 @@ import com.kholodilin.repogrowth.identity.model.AuthSettings;
 import com.kholodilin.repogrowth.identity.model.MockUserDefinition;
 import com.kholodilin.repogrowth.identity.model.MockUserDefinition.LegacyIdentity;
 import com.kholodilin.repogrowth.identity.security.OidcLoginSuccessHandler;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.springframework.core.io.ResourceLoader;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
+/**
+ * Mock login catalog backed by the mock-only {@code demo_mock_login} table (SQL demo fixtures).
+ * There is no second editable YAML source of truth.
+ */
 @Component
 public final class MockUserCatalog {
 
   public static final String ISSUER = "mock";
 
-  private final Map<String, MockUserDefinition> byUsername;
   private final UserAccountService users;
   private final boolean mockEnabled;
+  private final JdbcClient jdbc;
+  private final Map<String, MockUserDefinition> fixed;
+  private volatile Map<String, MockUserDefinition> byUsername;
 
-  public MockUserCatalog(
-      AuthSettings settings, UserAccountService users, ResourceLoader resourceLoader) {
+  @Autowired
+  public MockUserCatalog(AuthSettings settings, UserAccountService users, JdbcClient jdbc) {
     this.users = users;
     this.mockEnabled = settings.mock();
-    this.byUsername = MockUserYamlLoader.load(settings.mockUsersLocation(), resourceLoader);
+    this.jdbc = jdbc;
+    this.fixed = null;
+  }
+
+  /** Test seam: fixed in-memory definitions without JDBC. */
+  MockUserCatalog(
+      AuthSettings settings, UserAccountService users, Map<String, MockUserDefinition> fixed) {
+    this.users = users;
+    this.mockEnabled = settings.mock();
+    this.jdbc = null;
+    this.fixed = Map.copyOf(fixed);
+    this.byUsername = this.fixed;
   }
 
   public Optional<MockUserDefinition> find(String username) {
     if (username == null) {
       return Optional.empty();
     }
-    return Optional.ofNullable(byUsername.get(username));
+    return Optional.ofNullable(catalog().get(username));
   }
 
   public List<MockUserDefinition> all() {
-    return List.copyOf(byUsername.values());
+    return List.copyOf(catalog().values());
+  }
+
+  /** Drop cached rows so the next read picks up a freshly seeded {@code demo_mock_login}. */
+  public void reload() {
+    if (fixed != null) {
+      return;
+    }
+    byUsername = null;
   }
 
   public void syncMissingUsers() {
     if (!mockEnabled) {
       return;
     }
-    for (MockUserDefinition definition : byUsername.values()) {
+    for (MockUserDefinition definition : catalog().values()) {
       LegacyIdentity legacy = definition.legacyIdentity();
       if (legacy == null) {
         // newcomer-style fixtures stay account-less until first GitHub login.
@@ -75,10 +102,71 @@ public final class MockUserCatalog {
     return users.ensureMockUser(issuer, subject, definition.displayName());
   }
 
-  /** Stable positive id in the 99_000_000 range when YAML omits githubId. */
+  /** Stable positive id in the 99_000_000 range when a definition omits githubId. */
   static long defaultGithubId(String username) {
     long unsigned = Integer.toUnsignedLong(username.hashCode());
     return 99_000_000L + (unsigned % 1_000_000L);
+  }
+
+  private Map<String, MockUserDefinition> catalog() {
+    Map<String, MockUserDefinition> local = byUsername;
+    if (local != null) {
+      return local;
+    }
+    synchronized (this) {
+      local = byUsername;
+      if (local != null) {
+        return local;
+      }
+      local = loadFromDb();
+      byUsername = local;
+      return local;
+    }
+  }
+
+  private Map<String, MockUserDefinition> loadFromDb() {
+    if (jdbc == null) {
+      return Map.of();
+    }
+    try {
+      List<MockUserDefinition> rows =
+          jdbc.sql(
+                  """
+                  SELECT username, password, display_name, enabled, github_id, github_login,
+                         legacy_issuer, legacy_subject, sync_on_boot
+                  FROM demo_mock_login
+                  ORDER BY username
+                  """)
+              .query((rs, ignored) -> {
+                String issuer = rs.getString("legacy_issuer");
+                String subject = rs.getString("legacy_subject");
+                LegacyIdentity legacy =
+                    (issuer == null || issuer.isBlank()) && (subject == null || subject.isBlank())
+                        ? null
+                        : new LegacyIdentity(issuer, subject);
+                // sync_on_boot=false ⇒ treat as newcomer (no legacy identity for sync)
+                if (!rs.getBoolean("sync_on_boot")) {
+                  legacy = null;
+                }
+                return new MockUserDefinition(
+                    rs.getString("username"),
+                    rs.getString("password"),
+                    rs.getString("display_name"),
+                    rs.getBoolean("enabled"),
+                    rs.getLong("github_id"),
+                    rs.getString("github_login"),
+                    legacy);
+              })
+              .list();
+      Map<String, MockUserDefinition> map = new LinkedHashMap<>();
+      for (MockUserDefinition definition : rows) {
+        map.put(definition.username(), definition);
+      }
+      return map;
+    } catch (RuntimeException ex) {
+      // Table absent until demo seed / test bootstrap — empty catalog.
+      return Map.of();
+    }
   }
 
   private static String blankTo(String value, String fallback) {

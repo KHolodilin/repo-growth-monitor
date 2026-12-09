@@ -233,22 +233,6 @@ class BackendArchitectureTest {
               "model holds plain states, errors and settings: no Spring, JSON, HTTP, storage or wire contracts");
 
   @ArchTest
-  static final ArchRule northstarGeneratorDoesNotDependOnRepositoryOrJdbc =
-      noClasses()
-          .that()
-          .resideInAPackage(ROOT + ".common.model.northstar..")
-          .should()
-          .dependOnClassesThat()
-          .resideInAnyPackage(
-              REPOSITORY,
-              "java.sql..",
-              "javax.sql..",
-              "org.springframework.jdbc..",
-              "org.springframework.data..")
-          .because(
-              "northstar fixture generation/compute stays pure model and must not touch persistence");
-
-  @ArchTest
   static final ArchRule serviceKnowsNeitherHttpNorSecurityNorBoundProperties =
       noClasses()
           .that()

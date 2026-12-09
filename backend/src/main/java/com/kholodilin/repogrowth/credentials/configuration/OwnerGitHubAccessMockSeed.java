@@ -1,6 +1,7 @@
 package com.kholodilin.repogrowth.credentials.configuration;
 
-import com.kholodilin.repogrowth.common.config.NorthstarMockSeed;
+import com.kholodilin.repogrowth.common.config.DemoSeedEnabledCondition;
+import com.kholodilin.repogrowth.common.model.DemoUiIds;
 import com.kholodilin.repogrowth.credentials.service.CredentialVault;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
@@ -11,19 +12,19 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
- * After northstar + mock vault seeds: grant owner-admin assignments and link the proven mock vault
+ * After demo SQL + mock vault seeds: grant owner-admin assignments and link the proven mock vault
  * credential to northstar. Leaves orbit without a token for admin2's empty-state UI path. Admin and
  * admin2 never share an owner — tokens are owner-scoped, so a shared owner would make one admin's
  * Remove clear the other's connection.
  */
 @Component
 @Order(250)
-@ConditionalOnProperty(name = "rgm.mock.seed-northstar", havingValue = "true")
+@Conditional(DemoSeedEnabledCondition.class)
 @ConditionalOnBean({CredentialVault.class, OwnerAdminService.class, MockUserCatalog.class})
 public class OwnerGitHubAccessMockSeed implements ApplicationRunner {
 
@@ -53,15 +54,15 @@ public class OwnerGitHubAccessMockSeed implements ApplicationRunner {
 
     long northstarId =
         ownerAdmins
-            .findOwnerIdByLogin(NorthstarMockSeed.OWNER_LOGIN)
+            .findOwnerIdByLogin(DemoUiIds.OWNER_LOGIN)
             .orElseThrow(() -> new IllegalStateException("northstar owner missing from mock seed"));
     long orbitId =
         ownerAdmins
-            .findOwnerIdByLogin(NorthstarMockSeed.ORBIT_OWNER_LOGIN)
+            .findOwnerIdByLogin(DemoUiIds.ORBIT_OWNER_LOGIN)
             .orElseThrow(() -> new IllegalStateException("orbit owner missing from mock seed"));
     long quasarId =
         ownerAdmins
-            .findOwnerIdByLogin(NorthstarMockSeed.QUASAR_OWNER_LOGIN)
+            .findOwnerIdByLogin(DemoUiIds.QUASAR_OWNER_LOGIN)
             .orElseThrow(() -> new IllegalStateException("quasar owner missing from mock seed"));
 
     // admin: northstar (token) + quasar (Switch owner). admin2: orbit only (empty token). No shared
@@ -81,10 +82,9 @@ public class OwnerGitHubAccessMockSeed implements ApplicationRunner {
             northstarId,
             ref,
             "northstar · mock",
-            "Seeded mock vault credential linked after proven northstar ownership",
+            "Seeded mock vault credential linked after proven northstar (demo) ownership",
             admin.id());
-        log.info(
-            "Linked mock vault credential ref={} to owner={}", ref, NorthstarMockSeed.OWNER_LOGIN);
+        log.info("Linked mock vault credential ref={} to owner={}", ref, DemoUiIds.OWNER_LOGIN);
       } catch (RuntimeException ex) {
         log.warn(
             "Could not link mock vault credential ref={} to northstar: {}", ref, ex.getMessage());
@@ -92,8 +92,8 @@ public class OwnerGitHubAccessMockSeed implements ApplicationRunner {
     }
     log.info(
         "Seeded owner-admin: admin→{}/{} (token on northstar) admin2→{} (no token, exclusive)",
-        NorthstarMockSeed.OWNER_LOGIN,
-        NorthstarMockSeed.QUASAR_OWNER_LOGIN,
-        NorthstarMockSeed.ORBIT_OWNER_LOGIN);
+        DemoUiIds.OWNER_LOGIN,
+        DemoUiIds.QUASAR_OWNER_LOGIN,
+        DemoUiIds.ORBIT_OWNER_LOGIN);
   }
 }

@@ -20,9 +20,7 @@ class AbsoluteSessionTimeoutFilterTest {
   void invalidatesExpiredSession() throws Exception {
     Instant created = Instant.parse("2026-01-01T00:00:00Z");
     Clock clock = Clock.fixed(created.plus(Duration.ofHours(25)), ZoneOffset.UTC);
-    AuthSettings settings =
-        new AuthSettings(
-            Duration.ofHours(8), Duration.ofHours(24), null, "classpath:auth/mock-users.yml", true);
+    AuthSettings settings = new AuthSettings(Duration.ofHours(8), Duration.ofHours(24), null, true);
     AbsoluteSessionTimeoutFilter filter = new AbsoluteSessionTimeoutFilter(settings, clock);
 
     MockHttpServletRequest request = new MockHttpServletRequest();
@@ -41,12 +39,7 @@ class AbsoluteSessionTimeoutFilterTest {
     Instant now = Instant.parse("2026-01-01T12:00:00Z");
     AbsoluteSessionTimeoutFilter filter =
         new AbsoluteSessionTimeoutFilter(
-            new AuthSettings(
-                Duration.ofHours(8),
-                Duration.ofHours(24),
-                null,
-                "classpath:auth/mock-users.yml",
-                true),
+            new AuthSettings(Duration.ofHours(8), Duration.ofHours(24), null, true),
             Clock.fixed(now, ZoneOffset.UTC));
     MockHttpServletRequest request = new MockHttpServletRequest();
     request.getSession(true);

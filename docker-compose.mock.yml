@@ -1,5 +1,5 @@
 # Mock GitHub via WireMock — no live GITHUB_TOKEN.
-# Fixtures: legacy acme/* plus deterministic owner northstar (10 repos, 30d traffic).
+# Fixtures: WireMock northstar mappings + SQL demo seed (71 repos, 30d traffic).
 # Manifest: wiremock/northstar-fixture-manifest.json
 name: repo-growth-mock
 
@@ -38,6 +38,45 @@ services:
       - ./wiremock/mappings:/home/wiremock/mappings
       - ./wiremock/northstar-fixture-manifest.json:/home/wiremock/__files/northstar-fixture-manifest.json:ro
 
+  migrate:
+    build: .
+    restart: "no"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/repogrowth_mock
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      LIQUIBASE_USER: postgres
+      LIQUIBASE_PASSWORD: postgres
+      SPRING_LIQUIBASE_ENABLED: "true"
+      SPRING_PROFILES_ACTIVE: migrate
+      AUTH_PROVIDER: mock
+      AUTH_PRODUCTION: "false"
+      APP_TIMEZONE: UTC
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  demo-seed:
+    image: postgres:18.6
+    restart: "no"
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: repogrowth_mock
+      DEMO_PRESET: ui
+      DEMO_SEED: "1"
+      DEMO_HISTORY_DAYS: "30"
+      FIXTURES_DIR: /fixtures
+    volumes:
+      - ./backend/src/test/resources/fixtures/demo:/fixtures:ro
+      - ./tools/demo-seed/run.sh:/run-demo-seed.sh:ro
+    entrypoint: ["/bin/bash", "/run-demo-seed.sh"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   repo-growth-monitor:
     build: .
     restart: unless-stopped
@@ -66,8 +105,9 @@ services:
       AUTH_GITHUB_TOKEN_URI: http://127.0.0.1:8080/mock/github/login/oauth/access_token
       AUTH_GITHUB_USER_INFO_URI: http://127.0.0.1:8080/mock/github/user
       AUTH_PRODUCTION: "false"
-      # Materialize northstar owner/repos/~30d metrics into Postgres (WireMock alone does not seed DB).
-      RGM_MOCK_SEED_NORTHSTAR: "true"
+      # Vault/owner-admin mock bootstrap only; catalog/history come from demo-seed SQL oneshot.
+      RGM_MOCK_SEED_DEMO: "true"
+      SPRING_LIQUIBASE_ENABLED: "false"
       # Vault + orchestration + dummy token for collector status (WireMock).
       # Map keys must use JSON — RGM_CREDENTIALS_ENCRYPTION_KEYS_MOCK does not bind encryption-keys.mock.
       # recovery.enabled: reclaim ACCEPTED work lost when the in-memory collector restarts (single-node same-node reassign).
@@ -78,8 +118,8 @@ services:
       # Account menu / login land on this owner (directory atlas-* owners stay public-only fixtures).
       RGM_MOCK_ADMIN_OWNER: northstar
     depends_on:
-      postgres:
-        condition: service_healthy
+      demo-seed:
+        condition: service_completed_successfully
       github-mock:
         condition: service_started
       collector:

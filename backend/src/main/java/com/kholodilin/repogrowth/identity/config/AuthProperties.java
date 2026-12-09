@@ -27,7 +27,7 @@ public record AuthProperties(
       oidc = new Oidc(null, null, null, null, "openid profile email");
     }
     if (mock == null) {
-      mock = new Mock("classpath:auth/mock-users.yml");
+      mock = new Mock();
     }
     if (github == null) {
       github = new GitHub("mock", null, null, null, null, null, null);
@@ -43,13 +43,8 @@ public record AuthProperties(
     }
   }
 
-  public record Mock(String usersLocation) {
-    public Mock {
-      if (usersLocation == null || usersLocation.isBlank()) {
-        usersLocation = "classpath:auth/mock-users.yml";
-      }
-    }
-  }
+  /** Placeholder for future mock-only auth knobs; catalog lives in demo_mock_login. */
+  public record Mock() {}
 
   public record GitHub(
       String mode,
@@ -79,7 +74,6 @@ public record AuthProperties(
     boolean mockCatalog =
         parsed == AuthProvider.MOCK
             || (parsed == AuthProvider.GITHUB && github.oauthMode() == GitHubOAuthMode.MOCK);
-    return new AuthSettings(
-        sessionIdle, sessionAbsolute, oidc.issuerUri(), mock.usersLocation(), mockCatalog);
+    return new AuthSettings(sessionIdle, sessionAbsolute, oidc.issuerUri(), mockCatalog);
   }
 }

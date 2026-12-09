@@ -18,7 +18,7 @@ class AuthConfigTest {
             "mock", false, Duration.ofHours(1), Duration.ofHours(2), null, null, null);
     assertThat(config.authProvider(properties)).isEqualTo(AuthProvider.MOCK);
     assertThat(properties.sessionIdle()).isEqualTo(Duration.ofHours(1));
-    assertThat(properties.mock().usersLocation()).contains("mock-users");
+    assertThat(properties.mock()).isNotNull();
   }
 
   @Test

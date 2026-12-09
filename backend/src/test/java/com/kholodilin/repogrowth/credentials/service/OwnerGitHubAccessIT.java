@@ -18,7 +18,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.ResultDelivery;
 import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.common.config.NorthstarMockSeed;
+import com.kholodilin.repogrowth.common.model.DemoUiIds;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
 import com.kholodilin.repogrowth.identity.security.SecurityAuthorities;
@@ -97,14 +97,14 @@ class OwnerGitHubAccessIT extends AbstractPostgresTest {
         jdbc.queryForObject(
             "INSERT INTO github_owner(github_id,login,owner_type) VALUES (?,?, 'USER') RETURNING id",
             Long.class,
-            NorthstarMockSeed.OWNER_GITHUB_ID,
-            NorthstarMockSeed.OWNER_LOGIN);
+            DemoUiIds.OWNER_GITHUB_ID,
+            DemoUiIds.OWNER_LOGIN);
     orbitId =
         jdbc.queryForObject(
             "INSERT INTO github_owner(github_id,login,owner_type) VALUES (?,?, 'USER') RETURNING id",
             Long.class,
-            NorthstarMockSeed.ORBIT_OWNER_GITHUB_ID,
-            NorthstarMockSeed.ORBIT_OWNER_LOGIN);
+            DemoUiIds.ORBIT_OWNER_GITHUB_ID,
+            DemoUiIds.ORBIT_OWNER_LOGIN);
     northstarRepoId =
         jdbc.queryForObject(
             "INSERT INTO repository(github_id,owner_id,name,full_name,visibility,tracking_enabled) VALUES (?,?,?,?, 'PUBLIC',true) RETURNING id",
@@ -112,14 +112,14 @@ class OwnerGitHubAccessIT extends AbstractPostgresTest {
             91_001L,
             northstarId,
             "pulse-board",
-            NorthstarMockSeed.OWNER_LOGIN + "/pulse-board");
+            DemoUiIds.OWNER_LOGIN + "/pulse-board");
     jdbc.queryForObject(
         "INSERT INTO repository(github_id,owner_id,name,full_name,visibility,tracking_enabled) VALUES (?,?,?,?, 'PUBLIC',true) RETURNING id",
         Long.class,
-        NorthstarMockSeed.ORBIT_REPO_GITHUB_ID_BASE,
+        DemoUiIds.ORBIT_REPO_GITHUB_ID_BASE,
         orbitId,
         "beacon",
-        NorthstarMockSeed.ORBIT_OWNER_LOGIN + "/beacon");
+        DemoUiIds.ORBIT_OWNER_LOGIN + "/beacon");
 
     ownerAdmins.grant(admin.id(), northstarId);
     ownerAdmins.grant(admin2.id(), orbitId);

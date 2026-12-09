@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.credentials.configuration;
 
+import com.kholodilin.repogrowth.common.config.DemoSeedEnabledCondition;
 import com.kholodilin.repogrowth.credentials.service.CredentialPresence;
 import com.kholodilin.repogrowth.credentials.service.CredentialVault;
 import org.slf4j.Logger;
@@ -8,7 +9,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
@@ -19,7 +20,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @Order(200)
-@ConditionalOnProperty(name = "rgm.mock.seed-northstar", havingValue = "true")
+@Conditional(DemoSeedEnabledCondition.class)
 @ConditionalOnBean(CredentialVault.class)
 public class MockVaultCredentialSeed implements ApplicationRunner {
 

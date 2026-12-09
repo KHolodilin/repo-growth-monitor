@@ -10,7 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.kholodilin.repogrowth.common.config.NorthstarMockSeed;
+import com.kholodilin.repogrowth.common.model.DemoUiIds;
 import com.kholodilin.repogrowth.credentials.model.OwnerCredentialMetadata;
 import com.kholodilin.repogrowth.credentials.service.CredentialVault;
 import com.kholodilin.repogrowth.identity.model.AppRole;
@@ -61,13 +61,11 @@ class OwnerGitHubAccessMockSeedTest {
   void commonStubs() {
     when(catalog.requireSynced("admin")).thenReturn(admin);
     when(catalog.requireSynced("admin2")).thenReturn(admin2);
-    when(ownerAdmins.findOwnerIdByLogin(NorthstarMockSeed.OWNER_LOGIN))
-        .thenReturn(Optional.of(11L));
-    when(ownerAdmins.findOwnerIdByLogin(NorthstarMockSeed.ORBIT_OWNER_LOGIN))
-        .thenReturn(Optional.of(22L));
+    when(ownerAdmins.findOwnerIdByLogin(DemoUiIds.OWNER_LOGIN)).thenReturn(Optional.of(11L));
+    when(ownerAdmins.findOwnerIdByLogin(DemoUiIds.ORBIT_OWNER_LOGIN)).thenReturn(Optional.of(22L));
     // Lenient: missing-orbit fails before quasar is resolved.
     lenient()
-        .when(ownerAdmins.findOwnerIdByLogin(NorthstarMockSeed.QUASAR_OWNER_LOGIN))
+        .when(ownerAdmins.findOwnerIdByLogin(DemoUiIds.QUASAR_OWNER_LOGIN))
         .thenReturn(Optional.of(33L));
   }
 
@@ -92,7 +90,7 @@ class OwnerGitHubAccessMockSeedTest {
             eq(11L),
             eq("mock-github"),
             eq("northstar · mock"),
-            eq("Seeded mock vault credential linked after proven northstar ownership"),
+            eq("Seeded mock vault credential linked after proven northstar (demo) ownership"),
             eq(1L));
   }
 
@@ -138,8 +136,7 @@ class OwnerGitHubAccessMockSeedTest {
 
   @Test
   void missingOrbitOwnerFailsFast() {
-    when(ownerAdmins.findOwnerIdByLogin(NorthstarMockSeed.ORBIT_OWNER_LOGIN))
-        .thenReturn(Optional.empty());
+    when(ownerAdmins.findOwnerIdByLogin(DemoUiIds.ORBIT_OWNER_LOGIN)).thenReturn(Optional.empty());
 
     assertThatThrownBy(() ->
             new OwnerGitHubAccessMockSeed(vault, ownerAdmins, catalog, "mock-github")
@@ -150,8 +147,7 @@ class OwnerGitHubAccessMockSeedTest {
 
   @Test
   void missingQuasarOwnerFailsFast() {
-    when(ownerAdmins.findOwnerIdByLogin(NorthstarMockSeed.QUASAR_OWNER_LOGIN))
-        .thenReturn(Optional.empty());
+    when(ownerAdmins.findOwnerIdByLogin(DemoUiIds.QUASAR_OWNER_LOGIN)).thenReturn(Optional.empty());
 
     assertThatThrownBy(() ->
             new OwnerGitHubAccessMockSeed(vault, ownerAdmins, catalog, "mock-github")
