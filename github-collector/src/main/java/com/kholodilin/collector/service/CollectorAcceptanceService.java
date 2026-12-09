@@ -3,7 +3,7 @@ package com.kholodilin.collector.service;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.logging.CollectorMdc;
 import com.kholodilin.collector.repository.InMemoryPersistenceStore;
-import com.kholodilin.collector.repository.ScopedIdempotency;
+import com.kholodilin.collector.util.ScopedIdempotency;
 import com.kholodilin.idempotency.*;
 import com.kholodilin.idempotency.model.IdempotencyKey;
 import com.kholodilin.idempotency.spi.PersistenceStore;

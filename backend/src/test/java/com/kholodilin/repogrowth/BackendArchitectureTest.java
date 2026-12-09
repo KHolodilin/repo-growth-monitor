@@ -86,6 +86,7 @@ class BackendArchitectureTest {
   private static final String SECURITY = "..security..";
   private static final String LOGGING = "..logging..";
   private static final String API = ROOT + ".common.api..";
+  private static final String UTIL = ROOT + ".common.util..";
 
   /** The root package holds only the application entry point. */
   private static final DescribedPredicate<JavaClass> APPLICATION =
@@ -135,6 +136,8 @@ class BackendArchitectureTest {
           .definedBy(LOGGING)
           .optionalLayer("Api")
           .definedBy(API)
+          .optionalLayer("Util")
+          .definedBy(UTIL)
           .layer("Application")
           .definedBy(APPLICATION)
           .whereLayer("Application")
@@ -160,12 +163,31 @@ class BackendArchitectureTest {
               "Security",
               "Configuration",
               "Api",
-              "Logging")
+              "Logging",
+              "Util")
           .whereLayer("Logging")
           .mayOnlyBeAccessedByLayers("Controller", "Service", "Security", "Configuration", "Api")
           .whereLayer("Api")
           .mayOnlyBeAccessedByLayers(
-              "Controller", "Service", "Security", "Configuration", "Logging", "Application");
+              "Controller",
+              "Service",
+              "Security",
+              "Configuration",
+              "Logging",
+              "Application",
+              "Util")
+          .whereLayer("Util")
+          .mayOnlyBeAccessedByLayers(
+              "Controller", "Service", "Security", "Configuration", "Api", "Logging");
+
+  @ArchTest
+  static final ArchRule scopedIdempotencyLivesInUtil =
+      classes()
+          .that()
+          .haveSimpleName("ScopedIdempotency")
+          .should()
+          .resideInAPackage(UTIL)
+          .because("ScopedIdempotency is a util helper, not an API type");
 
   @ArchTest
   static final ArchRule integrationDoesNotDependOnRepository =

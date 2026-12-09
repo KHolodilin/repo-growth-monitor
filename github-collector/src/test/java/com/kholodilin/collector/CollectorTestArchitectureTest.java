@@ -19,7 +19,8 @@ import org.junit.jupiter.api.Test;
  * com.kholodilin.collector}. Violations are fixed by moving tests; there are no ignored
  * dependencies, frozen rules or empty-should escapes.
  *
- * <p>There is no {@code support} package: shared bases sit in the layer they serve, and {@code
+ * <p>Production {@code util} holds pure helpers (e.g. {@code ScopedIdempotency}); tests do not
+ * mirror a {@code support} package. Shared test bases sit in the layer they serve, and {@code
  * architecture} holds ArchUnit helpers only. Executable suites are detected by JUnit annotations
  * (including composed and inherited ones), not by class-name suffix.
  */
@@ -36,6 +37,7 @@ class CollectorTestArchitectureTest {
   private static final String CONFIGURATION = ROOT + ".configuration..";
   private static final String SECURITY = ROOT + ".security..";
   private static final String LOGGING = ROOT + ".logging..";
+  private static final String UTIL = ROOT + ".util..";
   private static final String ARCHITECTURE = ROOT + ".architecture..";
 
   @ArchTest
@@ -53,6 +55,7 @@ class CollectorTestArchitectureTest {
               CONFIGURATION,
               SECURITY,
               LOGGING,
+              UTIL,
               ARCHITECTURE)
           .because(
               "collector tests sit under the same layer packages as production, plus ArchUnit"
@@ -135,10 +138,11 @@ class CollectorTestArchitectureTest {
             root + ".model..",
             root + ".configuration..",
             root + ".security..",
-            root + ".logging..")
+            root + ".logging..",
+            root + ".util..")
         .because(
             "executable suites mirror production layers (or are root architecture guards);"
-                + " support/architecture packages never host business suites")
+                + " architecture packages never host business suites")
         .allowEmptyShould(false);
   }
 

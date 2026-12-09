@@ -5,6 +5,7 @@ import com.kholodilin.collector.model.DeliveryState;
 import com.kholodilin.collector.model.InMemoryQueuedJob;
 import com.kholodilin.collector.model.LocalJobState;
 import com.kholodilin.collector.repository.JobQueue.Lease;
+import com.kholodilin.collector.util.InMemoryJobSupport;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;

@@ -20,7 +20,7 @@ class RuntimeRolesTest {
         new String[] {
           "com.kholodilin.collector.configuration.CollectorModuleConfiguration",
           "com.kholodilin.collector.configuration.SearchProperties",
-          "com.kholodilin.collector.repository.ScopedIdempotency",
+          "com.kholodilin.collector.util.ScopedIdempotency",
           "com.kholodilin.collector.service.CollectorAcceptanceService"
         }) {
       assertThatThrownBy(() -> Class.forName(type)).isInstanceOf(ClassNotFoundException.class);

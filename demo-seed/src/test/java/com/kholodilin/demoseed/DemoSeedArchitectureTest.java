@@ -1,5 +1,6 @@
 package com.kholodilin.demoseed;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
@@ -26,6 +27,7 @@ class DemoSeedArchitectureTest {
   private static final String MODEL = ROOT + ".model..";
   private static final String SERVICE = ROOT + ".service..";
   private static final String REPOSITORY = ROOT + ".repository..";
+  private static final String UTIL = ROOT + ".util..";
 
   private static final DescribedPredicate<JavaClass> APPLICATION =
       DescribedPredicate.describe(
@@ -45,16 +47,30 @@ class DemoSeedArchitectureTest {
           .definedBy(SERVICE)
           .layer("Repository")
           .definedBy(REPOSITORY)
+          .optionalLayer("Util")
+          .definedBy(UTIL)
           .whereLayer("Application")
           .mayNotBeAccessedByAnyLayer()
           .whereLayer("Configuration")
           .mayOnlyBeAccessedByLayers("Application", "Service")
           .whereLayer("Model")
-          .mayOnlyBeAccessedByLayers("Service", "Repository", "Application", "Configuration")
+          .mayOnlyBeAccessedByLayers(
+              "Service", "Repository", "Application", "Configuration", "Util")
           .whereLayer("Service")
           .mayOnlyBeAccessedByLayers("Application")
           .whereLayer("Repository")
-          .mayOnlyBeAccessedByLayers("Service", "Application");
+          .mayOnlyBeAccessedByLayers("Service", "Application")
+          .whereLayer("Util")
+          .mayOnlyBeAccessedByLayers("Repository", "Service", "Configuration", "Application");
+
+  @ArchTest
+  static final ArchRule demoClasspathPathsLivesInUtil =
+      classes()
+          .that()
+          .haveSimpleName("DemoClasspathPaths")
+          .should()
+          .resideInAPackage(UTIL)
+          .because("classpath path helpers live in util, not repository");
 
   @ArchTest
   static final ArchRule applicationEntrypointHasNoBeanWiring =

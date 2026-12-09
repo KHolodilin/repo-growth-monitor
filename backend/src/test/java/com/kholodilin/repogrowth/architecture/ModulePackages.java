@@ -118,7 +118,9 @@ public final class ModulePackages {
         || isLayer(javaClass, "integration")
         || isLayer(javaClass, "security")
         || isLayer(javaClass, "logging")
-        || (a.name().equals("common") && pkg.startsWith(ROOT + ".common.api"));
+        || isLayer(javaClass, "util")
+        || (a.name().equals("common") && pkg.startsWith(ROOT + ".common.api"))
+        || (a.name().equals("common") && pkg.startsWith(ROOT + ".common.util"));
   }
 
   private static String topLevelPackage(JavaClass javaClass) {

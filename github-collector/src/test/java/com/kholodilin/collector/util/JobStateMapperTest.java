@@ -1,4 +1,4 @@
-package com.kholodilin.collector.service;
+package com.kholodilin.collector.util;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

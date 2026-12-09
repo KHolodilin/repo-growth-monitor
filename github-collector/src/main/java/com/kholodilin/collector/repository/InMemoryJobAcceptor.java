@@ -7,6 +7,7 @@ import com.kholodilin.collector.model.InMemoryQueuedJob;
 import com.kholodilin.collector.model.LocalJobState;
 import com.kholodilin.collector.repository.JobQueue.Accepted;
 import com.kholodilin.collector.repository.JobQueue.Submission;
+import com.kholodilin.collector.util.InMemoryJobSupport;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;

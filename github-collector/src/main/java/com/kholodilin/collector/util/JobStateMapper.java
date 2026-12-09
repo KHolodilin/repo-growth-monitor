@@ -1,4 +1,4 @@
-package com.kholodilin.collector.service;
+package com.kholodilin.collector.util;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.JobState;
 import com.kholodilin.collector.model.LocalJobState;

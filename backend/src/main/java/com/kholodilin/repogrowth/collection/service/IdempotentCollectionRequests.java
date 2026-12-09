@@ -5,7 +5,7 @@ import com.kholodilin.idempotency.exception.IdempotencyConflictException;
 import com.kholodilin.idempotency.model.IdempotencyKey;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequestCommandJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.common.api.ScopedIdempotency;
+import com.kholodilin.repogrowth.common.util.ScopedIdempotency;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import java.time.LocalDate;
 import java.util.Map;

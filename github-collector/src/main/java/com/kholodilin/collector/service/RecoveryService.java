@@ -3,6 +3,7 @@ package com.kholodilin.collector.service;
 import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobStatus;
 import com.kholodilin.collector.repository.JobQueue;
+import com.kholodilin.collector.util.JobStateMapper;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;

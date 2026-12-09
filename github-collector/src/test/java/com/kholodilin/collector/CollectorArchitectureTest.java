@@ -35,6 +35,7 @@ class CollectorArchitectureTest {
   private static final String CONFIGURATION = ROOT + ".configuration..";
   private static final String SECURITY = ROOT + ".security..";
   private static final String LOGGING = ROOT + ".logging..";
+  private static final String UTIL = ROOT + ".util..";
 
   /** The root package holds only the application entry point. */
   private static final DescribedPredicate<JavaClass> APPLICATION =
@@ -75,6 +76,8 @@ class CollectorArchitectureTest {
           .definedBy(SECURITY)
           .optionalLayer("Logging")
           .definedBy(LOGGING)
+          .optionalLayer("Util")
+          .definedBy(UTIL)
           .layer("Application")
           .definedBy(APPLICATION)
           // The application entry point only imports configuration; nobody depends on it.
@@ -95,10 +98,19 @@ class CollectorArchitectureTest {
           .mayOnlyBeAccessedByLayers("Configuration")
           .whereLayer("Model")
           .mayOnlyBeAccessedByLayers(
-              "Controller", "Service", "Repository", "Integration", "Security", "Configuration")
+              "Controller",
+              "Service",
+              "Repository",
+              "Integration",
+              "Security",
+              "Configuration",
+              "Util")
           // Logging is a narrow side layer: only the layers that correlate logs may use it.
           .whereLayer("Logging")
           .mayOnlyBeAccessedByLayers("Controller", "Service", "Security", "Configuration")
+          // Pure helpers (key derivation, etc.): service/repository/configuration may call them.
+          .whereLayer("Util")
+          .mayOnlyBeAccessedByLayers("Service", "Repository", "Configuration")
           .ensureAllClassesAreContainedInArchitectureIgnoring(COLLECTOR_CONTRACTS);
 
   @ArchTest
@@ -336,10 +348,37 @@ class CollectorArchitectureTest {
       noClasses()
           .that()
           .resideInAnyPackage(
-              CONTROLLER, SERVICE, REPOSITORY, INTEGRATION, CONFIGURATION, SECURITY, LOGGING)
+              CONTROLLER, SERVICE, REPOSITORY, INTEGRATION, CONFIGURATION, SECURITY, LOGGING, UTIL)
           .should()
           .haveSimpleNameEndingWith("Exception")
           .because("domain *Exception types must not live outside model");
+
+  /** Pure helpers like ScopedIdempotency / JobStateMapper / InMemoryJobSupport live in util. */
+  @ArchTest
+  static final ArchRule staticHelpersLiveInUtil =
+      classes()
+          .that()
+          .haveSimpleName("ScopedIdempotency")
+          .or()
+          .haveSimpleName("JobStateMapper")
+          .or()
+          .haveSimpleName("InMemoryJobSupport")
+          .should()
+          .resideInAPackage(UTIL)
+          .because("cross-cutting helpers live in util, not repository/service");
+
+  @ArchTest
+  static final ArchRule repositoryAndServiceHoldNoStaticHelpers =
+      noClasses()
+          .that()
+          .resideInAnyPackage(REPOSITORY, SERVICE)
+          .should()
+          .haveSimpleName("ScopedIdempotency")
+          .orShould()
+          .haveSimpleName("JobStateMapper")
+          .orShould()
+          .haveSimpleName("InMemoryJobSupport")
+          .because("those helpers must live in util");
 
   /** Process-local queued job rows are model state, not repository types. */
   @ArchTest

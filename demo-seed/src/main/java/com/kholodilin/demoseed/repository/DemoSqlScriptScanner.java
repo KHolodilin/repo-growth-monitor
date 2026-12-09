@@ -1,5 +1,6 @@
 package com.kholodilin.demoseed.repository;
 
+import com.kholodilin.demoseed.util.DemoClasspathPaths;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;

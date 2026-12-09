@@ -1,10 +1,9 @@
-package com.kholodilin.repogrowth.collection.service;
+package com.kholodilin.repogrowth.common.util;
 
 import static org.assertj.core.api.Assertions.*;
 
 import com.kholodilin.idempotency.jackson.CanonicalJsonFingerprintStrategy;
 import com.kholodilin.repogrowth.common.api.InvalidIdempotencyKeyException;
-import com.kholodilin.repogrowth.common.api.ScopedIdempotency;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
