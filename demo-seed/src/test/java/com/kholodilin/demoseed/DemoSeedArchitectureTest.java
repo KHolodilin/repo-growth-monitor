@@ -23,8 +23,8 @@ class DemoSeedArchitectureTest {
 
   private static final DescribedPredicate<JavaClass> APPLICATION =
       DescribedPredicate.describe(
-          "DemoSeedApplication entrypoint",
-          c -> c.getPackageName().equals(ROOT) && c.getSimpleName().equals("DemoSeedApplication"));
+          "demo-seed application entrypoints",
+          c -> c.getPackageName().equals(ROOT));
 
   @ArchTest
   static final ArchRule layers =
@@ -45,7 +45,7 @@ class DemoSeedArchitectureTest {
           .whereLayer("Service")
           .mayOnlyBeAccessedByLayers("Application")
           .whereLayer("Repository")
-          .mayOnlyBeAccessedByLayers("Service");
+          .mayOnlyBeAccessedByLayers("Service", "Application");
 
   @ArchTest
   static final ArchRule noControllers =
@@ -57,4 +57,14 @@ class DemoSeedArchitectureTest {
           .orShould()
           .resideInAPackage("..controller..")
           .because("demo-seed is a JDBC oneshot, not an HTTP service");
+
+  @ArchTest
+  static final ArchRule serviceOwnsNoJdbcTypes =
+      noClasses()
+          .that()
+          .resideInAPackage(SERVICE)
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("java.sql..", "javax.sql..")
+          .because("service only orchestrates; repository owns DataSource/Connection/JdbcTemplate");
 }

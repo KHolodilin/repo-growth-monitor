@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -16,16 +18,30 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
 import java.time.LocalDate;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 
 class DemoSeedJdbcRepositoryTest {
 
-  private final DemoSeedJdbcRepository jdbc = new DemoSeedJdbcRepository();
+  private DataSource dataSource;
+  private Connection connection;
+  private DemoSqlScriptRepository scripts;
+  private DemoSeedJdbcRepository jdbc;
+
+  @BeforeEach
+  void setUp() throws Exception {
+    dataSource = mock(DataSource.class);
+    connection = mock(Connection.class);
+    scripts = mock(DemoSqlScriptRepository.class);
+    when(dataSource.getConnection()).thenReturn(connection);
+    jdbc = new DemoSeedJdbcRepository(dataSource, scripts);
+  }
 
   @Test
   void waitForProductSchemaSucceedsWhenTableAppears() throws Exception {
-    Connection connection = mock(Connection.class);
     Statement missing = mock(Statement.class);
     Statement present = mock(Statement.class);
     ResultSet empty = mock(ResultSet.class);
@@ -36,29 +52,27 @@ class DemoSeedJdbcRepositoryTest {
     when(present.executeQuery(anyString())).thenReturn(row);
     when(row.next()).thenReturn(true);
 
-    jdbc.waitForProductSchema(connection, Duration.ofSeconds(5));
+    jdbc.waitForProductSchema(Duration.ofSeconds(5));
   }
 
   @Test
   void waitForProductSchemaTimesOut() throws Exception {
-    Connection connection = mock(Connection.class);
     Statement statement = mock(Statement.class);
     ResultSet empty = mock(ResultSet.class);
     when(connection.createStatement()).thenReturn(statement);
     when(statement.executeQuery(anyString())).thenReturn(empty);
     when(empty.next()).thenReturn(false);
 
-    assertThatThrownBy(() -> jdbc.waitForProductSchema(connection, Duration.ofMillis(10)))
+    assertThatThrownBy(() -> jdbc.waitForProductSchema(Duration.ofMillis(10)))
         .isInstanceOf(SQLException.class)
         .hasMessageContaining("Timed out");
   }
 
   @Test
   void waitForProductSchemaPropagatesLastSqlErrorOnTimeout() throws Exception {
-    Connection connection = mock(Connection.class);
     when(connection.createStatement()).thenThrow(new SQLException("down"));
 
-    assertThatThrownBy(() -> jdbc.waitForProductSchema(connection, Duration.ofMillis(10)))
+    assertThatThrownBy(() -> jdbc.waitForProductSchema(Duration.ofMillis(10)))
         .isInstanceOf(SQLException.class)
         .hasMessageContaining("Timed out")
         .hasCauseInstanceOf(SQLException.class);
@@ -66,7 +80,6 @@ class DemoSeedJdbcRepositoryTest {
 
   @Test
   void waitIgnoresInterruptedSleepAsSqlException() throws Exception {
-    Connection connection = mock(Connection.class);
     Statement statement = mock(Statement.class);
     ResultSet empty = mock(ResultSet.class);
     when(connection.createStatement()).thenReturn(statement);
@@ -74,7 +87,7 @@ class DemoSeedJdbcRepositoryTest {
     when(empty.next()).thenReturn(false);
     Thread.currentThread().interrupt();
     try {
-      assertThatThrownBy(() -> jdbc.waitForProductSchema(connection, Duration.ofSeconds(5)))
+      assertThatThrownBy(() -> jdbc.waitForProductSchema(Duration.ofSeconds(5)))
           .isInstanceOf(SQLException.class)
           .hasMessageContaining("Interrupted");
     } finally {
@@ -84,7 +97,6 @@ class DemoSeedJdbcRepositoryTest {
 
   @Test
   void insertConfigBindsPresetAndCounts() throws Exception {
-    Connection connection = mock(Connection.class);
     PreparedStatement prepared = mock(PreparedStatement.class);
     when(connection.prepareStatement(contains("INSERT INTO demo_seed_config")))
         .thenReturn(prepared);
@@ -114,7 +126,6 @@ class DemoSeedJdbcRepositoryTest {
 
   @Test
   void countReadsThreeTables() throws Exception {
-    Connection connection = mock(Connection.class);
     Statement statement = mock(Statement.class);
     when(connection.createStatement()).thenReturn(statement);
     ResultSet owners = mock(ResultSet.class);
@@ -128,7 +139,7 @@ class DemoSeedJdbcRepositoryTest {
     when(repos.getLong(1)).thenReturn(71L);
     when(logins.getLong(1)).thenReturn(5L);
 
-    DemoSeedJdbcRepository.SeedCounts counts = jdbc.count(connection);
+    DemoSeedJdbcRepository.SeedCounts counts = jdbc.count();
     assertThat(counts.owners()).isEqualTo(34L);
     assertThat(counts.repositories()).isEqualTo(71L);
     assertThat(counts.mockLogins()).isEqualTo(5L);
@@ -136,15 +147,54 @@ class DemoSeedJdbcRepositoryTest {
 
   @Test
   void countFailsWhenQueryReturnsNoRow() throws Exception {
-    Connection connection = mock(Connection.class);
     Statement statement = mock(Statement.class);
     ResultSet empty = mock(ResultSet.class);
     when(connection.createStatement()).thenReturn(statement);
     when(statement.executeQuery(anyString())).thenReturn(empty);
     when(empty.next()).thenReturn(false);
 
-    assertThatThrownBy(() -> jdbc.count(connection))
+    assertThatThrownBy(() -> jdbc.count())
         .isInstanceOf(SQLException.class)
         .hasMessageContaining("Expected a count row");
+  }
+
+  @Test
+  void inTransactionCommitsAndRunsScripts() throws Exception {
+    when(connection.getAutoCommit()).thenReturn(true);
+
+    jdbc.inTransaction(tx -> tx.executeScript("00-a.sql"));
+
+    InOrder order = inOrder(connection, scripts);
+    order.verify(connection).setAutoCommit(false);
+    order.verify(scripts).executeScript(connection, "00-a.sql");
+    order.verify(connection).commit();
+    order.verify(connection).setAutoCommit(true);
+  }
+
+  @Test
+  void inTransactionRollsBackOnScriptFailure() throws Exception {
+    when(connection.getAutoCommit()).thenReturn(true);
+    doThrow(new SQLException("boom")).when(scripts).executeScript(connection, "bad.sql");
+
+    assertThatThrownBy(() -> jdbc.inTransaction(tx -> tx.executeScript("bad.sql")))
+        .isInstanceOf(SQLException.class)
+        .hasMessageContaining("boom");
+    verify(connection).rollback();
+    verify(connection).setAutoCommit(true);
+  }
+
+  @Test
+  void inTransactionWrapsRuntimeFailures() throws Exception {
+    when(connection.getAutoCommit()).thenReturn(true);
+
+    assertThatThrownBy(
+            () ->
+                jdbc.inTransaction(
+                    tx -> {
+                      throw new IllegalStateException("missing");
+                    }))
+        .isInstanceOf(SQLException.class)
+        .hasCauseInstanceOf(IllegalStateException.class);
+    verify(connection).rollback();
   }
 }

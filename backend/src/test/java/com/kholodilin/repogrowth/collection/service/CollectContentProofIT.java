@@ -19,7 +19,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.collector.contracts.CollectorProtocol.TrafficDay;
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
-import com.kholodilin.demoseed.service.DemoSeedService;
+import com.kholodilin.demoseed.DemoSeedFactory;
 import com.kholodilin.repogrowth.credentials.service.CredentialVault;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
@@ -118,7 +118,7 @@ class CollectContentProofIT extends AbstractPostgresTest {
         """);
     wipeRepositoryData(jdbcClient);
     try (var connection = jdbc.getDataSource().getConnection()) {
-      new DemoSeedService().load(connection, DemoSeedSettings.ui(LocalDate.of(2026, 3, 9)));
+      DemoSeedFactory.create(connection).load(DemoSeedSettings.ui(LocalDate.of(2026, 3, 9)));
     }
     repositoryId =
         jdbc.queryForObject("SELECT id FROM repository WHERE github_id = ?", Long.class, 91_001L);

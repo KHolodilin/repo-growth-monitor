@@ -6,6 +6,8 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Objects;
+import javax.sql.DataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -26,13 +28,27 @@ public class DemoSeedJdbcRepository {
       )
       """;
 
+  private final DataSource dataSource;
+  private final DemoSqlScriptRepository scripts;
+
+  public DemoSeedJdbcRepository(DataSource dataSource, DemoSqlScriptRepository scripts) {
+    this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
+    this.scripts = Objects.requireNonNull(scripts, "scripts");
+  }
+
   /**
    * Blocks until {@code public.github_owner} exists or {@code timeout} elapses.
    *
    * <p>Backend Liquibase creates the catalog tables in-process; Compose starts this oneshot after
    * backend liveness, and this poll covers remaining migration lag.
    */
-  public void waitForProductSchema(Connection connection, Duration timeout) throws SQLException {
+  public void waitForProductSchema(Duration timeout) throws SQLException {
+    try (Connection connection = dataSource.getConnection()) {
+      waitForProductSchema(connection, timeout);
+    }
+  }
+
+  void waitForProductSchema(Connection connection, Duration timeout) throws SQLException {
     Instant deadline = Instant.now().plus(timeout);
     SQLException last = null;
     while (Instant.now().isBefore(deadline)) {
@@ -64,18 +80,46 @@ public class DemoSeedJdbcRepository {
     throw new SQLException("Timed out waiting for Liquibase schema (github_owner missing)");
   }
 
+  /** Runs {@code work} on one connection with commit/rollback owned here. */
+  public void inTransaction(DemoSeedTxWork work) throws SQLException {
+    try (Connection connection = dataSource.getConnection()) {
+      boolean previous = connection.getAutoCommit();
+      connection.setAutoCommit(false);
+      try {
+        work.execute(new ConnectionTx(connection));
+        connection.commit();
+      } catch (SQLException ex) {
+        connection.rollback();
+        throw ex;
+      } catch (Exception ex) {
+        connection.rollback();
+        throw ex instanceof RuntimeException runtime
+            ? new SQLException(runtime)
+            : new SQLException(ex);
+      } finally {
+        connection.setAutoCommit(previous);
+      }
+    }
+  }
+
   /**
    * Inserts the single {@code demo_seed_config} row with bound parameters (DDL comes from {@code
    * 00-config-schema.sql} via ScriptUtils).
    */
-  public void insertConfig(Connection connection, SqlParameterSource params) {
-    SingleConnectionDataSource dataSource = new SingleConnectionDataSource(connection, true);
-    NamedParameterJdbcTemplate named = new NamedParameterJdbcTemplate(dataSource);
+  void insertConfig(Connection connection, SqlParameterSource params) {
+    SingleConnectionDataSource single = new SingleConnectionDataSource(connection, true);
+    NamedParameterJdbcTemplate named = new NamedParameterJdbcTemplate(single);
     named.update(INSERT_CONFIG, params);
   }
 
   /** Counts seeded catalog rows after fixtures load. */
-  public SeedCounts count(Connection connection) throws SQLException {
+  public SeedCounts count() throws SQLException {
+    try (Connection connection = dataSource.getConnection()) {
+      return count(connection);
+    }
+  }
+
+  SeedCounts count(Connection connection) throws SQLException {
     try (Statement st = connection.createStatement()) {
       long owners = singleLong(st, "SELECT count(*) FROM github_owner");
       long repos = singleLong(st, "SELECT count(*) FROM repository");
@@ -92,6 +136,24 @@ public class DemoSeedJdbcRepository {
         throw new SQLException("Expected a count row for: " + sql);
       }
       return rs.getLong(1);
+    }
+  }
+
+  private final class ConnectionTx implements DemoSeedTx {
+    private final Connection connection;
+
+    private ConnectionTx(Connection connection) {
+      this.connection = connection;
+    }
+
+    @Override
+    public void executeScript(String fileName) throws Exception {
+      scripts.executeScript(connection, fileName);
+    }
+
+    @Override
+    public void insertConfig(SqlParameterSource params) {
+      DemoSeedJdbcRepository.this.insertConfig(connection, params);
     }
   }
 }
