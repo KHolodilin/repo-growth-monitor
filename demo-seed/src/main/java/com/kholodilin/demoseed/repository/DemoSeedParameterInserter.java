@@ -38,7 +38,7 @@ public class DemoSeedParameterInserter {
   }
 
   /** Binds {@link DemoSeedSettings} into one {@code demo_seed_config} row. */
-  public void insertConfig(DemoSeedSettings settings) {
+  public void insert(DemoSeedSettings settings) {
     Objects.requireNonNull(settings, "settings");
     MapSqlParameterSource params =
         new MapSqlParameterSource()

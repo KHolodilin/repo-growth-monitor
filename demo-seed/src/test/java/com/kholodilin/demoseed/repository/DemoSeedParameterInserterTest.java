@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 class DemoSeedParameterInserterTest {
 
   @Test
-  void insertConfigBindsPresetAndCounts() throws Exception {
+  void insertBindsPresetAndCounts() throws Exception {
     DataSource dataSource = mock(DataSource.class);
     Connection connection = mock(Connection.class);
     PreparedStatement prepared = mock(PreparedStatement.class);
@@ -29,7 +29,7 @@ class DemoSeedParameterInserterTest {
 
     DemoSeedSettings settings =
         DemoSeedSettings.forLoad("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9));
-    new DemoSeedParameterInserter(dataSource).insertConfig(settings);
+    new DemoSeedParameterInserter(dataSource).insert(settings);
 
     verify(connection).prepareStatement(contains("INSERT INTO demo_seed_config"));
     verify(prepared).setString(1, "ui");
@@ -43,7 +43,7 @@ class DemoSeedParameterInserterTest {
   }
 
   @Test
-  void insertConfigFailurePropagates() throws Exception {
+  void insertFailurePropagates() throws Exception {
     DataSource dataSource = mock(DataSource.class);
     Connection connection = mock(Connection.class);
     PreparedStatement prepared = mock(PreparedStatement.class);
@@ -54,7 +54,7 @@ class DemoSeedParameterInserterTest {
 
     DemoSeedSettings settings =
         DemoSeedSettings.forLoad("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9));
-    assertThatThrownBy(() -> new DemoSeedParameterInserter(dataSource).insertConfig(settings))
+    assertThatThrownBy(() -> new DemoSeedParameterInserter(dataSource).insert(settings))
         .isInstanceOf(RuntimeException.class)
         .hasRootCauseInstanceOf(SQLException.class);
   }

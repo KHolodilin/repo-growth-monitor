@@ -131,7 +131,7 @@ class DemoSeedFailureLoggingTest {
     assertThatThrownBy(
             () ->
                 new DemoSeedParameterInserter(dataSource)
-                    .insertConfig(
+                    .insert(
                         DemoSeedSettings.forLoad("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9))))
         .isInstanceOf(RuntimeException.class);
 

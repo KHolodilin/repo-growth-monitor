@@ -48,7 +48,7 @@ class DemoSeedServiceTest {
     InOrder order = inOrder(scanner, executor, paramInserter, counts);
     order.verify(scanner).list(bootstrapDir);
     order.verify(executor).execute(bootstrapDir + "00-config-schema.sql");
-    order.verify(paramInserter).insertConfig(settings);
+    order.verify(paramInserter).insert(settings);
     order.verify(scanner).list(fixturesDir);
     order.verify(executor).execute(fixturesDir + "00-a.sql");
     order.verify(executor).execute(fixturesDir + "10-b.sql");
@@ -134,7 +134,7 @@ class DemoSeedServiceTest {
     when(scanner.list(properties.getBootstrapDir()))
         .thenReturn(List.of(properties.getBootstrapDir() + "00-config-schema.sql"));
     DemoSeedSettings settings = DemoSeedSettings.ui(LocalDate.of(2026, 3, 9));
-    doThrow(new IllegalStateException("constraint")).when(paramInserter).insertConfig(settings);
+    doThrow(new IllegalStateException("constraint")).when(paramInserter).insert(settings);
 
     assertThatThrownBy(
             () -> service(properties, scanner, schemaWaiter, executor, paramInserter, counts).run(settings))

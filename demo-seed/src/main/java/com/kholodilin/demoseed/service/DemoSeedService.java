@@ -17,7 +17,7 @@ import org.springframework.stereotype.Service;
  * Oneshot orchestrator: {@link #run} is the only public API.
  *
  * <p>Pipeline: optional {@link DemoSeedSchemaWaiter}, {@link DemoSqlScriptScanner} + {@link
- * DemoSqlScriptExecutor} for bootstrap scripts, {@link DemoSeedParameterInserter#insertConfig},
+ * DemoSqlScriptExecutor} for bootstrap scripts, {@link DemoSeedParameterInserter#insert},
  * scanner + executor for fixture scripts, then {@link DemoSeedCountRepository#count}. Script
  * directories come from {@link DemoSeedProperties} (as configured); the scanner cleans dirs and returns
  * full classpath paths the executor runs. Each script {@code execute} is {@code @Transactional};
@@ -37,7 +37,7 @@ public class DemoSeedService {
 
   /**
    * Full oneshot pipeline. Never swallows failures — each step logs ERROR then rethrows. Each SQL
-   * script runs in its own executor transaction; {@link DemoSeedParameterInserter#insertConfig} is
+   * script runs in its own executor transaction; {@link DemoSeedParameterInserter#insert} is
    * a single INSERT.
    */
   public void run(DemoSeedSettings settings) throws Exception {
@@ -66,12 +66,12 @@ public class DemoSeedService {
       }
     }
 
-    log.info("demo-seed: insertConfig start {}", settings);
+    log.info("demo-seed: insert start {}", settings);
     try {
-      paramInserter.insertConfig(settings);
-      log.info("demo-seed: insertConfig finish");
+      paramInserter.insert(settings);
+      log.info("demo-seed: insert finish");
     } catch (RuntimeException ex) {
-      log.error("demo-seed: insertConfig failed", ex);
+      log.error("demo-seed: insert failed", ex);
       throw ex;
     }
 
