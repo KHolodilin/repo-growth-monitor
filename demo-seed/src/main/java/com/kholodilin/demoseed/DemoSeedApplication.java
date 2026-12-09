@@ -15,11 +15,6 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 public class DemoSeedApplication {
 
   public static void main(String[] args) {
-    System.exit(run(args));
-  }
-
-  /** {@link SpringApplication#run} + exit code (tests mock {@link SpringApplication}). */
-  static int run(String[] args) {
-    return SpringApplication.exit(SpringApplication.run(DemoSeedApplication.class, args));
+    System.exit(SpringApplication.exit(SpringApplication.run(DemoSeedApplication.class, args)));
   }
 }

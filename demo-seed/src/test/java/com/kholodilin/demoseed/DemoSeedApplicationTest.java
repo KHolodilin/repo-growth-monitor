@@ -1,39 +1,23 @@
 package com.kholodilin.demoseed;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 
+import java.lang.reflect.Method;
+import java.util.Arrays;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
-import org.springframework.boot.SpringApplication;
-import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 
 class DemoSeedApplicationTest {
 
   @Test
-  void runReturnsZeroWhenSpringExitsZero() {
-    ConfigurableApplicationContext context = mock(ConfigurableApplicationContext.class);
-    try (MockedStatic<SpringApplication> spring = mockStatic(SpringApplication.class)) {
-      spring
-          .when(() -> SpringApplication.run(DemoSeedApplication.class, new String[0]))
-          .thenReturn(context);
-      spring.when(() -> SpringApplication.exit(context)).thenReturn(0);
-
-      assertThat(DemoSeedApplication.run(new String[0])).isZero();
-    }
-  }
-
-  @Test
-  void runReturnsNonZeroWhenSpringExitsNonZero() {
-    ConfigurableApplicationContext context = mock(ConfigurableApplicationContext.class);
-    try (MockedStatic<SpringApplication> spring = mockStatic(SpringApplication.class)) {
-      spring
-          .when(() -> SpringApplication.run(DemoSeedApplication.class, new String[0]))
-          .thenReturn(context);
-      spring.when(() -> SpringApplication.exit(context)).thenReturn(2);
-
-      assertThat(DemoSeedApplication.run(new String[0])).isEqualTo(2);
-    }
+  void isThinMainOnlyEntrypoint() throws Exception {
+    assertThat(DemoSeedApplication.class.getAnnotation(SpringBootApplication.class)).isNotNull();
+    assertThat(DemoSeedApplication.class.getAnnotation(EnableConfigurationProperties.class))
+        .isNotNull();
+    assertThat(DemoSeedApplication.class.getDeclaredMethod("main", String[].class)).isNotNull();
+    assertThat(Arrays.stream(DemoSeedApplication.class.getDeclaredMethods()).map(Method::getName))
+        .contains("main")
+        .doesNotContain("printBanner", "bootstrap", "run");
   }
 }
