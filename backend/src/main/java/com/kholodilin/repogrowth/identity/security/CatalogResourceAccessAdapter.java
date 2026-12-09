@@ -5,9 +5,9 @@ import com.kholodilin.repogrowth.catalog.service.CatalogResourceAccess;
 import com.kholodilin.repogrowth.catalog.service.PublicationAccess;
 import java.util.Collection;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
-import lombok.RequiredArgsConstructor;
 
 /** Identity implementation of catalog's access port — keeps catalog free of identity imports. */
 @RequiredArgsConstructor

@@ -5,9 +5,9 @@ import com.kholodilin.repogrowth.badges.repository.BadgeJdbcRepository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
 @Service

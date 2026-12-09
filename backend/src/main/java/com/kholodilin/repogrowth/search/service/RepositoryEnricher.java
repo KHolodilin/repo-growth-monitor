@@ -7,8 +7,8 @@ import com.kholodilin.repogrowth.catalog.service.ActivityClassifier;
 import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
 import com.kholodilin.repogrowth.search.model.SearchResult;
 import java.time.Instant;
-import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 @RequiredArgsConstructor
 @Service

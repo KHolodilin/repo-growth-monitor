@@ -5,8 +5,8 @@ import com.kholodilin.repogrowth.collection.repository.CollectionRunJdbcReposito
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.api.CollectionRunResponses.CollectionRunResponse;
 import java.util.Set;
-import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 /** Resource reads for collection runs. */
 @RequiredArgsConstructor

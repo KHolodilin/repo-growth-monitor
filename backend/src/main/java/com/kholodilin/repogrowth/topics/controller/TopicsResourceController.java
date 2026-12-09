@@ -15,12 +15,12 @@ import com.kholodilin.repogrowth.topics.service.TopicVisibilityService.TopicRunR
 import com.kholodilin.repogrowth.topics.service.TopicsKpiResponse;
 import com.kholodilin.repogrowth.topics.service.TopicsKpiService;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import lombok.RequiredArgsConstructor;
 
 /**
  * Unified Topics resource API ({@link ApiSurface#RESOURCE}). Legacy {@code topics-visibility}

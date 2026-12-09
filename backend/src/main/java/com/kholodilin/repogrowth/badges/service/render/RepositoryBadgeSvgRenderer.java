@@ -4,8 +4,8 @@ import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.render.BadgeRenderModel;
 import com.kholodilin.repogrowth.badges.model.render.CompactBadgeModel;
 import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
-import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 @RequiredArgsConstructor
 @Service

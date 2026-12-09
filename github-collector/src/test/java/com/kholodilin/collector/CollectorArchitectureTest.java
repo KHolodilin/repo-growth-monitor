@@ -301,9 +301,9 @@ class CollectorArchitectureTest {
           .because("Draft DTOs must not live in repository or service packages");
 
   /**
-   * Service-layer Spring beans use {@code @Service}, not bare {@code @Component}. Keep {@code
-   * @ConditionalOnProperty} on the type where required. ArchUnit treats {@code @Service} as distinct
-   * from bare {@code @Component} here (no meta-annotation match).
+   * Service-layer Spring beans use {@code @Service}, not bare {@code @Component}. Keep
+   * {@code @ConditionalOnProperty} on the type where required. ArchUnit treats {@code @Service} as
+   * distinct from bare {@code @Component} here (no meta-annotation match).
    */
   @ArchTest
   static final ArchRule serviceLayerDoesNotUseBareComponent =

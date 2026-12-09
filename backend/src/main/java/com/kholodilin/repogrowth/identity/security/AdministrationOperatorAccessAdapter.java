@@ -9,10 +9,10 @@ import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import java.util.Set;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
-import lombok.RequiredArgsConstructor;
 
 /** Identity implementation of administration's operator port. */
 @RequiredArgsConstructor

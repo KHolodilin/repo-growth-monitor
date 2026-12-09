@@ -4,11 +4,11 @@ import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.credentials.service.CredentialVault;
 import java.time.Instant;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.*;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
-import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
 @RestController

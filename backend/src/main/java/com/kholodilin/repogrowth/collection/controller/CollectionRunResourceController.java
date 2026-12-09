@@ -3,12 +3,12 @@ package com.kholodilin.repogrowth.collection.controller;
 import com.kholodilin.repogrowth.collection.service.CollectionRunQueryService;
 import com.kholodilin.repogrowth.common.api.CollectionRunResponses.CollectionRunResponse;
 import com.kholodilin.repogrowth.identity.security.OwnerAccessPolicy;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import lombok.RequiredArgsConstructor;
 
 /** Resource read for collection runs (ТЗ {@code GET /collection-runs/{id}}). */
 @RestController

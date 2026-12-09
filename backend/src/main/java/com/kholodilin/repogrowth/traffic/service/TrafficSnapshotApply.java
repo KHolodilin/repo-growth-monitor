@@ -7,9 +7,9 @@ import com.kholodilin.collector.contracts.CollectorProtocol.TrafficDay;
 import com.kholodilin.repogrowth.traffic.repository.TrafficJdbcRepository;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import lombok.RequiredArgsConstructor;
 
 /** Traffic-owned persistence for TRAFFIC / REFERRERS / POPULAR_PATHS snapshots. */
 @RequiredArgsConstructor

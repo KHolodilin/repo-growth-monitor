@@ -3,9 +3,9 @@ package com.kholodilin.repogrowth.collection.service;
 import com.kholodilin.repogrowth.collection.repository.GitHubBudgetJdbcRepository;
 import java.util.List;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
-import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
 @Service

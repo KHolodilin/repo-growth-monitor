@@ -14,10 +14,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
-import lombok.RequiredArgsConstructor;
 
 /** Personal cabinet: membership list, scoped refresh, and KPI dashboard (#254). View-only. */
 @RequiredArgsConstructor

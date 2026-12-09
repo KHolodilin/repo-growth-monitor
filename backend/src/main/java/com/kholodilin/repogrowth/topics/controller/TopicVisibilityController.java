@@ -4,12 +4,12 @@ import com.kholodilin.repogrowth.catalog.service.CompetitorCard;
 import com.kholodilin.repogrowth.topics.service.TopicCompetitorService;
 import com.kholodilin.repogrowth.topics.service.TopicVisibilityService;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import lombok.RequiredArgsConstructor;
 
 /**
  * Topic visibility and by-topic chart helpers. Watch CRUD/run/history by id live on resource

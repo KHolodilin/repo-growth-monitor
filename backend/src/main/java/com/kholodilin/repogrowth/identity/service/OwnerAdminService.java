@@ -4,9 +4,9 @@ import com.kholodilin.repogrowth.identity.model.OwnerAdminAssignment;
 import com.kholodilin.repogrowth.identity.repository.OwnerAdminJdbcRepository;
 import java.util.List;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
 @Service

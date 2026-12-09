@@ -5,8 +5,8 @@ import com.kholodilin.repogrowth.catalog.model.RepositoryHealthFacts;
 import com.kholodilin.repogrowth.catalog.repository.CompetitorProfileJdbcRepository;
 import com.kholodilin.repogrowth.catalog.service.CompetitorCard.CompetitorPoint;
 import java.util.List;
-import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 /** Catalog-owned competitor card assembly shared by search and topics. */
 @RequiredArgsConstructor

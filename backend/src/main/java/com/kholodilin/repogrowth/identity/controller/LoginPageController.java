@@ -5,13 +5,13 @@ import com.kholodilin.repogrowth.identity.model.GitHubOAuthRuntime;
 import com.kholodilin.repogrowth.identity.security.AuthProvider;
 import com.kholodilin.repogrowth.identity.security.GitHubAccessLoginRedirect;
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
 @Controller

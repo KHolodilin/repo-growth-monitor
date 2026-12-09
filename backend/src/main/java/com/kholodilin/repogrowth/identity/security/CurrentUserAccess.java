@@ -2,10 +2,10 @@ package com.kholodilin.repogrowth.identity.security;
 
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
-import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
 @Component

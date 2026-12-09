@@ -4,10 +4,10 @@ import com.kholodilin.repogrowth.identity.model.AuthSettings;
 import com.kholodilin.repogrowth.identity.model.GitHubOAuthMode;
 import com.kholodilin.repogrowth.identity.security.AuthProvider;
 import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
-import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
 @Component

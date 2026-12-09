@@ -4,6 +4,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.ResultDelivery;
 import com.kholodilin.repogrowth.collection.service.CollectorResultIngestion;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -11,7 +12,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import tools.jackson.databind.json.JsonMapper;
-import lombok.RequiredArgsConstructor;
 
 @RestController
 @ConditionalOnProperty(

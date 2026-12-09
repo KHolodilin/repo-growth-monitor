@@ -13,9 +13,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
-import lombok.RequiredArgsConstructor;
 
 /** Badge-side boundary for repository publication changes. */
 @RequiredArgsConstructor

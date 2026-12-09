@@ -1,8 +1,8 @@
 package com.kholodilin.repogrowth.credentials.service;
 
 import com.kholodilin.repogrowth.credentials.repository.CredentialJdbcRepository;
-import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 /**
  * Whether any non-revoked vault credential exists. Unlike {@link CredentialVault} this is wired

@@ -3,9 +3,9 @@ package com.kholodilin.repogrowth.collection.repository;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
-import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
 @Repository

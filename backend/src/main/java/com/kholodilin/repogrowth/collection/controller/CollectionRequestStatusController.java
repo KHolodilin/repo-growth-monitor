@@ -4,12 +4,12 @@ import com.kholodilin.repogrowth.collection.service.CollectionRequestStatusServi
 import com.kholodilin.repogrowth.identity.security.OwnerAccessPolicy;
 import java.util.Map;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import lombok.RequiredArgsConstructor;
 
 /**
  * Resource read for collection-request status (ТЗ {@code GET /collection-requests/{requestId}}).

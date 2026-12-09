@@ -8,9 +8,9 @@ import com.kholodilin.repogrowth.credentials.repository.UserRepositoryMembership
 import com.kholodilin.repogrowth.identity.service.PersonalCabinetSignals;
 import java.util.List;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
-import lombok.RequiredArgsConstructor;
 
 /** Personal repository membership for user cabinets (#254). View + credential binding only. */
 @RequiredArgsConstructor

@@ -7,8 +7,8 @@ import com.kholodilin.repogrowth.common.model.PublicationSettings;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 /** Catalog owner-directory reads for the resource API. */
 @RequiredArgsConstructor

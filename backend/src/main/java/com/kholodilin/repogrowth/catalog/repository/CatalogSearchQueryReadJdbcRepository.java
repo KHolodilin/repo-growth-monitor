@@ -1,8 +1,8 @@
 package com.kholodilin.repogrowth.catalog.repository;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
-import lombok.RequiredArgsConstructor;
 
 /**
  * Catalog-owned read of search_query counts for repository health. Reading a shared table does not

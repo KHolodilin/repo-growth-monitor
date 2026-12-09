@@ -1,11 +1,11 @@
 package com.kholodilin.repogrowth.collection.controller;
 
 import com.kholodilin.repogrowth.collection.service.SharedGitHubBudget;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
-import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
 @RestController

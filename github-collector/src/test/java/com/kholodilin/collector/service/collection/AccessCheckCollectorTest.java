@@ -115,11 +115,10 @@ class AccessCheckCollectorTest {
             startsWith("access-check-repos:"),
             eq(RepositoryPage.class),
             ArgumentMatchers.<Supplier<RepositoryPage>>any()))
-        .thenAnswer(
-            invocation -> {
-              Supplier<RepositoryPage> load = invocation.getArgument(3);
-              return load.get();
-            });
+        .thenAnswer(invocation -> {
+          Supplier<RepositoryPage> load = invocation.getArgument(3);
+          return load.get();
+        });
     when(github.accessibleRepositoriesPage(anyString(), any(), anyInt())).thenReturn(page);
   }
 
@@ -130,11 +129,10 @@ class AccessCheckCollectorTest {
             startsWith("access-check-views:"),
             eq(TrafficSeries.class),
             ArgumentMatchers.<Supplier<TrafficSeries>>any()))
-        .thenAnswer(
-            invocation -> {
-              Supplier<TrafficSeries> load = invocation.getArgument(3);
-              return load.get();
-            });
+        .thenAnswer(invocation -> {
+          Supplier<TrafficSeries> load = invocation.getArgument(3);
+          return load.get();
+        });
     when(github.views(anyString(), any())).thenReturn(new TrafficSeries(List.of()));
   }
 
@@ -145,11 +143,10 @@ class AccessCheckCollectorTest {
             startsWith("access-check-views:"),
             eq(TrafficSeries.class),
             ArgumentMatchers.<Supplier<TrafficSeries>>any()))
-        .thenAnswer(
-            invocation -> {
-              Supplier<TrafficSeries> load = invocation.getArgument(3);
-              return load.get();
-            });
+        .thenAnswer(invocation -> {
+          Supplier<TrafficSeries> load = invocation.getArgument(3);
+          return load.get();
+        });
     when(github.views(anyString(), any())).thenThrow(error);
   }
 
@@ -190,20 +187,18 @@ class AccessCheckCollectorTest {
             startsWith("access-check-repos:"),
             eq(RepositoryPage.class),
             ArgumentMatchers.<Supplier<RepositoryPage>>any()))
-        .thenAnswer(
-            invocation -> {
-              Supplier<RepositoryPage> load = invocation.getArgument(3);
-              return load.get();
-            });
+        .thenAnswer(invocation -> {
+          Supplier<RepositoryPage> load = invocation.getArgument(3);
+          return load.get();
+        });
     when(github.accessibleRepositoriesPage(anyString(), any(), anyInt()))
-        .thenAnswer(
-            invocation -> {
-              int current = page.incrementAndGet();
-              if (current == 1) {
-                return new RepositoryPage(List.of(repo("1", "Other")), true);
-              }
-              return new RepositoryPage(List.of(repo("2", "OWNER")), false);
-            });
+        .thenAnswer(invocation -> {
+          int current = page.incrementAndGet();
+          if (current == 1) {
+            return new RepositoryPage(List.of(repo("1", "Other")), true);
+          }
+          return new RepositoryPage(List.of(repo("2", "OWNER")), false);
+        });
     stubViewsOk();
     CollectionDraft draft = new CollectionDraft();
     collector.collect(context, "rgm", accessJob("owner"), draft);

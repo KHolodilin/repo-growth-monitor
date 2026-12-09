@@ -8,8 +8,8 @@ import com.kholodilin.repogrowth.common.model.PublicationSettings;
 import java.util.List;
 import java.util.Map;
 import java.util.function.LongPredicate;
-import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 /** Resolves pretty public paths onto canonical published owner/repository identities. */
 @RequiredArgsConstructor

@@ -1,9 +1,9 @@
 package com.kholodilin.repogrowth.identity.repository;
 
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
-import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
 @Repository

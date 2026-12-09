@@ -2,11 +2,11 @@ package com.kholodilin.repogrowth.search.controller;
 
 import com.kholodilin.repogrowth.search.service.SearchQueryService;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import lombok.RequiredArgsConstructor;
 
 /**
  * Batch search-visibility histories still consumed by repository charts. CRUD/run/history live on

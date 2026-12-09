@@ -8,8 +8,8 @@ import com.kholodilin.repogrowth.portfolio.service.PortfolioHighlightMath.Visito
 import com.kholodilin.repogrowth.search.service.SearchQueryService;
 import java.util.List;
 import java.util.Set;
-import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 @RequiredArgsConstructor
 @Service

@@ -7,10 +7,10 @@ import com.kholodilin.repogrowth.traffic.model.TrafficCollectionRun;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
-import lombok.RequiredArgsConstructor;
 
 /**
  * Read-only access to collection run/job rows for traffic-gap and last-collection projections.

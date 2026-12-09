@@ -6,8 +6,8 @@ import com.kholodilin.repogrowth.traffic.repository.TrafficCollectionReadJdbcRep
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 /** Collection run/job reads for traffic-gap and last-collection projections. */
 @RequiredArgsConstructor

@@ -7,11 +7,11 @@ import com.kholodilin.repogrowth.common.api.ApiSurface;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import lombok.RequiredArgsConstructor;
 
 /**
  * Catalog owner directory ({@link ApiSurface#RESOURCE}). Exact {@code login} supports F5; {@code

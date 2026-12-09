@@ -20,11 +20,11 @@ import com.kholodilin.repogrowth.events.repository.GrowthEventSettingJdbcReposit
 import com.kholodilin.repogrowth.events.repository.GrowthEventStateJdbcRepository;
 import java.util.List;
 import java.util.Objects;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
-import lombok.RequiredArgsConstructor;
 
 /** Events-owned persistence for GROWTH_EVENTS collector snapshots. */
 @RequiredArgsConstructor

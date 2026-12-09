@@ -5,8 +5,8 @@ import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import java.util.ArrayList;
 import java.util.List;
-import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 /** Filters repositories for public badge projections before aggregation, ranking, or totals. */
 @RequiredArgsConstructor

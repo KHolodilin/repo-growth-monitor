@@ -3,10 +3,10 @@ package com.kholodilin.repogrowth.collection.controller;
 import com.kholodilin.repogrowth.collection.service.GitHubAccessStatusService;
 import com.kholodilin.repogrowth.common.service.PlanningWindow;
 import java.time.format.DateTimeFormatter;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
 @RestController

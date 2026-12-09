@@ -4,8 +4,8 @@ import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.search.model.SearchQuery;
 import com.kholodilin.repogrowth.search.repository.SearchQueryJdbcRepository;
 import java.util.List;
-import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 /**
  * Collection-facing search query reads without pulling {@link SearchQueryService} (and its catalog

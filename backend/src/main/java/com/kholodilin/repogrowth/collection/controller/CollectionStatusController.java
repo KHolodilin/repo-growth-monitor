@@ -4,12 +4,12 @@ import com.kholodilin.repogrowth.collection.service.CollectionStatusService;
 import com.kholodilin.repogrowth.collection.service.CollectionStatusService.CollectionStatusResponse;
 import com.kholodilin.repogrowth.common.api.ApiSurface;
 import com.kholodilin.repogrowth.identity.security.OwnerAccessPolicy;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import lombok.RequiredArgsConstructor;
 
 /**
  * Compact collection status for header UI ({@link ApiSurface#RESOURCE}). Layout must not poll the

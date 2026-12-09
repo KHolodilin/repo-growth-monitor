@@ -3,6 +3,7 @@ package com.kholodilin.repogrowth.badges.controller;
 import com.kholodilin.repogrowth.badges.service.BadgeRateLimitedException;
 import com.kholodilin.repogrowth.badges.service.BadgeRedirectService;
 import java.net.URI;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -13,7 +14,6 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
-import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
 @RestController

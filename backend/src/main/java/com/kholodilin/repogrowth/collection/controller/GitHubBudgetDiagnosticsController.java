@@ -3,9 +3,9 @@ package com.kholodilin.repogrowth.collection.controller;
 import com.kholodilin.repogrowth.collection.service.GitHubBudgetDiagnosticsService;
 import java.util.List;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.*;
-import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
 @RestController

@@ -9,8 +9,8 @@ import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshotServ
 import com.kholodilin.repogrowth.badges.service.render.BadgeRenderModelFactory;
 import com.kholodilin.repogrowth.badges.service.render.SvgBadgeRendererRegistry;
 import com.kholodilin.repogrowth.common.model.period.Period;
-import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 /**
  * Admin Live preview always returns the same SVG image that README Markdown embeds. Public HTML

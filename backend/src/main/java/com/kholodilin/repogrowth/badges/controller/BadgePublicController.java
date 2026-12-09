@@ -8,6 +8,7 @@ import com.kholodilin.repogrowth.badges.service.BadgeRedirectService;
 import com.kholodilin.repogrowth.badges.service.BadgeWidgetService;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import java.net.URI;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -19,7 +20,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
 @RestController

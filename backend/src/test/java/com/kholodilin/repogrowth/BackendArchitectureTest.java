@@ -306,9 +306,9 @@ class BackendArchitectureTest {
           .resideInAPackage(CONTROLLER);
 
   /**
-   * Service-layer Spring beans use {@code @Service}, not bare {@code @Component}. {@code
-   * @ConditionalOnProperty} and other conditions stay on the type. ArchUnit treats {@code @Service}
-   * as distinct from bare {@code @Component} here (no meta-annotation match).
+   * Service-layer Spring beans use {@code @Service}, not bare {@code @Component}.
+   * {@code @ConditionalOnProperty} and other conditions stay on the type. ArchUnit treats
+   * {@code @Service} as distinct from bare {@code @Component} here (no meta-annotation match).
    */
   @ArchTest
   static final ArchRule serviceLayerDoesNotUseBareComponent =

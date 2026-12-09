@@ -7,8 +7,8 @@ import com.kholodilin.repogrowth.common.api.CollectionRunResponses.CollectionJob
 import com.kholodilin.repogrowth.common.api.CollectionRunResponses.CollectionRunResponse;
 import java.time.Instant;
 import java.util.List;
-import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 /**
  * Maps collection runs to API DTOs. Lives outside {@code CollectionRunResourceController} so

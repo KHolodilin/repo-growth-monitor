@@ -3,10 +3,10 @@ package com.kholodilin.repogrowth.topics.repository;
 import com.kholodilin.repogrowth.topics.model.TopicResult;
 import java.time.LocalDate;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
-import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
 @Repository

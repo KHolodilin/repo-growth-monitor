@@ -8,9 +8,9 @@ import com.kholodilin.repogrowth.search.repository.SearchResultJdbcRepository;
 import com.kholodilin.repogrowth.search.repository.SearchRunJdbcRepository;
 import java.util.ArrayList;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import lombok.RequiredArgsConstructor;
 
 /** Search-owned persistence for SEARCH_QUERY collector snapshots. */
 @RequiredArgsConstructor

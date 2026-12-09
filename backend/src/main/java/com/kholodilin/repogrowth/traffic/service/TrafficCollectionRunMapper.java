@@ -4,8 +4,8 @@ import com.kholodilin.repogrowth.common.api.CollectionRunResponses.CollectionJob
 import com.kholodilin.repogrowth.common.api.CollectionRunResponses.CollectionRunResponse;
 import com.kholodilin.repogrowth.traffic.model.TrafficCollectionJob;
 import com.kholodilin.repogrowth.traffic.model.TrafficCollectionRun;
-import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 /**
  * Maps a collection run to the {@code lastCollection} JSON shape. Uses the shared {@link

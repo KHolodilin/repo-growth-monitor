@@ -99,9 +99,7 @@ public final class AccessCheckCollector {
       }
     }
     if (last != null && last.hasNext()) {
-      log.error(
-          "Access check incomplete owner={} reason=repository_page_budget",
-          ownerLogin);
+      log.error("Access check incomplete owner={} reason=repository_page_budget", ownerLogin);
       throw new IncompleteObservationException();
     }
     return owned;
@@ -135,9 +133,7 @@ public final class AccessCheckCollector {
           permissionDenied++;
         } else if (!isRateLimited(ex)) {
           log.error(
-              "Access check probe failed repository={} cause={}",
-              repo.githubId(),
-              ex.toString());
+              "Access check probe failed repository={} cause={}", repo.githubId(), ex.toString());
           throw ex;
         }
       }
