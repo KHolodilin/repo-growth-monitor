@@ -19,6 +19,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
@@ -27,7 +28,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.core.io.support.ResourcePatternResolver;
+import org.springframework.core.io.support.ResourcePatternUtils;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 /**
  * Locks INFO start/finish per script and ERROR(+exception) on {@link DemoSqlScriptScanner}, {@link
@@ -107,7 +111,9 @@ class DemoSeedFailureLoggingTest {
 
   @Test
   void listEmptyLogsErrorWithDirectoryAndException() {
-    DemoSqlScriptScanner scanner = new DemoSqlScriptScanner();
+    DemoSqlScriptScanner scanner =
+        new DemoSqlScriptScanner(
+            ResourcePatternUtils.getResourcePatternResolver(new DefaultResourceLoader()));
 
     assertThatThrownBy(() -> scanner.list("fixtures/demo-discovery/nested/missing/"))
         .isInstanceOf(IllegalStateException.class);
@@ -129,7 +135,7 @@ class DemoSeedFailureLoggingTest {
     when(prepared.executeUpdate()).thenThrow(new SQLException("constraint"));
 
     assertThatThrownBy(() ->
-            new DemoSeedParameterInserter(dataSource)
+            new DemoSeedParameterInserter(new NamedParameterJdbcTemplate(dataSource))
                 .write(DemoSeedSettings.forLoad("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9))))
         .isInstanceOf(RuntimeException.class);
 
@@ -148,7 +154,7 @@ class DemoSeedFailureLoggingTest {
     when(connection.createStatement()).thenReturn(statement);
     when(statement.executeQuery(anyString())).thenReturn(empty);
     when(empty.next()).thenReturn(false);
-    DemoSeedSchemaWaiter schemaWaiter = new DemoSeedSchemaWaiter(dataSource);
+    DemoSeedSchemaWaiter schemaWaiter = new DemoSeedSchemaWaiter(dataSource, Clock.systemUTC());
 
     assertThatThrownBy(() -> schemaWaiter.waitForProductSchema(Duration.ofMillis(10)))
         .isInstanceOf(SQLException.class)
@@ -163,7 +169,7 @@ class DemoSeedFailureLoggingTest {
   void schemaWaitConnectionFailureLogsErrorWithGithubOwnerAndException() throws Exception {
     DataSource dataSource = mock(DataSource.class);
     when(dataSource.getConnection()).thenThrow(new SQLException("down"));
-    DemoSeedSchemaWaiter schemaWaiter = new DemoSeedSchemaWaiter(dataSource);
+    DemoSeedSchemaWaiter schemaWaiter = new DemoSeedSchemaWaiter(dataSource, Clock.systemUTC());
 
     assertThatThrownBy(() -> schemaWaiter.waitForProductSchema(Duration.ofSeconds(1)))
         .isInstanceOf(SQLException.class)

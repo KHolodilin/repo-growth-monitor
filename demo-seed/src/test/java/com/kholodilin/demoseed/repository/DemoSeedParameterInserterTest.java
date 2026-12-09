@@ -14,6 +14,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 class DemoSeedParameterInserterTest {
 
@@ -29,7 +30,7 @@ class DemoSeedParameterInserterTest {
 
     DemoSeedSettings settings =
         DemoSeedSettings.forLoad("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9));
-    new DemoSeedParameterInserter(dataSource).write(settings);
+    new DemoSeedParameterInserter(new NamedParameterJdbcTemplate(dataSource)).write(settings);
 
     verify(connection).prepareStatement(contains("INSERT INTO demo_seed_config"));
     verify(prepared).setString(1, "ui");
@@ -54,7 +55,7 @@ class DemoSeedParameterInserterTest {
 
     DemoSeedSettings settings =
         DemoSeedSettings.forLoad("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9));
-    assertThatThrownBy(() -> new DemoSeedParameterInserter(dataSource).write(settings))
+    assertThatThrownBy(() -> new DemoSeedParameterInserter(new NamedParameterJdbcTemplate(dataSource)).write(settings))
         .isInstanceOf(RuntimeException.class)
         .hasRootCauseInstanceOf(SQLException.class);
   }

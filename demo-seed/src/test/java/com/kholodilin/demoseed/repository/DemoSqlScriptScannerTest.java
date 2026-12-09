@@ -17,13 +17,20 @@ import java.util.jar.JarOutputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.core.io.support.ResourcePatternResolver;
+import org.springframework.core.io.support.ResourcePatternUtils;
 import org.springframework.util.StreamUtils;
 
 class DemoSqlScriptScannerTest {
 
-  private final DemoSqlScriptScanner scanner = new DemoSqlScriptScanner();
+  private final DemoSqlScriptScanner scanner = classpathScanner();
+
+  private static DemoSqlScriptScanner classpathScanner() {
+    return new DemoSqlScriptScanner(
+        ResourcePatternUtils.getResourcePatternResolver(new DefaultResourceLoader()));
+  }
 
   @Test
   void listReturnsFullClasspathPathsSortedByFilename() {
@@ -81,7 +88,7 @@ class DemoSqlScriptScannerTest {
     ClassLoader previous = Thread.currentThread().getContextClassLoader();
     Thread.currentThread().setContextClassLoader(null);
     try {
-      assertThat(new DemoSqlScriptScanner().list("fixtures/bootstrap/"))
+      assertThat(classpathScanner().list("fixtures/bootstrap/"))
           .contains("fixtures/bootstrap/00-config-schema.sql");
     } finally {
       Thread.currentThread().setContextClassLoader(previous);

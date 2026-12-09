@@ -11,7 +11,6 @@ import javax.sql.DataSource;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -24,11 +23,6 @@ public class DemoSeedSchemaWaiter {
 
   @NonNull private final DataSource dataSource;
   @NonNull private final Clock clock;
-
-  @Autowired
-  public DemoSeedSchemaWaiter(DataSource dataSource) {
-    this(dataSource, Clock.systemUTC());
-  }
 
   /**
    * Blocks until {@code public.github_owner} exists or {@code timeout} elapses.

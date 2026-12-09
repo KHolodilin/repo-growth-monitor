@@ -20,12 +20,14 @@ import com.kholodilin.demoseed.repository.DemoSqlScriptScanner;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 import org.springframework.transaction.interceptor.TransactionInterceptor;
@@ -112,9 +114,9 @@ class DemoSeedServiceWriteConfigTest {
     return new DemoSeedService(
         properties,
         scanner,
-        new DemoSeedSchemaWaiter(dataSource),
+        new DemoSeedSchemaWaiter(dataSource, Clock.systemUTC()),
         executor,
-        new DemoSeedParameterInserter(dataSource),
+        new DemoSeedParameterInserter(new NamedParameterJdbcTemplate(dataSource)),
         counts);
   }
 

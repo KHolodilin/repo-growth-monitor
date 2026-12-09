@@ -9,17 +9,14 @@ import java.util.TreeSet;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.ResourcePatternResolver;
-import org.springframework.core.io.support.ResourcePatternUtils;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
 /**
  * Lists classpath {@code *.sql} under a caller-supplied directory (filename order) via {@link
- * ResourcePatternUtils} / {@code classpath*:…/*.sql}. Returns full classpath locations built with
+ * ResourcePatternResolver} / {@code classpath*:…/*.sql}. Returns full classpath locations built with
  * {@link DemoClasspathPaths}. Sole place that {@code cleanPath} / trim / {@link Path#normalize}s
  * demo-seed script dirs; {@link DemoSqlScriptExecutor} runs the returned paths as-is.
  */
@@ -29,12 +26,6 @@ import org.springframework.util.StringUtils;
 public class DemoSqlScriptScanner {
 
   @NonNull private final ResourcePatternResolver resolver;
-
-  /** Boot default: classpath pattern resolver. Tests may pass a custom resolver. */
-  @Autowired
-  public DemoSqlScriptScanner() {
-    this(defaultResolver());
-  }
 
   /**
    * Discovers {@code *.sql} under {@code dir} and returns full classpath locations ({@code
@@ -68,9 +59,5 @@ public class DemoSqlScriptScanner {
       log.error("SQL fixture discovery failed under {}", cleaned, ex);
       throw new IllegalStateException("Could not list " + cleaned, ex);
     }
-  }
-
-  private static ResourcePatternResolver defaultResolver() {
-    return ResourcePatternUtils.getResourcePatternResolver(new DefaultResourceLoader());
   }
 }

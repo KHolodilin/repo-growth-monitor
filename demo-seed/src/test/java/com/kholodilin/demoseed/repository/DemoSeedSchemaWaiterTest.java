@@ -9,6 +9,7 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Clock;
 import java.time.Duration;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,7 +26,7 @@ class DemoSeedSchemaWaiterTest {
     dataSource = mock(DataSource.class);
     connection = mock(Connection.class);
     when(dataSource.getConnection()).thenReturn(connection);
-    schemaWaiter = new DemoSeedSchemaWaiter(dataSource);
+    schemaWaiter = new DemoSeedSchemaWaiter(dataSource, Clock.systemUTC());
   }
 
   @Test

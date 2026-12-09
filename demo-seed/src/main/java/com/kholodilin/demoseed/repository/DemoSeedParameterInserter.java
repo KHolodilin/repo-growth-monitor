@@ -2,11 +2,9 @@ package com.kholodilin.demoseed.repository;
 
 import com.kholodilin.demoseed.model.DemoSeedSettings;
 import java.util.Objects;
-import javax.sql.DataSource;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -30,12 +28,6 @@ public class DemoSeedParameterInserter {
       """;
 
   @NonNull private final NamedParameterJdbcTemplate jdbc;
-
-  /** Boot / tests can pass {@link DataSource}; wraps into {@link NamedParameterJdbcTemplate}. */
-  @Autowired
-  public DemoSeedParameterInserter(DataSource dataSource) {
-    this(new NamedParameterJdbcTemplate(Objects.requireNonNull(dataSource, "dataSource")));
-  }
 
   /** Binds {@link DemoSeedSettings} into one {@code demo_seed_config} row. */
   public void write(DemoSeedSettings settings) {
