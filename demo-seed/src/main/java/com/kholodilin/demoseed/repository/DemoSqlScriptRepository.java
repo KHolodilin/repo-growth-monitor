@@ -49,13 +49,9 @@ public class DemoSqlScriptRepository {
     this.resolver = Objects.requireNonNull(resolver, "resolver");
   }
 
-  public String fixturesDir() {
-    return fixturesDir;
-  }
-
   /**
-   * Discovers {@code *.sql} under {@link #fixturesDir()}, ignores non-SQL (e.g. README), sorts by
-   * filename.
+   * Discovers {@code *.sql} under the injected fixtures directory, ignores non-SQL (e.g. README),
+   * sorts by filename.
    */
   public List<String> listSqlScripts() {
     return listSqlScripts(fixturesDir);
@@ -138,24 +134,18 @@ public class DemoSqlScriptRepository {
     if (!StringUtils.hasText(classpathDir)) {
       throw new IllegalArgumentException("fixturesDir required");
     }
-    String cleaned = StringUtils.cleanPath(classpathDir.trim());
-    return cleaned.endsWith("/") ? cleaned : cleaned + "/";
+    return StringUtils.cleanPath(Path.of(classpathDir.trim()).normalize().toString());
   }
 
   /** {@code classpath*:&lt;dir&gt;/*.sql} via {@link Path} + {@link StringUtils#cleanPath}. */
-  private static String classpathSqlGlob(String normalizedDir) {
-    String relative =
-        StringUtils.cleanPath(Path.of(trimTrailingSlash(normalizedDir), "*.sql").toString());
+  private static String classpathSqlGlob(String dir) {
+    String relative = StringUtils.cleanPath(Path.of(dir, "*.sql").toString());
     return ResourcePatternResolver.CLASSPATH_ALL_URL_PREFIX + relative;
   }
 
-  /** Classpath child under a directory (no string-concat {@code dir + file}). */
-  private static String classpathChild(String normalizedDir, String fileName) {
+  /** Classpath child under a directory via {@link Path} + {@link StringUtils#cleanPath}. */
+  private static String classpathChild(String dir, String fileName) {
     return StringUtils.cleanPath(
-        StringUtils.applyRelativePath(normalizedDir, Objects.requireNonNull(fileName, "fileName")));
-  }
-
-  private static String trimTrailingSlash(String dir) {
-    return StringUtils.trimTrailingCharacter(dir, '/');
+        Path.of(dir, Objects.requireNonNull(fileName, "fileName")).toString());
   }
 }

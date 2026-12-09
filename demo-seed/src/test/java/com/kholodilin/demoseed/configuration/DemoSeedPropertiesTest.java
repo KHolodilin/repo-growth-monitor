@@ -22,7 +22,7 @@ class DemoSeedPropertiesTest {
   @Test
   void bindsDemoSeedFromApplicationYaml() {
     assertThat(properties.getFixturesDir()).isEqualTo("fixtures/demo/");
-    assertThat(properties.normalizedFixturesDir()).isEqualTo("fixtures/demo/");
+    assertThat(properties.normalizedFixturesDir()).isEqualTo("fixtures/demo");
     assertThat(properties.getPreset()).isEqualTo("ui");
     assertThat(properties.getSeed()).isEqualTo(1L);
     assertThat(properties.getHistoryDays()).isEqualTo(30);
@@ -32,16 +32,16 @@ class DemoSeedPropertiesTest {
   @Test
   void fieldDefaultsMatchPackagedYaml() {
     DemoSeedProperties defaults = new DemoSeedProperties();
-    assertThat(defaults.normalizedFixturesDir()).isEqualTo("fixtures/demo/");
+    assertThat(defaults.normalizedFixturesDir()).isEqualTo("fixtures/demo");
     assertThat(defaults.getPreset()).isEqualTo("ui");
     assertThat(defaults.getSeed()).isEqualTo(1L);
   }
 
   @Test
-  void normalizedFixturesDirAddsTrailingSlash() {
+  void normalizedFixturesDirUsesCleanPath() {
     DemoSeedProperties props = new DemoSeedProperties();
-    props.setFixturesDir("custom/fixtures");
-    assertThat(props.normalizedFixturesDir()).isEqualTo("custom/fixtures/");
+    props.setFixturesDir("custom/fixtures/");
+    assertThat(props.normalizedFixturesDir()).isEqualTo("custom/fixtures");
   }
 
   @Test

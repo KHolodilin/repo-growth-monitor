@@ -1,5 +1,6 @@
 package com.kholodilin.demoseed.configuration;
 
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -93,13 +94,12 @@ public class DemoSeedProperties {
     this.schemaWaitSeconds = schemaWaitSeconds;
   }
 
-  /** Fixtures classpath directory with a trailing {@code /}. */
+  /** Fixtures classpath directory via {@link Path#normalize} + {@link StringUtils#cleanPath}. */
   public String normalizedFixturesDir() {
     if (!StringUtils.hasText(fixturesDir)) {
       throw new IllegalArgumentException("demo-seed.fixtures-dir required");
     }
-    String trimmed = fixturesDir.trim();
-    return trimmed.endsWith("/") ? trimmed : trimmed + "/";
+    return StringUtils.cleanPath(Path.of(fixturesDir.trim()).normalize().toString());
   }
 
   /** Snapshot used by the seed service (demo params only). */

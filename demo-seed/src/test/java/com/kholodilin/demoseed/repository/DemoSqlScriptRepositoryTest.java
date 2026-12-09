@@ -48,14 +48,17 @@ class DemoSqlScriptRepositoryTest {
             "50-events.sql",
             "seed.sql");
     for (String file : repository.listSqlScripts()) {
-      assertThat(repository.readClasspath(repository.fixturesDir() + file)).isNotBlank();
+      assertThat(
+              repository.readClasspath(
+                  Path.of("fixtures/demo", file).toString().replace('\\', '/')))
+          .isNotBlank();
     }
   }
 
   @Test
-  void fixturesDirNormalizesTrailingSlash() {
-    assertThat(new DemoSqlScriptRepository("fixtures/demo").fixturesDir())
-        .isEqualTo("fixtures/demo/");
+  void trailingSlashAndBareDirResolveSameScripts() {
+    assertThat(new DemoSqlScriptRepository("fixtures/demo/").listSqlScripts())
+        .isEqualTo(new DemoSqlScriptRepository("fixtures/demo").listSqlScripts());
   }
 
   @Test
