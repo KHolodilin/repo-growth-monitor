@@ -1,14 +1,33 @@
+# demo-seed oneshot (Spring Boot, web none).
+# ${ENV:default} = use environment variable ENV when set, otherwise the literal after the colon.
+# Nested forms like ${A:${B:x}} try A, then B, then fall back to x.
+
 spring:
   main:
+    # No embedded web server — JDBC seed then exit.
     web-application-type: none
   datasource:
+    # JDBC URL for Boot DataSource auto-config (standard spring.datasource.*).
+    # PGHOST / PGPORT — Postgres host and port (Compose service defaults: postgres:5432).
+    # PGDATABASE, else POSTGRES_DB, else repogrowth_mock — database name.
     url: jdbc:postgresql://${PGHOST:postgres}:${PGPORT:5432}/${PGDATABASE:${POSTGRES_DB:repogrowth_mock}}
+    # Prefer SPRING_DATASOURCE_USERNAME, else PGUSER, else POSTGRES_USER, else postgres.
     username: ${SPRING_DATASOURCE_USERNAME:${PGUSER:${POSTGRES_USER:postgres}}}
+    # Prefer SPRING_DATASOURCE_PASSWORD, else PGPASSWORD, else POSTGRES_PASSWORD, else postgres.
     password: ${SPRING_DATASOURCE_PASSWORD:${PGPASSWORD:${POSTGRES_PASSWORD:postgres}}}
 
+# Bound to DemoSeedProperties (prefix demo-seed). Optional overrides:
+#   demo-seed.user-count / owner-count / repository-count / base-date (ISO-8601 date)
+# may be set via env/SPRING_APPLICATION_JSON when using generated presets.
 demo-seed:
+  # Classpath directory of *.sql fixtures (trailing slash optional; code normalizes it).
   fixtures-dir: fixtures/demo/
+  # Seed mode: ui (fixed SQL catalog) or generated. Override: DEMO_PRESET.
   preset: ${DEMO_PRESET:ui}
+  # RNG / labeling seed for generated mode. Override: DEMO_SEED (default 1).
   seed: ${DEMO_SEED:1}
+  # History window length in days for generated series. Override: DEMO_HISTORY_DAYS.
   history-days: ${DEMO_HISTORY_DAYS:30}
+  # Seconds to poll for product schema (github_owner) before loading. 0 = skip wait.
+  # Override: DEMO_SCHEMA_WAIT_SECONDS.
   schema-wait-seconds: ${DEMO_SCHEMA_WAIT_SECONDS:180}
