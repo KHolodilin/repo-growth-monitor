@@ -51,7 +51,7 @@ public class DemoSeedService {
     }
 
     String bootstrapDir = properties.normalizedBootstrapDir();
-    for (String file : catalog.listBootstrapScripts()) {
+    for (String file : catalog.list(bootstrapDir)) {
       log.info("demo-seed: script start (bootstrap) {}", file);
       try {
         scripts.execute(bootstrapDir, file);
@@ -72,7 +72,7 @@ public class DemoSeedService {
     }
 
     String fixturesDir = properties.normalizedFixturesDir();
-    for (String file : catalog.listFixtureScripts()) {
+    for (String file : catalog.list(fixturesDir)) {
       log.info("demo-seed: script start (fixtures) {}", file);
       try {
         scripts.execute(fixturesDir, file);

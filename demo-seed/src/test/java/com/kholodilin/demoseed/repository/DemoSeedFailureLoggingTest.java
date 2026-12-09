@@ -94,10 +94,10 @@ class DemoSeedFailureLoggingTest {
   void discoverLogsErrorWithDirectoryAndException() throws Exception {
     ResourcePatternResolver resolver = mock(ResourcePatternResolver.class);
     when(resolver.getResources(anyString())).thenThrow(new IOException("boom"));
-    DemoSqlScriptCatalog catalog =
-        new DemoSqlScriptCatalog("fixtures/bootstrap/", "fixtures/demo/", resolver);
+    DemoSqlScriptCatalog catalog = new DemoSqlScriptCatalog(resolver);
 
-    assertThatThrownBy(catalog::listFixtureScripts).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> catalog.list("fixtures/demo/"))
+        .isInstanceOf(IllegalStateException.class);
 
     ILoggingEvent error = last(catalogLogs, Level.ERROR);
     assertThat(error.getFormattedMessage()).contains("SQL fixture discovery failed under");
@@ -106,10 +106,9 @@ class DemoSeedFailureLoggingTest {
 
   @Test
   void discoverEmptyLogsErrorWithDirectoryAndException() {
-    DemoSqlScriptCatalog catalog =
-        new DemoSqlScriptCatalog("fixtures/bootstrap/", "fixtures/demo/");
+    DemoSqlScriptCatalog catalog = new DemoSqlScriptCatalog();
 
-    assertThatThrownBy(() -> catalog.listSqlScripts("fixtures/demo-discovery/nested/missing/"))
+    assertThatThrownBy(() -> catalog.list("fixtures/demo-discovery/nested/missing/"))
         .isInstanceOf(IllegalStateException.class);
 
     ILoggingEvent error = last(catalogLogs, Level.ERROR);

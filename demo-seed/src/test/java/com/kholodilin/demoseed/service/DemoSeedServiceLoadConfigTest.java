@@ -51,13 +51,15 @@ class DemoSeedServiceLoadConfigTest {
     when(connection.prepareStatement(contains("INSERT INTO demo_seed_config"))).thenReturn(insert);
     when(insert.executeUpdate()).thenReturn(1);
 
+    DemoSeedProperties properties = new DemoSeedProperties();
     DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
-    when(catalog.listBootstrapScripts()).thenReturn(List.of("00-config-schema.sql"));
-    when(catalog.listFixtureScripts()).thenReturn(List.of("05-users.sql"));
+    when(catalog.list(properties.normalizedBootstrapDir()))
+        .thenReturn(List.of("00-config-schema.sql"));
+    when(catalog.list(properties.normalizedFixturesDir())).thenReturn(List.of("05-users.sql"));
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     when(counts.count()).thenReturn(new SeedCounts(1L, 1L, 1L));
 
-    DemoSeedService service = transactionalService(dataSource, catalog, counts);
+    DemoSeedService service = transactionalService(dataSource, properties, catalog, counts);
 
     LocalDate baseDate = LocalDate.of(2026, 6, 1);
     DemoSeedSettings settings =
@@ -78,8 +80,8 @@ class DemoSeedServiceLoadConfigTest {
     order.verify(insert).executeUpdate();
     order.verify(connection).createStatement();
 
-    verify(catalog).listBootstrapScripts();
-    verify(catalog).listFixtureScripts();
+    verify(catalog).list(properties.normalizedBootstrapDir());
+    verify(catalog).list(properties.normalizedFixturesDir());
     verify(counts).count();
     assertThat(settings.preset()).isEqualTo("generated");
     assertThat(settings.seed()).isEqualTo(42L);
@@ -91,8 +93,10 @@ class DemoSeedServiceLoadConfigTest {
   }
 
   private static DemoSeedService transactionalService(
-      DataSource dataSource, DemoSqlScriptCatalog catalog, DemoSeedCountRepository counts) {
-    DemoSeedProperties properties = new DemoSeedProperties();
+      DataSource dataSource,
+      DemoSeedProperties properties,
+      DemoSqlScriptCatalog catalog,
+      DemoSeedCountRepository counts) {
     DemoSqlScriptExecutor executor =
         transactional(new DemoSqlScriptExecutor(dataSource), dataSource);
     return new DemoSeedService(

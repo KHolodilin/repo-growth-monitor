@@ -32,9 +32,7 @@ public final class DemoSeedTestSupport {
   public static DemoSeedService service(DataSource dataSource, DemoSeedProperties properties) {
     Objects.requireNonNull(dataSource, "dataSource");
     Objects.requireNonNull(properties, "properties");
-    String bootstrapDir = properties.normalizedBootstrapDir();
-    String fixturesDir = properties.normalizedFixturesDir();
-    DemoSqlScriptCatalog catalog = new DemoSqlScriptCatalog(bootstrapDir, fixturesDir);
+    DemoSqlScriptCatalog catalog = new DemoSqlScriptCatalog();
     DemoSqlScriptExecutor executor =
         transactional(new DemoSqlScriptExecutor(dataSource), dataSource);
     return new DemoSeedService(
