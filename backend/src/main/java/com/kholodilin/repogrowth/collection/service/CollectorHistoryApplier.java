@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
+import com.kholodilin.repogrowth.collection.util.CollectorSuccessApplier;
 
 /**
  * Collection orchestration for successful/failed collector results. Delegates persistence to

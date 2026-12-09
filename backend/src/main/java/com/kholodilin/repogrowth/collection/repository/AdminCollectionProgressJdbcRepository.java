@@ -3,7 +3,6 @@ package com.kholodilin.repogrowth.collection.repository;
 import com.kholodilin.repogrowth.collection.model.AdminCollectionTask;
 import java.util.List;
 import java.util.Map;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -13,8 +12,8 @@ public class AdminCollectionProgressJdbcRepository {
 
   private final NamedParameterJdbcTemplate jdbc;
 
-  public AdminCollectionProgressJdbcRepository(JdbcTemplate jdbc) {
-    this.jdbc = new NamedParameterJdbcTemplate(jdbc);
+  public AdminCollectionProgressJdbcRepository(NamedParameterJdbcTemplate jdbc) {
+    this.jdbc = jdbc;
   }
 
   public List<AdminCollectionTask> activeTasks(List<Long> repositoryIds) {

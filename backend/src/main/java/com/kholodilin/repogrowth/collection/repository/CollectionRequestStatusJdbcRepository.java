@@ -16,9 +16,10 @@ public class CollectionRequestStatusJdbcRepository {
   private final JdbcTemplate jdbc;
   private final NamedParameterJdbcTemplate namedJdbc;
 
-  public CollectionRequestStatusJdbcRepository(JdbcTemplate jdbc) {
+  public CollectionRequestStatusJdbcRepository(
+      JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc) {
     this.jdbc = jdbc;
-    this.namedJdbc = new NamedParameterJdbcTemplate(jdbc);
+    this.namedJdbc = namedJdbc;
   }
 
   public List<Map<String, Object>> findRequest(

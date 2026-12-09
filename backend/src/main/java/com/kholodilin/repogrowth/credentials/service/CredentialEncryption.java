@@ -1,5 +1,8 @@
 package com.kholodilin.repogrowth.credentials.service;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 import com.kholodilin.repogrowth.credentials.model.CredentialVaultSettings;
 import com.kholodilin.repogrowth.credentials.model.EncryptedCredential;
 import java.nio.charset.StandardCharsets;
@@ -9,6 +12,8 @@ import javax.crypto.*;
 import javax.crypto.spec.*;
 
 /** AES-256-GCM with per-write random nonce and row-bound authenticated metadata. */
+@Service
+@ConditionalOnProperty(name = "rgm.credentials.enabled", havingValue = "true")
 public final class CredentialEncryption {
 
   private final Map<String, SecretKeySpec> keys = new HashMap<>();

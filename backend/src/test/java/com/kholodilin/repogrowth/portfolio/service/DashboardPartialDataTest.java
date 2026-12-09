@@ -1,11 +1,12 @@
 package com.kholodilin.repogrowth.portfolio.service;
 
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.PortfolioStats;
-import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.StatsPoint;
-import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.TrafficLeader;
-import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.TrafficPoint;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.PortfolioStats;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.StatsPoint;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.TrafficLeader;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.TrafficPoint;
 import com.kholodilin.repogrowth.stats.model.RepositoryStatDay;
 import com.kholodilin.repogrowth.traffic.model.RepositoryDayTotals;
 import java.time.LocalDate;

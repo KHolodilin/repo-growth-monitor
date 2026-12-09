@@ -8,6 +8,9 @@ import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
+import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
+import com.kholodilin.repogrowth.badges.util.TopRepositoriesSvgGeometry;
+import com.kholodilin.repogrowth.badges.util.TopRepositoriesRowRenderer;
 
 /**
  * Appendix A6 Top repositories SVG: 360px ranked list with summary, same-row comparison bars, and

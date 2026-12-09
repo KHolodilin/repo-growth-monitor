@@ -1,5 +1,8 @@
 package com.kholodilin.repogrowth.badges.service.render;
 
+import com.kholodilin.repogrowth.badges.util.PortfolioChartLabels;
+
+import static com.kholodilin.repogrowth.badges.util.PortfolioChartLabels.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
@@ -14,24 +17,24 @@ class PortfolioChartLabelsTest {
 
   @Test
   void yLabelsClampLevelsAndFormatThousands() {
-    assertThat(PortfolioChartLabels.yLabels(null, false)).isEmpty();
-    assertThat(PortfolioChartLabels.yLabels(List.of(), true)).isEmpty();
+    assertThat(yLabels(null, false)).isEmpty();
+    assertThat(yLabels(List.of(), true)).isEmpty();
 
     List<ChartPoint> levels =
         List.of(
             new ChartPoint(LocalDate.of(2024, 1, 1), 2500),
             new ChartPoint(LocalDate.of(2024, 1, 2), 500));
-    assertThat(PortfolioChartLabels.yLabels(levels, false)).containsExactly("0", "1.3k", "2.5k");
+    assertThat(yLabels(levels, false)).containsExactly("0", "1.3k", "2.5k");
 
     List<ChartPoint> negativeGains =
         List.of(
             new ChartPoint(LocalDate.of(2024, 1, 1), -40),
             new ChartPoint(LocalDate.of(2024, 1, 2), -5));
-    assertThat(PortfolioChartLabels.yLabels(negativeGains, true))
+    assertThat(yLabels(negativeGains, true))
         .containsExactly("-40", "-20", "0");
 
     List<ChartPoint> flatZero = List.of(new ChartPoint(LocalDate.of(2024, 1, 1), 0));
-    assertThat(PortfolioChartLabels.yLabels(flatZero, false)).containsExactly("0", "1");
+    assertThat(yLabels(flatZero, false)).containsExactly("0", "1");
   }
 
   @Test
@@ -84,19 +87,19 @@ class PortfolioChartLabelsTest {
         List.of(
             new ChartPoint(LocalDate.of(2024, 2, 1), 1000),
             new ChartPoint(LocalDate.of(2024, 2, 2), 2000));
-    assertThat(PortfolioChartLabels.yLabels(positiveLevels, false))
+    assertThat(yLabels(positiveLevels, false))
         .containsExactly("0", "1k", "2k");
-    assertThat(PortfolioChartLabels.yLabels(positiveLevels, true)).containsExactly("0", "1k", "2k");
+    assertThat(yLabels(positiveLevels, true)).containsExactly("0", "1k", "2k");
 
     List<ChartPoint> flatPositive = List.of(new ChartPoint(LocalDate.of(2024, 2, 1), 7));
     // min clamps to 0 while max stays 7, so the axis still emits three ticks
-    assertThat(PortfolioChartLabels.yLabels(flatPositive, false)).containsExactly("0", "3", "7");
+    assertThat(yLabels(flatPositive, false)).containsExactly("0", "3", "7");
 
     List<ChartPoint> nearThousand =
         List.of(
             new ChartPoint(LocalDate.of(2024, 2, 1), 0),
             new ChartPoint(LocalDate.of(2024, 2, 2), 1500));
-    assertThat(PortfolioChartLabels.yLabels(nearThousand, false))
+    assertThat(yLabels(nearThousand, false))
         .containsExactly("0", "750", "1.5k");
   }
 

@@ -1,29 +1,27 @@
 package com.kholodilin.repogrowth.badges.service.metrics;
 
+import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.config.ProfileBadgeConfig;
 import com.kholodilin.repogrowth.badges.service.BadgePublicFilter;
 import com.kholodilin.repogrowth.catalog.model.Repository;
-import com.kholodilin.repogrowth.stats.service.StatsKpiResponse;
+import com.kholodilin.repogrowth.stats.model.StatsKpiResponse;
 import com.kholodilin.repogrowth.stats.service.StatsReadService;
 import com.kholodilin.repogrowth.stats.service.StatsReadService.StatsHistoryResponse;
-import com.kholodilin.repogrowth.traffic.service.TrafficKpiResponse;
+import com.kholodilin.repogrowth.traffic.model.TrafficKpiResponse;
 import com.kholodilin.repogrowth.traffic.service.TrafficReadService;
 import com.kholodilin.repogrowth.traffic.service.TrafficReadService.DailyHistoryResponse;
 import java.util.List;
 
+@Service
+@RequiredArgsConstructor
 /** Loads owner KPI/history sources for profile badge metrics. */
-final class BadgeOwnerMetricsSources {
+public class BadgeOwnerMetricsSources {
   private final StatsReadService stats;
   private final TrafficReadService traffic;
   private final BadgePublicFilter publicFilter;
 
-  BadgeOwnerMetricsSources(
-      StatsReadService stats, TrafficReadService traffic, BadgePublicFilter publicFilter) {
-    this.stats = stats;
-    this.traffic = traffic;
-    this.publicFilter = publicFilter;
-  }
 
   record Loaded(
       StatsKpiResponse statsKpi,
@@ -31,7 +29,7 @@ final class BadgeOwnerMetricsSources {
       StatsHistoryResponse statsHistory,
       DailyHistoryResponse trafficHistory) {}
 
-  Loaded load(
+  public Loaded load(
       long ownerId,
       List<Repository> scoped,
       String periodWire,

@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
 
 class SvgRenderersMutationTest {
   private final StatisticsCardSvgRenderer cards = new StatisticsCardSvgRenderer();

@@ -1,40 +1,27 @@
 package com.kholodilin.repogrowth.badges.service;
 
+import lombok.RequiredArgsConstructor;
 import com.kholodilin.repogrowth.badges.model.BadgeRecord;
 import com.kholodilin.repogrowth.badges.model.BadgesSettings;
 import com.kholodilin.repogrowth.badges.repository.BadgeJdbcRepository;
 import com.kholodilin.repogrowth.badges.service.tracking.BadgeClickTracker;
-import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.AppSettings;
 import io.github.bucket4j.Bucket;
 import io.github.bucket4j.ConsumptionProbe;
 import java.net.URI;
 import org.springframework.stereotype.Service;
+import com.kholodilin.repogrowth.badges.model.BadgeRateLimitedException;
 
 @Service
+@RequiredArgsConstructor
 public class BadgeRedirectService {
   private final BadgeJdbcRepository badges;
   private final BadgeClickTracker clickTracker;
   private final AppSettings appSettings;
   private final BadgesSettings badgesSettings;
-  private final Bucket rateLimit;
+  private final Bucket badgesPublicRateLimit;
   private final BadgeRedirectDestination destinations;
-
-  public BadgeRedirectService(
-      BadgeJdbcRepository badges,
-      RepositoryService repositories,
-      BadgeClickTracker clickTracker,
-      AppSettings appSettings,
-      BadgesSettings badgesSettings,
-      Bucket badgesPublicRateLimit) {
-    this.badges = badges;
-    this.clickTracker = clickTracker;
-    this.appSettings = appSettings;
-    this.badgesSettings = badgesSettings;
-    this.rateLimit = badgesPublicRateLimit;
-    this.destinations = new BadgeRedirectDestination(repositories);
-  }
 
   public URI redirect(String publicId, boolean trackClick) {
     consumeRateLimit();
@@ -70,7 +57,7 @@ public class BadgeRedirectService {
   }
 
   private void consumeRateLimit() {
-    ConsumptionProbe probe = rateLimit.tryConsumeAndReturnRemaining(1);
+    ConsumptionProbe probe = badgesPublicRateLimit.tryConsumeAndReturnRemaining(1);
     if (!probe.isConsumed()) {
       long seconds = Math.max(1L, probe.getNanosToWaitForRefill() / 1_000_000_000L);
       throw new BadgeRateLimitedException(seconds);

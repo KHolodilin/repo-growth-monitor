@@ -1,5 +1,7 @@
 package com.kholodilin.repogrowth.badges.service;
 
+import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 import com.kholodilin.repogrowth.administration.service.PublicationService;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.BadgeConfig;
@@ -9,18 +11,15 @@ import com.kholodilin.repogrowth.common.api.ApiException;
 import java.util.List;
 import java.util.Set;
 
+@Service
+@RequiredArgsConstructor
 /** Ensures required public publication modules exist for a badge config. */
-final class BadgePublicationConfigValidator {
+public class BadgePublicationConfigValidator {
   private final PublicationService publication;
   private final BadgePublicationDependencyResolver dependencies;
 
-  BadgePublicationConfigValidator(
-      PublicationService publication, BadgePublicationDependencyResolver dependencies) {
-    this.publication = publication;
-    this.dependencies = dependencies;
-  }
 
-  void validate(BadgeType type, BadgeConfig config, long ownerId, Long repositoryId) {
+  public void validate(BadgeType type, BadgeConfig config, long ownerId, Long repositoryId) {
     List<Set<BadgePublicationDependencyResolver.Module>> groups = dependencies.sourceGroups(config);
     if (groups.isEmpty()) {
       return;

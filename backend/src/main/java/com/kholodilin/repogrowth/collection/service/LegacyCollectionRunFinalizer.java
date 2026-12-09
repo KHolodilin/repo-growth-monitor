@@ -8,7 +8,6 @@ import java.util.Map;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -26,9 +25,9 @@ public class LegacyCollectionRunFinalizer {
   private final TransactionTemplate tx;
 
   public LegacyCollectionRunFinalizer(
-      CollectorHistoryJdbcRepository history, PlatformTransactionManager tm) {
+      CollectorHistoryJdbcRepository history, TransactionTemplate tx) {
+    this.tx = tx;
     this.history = history;
-    this.tx = new TransactionTemplate(tm);
   }
 
   /** Map orchestration task failure onto the matching legacy collection_job row when applicable. */

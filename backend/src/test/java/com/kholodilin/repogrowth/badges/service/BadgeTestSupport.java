@@ -7,7 +7,7 @@ import com.kholodilin.repogrowth.badges.model.config.BadgeConfig;
 import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
 import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
-import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshot;
+import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import java.time.Clock;
 import java.time.Instant;

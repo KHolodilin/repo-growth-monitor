@@ -13,9 +13,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
+import com.kholodilin.repogrowth.collection.util.CollectorResultIdentity;
+import com.kholodilin.repogrowth.collection.util.CollectorResultValidator;
 
 @Slf4j
 @Service
@@ -33,12 +34,12 @@ public class CollectorResultIngestion {
 
   public CollectorResultIngestion(
       CollectorResultIngestionJdbcRepository ingestion,
-      PlatformTransactionManager tm,
+      TransactionTemplate tx,
       @Qualifier("rgmIdempotency") IdempotencyService idempotency,
       CollectorHistoryApplier history,
       JsonMapper json) {
+    this.tx = tx;
     this.ingestion = ingestion;
-    this.tx = new TransactionTemplate(tm);
     this.idempotency = idempotency;
     this.history = history;
     this.json = json;

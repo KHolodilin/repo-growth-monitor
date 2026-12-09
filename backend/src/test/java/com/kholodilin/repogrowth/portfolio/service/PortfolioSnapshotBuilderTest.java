@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.portfolio.service;
 
+import com.kholodilin.repogrowth.portfolio.util.PortfolioSnapshotBuilder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 

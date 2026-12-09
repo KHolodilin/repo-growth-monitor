@@ -15,7 +15,7 @@ import com.kholodilin.repogrowth.collection.repository.CollectionJobJdbcReposito
 import com.kholodilin.repogrowth.collection.repository.CollectionRunJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.events.repository.GrowthEventJdbcRepository;
-import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.DashboardState;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.DashboardState;
 import com.kholodilin.repogrowth.search.repository.SearchQueryJdbcRepository;
 import com.kholodilin.repogrowth.search.repository.SearchRunJdbcRepository;
 import com.kholodilin.repogrowth.stats.repository.StatsJdbcRepository;
@@ -36,6 +36,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
 
 class PortfolioDashboardIT extends AbstractPostgresTest {
 

@@ -22,7 +22,7 @@ import com.kholodilin.repogrowth.collection.model.CollectionRun;
 import com.kholodilin.repogrowth.collection.model.CollectionRunStatus;
 import com.kholodilin.repogrowth.collection.service.CollectionTrafficProbe;
 import com.kholodilin.repogrowth.common.service.PlanningWindow;
-import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.Highlights;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.Highlights;
 import com.kholodilin.repogrowth.stats.service.StatsReadService;
 import com.kholodilin.repogrowth.traffic.model.LatestTrafficDate;
 import com.kholodilin.repogrowth.traffic.model.PathSnapshot;

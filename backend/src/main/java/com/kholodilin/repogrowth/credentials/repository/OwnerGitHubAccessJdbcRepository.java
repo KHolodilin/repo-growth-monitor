@@ -9,6 +9,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import com.kholodilin.repogrowth.credentials.util.GitHubAccessCheckSql;
 
 @RequiredArgsConstructor
 @Repository

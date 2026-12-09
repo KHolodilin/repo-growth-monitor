@@ -22,7 +22,7 @@ import com.kholodilin.repogrowth.badges.model.render.ViewCounterModel;
 import com.kholodilin.repogrowth.badges.repository.BadgeConfigCodec;
 import com.kholodilin.repogrowth.badges.repository.BadgeJdbcRepository;
 import com.kholodilin.repogrowth.badges.service.export.EmbedCodeExporter;
-import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshot;
+import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshotService;
 import com.kholodilin.repogrowth.badges.service.render.BadgeRenderModelFactory;
 import com.kholodilin.repogrowth.badges.service.render.SvgBadgeRendererRegistry;
@@ -45,6 +45,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
+import com.kholodilin.repogrowth.badges.model.BadgeRateLimitedException;
 
 class BadgeImageRedirectExportExtendedTest {
   @Test
@@ -63,18 +64,7 @@ class BadgeImageRedirectExportExtendedTest {
                 Bandwidth.builder().capacity(1).refillGreedy(1, Duration.ofMinutes(10)).build())
             .build();
     BadgeImageService service =
-        new BadgeImageService(
-            badges,
-            codec,
-            validator,
-            snapshots,
-            models,
-            renderers,
-            tracker,
-            cache,
-            bucket,
-            new AtomicLong(1),
-            new BadgesSettings(null, 1, Duration.ofMinutes(10), 20, 30));
+        new BadgeImageService(new BadgePublicRenderDependencies(badges, codec, validator, snapshots, models, tracker, bucket), renderers, cache, new AtomicLong(1), new BadgesSettings(null, 1, Duration.ofMinutes(10), 20, 30));
 
     BadgeRecord published =
         new BadgeRecord(
@@ -124,24 +114,13 @@ class BadgeImageRedirectExportExtendedTest {
         .isInstanceOf(ApiException.class);
 
     BadgeImageService ok =
-        new BadgeImageService(
-            badges,
-            codec,
-            validator,
-            snapshots,
-            models,
-            renderers,
-            tracker,
-            cache,
-            Bucket.builder()
+        new BadgeImageService(new BadgePublicRenderDependencies(badges, codec, validator, snapshots, models, tracker, Bucket.builder()
                 .addLimit(
                     Bandwidth.builder()
                         .capacity(10)
                         .refillGreedy(10, Duration.ofMinutes(1))
                         .build())
-                .build(),
-            new AtomicLong(1),
-            new BadgesSettings(null, 10, Duration.ofMinutes(1), 10_000, 30));
+                .build()), renderers, cache, new AtomicLong(1), new BadgesSettings(null, 10, Duration.ofMinutes(1), 10_000, 30));
     when(renderers.render(eq(BadgeType.VIEW_COUNTER), any())).thenReturn("<svg>ok</svg>");
     doThrow(new RuntimeException("analytics")).when(tracker).track(2L);
     assertThat(ok.image("p1", BadgeTheme.DARK, Period.D7, true).svg()).contains("ok");
@@ -153,18 +132,7 @@ class BadgeImageRedirectExportExtendedTest {
             .build();
     empty.tryConsume(1);
     BadgeImageService limited =
-        new BadgeImageService(
-            badges,
-            codec,
-            validator,
-            snapshots,
-            models,
-            renderers,
-            tracker,
-            cache,
-            empty,
-            new AtomicLong(1),
-            new BadgesSettings(null, 10, Duration.ofMinutes(1), 10_000, 30));
+        new BadgeImageService(new BadgePublicRenderDependencies(badges, codec, validator, snapshots, models, tracker, empty), renderers, cache, new AtomicLong(1), new BadgesSettings(null, 10, Duration.ofMinutes(1), 10_000, 30));
     assertThatThrownBy(() -> limited.image("p1", null, null, false))
         .isInstanceOf(BadgeRateLimitedException.class);
   }
@@ -180,13 +148,7 @@ class BadgeImageRedirectExportExtendedTest {
                 Bandwidth.builder().capacity(100).refillGreedy(100, Duration.ofMinutes(1)).build())
             .build();
     BadgeRedirectService service =
-        new BadgeRedirectService(
-            badges,
-            repositories,
-            clicks,
-            new AppSettings("UTC", "https://app.example/", null),
-            new BadgesSettings("https://override.example/", 100, Duration.ofMinutes(1), 1000, 30),
-            bucket);
+        new BadgeRedirectService(badges, clicks, new AppSettings("UTC", "https://app.example/", null), new BadgesSettings("https://override.example/", 100, Duration.ofMinutes(1), 1000, 30), bucket, new BadgeRedirectDestination(repositories));
 
     when(repositories.owner(1L))
         .thenReturn(
@@ -331,13 +293,7 @@ class BadgeImageRedirectExportExtendedTest {
             .build();
     empty.tryConsume(1);
     BadgeRedirectService limited =
-        new BadgeRedirectService(
-            badges,
-            repositories,
-            clicks,
-            new AppSettings("UTC", null, null),
-            new BadgesSettings(null, 1, Duration.ofHours(1), 1000, 30),
-            empty);
+        new BadgeRedirectService(badges, clicks, new AppSettings("UTC", null, null), new BadgesSettings(null, 1, Duration.ofHours(1), 1000, 30), empty, new BadgeRedirectDestination(repositories));
     assertThatThrownBy(() -> limited.redirect("v1", false))
         .isInstanceOf(BadgeRateLimitedException.class);
   }

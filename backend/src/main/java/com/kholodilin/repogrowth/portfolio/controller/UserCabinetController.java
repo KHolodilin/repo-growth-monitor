@@ -2,7 +2,7 @@ package com.kholodilin.repogrowth.portfolio.controller;
 
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.security.OwnerAccessPolicy;
-import com.kholodilin.repogrowth.portfolio.service.DashboardResponse;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
 import com.kholodilin.repogrowth.portfolio.service.UserCabinetService;
 import com.kholodilin.repogrowth.portfolio.service.UserCabinetService.MembershipRepositoryResponse;
 import com.kholodilin.repogrowth.portfolio.service.UserCabinetService.RefreshResponse;

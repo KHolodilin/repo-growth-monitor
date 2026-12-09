@@ -9,7 +9,6 @@ import java.time.*;
 import java.util.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -31,13 +30,13 @@ public class AssignmentRecovery {
 
   public AssignmentRecovery(
       AssignmentRecoveryJdbcRepository recovery,
-      PlatformTransactionManager tm,
+      TransactionTemplate tx,
       OrchestrationSettings settings,
       RecoverySettings recoverySettings,
       JsonMapper json,
       LegacyCollectionRunFinalizer legacyRuns) {
+    this.tx = tx;
     this.recovery = recovery;
-    this.tx = new TransactionTemplate(tm);
     this.settings = settings;
     this.recoverySettings = recoverySettings;
     this.json = json;

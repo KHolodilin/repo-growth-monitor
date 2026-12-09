@@ -16,7 +16,7 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standal
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.service.BadgeConfigValidator;
 import com.kholodilin.repogrowth.badges.service.BadgeImageService;
-import com.kholodilin.repogrowth.badges.service.BadgeRateLimitedException;
+import com.kholodilin.repogrowth.badges.model.BadgeRateLimitedException;
 import com.kholodilin.repogrowth.badges.service.BadgeRedirectService;
 import com.kholodilin.repogrowth.badges.service.BadgeWidgetService;
 import com.kholodilin.repogrowth.common.api.GlobalExceptionHandler;

@@ -25,7 +25,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -36,15 +36,16 @@ class AssignmentRecoveryTest {
   private static final UUID ATTEMPT = UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
 
   private AssignmentRecoveryJdbcRepository recoveryRepo;
-  private PlatformTransactionManager tm;
+  private TransactionTemplate tx;
   private AssignmentRecovery recovery;
   private JsonMapper json;
 
   @BeforeEach
   void setUp() {
     recoveryRepo = mock(AssignmentRecoveryJdbcRepository.class);
-    tm = mock(PlatformTransactionManager.class);
-    when(tm.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
+    tx = mock(TransactionTemplate.class);
+    when(tx.execute(any())).thenAnswer(inv -> inv.getArgument(0, org.springframework.transaction.support.TransactionCallback.class).doInTransaction(new SimpleTransactionStatus()));
+    doAnswer(inv -> { inv.getArgument(0, java.util.function.Consumer.class).accept(new SimpleTransactionStatus()); return null; }).when(tx).executeWithoutResult(any());
     json = JsonMapper.builder().build();
     OrchestrationSettings settings =
         new OrchestrationSettings(
@@ -76,7 +77,7 @@ class AssignmentRecoveryTest {
             true, Duration.ofMinutes(1), Duration.ofSeconds(30), Duration.ofMinutes(2), 3, 10, 3);
     recovery =
         new AssignmentRecovery(
-            recoveryRepo, tm, settings, policy, json, mock(LegacyCollectionRunFinalizer.class));
+            recoveryRepo, tx, settings, policy, json, mock(LegacyCollectionRunFinalizer.class));
     when(recoveryRepo.clockTimestamp()).thenReturn(NOW);
   }
 
@@ -124,7 +125,7 @@ class AssignmentRecoveryTest {
     recovery =
         new AssignmentRecovery(
             recoveryRepo,
-            tm,
+            tx,
             new OrchestrationSettings(
                 true,
                 "default",

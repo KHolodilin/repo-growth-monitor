@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -31,7 +33,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 
 class CredentialVaultCoreTest {
@@ -44,8 +46,9 @@ class CredentialVaultCoreTest {
   @BeforeEach
   void setUp() {
     credentials = mock(CredentialJdbcRepository.class);
-    PlatformTransactionManager tm = mock(PlatformTransactionManager.class);
-    when(tm.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
+    TransactionTemplate tx = mock(TransactionTemplate.class);
+    when(tx.execute(any())).thenAnswer(inv -> inv.getArgument(0, org.springframework.transaction.support.TransactionCallback.class).doInTransaction(new SimpleTransactionStatus()));
+    lenient().doAnswer(inv -> { inv.getArgument(0, java.util.function.Consumer.class).accept(new SimpleTransactionStatus()); return null; }).when(tx).executeWithoutResult(any());
     byte[] key = new byte[32];
     for (int i = 0; i < key.length; i++) {
       key[i] = (byte) i;
@@ -53,8 +56,8 @@ class CredentialVaultCoreTest {
     String encoded = Base64.getEncoder().encodeToString(key);
     CredentialVaultSettings settings =
         new CredentialVaultSettings(true, "k1", Map.of("k1", encoded), Duration.ofMinutes(5));
-    vault = new CredentialVault(credentials, tm, settings, clock);
     encryption = new CredentialEncryption(settings);
+    vault = new CredentialVault(credentials, tx, settings, encryption, clock);
   }
 
   @Test

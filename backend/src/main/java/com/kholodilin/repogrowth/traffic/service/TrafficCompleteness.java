@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Set;
+import com.kholodilin.repogrowth.traffic.util.PortfolioTrafficCompleteness;
 
 /**
  * A stored zero is a real zero. A missing row is not a zero. The collection run is for today.

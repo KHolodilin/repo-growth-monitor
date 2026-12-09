@@ -6,6 +6,8 @@ import com.kholodilin.repogrowth.badges.model.render.BadgeRenderModel;
 import com.kholodilin.repogrowth.badges.model.render.CompactBadgeModel;
 import com.kholodilin.repogrowth.badges.model.render.MetricLine;
 import org.springframework.stereotype.Service;
+import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
+import com.kholodilin.repogrowth.badges.util.GitHubMarkSvg;
 
 @Service
 public class CompactBadgeSvgRenderer {

@@ -1,7 +1,7 @@
 package com.kholodilin.repogrowth.stats.service;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.kholodilin.repogrowth.common.api.PeriodParser;
+import com.kholodilin.repogrowth.common.util.PeriodParser;
 import com.kholodilin.repogrowth.common.model.kpi.DataStatus;
 import com.kholodilin.repogrowth.common.model.kpi.KpiChange;
 import com.kholodilin.repogrowth.common.model.kpi.KpiScope;
@@ -24,6 +24,8 @@ import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import com.kholodilin.repogrowth.stats.model.StatsKpiResponse;
+import com.kholodilin.repogrowth.stats.util.OwnerStatsHistoryBuilder;
 
 /**
  * Resource-API Stats reads. Stars/forks/watchers/contributors are tip levels at period end — not

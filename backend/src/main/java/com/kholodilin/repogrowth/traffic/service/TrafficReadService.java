@@ -3,7 +3,7 @@ package com.kholodilin.repogrowth.traffic.service;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.api.CollectionRunResponses;
-import com.kholodilin.repogrowth.common.api.PeriodParser;
+import com.kholodilin.repogrowth.common.util.PeriodParser;
 import com.kholodilin.repogrowth.common.model.GrowthMath;
 import com.kholodilin.repogrowth.common.model.kpi.Coverage;
 import com.kholodilin.repogrowth.common.model.kpi.DataStatus;
@@ -43,6 +43,8 @@ import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import com.kholodilin.repogrowth.traffic.model.TrafficKpiResponse;
+import com.kholodilin.repogrowth.traffic.util.OwnerDailyHistoryAggregator;
 
 /**
  * Resource-API Traffic reads: typed KPI, daily series, referrers/paths snapshots and rolling-window

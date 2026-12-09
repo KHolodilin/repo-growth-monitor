@@ -20,7 +20,7 @@ import com.kholodilin.repogrowth.badges.model.render.CompactBadgeModel;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
 import com.kholodilin.repogrowth.badges.repository.BadgeConfigCodec;
 import com.kholodilin.repogrowth.badges.repository.BadgeJdbcRepository;
-import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshot;
+import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshotService;
 import com.kholodilin.repogrowth.badges.service.render.BadgeRenderModelFactory;
 import com.kholodilin.repogrowth.badges.service.render.TopRepositoriesHtmlRenderer;
@@ -36,6 +36,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
+import com.kholodilin.repogrowth.badges.model.BadgeRateLimitedException;
 
 class BadgeWidgetServiceTest {
   BadgeJdbcRepository badges;
@@ -62,8 +63,7 @@ class BadgeWidgetServiceTest {
                 Bandwidth.builder().capacity(10).refillGreedy(10, Duration.ofMinutes(1)).build())
             .build();
     service =
-        new BadgeWidgetService(
-            badges, codec, validator, snapshots, models, htmlRenderer, loadTracker, bucket);
+        new BadgeWidgetService(new BadgePublicRenderDependencies(badges, codec, validator, snapshots, models, loadTracker, bucket), htmlRenderer);
   }
 
   @Test
@@ -173,8 +173,7 @@ class BadgeWidgetServiceTest {
             .build();
     empty.tryConsume(1);
     BadgeWidgetService throttled =
-        new BadgeWidgetService(
-            badges, codec, validator, snapshots, models, htmlRenderer, loadTracker, empty);
+        new BadgeWidgetService(new BadgePublicRenderDependencies(badges, codec, validator, snapshots, models, loadTracker, empty), htmlRenderer);
     assertThatThrownBy(() -> throttled.widget("pub", null, null, false))
         .isInstanceOf(BadgeRateLimitedException.class);
   }

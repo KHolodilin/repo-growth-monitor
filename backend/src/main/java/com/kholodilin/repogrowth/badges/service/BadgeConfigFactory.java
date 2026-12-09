@@ -5,6 +5,7 @@ import com.kholodilin.repogrowth.badges.model.config.BadgeConfig;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import java.util.List;
 import org.springframework.stereotype.Service;
+import com.kholodilin.repogrowth.badges.util.BadgeConfigBuilders;
 
 /** Builds typed {@link BadgeConfig} from admin request fields. */
 @Service

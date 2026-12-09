@@ -29,6 +29,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.ObjectProvider;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
 
 @ExtendWith(MockitoExtension.class)
 class UserCabinetServiceTest {

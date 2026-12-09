@@ -5,10 +5,10 @@ import com.kholodilin.repogrowth.collection.model.CollectionProgressOverlay.JobV
 import com.kholodilin.repogrowth.collection.service.AdminCollectionProgress;
 import com.kholodilin.repogrowth.identity.security.CurrentUserAccess;
 import com.kholodilin.repogrowth.identity.security.OwnerAccessPolicy;
-import com.kholodilin.repogrowth.portfolio.service.DashboardResponse;
-import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.ActiveCollection;
-import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.JobStatus;
-import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.RepositoryRow;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.ActiveCollection;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.JobStatus;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.RepositoryRow;
 import com.kholodilin.repogrowth.portfolio.service.PortfolioDashboardService;
 import java.util.ArrayList;
 import java.util.List;

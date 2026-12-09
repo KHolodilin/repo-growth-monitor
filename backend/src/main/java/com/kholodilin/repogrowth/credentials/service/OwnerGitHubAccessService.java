@@ -18,8 +18,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import com.kholodilin.repogrowth.credentials.util.GitHubAccessCheckMapping;
 
 @Service
 @ConditionalOnProperty(name = "rgm.credentials.enabled", havingValue = "true")
@@ -37,13 +37,13 @@ public class OwnerGitHubAccessService {
       OwnerGitHubAccessJdbcRepository checks,
       OwnerAdminService ownerAdmins,
       @Lazy @Autowired(required = false) AccessCheckJobScheduler accessCheckJobs,
-      PlatformTransactionManager tm,
+      TransactionTemplate tx,
       Clock clock) {
+    this.tx = tx;
     this.vault = vault;
     this.checks = checks;
     this.ownerAdmins = ownerAdmins;
     this.accessCheckJobs = accessCheckJobs;
-    this.tx = new TransactionTemplate(tm);
     this.clock = clock;
   }
 

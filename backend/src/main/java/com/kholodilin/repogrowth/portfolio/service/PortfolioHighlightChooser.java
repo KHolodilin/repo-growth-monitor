@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.portfolio.service;
 
-import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.RankHighlight;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.RankHighlight;
 import com.kholodilin.repogrowth.search.model.SuccessfulRank;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
 
 /** Selects strongest rise / worst drop rank highlights. */
 final class PortfolioHighlightChooser {

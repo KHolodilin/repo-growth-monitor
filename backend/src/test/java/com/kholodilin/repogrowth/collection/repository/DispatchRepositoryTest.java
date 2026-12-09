@@ -1,12 +1,12 @@
 package com.kholodilin.repogrowth.collection.repository;
 
+import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import com.kholodilin.collector.contracts.CollectorProtocol;
-import com.kholodilin.collector.contracts.CollectorProtocol.JobAccepted;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobState;
 import com.kholodilin.repogrowth.collection.model.DispatchClaim;
 import com.kholodilin.repogrowth.collection.model.DispatchError;
@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
-import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -36,9 +36,10 @@ class DispatchRepositoryTest {
   @BeforeEach
   void setUp() {
     jdbc = mock(JdbcTemplate.class);
-    PlatformTransactionManager tm = mock(PlatformTransactionManager.class);
-    when(tm.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
-    repo = new DispatchRepository(jdbc, tm, JsonMapper.builder().build());
+    TransactionTemplate tx = mock(TransactionTemplate.class);
+    when(tx.execute(any())).thenAnswer(inv -> inv.getArgument(0, org.springframework.transaction.support.TransactionCallback.class).doInTransaction(new SimpleTransactionStatus()));
+    doAnswer(inv -> { inv.getArgument(0, java.util.function.Consumer.class).accept(new SimpleTransactionStatus()); return null; }).when(tx).executeWithoutResult(any());
+    repo = new DispatchRepository(jdbc, tx, JsonMapper.builder().build());
   }
 
   @Test
@@ -76,14 +77,8 @@ class DispatchRepositoryTest {
     when(jdbc.update(contains("RETRY"), any(Object[].class))).thenReturn(1);
     assertThat(repo.failed(claim, DispatchError.TRANSPORT, true, Duration.ofSeconds(1))).isTrue();
 
-    JobAccepted accepted =
-        new JobAccepted(
-            CollectorProtocol.VERSION,
-            UUID.randomUUID(),
-            JOB,
-            ATTEMPT,
-            JobState.ACCEPTED,
-            Instant.EPOCH);
+    DispatchSendResult.Accepted accepted =
+        new DispatchSendResult.Accepted(JOB, ATTEMPT, UUID.randomUUID(), Instant.EPOCH);
     when(jdbc.queryForList(contains("FOR UPDATE OF r"), eq(Long.class), eq(JOB)))
         .thenReturn(List.of(1L));
     when(jdbc.queryForList(contains("collection_task WHERE public_id"), eq(Long.class), eq(JOB)))

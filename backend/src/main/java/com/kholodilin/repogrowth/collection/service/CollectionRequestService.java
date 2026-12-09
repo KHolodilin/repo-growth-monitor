@@ -17,9 +17,9 @@ import java.time.*;
 import java.util.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
+import com.kholodilin.repogrowth.collection.model.CollectionTaskSpec;
 
 @Service
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
@@ -32,12 +32,6 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
 
   public record ScheduledCounts(int repositories, int queries, int watches) {}
 
-  @org.springframework.beans.factory.annotation.Autowired(required = false)
-  private com.kholodilin.repogrowth.credentials.service.CredentialVault credentialVault;
-
-  @org.springframework.beans.factory.annotation.Autowired(required = false)
-  private CollectorNodeMonitor nodeMonitor;
-
   private final CollectionRequestJdbcRepository requests;
   private final TransactionTemplate tx;
   private final OrchestrationSettings settings;
@@ -47,19 +41,23 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
   private final GrowthEventApply growthEvents;
   private final JsonMapper json;
   private final CollectorSearchSettings search;
+  private final CollectionRequestCreation creation;
+  private final CollectionCredentialGate credentialGate;
 
   public CollectionRequestService(
       CollectionRequestJdbcRepository requests,
-      PlatformTransactionManager tm,
+      TransactionTemplate tx,
       OrchestrationSettings settings,
       CatalogSnapshotApply catalog,
       SearchCollectionSupport searchQueries,
       TopicWatchSync watchSync,
       GrowthEventApply growthEvents,
       JsonMapper json,
-      CollectorSearchSettings search) {
+      CollectorSearchSettings search,
+      CollectionRequestCreation creation,
+      CollectionCredentialGate credentialGate) {
+    this.tx = tx;
     this.requests = requests;
-    this.tx = new TransactionTemplate(tm);
     this.settings = settings;
     this.catalog = catalog;
     this.searchQueries = searchQueries;
@@ -67,19 +65,8 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
     this.growthEvents = growthEvents;
     this.json = json;
     this.search = search == null ? new CollectorSearchSettings("best_match", "desc") : search;
-  }
-
-  private CollectionRequestCreation creation() {
-    return new CollectionRequestCreation(
-        requests,
-        settings,
-        searchQueries,
-        watchSync,
-        growthEvents,
-        json,
-        search,
-        id -> credentialVault == null ? null : credentialVault.scope(id),
-        key -> nodeMonitor == null || nodeMonitor.eligible(key));
+    this.creation = creation;
+    this.credentialGate = credentialGate;
   }
 
   public Created manual(long repositoryId, LocalDate date) {
@@ -133,7 +120,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
           .toList();
     }
     // Empty install: discover from vault credentials without inventing a seed repository.
-    if (credentialVault == null) throw CollectionRequestCreation.discoveryCredentialRequired();
+    if (!credentialGate.vaultAvailable()) throw CollectionRequestCreation.discoveryCredentialRequired();
     var refs =
         requests.activeCredentialRefs().stream()
             // Personal cabinets discover via /api/v1/me/... — admin refresh must not burn user
@@ -167,7 +154,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
 
   /** Credential-scoped discovery for a personal user cabinet (single {@code user-{id}} ref). */
   public Created refreshForCredential(String credentialRef, LocalDate date) {
-    if (credentialVault == null) throw CollectionRequestCreation.discoveryCredentialRequired();
+    if (!credentialGate.vaultAvailable()) throw CollectionRequestCreation.discoveryCredentialRequired();
     if (credentialRef == null || credentialRef.isBlank())
       throw CollectionRequestCreation.discoveryCredentialRequired();
     return createCredentialDiscovery(credentialRef, date);
@@ -178,8 +165,8 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
    * vault.scope()} / default-ref auto-bind.
    */
   public Created manualForCredential(long repositoryId, LocalDate date, String credentialRef) {
-    if (credentialVault == null) throw CollectionRequestCreation.discoveryCredentialRequired();
-    AuthorizationScope authority = credentialVault.discoveryScope(credentialRef);
+    if (!credentialGate.vaultAvailable()) throw CollectionRequestCreation.discoveryCredentialRequired();
+    AuthorizationScope authority = credentialGate.discoveryScope(credentialRef);
     Created created = create(repositoryId, date, null, false, null, authority);
     repairIncompatibleSearchSortTips(repositoryId, date);
     return created;
@@ -188,17 +175,17 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
   private Created createCredentialDiscovery(String credentialRef, LocalDate date) {
     return tx.execute(status -> {
       requests.advisoryLock(Objects.hash("discover", credentialRef));
-      AuthorizationScope authority = credentialVault.discoveryScope(credentialRef);
+      AuthorizationScope authority = credentialGate.discoveryScope(credentialRef);
       var existing = requests.activeCredentialDiscovery(credentialRef);
       if (!existing.isEmpty()) {
         var row = existing.getFirst();
         long request = ((Number) row.get("id")).longValue();
         if (requests.countDiscoverTasks(request) > 0)
-          return creation().response(request, (UUID) row.get("public_id"), true);
+          return creation.response(request, (UUID) row.get("public_id"), true);
         appendCredentialDiscovery(request, authority, date);
-        return creation().response(request, (UUID) row.get("public_id"), true);
+        return creation.response(request, (UUID) row.get("public_id"), true);
       }
-      var assigned = creation().ensureCollectorNode(settings.defaultPool(), credentialRef);
+      var assigned = creation.ensureCollectorNode(settings.defaultPool(), credentialRef);
       Long nodeId = assigned.id();
       UUID requestId = UUID.randomUUID();
       Long request = requests.insertCredentialRequest(requestId, date, credentialRef);
@@ -246,7 +233,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
           OrchestrationSettings.endpoint(assigned.node()),
           json.writeValueAsString(envelope),
           deadline);
-      return creation().response(request, requestId, false);
+      return creation.response(request, requestId, false);
     });
   }
 
@@ -299,8 +286,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
 
   public Created searchCommand(long id, LocalDate date) {
     var query = searchQueries.require(id);
-    CollectionRequestCreation creation = creation();
-    Created created =
+        Created created =
         create(
             query.repositoryId(),
             date,
@@ -314,8 +300,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
   }
 
   public Created searchAllCommand(long id, LocalDate date) {
-    CollectionRequestCreation creation = creation();
-    var specs =
+        var specs =
         searchQueries.listByRepository(id).stream()
             .filter(q -> q.enabled())
             .map(q ->
@@ -346,15 +331,14 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
                     watch.resultLimit(),
                     watch.sort(),
                     watch.sortOrder(),
-                    creation().topicsPublic(watch.repositoryId())))));
+                    creation.topicsPublic(watch.repositoryId())))));
   }
 
   public Created topicsCommand(long id, String scope, LocalDate date) {
     if (!Set.of("all", "language").contains(scope))
       throw ApiException.validation("Topic scope must be all or language");
     watchSync.sync(id);
-    CollectionRequestCreation creation = creation();
-    var specs =
+        var specs =
         watchSync.listEnabledByRepository(id, scope.equals("all")).stream()
             .map(w ->
                 new CollectionTaskSpec(
@@ -394,7 +378,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
       List<CollectionTaskSpec> requested,
       AuthorizationScope authorityOverride) {
     return tx.execute(status ->
-        creation().create(repositoryId, date, triggerKey, refresh, requested, authorityOverride));
+        creation.create(repositoryId, date, triggerKey, refresh, requested, authorityOverride));
   }
 
   /**
@@ -413,8 +397,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
       LocalDate requestDate = (LocalDate) active.getFirst().get("business_date");
       List<LocalDate> tips =
           requests.incompatibleSearchTipDates(repositoryId, asOf.minusDays(14), asOf);
-      CollectionRequestCreation creation = creation();
-      for (LocalDate tip : tips) {
+            for (LocalDate tip : tips) {
         for (var query : searchQueries.listByRepository(repositoryId)) {
           if (!query.enabled() || !needsStarsRepair(query.id(), tip)) continue;
           creation.append(

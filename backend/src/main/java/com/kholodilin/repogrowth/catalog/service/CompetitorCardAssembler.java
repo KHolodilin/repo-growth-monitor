@@ -3,10 +3,11 @@ package com.kholodilin.repogrowth.catalog.service;
 import com.kholodilin.repogrowth.catalog.model.CompetitorProfile;
 import com.kholodilin.repogrowth.catalog.model.RepositoryHealthFacts;
 import com.kholodilin.repogrowth.catalog.repository.CompetitorProfileJdbcRepository;
-import com.kholodilin.repogrowth.catalog.service.CompetitorCard.CompetitorPoint;
+import com.kholodilin.repogrowth.catalog.model.CompetitorCard.CompetitorPoint;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import com.kholodilin.repogrowth.catalog.model.CompetitorCard;
 
 /** Catalog-owned competitor card assembly shared by search and topics. */
 @RequiredArgsConstructor

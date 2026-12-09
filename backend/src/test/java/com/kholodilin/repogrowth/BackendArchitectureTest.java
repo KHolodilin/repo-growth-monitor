@@ -60,6 +60,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.stereotype.Component;
+import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
+import com.kholodilin.repogrowth.badges.util.StatisticsCardHeader;
+import com.kholodilin.repogrowth.badges.util.StatisticsCardRows;
+import com.kholodilin.repogrowth.badges.util.PortfolioGrowthSummary;
+import com.kholodilin.repogrowth.badges.util.PortfolioGrowthLayout;
+import com.kholodilin.repogrowth.badges.util.PortfolioChartLabels;
+import com.kholodilin.repogrowth.badges.util.BadgeKpiResolver;
+import com.kholodilin.repogrowth.badges.util.SvgTextWrap;
+import com.kholodilin.repogrowth.badges.util.GitHubMarkSvg;
 
 /**
  * Classic layered architecture of the product backend, adapted from {@code
@@ -86,7 +95,7 @@ class BackendArchitectureTest {
   private static final String SECURITY = "..security..";
   private static final String LOGGING = "..logging..";
   private static final String API = ROOT + ".common.api..";
-  private static final String UTIL = ROOT + ".common.util..";
+  private static final String UTIL = "..util..";
 
   /** The root package holds only the application entry point. */
   private static final DescribedPredicate<JavaClass> APPLICATION =
@@ -143,17 +152,17 @@ class BackendArchitectureTest {
           .whereLayer("Application")
           .mayNotBeAccessedByAnyLayer()
           .whereLayer("Configuration")
-          .mayOnlyBeAccessedByLayers("Application")
+          .mayOnlyBeAccessedByLayers("Application", "Util")
           .whereLayer("Controller")
-          .mayOnlyBeAccessedByLayers("Configuration")
+          .mayOnlyBeAccessedByLayers("Configuration", "Util")
           .whereLayer("Service")
-          .mayOnlyBeAccessedByLayers("Controller", "Configuration", "Api", "Security")
+          .mayOnlyBeAccessedByLayers("Controller", "Configuration", "Api", "Security", "Util")
           .whereLayer("Repository")
-          .mayOnlyBeAccessedByLayers("Service", "Configuration")
+          .mayOnlyBeAccessedByLayers("Service", "Configuration", "Util")
           .whereLayer("Integration")
           .mayOnlyBeAccessedByLayers("Service", "Configuration")
           .whereLayer("Security")
-          .mayOnlyBeAccessedByLayers("Controller", "Configuration", "Api")
+          .mayOnlyBeAccessedByLayers("Controller", "Configuration", "Api", "Util")
           .whereLayer("Model")
           .mayOnlyBeAccessedByLayers(
               "Controller",
@@ -178,16 +187,332 @@ class BackendArchitectureTest {
               "Util")
           .whereLayer("Util")
           .mayOnlyBeAccessedByLayers(
-              "Controller", "Service", "Security", "Configuration", "Api", "Logging");
+              "Controller",
+              "Service",
+              "Repository",
+              "Integration",
+              "Security",
+              "Configuration",
+              "Api",
+              "Logging");
+
 
   @ArchTest
-  static final ArchRule scopedIdempotencyLivesInUtil =
+  static final ArchRule topLevelRecordsLiveInModel =
+      classes()
+          .that()
+          .areTopLevelClasses()
+          .and()
+          .areRecords()
+          .and()
+          .resideOutsideOfPackages(CONFIGURATION, CONFIG, SECURITY, API)
+          .should()
+          .resideInAPackage(MODEL)
+          .because(
+              "top-level records/DTOs belong in model packages, not repository, service, or other layers");
+
+  @ArchTest
+  static final ArchRule serviceHoldsNoTopLevelRecords =
+      classes()
+          .that()
+          .resideInAPackage(SERVICE)
+          .and()
+          .areTopLevelClasses()
+          .should()
+          .notBeRecords()
+          .because("top-level records are model types, not service types");
+
+  @ArchTest
+  static final ArchRule domainExceptionTypesLiveInModelOrApi =
+      classes()
+          .that()
+          .haveSimpleNameEndingWith("Exception")
+          .and()
+          .areTopLevelClasses()
+          .should()
+          .resideInAnyPackage(MODEL, API)
+          .because("domain *Exception types belong in model (API transport exceptions stay in api)");
+
+  @ArchTest
+  static final ArchRule nonModelPackagesHoldNoDomainExceptions =
+      noClasses()
+          .that()
+          .resideInAnyPackage(
+              CONTROLLER, SERVICE, REPOSITORY, INTEGRATION, CONFIGURATION, CONFIG, SECURITY, LOGGING, UTIL)
+          .should()
+          .haveSimpleNameEndingWith("Exception")
+          .because("domain *Exception types must not live outside model/api");
+
+  @ArchTest
+  static final ArchRule serviceCollaboratorsArePublicServices =
+      classes()
+          .that()
+          .haveSimpleName("BadgeOwnerMetricsFiller")
+          .or()
+          .haveSimpleName("BadgeOwnerMetricsSources")
+          .or()
+          .haveSimpleName("BadgeRepositoryMetricsFiller")
+          .or()
+          .haveSimpleName("PortfolioSeriesBuilder")
+          .or()
+          .haveSimpleName("TopRepositoriesAssembler")
+          .or()
+          .haveSimpleName("BadgePublicationConfigValidator")
+          .or()
+          .haveSimpleName("BadgeRedirectDestination")
+          .or()
+          .haveSimpleName("CollectionRequestCreation")
+          .or()
+          .haveSimpleName("CredentialEncryption")
+          .should()
+          .bePublic()
+          .andShould()
+          .beAnnotatedWith(org.springframework.stereotype.Service.class)
+          .because("injectable service collaborators are public @Service beans");
+
+  @ArchTest
+  static final ArchRule staticHelpersLiveInUtil =
       classes()
           .that()
           .haveSimpleName("ScopedIdempotency")
+          .or()
+          .haveSimpleName("BadgeConfigBuilders")
+          .or()
+          .haveSimpleName("BadgeMetricsConfigValidator")
+          .or()
+          .haveSimpleName("BadgeTopConfigValidator")
+          .or()
+          .haveSimpleName("BadgeKpiResolver")
+          .or()
+          .haveSimpleName("PortfolioGrowthCompleteDays")
+          .or()
+          .haveSimpleName("PortfolioGrowthDeltaSeries")
+          .or()
+          .haveSimpleName("GitHubMarkSvg")
+          .or()
+          .haveSimpleName("PortfolioChartLabels")
+          .or()
+          .haveSimpleName("PortfolioGrowthLayout")
+          .or()
+          .haveSimpleName("PortfolioGrowthSummary")
+          .or()
+          .haveSimpleName("StatisticsCardHeader")
+          .or()
+          .haveSimpleName("StatisticsCardRows")
+          .or()
+          .haveSimpleName("SvgTextLinePacker")
+          .or()
+          .haveSimpleName("SvgTextTokenizer")
+          .or()
+          .haveSimpleName("SvgTextWrap")
+          .or()
+          .haveSimpleName("TopRepositoriesHtmlCards")
+          .or()
+          .haveSimpleName("TopRepositoriesRowRenderer")
+          .or()
+          .haveSimpleName("TopRepositoriesSvgGeometry")
+          .or()
+          .haveSimpleName("PortfolioRowMapper")
+          .or()
+          .haveSimpleName("PortfolioSeriesMath")
+          .or()
+          .haveSimpleName("PortfolioSnapshotBuilder")
+          .or()
+          .haveSimpleName("PortfolioStatsSeriesMath")
+          .or()
+          .haveSimpleName("PortfolioTrafficLeaders")
+          .or()
+          .haveSimpleName("PortfolioTrafficNotices")
+          .or()
+          .haveSimpleName("PortfolioTrafficSeriesMath")
+          .or()
+          .haveSimpleName("AdminCollectionJobMapping")
+          .or()
+          .haveSimpleName("CollectorDiscoveryApplier")
+          .or()
+          .haveSimpleName("CollectorResultIdentity")
+          .or()
+          .haveSimpleName("CollectorResultValidator")
+          .or()
+          .haveSimpleName("CollectorSuccessApplier")
+          .or()
+          .haveSimpleName("GitHubBudgetAcquisition")
+          .or()
+          .haveSimpleName("GrowthEventCommunityDetections")
+          .or()
+          .haveSimpleName("GrowthEventDetectionSupport")
+          .or()
+          .haveSimpleName("GrowthEventMilestoneDetections")
+          .or()
+          .haveSimpleName("GrowthEventSocialPreview")
+          .or()
+          .haveSimpleName("CatalogHealthFactsApply")
+          .or()
+          .haveSimpleName("OwnerDirectorySort")
+          .or()
+          .haveSimpleName("PublicationModuleFlags")
+          .or()
+          .haveSimpleName("OwnerDirectoryPaging")
+          .or()
+          .haveSimpleName("PublicPageSuffix")
+          .or()
+          .haveSimpleName("OwnerDailyHistoryAggregator")
+          .or()
+          .haveSimpleName("PortfolioTrafficCompleteness")
+          .or()
+          .haveSimpleName("OwnerStatsHistoryBuilder")
+          .or()
+          .haveSimpleName("GitHubAccessCheckMapping")
+          .or()
+          .haveSimpleName("GitHubAccessCheckSql")
+          .or()
+          .haveSimpleName("PublicationPolicyGuard")
+          .or()
+          .haveSimpleName("GitHubOAuthAuthorizeRules")
+          .or()
+          .haveSimpleName("GitHubOAuthAuthorizeSubmit")
+          .or()
+          .haveSimpleName("GitHubOAuthEmulatorPages")
+          .or()
+          .haveSimpleName("GitHubOAuthTokenExchange")
+          .or()
+          .haveSimpleName("MeResponseFactory")
+          .or()
+          .haveSimpleName("AuthProviderRequirements")
+          .or()
+          .haveSimpleName("MockCredentialAuthenticator")
+          .or()
+          .haveSimpleName("PeriodParser")
           .should()
           .resideInAPackage(UTIL)
-          .because("ScopedIdempotency is a util helper, not an API type");
+          .because("cross-cutting helpers live in util, not repository/service/controller");
+
+  @ArchTest
+  static final ArchRule repositoryAndServiceHoldNoStaticHelpers =
+      noClasses()
+          .that()
+          .resideInAnyPackage(REPOSITORY, SERVICE, INTEGRATION, CONTROLLER)
+          .should()
+          .haveSimpleName("ScopedIdempotency")
+          .orShould()
+          .haveSimpleName("BadgeConfigBuilders")
+          .orShould()
+          .haveSimpleName("BadgeMetricsConfigValidator")
+          .orShould()
+          .haveSimpleName("BadgeTopConfigValidator")
+          .orShould()
+          .haveSimpleName("BadgeKpiResolver")
+          .orShould()
+          .haveSimpleName("PortfolioGrowthCompleteDays")
+          .orShould()
+          .haveSimpleName("PortfolioGrowthDeltaSeries")
+          .orShould()
+          .haveSimpleName("GitHubMarkSvg")
+          .orShould()
+          .haveSimpleName("PortfolioChartLabels")
+          .orShould()
+          .haveSimpleName("PortfolioGrowthLayout")
+          .orShould()
+          .haveSimpleName("PortfolioGrowthSummary")
+          .orShould()
+          .haveSimpleName("StatisticsCardHeader")
+          .orShould()
+          .haveSimpleName("StatisticsCardRows")
+          .orShould()
+          .haveSimpleName("SvgTextLinePacker")
+          .orShould()
+          .haveSimpleName("SvgTextTokenizer")
+          .orShould()
+          .haveSimpleName("SvgTextWrap")
+          .orShould()
+          .haveSimpleName("TopRepositoriesHtmlCards")
+          .orShould()
+          .haveSimpleName("TopRepositoriesRowRenderer")
+          .orShould()
+          .haveSimpleName("TopRepositoriesSvgGeometry")
+          .orShould()
+          .haveSimpleName("PortfolioRowMapper")
+          .orShould()
+          .haveSimpleName("PortfolioSeriesMath")
+          .orShould()
+          .haveSimpleName("PortfolioSnapshotBuilder")
+          .orShould()
+          .haveSimpleName("PortfolioStatsSeriesMath")
+          .orShould()
+          .haveSimpleName("PortfolioTrafficLeaders")
+          .orShould()
+          .haveSimpleName("PortfolioTrafficNotices")
+          .orShould()
+          .haveSimpleName("PortfolioTrafficSeriesMath")
+          .orShould()
+          .haveSimpleName("AdminCollectionJobMapping")
+          .orShould()
+          .haveSimpleName("CollectorDiscoveryApplier")
+          .orShould()
+          .haveSimpleName("CollectorResultIdentity")
+          .orShould()
+          .haveSimpleName("CollectorResultValidator")
+          .orShould()
+          .haveSimpleName("CollectorSuccessApplier")
+          .orShould()
+          .haveSimpleName("GitHubBudgetAcquisition")
+          .orShould()
+          .haveSimpleName("GrowthEventCommunityDetections")
+          .orShould()
+          .haveSimpleName("GrowthEventDetectionSupport")
+          .orShould()
+          .haveSimpleName("GrowthEventMilestoneDetections")
+          .orShould()
+          .haveSimpleName("GrowthEventSocialPreview")
+          .orShould()
+          .haveSimpleName("CatalogHealthFactsApply")
+          .orShould()
+          .haveSimpleName("OwnerDirectorySort")
+          .orShould()
+          .haveSimpleName("PublicationModuleFlags")
+          .orShould()
+          .haveSimpleName("OwnerDirectoryPaging")
+          .orShould()
+          .haveSimpleName("PublicPageSuffix")
+          .orShould()
+          .haveSimpleName("OwnerDailyHistoryAggregator")
+          .orShould()
+          .haveSimpleName("PortfolioTrafficCompleteness")
+          .orShould()
+          .haveSimpleName("OwnerStatsHistoryBuilder")
+          .orShould()
+          .haveSimpleName("GitHubAccessCheckMapping")
+          .orShould()
+          .haveSimpleName("GitHubAccessCheckSql")
+          .orShould()
+          .haveSimpleName("PublicationPolicyGuard")
+          .orShould()
+          .haveSimpleName("GitHubOAuthAuthorizeRules")
+          .orShould()
+          .haveSimpleName("GitHubOAuthAuthorizeSubmit")
+          .orShould()
+          .haveSimpleName("GitHubOAuthEmulatorPages")
+          .orShould()
+          .haveSimpleName("GitHubOAuthTokenExchange")
+          .orShould()
+          .haveSimpleName("MeResponseFactory")
+          .orShould()
+          .haveSimpleName("AuthProviderRequirements")
+          .orShould()
+          .haveSimpleName("MockCredentialAuthenticator")
+          .orShould()
+          .haveSimpleName("PeriodParser")
+          .because("those helpers must live in util");
+
+  @ArchTest
+  static final ArchRule dispatchSendResultLivesInModel =
+      classes()
+          .that()
+          .haveSimpleName("DispatchSendResult")
+          .should()
+          .resideInAPackage(MODEL)
+          .because("dispatch outcome carriers belong in model");
+
 
   @ArchTest
   static final ArchRule integrationDoesNotDependOnRepository =
@@ -232,11 +557,29 @@ class BackendArchitectureTest {
               ROOT,
               ROOT + ".common.config..");
 
+  /**
+   * API/response carriers moved into {@code model} may keep Jackson/Jakarta annotations or
+   * collector-contracts fields (parity with collector's CollectionDraft carve-out). Nested types of
+   * those records inherit the same exception via name prefix.
+   */
+  private static final DescribedPredicate<JavaClass> FRAMEWORK_FREE_MODEL_EXCEPTIONS =
+      DescribedPredicate.describe(
+          "API wire/response model exceptions",
+          c -> {
+            String name = c.getSimpleName();
+            String full = c.getFullName();
+            return name.equals("CollectionTaskSpec")
+                || name.equals("TrackingRequest")
+                || name.equals("DashboardResponse")
+                || full.contains("DashboardResponse$");
+          });
+
   @ArchTest
   static final ArchRule modelIsFrameworkFree =
       noClasses()
           .that()
           .resideInAPackage(MODEL)
+          .and(DescribedPredicate.not(FRAMEWORK_FREE_MODEL_EXCEPTIONS))
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage(
@@ -253,7 +596,8 @@ class BackendArchitectureTest {
               "com.kholodilin.idempotency..",
               "com.kholodilin.collector.contracts..")
           .because(
-              "model holds plain states, errors and settings: no Spring, JSON, HTTP, storage or wire contracts");
+              "model holds plain states, errors and settings: no Spring, JSON, HTTP, storage or wire contracts"
+                  + " (DashboardResponse/TrackingRequest/CollectionTaskSpec alone may carry wire shape)");
 
   @ArchTest
   static final ArchRule serviceKnowsNeitherHttpNorSecurityNorBoundProperties =

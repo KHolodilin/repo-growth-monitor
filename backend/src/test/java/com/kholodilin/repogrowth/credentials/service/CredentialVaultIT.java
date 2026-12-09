@@ -342,8 +342,9 @@ class CredentialVaultIT extends AbstractPostgresTest {
     var restarted =
         new SharedGitHubBudget(
             new com.kholodilin.repogrowth.collection.repository.GitHubBudgetJdbcRepository(jdbc),
-            new org.springframework.jdbc.datasource.DataSourceTransactionManager(
-                jdbc.getDataSource()),
+            new org.springframework.transaction.support.TransactionTemplate(
+                new org.springframework.jdbc.datasource.DataSourceTransactionManager(
+                    jdbc.getDataSource())),
             vault);
     var blocked =
         restarted.acquire(
@@ -534,13 +535,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
     assertThat(
             dispatch.acknowledge(
                 claim,
-                new JobAccepted(
-                    CollectorProtocol.VERSION,
-                    delivered.collectorJobId(),
-                    job.jobId(),
-                    job.attemptId(),
-                    JobState.ACCEPTED,
-                    Instant.now())))
+                new com.kholodilin.repogrowth.collection.model.DispatchSendResult.Accepted(job.jobId(), job.attemptId(), delivered.collectorJobId(), Instant.now())))
         .isTrue();
     assertThat(
             jdbc.queryForObject(
@@ -669,15 +664,20 @@ class CredentialVaultIT extends AbstractPostgresTest {
             nodeClient.ready(
                 org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString()))
         .thenReturn(true);
-    return new com.kholodilin.repogrowth.collection.service.CollectorNodeMonitor(
-        new com.kholodilin.repogrowth.collection.repository.CollectorNodeMonitorJdbcRepository(
-            jdbc),
-        transactionManager,
-        orchestration,
+    var nodesDb =
+        new com.kholodilin.repogrowth.collection.repository.CollectorNodeMonitorJdbcRepository(jdbc);
+    var policy =
         new com.kholodilin.repogrowth.collection.configuration.RecoveryProperties(
                 true, Duration.ofMillis(100), Duration.ZERO, Duration.ofSeconds(1), 2, 100, 3)
-            .toSettings(),
-        nodeClient,
+            .toSettings();
+    org.springframework.transaction.support.TransactionTemplate tx =
+        transactionManager instanceof org.springframework.transaction.support.TransactionTemplate
+            ? (org.springframework.transaction.support.TransactionTemplate) transactionManager
+            : new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+    return new com.kholodilin.repogrowth.collection.service.CollectorNodeMonitor(
+        new com.kholodilin.repogrowth.collection.service.CollectorMonitorDependencies(
+            nodesDb, orchestration, policy, nodeClient),
+        tx,
         recovery,
         ingestion,
         java.time.Clock.systemUTC());
@@ -770,7 +770,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
     var restartedBudget =
         new SharedGitHubBudget(
             new com.kholodilin.repogrowth.collection.repository.GitHubBudgetJdbcRepository(jdbc),
-            transactionManager,
+            new org.springframework.transaction.support.TransactionTemplate(transactionManager),
             vault);
     assertThat(
             restartedBudget

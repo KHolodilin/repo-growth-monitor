@@ -15,9 +15,9 @@ public class PublicHtmlJdbcRepository {
   private final JdbcTemplate jdbc;
   private final NamedParameterJdbcTemplate sql;
 
-  public PublicHtmlJdbcRepository(JdbcTemplate jdbc) {
+  public PublicHtmlJdbcRepository(JdbcTemplate jdbc, NamedParameterJdbcTemplate sql) {
     this.jdbc = jdbc;
-    this.sql = new NamedParameterJdbcTemplate(jdbc);
+    this.sql = sql;
   }
 
   public String gateSql() {

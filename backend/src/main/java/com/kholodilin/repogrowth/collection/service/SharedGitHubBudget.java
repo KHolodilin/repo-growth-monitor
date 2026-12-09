@@ -8,8 +8,8 @@ import java.time.*;
 import java.util.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import com.kholodilin.repogrowth.collection.util.GitHubBudgetAcquisition;
 
 /** Central, durable quota authority. A node restart never replenishes the shared budget. */
 @Service
@@ -43,10 +43,10 @@ public class SharedGitHubBudget {
   }
 
   public SharedGitHubBudget(
-      GitHubBudgetJdbcRepository budgets, PlatformTransactionManager tm, CredentialVault vault) {
+      GitHubBudgetJdbcRepository budgets, TransactionTemplate tx, CredentialVault vault) {
     this(
         budgets,
-        tm,
+        tx,
         vault,
         new GitHubBudgetSettings(3000, 20, 10, 1, Duration.ofSeconds(60)),
         Clock.systemUTC());
@@ -55,12 +55,12 @@ public class SharedGitHubBudget {
   @org.springframework.beans.factory.annotation.Autowired
   public SharedGitHubBudget(
       GitHubBudgetJdbcRepository budgets,
-      PlatformTransactionManager tm,
+      TransactionTemplate tx,
       CredentialVault vault,
       GitHubBudgetSettings settings,
       Clock clock) {
+    this.tx = tx;
     this.budgets = budgets;
-    this.tx = new TransactionTemplate(tm);
     this.vault = vault;
     this.settings = settings;
     this.clock = clock;

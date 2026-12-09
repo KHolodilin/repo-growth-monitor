@@ -13,7 +13,6 @@ import java.time.*;
 import java.util.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
@@ -42,14 +41,15 @@ public class CredentialVault {
 
   public CredentialVault(
       CredentialJdbcRepository credentials,
-      PlatformTransactionManager tm,
+      TransactionTemplate tx,
       CredentialVaultSettings settings,
+      CredentialEncryption encryption,
       Clock clock) {
+    this.tx = tx;
     this.credentials = credentials;
-    this.tx = new TransactionTemplate(tm);
     this.settings = settings;
+    this.encryption = encryption;
     this.clock = clock;
-    encryption = new CredentialEncryption(settings);
   }
 
   private ApiException denied() {

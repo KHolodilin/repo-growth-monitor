@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.catalog.service;
 
+import com.kholodilin.repogrowth.catalog.util.PublicationModuleFlags;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;

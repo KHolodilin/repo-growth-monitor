@@ -9,20 +9,20 @@ import com.kholodilin.demoseed.repository.DemoSqlScriptExecutor;
 import com.kholodilin.demoseed.repository.DemoSqlScriptScanner;
 import com.kholodilin.demoseed.service.DemoSeedService;
 import java.sql.Connection;
+import java.time.Clock;
 import java.util.Objects;
 import javax.sql.DataSource;
 import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 import org.springframework.transaction.interceptor.TransactionInterceptor;
 
 /**
- * Test helper: builds {@link DemoSeedService} with {@link DemoSqlScriptScanner}, {@link
- * DemoSeedSchemaWaiter}, TX-proxied {@link DemoSqlScriptExecutor}, {@link
- * DemoSeedParameterInserter}, and {@link DemoSeedCountRepository}. Call {@link DemoSeedService#run}
- * (no-arg; settings/dirs come from {@link DemoSeedProperties}). Default test properties skip schema
- * wait ({@code schemaWaitSeconds=0}).
+ * Test helper: builds {@link DemoSeedService} with classpath scanner, schema waiter, TX-proxied
+ * executor, parameter inserter, and count repository.
  */
 public final class DemoSeedTestSupport {
 
@@ -34,7 +34,6 @@ public final class DemoSeedTestSupport {
     return service(dataSource, properties);
   }
 
-  /** Builds the service with properties copied from {@code settings} (for IT presets). */
   public static DemoSeedService service(DataSource dataSource, DemoSeedSettings settings) {
     Objects.requireNonNull(settings, "settings");
     return service(dataSource, propertiesFrom(settings));
@@ -43,15 +42,17 @@ public final class DemoSeedTestSupport {
   public static DemoSeedService service(DataSource dataSource, DemoSeedProperties properties) {
     Objects.requireNonNull(dataSource, "dataSource");
     Objects.requireNonNull(properties, "properties");
-    DemoSqlScriptScanner scanner = new DemoSqlScriptScanner();
+    DemoSqlScriptScanner scanner =
+        new DemoSqlScriptScanner(new PathMatchingResourcePatternResolver());
     DemoSqlScriptExecutor executor =
         transactional(new DemoSqlScriptExecutor(dataSource), dataSource);
+    NamedParameterJdbcTemplate named = new NamedParameterJdbcTemplate(dataSource);
     return new DemoSeedService(
         properties,
         scanner,
-        new DemoSeedSchemaWaiter(dataSource),
+        new DemoSeedSchemaWaiter(dataSource, Clock.systemUTC()),
         executor,
-        new DemoSeedParameterInserter(dataSource),
+        new DemoSeedParameterInserter(named),
         new DemoSeedCountRepository(dataSource));
   }
 

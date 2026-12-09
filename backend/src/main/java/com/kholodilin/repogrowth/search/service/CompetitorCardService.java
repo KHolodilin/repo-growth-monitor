@@ -1,7 +1,7 @@
 package com.kholodilin.repogrowth.search.service;
 
-import com.kholodilin.repogrowth.catalog.service.CompetitorCard;
-import com.kholodilin.repogrowth.catalog.service.CompetitorCard.CompetitorPoint;
+import com.kholodilin.repogrowth.catalog.model.CompetitorCard;
+import com.kholodilin.repogrowth.catalog.model.CompetitorCard.CompetitorPoint;
 import com.kholodilin.repogrowth.catalog.service.CompetitorCardAssembler;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.search.repository.SearchResultJdbcRepository;

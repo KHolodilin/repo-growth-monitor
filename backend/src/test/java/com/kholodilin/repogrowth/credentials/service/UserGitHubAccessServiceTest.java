@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -47,7 +48,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 
 @ExtendWith(MockitoExtension.class)
@@ -57,7 +58,7 @@ class UserGitHubAccessServiceTest {
   @Mock UserGitHubAccessJdbcRepository checks;
   @Mock UserAccountService users;
   @Mock AccessCheckJobScheduler accessCheckJobs;
-  @Mock PlatformTransactionManager tm;
+  @Mock TransactionTemplate tx;
   Clock clock = Clock.fixed(Instant.parse("2026-12-03T12:00:00Z"), ZoneOffset.UTC);
   UserGitHubAccessService service;
 
@@ -86,8 +87,9 @@ class UserGitHubAccessServiceTest {
 
   @BeforeEach
   void setUp() {
-    lenient().when(tm.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
-    service = new UserGitHubAccessService(vault, checks, users, accessCheckJobs, tm, clock);
+    lenient().when(tx.execute(any())).thenAnswer(inv -> inv.getArgument(0, org.springframework.transaction.support.TransactionCallback.class).doInTransaction(new SimpleTransactionStatus()));
+    lenient().doAnswer(inv -> { inv.getArgument(0, java.util.function.Consumer.class).accept(new SimpleTransactionStatus()); return null; }).when(tx).executeWithoutResult(any());
+    service = new UserGitHubAccessService(vault, checks, users, accessCheckJobs, tx, clock);
   }
 
   @Test
@@ -357,7 +359,7 @@ class UserGitHubAccessServiceTest {
                     clock.instant(),
                     clock.instant())));
     UserGitHubAccessService withoutScheduler =
-        new UserGitHubAccessService(vault, checks, users, null, tm, clock);
+        new UserGitHubAccessService(vault, checks, users, null, tx, clock);
     assertThat(withoutScheduler.startCheck(user).state()).isEqualTo("UNAVAILABLE");
 
     when(vault.discoveryScope("user-42"))

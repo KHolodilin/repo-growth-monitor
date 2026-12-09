@@ -1,5 +1,7 @@
 package com.kholodilin.repogrowth.badges.service.render;
 
+import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
+
 /**
  * Shared horizontal dividers for badge card SVGs. Edge dividers (first/last section rules) are thin
  * full-width strokes: white on Dark, black on Light. Inner row rules keep the theme border gray.

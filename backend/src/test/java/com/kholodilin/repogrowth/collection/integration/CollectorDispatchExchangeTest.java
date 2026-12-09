@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.collection.integration;
 
+import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;

@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.badges.service.metrics;
 
+import lombok.RequiredArgsConstructor;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.BadgePeriods;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
@@ -17,15 +18,14 @@ import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.model.period.Period;
-import com.kholodilin.repogrowth.stats.service.StatsReadService;
-import com.kholodilin.repogrowth.traffic.service.TrafficReadService;
-import java.time.Clock;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
+import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 
 @Service
+@RequiredArgsConstructor
 public class BadgeMetricsSnapshotService {
   private final RepositoryService repositories;
   private final BadgePublicFilter publicFilter;
@@ -34,19 +34,7 @@ public class BadgeMetricsSnapshotService {
   private final PortfolioSeriesBuilder portfolioSeries;
   private final TopRepositoriesAssembler topRepositories;
 
-  public BadgeMetricsSnapshotService(
-      RepositoryService repositories,
-      StatsReadService stats,
-      TrafficReadService traffic,
-      BadgePublicFilter publicFilter,
-      Clock clock) {
-    this.repositories = repositories;
-    this.publicFilter = publicFilter;
-    this.ownerMetrics = new BadgeOwnerMetricsFiller(stats, traffic, publicFilter);
-    this.repositoryMetrics = new BadgeRepositoryMetricsFiller(stats, traffic, publicFilter);
-    this.portfolioSeries = new PortfolioSeriesBuilder(stats, traffic, publicFilter, clock);
-    this.topRepositories = new TopRepositoriesAssembler(stats, traffic, publicFilter, clock);
-  }
+
 
   public BadgeMetricsSnapshot build(
       BadgeType type,

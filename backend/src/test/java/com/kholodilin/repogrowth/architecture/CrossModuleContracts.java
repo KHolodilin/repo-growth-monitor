@@ -80,7 +80,7 @@ public final class CrossModuleContracts {
         "service.CatalogSnapshotApply",
         "service.ActivityClassifier",
         "service.RepositoryHealthService",
-        "service.RepositoryHealthResponse");
+        "model.RepositoryHealthResponse");
 
     allow(
         out,
@@ -116,7 +116,7 @@ public final class CrossModuleContracts {
         "service.RepositoryService",
         "service.CatalogSnapshotApply",
         "service.ActivityClassifier",
-        "service.CompetitorCard",
+        "model.CompetitorCard",
         "service.CompetitorCardAssembler");
     allow(
         out,
@@ -126,7 +126,7 @@ public final class CrossModuleContracts {
         "model..",
         "service.RepositoryService",
         "service.CatalogSnapshotApply",
-        "service.CompetitorCard",
+        "model.CompetitorCard",
         "service.CompetitorCardAssembler");
     allow(
         out,
@@ -327,7 +327,7 @@ public final class CrossModuleContracts {
         "badges compose stats KPIs and tip history for cards/charts",
         "model..",
         "service.StatsReadService",
-        "service.StatsKpiResponse");
+        "model.StatsKpiResponse");
     allow(
         out,
         "badges",
@@ -335,7 +335,7 @@ public final class CrossModuleContracts {
         "badges compose traffic KPIs and period totals for cards/top ranking",
         "model..",
         "service.TrafficReadService",
-        "service.TrafficKpiResponse");
+        "model.TrafficKpiResponse");
     allow(
         out,
         "badges",

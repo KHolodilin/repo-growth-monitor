@@ -1,26 +1,27 @@
 package com.kholodilin.repogrowth.badges.service.render;
 
 import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
+import com.kholodilin.repogrowth.badges.util.StatisticsCardHeader;
 
 /** Geometry and header text for statistics card SVG badges. */
-final class StatisticsCardLayout {
-  static final int WIDTH = 360;
-  static final int RX = 10;
-  static final int PAD = 16;
-  static final int FOOTER = 30;
-  static final int ROW = 40;
-  static final int COL_HEADER = 22;
-  static final int REPO_CHARS = 44;
-  static final int SPARK_W = 56;
-  static final int SPARK_H = 20;
-  static final int ICON = 16;
-  static final int CHANGE_COL = 58;
+public final class StatisticsCardLayout {
+  public static final int WIDTH = 360;
+  public static final int RX = 10;
+  public static final int PAD = 16;
+  public static final int FOOTER = 30;
+  public static final int ROW = 40;
+  public static final int COL_HEADER = 22;
+  public static final int REPO_CHARS = 44;
+  public static final int SPARK_W = 56;
+  public static final int SPARK_H = 20;
+  public static final int ICON = 16;
+  public static final int CHANGE_COL = 58;
 
   private StatisticsCardLayout() {}
 
-  record Columns(int sparkRight, int changeRight, int totalRight, int metricLabelX) {}
+  public record Columns(int sparkRight, int changeRight, int totalRight, int metricLabelX) {}
 
-  record Positions(
+  public record Positions(
       boolean hasOwner,
       boolean hasRepo,
       String repoText,
@@ -33,7 +34,7 @@ final class StatisticsCardLayout {
       int height,
       Columns columns) {}
 
-  static Positions measure(StatisticsCardModel card) {
+  public static Positions measure(StatisticsCardModel card) {
     StatisticsCardHeader.Info header = StatisticsCardHeader.of(card);
     HeaderY headerY = headerY(header);
     int headerDividerY = headerY.y() + 10;

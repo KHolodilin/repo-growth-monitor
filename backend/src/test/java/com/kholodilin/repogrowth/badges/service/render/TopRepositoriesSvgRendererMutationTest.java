@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import com.kholodilin.repogrowth.badges.util.SvgTextWrap;
 
 class TopRepositoriesSvgRendererMutationTest {
   private final TopRepositoriesSvgRenderer renderer = new TopRepositoriesSvgRenderer();

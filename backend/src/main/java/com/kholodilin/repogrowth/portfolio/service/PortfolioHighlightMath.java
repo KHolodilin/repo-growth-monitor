@@ -1,14 +1,15 @@
 package com.kholodilin.repogrowth.portfolio.service;
 
 import com.kholodilin.repogrowth.events.model.PromotionCount;
-import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.EventHighlight;
-import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.RankHighlight;
-import com.kholodilin.repogrowth.portfolio.service.DashboardResponse.VisitorHighlight;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.EventHighlight;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.RankHighlight;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.VisitorHighlight;
 import com.kholodilin.repogrowth.search.model.SuccessfulRank;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
 
 public final class PortfolioHighlightMath {
 

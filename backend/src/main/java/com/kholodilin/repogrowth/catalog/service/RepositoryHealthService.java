@@ -7,6 +7,8 @@ import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import com.kholodilin.repogrowth.catalog.model.RepositoryHealthResponse;
+import com.kholodilin.repogrowth.catalog.model.HealthCheckItem;
 
 @RequiredArgsConstructor
 @Service

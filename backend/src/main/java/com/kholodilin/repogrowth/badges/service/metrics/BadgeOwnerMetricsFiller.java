@@ -1,5 +1,7 @@
 package com.kholodilin.repogrowth.badges.service.metrics;
 
+import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.config.ProfileBadgeConfig;
 import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
@@ -9,17 +11,17 @@ import com.kholodilin.repogrowth.stats.service.StatsReadService;
 import com.kholodilin.repogrowth.traffic.service.TrafficReadService;
 import java.util.List;
 import java.util.Map;
+import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
+import com.kholodilin.repogrowth.badges.util.BadgeKpiResolver;
 
+@Service
+@RequiredArgsConstructor
 /** Fills profile/owner badge KPI and sparkline maps. */
-final class BadgeOwnerMetricsFiller {
+public class BadgeOwnerMetricsFiller {
   private final BadgeOwnerMetricsSources sources;
 
-  BadgeOwnerMetricsFiller(
-      StatsReadService stats, TrafficReadService traffic, BadgePublicFilter publicFilter) {
-    this.sources = new BadgeOwnerMetricsSources(stats, traffic, publicFilter);
-  }
 
-  void fill(
+  public void fill(
       Map<BadgeMetric, BadgeMetricsSnapshot.MetricValue> metrics,
       Map<BadgeMetric, List<ChartPoint>> sparklines,
       List<BadgeMetric> requested,

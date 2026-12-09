@@ -18,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
 
 /** Personal cabinet: membership list, scoped refresh, and KPI dashboard (#254). View-only. */
 @RequiredArgsConstructor

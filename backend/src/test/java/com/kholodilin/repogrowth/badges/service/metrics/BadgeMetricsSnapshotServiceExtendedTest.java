@@ -31,14 +31,14 @@ import com.kholodilin.repogrowth.common.model.kpi.Unit;
 import com.kholodilin.repogrowth.common.model.period.DateRange;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import com.kholodilin.repogrowth.stats.model.RepositoryStatDay;
-import com.kholodilin.repogrowth.stats.service.StatsKpiResponse;
+import com.kholodilin.repogrowth.stats.model.StatsKpiResponse;
 import com.kholodilin.repogrowth.stats.service.StatsReadService;
 import com.kholodilin.repogrowth.stats.service.StatsReadService.StatsHistoryPoint;
 import com.kholodilin.repogrowth.stats.service.StatsReadService.StatsHistoryResponse;
 import com.kholodilin.repogrowth.stats.service.StatsReadService.StatsMetricTotal;
 import com.kholodilin.repogrowth.stats.service.StatsReadService.StatsTotals;
 import com.kholodilin.repogrowth.traffic.model.TrafficTotals;
-import com.kholodilin.repogrowth.traffic.service.TrafficKpiResponse;
+import com.kholodilin.repogrowth.traffic.model.TrafficKpiResponse;
 import com.kholodilin.repogrowth.traffic.service.TrafficReadService;
 import com.kholodilin.repogrowth.traffic.service.TrafficReadService.DailyHistoryResponse;
 import com.kholodilin.repogrowth.traffic.service.TrafficReadService.DailyPoint;
@@ -50,6 +50,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 
 class BadgeMetricsSnapshotServiceExtendedTest {
   RepositoryService repositories;
@@ -65,7 +66,7 @@ class BadgeMetricsSnapshotServiceExtendedTest {
     stats = mock(StatsReadService.class);
     traffic = mock(TrafficReadService.class);
     filter = mock(BadgePublicFilter.class);
-    service = new BadgeMetricsSnapshotService(repositories, stats, traffic, filter, clock);
+    service = new BadgeMetricsSnapshotService(repositories, filter, new BadgeOwnerMetricsFiller(new BadgeOwnerMetricsSources(stats, traffic, filter)), new BadgeRepositoryMetricsFiller(stats, traffic, filter), new PortfolioSeriesBuilder(stats, traffic, filter, clock), new TopRepositoriesAssembler(stats, traffic, filter, clock));
     when(repositories.owner(1L))
         .thenReturn(
             new GitHubOwner(

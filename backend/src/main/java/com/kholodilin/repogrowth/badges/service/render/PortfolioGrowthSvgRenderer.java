@@ -9,6 +9,9 @@ import com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
+import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
+import com.kholodilin.repogrowth.badges.util.PortfolioGrowthSummary;
+import com.kholodilin.repogrowth.badges.util.PortfolioGrowthLayout;
 
 /**
  * Portfolio growth SVG (width 360). Exactly two section edge dividers: after summary and after

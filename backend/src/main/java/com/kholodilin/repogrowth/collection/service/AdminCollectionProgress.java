@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
+import com.kholodilin.repogrowth.collection.util.AdminCollectionJobMapping;
 
 /**
  * Admin operational projection only; Public APIs never use this payload. Returns a collection-owned

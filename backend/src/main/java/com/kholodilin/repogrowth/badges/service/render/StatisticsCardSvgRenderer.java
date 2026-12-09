@@ -4,6 +4,8 @@ import com.kholodilin.repogrowth.badges.model.SvgEscape;
 import com.kholodilin.repogrowth.badges.model.render.BadgeRenderModel;
 import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
 import org.springframework.stereotype.Service;
+import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
+import com.kholodilin.repogrowth.badges.util.StatisticsCardRows;
 
 /**
  * Profile / Repository Statistics card SVG. Normative layout: Valera Repository statistics light /

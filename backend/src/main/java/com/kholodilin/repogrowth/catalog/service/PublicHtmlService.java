@@ -7,6 +7,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.kholodilin.repogrowth.catalog.util.PublicationModuleFlags;
 
 /**
  * HTML pretty-path gate for {@code /owner} and {@code /owner/repo}. Not a JSON read API — resource

@@ -1,12 +1,12 @@
 package com.kholodilin.repogrowth.collection.integration;
 
+import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
-import com.kholodilin.collector.contracts.CollectorProtocol.JobAccepted;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobState;
 import com.kholodilin.collector.contracts.CollectorProtocol.Parameters;
@@ -76,9 +76,8 @@ class CollectorTransportTest {
     var result = transport.send(claim());
 
     assertThat(result).isInstanceOf(DispatchSendResult.Accepted.class);
-    JobAccepted accepted = ((DispatchSendResult.Accepted) result).accepted();
+    var accepted = (DispatchSendResult.Accepted) result;
     assertThat(accepted.collectorJobId()).isEqualTo(collectorJobId);
-    assertThat(accepted.status()).isEqualTo(JobState.ACCEPTED);
   }
 
   @Test

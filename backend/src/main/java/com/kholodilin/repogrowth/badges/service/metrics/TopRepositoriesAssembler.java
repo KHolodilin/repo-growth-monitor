@@ -1,5 +1,7 @@
 package com.kholodilin.repogrowth.badges.service.metrics;
 
+import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.BadgePeriods;
 import com.kholodilin.repogrowth.badges.model.config.TopRepositoriesConfig;
@@ -24,9 +26,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.ToLongFunction;
+import com.kholodilin.repogrowth.badges.util.BadgeKpiResolver;
 
+@Service
+@RequiredArgsConstructor
 /** Selects and ranks repositories for Top repositories badges. */
-final class TopRepositoriesAssembler {
+public class TopRepositoriesAssembler {
   private static final Map<BadgeMetric, ToLongFunction<Repository>> CATALOG_RANK =
       new EnumMap<>(BadgeMetric.class);
   private static final Map<BadgeMetric, ToLongFunction<TrafficTotals>> TRAFFIC_RANK =
@@ -51,18 +56,8 @@ final class TopRepositoriesAssembler {
   private final BadgePublicFilter publicFilter;
   private final Clock clock;
 
-  TopRepositoriesAssembler(
-      StatsReadService stats,
-      TrafficReadService traffic,
-      BadgePublicFilter publicFilter,
-      Clock clock) {
-    this.stats = stats;
-    this.traffic = traffic;
-    this.publicFilter = publicFilter;
-    this.clock = clock;
-  }
 
-  List<TopRepoItem> assemble(
+  public List<TopRepoItem> assemble(
       List<Repository> candidates,
       TopRepositoriesConfig config,
       Period period,

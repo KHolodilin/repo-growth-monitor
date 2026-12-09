@@ -22,6 +22,10 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.util.UriComponentsBuilder;
+import com.kholodilin.repogrowth.identity.util.GitHubOAuthTokenExchange;
+import com.kholodilin.repogrowth.identity.util.GitHubOAuthEmulatorPages;
+import com.kholodilin.repogrowth.identity.util.GitHubOAuthAuthorizeRules;
+import com.kholodilin.repogrowth.identity.util.GitHubOAuthAuthorizeSubmit;
 
 /**
  * Mock GitHub OAuth endpoints used when {@code auth.github.mode=mock}. Browser authorize shows a

@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.badges.service;
 
-import com.kholodilin.repogrowth.administration.service.PublicationService;
+import lombok.RequiredArgsConstructor;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.BadgePeriods;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
@@ -18,8 +18,11 @@ import com.kholodilin.repogrowth.common.model.period.Period;
 import java.util.EnumSet;
 import java.util.Set;
 import org.springframework.stereotype.Service;
+import com.kholodilin.repogrowth.badges.util.BadgeTopConfigValidator;
+import com.kholodilin.repogrowth.badges.util.BadgeMetricsConfigValidator;
 
 @Service
+@RequiredArgsConstructor
 public class BadgeConfigValidator {
   private static final Set<BadgeMetric> PROFILE_ALLOWED =
       EnumSet.of(
@@ -60,14 +63,6 @@ public class BadgeConfigValidator {
 
   private final RepositoryService repositories;
   private final BadgePublicationConfigValidator publicationValidator;
-
-  public BadgeConfigValidator(
-      RepositoryService repositories,
-      PublicationService publication,
-      BadgePublicationDependencyResolver dependencies) {
-    this.repositories = repositories;
-    this.publicationValidator = new BadgePublicationConfigValidator(publication, dependencies);
-  }
 
   public Period requirePeriod(String raw) {
     try {

@@ -1,5 +1,7 @@
 package com.kholodilin.repogrowth.badges.service;
 
+import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 import com.kholodilin.repogrowth.badges.model.BadgeRecord;
 import com.kholodilin.repogrowth.badges.service.render.BadgeBrandLinks;
 import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
@@ -9,15 +11,14 @@ import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.PublicRoutes;
 import java.net.URI;
 
+@Service
+@RequiredArgsConstructor
 /** Resolves the public landing URI for a published badge click. */
-final class BadgeRedirectDestination {
+public class BadgeRedirectDestination {
   private final RepositoryService repositories;
 
-  BadgeRedirectDestination(RepositoryService repositories) {
-    this.repositories = repositories;
-  }
 
-  URI resolve(BadgeRecord badge, String publicBase) {
+  public URI resolve(BadgeRecord badge, String publicBase) {
     GitHubOwner owner = repositories.owner(badge.ownerId());
     if (!PublicRoutes.owner(owner.login())) {
       throw ApiException.notFound("Badge not found");

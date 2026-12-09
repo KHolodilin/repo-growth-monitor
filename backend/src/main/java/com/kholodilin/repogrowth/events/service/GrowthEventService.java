@@ -2,7 +2,7 @@ package com.kholodilin.repogrowth.events.service;
 
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.common.api.PeriodParser;
+import com.kholodilin.repogrowth.common.util.PeriodParser;
 import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
 import com.kholodilin.repogrowth.common.service.PlanningWindow;
 import com.kholodilin.repogrowth.events.model.GrowthEvent;

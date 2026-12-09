@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.collection.repository;
 
+import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.collection.model.DispatchClaim;
 import com.kholodilin.repogrowth.collection.model.DispatchError;
@@ -10,7 +11,6 @@ import java.util.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -22,9 +22,9 @@ public class DispatchRepository {
   private final TransactionTemplate tx;
   private final JsonMapper json;
 
-  public DispatchRepository(JdbcTemplate jdbc, PlatformTransactionManager tm, JsonMapper json) {
+  public DispatchRepository(JdbcTemplate jdbc, TransactionTemplate tx, JsonMapper json) {
+    this.tx = tx;
     this.jdbc = jdbc;
-    this.tx = new TransactionTemplate(tm);
     this.json = json;
   }
 
@@ -91,7 +91,7 @@ public class DispatchRepository {
         .isEmpty();
   }
 
-  public boolean acknowledge(DispatchClaim claim, JobAccepted accepted) {
+  public boolean acknowledge(DispatchClaim claim, DispatchSendResult.Accepted accepted) {
     if (!accepted.jobId().equals(claim.jobId()) || !accepted.attemptId().equals(claim.attemptId()))
       throw new IllegalArgumentException("Collector acceptance identity mismatch");
     return Boolean.TRUE.equals(

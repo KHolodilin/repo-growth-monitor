@@ -1,5 +1,7 @@
 package com.kholodilin.repogrowth.collection.service;
 
+import org.springframework.beans.factory.ObjectProvider;
+
 import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -39,7 +41,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -51,7 +53,7 @@ class CollectionRequestServiceRefreshTest {
       new AuthorizationScope(UUID.randomUUID().toString(), "owner-7");
 
   private CollectionRequestJdbcRepository requests;
-  private PlatformTransactionManager tm;
+  private TransactionTemplate tx;
   private OrchestrationSettings settings;
   private CatalogSnapshotApply catalog;
   private SearchCollectionSupport searchQueries;
@@ -59,13 +61,17 @@ class CollectionRequestServiceRefreshTest {
   private GrowthEventApply growthEvents;
   private JsonMapper json;
   private CredentialVault credentialVault;
+  private CollectionCredentialGate credentialGate;
+  private CollectionRequestCreation creation;
+  private ObjectProvider<CredentialVault> vaultProvider;
   private CollectionRequestService service;
 
   @BeforeEach
   void setUp() {
     requests = mock(CollectionRequestJdbcRepository.class);
-    tm = mock(PlatformTransactionManager.class);
-    when(tm.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
+    tx = mock(TransactionTemplate.class);
+    when(tx.execute(any())).thenAnswer(inv -> inv.getArgument(0, org.springframework.transaction.support.TransactionCallback.class).doInTransaction(new SimpleTransactionStatus()));
+    doAnswer(inv -> { inv.getArgument(0, java.util.function.Consumer.class).accept(new SimpleTransactionStatus()); return null; }).when(tx).executeWithoutResult(any());
     catalog = mock(CatalogSnapshotApply.class);
     searchQueries = mock(SearchCollectionSupport.class);
     watchSync = mock(TopicWatchSync.class);
@@ -81,25 +87,41 @@ class CollectionRequestServiceRefreshTest {
             List.of(
                 new GrowthEventSetting(
                     REPOSITORY_ID, "RELEASE", true, Instant.EPOCH, Instant.EPOCH)));
+    vaultProvider = mock(ObjectProvider.class);
+    when(vaultProvider.getIfAvailable()).thenReturn(credentialVault);
+    ObjectProvider<CollectorNodeMonitor> nodeProvider = mock(ObjectProvider.class);
+    when(nodeProvider.getIfAvailable()).thenReturn(null);
+    credentialGate = new CollectionCredentialGate(vaultProvider, nodeProvider);
+    creation =
+        new CollectionRequestCreation(
+            requests,
+            settings,
+            searchQueries,
+            watchSync,
+            growthEvents,
+            json,
+            new CollectorSearchSettings("best_match", "desc"),
+            credentialGate);
     service =
         new CollectionRequestService(
             requests,
-            tm,
+            tx,
             settings,
             catalog,
             searchQueries,
             watchSync,
             growthEvents,
             json,
-            new CollectorSearchSettings("best_match", "desc"));
-    ReflectionTestUtils.setField(service, "credentialVault", credentialVault);
+            new CollectorSearchSettings("best_match", "desc"),
+            creation,
+            credentialGate);
     when(credentialVault.scope(REPOSITORY_ID)).thenReturn(AUTH);
     when(credentialVault.discoveryScope(anyString())).thenReturn(AUTH);
   }
 
   @Test
   void refreshWithoutAVaultNeverBuildsAnUnauthorizedDiscoverJob() {
-    ReflectionTestUtils.setField(service, "credentialVault", null);
+    when(vaultProvider.getIfAvailable()).thenReturn(null);
     when(requests.discoverySeedRepositoryIds()).thenReturn(List.of());
 
     assertThatThrownBy(() -> service.refresh(DATE))
@@ -111,7 +133,7 @@ class CollectionRequestServiceRefreshTest {
   void nullSearchSettingsDefaultToBestMatch() {
     CollectionRequestService withDefaults =
         new CollectionRequestService(
-            requests, tm, settings, catalog, searchQueries, watchSync, growthEvents, json, null);
+            requests, tx, settings, catalog, searchQueries, watchSync, growthEvents, json, null, creation, credentialGate);
     var configured = (CollectorSearchSettings) ReflectionTestUtils.getField(withDefaults, "search");
     assertThat(configured.sortModeLabel()).isEqualTo("best_match");
   }
@@ -383,15 +405,16 @@ class CollectionRequestServiceRefreshTest {
     CollectionRequestService starsService =
         new CollectionRequestService(
             requests,
-            tm,
+            tx,
             settings,
             catalog,
             searchQueries,
             watchSync,
             growthEvents,
             json,
-            new CollectorSearchSettings("stars", "desc"));
-    ReflectionTestUtils.setField(starsService, "credentialVault", credentialVault);
+            new CollectorSearchSettings("stars", "desc"),
+            creation,
+            credentialGate);
     Map<String, Object> active = new LinkedHashMap<>();
     active.put("id", 77L);
     active.put("business_date", DATE.minusDays(1));

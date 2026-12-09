@@ -19,7 +19,7 @@ import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
 import com.kholodilin.repogrowth.badges.model.render.ViewCounterModel;
 import com.kholodilin.repogrowth.badges.service.export.EmbedCodeExporter;
-import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshot;
+import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import com.kholodilin.repogrowth.badges.util.PortfolioChartLabels;
 
 @RequiredArgsConstructor
 @Service
@@ -258,7 +259,7 @@ public class BadgeRenderModelFactory {
     };
   }
 
-  static String periodLabelFromWire(String wire) {
+  public static String periodLabelFromWire(String wire) {
     if (wire == null || wire.isBlank()) {
       return "";
     }

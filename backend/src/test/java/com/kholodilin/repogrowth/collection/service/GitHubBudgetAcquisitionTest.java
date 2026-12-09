@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.collection.service;
 
+import com.kholodilin.repogrowth.collection.util.GitHubBudgetAcquisition;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;

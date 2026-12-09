@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import com.kholodilin.repogrowth.catalog.util.OwnerDirectorySort;
 
 /** Catalog owner-directory reads for the resource API. */
 @RequiredArgsConstructor

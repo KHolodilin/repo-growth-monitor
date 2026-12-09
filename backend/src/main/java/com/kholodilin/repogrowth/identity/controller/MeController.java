@@ -14,6 +14,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import com.kholodilin.repogrowth.identity.util.MeResponseFactory;
 
 @RequiredArgsConstructor
 @RestController
@@ -54,7 +55,7 @@ public class MeController {
       String ownerLogin,
       boolean githubAccessConfigured,
       int trackedRepositoryCount) {
-    static MeResponse anonymous(String loginUrl) {
+    public static MeResponse anonymous(String loginUrl) {
       return new MeResponse(
           false, null, null, List.of(), List.of(), loginUrl, "/logout", null, false, 0);
     }

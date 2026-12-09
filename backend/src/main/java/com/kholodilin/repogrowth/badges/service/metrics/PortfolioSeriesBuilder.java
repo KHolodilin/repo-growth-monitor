@@ -1,5 +1,7 @@
 package com.kholodilin.repogrowth.badges.service.metrics;
 
+import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
 import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
@@ -22,8 +24,10 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
 
+@Service
+@RequiredArgsConstructor
 /** Builds portfolio growth chart series for stats and traffic metrics. */
-final class PortfolioSeriesBuilder {
+public class PortfolioSeriesBuilder {
   private static final Map<BadgeMetric, Function<RepositoryStatDay, Long>> STATS_DAY =
       new EnumMap<>(BadgeMetric.class);
   private static final Map<
@@ -53,18 +57,8 @@ final class PortfolioSeriesBuilder {
   private final BadgePublicFilter publicFilter;
   private final Clock clock;
 
-  PortfolioSeriesBuilder(
-      StatsReadService stats,
-      TrafficReadService traffic,
-      BadgePublicFilter publicFilter,
-      Clock clock) {
-    this.stats = stats;
-    this.traffic = traffic;
-    this.publicFilter = publicFilter;
-    this.clock = clock;
-  }
 
-  PortfolioSeries build(
+  public PortfolioSeries build(
       List<Repository> scoped, Period period, PortfolioGrowthConfig.Mode mode, BadgeMetric metric) {
     if (scoped.isEmpty()) {
       return PortfolioSeries.empty();

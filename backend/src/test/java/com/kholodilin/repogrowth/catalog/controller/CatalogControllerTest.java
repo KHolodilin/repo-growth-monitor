@@ -21,7 +21,7 @@ import com.kholodilin.repogrowth.catalog.service.CatalogResourceAccess;
 import com.kholodilin.repogrowth.catalog.service.OwnerDirectoryService;
 import com.kholodilin.repogrowth.catalog.service.OwnerDirectoryService.OwnerRow;
 import com.kholodilin.repogrowth.catalog.service.PublicationAccess;
-import com.kholodilin.repogrowth.catalog.service.RepositoryHealthResponse;
+import com.kholodilin.repogrowth.catalog.model.RepositoryHealthResponse;
 import com.kholodilin.repogrowth.catalog.service.RepositoryHealthService;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.GlobalExceptionHandler;

@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.topics.controller;
 
-import com.kholodilin.repogrowth.catalog.service.CompetitorCard;
+import com.kholodilin.repogrowth.catalog.model.CompetitorCard;
 import com.kholodilin.repogrowth.topics.service.TopicCompetitorService;
 import com.kholodilin.repogrowth.topics.service.TopicVisibilityService;
 import java.util.List;

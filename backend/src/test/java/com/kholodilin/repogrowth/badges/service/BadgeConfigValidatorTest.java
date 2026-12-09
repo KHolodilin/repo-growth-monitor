@@ -38,8 +38,7 @@ class BadgeConfigValidatorTest {
     repositories = mock(RepositoryService.class);
     publication = mock(PublicationService.class);
     validator =
-        new BadgeConfigValidator(
-            repositories, publication, new BadgePublicationDependencyResolver(repositories));
+        new BadgeConfigValidator(repositories, new BadgePublicationConfigValidator(publication, new BadgePublicationDependencyResolver(repositories)));
     when(repositories.owner(1L))
         .thenReturn(
             new GitHubOwner(

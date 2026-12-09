@@ -2,6 +2,7 @@ package com.kholodilin.repogrowth.collection.service;
 
 import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
+import com.kholodilin.repogrowth.collection.model.CollectionTaskSpec;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequestJdbcRepository;
 import com.kholodilin.repogrowth.collection.service.CollectionRequestService.Created;
@@ -22,15 +23,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
-import java.util.function.LongFunction;
+import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Creates or coalesces repository collection requests. Invoked inside the caller's {@code
  * tx.execute} so advisory locks and inserts stay one transaction.
  */
-final class CollectionRequestCreation {
-  record AssignedNode(long id, OrchestrationSettings.Node node) {}
+@Service
+@RequiredArgsConstructor
+@ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
+public class CollectionRequestCreation {
+  public record AssignedNode(long id, OrchestrationSettings.Node node) {}
 
   private final CollectionRequestJdbcRepository requests;
   private final OrchestrationSettings settings;
@@ -39,31 +45,9 @@ final class CollectionRequestCreation {
   private final GrowthEventApply growthEvents;
   private final JsonMapper json;
   private final CollectorSearchSettings search;
-  private final LongFunction<AuthorizationScope> credentialScope;
-  private final java.util.function.Predicate<String> nodeEligible;
+  private final CollectionCredentialGate credentialGate;
 
-  CollectionRequestCreation(
-      CollectionRequestJdbcRepository requests,
-      OrchestrationSettings settings,
-      SearchCollectionSupport searchQueries,
-      TopicWatchSync watchSync,
-      GrowthEventApply growthEvents,
-      JsonMapper json,
-      CollectorSearchSettings search,
-      LongFunction<AuthorizationScope> credentialScope,
-      java.util.function.Predicate<String> nodeEligible) {
-    this.requests = requests;
-    this.settings = settings;
-    this.searchQueries = searchQueries;
-    this.watchSync = watchSync;
-    this.growthEvents = growthEvents;
-    this.json = json;
-    this.search = search;
-    this.credentialScope = credentialScope;
-    this.nodeEligible = nodeEligible;
-  }
-
-  Created create(
+  public Created create(
       long repositoryId,
       LocalDate date,
       String triggerKey,
@@ -244,7 +228,7 @@ final class CollectionRequestCreation {
     var parent = json.readValue(requests.firstDispatchPayload(request), JobRequest.class);
     var taskId = UUID.randomUUID();
     var attemptId = UUID.randomUUID();
-    AuthorizationScope authority = credentialScope.apply(repositoryId);
+    AuthorizationScope authority = credentialGate.scope(repositoryId);
     if (authority == null) throw discoveryCredentialRequired();
     var payload =
         new JobRequest(
@@ -323,7 +307,7 @@ final class CollectionRequestCreation {
   private AuthorizationScope resolveAuthorization(
       long repositoryId, boolean refresh, AuthorizationScope authorityOverride) {
     AuthorizationScope authorization =
-        authorityOverride != null ? authorityOverride : credentialScope.apply(repositoryId);
+        authorityOverride != null ? authorityOverride : credentialGate.scope(repositoryId);
     if ((refresh || authorityOverride != null) && authorization == null) {
       throw discoveryCredentialRequired();
     }
@@ -438,10 +422,10 @@ final class CollectionRequestCreation {
         deadline);
   }
 
-  AssignedNode ensureCollectorNode(String pool, String routingKey) {
+  public AssignedNode ensureCollectorNode(String pool, String routingKey) {
     var candidates =
         settings.nodes().stream()
-            .filter(n -> n.enabled() && n.pool().equals(pool) && nodeEligible.test(n.key()))
+            .filter(n -> n.enabled() && n.pool().equals(pool) && credentialGate.nodeEligible(n.key()))
             .sorted(Comparator.comparing(OrchestrationSettings.Node::key))
             .toList();
     if (candidates.isEmpty())
@@ -452,10 +436,10 @@ final class CollectionRequestCreation {
     return new AssignedNode(id, node);
   }
 
-  void append(long request, long repository, CollectionTaskSpec spec, LocalDate date) {
+  public void append(long request, long repository, CollectionTaskSpec spec, LocalDate date) {
     if (requests.countTasks(request, spec.type().name(), spec.key()) > 0) return;
     var parent = json.readValue(requests.firstDispatchPayload(request), JobRequest.class);
-    var authority = credentialScope.apply(repository);
+    var authority = credentialGate.scope(repository);
     var taskId = UUID.randomUUID();
     var attemptId = UUID.randomUUID();
     Map<String, Object> configuration = new TreeMap<>();
@@ -524,11 +508,11 @@ final class CollectionRequestCreation {
     return create(repositoryId, date, null, false, null, authorityOverride);
   }
 
-  Created response(long id, UUID publicId, boolean coalesced) {
+  public Created response(long id, UUID publicId, boolean coalesced) {
     return new Created(publicId, requests.taskPublicIds(id), coalesced);
   }
 
-  boolean topicsPublic(long id) {
+  public boolean topicsPublic(long id) {
     return requests.topicsPublic(id);
   }
 
@@ -547,7 +531,7 @@ final class CollectionRequestCreation {
         searchPublic(query.id()));
   }
 
-  static ApiException discoveryCredentialRequired() {
+  public static ApiException discoveryCredentialRequired() {
     return ApiException.validation("Configure a credential before refreshing repositories");
   }
 

@@ -12,7 +12,6 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
@@ -27,12 +26,12 @@ public class IdempotentCollectionRequests {
   public IdempotentCollectionRequests(
       CollectionRequestService service,
       @Qualifier("rgmIdempotency") IdempotencyService idempotency,
-      PlatformTransactionManager tm,
+      TransactionTemplate tx,
       UserAccountService users,
       CollectionRequestCommandJdbcRepository commands) {
+    this.tx = tx;
     this.service = service;
     this.idempotency = idempotency;
-    this.tx = new TransactionTemplate(tm);
     this.users = users;
     this.commands = commands;
   }

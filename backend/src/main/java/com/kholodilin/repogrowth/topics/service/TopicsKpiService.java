@@ -1,7 +1,7 @@
 package com.kholodilin.repogrowth.topics.service;
 
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.common.api.PeriodParser;
+import com.kholodilin.repogrowth.common.util.PeriodParser;
 import com.kholodilin.repogrowth.common.model.BandKpiMath;
 import com.kholodilin.repogrowth.common.model.BandKpiMath.BandKpi;
 import com.kholodilin.repogrowth.common.model.BandKpiMath.DayMode;
@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import com.kholodilin.repogrowth.topics.model.TopicsKpiResponse;
 
 /** Topics KPI and watch-history reads. Access checks belong in the controller. */
 @RequiredArgsConstructor

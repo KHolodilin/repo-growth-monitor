@@ -5,6 +5,7 @@ import com.kholodilin.repogrowth.identity.security.AuthProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import com.kholodilin.repogrowth.identity.util.AuthProviderRequirements;
 
 @Configuration
 @EnableConfigurationProperties(AuthProperties.class)

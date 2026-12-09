@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.badges.controller;
 
-import com.kholodilin.repogrowth.badges.service.BadgeRateLimitedException;
+import com.kholodilin.repogrowth.badges.model.BadgeRateLimitedException;
 import com.kholodilin.repogrowth.badges.service.BadgeRedirectService;
 import java.net.URI;
 import lombok.RequiredArgsConstructor;

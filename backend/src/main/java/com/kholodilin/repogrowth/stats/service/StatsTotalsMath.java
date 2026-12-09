@@ -10,11 +10,11 @@ import java.util.function.Function;
 import java.util.function.ToIntFunction;
 
 /** Tip-level stats totals and growth for repository/owner history. */
-final class StatsTotalsMath {
+public final class StatsTotalsMath {
 
   private StatsTotalsMath() {}
 
-  static StatsTotals statsTotals(
+  public static StatsTotals statsTotals(
       RepositoryDailyStats latest, List<StatsHistoryPoint> points, boolean allTime) {
     Ends ends = ends(points, allTime);
     return new StatsTotals(
@@ -24,7 +24,7 @@ final class StatsTotalsMath {
         metric(latest, RepositoryDailyStats::contributors, ends, StatsHistoryPoint::contributors));
   }
 
-  static StatsTotals ownerTotals(
+  public static StatsTotals ownerTotals(
       Integer publishedStars,
       Integer publishedForks,
       Integer publishedWatchers,
@@ -43,7 +43,7 @@ final class StatsTotalsMath {
         ownerMetric(publishedContributors, ends, StatsHistoryPoint::contributors, rawContributors));
   }
 
-  static AdminStatsHistoryService.StatsTotals adminStatsTotals(
+  public static AdminStatsHistoryService.StatsTotals adminStatsTotals(
       RepositoryDailyStats latest,
       List<AdminStatsHistoryService.StatsHistoryPoint> points,
       boolean allTime) {
