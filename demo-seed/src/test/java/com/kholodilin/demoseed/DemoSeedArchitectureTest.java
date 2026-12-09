@@ -1,5 +1,6 @@
 package com.kholodilin.demoseed;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
 
@@ -9,6 +10,7 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
+import org.springframework.context.annotation.Bean;
 
 /** Thin layered CLI: main → configuration → service → repository. No controllers / web stack. */
 @AnalyzeClasses(
@@ -23,8 +25,7 @@ class DemoSeedArchitectureTest {
 
   private static final DescribedPredicate<JavaClass> APPLICATION =
       DescribedPredicate.describe(
-          "demo-seed application entrypoints",
-          c -> c.getPackageName().equals(ROOT));
+          "demo-seed application entrypoints", c -> c.getPackageName().equals(ROOT));
 
   @ArchTest
   static final ArchRule layers =
@@ -46,6 +47,17 @@ class DemoSeedArchitectureTest {
           .mayOnlyBeAccessedByLayers("Application")
           .whereLayer("Repository")
           .mayOnlyBeAccessedByLayers("Service", "Application");
+
+  @ArchTest
+  static final ArchRule applicationEntrypointHasNoBeanWiring =
+      methods()
+          .that()
+          .areDeclaredInClassesThat()
+          .haveSimpleName("DemoSeedApplication")
+          .should()
+          .notBeAnnotatedWith(Bean.class)
+          .because(
+              "DemoSeedApplication is main-only; wire beans via stereotypes / configuration, not @Bean");
 
   @ArchTest
   static final ArchRule noControllers =
