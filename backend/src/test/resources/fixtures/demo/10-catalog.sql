@@ -147,14 +147,32 @@ BEGIN
   END IF;
 END $$;
 
+-- Insert owners in Java-seed order so empty-DB serial ids stay UI-stable
+-- (northstar=1 for E2E OWNER_ID / admin paths). Re-seed on non-empty DB keeps
+-- existing ids via ON CONFLICT (github_id).
 INSERT INTO github_owner (github_id, login, owner_type, avatar_url, html_url)
-SELECT DISTINCT
-  c.owner_github_id,
-  c.owner_login,
+SELECT
+  o.owner_github_id,
+  o.owner_login,
   'USER',
-  'https://avatars.githubusercontent.com/u/' || c.owner_github_id || '?v=4',
-  'https://github.com/' || c.owner_login
-FROM demo_catalog c
+  'https://avatars.githubusercontent.com/u/' || o.owner_github_id || '?v=4',
+  'https://github.com/' || o.owner_login
+FROM (
+  SELECT DISTINCT ON (c.owner_github_id)
+    c.owner_github_id,
+    c.owner_login
+  FROM demo_catalog c
+  ORDER BY c.owner_github_id, c.owner_login
+) o
+ORDER BY
+  CASE
+    WHEN o.owner_login = 'northstar' THEN 0
+    WHEN o.owner_login = 'orbit' THEN 1
+    WHEN o.owner_login = 'quasar' THEN 2
+    WHEN o.owner_login = 'visual-truncation-owner-aaaaaaaaaaaaaaa' THEN 3
+    ELSE 4
+  END,
+  o.owner_login
 ON CONFLICT (github_id) DO UPDATE SET
   login = EXCLUDED.login,
   avatar_url = EXCLUDED.avatar_url,
