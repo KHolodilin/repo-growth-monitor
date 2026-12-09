@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
@@ -42,7 +41,8 @@ class DemoSeedServiceTest {
         .when(jdbc)
         .inTransaction(any());
 
-    DemoSeedSettings settings = DemoSeedSettings.ui(LocalDate.of(2026, 3, 9));
+    DemoSeedSettings settings =
+        DemoSeedSettings.forLoad("generated", 42L, 5, 7, 11, 14, LocalDate.of(2026, 6, 1));
     new DemoSeedService(catalog, jdbc).load(settings);
 
     InOrder order = inOrder(catalog, tx);
@@ -51,7 +51,13 @@ class DemoSeedServiceTest {
     order
         .verify(tx)
         .insertConfig(
-            eq("ui"), eq(1L), isNull(), isNull(), isNull(), eq(30), eq(LocalDate.of(2026, 3, 9)));
+            eq("generated"),
+            eq(42L),
+            eq(5),
+            eq(7),
+            eq(11),
+            eq(14),
+            eq(LocalDate.of(2026, 6, 1)));
     order.verify(tx).executeScript("00-a.sql");
     order.verify(tx).executeScript("10-b.sql");
   }
