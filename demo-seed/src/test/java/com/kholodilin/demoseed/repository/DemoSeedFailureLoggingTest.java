@@ -66,7 +66,7 @@ class DemoSeedFailureLoggingTest {
   }
 
   @Test
-  void applyLogsInfoStartFinishAndErrorWithScriptName() throws Exception {
+  void executeLogsInfoStartFinishAndErrorWithScriptName() throws Exception {
     DataSource dataSource = mock(DataSource.class);
     Connection connection = mock(Connection.class);
     Statement statement = mock(Statement.class);
@@ -92,7 +92,7 @@ class DemoSeedFailureLoggingTest {
   }
 
   @Test
-  void discoverLogsErrorWithDirectoryAndException() throws Exception {
+  void listLogsErrorWithDirectoryAndException() throws Exception {
     ResourcePatternResolver resolver = mock(ResourcePatternResolver.class);
     when(resolver.getResources(anyString())).thenThrow(new IOException("boom"));
     DemoSqlScriptScanner scanner = new DemoSqlScriptScanner(resolver);
@@ -106,7 +106,7 @@ class DemoSeedFailureLoggingTest {
   }
 
   @Test
-  void discoverEmptyLogsErrorWithDirectoryAndException() {
+  void listEmptyLogsErrorWithDirectoryAndException() {
     DemoSqlScriptScanner scanner = new DemoSqlScriptScanner();
 
     assertThatThrownBy(() -> scanner.list("fixtures/demo-discovery/nested/missing/"))

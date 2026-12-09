@@ -25,7 +25,7 @@ import org.mockito.InOrder;
 class DemoSeedServiceTest {
 
   @Test
-  void runAppliesBootstrapInsertThenFixturesThenCounts() throws Exception {
+  void runAppliesBootstrapWriteThenFixturesThenCounts() throws Exception {
     DemoSeedProperties properties = properties(
         "generated", 42L, 5, 7, 11, 14, LocalDate.of(2026, 6, 1), 0);
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);

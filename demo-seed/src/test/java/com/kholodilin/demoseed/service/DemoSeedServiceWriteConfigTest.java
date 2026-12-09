@@ -36,10 +36,10 @@ import org.springframework.transaction.interceptor.TransactionInterceptor;
  * com.kholodilin.demoseed.repository.DemoSqlScriptExecutor} is {@code @Transactional}; {@code write}
  * is not.
  */
-class DemoSeedServiceLoadConfigTest {
+class DemoSeedServiceWriteConfigTest {
 
   @Test
-  void runInsertsDemoSeedConfigFromSettingsAfterBootstrapBeforeFixtures() throws Exception {
+  void runWritesDemoSeedConfigFromPropertiesAfterBootstrapBeforeFixtures() throws Exception {
     DataSource dataSource = mock(DataSource.class);
     Connection connection = mock(Connection.class);
     Statement scriptStatement = mock(Statement.class);
