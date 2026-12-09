@@ -7,9 +7,9 @@ import org.springframework.core.io.support.ResourcePatternResolver;
  * Classpath path helpers for demo SQL fixtures. Join only — path clean/normalize lives in {@link
  * DemoSqlScriptScanner}.
  */
-final class DemoSqlClasspath {
+final class DemoClasspathPaths {
 
-  private DemoSqlClasspath() {}
+  private DemoClasspathPaths() {}
 
   /** {@code classpath*:&lt;dir&gt;/*.sql} (dir already cleaned by scanner). */
   static String classpathSqlGlob(String dir) {

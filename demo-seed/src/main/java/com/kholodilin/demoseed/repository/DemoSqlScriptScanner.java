@@ -45,14 +45,14 @@ public class DemoSqlScriptScanner {
       throw new IllegalArgumentException("dir required");
     }
     String cleaned = StringUtils.cleanPath(Path.of(dir.trim()).normalize().toString());
-    String pattern = DemoSqlClasspath.classpathSqlGlob(cleaned);
+    String pattern = DemoClasspathPaths.classpathSqlGlob(cleaned);
     try {
       Resource[] resources = resolver.getResources(pattern);
       TreeSet<String> paths = new TreeSet<>();
       for (Resource resource : resources) {
         String filename = resource.getFilename();
         if (StringUtils.hasText(filename)) {
-          paths.add(DemoSqlClasspath.classpathChild(cleaned, filename));
+          paths.add(DemoClasspathPaths.classpathChild(cleaned, filename));
         }
       }
       if (paths.isEmpty()) {
