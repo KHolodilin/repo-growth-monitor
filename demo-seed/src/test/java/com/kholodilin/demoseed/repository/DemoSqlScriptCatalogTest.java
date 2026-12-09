@@ -3,40 +3,38 @@ package com.kholodilin.demoseed.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.core.io.support.ResourcePatternResolver;
+import org.springframework.util.StreamUtils;
 
-class DemoSqlScriptRepositoryTest {
+class DemoSqlScriptCatalogTest {
 
-  private final DemoSqlScriptRepository repository = new DemoSqlScriptRepository("fixtures/demo/");
+  private final DemoSqlScriptCatalog catalog = new DemoSqlScriptCatalog("fixtures/demo/");
 
   @Test
   void listSqlScriptsSortsByFilenameAndSkipsNonSql() {
-    assertThat(repository.listSqlScripts("fixtures/demo-discovery/"))
+    assertThat(catalog.listSqlScripts("fixtures/demo-discovery/"))
         .containsExactly("01-first.sql", "10-second.sql")
         .doesNotContain("README.md", "notes.txt", "nested");
   }
 
   @Test
-  void listSqlScriptsDiscoversPackagedDemoFixturesInFilenameOrder() {
-    assertThat(repository.listSqlScripts())
+  void listSqlScriptsDiscoversPackagedDemoFixturesInFilenameOrder() throws Exception {
+    assertThat(catalog.listSqlScripts())
         .containsExactly(
             "00-config-schema.sql",
             "00-params.sql",
@@ -47,66 +45,32 @@ class DemoSqlScriptRepositoryTest {
             "40-search-topics.sql",
             "50-events.sql",
             "seed.sql");
-    for (String file : repository.listSqlScripts()) {
+    for (String file : catalog.listSqlScripts()) {
+      String path = Path.of("fixtures/demo", file).toString().replace('\\', '/');
       assertThat(
-              repository.readClasspath(
-                  Path.of("fixtures/demo", file).toString().replace('\\', '/')))
+              StreamUtils.copyToString(
+                  new ClassPathResource(path).getInputStream(), StandardCharsets.UTF_8))
           .isNotBlank();
     }
   }
 
   @Test
   void trailingSlashAndBareDirResolveSameScripts() {
-    assertThat(new DemoSqlScriptRepository("fixtures/demo/").listSqlScripts())
-        .isEqualTo(new DemoSqlScriptRepository("fixtures/demo").listSqlScripts());
+    assertThat(new DemoSqlScriptCatalog("fixtures/demo/").listSqlScripts())
+        .isEqualTo(new DemoSqlScriptCatalog("fixtures/demo").listSqlScripts());
   }
 
   @Test
   void blankFixturesDirRejected() {
-    assertThatThrownBy(() -> new DemoSqlScriptRepository("  "))
+    assertThatThrownBy(() -> new DemoSqlScriptCatalog("  "))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
   void listSqlScriptsEmptyDirFails() {
-    assertThatThrownBy(() -> repository.listSqlScripts("fixtures/demo-discovery/nested/missing/"))
+    assertThatThrownBy(() -> catalog.listSqlScripts("fixtures/demo-discovery/nested/missing/"))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("No *.sql");
-  }
-
-  @Test
-  void readClasspathMissingThrows() {
-    assertThatThrownBy(() -> repository.readClasspath("fixtures/demo/no-such.sql"))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("Could not read");
-  }
-
-  @Test
-  void executeScriptRunsClasspathResourceViaSpringPopulator() throws Exception {
-    Connection connection = mock(Connection.class);
-    Statement statement = mock(Statement.class);
-    when(connection.createStatement()).thenReturn(statement);
-    // ScriptUtils loops getMoreResults/getUpdateCount until updateCount == -1.
-    when(statement.execute(anyString())).thenReturn(false);
-    when(statement.getUpdateCount()).thenReturn(-1);
-    when(statement.getMoreResults()).thenReturn(false);
-
-    DemoSqlScriptRepository discovery = new DemoSqlScriptRepository("fixtures/demo-discovery/");
-    discovery.executeScript(connection, "01-first.sql");
-
-    verify(statement).execute(anyString());
-  }
-
-  @Test
-  void executeScriptWrapsScriptFailures() throws Exception {
-    Connection connection = mock(Connection.class);
-    Statement statement = mock(Statement.class);
-    when(connection.createStatement()).thenReturn(statement);
-    doThrow(new SQLException("boom")).when(statement).execute(anyString());
-
-    assertThatThrownBy(() -> repository.executeScript(connection, "seed.sql"))
-        .isInstanceOf(SQLException.class)
-        .hasMessageContaining("Failed in seed.sql");
   }
 
   @Test
@@ -114,7 +78,7 @@ class DemoSqlScriptRepositoryTest {
     ClassLoader previous = Thread.currentThread().getContextClassLoader();
     Thread.currentThread().setContextClassLoader(null);
     try {
-      assertThat(new DemoSqlScriptRepository("fixtures/demo/").listSqlScripts())
+      assertThat(new DemoSqlScriptCatalog("fixtures/demo/").listSqlScripts())
           .contains("00-config-schema.sql");
     } finally {
       Thread.currentThread().setContextClassLoader(previous);
@@ -126,8 +90,7 @@ class DemoSqlScriptRepositoryTest {
     ResourcePatternResolver resolver = mock(ResourcePatternResolver.class);
     when(resolver.getResources(anyString())).thenThrow(new IOException("boom"));
 
-    assertThatThrownBy(
-            () -> new DemoSqlScriptRepository("fixtures/demo/", resolver).listSqlScripts())
+    assertThatThrownBy(() -> new DemoSqlScriptCatalog("fixtures/demo/", resolver).listSqlScripts())
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("Could not list");
   }
@@ -154,9 +117,9 @@ class DemoSqlScriptRepositoryTest {
     ClassLoader previous = Thread.currentThread().getContextClassLoader();
     try (URLClassLoader loader = new URLClassLoader(new URL[] {jarPath.toUri().toURL()}, null)) {
       Thread.currentThread().setContextClassLoader(loader);
-      DemoSqlScriptRepository jarRepo =
-          new DemoSqlScriptRepository("bundle/", new PathMatchingResourcePatternResolver(loader));
-      assertThat(jarRepo.listSqlScripts()).containsExactly("01-a.sql", "02-b.sql");
+      DemoSqlScriptCatalog jarCatalog =
+          new DemoSqlScriptCatalog("bundle/", new PathMatchingResourcePatternResolver(loader));
+      assertThat(jarCatalog.listSqlScripts()).containsExactly("01-a.sql", "02-b.sql");
     } finally {
       Thread.currentThread().setContextClassLoader(previous);
     }

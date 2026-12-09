@@ -34,16 +34,16 @@ public class DemoSeedJdbcRepository {
       """;
 
   private final DataSource dataSource;
-  private final DemoSqlScriptRepository scripts;
+  private final DemoSqlScriptExecutor scripts;
   private final Clock clock;
 
   @Autowired
-  public DemoSeedJdbcRepository(DataSource dataSource, DemoSqlScriptRepository scripts) {
+  public DemoSeedJdbcRepository(DataSource dataSource, DemoSqlScriptExecutor scripts) {
     this(dataSource, scripts, Clock.systemUTC());
   }
 
   public DemoSeedJdbcRepository(
-      DataSource dataSource, DemoSqlScriptRepository scripts, Clock clock) {
+      DataSource dataSource, DemoSqlScriptExecutor scripts, Clock clock) {
     this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
     this.scripts = Objects.requireNonNull(scripts, "scripts");
     this.clock = Objects.requireNonNull(clock, "clock");

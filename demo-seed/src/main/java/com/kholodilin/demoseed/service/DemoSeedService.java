@@ -3,7 +3,7 @@ package com.kholodilin.demoseed.service;
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
 import com.kholodilin.demoseed.repository.DemoSeedJdbcRepository;
 import com.kholodilin.demoseed.repository.DemoSeedTx;
-import com.kholodilin.demoseed.repository.DemoSqlScriptRepository;
+import com.kholodilin.demoseed.repository.DemoSqlScriptCatalog;
 import java.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,11 +18,11 @@ public class DemoSeedService {
   /** DDL for {@code demo_seed_config}; applied before the bound-parameter insert. */
   public static final String CONFIG_SCHEMA_SCRIPT = "00-config-schema.sql";
 
-  private final DemoSqlScriptRepository scripts;
+  private final DemoSqlScriptCatalog catalog;
   private final DemoSeedJdbcRepository jdbc;
 
-  public DemoSeedService(DemoSqlScriptRepository scripts, DemoSeedJdbcRepository jdbc) {
-    this.scripts = scripts;
+  public DemoSeedService(DemoSqlScriptCatalog catalog, DemoSeedJdbcRepository jdbc) {
+    this.catalog = catalog;
     this.jdbc = jdbc;
   }
 
@@ -54,7 +54,7 @@ public class DemoSeedService {
   public void load(DemoSeedSettings settings) throws Exception {
     jdbc.inTransaction(tx -> {
       applyConfig(tx, settings);
-      for (String file : scripts.listSqlScripts()) {
+      for (String file : catalog.listSqlScripts()) {
         if (CONFIG_SCHEMA_SCRIPT.equals(file)) {
           continue;
         }

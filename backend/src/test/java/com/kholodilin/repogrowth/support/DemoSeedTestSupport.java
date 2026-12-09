@@ -2,7 +2,8 @@ package com.kholodilin.repogrowth.support;
 
 import com.kholodilin.demoseed.configuration.DemoSeedProperties;
 import com.kholodilin.demoseed.repository.DemoSeedJdbcRepository;
-import com.kholodilin.demoseed.repository.DemoSqlScriptRepository;
+import com.kholodilin.demoseed.repository.DemoSqlScriptCatalog;
+import com.kholodilin.demoseed.repository.DemoSqlScriptExecutor;
 import com.kholodilin.demoseed.service.DemoSeedService;
 import java.sql.Connection;
 import java.util.Objects;
@@ -21,9 +22,10 @@ public final class DemoSeedTestSupport {
   public static DemoSeedService service(DataSource dataSource, DemoSeedProperties properties) {
     Objects.requireNonNull(dataSource, "dataSource");
     Objects.requireNonNull(properties, "properties");
-    DemoSqlScriptRepository scripts =
-        new DemoSqlScriptRepository(properties.normalizedFixturesDir());
-    return new DemoSeedService(scripts, new DemoSeedJdbcRepository(dataSource, scripts));
+    String fixturesDir = properties.normalizedFixturesDir();
+    DemoSqlScriptCatalog catalog = new DemoSqlScriptCatalog(fixturesDir);
+    DemoSqlScriptExecutor executor = new DemoSqlScriptExecutor(fixturesDir);
+    return new DemoSeedService(catalog, new DemoSeedJdbcRepository(dataSource, executor));
   }
 
   public static DemoSeedService service(Connection connection) {

@@ -10,11 +10,11 @@ import java.util.Objects;
 public final class DemoSeedConnectionTx implements DemoSeedTx {
 
   private final Connection connection;
-  private final DemoSqlScriptRepository scripts;
+  private final DemoSqlScriptExecutor scripts;
   private final DemoSeedJdbcRepository jdbc;
 
   public DemoSeedConnectionTx(
-      Connection connection, DemoSqlScriptRepository scripts, DemoSeedJdbcRepository jdbc) {
+      Connection connection, DemoSqlScriptExecutor scripts, DemoSeedJdbcRepository jdbc) {
     this.connection = Objects.requireNonNull(connection, "connection");
     this.scripts = Objects.requireNonNull(scripts, "scripts");
     this.jdbc = Objects.requireNonNull(jdbc, "jdbc");

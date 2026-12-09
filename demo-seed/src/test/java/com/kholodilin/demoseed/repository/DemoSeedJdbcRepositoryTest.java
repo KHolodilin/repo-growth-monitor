@@ -27,14 +27,14 @@ class DemoSeedJdbcRepositoryTest {
 
   private DataSource dataSource;
   private Connection connection;
-  private DemoSqlScriptRepository scripts;
+  private DemoSqlScriptExecutor scripts;
   private DemoSeedJdbcRepository jdbc;
 
   @BeforeEach
   void setUp() throws Exception {
     dataSource = mock(DataSource.class);
     connection = mock(Connection.class);
-    scripts = mock(DemoSqlScriptRepository.class);
+    scripts = mock(DemoSqlScriptExecutor.class);
     when(dataSource.getConnection()).thenReturn(connection);
     jdbc = new DemoSeedJdbcRepository(dataSource, scripts);
   }
