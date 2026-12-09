@@ -46,7 +46,7 @@ class DemoSeedServiceLoadConfigTest {
     DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
     when(catalog.listSqlScripts())
         .thenReturn(List.of("00-config-schema.sql", "05-users.sql"));
-    DemoSqlScriptExecutor executor = new DemoSqlScriptExecutor("fixtures/demo-users/");
+    DemoSqlScriptExecutor executor = new DemoSqlScriptExecutor("fixtures/demo/");
     DemoSeedJdbcRepository jdbc = new DemoSeedJdbcRepository(dataSource, executor);
     DemoSeedService service = new DemoSeedService(catalog, jdbc);
 

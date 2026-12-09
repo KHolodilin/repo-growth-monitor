@@ -38,7 +38,7 @@ Packaged only in the `demo-seed` module JAR (not in the production backend image
   filename order only (no hardcoded script names); applied via Spring `ResourceDatabasePopulator` /
   `ScriptUtils` (EOF separator so PG `DO $$` survives)
 - **Config row:** first catalog script creates `demo_seed_config`; values via `NamedParameterJdbcTemplate` right after it
-- **Mock-login ITs:** point `fixtures-dir` at `fixtures/demo-users/` (subset catalog)
+- **Mock-login ITs:** full `fixtures/demo` catalog load via `DemoSeedTestSupport`
 - **Docker mock:** `Dockerfile.demo-seed` oneshot after backend process start (waits for schema)
 
 Compatibility target is the **current** product schema only; schema changes update these scripts in the same change.
