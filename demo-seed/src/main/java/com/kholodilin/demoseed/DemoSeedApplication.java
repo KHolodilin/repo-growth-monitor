@@ -1,8 +1,9 @@
 package com.kholodilin.demoseed;
 
-import com.kholodilin.demoseed.configuration.DemoSeedBanner;
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
 import com.kholodilin.demoseed.service.DemoSeedService;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.time.Duration;
@@ -21,7 +22,23 @@ public final class DemoSeedApplication {
   private DemoSeedApplication() {}
 
   public static void main(String[] args) throws Exception {
-    DemoSeedBanner.print(System.out);
+    // Shared KH Labs banner from shared-resources (same classpath:banner.txt Boot apps use).
+    try (InputStream in =
+        DemoSeedApplication.class.getClassLoader().getResourceAsStream("banner.txt")) {
+      if (in != null) {
+        String version = "dev";
+        Package pkg = DemoSeedApplication.class.getPackage();
+        if (pkg != null) {
+          String impl = pkg.getImplementationVersion();
+          if (impl != null && !impl.isBlank()) {
+            version = impl;
+          }
+        }
+        System.out.print(
+            new String(in.readAllBytes(), StandardCharsets.UTF_8)
+                .replace("${application.version}", version));
+      }
+    }
     run(DemoSeedSettings.fromEnvironment(), new DemoSeedService());
   }
 

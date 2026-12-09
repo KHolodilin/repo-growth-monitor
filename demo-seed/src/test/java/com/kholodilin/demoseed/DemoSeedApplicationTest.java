@@ -1,5 +1,6 @@
 package com.kholodilin.demoseed;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -7,9 +8,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.kholodilin.demoseed.configuration.DemoSeedBanner;
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
 import com.kholodilin.demoseed.service.DemoSeedService;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
@@ -66,18 +69,25 @@ class DemoSeedApplicationTest {
   }
 
   @Test
-  void mainPrintsBannerThenWiresEnvironmentSettingsIntoRun() throws Exception {
+  void mainPrintsSharedBannerThenWiresEnvironmentSettingsIntoRun() throws Exception {
     DemoSeedSettings settings = DemoSeedSettings.ui(LocalDate.of(2026, 3, 9));
+    PrintStream originalOut = System.out;
+    ByteArrayOutputStream captured = new ByteArrayOutputStream();
     try (MockedStatic<DemoSeedSettings> settingsMock = Mockito.mockStatic(DemoSeedSettings.class);
-        MockedStatic<DemoSeedBanner> bannerMock = Mockito.mockStatic(DemoSeedBanner.class);
         MockedStatic<DemoSeedApplication> appMock =
-            Mockito.mockStatic(DemoSeedApplication.class, Mockito.CALLS_REAL_METHODS)) {
+            Mockito.mockStatic(DemoSeedApplication.class, Mockito.CALLS_REAL_METHODS);
+        PrintStream capture = new PrintStream(captured, true, StandardCharsets.UTF_8)) {
+      System.setOut(capture);
       settingsMock.when(DemoSeedSettings::fromEnvironment).thenReturn(settings);
       appMock.when(() -> DemoSeedApplication.run(any(), any())).thenAnswer(inv -> null);
       DemoSeedApplication.main(new String[0]);
-      bannerMock.verify(() -> DemoSeedBanner.print(System.out));
       appMock.verify(() -> DemoSeedApplication.run(eq(settings), any(DemoSeedService.class)));
+    } finally {
+      System.setOut(originalOut);
     }
+    assertThat(captured.toString(StandardCharsets.UTF_8))
+        .contains("KHOLODILIN LABS")
+        .contains("Repo Growth Monitor");
   }
 
   @Test
