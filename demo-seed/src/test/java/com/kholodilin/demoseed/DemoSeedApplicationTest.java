@@ -17,7 +17,6 @@ class DemoSeedApplicationTest {
         .isNotNull();
     assertThat(DemoSeedApplication.class.getDeclaredMethod("main", String[].class)).isNotNull();
     assertThat(Arrays.stream(DemoSeedApplication.class.getDeclaredMethods()).map(Method::getName))
-        .contains("main")
-        .doesNotContain("printBanner", "bootstrap", "run");
+        .containsExactly("main");
   }
 }
