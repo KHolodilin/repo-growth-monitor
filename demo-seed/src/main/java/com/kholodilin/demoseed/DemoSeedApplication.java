@@ -1,5 +1,6 @@
 package com.kholodilin.demoseed;
 
+import com.kholodilin.demoseed.configuration.DemoSeedBanner;
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
 import com.kholodilin.demoseed.service.DemoSeedService;
 import java.sql.Connection;
@@ -20,6 +21,7 @@ public final class DemoSeedApplication {
   private DemoSeedApplication() {}
 
   public static void main(String[] args) throws Exception {
+    DemoSeedBanner.print(System.out);
     run(DemoSeedSettings.fromEnvironment(), new DemoSeedService());
   }
 

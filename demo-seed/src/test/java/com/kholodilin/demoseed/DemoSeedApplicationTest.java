@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.kholodilin.demoseed.configuration.DemoSeedBanner;
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
 import com.kholodilin.demoseed.service.DemoSeedService;
 import java.sql.Connection;
@@ -65,14 +66,16 @@ class DemoSeedApplicationTest {
   }
 
   @Test
-  void mainWiresEnvironmentSettingsIntoRun() throws Exception {
+  void mainPrintsBannerThenWiresEnvironmentSettingsIntoRun() throws Exception {
     DemoSeedSettings settings = DemoSeedSettings.ui(LocalDate.of(2026, 3, 9));
     try (MockedStatic<DemoSeedSettings> settingsMock = Mockito.mockStatic(DemoSeedSettings.class);
+        MockedStatic<DemoSeedBanner> bannerMock = Mockito.mockStatic(DemoSeedBanner.class);
         MockedStatic<DemoSeedApplication> appMock =
             Mockito.mockStatic(DemoSeedApplication.class, Mockito.CALLS_REAL_METHODS)) {
       settingsMock.when(DemoSeedSettings::fromEnvironment).thenReturn(settings);
       appMock.when(() -> DemoSeedApplication.run(any(), any())).thenAnswer(inv -> null);
       DemoSeedApplication.main(new String[0]);
+      bannerMock.verify(() -> DemoSeedBanner.print(System.out));
       appMock.verify(() -> DemoSeedApplication.run(eq(settings), any(DemoSeedService.class)));
     }
   }
