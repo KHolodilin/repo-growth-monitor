@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.credentials.util;
 
-import com.kholodilin.repogrowth.common.repository.SqlTime;
+import com.kholodilin.repogrowth.common.util.SqlTime;
 import java.time.Instant;
 import java.util.UUID;
 

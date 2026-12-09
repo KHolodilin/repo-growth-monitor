@@ -13,7 +13,7 @@ import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
 import com.kholodilin.repogrowth.catalog.model.CompetitorCard;
 import com.kholodilin.repogrowth.catalog.model.HealthCheckItem;
 import com.kholodilin.repogrowth.common.api.ApiException;
-import com.kholodilin.repogrowth.common.repository.SqlTime;
+import com.kholodilin.repogrowth.common.util.SqlTime;
 import com.kholodilin.repogrowth.search.model.SearchQuery;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
 import java.time.Instant;

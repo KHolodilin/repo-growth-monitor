@@ -1,5 +1,7 @@
 package com.kholodilin.repogrowth.stats.service;
 
+
+import com.kholodilin.repogrowth.stats.util.StatsTotalsMath;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.util.PeriodParser;

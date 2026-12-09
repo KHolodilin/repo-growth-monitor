@@ -20,7 +20,7 @@ import com.kholodilin.repogrowth.badges.model.BadgesSettings;
 import com.kholodilin.repogrowth.badges.model.CachedSvg;
 import com.kholodilin.repogrowth.badges.model.config.ViewCounterConfig;
 import com.kholodilin.repogrowth.badges.model.render.ViewCounterModel;
-import com.kholodilin.repogrowth.badges.repository.BadgeConfigCodec;
+import com.kholodilin.repogrowth.badges.util.BadgeConfigCodec;
 import com.kholodilin.repogrowth.badges.repository.BadgeJdbcRepository;
 import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshotService;

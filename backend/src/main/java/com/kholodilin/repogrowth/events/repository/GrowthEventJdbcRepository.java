@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.events.repository;
 
-import com.kholodilin.repogrowth.common.repository.SqlTime;
+import com.kholodilin.repogrowth.common.util.SqlTime;
 import com.kholodilin.repogrowth.events.model.CandidateEvent;
 import com.kholodilin.repogrowth.events.model.GrowthEvent;
 import com.kholodilin.repogrowth.events.model.PromotionCount;

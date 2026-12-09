@@ -1,5 +1,7 @@
 package com.kholodilin.repogrowth.credentials.service;
 
+
+import com.kholodilin.repogrowth.credentials.model.AccessCheckSchedulingUnavailable;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.credentials.model.UserCredentialMetadata;

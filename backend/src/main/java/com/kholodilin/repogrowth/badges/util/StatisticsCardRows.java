@@ -4,11 +4,11 @@ import com.kholodilin.repogrowth.badges.model.NumberFormat;
 import com.kholodilin.repogrowth.badges.model.render.MetricLine;
 import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
 import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
-import com.kholodilin.repogrowth.badges.service.render.StatisticsCardLayout;
-import com.kholodilin.repogrowth.badges.service.render.BadgeSvgDividers;
-import com.kholodilin.repogrowth.badges.service.render.BadgeSvgPrimitives;
-import com.kholodilin.repogrowth.badges.service.render.MetricIconPaths;
-import com.kholodilin.repogrowth.badges.service.render.SparklinePath;
+import com.kholodilin.repogrowth.badges.util.StatisticsCardLayout;
+import com.kholodilin.repogrowth.badges.util.BadgeSvgDividers;
+import com.kholodilin.repogrowth.badges.util.BadgeSvgPrimitives;
+import com.kholodilin.repogrowth.badges.util.MetricIconPaths;
+import com.kholodilin.repogrowth.badges.util.SparklinePath;
 
 /** Metric table rows for statistics card SVG badges. */
 public final class StatisticsCardRows {

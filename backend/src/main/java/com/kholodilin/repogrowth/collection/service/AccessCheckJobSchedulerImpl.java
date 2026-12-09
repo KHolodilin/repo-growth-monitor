@@ -9,7 +9,7 @@ import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequestJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.credentials.service.AccessCheckJobScheduler;
-import com.kholodilin.repogrowth.credentials.service.AccessCheckSchedulingUnavailable;
+import com.kholodilin.repogrowth.credentials.model.AccessCheckSchedulingUnavailable;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

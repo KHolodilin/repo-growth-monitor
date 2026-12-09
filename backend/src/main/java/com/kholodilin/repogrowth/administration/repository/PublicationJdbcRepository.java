@@ -1,7 +1,7 @@
 package com.kholodilin.repogrowth.administration.repository;
 
 import com.kholodilin.repogrowth.administration.model.PublicationModule;
-import com.kholodilin.repogrowth.common.repository.SqlTime;
+import com.kholodilin.repogrowth.common.util.SqlTime;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;

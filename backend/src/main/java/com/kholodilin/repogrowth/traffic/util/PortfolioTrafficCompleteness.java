@@ -1,37 +1,34 @@
 package com.kholodilin.repogrowth.traffic.util;
 
-import com.kholodilin.repogrowth.traffic.service.TrafficCompleteness.Notice;
-import com.kholodilin.repogrowth.traffic.service.TrafficCompleteness.Reason;
-import com.kholodilin.repogrowth.traffic.service.TrafficCompleteness.TrafficJobState;
 import java.time.LocalDate;
 import java.util.Set;
-import com.kholodilin.repogrowth.traffic.service.TrafficCompleteness;
 
 /** Portfolio-period traffic completeness notices. */
 public final class PortfolioTrafficCompleteness {
 
   private PortfolioTrafficCompleteness() {}
 
-  public static Notice portfolio(
+  public static TrafficCompleteness.Notice portfolio(
       LocalDate today,
       boolean windowOpen,
       LocalDate periodFrom,
       LocalDate periodTo,
       Set<LocalDate> storedInPeriod,
       LocalDate lastStored,
-      TrafficJobState job) {
+      TrafficCompleteness.TrafficJobState job) {
     boolean todayInPeriod = !today.isBefore(periodFrom) && !today.isAfter(periodTo);
     boolean yesterdayStored = lastStored != null && !lastStored.isBefore(today.minusDays(1));
-    Notice runNotice =
+    TrafficCompleteness.Notice runNotice =
         todayInPeriod ? TrafficCompleteness.status(today, windowOpen, yesterdayStored, job) : null;
-    if (runNotice != null && runNotice.reason() != Reason.GITHUB_DATA_MISSING) {
-      return new Notice(runNotice.reason(), runNotice.date(), lastStored);
+    if (runNotice != null && runNotice.reason() != TrafficCompleteness.Reason.GITHUB_DATA_MISSING) {
+      return new TrafficCompleteness.Notice(runNotice.reason(), runNotice.date(), lastStored);
     }
     LocalDate latestMissing = latestMissingDay(periodFrom, periodTo, today, storedInPeriod);
     if (latestMissing == null || runNotice == null) {
       return null;
     }
-    return new Notice(Reason.GITHUB_DATA_MISSING, latestMissing, lastStored);
+    return new TrafficCompleteness.Notice(
+        TrafficCompleteness.Reason.GITHUB_DATA_MISSING, latestMissing, lastStored);
   }
 
   private static LocalDate latestMissingDay(

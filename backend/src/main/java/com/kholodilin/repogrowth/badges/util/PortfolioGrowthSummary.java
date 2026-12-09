@@ -4,7 +4,7 @@ import com.kholodilin.repogrowth.badges.model.NumberFormat;
 import com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel;
 import java.util.Locale;
 import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
-import com.kholodilin.repogrowth.badges.service.render.BadgeSvgPrimitives;
+import com.kholodilin.repogrowth.badges.util.BadgeSvgPrimitives;
 
 /** Summary row markup for portfolio growth badges. */
 public final class PortfolioGrowthSummary {

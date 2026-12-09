@@ -5,7 +5,7 @@ import com.github.benmanes.caffeine.cache.LoadingCache;
 import com.kholodilin.repogrowth.badges.model.BadgeSvgCacheKey;
 import com.kholodilin.repogrowth.badges.model.BadgesSettings;
 import com.kholodilin.repogrowth.badges.model.CachedSvg;
-import com.kholodilin.repogrowth.badges.repository.BadgeConfigCodec;
+import com.kholodilin.repogrowth.badges.util.BadgeConfigCodec;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import java.time.Duration;

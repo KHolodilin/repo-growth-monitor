@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.traffic.repository;
 
-import com.kholodilin.repogrowth.common.repository.SqlTime;
+import com.kholodilin.repogrowth.common.util.SqlTime;
 import com.kholodilin.repogrowth.traffic.model.DailyTotals;
 import com.kholodilin.repogrowth.traffic.model.LatestTrafficDate;
 import com.kholodilin.repogrowth.traffic.model.PathRow;

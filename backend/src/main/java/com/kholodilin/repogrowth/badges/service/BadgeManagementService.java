@@ -1,5 +1,7 @@
 package com.kholodilin.repogrowth.badges.service;
 
+
+import com.kholodilin.repogrowth.badges.util.PublicIdGenerator;
 import com.kholodilin.idempotency.ExecutionResult;
 import com.kholodilin.idempotency.IdempotencyService;
 import com.kholodilin.repogrowth.badges.model.BadgePeriods;
@@ -7,7 +9,7 @@ import com.kholodilin.repogrowth.badges.model.BadgeRecord;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.BadgeConfig;
-import com.kholodilin.repogrowth.badges.repository.BadgeConfigCodec;
+import com.kholodilin.repogrowth.badges.util.BadgeConfigCodec;
 import com.kholodilin.repogrowth.badges.repository.BadgeJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.period.Period;

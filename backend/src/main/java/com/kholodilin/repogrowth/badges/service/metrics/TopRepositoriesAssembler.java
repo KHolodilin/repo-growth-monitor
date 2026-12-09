@@ -1,5 +1,7 @@
 package com.kholodilin.repogrowth.badges.service.metrics;
 
+
+import com.kholodilin.repogrowth.badges.util.LanguageColors;
 import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;

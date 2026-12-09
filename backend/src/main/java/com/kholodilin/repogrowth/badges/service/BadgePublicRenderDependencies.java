@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.badges.service;
 
-import com.kholodilin.repogrowth.badges.repository.BadgeConfigCodec;
+import com.kholodilin.repogrowth.badges.util.BadgeConfigCodec;
 import com.kholodilin.repogrowth.badges.repository.BadgeJdbcRepository;
 import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshotService;
 import com.kholodilin.repogrowth.badges.service.render.BadgeRenderModelFactory;

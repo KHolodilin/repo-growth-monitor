@@ -147,7 +147,7 @@ public final class CrossModuleContracts {
         "model..",
         "service.TrafficReadService",
         "service.AdminTrafficService",
-        "service.TrafficCompleteness");
+        "util.TrafficCompleteness");
     allow(
         out,
         "portfolio",
@@ -282,7 +282,7 @@ public final class CrossModuleContracts {
         "service.UserGitHubAccessService",
         "service.UserMembershipService",
         "service.AccessCheckJobScheduler",
-        "service.AccessCheckSchedulingUnavailable");
+        "model.AccessCheckSchedulingUnavailable");
     allow(
         out,
         "collection",

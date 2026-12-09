@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.collection.repository;
 
-import com.kholodilin.repogrowth.common.repository.SqlTime;
+import com.kholodilin.repogrowth.common.util.SqlTime;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;

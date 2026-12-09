@@ -35,7 +35,7 @@ import com.kholodilin.repogrowth.traffic.model.TrafficCoverage;
 import com.kholodilin.repogrowth.traffic.model.TrafficNotice;
 import com.kholodilin.repogrowth.traffic.model.TrafficTotals;
 import com.kholodilin.repogrowth.traffic.service.AdminTrafficService;
-import com.kholodilin.repogrowth.traffic.service.TrafficCompleteness;
+import com.kholodilin.repogrowth.traffic.util.TrafficCompleteness;
 import com.kholodilin.repogrowth.traffic.service.TrafficReadService;
 import java.time.Clock;
 import java.time.Instant;

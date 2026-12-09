@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.topics.repository;
 
-import com.kholodilin.repogrowth.common.repository.SqlTime;
+import com.kholodilin.repogrowth.common.util.SqlTime;
 import com.kholodilin.repogrowth.topics.model.TopicRun;
 import com.kholodilin.repogrowth.topics.model.TopicRunStatus;
 import java.sql.Timestamp;

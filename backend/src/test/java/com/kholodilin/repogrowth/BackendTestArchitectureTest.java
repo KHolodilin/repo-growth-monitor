@@ -40,7 +40,7 @@ class BackendTestArchitectureTest {
   private static final String SECURITY = "..security..";
   private static final String LOGGING = "..logging..";
   private static final String API = ROOT + ".common.api..";
-  private static final String UTIL = ROOT + ".common.util..";
+  private static final String UTIL = "..util..";
   private static final String SUPPORT = ROOT + ".support..";
   private static final String ARCHITECTURE_FIXTURES = ROOT + ".architecture.fixtures..";
 
@@ -100,7 +100,7 @@ class BackendTestArchitectureTest {
               UTIL)
           .because(
               "unit/IT classes sit under controller|service|repository|integration|model|"
-                  + "configuration|config|security|logging|common.api|common.util");
+                  + "configuration|config|security|logging|common.api|util");
 
   @ArchTest
   static final ArchRule rootHoldsOnlyArchitectureAndRuntimeGuards =

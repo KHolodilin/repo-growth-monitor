@@ -17,7 +17,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /** Reconciles one in-flight collector attempt against node status and recovery policy. */
-final class CollectorAttemptReconciler {
+public final class CollectorAttemptReconciler {
   private CollectorAttemptReconciler() {}
 
   static void reconcile(

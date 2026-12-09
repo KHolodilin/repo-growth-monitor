@@ -3,7 +3,7 @@ package com.kholodilin.repogrowth.catalog.repository;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.model.RepositoryHealthFacts;
 import com.kholodilin.repogrowth.catalog.model.RepositorySignals;
-import com.kholodilin.repogrowth.common.repository.SqlTime;
+import com.kholodilin.repogrowth.common.util.SqlTime;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Collection;

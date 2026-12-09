@@ -2,7 +2,7 @@ package com.kholodilin.repogrowth.collection.repository;
 
 import com.kholodilin.repogrowth.collection.model.BudgetRow;
 import com.kholodilin.repogrowth.collection.model.PermitRow;
-import com.kholodilin.repogrowth.common.repository.SqlTime;
+import com.kholodilin.repogrowth.common.util.SqlTime;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;

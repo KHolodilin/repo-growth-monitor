@@ -2,7 +2,7 @@ package com.kholodilin.repogrowth.badges.util;
 
 import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
 import java.util.List;
-import com.kholodilin.repogrowth.badges.service.render.StatisticsCardLayout;
+import com.kholodilin.repogrowth.badges.util.StatisticsCardLayout;
 import com.kholodilin.repogrowth.badges.service.render.BadgeRenderModelFactory;
 
 /** Header presence and text for statistics card layout. */

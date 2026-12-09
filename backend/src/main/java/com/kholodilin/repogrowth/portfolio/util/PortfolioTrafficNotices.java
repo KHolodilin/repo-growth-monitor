@@ -11,7 +11,7 @@ import com.kholodilin.repogrowth.traffic.model.StoredTrafficDay;
 import com.kholodilin.repogrowth.traffic.model.TrafficCollectionJob;
 import com.kholodilin.repogrowth.traffic.model.TrafficCollectionJobStatus;
 import com.kholodilin.repogrowth.traffic.model.TrafficNotice;
-import com.kholodilin.repogrowth.traffic.service.TrafficCompleteness;
+import com.kholodilin.repogrowth.traffic.util.TrafficCompleteness;
 import com.kholodilin.repogrowth.traffic.service.TrafficReadService;
 import java.time.LocalDate;
 import java.util.HashMap;

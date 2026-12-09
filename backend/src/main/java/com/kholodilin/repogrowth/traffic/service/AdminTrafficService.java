@@ -1,5 +1,9 @@
 package com.kholodilin.repogrowth.traffic.service;
 
+
+
+import com.kholodilin.repogrowth.traffic.util.TrafficCompleteness;
+import com.kholodilin.repogrowth.traffic.util.SnapshotHistoryMath;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
 import com.kholodilin.repogrowth.catalog.model.Repository;

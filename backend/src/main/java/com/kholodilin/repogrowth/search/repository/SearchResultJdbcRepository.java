@@ -1,7 +1,7 @@
 package com.kholodilin.repogrowth.search.repository;
 
 import com.kholodilin.repogrowth.catalog.model.ActivityStatus;
-import com.kholodilin.repogrowth.common.repository.SqlTime;
+import com.kholodilin.repogrowth.common.util.SqlTime;
 import com.kholodilin.repogrowth.search.model.SearchResult;
 import java.sql.Timestamp;
 import java.time.Instant;

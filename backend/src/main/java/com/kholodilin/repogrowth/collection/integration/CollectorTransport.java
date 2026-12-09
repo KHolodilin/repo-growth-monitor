@@ -1,5 +1,7 @@
 package com.kholodilin.repogrowth.collection.integration;
 
+
+import com.kholodilin.repogrowth.collection.util.CollectorDispatchExchange;
 import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
 import com.kholodilin.collector.contracts.CollectorHttpHeaders;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;

@@ -1,5 +1,7 @@
 package com.kholodilin.repogrowth.badges.service.render;
 
+
+import com.kholodilin.repogrowth.badges.util.MetricIconPaths;
 import com.kholodilin.repogrowth.badges.util.GitHubMarkSvg;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

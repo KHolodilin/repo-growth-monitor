@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.search.repository;
 
-import com.kholodilin.repogrowth.common.repository.SqlTime;
+import com.kholodilin.repogrowth.common.util.SqlTime;
 import com.kholodilin.repogrowth.search.model.SearchRun;
 import com.kholodilin.repogrowth.search.model.SearchRunStatus;
 import com.kholodilin.repogrowth.search.model.SuccessfulRank;

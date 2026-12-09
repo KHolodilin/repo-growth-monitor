@@ -1,5 +1,15 @@
 package com.kholodilin.repogrowth.badges.service.render;
 
+
+
+
+
+
+import com.kholodilin.repogrowth.badges.util.BadgeSvgPrimitives;
+import com.kholodilin.repogrowth.badges.util.BadgeSvgDividers;
+import com.kholodilin.repogrowth.badges.util.BadgeFooterTexts;
+import com.kholodilin.repogrowth.badges.util.BadgeBrandLinks;
+import com.kholodilin.repogrowth.badges.util.StatisticsCardLayout;
 import com.kholodilin.repogrowth.badges.model.SvgEscape;
 import com.kholodilin.repogrowth.badges.model.render.BadgeRenderModel;
 import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;

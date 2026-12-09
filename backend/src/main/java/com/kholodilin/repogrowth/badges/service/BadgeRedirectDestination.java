@@ -3,7 +3,7 @@ package com.kholodilin.repogrowth.badges.service;
 import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
 import com.kholodilin.repogrowth.badges.model.BadgeRecord;
-import com.kholodilin.repogrowth.badges.service.render.BadgeBrandLinks;
+import com.kholodilin.repogrowth.badges.util.BadgeBrandLinks;
 import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;

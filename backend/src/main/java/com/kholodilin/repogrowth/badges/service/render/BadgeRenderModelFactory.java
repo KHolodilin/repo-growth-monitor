@@ -1,5 +1,7 @@
 package com.kholodilin.repogrowth.badges.service.render;
 
+
+import com.kholodilin.repogrowth.badges.util.BadgeBrandLinks;
 import com.kholodilin.repogrowth.badges.model.BadgeFormat;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.BadgePeriods;

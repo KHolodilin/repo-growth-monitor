@@ -1,5 +1,7 @@
 package com.kholodilin.repogrowth.collection.service;
 
+
+import com.kholodilin.repogrowth.collection.util.GitHubBudgetCooldownPolicy;
 import com.kholodilin.collector.contracts.CollectorProtocol.CredentialRequest;
 import com.kholodilin.repogrowth.collection.model.GitHubBudgetSettings;
 import com.kholodilin.repogrowth.collection.repository.GitHubBudgetJdbcRepository;

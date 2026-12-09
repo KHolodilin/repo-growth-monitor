@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.collection.service;
 
+
 import com.kholodilin.collector.contracts.CollectorProtocol.JobStatus;
 import com.kholodilin.repogrowth.collection.integration.CollectorNodeClient;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;

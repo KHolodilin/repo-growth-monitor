@@ -17,7 +17,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.ToIntFunction;
-import com.kholodilin.repogrowth.stats.service.StatsTotalsMath;
+import com.kholodilin.repogrowth.stats.util.StatsTotalsMath;
 
 /** Builds owner-scoped stats history aggregates. */
 public final class OwnerStatsHistoryBuilder {

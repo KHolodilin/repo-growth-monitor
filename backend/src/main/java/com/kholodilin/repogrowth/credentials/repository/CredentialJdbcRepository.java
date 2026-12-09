@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.credentials.repository;
 
-import com.kholodilin.repogrowth.common.repository.SqlTime;
+import com.kholodilin.repogrowth.common.util.SqlTime;
 import com.kholodilin.repogrowth.credentials.model.CredentialLeaseRow;
 import com.kholodilin.repogrowth.credentials.model.EncryptedCredential;
 import java.sql.Timestamp;

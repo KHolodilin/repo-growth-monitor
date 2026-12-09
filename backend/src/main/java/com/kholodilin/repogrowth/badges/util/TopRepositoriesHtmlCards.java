@@ -5,8 +5,8 @@ import com.kholodilin.repogrowth.badges.model.NumberFormat;
 import com.kholodilin.repogrowth.badges.model.SvgEscape;
 import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
-import com.kholodilin.repogrowth.badges.service.render.BadgeBrandLinks;
-import com.kholodilin.repogrowth.badges.service.render.SparklinePath;
+import com.kholodilin.repogrowth.badges.util.BadgeBrandLinks;
+import com.kholodilin.repogrowth.badges.util.SparklinePath;
 
 /** HTML card markup for Top repositories widgets. */
 public final class TopRepositoriesHtmlCards {

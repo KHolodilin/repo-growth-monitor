@@ -15,7 +15,7 @@ import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequestJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.credentials.service.AccessCheckJobScheduler.ScheduledJob;
-import com.kholodilin.repogrowth.credentials.service.AccessCheckSchedulingUnavailable;
+import com.kholodilin.repogrowth.credentials.model.AccessCheckSchedulingUnavailable;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;

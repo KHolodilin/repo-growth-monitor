@@ -1,5 +1,7 @@
 package com.kholodilin.repogrowth.events.service;
 
+
+import com.kholodilin.repogrowth.events.util.GrowthEventDetections;
 import com.kholodilin.collector.contracts.CollectorProtocol.ContributorObservation;
 import com.kholodilin.collector.contracts.CollectorProtocol.IssueObservation;
 import com.kholodilin.collector.contracts.CollectorProtocol.PullObservation;

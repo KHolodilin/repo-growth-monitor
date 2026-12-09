@@ -1,5 +1,7 @@
 package com.kholodilin.repogrowth.credentials.service;
 
+
+import com.kholodilin.repogrowth.credentials.model.AccessCheckSchedulingUnavailable;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;

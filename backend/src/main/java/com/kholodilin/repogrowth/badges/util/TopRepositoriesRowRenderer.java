@@ -7,8 +7,8 @@ import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
 import java.util.List;
 import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
-import com.kholodilin.repogrowth.badges.service.render.MetricIconPaths;
-import com.kholodilin.repogrowth.badges.service.render.BadgeBrandLinks;
+import com.kholodilin.repogrowth.badges.util.MetricIconPaths;
+import com.kholodilin.repogrowth.badges.util.BadgeBrandLinks;
 
 /** Ranked repository rows for Top repositories SVG badges. */
 public final class TopRepositoriesRowRenderer {
