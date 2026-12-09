@@ -1,32 +1,28 @@
 package com.kholodilin.demoseed.repository;
 
-import java.nio.file.Path;
 import java.util.Objects;
 import org.springframework.core.io.support.ResourcePatternResolver;
-import org.springframework.util.StringUtils;
 
-/** Classpath path helpers for demo SQL fixtures (normalize + join without slash glue). */
+/** Classpath path helpers for demo SQL fixtures (join dir + name as configured). */
 final class DemoSqlClasspath {
 
   private DemoSqlClasspath() {}
 
-  static String normalizeDir(String classpathDir) {
-    Objects.requireNonNull(classpathDir, "fixturesDir");
-    if (!StringUtils.hasText(classpathDir)) {
-      throw new IllegalArgumentException("fixturesDir required");
-    }
-    return StringUtils.cleanPath(Path.of(classpathDir.trim()).normalize().toString());
-  }
-
-  /** {@code classpath*:&lt;dir&gt;/*.sql} via {@link Path} + {@link StringUtils#cleanPath}. */
+  /** {@code classpath*:&lt;dir&gt;/*.sql} using the directory string as configured. */
   static String classpathSqlGlob(String dir) {
-    String relative = StringUtils.cleanPath(Path.of(dir, "*.sql").toString());
-    return ResourcePatternResolver.CLASSPATH_ALL_URL_PREFIX + relative;
+    return ResourcePatternResolver.CLASSPATH_ALL_URL_PREFIX + join(dir, "*.sql");
   }
 
-  /** Classpath child under a directory via {@link Path} + {@link StringUtils#cleanPath}. */
+  /** Classpath child under a directory ({@code dir/fileName}, no cleanPath/normalize). */
   static String classpathChild(String dir, String fileName) {
-    return StringUtils.cleanPath(
-        Path.of(dir, Objects.requireNonNull(fileName, "fileName")).toString());
+    return join(dir, Objects.requireNonNull(fileName, "fileName"));
+  }
+
+  private static String join(String dir, String name) {
+    Objects.requireNonNull(dir, "dir");
+    if (dir.endsWith("/")) {
+      return dir + name;
+    }
+    return dir + "/" + name;
   }
 }

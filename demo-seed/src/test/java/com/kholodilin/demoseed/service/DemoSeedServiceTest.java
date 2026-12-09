@@ -33,12 +33,12 @@ class DemoSeedServiceTest {
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
     DemoSeedConfigRepository config = mock(DemoSeedConfigRepository.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
-    String bootstrapDir = properties.normalizedBootstrapDir();
-    String fixturesDir = properties.normalizedFixturesDir();
+    String bootstrapDir = properties.getBootstrapDir();
+    String fixturesDir = properties.getFixturesDir();
     when(scanner.list(bootstrapDir))
-        .thenReturn(List.of(bootstrapDir + "/00-config-schema.sql"));
+        .thenReturn(List.of(bootstrapDir + "00-config-schema.sql"));
     when(scanner.list(fixturesDir))
-        .thenReturn(List.of(fixturesDir + "/00-a.sql", fixturesDir + "/10-b.sql"));
+        .thenReturn(List.of(fixturesDir + "00-a.sql", fixturesDir + "10-b.sql"));
     when(counts.count()).thenReturn(new SeedCounts(1L, 2L, 3L));
 
     DemoSeedSettings settings =
@@ -47,11 +47,11 @@ class DemoSeedServiceTest {
 
     InOrder order = inOrder(scanner, scripts, config, counts);
     order.verify(scanner).list(bootstrapDir);
-    order.verify(scripts).execute(bootstrapDir + "/00-config-schema.sql");
+    order.verify(scripts).execute(bootstrapDir + "00-config-schema.sql");
     order.verify(config).insertConfig(settings);
     order.verify(scanner).list(fixturesDir);
-    order.verify(scripts).execute(fixturesDir + "/00-a.sql");
-    order.verify(scripts).execute(fixturesDir + "/10-b.sql");
+    order.verify(scripts).execute(fixturesDir + "00-a.sql");
+    order.verify(scripts).execute(fixturesDir + "10-b.sql");
     order.verify(counts).count();
     verify(schema, never()).waitForProductSchema(org.mockito.ArgumentMatchers.any());
   }
@@ -64,10 +64,10 @@ class DemoSeedServiceTest {
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
     DemoSeedConfigRepository config = mock(DemoSeedConfigRepository.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
-    String bootstrapDir = properties.normalizedBootstrapDir();
+    String bootstrapDir = properties.getBootstrapDir();
     when(scanner.list(bootstrapDir))
-        .thenReturn(List.of(bootstrapDir + "/00-config-schema.sql"));
-    when(scanner.list(properties.normalizedFixturesDir())).thenReturn(List.of());
+        .thenReturn(List.of(bootstrapDir + "00-config-schema.sql"));
+    when(scanner.list(properties.getFixturesDir())).thenReturn(List.of());
     when(counts.count()).thenReturn(new SeedCounts(34L, 71L, 5L));
     DemoSeedSettings settings =
         new DemoSeedSettings("ui", 1L, null, null, null, 30, LocalDate.of(2026, 3, 9), 12);
@@ -76,7 +76,7 @@ class DemoSeedServiceTest {
 
     InOrder order = inOrder(schema, scripts, counts);
     order.verify(schema).waitForProductSchema(Duration.ofSeconds(12));
-    order.verify(scripts).execute(bootstrapDir + "/00-config-schema.sql");
+    order.verify(scripts).execute(bootstrapDir + "00-config-schema.sql");
     order.verify(counts).count();
   }
 
@@ -109,8 +109,8 @@ class DemoSeedServiceTest {
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
     DemoSeedConfigRepository config = mock(DemoSeedConfigRepository.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
-    String bootstrapDir = properties.normalizedBootstrapDir();
-    String path = bootstrapDir + "/00-config-schema.sql";
+    String bootstrapDir = properties.getBootstrapDir();
+    String path = bootstrapDir + "00-config-schema.sql";
     when(scanner.list(bootstrapDir)).thenReturn(List.of(path));
     doThrow(new SQLException("nope")).when(scripts).execute(path);
 
@@ -131,8 +131,8 @@ class DemoSeedServiceTest {
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
     DemoSeedConfigRepository config = mock(DemoSeedConfigRepository.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
-    when(scanner.list(properties.normalizedBootstrapDir()))
-        .thenReturn(List.of(properties.normalizedBootstrapDir() + "/00-config-schema.sql"));
+    when(scanner.list(properties.getBootstrapDir()))
+        .thenReturn(List.of(properties.getBootstrapDir() + "00-config-schema.sql"));
     DemoSeedSettings settings = DemoSeedSettings.ui(LocalDate.of(2026, 3, 9));
     doThrow(new IllegalStateException("constraint")).when(config).insertConfig(settings);
 
@@ -151,9 +151,9 @@ class DemoSeedServiceTest {
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
     DemoSeedConfigRepository config = mock(DemoSeedConfigRepository.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
-    String fixturesDir = properties.normalizedFixturesDir();
-    String path = fixturesDir + "/05-users.sql";
-    when(scanner.list(properties.normalizedBootstrapDir())).thenReturn(List.of());
+    String fixturesDir = properties.getFixturesDir();
+    String path = fixturesDir + "05-users.sql";
+    when(scanner.list(properties.getBootstrapDir())).thenReturn(List.of());
     when(scanner.list(fixturesDir)).thenReturn(List.of(path));
     doThrow(new SQLException("fixture boom")).when(scripts).execute(path);
 
@@ -174,8 +174,8 @@ class DemoSeedServiceTest {
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
     DemoSeedConfigRepository config = mock(DemoSeedConfigRepository.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
-    when(scanner.list(properties.normalizedBootstrapDir())).thenReturn(List.of());
-    when(scanner.list(properties.normalizedFixturesDir())).thenReturn(List.of());
+    when(scanner.list(properties.getBootstrapDir())).thenReturn(List.of());
+    when(scanner.list(properties.getFixturesDir())).thenReturn(List.of());
     when(counts.count()).thenThrow(new SQLException("count boom"));
 
     assertThatThrownBy(

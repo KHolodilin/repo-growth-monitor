@@ -52,11 +52,11 @@ class DemoSeedServiceLoadConfigTest {
     when(insert.executeUpdate()).thenReturn(1);
 
     DemoSeedProperties properties = new DemoSeedProperties();
-    String bootstrapDir = properties.normalizedBootstrapDir();
-    String fixturesDir = properties.normalizedFixturesDir();
+    String bootstrapDir = properties.getBootstrapDir();
+    String fixturesDir = properties.getFixturesDir();
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
-    when(scanner.list(bootstrapDir)).thenReturn(List.of(bootstrapDir + "/00-config-schema.sql"));
-    when(scanner.list(fixturesDir)).thenReturn(List.of(fixturesDir + "/05-users.sql"));
+    when(scanner.list(bootstrapDir)).thenReturn(List.of(bootstrapDir + "00-config-schema.sql"));
+    when(scanner.list(fixturesDir)).thenReturn(List.of(fixturesDir + "05-users.sql"));
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     when(counts.count()).thenReturn(new SeedCounts(1L, 1L, 1L));
 

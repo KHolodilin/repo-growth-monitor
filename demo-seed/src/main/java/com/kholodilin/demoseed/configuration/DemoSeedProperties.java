@@ -1,12 +1,10 @@
 package com.kholodilin.demoseed.configuration;
 
 import com.kholodilin.demoseed.model.DemoSeedSettings;
-import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.util.StringUtils;
 
 /** Bound from {@code demo-seed.*} (see {@code application.yml}). */
 @Data
@@ -27,22 +25,6 @@ public class DemoSeedProperties {
   private int historyDays = 30;
   private LocalDate baseDate;
   private int schemaWaitSeconds = 180;
-
-  /** Bootstrap classpath directory via {@link Path#normalize} + {@link StringUtils#cleanPath}. */
-  public String normalizedBootstrapDir() {
-    if (!StringUtils.hasText(bootstrapDir)) {
-      throw new IllegalArgumentException("demo-seed.bootstrap-dir required");
-    }
-    return StringUtils.cleanPath(Path.of(bootstrapDir.trim()).normalize().toString());
-  }
-
-  /** Fixtures classpath directory via {@link Path#normalize} + {@link StringUtils#cleanPath}. */
-  public String normalizedFixturesDir() {
-    if (!StringUtils.hasText(fixturesDir)) {
-      throw new IllegalArgumentException("demo-seed.fixtures-dir required");
-    }
-    return StringUtils.cleanPath(Path.of(fixturesDir.trim()).normalize().toString());
-  }
 
   /** Snapshot used by the seed service (demo params only). */
   public DemoSeedSettings toSettings() {

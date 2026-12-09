@@ -51,7 +51,7 @@ public class DemoSeedService {
       }
     }
 
-    for (String path : scanner.list(properties.normalizedBootstrapDir())) {
+    for (String path : scanner.list(properties.getBootstrapDir())) {
       log.info("demo-seed: script start (bootstrap) {}", path);
       try {
         scripts.execute(path);
@@ -71,7 +71,7 @@ public class DemoSeedService {
       throw ex;
     }
 
-    for (String path : scanner.list(properties.normalizedFixturesDir())) {
+    for (String path : scanner.list(properties.getFixturesDir())) {
       log.info("demo-seed: script start (fixtures) {}", path);
       try {
         scripts.execute(path);
