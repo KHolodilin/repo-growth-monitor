@@ -5,10 +5,14 @@ import com.kholodilin.demoseed.repository.DemoSeedJdbcRepository;
 import com.kholodilin.demoseed.repository.DemoSeedTx;
 import com.kholodilin.demoseed.repository.DemoSqlScriptRepository;
 import java.time.Duration;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 
 /** Orchestrates schema wait then demo SQL fixtures; repositories own JDBC resources. */
 public class DemoSeedService {
+
+  private static final Logger log = LoggerFactory.getLogger(DemoSeedService.class);
 
   /** DDL for {@code demo_seed_config}; applied before the bound-parameter insert. */
   public static final String CONFIG_SCHEMA_SCRIPT = "00-config-schema.sql";
@@ -19,6 +23,26 @@ public class DemoSeedService {
   public DemoSeedService(DemoSqlScriptRepository scripts, DemoSeedJdbcRepository jdbc) {
     this.scripts = scripts;
     this.jdbc = jdbc;
+  }
+
+  /** Full oneshot: optional schema wait, load fixtures, log catalog counts. */
+  public void run(DemoSeedSettings settings) throws Exception {
+    log.info(
+        "demo-seed: preset={} seed={} history={} base={}",
+        settings.preset(),
+        settings.seed(),
+        settings.historyDays(),
+        settings.baseDate());
+    if (settings.schemaWaitSeconds() > 0) {
+      waitForProductSchema(Duration.ofSeconds(settings.schemaWaitSeconds()));
+    }
+    load(settings);
+    SeedCounts counts = count();
+    log.info(
+        "demo-seed: done owners={} repos={} mock_logins={}",
+        counts.owners(),
+        counts.repositories(),
+        counts.mockLogins());
   }
 
   /** Schema readiness lives in {@link DemoSeedJdbcRepository}; service only delegates. */
