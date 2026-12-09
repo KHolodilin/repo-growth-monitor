@@ -4,14 +4,12 @@ import com.kholodilin.demoseed.model.DemoSeedSettings;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.util.StringUtils;
 
 /** Bound from {@code demo-seed.*} (see {@code application.yml}). */
-@Getter
-@Setter
+@Data
 @ConfigurationProperties(prefix = "demo-seed")
 public class DemoSeedProperties {
 
@@ -49,15 +47,7 @@ public class DemoSeedProperties {
   /** Snapshot used by the seed service (demo params only). */
   public DemoSeedSettings toSettings() {
     LocalDate day = baseDate != null ? baseDate : LocalDate.now(ZoneOffset.UTC);
-    return DemoSeedSettings.builder()
-        .preset(preset)
-        .seed(seed)
-        .userCount(userCount)
-        .ownerCount(ownerCount)
-        .repositoryCount(repositoryCount)
-        .historyDays(historyDays)
-        .baseDate(day)
-        .schemaWaitSeconds(schemaWaitSeconds)
-        .build();
+    return new DemoSeedSettings(
+        preset, seed, userCount, ownerCount, repositoryCount, historyDays, day, schemaWaitSeconds);
   }
 }

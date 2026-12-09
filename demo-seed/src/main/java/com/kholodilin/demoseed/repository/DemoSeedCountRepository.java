@@ -28,11 +28,7 @@ public class DemoSeedCountRepository {
       long owners = singleLong(st, "SELECT count(*) FROM github_owner");
       long repos = singleLong(st, "SELECT count(*) FROM repository");
       long logins = singleLong(st, "SELECT count(*) FROM demo_mock_login");
-      return SeedCounts.builder()
-          .owners(owners)
-          .repositories(repos)
-          .mockLogins(logins)
-          .build();
+      return new SeedCounts(owners, repos, logins);
     }
   }
 

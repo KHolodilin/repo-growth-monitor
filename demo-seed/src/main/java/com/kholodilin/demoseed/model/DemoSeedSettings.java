@@ -2,46 +2,21 @@ package com.kholodilin.demoseed.model;
 
 import java.time.LocalDate;
 import java.util.Objects;
-import lombok.Builder;
-import lombok.EqualsAndHashCode;
-import lombok.Getter;
-import lombok.ToString;
-import lombok.experimental.Accessors;
 
 /** Immutable demo seed parameters (no JDBC — DataSource comes from {@code spring.datasource.*}). */
-@Getter
-@Accessors(fluent = true)
-@Builder
-@ToString
-@EqualsAndHashCode
-public final class DemoSeedSettings {
+public record DemoSeedSettings(
+    String preset,
+    long seed,
+    Integer userCount,
+    Integer ownerCount,
+    Integer repositoryCount,
+    int historyDays,
+    LocalDate baseDate,
+    int schemaWaitSeconds) {
 
-  private final String preset;
-  private final long seed;
-  private final Integer userCount;
-  private final Integer ownerCount;
-  private final Integer repositoryCount;
-  private final int historyDays;
-  private final LocalDate baseDate;
-  private final int schemaWaitSeconds;
-
-  public DemoSeedSettings(
-      String preset,
-      long seed,
-      Integer userCount,
-      Integer ownerCount,
-      Integer repositoryCount,
-      int historyDays,
-      LocalDate baseDate,
-      int schemaWaitSeconds) {
-    this.preset = Objects.requireNonNull(preset, "preset");
-    this.seed = seed;
-    this.userCount = userCount;
-    this.ownerCount = ownerCount;
-    this.repositoryCount = repositoryCount;
-    this.historyDays = historyDays;
-    this.baseDate = Objects.requireNonNull(baseDate, "baseDate");
-    this.schemaWaitSeconds = schemaWaitSeconds;
+  public DemoSeedSettings {
+    Objects.requireNonNull(preset, "preset");
+    Objects.requireNonNull(baseDate, "baseDate");
     if (historyDays < 1) {
       throw new IllegalArgumentException("historyDays must be >= 1");
     }
@@ -59,16 +34,8 @@ public final class DemoSeedSettings {
       Integer repositoryCount,
       int historyDays,
       LocalDate baseDate) {
-    return DemoSeedSettings.builder()
-        .preset(preset)
-        .seed(seed)
-        .userCount(userCount)
-        .ownerCount(ownerCount)
-        .repositoryCount(repositoryCount)
-        .historyDays(historyDays)
-        .baseDate(baseDate)
-        .schemaWaitSeconds(0)
-        .build();
+    return new DemoSeedSettings(
+        preset, seed, userCount, ownerCount, repositoryCount, historyDays, baseDate, 0);
   }
 
   public static DemoSeedSettings ui(LocalDate baseDate) {
