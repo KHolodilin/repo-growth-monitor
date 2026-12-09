@@ -6,7 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 
-/** Catalog row counts after demo fixtures load. */
+/** Seeded row counts ({@code github_owner}, {@code repository}, {@code demo_mock_login}). */
 @Data
 @Accessors(fluent = true)
 @Builder

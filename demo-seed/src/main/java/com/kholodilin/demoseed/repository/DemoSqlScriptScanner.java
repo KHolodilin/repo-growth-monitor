@@ -17,9 +17,10 @@ import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
 /**
- * Scans classpath {@code *.sql} under a caller-supplied directory in path order via {@link
- * ResourcePatternUtils} / {@code classpath*:…/*.sql}. Returns full classpath locations ({@code
- * dir/filename}). Sole place that cleanPath/trim/normalizes demo-seed script dirs.
+ * Lists classpath {@code *.sql} under a caller-supplied directory (filename order) via {@link
+ * ResourcePatternUtils} / {@code classpath*:…/*.sql}. Returns full classpath locations built with
+ * {@link DemoClasspathPaths}. Sole place that {@code cleanPath} / trim / {@link Path#normalize}s
+ * demo-seed script dirs; {@link DemoSqlScriptExecutor} runs the returned paths as-is.
  */
 @Slf4j
 @Repository

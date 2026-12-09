@@ -5,15 +5,16 @@ Spring Boot oneshot that loads mock SQL into Postgres. Not shipped in the produc
 ## Load order
 
 1. **Bootstrap** — every `*.sql` under `demo-seed.bootstrap-dir` (filename order): system DDL (e.g. `demo_seed_config`)
-2. **`insertConfig`** — Java `NamedParameterJdbcTemplate` binds preset / seed / counts / history / baseDate into `demo_seed_config`
+2. **`DemoSeedParameterInserter.insertConfig`** — binds preset / seed / counts / history / baseDate into `demo_seed_config`
 3. **Demo fixtures** — every `*.sql` under `demo-seed.fixtures-dir` (filename order): params, users, catalog, publication, traffic, topics, events
 
 Optional schema wait (`DemoSeedSchemaWaiter` / `github_owner`) runs before step 1 when
-`schema-wait-seconds > 0`. Public API is `DemoSeedService.run` only: wait → each bootstrap script /
-`insertConfig` / each fixture script → counts. Script apply is `@Transactional` per call; a single
-`insertConfig` INSERT needs no TX. Each step logs INFO start/finish and ERROR then rethrows on
-failure. Shared DTOs live in `com.kholodilin.demoseed.model` (`DemoSeedSettings`, `SeedCounts`).
-JDBC responsibilities are split: schema wait, config insert, script apply, and counts.
+`schema-wait-seconds > 0`. Public API is `DemoSeedService.run` only: wait → `DemoSqlScriptScanner`
++ `DemoSqlScriptExecutor` for bootstrap → `insertConfig` → scanner + executor for fixtures →
+`DemoSeedCountRepository` counts. Script apply is `@Transactional` per call; a single
+`insertConfig` INSERT needs no TX. Dirs come from `DemoSeedProperties` as configured; only the
+scanner cleanPath/normalizes. Each step logs INFO start/finish and ERROR then rethrows on failure.
+Shared DTOs: `DemoSeedSettings`, `SeedCounts`. Path join helper: `DemoClasspathPaths`.
 
 ## YAML (`application.yml`)
 

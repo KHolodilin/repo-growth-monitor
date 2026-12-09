@@ -17,9 +17,10 @@ import org.springframework.transaction.annotation.AnnotationTransactionAttribute
 import org.springframework.transaction.interceptor.TransactionInterceptor;
 
 /**
- * Test helper: builds demo-seed service/repos with a Spring {@code @Transactional} proxy on the
- * script executor. Call {@link DemoSeedService#run} (schema wait is skipped when settings use
- * {@code schemaWaitSeconds=0}).
+ * Test helper: builds {@link DemoSeedService} with {@link DemoSqlScriptScanner}, {@link
+ * DemoSeedSchemaWaiter}, TX-proxied {@link DemoSqlScriptExecutor}, {@link
+ * DemoSeedParameterInserter}, and {@link DemoSeedCountRepository}. Call {@link
+ * DemoSeedService#run} (schema wait is skipped when settings use {@code schemaWaitSeconds=0}).
  */
 public final class DemoSeedTestSupport {
 

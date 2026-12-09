@@ -14,11 +14,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /**
- * Oneshot orchestrator: {@link #run} is the only public API. Schema wait (optional), then each
- * bootstrap script, {@code insertConfig}, and each fixture script (script apply is
- * {@code @Transactional} per call; config insert is a single statement), then catalog counts.
- * Repositories own JDBC resources. Script directories come from {@link DemoSeedProperties}; scanner
- * returns full classpath paths that the executor runs.
+ * Oneshot orchestrator: {@link #run} is the only public API.
+ *
+ * <p>Pipeline: optional {@link DemoSeedSchemaWaiter}, {@link DemoSqlScriptScanner} + {@link
+ * DemoSqlScriptExecutor} for bootstrap scripts, {@link DemoSeedParameterInserter#insertConfig},
+ * scanner + executor for fixture scripts, then {@link DemoSeedCountRepository#count}. Script
+ * directories come from {@link DemoSeedProperties} (as configured); the scanner cleans dirs and returns
+ * full classpath paths the executor runs. Each script {@code execute} is {@code @Transactional};
+ * parameter insert is a single statement.
  */
 @Slf4j
 @Service
@@ -34,7 +37,8 @@ public class DemoSeedService {
 
   /**
    * Full oneshot pipeline. Never swallows failures — each step logs ERROR then rethrows. Each SQL
-   * script runs in its own repository transaction; {@code insertConfig} is a single INSERT.
+   * script runs in its own executor transaction; {@link DemoSeedParameterInserter#insertConfig} is
+   * a single INSERT.
    */
   public void run(DemoSeedSettings settings) throws Exception {
     log.info("demo-seed: start {}", settings);

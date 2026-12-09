@@ -30,7 +30,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.core.io.support.ResourcePatternResolver;
 
 /**
- * Locks INFO start/finish per script and ERROR(+exception) on discover/apply/insert/schema-wait
+ * Locks INFO start/finish per script and ERROR(+exception) on {@link DemoSqlScriptScanner}, {@link
+ * DemoSqlScriptExecutor}, {@link DemoSeedParameterInserter}, and {@link DemoSeedSchemaWaiter}
  * failure paths.
  */
 class DemoSeedFailureLoggingTest {

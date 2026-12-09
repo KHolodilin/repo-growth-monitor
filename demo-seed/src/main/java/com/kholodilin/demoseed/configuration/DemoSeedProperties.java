@@ -11,10 +11,16 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "demo-seed")
 public class DemoSeedProperties {
 
-  /** Classpath directory of system DDL {@code *.sql} (applied before {@code insertConfig}). */
+  /**
+   * Classpath directory of system DDL {@code *.sql} (scanned/executed before {@link
+   * com.kholodilin.demoseed.repository.DemoSeedParameterInserter#insertConfig}).
+   */
   private String bootstrapDir = "fixtures/bootstrap/";
 
-  /** Classpath directory of demo data {@code *.sql} (applied after {@code insertConfig}). */
+  /**
+   * Classpath directory of demo data {@code *.sql} (scanned/executed after {@link
+   * com.kholodilin.demoseed.repository.DemoSeedParameterInserter#insertConfig}).
+   */
   private String fixturesDir = "fixtures/demo/";
 
   private String preset = "ui";

@@ -12,8 +12,8 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
- * Inserts the bound {@code demo_seed_config} row (table DDL comes from bootstrap scripts). A single
- * INSERT needs no {@code @Transactional}.
+ * Inserts seed parameters into {@code demo_seed_config} via {@link NamedParameterJdbcTemplate}
+ * (table DDL comes from bootstrap scripts). A single INSERT needs no {@code @Transactional}.
  */
 @Slf4j
 @Repository
@@ -37,6 +37,7 @@ public class DemoSeedParameterInserter {
     this(new NamedParameterJdbcTemplate(Objects.requireNonNull(dataSource, "dataSource")));
   }
 
+  /** Binds {@link DemoSeedSettings} into one {@code demo_seed_config} row. */
   public void insertConfig(DemoSeedSettings settings) {
     Objects.requireNonNull(settings, "settings");
     MapSqlParameterSource params =

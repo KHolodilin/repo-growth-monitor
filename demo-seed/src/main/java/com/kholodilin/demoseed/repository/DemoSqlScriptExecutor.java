@@ -21,8 +21,9 @@ import org.springframework.util.StreamUtils;
 
 /**
  * Applies one classpath SQL script at a time with {@link ResourceDatabasePopulator}. Does not
- * discover or order scripts. Caller supplies the full classpath location from {@link
- * DemoSqlScriptScanner#list}.
+ * discover or order scripts — that is {@link DemoSqlScriptScanner}. Caller supplies the exact full
+ * classpath path from {@link DemoSqlScriptScanner#list}; {@code execute} delegates to {@code
+ * apply}, which builds the {@link ClassPathResource}.
  */
 @Slf4j
 @Repository

@@ -10,7 +10,7 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
-/** Counts seeded catalog rows after fixtures load. */
+/** Counts seeded rows after fixtures load ({@link com.kholodilin.demoseed.model.SeedCounts}). */
 @Repository
 @RequiredArgsConstructor
 public class DemoSeedCountRepository {

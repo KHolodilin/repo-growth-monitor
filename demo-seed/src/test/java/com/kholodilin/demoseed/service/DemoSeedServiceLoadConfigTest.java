@@ -31,8 +31,10 @@ import org.springframework.transaction.annotation.AnnotationTransactionAttribute
 import org.springframework.transaction.interceptor.TransactionInterceptor;
 
 /**
- * Asserts bootstrap → insertConfig → fixtures fills {@code demo_seed_config} from settings via
- * {@code NamedParameterJdbcTemplate}. Script apply is {@code @Transactional}; config insert is not.
+ * Asserts bootstrap → {@link com.kholodilin.demoseed.repository.DemoSeedParameterInserter#insertConfig}
+ * → fixtures fills {@code demo_seed_config} from settings. {@link
+ * com.kholodilin.demoseed.repository.DemoSqlScriptExecutor} is {@code @Transactional}; parameter
+ * insert is not.
  */
 class DemoSeedServiceLoadConfigTest {
 

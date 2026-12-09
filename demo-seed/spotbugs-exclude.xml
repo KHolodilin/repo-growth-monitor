@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <FindBugsFilter>
-  <!-- Constructor validates fixturesDir and fails fast; fields assigned before throw. -->
+  <!-- @NonNull / fail-fast ctor for resolver. -->
   <Match>
     <Bug pattern="CT_CONSTRUCTOR_THROW"/>
-    <Class name="com.kholodilin.demoseed.repository.DemoSqlScriptCatalog"/>
+    <Class name="com.kholodilin.demoseed.repository.DemoSqlScriptScanner"/>
   </Match>
   <Match>
     <Bug pattern="CT_CONSTRUCTOR_THROW"/>

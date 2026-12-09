@@ -14,7 +14,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
-/** Polls product schema readiness ({@code public.github_owner}). */
+/**
+ * Waits for product schema readiness by polling {@code public.github_owner} before demo SQL load.
+ */
 @Slf4j
 @Repository
 @RequiredArgsConstructor
@@ -31,7 +33,7 @@ public class DemoSeedSchemaWaiter {
   /**
    * Blocks until {@code public.github_owner} exists or {@code timeout} elapses.
    *
-   * <p>Backend Liquibase creates the catalog tables in-process; Compose starts this oneshot after
+   * <p>Backend Liquibase creates product tables in-process; Compose starts this oneshot after
    * backend liveness, and this poll covers remaining migration lag.
    */
   public void waitForProductSchema(Duration timeout) throws SQLException {
