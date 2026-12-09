@@ -9,7 +9,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.kholodilin.demoseed.configuration.DemoSeedProperties;
-import com.kholodilin.demoseed.model.DemoSeedSettings;
 import com.kholodilin.demoseed.model.SeedCounts;
 import com.kholodilin.demoseed.repository.DemoSeedParameterInserter;
 import com.kholodilin.demoseed.repository.DemoSeedCountRepository;
@@ -27,7 +26,8 @@ class DemoSeedServiceTest {
 
   @Test
   void runAppliesBootstrapInsertThenFixturesThenCounts() throws Exception {
-    DemoSeedProperties properties = new DemoSeedProperties();
+    DemoSeedProperties properties = properties(
+        "generated", 42L, 5, 7, 11, 14, LocalDate.of(2026, 6, 1), 0);
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
     DemoSeedSchemaWaiter schemaWaiter = mock(DemoSeedSchemaWaiter.class);
     DemoSqlScriptExecutor executor = mock(DemoSqlScriptExecutor.class);
@@ -41,14 +41,12 @@ class DemoSeedServiceTest {
         .thenReturn(List.of(fixturesDir + "00-a.sql", fixturesDir + "10-b.sql"));
     when(counts.count()).thenReturn(new SeedCounts(1L, 2L, 3L));
 
-    DemoSeedSettings settings =
-        DemoSeedSettings.forLoad("generated", 42L, 5, 7, 11, 14, LocalDate.of(2026, 6, 1));
-    service(properties, scanner, schemaWaiter, executor, paramInserter, counts).run(settings);
+    service(properties, scanner, schemaWaiter, executor, paramInserter, counts).run();
 
     InOrder order = inOrder(scanner, executor, paramInserter, counts);
     order.verify(scanner).list(bootstrapDir);
     order.verify(executor).execute(bootstrapDir + "00-config-schema.sql");
-    order.verify(paramInserter).insert(settings);
+    order.verify(paramInserter).insert(properties.toSettings());
     order.verify(scanner).list(fixturesDir);
     order.verify(executor).execute(fixturesDir + "00-a.sql");
     order.verify(executor).execute(fixturesDir + "10-b.sql");
@@ -58,7 +56,8 @@ class DemoSeedServiceTest {
 
   @Test
   void runWaitsBeforeFixturesWhenConfigured() throws Exception {
-    DemoSeedProperties properties = new DemoSeedProperties();
+    DemoSeedProperties properties =
+        properties("ui", 1L, null, null, null, 30, LocalDate.of(2026, 3, 9), 12);
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
     DemoSeedSchemaWaiter schemaWaiter = mock(DemoSeedSchemaWaiter.class);
     DemoSqlScriptExecutor executor = mock(DemoSqlScriptExecutor.class);
@@ -69,10 +68,8 @@ class DemoSeedServiceTest {
         .thenReturn(List.of(bootstrapDir + "00-config-schema.sql"));
     when(scanner.list(properties.getFixturesDir())).thenReturn(List.of());
     when(counts.count()).thenReturn(new SeedCounts(34L, 71L, 5L));
-    DemoSeedSettings settings =
-        new DemoSeedSettings("ui", 1L, null, null, null, 30, LocalDate.of(2026, 3, 9), 12);
 
-    service(properties, scanner, schemaWaiter, executor, paramInserter, counts).run(settings);
+    service(properties, scanner, schemaWaiter, executor, paramInserter, counts).run();
 
     InOrder order = inOrder(schemaWaiter, executor, counts);
     order.verify(schemaWaiter).waitForProductSchema(Duration.ofSeconds(12));
@@ -82,7 +79,8 @@ class DemoSeedServiceTest {
 
   @Test
   void runRethrowsSchemaWaitFailures() throws Exception {
-    DemoSeedProperties properties = new DemoSeedProperties();
+    DemoSeedProperties properties =
+        properties("ui", 1L, null, null, null, 30, LocalDate.of(2026, 3, 9), 5);
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
     DemoSeedSchemaWaiter schemaWaiter = mock(DemoSeedSchemaWaiter.class);
     DemoSqlScriptExecutor executor = mock(DemoSqlScriptExecutor.class);
@@ -91,11 +89,9 @@ class DemoSeedServiceTest {
     doThrow(new SQLException("no schema"))
         .when(schemaWaiter)
         .waitForProductSchema(Duration.ofSeconds(5));
-    DemoSeedSettings settings =
-        new DemoSeedSettings("ui", 1L, null, null, null, 30, LocalDate.of(2026, 3, 9), 5);
 
     assertThatThrownBy(
-            () -> service(properties, scanner, schemaWaiter, executor, paramInserter, counts).run(settings))
+            () -> service(properties, scanner, schemaWaiter, executor, paramInserter, counts).run())
         .isInstanceOf(SQLException.class)
         .hasMessageContaining("no schema");
     verify(executor, never()).execute(org.mockito.ArgumentMatchers.anyString());
@@ -103,7 +99,8 @@ class DemoSeedServiceTest {
 
   @Test
   void runRethrowsScriptFailures() throws Exception {
-    DemoSeedProperties properties = new DemoSeedProperties();
+    DemoSeedProperties properties =
+        properties("ui", 1L, null, null, null, 30, LocalDate.of(2026, 3, 9), 0);
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
     DemoSeedSchemaWaiter schemaWaiter = mock(DemoSeedSchemaWaiter.class);
     DemoSqlScriptExecutor executor = mock(DemoSqlScriptExecutor.class);
@@ -115,9 +112,7 @@ class DemoSeedServiceTest {
     doThrow(new SQLException("nope")).when(executor).execute(path);
 
     assertThatThrownBy(
-            () ->
-                service(properties, scanner, schemaWaiter, executor, paramInserter, counts)
-                    .run(DemoSeedSettings.ui(LocalDate.of(2026, 3, 9))))
+            () -> service(properties, scanner, schemaWaiter, executor, paramInserter, counts).run())
         .isInstanceOf(SQLException.class)
         .hasMessageContaining("nope");
     verify(counts, never()).count();
@@ -125,7 +120,8 @@ class DemoSeedServiceTest {
 
   @Test
   void runRethrowsInsertConfigFailures() throws Exception {
-    DemoSeedProperties properties = new DemoSeedProperties();
+    DemoSeedProperties properties =
+        properties("ui", 1L, null, null, null, 30, LocalDate.of(2026, 3, 9), 0);
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
     DemoSeedSchemaWaiter schemaWaiter = mock(DemoSeedSchemaWaiter.class);
     DemoSqlScriptExecutor executor = mock(DemoSqlScriptExecutor.class);
@@ -133,11 +129,12 @@ class DemoSeedServiceTest {
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     when(scanner.list(properties.getBootstrapDir()))
         .thenReturn(List.of(properties.getBootstrapDir() + "00-config-schema.sql"));
-    DemoSeedSettings settings = DemoSeedSettings.ui(LocalDate.of(2026, 3, 9));
-    doThrow(new IllegalStateException("constraint")).when(paramInserter).insert(settings);
+    doThrow(new IllegalStateException("constraint"))
+        .when(paramInserter)
+        .insert(properties.toSettings());
 
     assertThatThrownBy(
-            () -> service(properties, scanner, schemaWaiter, executor, paramInserter, counts).run(settings))
+            () -> service(properties, scanner, schemaWaiter, executor, paramInserter, counts).run())
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("constraint");
     verify(counts, never()).count();
@@ -145,7 +142,8 @@ class DemoSeedServiceTest {
 
   @Test
   void runRethrowsFixtureScriptFailures() throws Exception {
-    DemoSeedProperties properties = new DemoSeedProperties();
+    DemoSeedProperties properties =
+        properties("ui", 1L, null, null, null, 30, LocalDate.of(2026, 3, 9), 0);
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
     DemoSeedSchemaWaiter schemaWaiter = mock(DemoSeedSchemaWaiter.class);
     DemoSqlScriptExecutor executor = mock(DemoSqlScriptExecutor.class);
@@ -158,9 +156,7 @@ class DemoSeedServiceTest {
     doThrow(new SQLException("fixture boom")).when(executor).execute(path);
 
     assertThatThrownBy(
-            () ->
-                service(properties, scanner, schemaWaiter, executor, paramInserter, counts)
-                    .run(DemoSeedSettings.ui(LocalDate.of(2026, 3, 9))))
+            () -> service(properties, scanner, schemaWaiter, executor, paramInserter, counts).run())
         .isInstanceOf(SQLException.class)
         .hasMessageContaining("fixture boom");
     verify(counts, never()).count();
@@ -168,7 +164,8 @@ class DemoSeedServiceTest {
 
   @Test
   void runRethrowsCountFailures() throws Exception {
-    DemoSeedProperties properties = new DemoSeedProperties();
+    DemoSeedProperties properties =
+        properties("ui", 1L, null, null, null, 30, LocalDate.of(2026, 3, 9), 0);
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
     DemoSeedSchemaWaiter schemaWaiter = mock(DemoSeedSchemaWaiter.class);
     DemoSqlScriptExecutor executor = mock(DemoSqlScriptExecutor.class);
@@ -179,11 +176,30 @@ class DemoSeedServiceTest {
     when(counts.count()).thenThrow(new SQLException("count boom"));
 
     assertThatThrownBy(
-            () ->
-                service(properties, scanner, schemaWaiter, executor, paramInserter, counts)
-                    .run(DemoSeedSettings.ui(LocalDate.of(2026, 3, 9))))
+            () -> service(properties, scanner, schemaWaiter, executor, paramInserter, counts).run())
         .isInstanceOf(SQLException.class)
         .hasMessageContaining("count boom");
+  }
+
+  private static DemoSeedProperties properties(
+      String preset,
+      long seed,
+      Integer userCount,
+      Integer ownerCount,
+      Integer repositoryCount,
+      int historyDays,
+      LocalDate baseDate,
+      int schemaWaitSeconds) {
+    DemoSeedProperties properties = new DemoSeedProperties();
+    properties.setPreset(preset);
+    properties.setSeed(seed);
+    properties.setUserCount(userCount);
+    properties.setOwnerCount(ownerCount);
+    properties.setRepositoryCount(repositoryCount);
+    properties.setHistoryDays(historyDays);
+    properties.setBaseDate(baseDate);
+    properties.setSchemaWaitSeconds(schemaWaitSeconds);
+    return properties;
   }
 
   private static DemoSeedService service(

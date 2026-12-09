@@ -32,7 +32,7 @@ import org.springframework.transaction.interceptor.TransactionInterceptor;
 
 /**
  * Asserts bootstrap → {@link com.kholodilin.demoseed.repository.DemoSeedParameterInserter#insert}
- * → fixtures fills {@code demo_seed_config} from settings. {@link
+ * → fixtures fills {@code demo_seed_config} from properties. {@link
  * com.kholodilin.demoseed.repository.DemoSqlScriptExecutor} is {@code @Transactional}; parameter
  * insert is not.
  */
@@ -53,7 +53,17 @@ class DemoSeedServiceLoadConfigTest {
     when(connection.prepareStatement(contains("INSERT INTO demo_seed_config"))).thenReturn(insert);
     when(insert.executeUpdate()).thenReturn(1);
 
+    LocalDate baseDate = LocalDate.of(2026, 6, 1);
     DemoSeedProperties properties = new DemoSeedProperties();
+    properties.setPreset("generated");
+    properties.setSeed(42L);
+    properties.setUserCount(5);
+    properties.setOwnerCount(7);
+    properties.setRepositoryCount(11);
+    properties.setHistoryDays(14);
+    properties.setBaseDate(baseDate);
+    properties.setSchemaWaitSeconds(0);
+
     String bootstrapDir = properties.getBootstrapDir();
     String fixturesDir = properties.getFixturesDir();
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
@@ -64,11 +74,7 @@ class DemoSeedServiceLoadConfigTest {
 
     DemoSeedService service = transactionalService(dataSource, properties, scanner, counts);
 
-    LocalDate baseDate = LocalDate.of(2026, 6, 1);
-    DemoSeedSettings settings =
-        DemoSeedSettings.forLoad("generated", 42L, 5, 7, 11, 14, baseDate);
-
-    service.run(settings);
+    service.run();
 
     InOrder order = inOrder(connection, insert);
     order.verify(connection).createStatement();
@@ -86,6 +92,7 @@ class DemoSeedServiceLoadConfigTest {
     verify(scanner).list(bootstrapDir);
     verify(scanner).list(fixturesDir);
     verify(counts).count();
+    DemoSeedSettings settings = properties.toSettings();
     assertThat(settings.preset()).isEqualTo("generated");
     assertThat(settings.seed()).isEqualTo(42L);
     assertThat(settings.userCount()).isEqualTo(5);

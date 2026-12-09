@@ -30,7 +30,7 @@ class DemoSqlUiEquivalenceIT extends AbstractPostgresTest {
     wipeRepositoryData(jdbc);
     jdbc.sql("DELETE FROM demo_mock_login WHERE username LIKE 'gen-user-%'").update();
     try (Connection connection = dataSource.getConnection()) {
-      DemoSeedTestSupport.service(connection).run(DemoSeedSettings.ui(BASE_DATE));
+      DemoSeedTestSupport.service(connection, DemoSeedSettings.ui(BASE_DATE)).run();
     }
 
     assertThat(jdbc.sql("SELECT count(*) FROM github_owner").query(Long.class).single())
@@ -216,7 +216,7 @@ class DemoSqlUiEquivalenceIT extends AbstractPostgresTest {
 
     // Re-run is idempotent on stable keys
     try (Connection connection = dataSource.getConnection()) {
-      DemoSeedTestSupport.service(connection).run(DemoSeedSettings.ui(BASE_DATE));
+      DemoSeedTestSupport.service(connection, DemoSeedSettings.ui(BASE_DATE)).run();
     }
     assertThat(jdbc.sql("SELECT count(*) FROM repository").query(Long.class).single())
         .isEqualTo((long) DemoUiIds.UI_REPOSITORY_COUNT);

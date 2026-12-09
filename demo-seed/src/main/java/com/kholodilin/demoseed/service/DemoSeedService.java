@@ -14,14 +14,15 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /**
- * Oneshot orchestrator: {@link #run} is the only public API.
+ * Oneshot orchestrator: {@link #run} is the only public API. Reads {@link DemoSeedSettings} and
+ * script directories from injected {@link DemoSeedProperties} only (via {@link
+ * DemoSeedProperties#toSettings()}).
  *
  * <p>Pipeline: optional {@link DemoSeedSchemaWaiter}, {@link DemoSqlScriptScanner} + {@link
- * DemoSqlScriptExecutor} for bootstrap scripts, {@link DemoSeedParameterInserter#insert},
- * scanner + executor for fixture scripts, then {@link DemoSeedCountRepository#count}. Script
- * directories come from {@link DemoSeedProperties} (as configured); the scanner cleans dirs and returns
- * full classpath paths the executor runs. Each script {@code execute} is {@code @Transactional};
- * parameter insert is a single statement.
+ * DemoSqlScriptExecutor} for bootstrap scripts, {@link DemoSeedParameterInserter#insert}, scanner +
+ * executor for fixture scripts, then {@link DemoSeedCountRepository#count}. The scanner cleans dirs
+ * and returns full classpath paths the executor runs. Each script {@code execute} is {@code
+ * @Transactional}; parameter insert is a single statement.
  */
 @Slf4j
 @Service
@@ -36,11 +37,12 @@ public class DemoSeedService {
   private final DemoSeedCountRepository counts;
 
   /**
-   * Full oneshot pipeline. Never swallows failures — each step logs ERROR then rethrows. Each SQL
-   * script runs in its own executor transaction; {@link DemoSeedParameterInserter#insert} is
-   * a single INSERT.
+   * Full oneshot pipeline from {@link DemoSeedProperties}. Never swallows failures — each step logs
+   * ERROR then rethrows. Each SQL script runs in its own executor transaction; {@link
+   * DemoSeedParameterInserter#insert} is a single INSERT.
    */
-  public void run(DemoSeedSettings settings) throws Exception {
+  public void run() throws Exception {
+    DemoSeedSettings settings = properties.toSettings();
     log.info("demo-seed: start {}", settings);
 
     if (settings.schemaWaitSeconds() > 0) {
