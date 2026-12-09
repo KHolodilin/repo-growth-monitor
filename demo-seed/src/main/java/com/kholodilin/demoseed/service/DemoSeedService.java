@@ -21,8 +21,8 @@ import org.springframework.stereotype.Service;
  * <p>Pipeline: optional {@link DemoSeedSchemaWaiter}, {@link DemoSqlScriptScanner} + {@link
  * DemoSqlScriptExecutor} for bootstrap scripts, {@link DemoSeedParameterInserter#write}, scanner +
  * executor for fixture scripts, then {@link DemoSeedCountRepository#count}. The scanner cleans dirs
- * and returns full classpath paths the executor runs. Each script {@code execute} is {@code
- * @Transactional}; {@code write} is a single INSERT.
+ * and returns full classpath paths the executor runs. Each script {@code execute} is
+ * {@code @Transactional}; {@code write} is a single INSERT.
  */
 @Slf4j
 @Service
@@ -44,30 +44,43 @@ public class DemoSeedService {
   public void run() throws Exception {
     DemoSeedSettings settings = properties.toSettings();
     log.info("demo-seed: start {}", settings);
+    waitForSchema(settings);
+    runScripts("bootstrap", properties.getBootstrapDir());
+    writeConfig(settings);
+    runScripts("fixtures", properties.getFixturesDir());
+    countSeededRows();
+    log.info("demo-seed: finish");
+  }
 
-    if (settings.schemaWaitSeconds() > 0) {
-      Duration timeout = Duration.ofSeconds(settings.schemaWaitSeconds());
-      log.info("demo-seed: wait schema start timeout={}", timeout);
-      try {
-        schemaWaiter.waitForProductSchema(timeout);
-        log.info("demo-seed: wait schema finish");
-      } catch (Exception ex) {
-        log.error("demo-seed: wait schema failed", ex);
-        throw ex;
-      }
+  private void waitForSchema(DemoSeedSettings settings) throws Exception {
+    if (settings.schemaWaitSeconds() <= 0) {
+      return;
     }
+    Duration timeout = Duration.ofSeconds(settings.schemaWaitSeconds());
+    log.info("demo-seed: wait schema start timeout={}", timeout);
+    try {
+      schemaWaiter.waitForProductSchema(timeout);
+      log.info("demo-seed: wait schema finish");
+    } catch (Exception ex) {
+      log.error("demo-seed: wait schema failed", ex);
+      throw ex;
+    }
+  }
 
-    for (String path : scanner.list(properties.getBootstrapDir())) {
-      log.info("demo-seed: script start (bootstrap) {}", path);
+  private void runScripts(String phase, String directory) throws Exception {
+    for (String path : scanner.list(directory)) {
+      log.info("demo-seed: script start ({}) {}", phase, path);
       try {
         executor.execute(path);
-        log.info("demo-seed: script finish (bootstrap) {}", path);
+        log.info("demo-seed: script finish ({}) {}", phase, path);
       } catch (Exception ex) {
-        log.error("demo-seed: script failed (bootstrap) {}", path, ex);
+        log.error("demo-seed: script failed ({}) {}", phase, path, ex);
         throw ex;
       }
     }
+  }
 
+  private void writeConfig(DemoSeedSettings settings) {
     log.info("demo-seed: write start {}", settings);
     try {
       paramInserter.write(settings);
@@ -76,18 +89,9 @@ public class DemoSeedService {
       log.error("demo-seed: write failed", ex);
       throw ex;
     }
+  }
 
-    for (String path : scanner.list(properties.getFixturesDir())) {
-      log.info("demo-seed: script start (fixtures) {}", path);
-      try {
-        executor.execute(path);
-        log.info("demo-seed: script finish (fixtures) {}", path);
-      } catch (Exception ex) {
-        log.error("demo-seed: script failed (fixtures) {}", path, ex);
-        throw ex;
-      }
-    }
-
+  private void countSeededRows() throws Exception {
     log.info("demo-seed: count start");
     try {
       SeedCounts counted = counts.count();
@@ -96,7 +100,5 @@ public class DemoSeedService {
       log.error("demo-seed: count failed", ex);
       throw ex;
     }
-
-    log.info("demo-seed: finish");
   }
 }

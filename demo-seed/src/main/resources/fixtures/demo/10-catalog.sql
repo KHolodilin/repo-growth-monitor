@@ -149,7 +149,24 @@ END $$;
 
 -- Insert owners in Java-seed order so empty-DB serial ids stay UI-stable
 -- (northstar=1 for E2E OWNER_ID / admin paths). Re-seed on non-empty DB keeps
--- existing ids via ON CONFLICT (github_id).
+-- existing ids via ON CONFLICT (github_id). Rename IT-inserted rows that already
+-- hold the same lower(login) under a different github_id so uq_github_owner_login_ci
+-- does not block the seed upsert (e.g. CollectOwnerScopeIT northstar/501).
+UPDATE github_owner o
+SET
+  login = o.login || '-seed-dup-' || o.id,
+  html_url = 'https://github.com/' || o.login || '-seed-dup-' || o.id,
+  updated_at = NOW()
+WHERE EXISTS (
+  SELECT 1
+  FROM (
+    SELECT DISTINCT c.owner_github_id, c.owner_login
+    FROM demo_catalog c
+  ) d
+  WHERE lower(d.owner_login) = lower(o.login)
+    AND o.github_id IS DISTINCT FROM d.owner_github_id
+);
+
 INSERT INTO github_owner (github_id, login, owner_type, avatar_url, html_url)
 SELECT
   o.owner_github_id,
