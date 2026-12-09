@@ -14,8 +14,9 @@ import org.springframework.stereotype.Service;
 
 /**
  * Oneshot orchestrator: {@link #run} is the only public API. Schema wait (optional), then each
- * bootstrap script, {@code insertConfig}, and each fixture script (each repo call is its own
- * {@code @Transactional}), then catalog counts. Repositories own JDBC resources.
+ * bootstrap script, {@code insertConfig}, and each fixture script (script apply is
+ * {@code @Transactional} per call; config insert is a single statement), then catalog counts.
+ * Repositories own JDBC resources.
  */
 @Slf4j
 @Service
@@ -30,7 +31,7 @@ public class DemoSeedService {
 
   /**
    * Full oneshot pipeline. Never swallows failures — each step logs ERROR then rethrows. Each SQL
-   * script and the config insert commits in its own repository transaction.
+   * script runs in its own repository transaction; {@code insertConfig} is a single INSERT.
    */
   public void run(DemoSeedSettings settings) throws Exception {
     log.info("demo-seed: start {}", settings);

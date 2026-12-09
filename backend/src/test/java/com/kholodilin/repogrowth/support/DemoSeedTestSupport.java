@@ -17,9 +17,9 @@ import org.springframework.transaction.annotation.AnnotationTransactionAttribute
 import org.springframework.transaction.interceptor.TransactionInterceptor;
 
 /**
- * Test helper: builds demo-seed service/repos with Spring {@code @Transactional} proxies on script
- * executor and config insert. Call {@link DemoSeedService#run} (schema wait is skipped when
- * settings use {@code schemaWaitSeconds=0}).
+ * Test helper: builds demo-seed service/repos with a Spring {@code @Transactional} proxy on the
+ * script executor. Call {@link DemoSeedService#run} (schema wait is skipped when settings use
+ * {@code schemaWaitSeconds=0}).
  */
 public final class DemoSeedTestSupport {
 
@@ -38,13 +38,11 @@ public final class DemoSeedTestSupport {
     DemoSqlScriptExecutor executor =
         transactional(
             new DemoSqlScriptExecutor(dataSource, bootstrapDir, fixturesDir), dataSource);
-    DemoSeedConfigRepository config =
-        transactional(new DemoSeedConfigRepository(dataSource), dataSource);
     return new DemoSeedService(
         catalog,
         new DemoSeedSchemaRepository(dataSource),
         executor,
-        config,
+        new DemoSeedConfigRepository(dataSource),
         new DemoSeedCountRepository(dataSource));
   }
 

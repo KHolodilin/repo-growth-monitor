@@ -32,7 +32,7 @@ import org.springframework.transaction.interceptor.TransactionInterceptor;
 
 /**
  * Asserts bootstrap → insertConfig → fixtures fills {@code demo_seed_config} from settings via
- * {@code NamedParameterJdbcTemplate}, each repo step in its own {@code @Transactional}.
+ * {@code NamedParameterJdbcTemplate}. Script apply is {@code @Transactional}; config insert is not.
  */
 class DemoSeedServiceLoadConfigTest {
 
@@ -98,13 +98,11 @@ class DemoSeedServiceLoadConfigTest {
     DemoSqlScriptExecutor executor =
         transactional(
             new DemoSqlScriptExecutor(dataSource, bootstrapDir, fixturesDir), dataSource);
-    DemoSeedConfigRepository config =
-        transactional(new DemoSeedConfigRepository(dataSource), dataSource);
     return new DemoSeedService(
         catalog,
         new DemoSeedSchemaRepository(dataSource),
         executor,
-        config,
+        new DemoSeedConfigRepository(dataSource),
         counts);
   }
 
