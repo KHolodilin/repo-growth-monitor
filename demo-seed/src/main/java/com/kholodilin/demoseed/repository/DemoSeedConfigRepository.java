@@ -1,6 +1,6 @@
 package com.kholodilin.demoseed.repository;
 
-import java.time.LocalDate;
+import com.kholodilin.demoseed.model.DemoSeedSettings;
 import java.util.Objects;
 import javax.sql.DataSource;
 import org.slf4j.Logger;
@@ -33,23 +33,17 @@ public class DemoSeedConfigRepository {
     this.jdbc = new NamedParameterJdbcTemplate(Objects.requireNonNull(dataSource, "dataSource"));
   }
 
-  public void insertConfig(
-      String preset,
-      long seed,
-      Integer userCount,
-      Integer ownerCount,
-      Integer repositoryCount,
-      int historyDays,
-      LocalDate baseDate) {
+  public void insertConfig(DemoSeedSettings settings) {
+    Objects.requireNonNull(settings, "settings");
     MapSqlParameterSource params =
         new MapSqlParameterSource()
-            .addValue("preset", preset)
-            .addValue("seed", seed)
-            .addValue("userCount", userCount)
-            .addValue("ownerCount", ownerCount)
-            .addValue("repositoryCount", repositoryCount)
-            .addValue("historyDays", historyDays)
-            .addValue("baseDate", baseDate);
+            .addValue("preset", settings.preset())
+            .addValue("seed", settings.seed())
+            .addValue("userCount", settings.userCount())
+            .addValue("ownerCount", settings.ownerCount())
+            .addValue("repositoryCount", settings.repositoryCount())
+            .addValue("historyDays", settings.historyDays())
+            .addValue("baseDate", settings.baseDate());
     try {
       jdbc.update(INSERT_CONFIG, params);
     } catch (RuntimeException ex) {

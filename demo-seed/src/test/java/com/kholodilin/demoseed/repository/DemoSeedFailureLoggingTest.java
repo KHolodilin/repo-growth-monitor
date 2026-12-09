@@ -12,6 +12,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.kholodilin.demoseed.model.DemoSeedSettings;
 import java.io.IOException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -131,7 +132,8 @@ class DemoSeedFailureLoggingTest {
     assertThatThrownBy(
             () ->
                 new DemoSeedConfigRepository(dataSource)
-                    .insertConfig("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9)))
+                    .insertConfig(
+                        DemoSeedSettings.forLoad("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9))))
         .isInstanceOf(RuntimeException.class);
 
     ILoggingEvent error = last(configLogs, Level.ERROR);

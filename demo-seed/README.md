@@ -9,11 +9,11 @@ Spring Boot oneshot that loads mock SQL into Postgres. Not shipped in the produc
 3. **Demo fixtures** — every `*.sql` under `demo-seed.fixtures-dir` (filename order): params, users, catalog, publication, traffic, topics, events
 
 Optional schema wait (`DemoSeedSchemaRepository` / `github_owner`) runs before step 1 when
-`schema-wait-seconds > 0`. Public API is `DemoSeedService.run` only: wait → transactional
-bootstrap / insertConfig / fixtures → counts. Each step logs INFO start/finish and ERROR then
-rethrows on failure (`@EnableTransactionManagement`). Shared DTOs live in `com.kholodilin.demoseed.model`
-(`DemoSeedSettings`, `SeedCounts`). JDBC responsibilities are split: schema wait, config insert,
-script apply, and counts.
+`schema-wait-seconds > 0`. Public API is `DemoSeedService.run` only: wait → each bootstrap script /
+`insertConfig` / each fixture script in its own `TransactionTemplate` TX → counts. Each step logs
+INFO start/finish and ERROR then rethrows on failure. Shared DTOs live in
+`com.kholodilin.demoseed.model` (`DemoSeedSettings`, `SeedCounts`). JDBC responsibilities are split:
+schema wait, config insert, script apply, and counts.
 
 ## YAML (`application.yml`)
 

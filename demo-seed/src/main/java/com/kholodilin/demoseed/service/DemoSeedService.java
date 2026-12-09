@@ -8,17 +8,16 @@ import com.kholodilin.demoseed.repository.DemoSeedSchemaRepository;
 import com.kholodilin.demoseed.repository.DemoSqlScriptCatalog;
 import com.kholodilin.demoseed.repository.DemoSqlScriptExecutor;
 import java.time.Duration;
-import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Oneshot orchestrator: {@link #run} is the only public API. Schema wait (optional), transactional
- * bootstrap → insertConfig → fixtures, then catalog counts. Repositories own JDBC resources.
+ * Oneshot orchestrator: {@link #run} is the only public API. Schema wait (optional), then each
+ * bootstrap script, {@code insertConfig}, and each fixture script in its own Spring transaction,
+ * then catalog counts. Repositories own JDBC resources.
  */
 @Service
 public class DemoSeedService {
@@ -30,38 +29,26 @@ public class DemoSeedService {
   private final DemoSqlScriptExecutor scripts;
   private final DemoSeedConfigRepository config;
   private final DemoSeedCountRepository counts;
-  private final Supplier<DemoSeedService> self;
+  private final TransactionTemplate tx;
 
-  @Autowired
   public DemoSeedService(
       DemoSqlScriptCatalog catalog,
       DemoSeedSchemaRepository schema,
       DemoSqlScriptExecutor scripts,
       DemoSeedConfigRepository config,
       DemoSeedCountRepository counts,
-      ObjectProvider<DemoSeedService> self) {
-    this(catalog, schema, scripts, config, counts, self::getObject);
-  }
-
-  /** Tests may pass an explicit self supplier (for a transactional proxy). */
-  public DemoSeedService(
-      DemoSqlScriptCatalog catalog,
-      DemoSeedSchemaRepository schema,
-      DemoSqlScriptExecutor scripts,
-      DemoSeedConfigRepository config,
-      DemoSeedCountRepository counts,
-      Supplier<DemoSeedService> self) {
+      PlatformTransactionManager transactionManager) {
     this.catalog = catalog;
     this.schema = schema;
     this.scripts = scripts;
     this.config = config;
     this.counts = counts;
-    this.self = self;
+    this.tx = new TransactionTemplate(transactionManager);
   }
 
   /**
-   * Full oneshot pipeline: optional schema wait → transactional fixtures → catalog counts. Never
-   * swallows failures — each step logs ERROR then rethrows.
+   * Full oneshot pipeline. Never swallows failures — each step logs ERROR then rethrows. Each SQL
+   * script and the config insert commits in its own transaction.
    */
   public void run(DemoSeedSettings settings) throws Exception {
     log.info("demo-seed: start {}", settings);
@@ -78,7 +65,36 @@ public class DemoSeedService {
       }
     }
 
-    self.get().loadFixtures(settings);
+    for (String file : catalog.listBootstrapScripts()) {
+      log.info("demo-seed: script start (bootstrap) {}", file);
+      try {
+        inTransaction(() -> scripts.executeBootstrapScript(file));
+        log.info("demo-seed: script finish (bootstrap) {}", file);
+      } catch (Exception ex) {
+        log.error("demo-seed: script failed (bootstrap) {}", file, ex);
+        throw ex;
+      }
+    }
+
+    log.info("demo-seed: insertConfig start {}", settings);
+    try {
+      inTransaction(() -> config.insertConfig(settings));
+      log.info("demo-seed: insertConfig finish");
+    } catch (Exception ex) {
+      log.error("demo-seed: insertConfig failed", ex);
+      throw ex;
+    }
+
+    for (String file : catalog.listFixtureScripts()) {
+      log.info("demo-seed: script start (fixtures) {}", file);
+      try {
+        inTransaction(() -> scripts.executeFixtureScript(file));
+        log.info("demo-seed: script finish (fixtures) {}", file);
+      } catch (Exception ex) {
+        log.error("demo-seed: script failed (fixtures) {}", file, ex);
+        throw ex;
+      }
+    }
 
     log.info("demo-seed: count start");
     try {
@@ -92,48 +108,36 @@ public class DemoSeedService {
     log.info("demo-seed: finish");
   }
 
-  /**
-   * Bootstrap {@code *.sql} → {@code demo_seed_config} insert → fixture {@code *.sql}, one Spring
-   * JDBC transaction. Package-visible for the transactional proxy; not a public API.
-   */
-  @Transactional
-  void loadFixtures(DemoSeedSettings settings) throws Exception {
-    for (String file : catalog.listBootstrapScripts()) {
-      log.info("demo-seed: script start (bootstrap) {}", file);
-      try {
-        scripts.executeBootstrapScript(file);
-        log.info("demo-seed: script finish (bootstrap) {}", file);
-      } catch (Exception ex) {
-        log.error("demo-seed: script failed (bootstrap) {}", file, ex);
-        throw ex;
-      }
-    }
-
-    log.info("demo-seed: insertConfig start {}", settings);
+  /** Runs {@code work} in one Spring JDBC transaction; rethrows checked failures as-is. */
+  private void inTransaction(TxWork work) throws Exception {
     try {
-      config.insertConfig(
-          settings.preset(),
-          settings.seed(),
-          settings.userCount(),
-          settings.ownerCount(),
-          settings.repositoryCount(),
-          settings.historyDays(),
-          settings.baseDate());
-      log.info("demo-seed: insertConfig finish");
-    } catch (RuntimeException ex) {
-      log.error("demo-seed: insertConfig failed", ex);
-      throw ex;
+      tx.executeWithoutResult(
+          status -> {
+            try {
+              work.run();
+            } catch (RuntimeException | Error ex) {
+              throw ex;
+            } catch (Exception ex) {
+              throw new TxCheckedException(ex);
+            }
+          });
+    } catch (TxCheckedException wrapped) {
+      throw wrapped.cause;
     }
+  }
 
-    for (String file : catalog.listFixtureScripts()) {
-      log.info("demo-seed: script start (fixtures) {}", file);
-      try {
-        scripts.executeFixtureScript(file);
-        log.info("demo-seed: script finish (fixtures) {}", file);
-      } catch (Exception ex) {
-        log.error("demo-seed: script failed (fixtures) {}", file, ex);
-        throw ex;
-      }
+  @FunctionalInterface
+  private interface TxWork {
+    void run() throws Exception;
+  }
+
+  /** Carries a checked failure out of {@link TransactionTemplate} without losing its type. */
+  private static final class TxCheckedException extends RuntimeException {
+    private final Exception cause;
+
+    private TxCheckedException(Exception cause) {
+      super(cause);
+      this.cause = cause;
     }
   }
 }

@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.kholodilin.demoseed.model.DemoSeedSettings;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -26,8 +27,9 @@ class DemoSeedConfigRepositoryTest {
         .thenReturn(prepared);
     when(prepared.executeUpdate()).thenReturn(1);
 
-    new DemoSeedConfigRepository(dataSource)
-        .insertConfig("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9));
+    DemoSeedSettings settings =
+        DemoSeedSettings.forLoad("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9));
+    new DemoSeedConfigRepository(dataSource).insertConfig(settings);
 
     verify(connection).prepareStatement(contains("INSERT INTO demo_seed_config"));
     verify(prepared).setString(1, "ui");
@@ -50,10 +52,9 @@ class DemoSeedConfigRepositoryTest {
         .thenReturn(prepared);
     when(prepared.executeUpdate()).thenThrow(new SQLException("constraint"));
 
-    assertThatThrownBy(
-            () ->
-                new DemoSeedConfigRepository(dataSource)
-                    .insertConfig("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9)))
+    DemoSeedSettings settings =
+        DemoSeedSettings.forLoad("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9));
+    assertThatThrownBy(() -> new DemoSeedConfigRepository(dataSource).insertConfig(settings))
         .isInstanceOf(RuntimeException.class)
         .hasRootCauseInstanceOf(SQLException.class);
   }

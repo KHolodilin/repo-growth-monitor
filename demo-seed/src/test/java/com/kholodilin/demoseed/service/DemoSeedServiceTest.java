@@ -1,7 +1,6 @@
 package com.kholodilin.demoseed.service;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -20,9 +19,12 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 
 class DemoSeedServiceTest {
 
@@ -44,16 +46,7 @@ class DemoSeedServiceTest {
     InOrder order = inOrder(catalog, scripts, config, counts);
     order.verify(catalog).listBootstrapScripts();
     order.verify(scripts).executeBootstrapScript("00-config-schema.sql");
-    order
-        .verify(config)
-        .insertConfig(
-            eq("generated"),
-            eq(42L),
-            eq(5),
-            eq(7),
-            eq(11),
-            eq(14),
-            eq(LocalDate.of(2026, 6, 1)));
+    order.verify(config).insertConfig(settings);
     order.verify(catalog).listFixtureScripts();
     order.verify(scripts).executeFixtureScript("00-a.sql");
     order.verify(scripts).executeFixtureScript("10-b.sql");
@@ -128,21 +121,10 @@ class DemoSeedServiceTest {
     DemoSeedConfigRepository config = mock(DemoSeedConfigRepository.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     when(catalog.listBootstrapScripts()).thenReturn(List.of("00-config-schema.sql"));
-    doThrow(new IllegalStateException("constraint"))
-        .when(config)
-        .insertConfig(
-            eq("ui"),
-            eq(1L),
-            eq(null),
-            eq(null),
-            eq(null),
-            eq(30),
-            eq(LocalDate.of(2026, 3, 9)));
+    DemoSeedSettings settings = DemoSeedSettings.ui(LocalDate.of(2026, 3, 9));
+    doThrow(new IllegalStateException("constraint")).when(config).insertConfig(settings);
 
-    assertThatThrownBy(
-            () ->
-                service(catalog, schema, scripts, config, counts)
-                    .run(DemoSeedSettings.ui(LocalDate.of(2026, 3, 9))))
+    assertThatThrownBy(() -> service(catalog, schema, scripts, config, counts).run(settings))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("constraint");
     verify(counts, never()).count();
@@ -187,39 +169,28 @@ class DemoSeedServiceTest {
         .hasMessageContaining("count boom");
   }
 
-  @Test
-  void objectProviderConstructorDelegatesToSelfSupplier() throws Exception {
-    DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
-    DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
-    DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
-    DemoSeedConfigRepository config = mock(DemoSeedConfigRepository.class);
-    DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
-    when(catalog.listBootstrapScripts()).thenReturn(List.of());
-    when(catalog.listFixtureScripts()).thenReturn(List.of());
-    when(counts.count()).thenReturn(new SeedCounts(1L, 1L, 1L));
-
-    AtomicReference<DemoSeedService> self = new AtomicReference<>();
-    @SuppressWarnings("unchecked")
-    org.springframework.beans.factory.ObjectProvider<DemoSeedService> provider =
-        mock(org.springframework.beans.factory.ObjectProvider.class);
-    when(provider.getObject()).thenAnswer(invocation -> self.get());
-    DemoSeedService service =
-        new DemoSeedService(catalog, schema, scripts, config, counts, provider);
-    self.set(service);
-
-    service.run(DemoSeedSettings.ui(LocalDate.of(2026, 3, 9)));
-    verify(counts).count();
-  }
-
   private static DemoSeedService service(
       DemoSqlScriptCatalog catalog,
       DemoSeedSchemaRepository schema,
       DemoSqlScriptExecutor scripts,
       DemoSeedConfigRepository config,
       DemoSeedCountRepository counts) {
-    AtomicReference<DemoSeedService> self = new AtomicReference<>();
-    DemoSeedService service = new DemoSeedService(catalog, schema, scripts, config, counts, self::get);
-    self.set(service);
-    return service;
+    return new DemoSeedService(catalog, schema, scripts, config, counts, passthroughTxManager());
+  }
+
+  /** Runs callbacks immediately without a real DataSource (unit tests). */
+  private static PlatformTransactionManager passthroughTxManager() {
+    return new PlatformTransactionManager() {
+      @Override
+      public TransactionStatus getTransaction(TransactionDefinition definition) {
+        return new SimpleTransactionStatus();
+      }
+
+      @Override
+      public void commit(TransactionStatus status) {}
+
+      @Override
+      public void rollback(TransactionStatus status) {}
+    };
   }
 }

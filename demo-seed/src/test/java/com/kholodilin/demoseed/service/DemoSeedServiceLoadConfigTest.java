@@ -22,18 +22,14 @@ import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
-import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
-import org.springframework.transaction.interceptor.TransactionInterceptor;
 
 /**
  * Asserts bootstrap → insertConfig → fixtures fills {@code demo_seed_config} from settings via
- * {@code NamedParameterJdbcTemplate} under Spring {@code @Transactional}.
+ * {@code NamedParameterJdbcTemplate}, each step in its own {@code TransactionTemplate} TX.
  */
 class DemoSeedServiceLoadConfigTest {
 
@@ -98,23 +94,12 @@ class DemoSeedServiceLoadConfigTest {
     String fixturesDir = properties.normalizedFixturesDir();
     DemoSqlScriptExecutor executor =
         new DemoSqlScriptExecutor(dataSource, bootstrapDir, fixturesDir);
-    DemoSeedConfigRepository config = new DemoSeedConfigRepository(dataSource);
-    AtomicReference<DemoSeedService> proxy = new AtomicReference<>();
-    DemoSeedService target =
-        new DemoSeedService(
-            catalog,
-            new DemoSeedSchemaRepository(dataSource),
-            executor,
-            config,
-            counts,
-            proxy::get);
-    DataSourceTransactionManager txManager = new DataSourceTransactionManager(dataSource);
-    TransactionInterceptor interceptor =
-        new TransactionInterceptor(txManager, new AnnotationTransactionAttributeSource());
-    ProxyFactory factory = new ProxyFactory(target);
-    factory.addAdvice(interceptor);
-    DemoSeedService proxied = (DemoSeedService) factory.getProxy();
-    proxy.set(proxied);
-    return proxied;
+    return new DemoSeedService(
+        catalog,
+        new DemoSeedSchemaRepository(dataSource),
+        executor,
+        new DemoSeedConfigRepository(dataSource),
+        counts,
+        new DataSourceTransactionManager(dataSource));
   }
 }
