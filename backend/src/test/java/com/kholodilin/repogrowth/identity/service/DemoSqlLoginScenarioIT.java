@@ -41,7 +41,7 @@ class DemoSqlLoginScenarioIT extends AbstractPostgresTest {
     wipeRepositoryData(jdbc);
     jdbc.sql("DELETE FROM demo_mock_login WHERE username LIKE 'gen-user-%'").update();
     try (Connection connection = dataSource.getConnection()) {
-      DemoSeedTestSupport.service(connection).load(DemoSeedSettings.ui(BASE_DATE));
+      DemoSeedTestSupport.service(connection).run(DemoSeedSettings.ui(BASE_DATE));
     }
     catalog.reload();
   }

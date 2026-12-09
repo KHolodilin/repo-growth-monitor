@@ -118,7 +118,7 @@ class CollectContentProofIT extends AbstractPostgresTest {
         """);
     wipeRepositoryData(jdbcClient);
     try (var connection = jdbc.getDataSource().getConnection()) {
-      DemoSeedTestSupport.service(connection).load(DemoSeedSettings.ui(LocalDate.of(2026, 3, 9)));
+      DemoSeedTestSupport.service(connection).run(DemoSeedSettings.ui(LocalDate.of(2026, 3, 9)));
     }
     repositoryId =
         jdbc.queryForObject("SELECT id FROM repository WHERE github_id = ?", Long.class, 91_001L);

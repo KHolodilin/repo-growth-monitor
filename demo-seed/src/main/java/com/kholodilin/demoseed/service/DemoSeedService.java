@@ -15,7 +15,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Orchestrates schema wait then demo SQL fixtures; repositories own JDBC resources. */
+/**
+ * Oneshot orchestrator: {@link #run} is the only public API. Schema wait (optional), transactional
+ * bootstrap → insertConfig → fixtures, then catalog counts. Repositories own JDBC resources.
+ */
 @Service
 public class DemoSeedService {
 
@@ -55,41 +58,68 @@ public class DemoSeedService {
     this.self = self;
   }
 
-  /** Full oneshot: optional schema wait, load fixtures, log catalog counts. */
+  /**
+   * Full oneshot pipeline: optional schema wait → transactional fixtures → catalog counts. Never
+   * swallows failures — each step logs ERROR then rethrows.
+   */
   public void run(DemoSeedSettings settings) throws Exception {
     log.info(
-        "demo-seed: preset={} seed={} history={} base={}",
+        "demo-seed: start preset={} seed={} history={} base={} schemaWaitSeconds={}",
         settings.preset(),
         settings.seed(),
         settings.historyDays(),
-        settings.baseDate());
-    if (settings.schemaWaitSeconds() > 0) {
-      waitForProductSchema(Duration.ofSeconds(settings.schemaWaitSeconds()));
-    }
-    self.get().load(settings);
-    SeedCounts counted = count();
-    log.info(
-        "demo-seed: done owners={} repos={} mock_logins={}",
-        counted.owners(),
-        counted.repositories(),
-        counted.mockLogins());
-  }
+        settings.baseDate(),
+        settings.schemaWaitSeconds());
 
-  /** Schema readiness lives in {@link DemoSeedSchemaRepository}; service only delegates. */
-  public void waitForProductSchema(Duration timeout) throws Exception {
-    schema.waitForProductSchema(timeout);
+    if (settings.schemaWaitSeconds() > 0) {
+      Duration timeout = Duration.ofSeconds(settings.schemaWaitSeconds());
+      log.info("demo-seed: wait schema start timeout={}", timeout);
+      try {
+        schema.waitForProductSchema(timeout);
+        log.info("demo-seed: wait schema finish");
+      } catch (Exception ex) {
+        log.error("demo-seed: wait schema failed", ex);
+        throw ex;
+      }
+    }
+
+    self.get().loadFixtures(settings);
+
+    log.info("demo-seed: count start");
+    try {
+      DemoSeedCountRepository.SeedCounts counted = counts.count();
+      log.info(
+          "demo-seed: count finish owners={} repos={} mock_logins={}",
+          counted.owners(),
+          counted.repositories(),
+          counted.mockLogins());
+    } catch (Exception ex) {
+      log.error("demo-seed: count failed", ex);
+      throw ex;
+    }
+
+    log.info("demo-seed: finish");
   }
 
   /**
-   * Applies bootstrap {@code *.sql}, then bound {@code demo_seed_config} insert, then fixtures
-   * {@code *.sql} — each catalog in filename order. One Spring JDBC transaction.
+   * Bootstrap {@code *.sql} → {@code demo_seed_config} insert → fixture {@code *.sql}, one Spring
+   * JDBC transaction. Package-visible for the transactional proxy; not a public API.
    */
   @Transactional
-  public void load(DemoSeedSettings settings) throws Exception {
+  void loadFixtures(DemoSeedSettings settings) throws Exception {
     for (String file : catalog.listBootstrapScripts()) {
-      scripts.executeBootstrapScript(file);
+      log.info("demo-seed: script start (bootstrap) {}", file);
+      try {
+        scripts.executeBootstrapScript(file);
+        log.info("demo-seed: script finish (bootstrap) {}", file);
+      } catch (Exception ex) {
+        log.error("demo-seed: script failed (bootstrap) {}", file, ex);
+        throw ex;
+      }
     }
-    config.insertConfig(
+
+    log.info(
+        "demo-seed: insertConfig start preset={} seed={} users={} owners={} repos={} history={} base={}",
         settings.preset(),
         settings.seed(),
         settings.userCount(),
@@ -97,15 +127,30 @@ public class DemoSeedService {
         settings.repositoryCount(),
         settings.historyDays(),
         settings.baseDate());
+    try {
+      config.insertConfig(
+          settings.preset(),
+          settings.seed(),
+          settings.userCount(),
+          settings.ownerCount(),
+          settings.repositoryCount(),
+          settings.historyDays(),
+          settings.baseDate());
+      log.info("demo-seed: insertConfig finish");
+    } catch (RuntimeException ex) {
+      log.error("demo-seed: insertConfig failed", ex);
+      throw ex;
+    }
+
     for (String file : catalog.listFixtureScripts()) {
-      scripts.executeFixtureScript(file);
+      log.info("demo-seed: script start (fixtures) {}", file);
+      try {
+        scripts.executeFixtureScript(file);
+        log.info("demo-seed: script finish (fixtures) {}", file);
+      } catch (Exception ex) {
+        log.error("demo-seed: script failed (fixtures) {}", file, ex);
+        throw ex;
+      }
     }
   }
-
-  public SeedCounts count() throws Exception {
-    DemoSeedCountRepository.SeedCounts counted = counts.count();
-    return new SeedCounts(counted.owners(), counted.repositories(), counted.mockLogins());
-  }
-
-  public record SeedCounts(long owners, long repositories, long mockLogins) {}
 }

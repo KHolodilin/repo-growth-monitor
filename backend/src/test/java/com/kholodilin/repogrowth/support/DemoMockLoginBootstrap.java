@@ -21,7 +21,7 @@ public class DemoMockLoginBootstrap {
   @Order(Ordered.HIGHEST_PRECEDENCE)
   ApplicationRunner demoMockLoginSeed(DataSource dataSource, MockUserCatalog catalog) {
     return args -> {
-      DemoSeedTestSupport.service(dataSource).load(DemoSeedSettings.ui(LocalDate.now()));
+      DemoSeedTestSupport.service(dataSource).run(DemoSeedSettings.ui(LocalDate.now()));
       catalog.reload();
     };
   }

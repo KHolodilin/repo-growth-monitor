@@ -37,7 +37,7 @@ import org.springframework.transaction.interceptor.TransactionInterceptor;
 class DemoSeedServiceLoadConfigTest {
 
   @Test
-  void loadInsertsDemoSeedConfigFromSettingsAfterBootstrapBeforeFixtures() throws Exception {
+  void runInsertsDemoSeedConfigFromSettingsAfterBootstrapBeforeFixtures() throws Exception {
     DataSource dataSource = mock(DataSource.class);
     Connection connection = mock(Connection.class);
     Statement scriptStatement = mock(Statement.class);
@@ -54,14 +54,16 @@ class DemoSeedServiceLoadConfigTest {
     DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
     when(catalog.listBootstrapScripts()).thenReturn(List.of("00-config-schema.sql"));
     when(catalog.listFixtureScripts()).thenReturn(List.of("05-users.sql"));
+    DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
+    when(counts.count()).thenReturn(new DemoSeedCountRepository.SeedCounts(1L, 1L, 1L));
 
-    DemoSeedService service = transactionalService(dataSource, catalog);
+    DemoSeedService service = transactionalService(dataSource, catalog, counts);
 
     LocalDate baseDate = LocalDate.of(2026, 6, 1);
     DemoSeedSettings settings =
         DemoSeedSettings.forLoad("generated", 42L, 5, 7, 11, 14, baseDate);
 
-    service.load(settings);
+    service.run(settings);
 
     InOrder order = inOrder(connection, insert);
     order.verify(connection).createStatement();
@@ -78,6 +80,7 @@ class DemoSeedServiceLoadConfigTest {
 
     verify(catalog).listBootstrapScripts();
     verify(catalog).listFixtureScripts();
+    verify(counts).count();
     assertThat(settings.preset()).isEqualTo("generated");
     assertThat(settings.seed()).isEqualTo(42L);
     assertThat(settings.userCount()).isEqualTo(5);
@@ -88,7 +91,7 @@ class DemoSeedServiceLoadConfigTest {
   }
 
   private static DemoSeedService transactionalService(
-      DataSource dataSource, DemoSqlScriptCatalog catalog) {
+      DataSource dataSource, DemoSqlScriptCatalog catalog, DemoSeedCountRepository counts) {
     DemoSeedProperties properties = new DemoSeedProperties();
     String bootstrapDir = properties.normalizedBootstrapDir();
     String fixturesDir = properties.normalizedFixturesDir();
@@ -102,7 +105,7 @@ class DemoSeedServiceLoadConfigTest {
             new DemoSeedSchemaRepository(dataSource),
             executor,
             config,
-            new DemoSeedCountRepository(dataSource),
+            counts,
             proxy::get);
     DataSourceTransactionManager txManager = new DataSourceTransactionManager(dataSource);
     TransactionInterceptor interceptor =

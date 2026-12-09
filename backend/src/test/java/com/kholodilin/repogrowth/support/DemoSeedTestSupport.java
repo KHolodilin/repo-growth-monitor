@@ -17,7 +17,10 @@ import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 import org.springframework.transaction.interceptor.TransactionInterceptor;
 
-/** Test helper: builds demo-seed service/repos with a Spring {@code @Transactional} proxy. */
+/**
+ * Test helper: builds demo-seed service/repos with a Spring {@code @Transactional} proxy. Call
+ * {@link DemoSeedService#run} (schema wait is skipped when settings use {@code schemaWaitSeconds=0}).
+ */
 public final class DemoSeedTestSupport {
 
   private DemoSeedTestSupport() {}

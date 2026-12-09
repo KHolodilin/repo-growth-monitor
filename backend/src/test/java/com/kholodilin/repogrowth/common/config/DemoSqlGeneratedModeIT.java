@@ -32,7 +32,7 @@ class DemoSqlGeneratedModeIT extends AbstractPostgresTest {
     clearGeneratedLogins();
     try (Connection connection = dataSource.getConnection()) {
       DemoSeedTestSupport.service(connection)
-          .load(DemoSeedSettings.generated(11L, 100, 2, 4, 5, BASE_DATE));
+          .run(DemoSeedSettings.generated(11L, 100, 2, 4, 5, BASE_DATE));
     }
 
     assertThat(
@@ -78,7 +78,7 @@ class DemoSqlGeneratedModeIT extends AbstractPostgresTest {
     clearGeneratedLogins();
     try (Connection connection = dataSource.getConnection()) {
       DemoSeedTestSupport.service(connection)
-          .load(DemoSeedSettings.generated(42L, 3, 4, 11, 5, BASE_DATE));
+          .run(DemoSeedSettings.generated(42L, 3, 4, 11, 5, BASE_DATE));
     }
 
     assertThat(jdbc.sql("SELECT count(*) FROM github_owner").query(Long.class).single())
@@ -103,7 +103,7 @@ class DemoSqlGeneratedModeIT extends AbstractPostgresTest {
     clearGeneratedLogins();
     try (Connection connection = dataSource.getConnection()) {
       DemoSeedTestSupport.service(connection)
-          .load(DemoSeedSettings.generated(42L, 3, 4, 11, 5, BASE_DATE));
+          .run(DemoSeedSettings.generated(42L, 3, 4, 11, 5, BASE_DATE));
     }
     assertThat(ownerShareSignatures()).isEqualTo(shares);
   }
@@ -114,7 +114,7 @@ class DemoSqlGeneratedModeIT extends AbstractPostgresTest {
     clearGeneratedLogins();
     var params = DemoSeedSettings.generated(7L, 8, 3, 10, 5, BASE_DATE);
     try (Connection connection = dataSource.getConnection()) {
-      DemoSeedTestSupport.service(connection).load(params);
+      DemoSeedTestSupport.service(connection).run(params);
     }
     List<Long> owners1 =
         jdbc.sql("SELECT github_id FROM github_owner ORDER BY github_id").query(Long.class).list();
@@ -124,7 +124,7 @@ class DemoSqlGeneratedModeIT extends AbstractPostgresTest {
     wipeRepositoryData(jdbc);
     clearGeneratedLogins();
     try (Connection connection = dataSource.getConnection()) {
-      DemoSeedTestSupport.service(connection).load(params);
+      DemoSeedTestSupport.service(connection).run(params);
     }
     assertThat(
             jdbc.sql("SELECT github_id FROM github_owner ORDER BY github_id")
@@ -144,7 +144,7 @@ class DemoSqlGeneratedModeIT extends AbstractPostgresTest {
     clearGeneratedLogins();
     try (Connection connection = dataSource.getConnection()) {
       DemoSeedTestSupport.service(connection)
-          .load(DemoSeedSettings.generated(1L, null, 5, 17, 5, BASE_DATE));
+          .run(DemoSeedSettings.generated(1L, null, 5, 17, 5, BASE_DATE));
     }
     List<String> sharesSeed1 = ownerShareSignatures();
 
@@ -152,7 +152,7 @@ class DemoSqlGeneratedModeIT extends AbstractPostgresTest {
     clearGeneratedLogins();
     try (Connection connection = dataSource.getConnection()) {
       DemoSeedTestSupport.service(connection)
-          .load(DemoSeedSettings.generated(999L, null, 5, 17, 5, BASE_DATE));
+          .run(DemoSeedSettings.generated(999L, null, 5, 17, 5, BASE_DATE));
     }
     List<String> sharesSeed999 = ownerShareSignatures();
     assertThat(sharesSeed999).isNotEqualTo(sharesSeed1);
@@ -164,7 +164,7 @@ class DemoSqlGeneratedModeIT extends AbstractPostgresTest {
     clearGeneratedLogins();
     try (Connection connection = dataSource.getConnection()) {
       DemoSeedTestSupport.service(connection)
-          .load(DemoSeedSettings.generated(3L, null, 2, 4, 5, BASE_DATE));
+          .run(DemoSeedSettings.generated(3L, null, 2, 4, 5, BASE_DATE));
     }
     long first =
         jdbc.sql(
@@ -179,7 +179,7 @@ class DemoSqlGeneratedModeIT extends AbstractPostgresTest {
     clearGeneratedLogins();
     try (Connection connection = dataSource.getConnection()) {
       DemoSeedTestSupport.service(connection)
-          .load(DemoSeedSettings.generated(3L, null, 2, 4, 5, BASE_DATE));
+          .run(DemoSeedSettings.generated(3L, null, 2, 4, 5, BASE_DATE));
     }
     assertThat(
             jdbc.sql(
@@ -200,7 +200,7 @@ class DemoSqlGeneratedModeIT extends AbstractPostgresTest {
     try (Connection connection = dataSource.getConnection()) {
       assertThatThrownBy(() ->
               DemoSeedTestSupport.service(connection)
-                  .load(DemoSeedSettings.forLoad("ui", 1L, 5, null, null, 30, BASE_DATE)))
+                  .run(DemoSeedSettings.forLoad("ui", 1L, 5, null, null, 30, BASE_DATE)))
           .isInstanceOf(SQLException.class)
           .hasMessageContaining("ui preset rejects");
     }
@@ -217,7 +217,7 @@ class DemoSqlGeneratedModeIT extends AbstractPostgresTest {
     try (Connection connection = dataSource.getConnection()) {
       assertThatThrownBy(() ->
               DemoSeedTestSupport.service(connection)
-                  .load(DemoSeedSettings.generated(1L, 2, 0, 3, 5, BASE_DATE)))
+                  .run(DemoSeedSettings.generated(1L, 2, 0, 3, 5, BASE_DATE)))
           .isInstanceOf(SQLException.class);
     }
     assertThat(jdbc.sql("SELECT count(*) FROM github_owner").query(Long.class).single()).isZero();
@@ -225,7 +225,7 @@ class DemoSqlGeneratedModeIT extends AbstractPostgresTest {
     try (Connection connection = dataSource.getConnection()) {
       assertThatThrownBy(() ->
               DemoSeedTestSupport.service(connection)
-                  .load(DemoSeedSettings.generated(1L, 2, 3, 0, 5, BASE_DATE)))
+                  .run(DemoSeedSettings.generated(1L, 2, 3, 0, 5, BASE_DATE)))
           .isInstanceOf(SQLException.class);
     }
     assertThat(jdbc.sql("SELECT count(*) FROM github_owner").query(Long.class).single()).isZero();
