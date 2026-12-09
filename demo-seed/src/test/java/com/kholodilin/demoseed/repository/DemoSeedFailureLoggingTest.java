@@ -128,11 +128,9 @@ class DemoSeedFailureLoggingTest {
         .thenReturn(prepared);
     when(prepared.executeUpdate()).thenThrow(new SQLException("constraint"));
 
-    assertThatThrownBy(
-            () ->
-                new DemoSeedParameterInserter(dataSource)
-                    .write(
-                        DemoSeedSettings.forLoad("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9))))
+    assertThatThrownBy(() ->
+            new DemoSeedParameterInserter(dataSource)
+                .write(DemoSeedSettings.forLoad("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9))))
         .isInstanceOf(RuntimeException.class);
 
     ILoggingEvent error = last(paramInserterLogs, Level.ERROR);

@@ -12,8 +12,8 @@ import static org.mockito.Mockito.when;
 import com.kholodilin.demoseed.configuration.DemoSeedProperties;
 import com.kholodilin.demoseed.model.DemoSeedSettings;
 import com.kholodilin.demoseed.model.SeedCounts;
-import com.kholodilin.demoseed.repository.DemoSeedParameterInserter;
 import com.kholodilin.demoseed.repository.DemoSeedCountRepository;
+import com.kholodilin.demoseed.repository.DemoSeedParameterInserter;
 import com.kholodilin.demoseed.repository.DemoSeedSchemaWaiter;
 import com.kholodilin.demoseed.repository.DemoSqlScriptExecutor;
 import com.kholodilin.demoseed.repository.DemoSqlScriptScanner;
@@ -31,10 +31,10 @@ import org.springframework.transaction.annotation.AnnotationTransactionAttribute
 import org.springframework.transaction.interceptor.TransactionInterceptor;
 
 /**
- * Asserts bootstrap → {@link com.kholodilin.demoseed.repository.DemoSeedParameterInserter#write}
- * → fixtures fills {@code demo_seed_config} from properties. {@link
- * com.kholodilin.demoseed.repository.DemoSqlScriptExecutor} is {@code @Transactional}; {@code write}
- * is not.
+ * Asserts bootstrap → {@link com.kholodilin.demoseed.repository.DemoSeedParameterInserter#write} →
+ * fixtures fills {@code demo_seed_config} from properties. {@link
+ * com.kholodilin.demoseed.repository.DemoSqlScriptExecutor} is {@code @Transactional}; {@code
+ * write} is not.
  */
 class DemoSeedServiceWriteConfigTest {
 

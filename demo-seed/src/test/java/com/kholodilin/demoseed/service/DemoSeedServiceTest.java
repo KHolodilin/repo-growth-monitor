@@ -10,8 +10,8 @@ import static org.mockito.Mockito.when;
 
 import com.kholodilin.demoseed.configuration.DemoSeedProperties;
 import com.kholodilin.demoseed.model.SeedCounts;
-import com.kholodilin.demoseed.repository.DemoSeedParameterInserter;
 import com.kholodilin.demoseed.repository.DemoSeedCountRepository;
+import com.kholodilin.demoseed.repository.DemoSeedParameterInserter;
 import com.kholodilin.demoseed.repository.DemoSeedSchemaWaiter;
 import com.kholodilin.demoseed.repository.DemoSqlScriptExecutor;
 import com.kholodilin.demoseed.repository.DemoSqlScriptScanner;
@@ -26,8 +26,8 @@ class DemoSeedServiceTest {
 
   @Test
   void runAppliesBootstrapWriteThenFixturesThenCounts() throws Exception {
-    DemoSeedProperties properties = properties(
-        "generated", 42L, 5, 7, 11, 14, LocalDate.of(2026, 6, 1), 0);
+    DemoSeedProperties properties =
+        properties("generated", 42L, 5, 7, 11, 14, LocalDate.of(2026, 6, 1), 0);
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
     DemoSeedSchemaWaiter schemaWaiter = mock(DemoSeedSchemaWaiter.class);
     DemoSqlScriptExecutor executor = mock(DemoSqlScriptExecutor.class);
@@ -35,8 +35,7 @@ class DemoSeedServiceTest {
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     String bootstrapDir = properties.getBootstrapDir();
     String fixturesDir = properties.getFixturesDir();
-    when(scanner.list(bootstrapDir))
-        .thenReturn(List.of(bootstrapDir + "00-config-schema.sql"));
+    when(scanner.list(bootstrapDir)).thenReturn(List.of(bootstrapDir + "00-config-schema.sql"));
     when(scanner.list(fixturesDir))
         .thenReturn(List.of(fixturesDir + "00-a.sql", fixturesDir + "10-b.sql"));
     when(counts.count()).thenReturn(new SeedCounts(1L, 2L, 3L));
@@ -64,8 +63,7 @@ class DemoSeedServiceTest {
     DemoSeedParameterInserter paramInserter = mock(DemoSeedParameterInserter.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     String bootstrapDir = properties.getBootstrapDir();
-    when(scanner.list(bootstrapDir))
-        .thenReturn(List.of(bootstrapDir + "00-config-schema.sql"));
+    when(scanner.list(bootstrapDir)).thenReturn(List.of(bootstrapDir + "00-config-schema.sql"));
     when(scanner.list(properties.getFixturesDir())).thenReturn(List.of());
     when(counts.count()).thenReturn(new SeedCounts(34L, 71L, 5L));
 

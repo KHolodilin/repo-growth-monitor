@@ -122,8 +122,7 @@ class DemoSqlScriptScannerTest {
       Thread.currentThread().setContextClassLoader(loader);
       DemoSqlScriptScanner jarScanner =
           new DemoSqlScriptScanner(new PathMatchingResourcePatternResolver(loader));
-      assertThat(jarScanner.list("bundle/"))
-          .containsExactly("bundle/01-a.sql", "bundle/02-b.sql");
+      assertThat(jarScanner.list("bundle/")).containsExactly("bundle/01-a.sql", "bundle/02-b.sql");
     } finally {
       Thread.currentThread().setContextClassLoader(previous);
     }
