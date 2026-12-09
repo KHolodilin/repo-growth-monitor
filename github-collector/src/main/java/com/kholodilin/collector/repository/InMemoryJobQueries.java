@@ -2,6 +2,7 @@ package com.kholodilin.collector.repository;
 
 import com.kholodilin.collector.model.DeliveryState;
 import com.kholodilin.collector.model.InMemoryJobAttemptKey;
+import com.kholodilin.collector.model.InMemoryQueuedJob;
 import com.kholodilin.collector.repository.JobQueue.Accepted;
 import com.kholodilin.collector.repository.JobQueue.Status;
 import com.kholodilin.collector.repository.JobQueue.Stored;
@@ -15,10 +16,14 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Status / result / archive / diagnostics for process-local jobs. */
-final class InMemoryJobQueries {
+@Repository
+@RequiredArgsConstructor
+public final class InMemoryJobQueries {
   private final Clock clock;
   private final JsonMapper json;
   private final ConcurrentHashMap<Long, InMemoryQueuedJob> jobs;
@@ -27,24 +32,7 @@ final class InMemoryJobQueries {
   private final ReentrantLock lock;
   private final AtomicLong totalBytes;
 
-  InMemoryJobQueries(
-      Clock clock,
-      JsonMapper json,
-      ConcurrentHashMap<Long, InMemoryQueuedJob> jobs,
-      ConcurrentHashMap<InMemoryJobAttemptKey, Long> byAttempt,
-      ConcurrentHashMap<UUID, Long> byPublicId,
-      ReentrantLock lock,
-      AtomicLong totalBytes) {
-    this.clock = clock;
-    this.json = json;
-    this.jobs = jobs;
-    this.byAttempt = byAttempt;
-    this.byPublicId = byPublicId;
-    this.lock = lock;
-    this.totalBytes = totalBytes;
-  }
-
-  Optional<Status> statusByAttempt(UUID attemptId, String origin) {
+  public Optional<Status> statusByAttempt(UUID attemptId, String origin) {
     Long id = byAttempt.get(new InMemoryJobAttemptKey(origin, attemptId));
     if (id == null) {
       return Optional.empty();
@@ -53,7 +41,7 @@ final class InMemoryJobQueries {
     return job == null ? Optional.empty() : status(job.publicId, origin);
   }
 
-  Map<String, Object> diagnostics(String origin) {
+  public Map<String, Object> diagnostics(String origin) {
     Instant now = clock.instant();
     long pending = 0;
     long dead = 0;
@@ -81,7 +69,7 @@ final class InMemoryJobQueries {
     return values;
   }
 
-  Optional<Status> status(UUID publicId, String origin) {
+  public Optional<Status> status(UUID publicId, String origin) {
     Long id = byPublicId.get(publicId);
     if (id == null) {
       return Optional.empty();
@@ -100,7 +88,7 @@ final class InMemoryJobQueries {
             job.resultId));
   }
 
-  Optional<String> result(UUID publicId, String origin) {
+  public Optional<String> result(UUID publicId, String origin) {
     Long id = byPublicId.get(publicId);
     if (id == null) {
       return Optional.empty();
@@ -112,7 +100,7 @@ final class InMemoryJobQueries {
     return Optional.of(job.resultPayload);
   }
 
-  boolean archiveDelivered() {
+  public boolean archiveDelivered() {
     lock.lock();
     try {
       for (InMemoryQueuedJob job : jobs.values()) {
@@ -126,7 +114,7 @@ final class InMemoryJobQueries {
     }
   }
 
-  boolean archive(long jobId, long expectedGeneration) {
+  public boolean archive(long jobId, long expectedGeneration) {
     lock.lock();
     try {
       InMemoryQueuedJob job = jobs.get(jobId);
@@ -142,7 +130,7 @@ final class InMemoryJobQueries {
     }
   }
 
-  Optional<Stored> find(UUID publicId) {
+  public Optional<Stored> find(UUID publicId) {
     Long id = byPublicId.get(publicId);
     if (id == null) {
       return Optional.empty();
@@ -169,7 +157,7 @@ final class InMemoryJobQueries {
             json.writeValueAsString(root)));
   }
 
-  Map<String, Long> jobCountsByState() {
+  public Map<String, Long> jobCountsByState() {
     Map<String, Long> counts = new LinkedHashMap<>();
     for (InMemoryQueuedJob job : jobs.values()) {
       counts.merge(job.state.name(), 1L, Long::sum);
@@ -177,7 +165,7 @@ final class InMemoryJobQueries {
     return counts;
   }
 
-  long inFlight() {
+  public long inFlight() {
     long n = 0;
     for (InMemoryQueuedJob job : jobs.values()) {
       if (job.state.isRunning() || job.deliveryState == DeliveryState.SENDING) {
@@ -187,7 +175,7 @@ final class InMemoryJobQueries {
     return n;
   }
 
-  void clear() {
+  public void clear() {
     lock.lock();
     try {
       jobs.clear();

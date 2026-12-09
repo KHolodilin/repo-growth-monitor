@@ -16,7 +16,7 @@ import java.util.List;
  * Projects a mutable {@link CollectionDraft} onto the immutable collector {@link Snapshot}
  * contract, mapping GitHub model types to protocol DTOs.
  */
-final class CollectionSnapshotAssembler {
+public final class CollectionSnapshotAssembler {
   private final ObservationCheckpoint checkpoint;
 
   CollectionSnapshotAssembler(ObservationCheckpoint checkpoint) {

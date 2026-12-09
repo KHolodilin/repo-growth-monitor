@@ -12,7 +12,7 @@ import java.util.Objects;
  * Routes an assigned {@link TaskType} to its collection handler. Fail-closed: every enum constant
  * must be registered before dispatch.
  */
-final class TaskTypeDispatcher {
+public final class TaskTypeDispatcher {
   @FunctionalInterface
   interface Handler {
     void collect(CollectionContext context, String origin, JobRequest job, CollectionDraft draft);

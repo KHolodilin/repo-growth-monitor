@@ -27,16 +27,42 @@ public final class ResultDeliveryService {
     var candidate = queue.claimDelivery(owner, settings.lease());
     if (candidate.isEmpty()) return queue.archiveDelivered();
     var delivery = candidate.get();
+    log.info(
+        "Delivery start owner={} jobId={} generation={} ref={}",
+        owner,
+        delivery.jobId(),
+        delivery.generation(),
+        delivery.destination());
     DeliveryOutcome outcome =
         client.deliver(delivery.origin(), delivery.destination(), delivery.payload());
     switch (outcome) {
       case DELIVERED -> {
         if (queue.acknowledge(delivery)) queue.archive(delivery.jobId(), delivery.jobGeneration());
+        log.info(
+            "Delivery acknowledged jobId={} generation={} ref={}",
+            delivery.jobId(),
+            delivery.generation(),
+            delivery.destination());
       }
       case RETRYABLE -> retry(delivery);
-      case REJECTED -> queue.deadLetter(delivery, DeliveryError.REJECTED);
-      case DESTINATION_UNAVAILABLE ->
-          queue.deadLetter(delivery, DeliveryError.DESTINATION_UNAVAILABLE);
+      case REJECTED -> {
+        log.error(
+            "Delivery rejected jobId={} generation={} ref={} origin={}",
+            delivery.jobId(),
+            delivery.generation(),
+            delivery.destination(),
+            delivery.origin());
+        queue.deadLetter(delivery, DeliveryError.REJECTED);
+      }
+      case DESTINATION_UNAVAILABLE -> {
+        log.error(
+            "Delivery destination unavailable jobId={} generation={} ref={} origin={}",
+            delivery.jobId(),
+            delivery.generation(),
+            delivery.destination(),
+            delivery.origin());
+        queue.deadLetter(delivery, DeliveryError.DESTINATION_UNAVAILABLE);
+      }
     }
     return true;
   }
@@ -44,10 +70,12 @@ public final class ResultDeliveryService {
   private void retry(JobQueue.Delivery delivery) {
     var policy = settings.retry();
     if (delivery.generation() >= policy.maxAttempts()) {
-      log.warn(
-          "Delivery retry exhausted generation={} ref={}",
+      log.error(
+          "Delivery retry exhausted jobId={} generation={} ref={} origin={}",
+          delivery.jobId(),
           delivery.generation(),
-          delivery.destination());
+          delivery.destination(),
+          delivery.origin());
       queue.deadLetter(delivery, DeliveryError.RETRY_EXHAUSTED);
     } else {
       Duration wait =
@@ -57,7 +85,12 @@ public final class ResultDeliveryService {
               policy.maxDelay(),
               policy.multiplier(),
               policy.jitter());
-      log.debug("Delivery retry generation={} delay={}", delivery.generation(), wait);
+      log.info(
+          "Delivery retry scheduled jobId={} generation={} delay={} ref={}",
+          delivery.jobId(),
+          delivery.generation(),
+          wait,
+          delivery.destination());
       queue.retryDelivery(delivery, Instant.now().plus(wait));
     }
   }

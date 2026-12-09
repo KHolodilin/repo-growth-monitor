@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.model.CredentialSettings;
+import com.kholodilin.collector.model.CredentialUnavailableException;
 import com.sun.net.httpserver.HttpServer;
 import java.net.*;
 import java.time.*;

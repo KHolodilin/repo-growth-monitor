@@ -1,5 +1,6 @@
 package com.kholodilin.collector.repository;
 
+import com.kholodilin.collector.model.InvalidIdempotencyKeyException;
 import com.kholodilin.idempotency.jackson.CanonicalJsonFingerprintStrategy;
 import java.util.List;
 

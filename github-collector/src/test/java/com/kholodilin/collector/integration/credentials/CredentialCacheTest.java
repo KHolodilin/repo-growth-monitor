@@ -8,6 +8,7 @@ import com.github.benmanes.caffeine.cache.Ticker;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest.Failure;
 import com.kholodilin.collector.model.CredentialSettings;
+import com.kholodilin.collector.model.CredentialUnavailableException;
 import com.kholodilin.collector.model.GitHubAuthenticationFailedException;
 import com.kholodilin.collector.model.GitHubPermissionDeniedException;
 import com.kholodilin.collector.model.GitHubSourceUnavailableException;

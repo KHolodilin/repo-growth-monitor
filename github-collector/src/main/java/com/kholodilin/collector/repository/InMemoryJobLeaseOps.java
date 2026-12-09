@@ -2,6 +2,7 @@ package com.kholodilin.collector.repository;
 
 import com.kholodilin.collector.model.CapacityExceededException;
 import com.kholodilin.collector.model.DeliveryState;
+import com.kholodilin.collector.model.InMemoryQueuedJob;
 import com.kholodilin.collector.model.LocalJobState;
 import com.kholodilin.collector.repository.JobQueue.Lease;
 import java.time.Clock;
@@ -12,29 +13,20 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
 
 /** Claim / renew / retry / complete for process-local jobs. */
-final class InMemoryJobLeaseOps {
+@Repository
+@RequiredArgsConstructor
+public final class InMemoryJobLeaseOps {
   private final long maxQueueBytes;
   private final Clock clock;
   private final ConcurrentHashMap<Long, InMemoryQueuedJob> jobs;
   private final ReentrantLock lock;
   private final AtomicLong totalBytes;
 
-  InMemoryJobLeaseOps(
-      long maxQueueBytes,
-      Clock clock,
-      ConcurrentHashMap<Long, InMemoryQueuedJob> jobs,
-      ReentrantLock lock,
-      AtomicLong totalBytes) {
-    this.maxQueueBytes = maxQueueBytes;
-    this.clock = clock;
-    this.jobs = jobs;
-    this.lock = lock;
-    this.totalBytes = totalBytes;
-  }
-
-  Optional<Lease> claim(String worker, Duration duration) {
+  public Optional<Lease> claim(String worker, Duration duration) {
     InMemoryJobSupport.owner(worker);
     long ms = InMemoryJobSupport.millis(duration);
     Instant now = clock.instant();
@@ -64,7 +56,7 @@ final class InMemoryJobLeaseOps {
     }
   }
 
-  boolean renew(Lease lease, Duration duration) {
+  public boolean renew(Lease lease, Duration duration) {
     long ms = InMemoryJobSupport.millis(duration);
     Instant now = clock.instant();
     lock.lock();
@@ -80,7 +72,7 @@ final class InMemoryJobLeaseOps {
     }
   }
 
-  boolean retry(Lease lease, Instant nextAttempt, boolean countFailure) {
+  public boolean retry(Lease lease, Instant nextAttempt, boolean countFailure) {
     Instant now = clock.instant();
     lock.lock();
     try {
@@ -101,7 +93,7 @@ final class InMemoryJobLeaseOps {
     }
   }
 
-  boolean complete(
+  public boolean complete(
       Lease lease, LocalJobState terminalState, UUID resultId, UUID eventId, String payload) {
     java.util.Objects.requireNonNull(terminalState);
     if (!terminalState.isTerminal()) {

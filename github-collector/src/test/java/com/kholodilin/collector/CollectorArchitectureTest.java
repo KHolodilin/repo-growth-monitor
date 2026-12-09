@@ -14,6 +14,8 @@ import com.tngtech.archunit.lang.ArchRule;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Repository;
+import org.springframework.stereotype.Service;
 
 /**
  * Classic layered architecture of the collector: controller -> service -> repository/integration ->
@@ -313,6 +315,84 @@ class CollectorArchitectureTest {
           .should()
           .beAnnotatedWith(Component.class)
           .because("service-layer beans use @Service, not bare @Component");
+
+  /**
+   * Domain {@code *Exception} types live only in {@code model} — never in repository, service,
+   * integration, or a separate {@code exception} package.
+   */
+  @ArchTest
+  static final ArchRule domainExceptionTypesLiveInModel =
+      classes()
+          .that()
+          .haveSimpleNameEndingWith("Exception")
+          .and()
+          .areTopLevelClasses()
+          .should()
+          .resideInAPackage(MODEL)
+          .because("domain *Exception types belong in model");
+
+  @ArchTest
+  static final ArchRule nonModelPackagesHoldNoDomainExceptions =
+      noClasses()
+          .that()
+          .resideInAnyPackage(
+              CONTROLLER, SERVICE, REPOSITORY, INTEGRATION, CONFIGURATION, SECURITY, LOGGING)
+          .should()
+          .haveSimpleNameEndingWith("Exception")
+          .because("domain *Exception types must not live outside model");
+
+  /** Process-local queued job rows are model state, not repository types. */
+  @ArchTest
+  static final ArchRule inMemoryQueuedJobLivesInModel =
+      classes()
+          .that()
+          .haveSimpleName("InMemoryQueuedJob")
+          .should()
+          .resideInAPackage(MODEL)
+          .because("InMemoryQueuedJob is a model carrier, not a repository stereotype");
+
+  /** Concrete InMemory persistence collaborators are public {@code @Repository} beans. */
+  @ArchTest
+  static final ArchRule inMemoryRepositoriesArePublicRepositories =
+      classes()
+          .that()
+          .resideInAPackage(REPOSITORY)
+          .and()
+          .haveSimpleNameStartingWith("InMemory")
+          .and()
+          .areTopLevelClasses()
+          .and()
+          .doNotHaveSimpleName("InMemoryJobSupport")
+          .and()
+          .doNotHaveSimpleName("InMemoryPersistenceSlot")
+          .should()
+          .bePublic()
+          .andShould()
+          .beAnnotatedWith(Repository.class)
+          .because("InMemory* stores/ops are public @Repository stereotypes");
+
+  /** Repository implementations must not hide nested private types (extract to model/top-level). */
+  @ArchTest
+  static final ArchRule repositoryHoldsNoPrivateNestedClasses =
+      noClasses()
+          .that()
+          .resideInAPackage(REPOSITORY)
+          .and()
+          .areNestedClasses()
+          .should()
+          .bePrivate()
+          .because("no nested private repository types; extract carriers to model or top-level");
+
+  @ArchTest
+  static final ArchRule collectorAcceptanceGuardIsPublicService =
+      classes()
+          .that()
+          .haveSimpleName("CollectorAcceptanceGuard")
+          .should()
+          .bePublic()
+          .andShould()
+          .beAnnotatedWith(Service.class)
+          .because("CollectorAcceptanceGuard is a public @Service stereotype");
 
   @ArchTest
   static final ArchRule loggingOnlyUsesJdkAndSlf4j =

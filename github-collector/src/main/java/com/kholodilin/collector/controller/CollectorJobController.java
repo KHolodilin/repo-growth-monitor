@@ -38,7 +38,7 @@ public class CollectorJobController {
   @ExceptionHandler(CapacityExceededException.class)
   ResponseEntity<Map<String, String>> capacity(CapacityExceededException error) {
     metrics.recordRejectedCapacity();
-    log.info("Rejected job for capacity/shutdown: {}", error.getMessage());
+    log.error("Rejected job for capacity/shutdown", error);
     return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
         .header(HttpHeaders.RETRY_AFTER, "30")
         .body(
@@ -51,7 +51,7 @@ public class CollectorJobController {
 
   @ExceptionHandler({IdempotencyConflictException.class, AttemptConflictException.class})
   ResponseEntity<Map<String, String>> conflict(Exception error) {
-    log.info("Idempotency conflict on accept: {}", error.getMessage());
+    log.error("Idempotency conflict on accept", error);
     return ResponseEntity.status(HttpStatus.CONFLICT)
         .body(
             Map.of(
@@ -65,7 +65,7 @@ public class CollectorJobController {
     org.springframework.web.bind.MissingRequestHeaderException.class
   })
   ResponseEntity<Map<String, String>> invalid(Exception error) {
-    log.debug("Invalid accept envelope: {}", error.toString());
+    log.error("Invalid accept envelope", error);
     return ResponseEntity.badRequest()
         .body(
             Map.of(

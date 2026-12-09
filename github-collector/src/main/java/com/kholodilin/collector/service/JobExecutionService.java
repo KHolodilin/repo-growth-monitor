@@ -79,10 +79,11 @@ public final class JobExecutionService implements AutoCloseable {
                   live.set(false);
                 }
               } catch (RuntimeException e) {
-                log.warn(
-                    "Lease heartbeat failed publicId={} generation={}",
+                log.error(
+                    "Lease heartbeat failed publicId={} generation={} origin={}",
                     lease.publicId(),
                     lease.generation(),
+                    lease.origin(),
                     e);
                 live.set(false);
               }

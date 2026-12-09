@@ -8,17 +8,17 @@ import java.time.Instant;
 import java.util.HexFormat;
 
 /** Shared validation and hashing helpers for the in-memory job queue. */
-final class InMemoryJobSupport {
+public final class InMemoryJobSupport {
   private InMemoryJobSupport() {}
 
-  static String owner(String value) {
+  public static String owner(String value) {
     if (value == null || value.isBlank() || value.length() > 128) {
       throw new IllegalArgumentException("Invalid owner");
     }
     return value;
   }
 
-  static long millis(Duration duration) {
+  public static long millis(Duration duration) {
     long ms = duration.toMillis();
     if (ms <= 0 || ms > 3_600_000) {
       throw new IllegalArgumentException("Lease must be 1ms..1h");
@@ -26,7 +26,7 @@ final class InMemoryJobSupport {
     return ms;
   }
 
-  static String hash(String payload, String destination, Instant deadline) {
+  public static String hash(String payload, String destination, Instant deadline) {
     try {
       MessageDigest md = MessageDigest.getInstance("SHA-256");
       md.update(payload.getBytes(StandardCharsets.UTF_8));
@@ -40,7 +40,7 @@ final class InMemoryJobSupport {
     }
   }
 
-  static int utf8(String value) {
+  public static int utf8(String value) {
     return value == null ? 0 : value.getBytes(StandardCharsets.UTF_8).length;
   }
 }

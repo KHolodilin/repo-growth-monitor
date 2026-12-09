@@ -90,12 +90,15 @@ public final class SearchTaskCollector {
       int limit) {
     if (data.incompleteResults() || data.items().size() < Math.min(limit, draft.totalResults)) {
       checkpoint.invalidate(context, "search");
+      IncompleteObservationException incomplete = new IncompleteObservationException();
       log.error(
-          "Search incomplete query={} reason=primary_page total={} items={}",
+          "Search incomplete query={} reason=primary_page total={} items={} type={}",
           job.parameters().query(),
           draft.totalResults,
-          data.items().size());
-      throw new IncompleteObservationException();
+          data.items().size(),
+          job.type(),
+          incomplete);
+      throw incomplete;
     }
     SearchObservation confirmed =
         checkpoint.get(
@@ -109,12 +112,15 @@ public final class SearchTaskCollector {
         && (confirmed.incompleteResults()
             || confirmed.items().size() < Math.min(limit, draft.totalResults))) {
       checkpoint.invalidate(context, "search-confirmation");
+      IncompleteObservationException incomplete = new IncompleteObservationException();
       log.error(
-          "Search incomplete query={} reason=confirmation_page total={} items={}",
+          "Search incomplete query={} reason=confirmation_page total={} items={} type={}",
           job.parameters().query(),
           draft.totalResults,
-          confirmed.items().size());
-      throw new IncompleteObservationException();
+          confirmed.items().size(),
+          job.type(),
+          incomplete);
+      throw incomplete;
     }
     return confirmed;
   }

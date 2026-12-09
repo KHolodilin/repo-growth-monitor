@@ -33,12 +33,13 @@ public final class ResultDeliveryClient {
     var authority =
         credentials.origins().stream().filter(o -> o.origin().equals(origin)).findFirst();
     if (destination.isEmpty() || authority.isEmpty()) {
-      log.warn(
+      log.error(
           "Delivery destination unavailable: unknown destination/origin ref={} origin={}",
           destinationRef,
           origin);
       return DeliveryOutcome.DESTINATION_UNAVAILABLE;
     }
+    log.info("Delivery HTTP start ref={} origin={}", destinationRef, origin);
     try {
       int response =
           client
@@ -50,7 +51,7 @@ public final class ResultDeliveryClient {
               .exchange((request, result) -> result.getStatusCode().value());
       return outcome(response, destinationRef);
     } catch (RuntimeException error) {
-      log.info("Delivery transport failure ref={}: {}", destinationRef, error.toString());
+      log.error("Delivery transport failure ref={} origin={}", destinationRef, origin, error);
       return DeliveryOutcome.RETRYABLE;
     }
   }
@@ -67,7 +68,7 @@ public final class ResultDeliveryClient {
       log.info("Delivery retryable HTTP {} ref={}", status, destinationRef);
       return DeliveryOutcome.RETRYABLE;
     }
-    log.warn("Delivery rejected HTTP {} ref={}", status, destinationRef);
+    log.error("Delivery rejected HTTP {} ref={}", status, destinationRef);
     return DeliveryOutcome.REJECTED;
   }
 }

@@ -2,6 +2,7 @@ package com.kholodilin.collector.repository;
 
 import com.kholodilin.collector.model.DeliveryError;
 import com.kholodilin.collector.model.InMemoryJobAttemptKey;
+import com.kholodilin.collector.model.InMemoryQueuedJob;
 import com.kholodilin.collector.model.LocalJobState;
 import java.time.Clock;
 import java.time.Duration;
@@ -13,9 +14,11 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
+import org.springframework.stereotype.Repository;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Process-local JobQueue. No archive partitions; delivered terminals may be dropped. */
+@Repository
 public final class InMemoryJobQueue implements JobQueue {
   private final ConcurrentHashMap<Long, InMemoryQueuedJob> jobs = new ConcurrentHashMap<>();
   private final AtomicLong totalBytes = new AtomicLong();

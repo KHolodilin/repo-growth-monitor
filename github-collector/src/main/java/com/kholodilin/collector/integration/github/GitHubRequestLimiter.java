@@ -2,9 +2,9 @@ package com.kholodilin.collector.integration.github;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.integration.HttpClients;
-import com.kholodilin.collector.integration.credentials.CredentialUnavailableException;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.CredentialSettings;
+import com.kholodilin.collector.model.CredentialUnavailableException;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;

@@ -9,6 +9,7 @@ import com.kholodilin.collector.integration.credentials.CredentialCacheTypes.Map
 import com.kholodilin.collector.integration.credentials.CredentialCacheTypes.ProjectKey;
 import com.kholodilin.collector.integration.credentials.CredentialCacheTypes.Secret;
 import com.kholodilin.collector.model.CredentialSettings;
+import com.kholodilin.collector.model.CredentialUnavailableException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Set;

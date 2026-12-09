@@ -8,6 +8,7 @@ import com.kholodilin.collector.integration.credentials.CredentialCacheTypes.Pro
 import com.kholodilin.collector.integration.credentials.CredentialCacheTypes.Secret;
 import com.kholodilin.collector.integration.credentials.CredentialCacheTypes.VersionChanged;
 import com.kholodilin.collector.model.CredentialSettings;
+import com.kholodilin.collector.model.CredentialUnavailableException;
 import java.time.Clock;
 import java.util.Set;
 import java.util.function.Consumer;

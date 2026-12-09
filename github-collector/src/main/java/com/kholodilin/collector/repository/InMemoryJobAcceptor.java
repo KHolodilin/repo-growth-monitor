@@ -3,6 +3,7 @@ package com.kholodilin.collector.repository;
 import com.kholodilin.collector.model.AttemptConflictException;
 import com.kholodilin.collector.model.CapacityExceededException;
 import com.kholodilin.collector.model.InMemoryJobAttemptKey;
+import com.kholodilin.collector.model.InMemoryQueuedJob;
 import com.kholodilin.collector.model.LocalJobState;
 import com.kholodilin.collector.repository.JobQueue.Accepted;
 import com.kholodilin.collector.repository.JobQueue.Submission;
@@ -12,9 +13,13 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
 
 /** Accepts new submissions into the process-local job maps. */
-final class InMemoryJobAcceptor {
+@Repository
+@RequiredArgsConstructor
+public final class InMemoryJobAcceptor {
   private final int maxJobs;
   private final long maxQueueBytes;
   private final int maxRequestBytes;
@@ -26,30 +31,7 @@ final class InMemoryJobAcceptor {
   private final ReentrantLock lock;
   private final AtomicLong totalBytes;
 
-  InMemoryJobAcceptor(
-      int maxJobs,
-      long maxQueueBytes,
-      int maxRequestBytes,
-      Clock clock,
-      AtomicLong ids,
-      ConcurrentHashMap<Long, InMemoryQueuedJob> jobs,
-      ConcurrentHashMap<InMemoryJobAttemptKey, Long> byAttempt,
-      ConcurrentHashMap<UUID, Long> byPublicId,
-      ReentrantLock lock,
-      AtomicLong totalBytes) {
-    this.maxJobs = maxJobs;
-    this.maxQueueBytes = maxQueueBytes;
-    this.maxRequestBytes = maxRequestBytes;
-    this.clock = clock;
-    this.ids = ids;
-    this.jobs = jobs;
-    this.byAttempt = byAttempt;
-    this.byPublicId = byPublicId;
-    this.lock = lock;
-    this.totalBytes = totalBytes;
-  }
-
-  Accepted accept(Submission s) {
+  public Accepted accept(Submission s) {
     InMemoryJobSupport.owner(s.origin());
     InMemoryJobSupport.owner(s.destination());
     java.util.Objects.requireNonNull(s.jobId());

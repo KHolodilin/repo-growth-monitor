@@ -55,7 +55,7 @@ public final class AccessCheckCollector {
       log.info("Access check outcome=NO_REPOS owner={}", ownerLogin);
       return;
     }
-    ProbeResult probe = probeTraffic(context, origin, job, owned);
+    ProbeResult probe = probeTraffic(context, origin, job, ownerLogin, owned);
     if (probe.rejected() != null) {
       draft.accessCheck = probe.rejected();
       log.info(
@@ -99,15 +99,21 @@ public final class AccessCheckCollector {
       }
     }
     if (last != null && last.hasNext()) {
-      log.error("Access check incomplete owner={} reason=repository_page_budget", ownerLogin);
-      throw new IncompleteObservationException();
+      IncompleteObservationException incomplete = new IncompleteObservationException();
+      log.error(
+          "Access check incomplete owner={} reason=repository_page_budget", ownerLogin, incomplete);
+      throw incomplete;
     }
     return owned;
   }
 
   /** Probes traffic views for up to three owned repositories. */
   private ProbeResult probeTraffic(
-      CollectionContext context, String origin, JobRequest job, List<RepositoryObservation> owned) {
+      CollectionContext context,
+      String origin,
+      JobRequest job,
+      String ownerLogin,
+      List<RepositoryObservation> owned) {
     int trafficOk = 0;
     int checked = 0;
     int permissionDenied = 0;
@@ -133,7 +139,12 @@ public final class AccessCheckCollector {
           permissionDenied++;
         } else if (!isRateLimited(ex)) {
           log.error(
-              "Access check probe failed repository={} cause={}", repo.githubId(), ex.toString());
+              "Access check probe failed owner={} repository={} checked={} trafficOk={}",
+              ownerLogin,
+              repo.githubId(),
+              checked,
+              trafficOk,
+              ex);
           throw ex;
         }
       }

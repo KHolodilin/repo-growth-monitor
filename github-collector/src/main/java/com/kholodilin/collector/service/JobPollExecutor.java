@@ -33,7 +33,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Runs one claimed assignment through collect / retry / complete. */
 @Slf4j
-final class JobPollExecutor {
+public final class JobPollExecutor {
   private final JobQueue queue;
   private final AssignedTaskCollectionService collector;
   private final ExecutionSettings settings;
@@ -75,7 +75,11 @@ final class JobPollExecutor {
     try {
       return json.readValue(lease.payload(), JobRequest.class);
     } catch (RuntimeException invalid) {
-      log.warn("Invalid job payload on claim publicId={}; deferring retry", lease.publicId());
+      log.error(
+          "Invalid job payload on claim publicId={} origin={}; deferring retry",
+          lease.publicId(),
+          lease.origin(),
+          invalid);
       queue.retry(lease, clock.instant().plusSeconds(60), true);
       heartbeat.cancel(false);
       return null;
@@ -174,7 +178,14 @@ final class JobPollExecutor {
           live);
       return;
     }
-    log.debug("Technical collect failure type={}: {}", job.type(), failure.toString());
+    log.error(
+        "Technical collect failure type={} repository={} publicId={} jobId={} attemptId={}",
+        job.type(),
+        repositoryGithubId(job),
+        lease.publicId(),
+        job.jobId(),
+        job.attemptId(),
+        failure);
     retryOrFail(lease, job, live);
   }
 
@@ -188,6 +199,13 @@ final class JobPollExecutor {
   }
 
   private void reject(JobQueue.Lease lease, JobRequest job, ErrorCode code, AtomicBoolean live) {
+    log.error(
+        "Collect rejected by GitHub type={} repository={} publicId={} jobId={} code={}",
+        job.type(),
+        repositoryGithubId(job),
+        lease.publicId(),
+        job.jobId(),
+        code);
     finish(
         lease,
         job,
@@ -225,10 +243,14 @@ final class JobPollExecutor {
       return;
     }
     log.error(
-        "Collect failed type={} repository={} code={}",
+        "Collect failed type={} repository={} publicId={} jobId={} attemptId={} code={} message={}",
         job.type(),
         repositoryGithubId(job),
-        failure.code());
+        lease.publicId(),
+        job.jobId(),
+        job.attemptId(),
+        failure.code(),
+        failure.message());
     var delivery =
         new ResultDelivery(
             CollectorProtocol.VERSION,

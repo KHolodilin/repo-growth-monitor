@@ -1,17 +1,20 @@
 package com.kholodilin.collector.repository;
 
+import com.kholodilin.collector.model.InMemoryObservationEntry;
 import com.kholodilin.collector.model.PayloadTooLarge;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.stereotype.Repository;
 
 /** Process-local observation checkpoints for one RUNNING observation job. */
+@Repository
 public final class InMemoryObservationStore implements ObservationStore {
   private final int maximum;
   private final Clock clock;
-  private final ConcurrentHashMap<Long, ConcurrentHashMap<String, Entry>> byJob =
+  private final ConcurrentHashMap<Long, ConcurrentHashMap<String, InMemoryObservationEntry>> byJob =
       new ConcurrentHashMap<>();
   private final ConcurrentHashMap<Long, Instant> first = new ConcurrentHashMap<>();
   private final ConcurrentHashMap<Long, Object> locks = new ConcurrentHashMap<>();
@@ -27,8 +30,6 @@ public final class InMemoryObservationStore implements ObservationStore {
     this.clock = Objects.requireNonNull(clock);
   }
 
-  private record Entry(String payload, int bytes, Instant observedAt) {}
-
   private static String requireKey(String key) {
     if (key == null || key.isBlank() || key.length() > 512)
       throw new IllegalArgumentException("Invalid observation key");
@@ -37,9 +38,9 @@ public final class InMemoryObservationStore implements ObservationStore {
 
   @Override
   public Optional<String> find(long observationJobId, String key) {
-    ConcurrentHashMap<String, Entry> map = byJob.get(observationJobId);
+    ConcurrentHashMap<String, InMemoryObservationEntry> map = byJob.get(observationJobId);
     if (map == null) return Optional.empty();
-    Entry entry = map.get(requireKey(key));
+    InMemoryObservationEntry entry = map.get(requireKey(key));
     return entry == null ? Optional.empty() : Optional.of(entry.payload());
   }
 
@@ -48,7 +49,7 @@ public final class InMemoryObservationStore implements ObservationStore {
     Objects.requireNonNull(payload);
     String observationKey = requireKey(key);
     int bytes = payload.getBytes(StandardCharsets.UTF_8).length;
-    ConcurrentHashMap<String, Entry> map =
+    ConcurrentHashMap<String, InMemoryObservationEntry> map =
         byJob.computeIfAbsent(observationJobId, id -> new ConcurrentHashMap<>());
     Object lock = locks.computeIfAbsent(observationJobId, id -> new Object());
     synchronized (lock) {
@@ -59,14 +60,14 @@ public final class InMemoryObservationStore implements ObservationStore {
               .sum();
       if (existing + bytes > maximum) throw new PayloadTooLarge();
       Instant at = clock.instant();
-      map.put(observationKey, new Entry(payload, bytes, at));
+      map.put(observationKey, new InMemoryObservationEntry(payload, bytes, at));
       first.putIfAbsent(observationJobId, at);
     }
   }
 
   @Override
   public void remove(long observationJobId, String key) {
-    ConcurrentHashMap<String, Entry> map = byJob.get(observationJobId);
+    ConcurrentHashMap<String, InMemoryObservationEntry> map = byJob.get(observationJobId);
     if (map == null) return;
     map.remove(requireKey(key));
     if (map.isEmpty()) {

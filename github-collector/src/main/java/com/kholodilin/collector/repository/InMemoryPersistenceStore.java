@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.UnaryOperator;
+import org.springframework.stereotype.Repository;
 
 /**
  * Process-local PersistenceStore for the idempotency starter.
@@ -17,16 +18,16 @@ import java.util.function.UnaryOperator;
  * can replay the committed terminal record. Same-thread re-acquire while still {@code PROCESSING}
  * returns {@code false} without waiting (matches single-executor unit tests).
  */
+@Repository
 public final class InMemoryPersistenceStore implements PersistenceStore {
-  private record Slot(IdempotencyRecord record, Thread owner) {}
-
-  private final ConcurrentHashMap<IdempotencyKey, Slot> slots = new ConcurrentHashMap<>();
+  private final ConcurrentHashMap<IdempotencyKey, InMemoryPersistenceSlot> slots =
+      new ConcurrentHashMap<>();
   private final ConcurrentHashMap<IdempotencyKey, Object> monitors = new ConcurrentHashMap<>();
 
   @Override
   public Optional<IdempotencyRecord> find(IdempotencyKey key) {
     Objects.requireNonNull(key);
-    Slot slot = slots.get(key);
+    InMemoryPersistenceSlot slot = slots.get(key);
     return slot == null ? Optional.empty() : Optional.of(slot.record());
   }
 
@@ -46,7 +47,7 @@ public final class InMemoryPersistenceStore implements PersistenceStore {
             (ignored, existing) -> {
               if (existing == null) {
                 outcome.set(Boolean.TRUE);
-                return new Slot(
+                return new InMemoryPersistenceSlot(
                     IdempotencyRecord.processing(key, requestHash, createdAt, expiresAt),
                     Thread.currentThread());
               }
@@ -145,7 +146,7 @@ public final class InMemoryPersistenceStore implements PersistenceStore {
           key,
           (ignored, current) -> {
             IdempotencyRecord updated = update.apply(current == null ? null : current.record());
-            return new Slot(updated, null);
+            return new InMemoryPersistenceSlot(updated, null);
           });
       monitor.notifyAll();
     }

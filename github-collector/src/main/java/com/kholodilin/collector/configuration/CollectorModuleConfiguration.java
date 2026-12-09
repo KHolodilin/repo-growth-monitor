@@ -1,6 +1,8 @@
 package com.kholodilin.collector.configuration;
 
+import com.kholodilin.collector.service.CollectorAcceptanceGuard;
 import com.kholodilin.collector.service.CollectorAcceptanceService;
+import com.kholodilin.collector.service.CollectorJobAcceptor;
 import com.kholodilin.collector.service.CollectorLifecycleGate;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
@@ -17,5 +19,10 @@ import org.springframework.context.annotation.FilterType;
     includeFilters =
         @ComponentScan.Filter(
             type = FilterType.ASSIGNABLE_TYPE,
-            classes = {CollectorAcceptanceService.class, CollectorLifecycleGate.class}))
+            classes = {
+              CollectorAcceptanceService.class,
+              CollectorAcceptanceGuard.class,
+              CollectorJobAcceptor.class,
+              CollectorLifecycleGate.class
+            }))
 public class CollectorModuleConfiguration {}

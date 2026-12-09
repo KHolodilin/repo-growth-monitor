@@ -2,6 +2,7 @@ package com.kholodilin.collector.repository;
 
 import com.kholodilin.collector.model.DeliveryError;
 import com.kholodilin.collector.model.DeliveryState;
+import com.kholodilin.collector.model.InMemoryQueuedJob;
 import com.kholodilin.collector.repository.JobQueue.Delivery;
 import java.time.Clock;
 import java.time.Duration;
@@ -10,26 +11,19 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
 
 /** Delivery claim / ack / retry / dead-letter for process-local jobs. */
-final class InMemoryJobDeliveryOps {
+@Repository
+@RequiredArgsConstructor
+public final class InMemoryJobDeliveryOps {
   private final Clock clock;
   private final ConcurrentHashMap<Long, InMemoryQueuedJob> jobs;
   private final ConcurrentHashMap<UUID, Long> byPublicId;
   private final ReentrantLock lock;
 
-  InMemoryJobDeliveryOps(
-      Clock clock,
-      ConcurrentHashMap<Long, InMemoryQueuedJob> jobs,
-      ConcurrentHashMap<UUID, Long> byPublicId,
-      ReentrantLock lock) {
-    this.clock = clock;
-    this.jobs = jobs;
-    this.byPublicId = byPublicId;
-    this.lock = lock;
-  }
-
-  Optional<Delivery> claimDelivery(String worker, Duration duration) {
+  public Optional<Delivery> claimDelivery(String worker, Duration duration) {
     InMemoryJobSupport.owner(worker);
     long ms = InMemoryJobSupport.millis(duration);
     Instant now = clock.instant();
@@ -58,7 +52,7 @@ final class InMemoryJobDeliveryOps {
     }
   }
 
-  boolean acknowledge(Delivery delivery) {
+  public boolean acknowledge(Delivery delivery) {
     Instant now = clock.instant();
     lock.lock();
     try {
@@ -75,7 +69,7 @@ final class InMemoryJobDeliveryOps {
     }
   }
 
-  boolean retryDelivery(Delivery delivery, Instant nextAttempt) {
+  public boolean retryDelivery(Delivery delivery, Instant nextAttempt) {
     Instant now = clock.instant();
     lock.lock();
     try {
@@ -93,7 +87,7 @@ final class InMemoryJobDeliveryOps {
     }
   }
 
-  boolean deadLetter(Delivery delivery, DeliveryError error) {
+  public boolean deadLetter(Delivery delivery, DeliveryError error) {
     java.util.Objects.requireNonNull(error);
     Instant now = clock.instant();
     lock.lock();
@@ -111,7 +105,7 @@ final class InMemoryJobDeliveryOps {
     }
   }
 
-  boolean confirmDelivery(UUID publicId, String origin, UUID eventId) {
+  public boolean confirmDelivery(UUID publicId, String origin, UUID eventId) {
     lock.lock();
     try {
       Long id = byPublicId.get(publicId);
@@ -135,7 +129,7 @@ final class InMemoryJobDeliveryOps {
     }
   }
 
-  boolean requeueDelivery(UUID publicId, String origin) {
+  public boolean requeueDelivery(UUID publicId, String origin) {
     lock.lock();
     try {
       Long id = byPublicId.get(publicId);

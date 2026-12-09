@@ -1,4 +1,4 @@
-package com.kholodilin.collector.repository;
+package com.kholodilin.collector.model;
 
 public final class InvalidIdempotencyKeyException extends IllegalArgumentException {
   public InvalidIdempotencyKeyException() {

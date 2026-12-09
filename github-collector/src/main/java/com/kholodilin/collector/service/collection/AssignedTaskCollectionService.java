@@ -97,16 +97,24 @@ public final class AssignedTaskCollectionService {
    */
   public Snapshot collect(CollectionContext context, JobRequest job) {
     String origin = context.trustedOrigin();
-    log.info(
-        "Assigned collect start type={} repository={}",
-        job.type(),
-        job.repository() == null ? null : job.repository().githubId());
-    CollectionDraft draft = new CollectionDraft();
-    draft.sourceWindowPages = github.maximumPages();
-    dispatcher.dispatch(context, origin, job, draft);
-    Snapshot snapshot = snapshots.toSnapshot(context, draft);
-    log.info("Assigned collect complete type={}", job.type());
-    return snapshot;
+    String repositoryId = job.repository() == null ? null : job.repository().githubId();
+    log.info("Assigned collect start type={} repository={}", job.type(), repositoryId);
+    try {
+      CollectionDraft draft = new CollectionDraft();
+      draft.sourceWindowPages = github.maximumPages();
+      dispatcher.dispatch(context, origin, job, draft);
+      Snapshot snapshot = snapshots.toSnapshot(context, draft);
+      log.info("Assigned collect complete type={} repository={}", job.type(), repositoryId);
+      return snapshot;
+    } catch (RuntimeException failure) {
+      log.error(
+          "Assigned collect failed type={} repository={} origin={}",
+          job.type(),
+          repositoryId,
+          origin,
+          failure);
+      throw failure;
+    }
   }
 
   private void collectStats(

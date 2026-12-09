@@ -1,4 +1,4 @@
-package com.kholodilin.collector.integration.credentials;
+package com.kholodilin.collector.model;
 
 /** Sanitized boundary exception: never attach a response body or credential-bearing cause. */
 public final class CredentialUnavailableException extends RuntimeException {
