@@ -55,8 +55,13 @@ class DemoSqlScriptScannerTest {
   }
 
   @Test
-  void trailingSlashAndBareDirJoinToSameFullPaths() {
+  void trailingSlashAndBareDirCleanToSameFullPaths() {
     assertThat(scanner.list("fixtures/demo/")).isEqualTo(scanner.list("fixtures/demo"));
+  }
+
+  @Test
+  void blankDirRejected() {
+    assertThatThrownBy(() -> scanner.list("  ")).isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

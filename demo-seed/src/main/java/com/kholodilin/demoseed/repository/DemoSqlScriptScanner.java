@@ -1,6 +1,7 @@
 package com.kholodilin.demoseed.repository;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 import java.util.TreeSet;
@@ -18,8 +19,7 @@ import org.springframework.util.StringUtils;
 /**
  * Scans classpath {@code *.sql} under a caller-supplied directory in path order via {@link
  * ResourcePatternUtils} / {@code classpath*:…/*.sql}. Returns full classpath locations ({@code
- * dir/filename}). Does not execute scripts; directories come from the service (properties) as
- * configured.
+ * dir/filename}). Sole place that cleanPath/trim/normalizes demo-seed script dirs.
  */
 @Slf4j
 @Repository
@@ -36,29 +36,35 @@ public class DemoSqlScriptScanner {
 
   /**
    * Discovers {@code *.sql} under {@code dir} and returns full classpath locations ({@code
-   * dir/filename}), sorted. {@code dir} is used as configured (no cleanPath/trim/normalize).
+   * dir/filename}), sorted. Cleans {@code dir} once here ({@link StringUtils#cleanPath} + {@link
+   * Path#normalize}).
    */
   public List<String> list(String dir) {
     Objects.requireNonNull(dir, "dir");
-    String pattern = DemoSqlClasspath.classpathSqlGlob(dir);
+    if (!StringUtils.hasText(dir)) {
+      throw new IllegalArgumentException("dir required");
+    }
+    String cleaned = StringUtils.cleanPath(Path.of(dir.trim()).normalize().toString());
+    String pattern = DemoSqlClasspath.classpathSqlGlob(cleaned);
     try {
       Resource[] resources = resolver.getResources(pattern);
       TreeSet<String> paths = new TreeSet<>();
       for (Resource resource : resources) {
         String filename = resource.getFilename();
         if (StringUtils.hasText(filename)) {
-          paths.add(DemoSqlClasspath.classpathChild(dir, filename));
+          paths.add(DemoSqlClasspath.classpathChild(cleaned, filename));
         }
       }
       if (paths.isEmpty()) {
-        IllegalStateException empty = new IllegalStateException("No *.sql scripts under " + dir);
-        log.error("SQL fixture discovery found no scripts under {}", dir, empty);
+        IllegalStateException empty =
+            new IllegalStateException("No *.sql scripts under " + cleaned);
+        log.error("SQL fixture discovery found no scripts under {}", cleaned, empty);
         throw empty;
       }
       return List.copyOf(paths);
     } catch (IOException ex) {
-      log.error("SQL fixture discovery failed under {}", dir, ex);
-      throw new IllegalStateException("Could not list " + dir, ex);
+      log.error("SQL fixture discovery failed under {}", cleaned, ex);
+      throw new IllegalStateException("Could not list " + cleaned, ex);
     }
   }
 
