@@ -131,7 +131,9 @@ class DemoSqlGeneratedModeIT extends AbstractPostgresTest {
                 .list())
         .isEqualTo(owners1);
     assertThat(
-            jdbc.sql("SELECT github_id FROM repository ORDER BY github_id").query(Long.class).list())
+            jdbc.sql("SELECT github_id FROM repository ORDER BY github_id")
+                .query(Long.class)
+                .list())
         .isEqualTo(repos1);
   }
 
@@ -195,12 +197,10 @@ class DemoSqlGeneratedModeIT extends AbstractPostgresTest {
     assertThat(jdbc.sql("SELECT count(*) FROM github_owner").query(Long.class).single()).isZero();
 
     try (Connection connection = dataSource.getConnection()) {
-      assertThatThrownBy(
-              () ->
-                  DemoSqlFixtureLoader.load(
-                      connection,
-                      new DemoSqlFixtureLoader.Params(
-                          "ui", 1L, 5, null, null, 30, BASE_DATE)))
+      assertThatThrownBy(() ->
+              DemoSqlFixtureLoader.load(
+                  connection,
+                  new DemoSqlFixtureLoader.Params("ui", 1L, 5, null, null, 30, BASE_DATE)))
           .isInstanceOf(SQLException.class)
           .hasMessageContaining("ui preset rejects");
     }
@@ -215,21 +215,17 @@ class DemoSqlGeneratedModeIT extends AbstractPostgresTest {
     clearGeneratedLogins();
 
     try (Connection connection = dataSource.getConnection()) {
-      assertThatThrownBy(
-              () ->
-                  DemoSqlFixtureLoader.load(
-                      connection,
-                      DemoSqlFixtureLoader.Params.generated(1L, 2, 0, 3, 5, BASE_DATE)))
+      assertThatThrownBy(() ->
+              DemoSqlFixtureLoader.load(
+                  connection, DemoSqlFixtureLoader.Params.generated(1L, 2, 0, 3, 5, BASE_DATE)))
           .isInstanceOf(SQLException.class);
     }
     assertThat(jdbc.sql("SELECT count(*) FROM github_owner").query(Long.class).single()).isZero();
 
     try (Connection connection = dataSource.getConnection()) {
-      assertThatThrownBy(
-              () ->
-                  DemoSqlFixtureLoader.load(
-                      connection,
-                      DemoSqlFixtureLoader.Params.generated(1L, 2, 3, 0, 5, BASE_DATE)))
+      assertThatThrownBy(() ->
+              DemoSqlFixtureLoader.load(
+                  connection, DemoSqlFixtureLoader.Params.generated(1L, 2, 3, 0, 5, BASE_DATE)))
           .isInstanceOf(SQLException.class);
     }
     assertThat(jdbc.sql("SELECT count(*) FROM github_owner").query(Long.class).single()).isZero();

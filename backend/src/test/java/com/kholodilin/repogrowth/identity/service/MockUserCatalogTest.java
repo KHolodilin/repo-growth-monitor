@@ -103,8 +103,7 @@ class MockUserCatalogTest {
   @Test
   void missingDemoMockLoginTableYieldsEmptyCatalog() {
     AuthSettings settings = new AuthSettings(Duration.ofHours(8), Duration.ofHours(24), null, true);
-    SQLException missing =
-        new SQLException("relation \"demo_mock_login\" does not exist", "42P01");
+    SQLException missing = new SQLException("relation \"demo_mock_login\" does not exist", "42P01");
     when(jdbc.sql(any(String.class))).thenReturn(statement);
     when(statement.query(any(RowMapper.class))).thenReturn(query);
     when(query.list()).thenThrow(new BadSqlGrammarException("select", "sql", missing));
@@ -121,7 +120,8 @@ class MockUserCatalogTest {
     when(query.list()).thenThrow(new IllegalStateException("connection refused"));
 
     MockUserCatalog catalog = new MockUserCatalog(settings, users, jdbc);
-    assertThatThrownBy(catalog::all).isInstanceOf(IllegalStateException.class)
+    assertThatThrownBy(catalog::all)
+        .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("connection refused");
   }
 

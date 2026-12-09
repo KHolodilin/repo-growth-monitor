@@ -64,7 +64,8 @@ class DemoSqlLoginScenarioIT extends AbstractPostgresTest {
         .isZero();
 
     // Form login refuses blocked (enabled=false in demo_mock_login).
-    mvc.perform(post("/login").param("username", "blocked").param("password", "blocked").with(csrf()))
+    mvc.perform(
+            post("/login").param("username", "blocked").param("password", "blocked").with(csrf()))
         .andExpect(status().is3xxRedirection())
         .andExpect(redirectedUrl("/login?error"));
 

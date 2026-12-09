@@ -54,9 +54,9 @@ import tools.jackson.databind.json.JsonMapper;
  * the result through the product callback endpoint, then asserts DB + API show that WireMock value.
  *
  * <p>Residual limit: github-collector is a separate process/module and is not embedded in backend
- * ITs. Closest in-repo pattern is backend manual request + HTTP {@code /internal/v1/collector-results}
- * delivery (same path CredentialVaultIT uses). The asserted views count is read from WireMock, not a
- * hand-built constant alone.
+ * ITs. Closest in-repo pattern is backend manual request + HTTP {@code
+ * /internal/v1/collector-results} delivery (same path CredentialVaultIT uses). The asserted views
+ * count is read from WireMock, not a hand-built constant alone.
  */
 @SpringBootTest(
     properties = {
@@ -245,10 +245,8 @@ class CollectContentProofIT extends AbstractPostgresTest {
 
     assertThat(
             trafficRead.dailyHistory(repositoryId, "all").points().stream()
-                .anyMatch(
-                    p ->
-                        observeDay.equals(p.date())
-                            && Long.valueOf(wireMockViews).equals(p.views())))
+                .anyMatch(p ->
+                    observeDay.equals(p.date()) && Long.valueOf(wireMockViews).equals(p.views())))
         .isTrue();
 
     AppUser admin = catalog.requireSynced("admin");
@@ -301,7 +299,8 @@ class CollectContentProofIT extends AbstractPostgresTest {
     HttpResponse<String> response =
         client.send(
             HttpRequest.newBuilder()
-                .uri(URI.create(githubMock.baseUrl() + "/repos/northstar/pulse-board/traffic/views"))
+                .uri(
+                    URI.create(githubMock.baseUrl() + "/repos/northstar/pulse-board/traffic/views"))
                 .GET()
                 .build(),
             HttpResponse.BodyHandlers.ofString());
