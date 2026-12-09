@@ -13,7 +13,8 @@ class DemoSeedBannerTest {
   void readBannerMatchesSharedKhLabStyle() {
     String banner = DemoSeedBanner.readBanner();
     assertThat(banner).contains("KHOLODILIN LABS");
-    assertThat(banner).contains("Repo Growth Monitor · Demo Seed");
+    assertThat(banner).contains("Repo Growth Monitor");
+    assertThat(banner).contains("GitHub Analytics · Portfolio · Search · Topics · Collector");
     assertThat(banner).contains("${application.version}");
     assertThat(banner).contains("██");
   }

@@ -5,8 +5,9 @@ COPY pom.xml ./
 COPY .mvn/ ./.mvn/
 COPY checkstyle.xml ./
 COPY pmd-ruleset.xml ./
+COPY shared-resources/ ./shared-resources/
 COPY demo-seed/ ./demo-seed/
-RUN mvn -q -Pdemo-seed,!full -f demo-seed/pom.xml -DskipTests package
+RUN mvn -q -Pdemo-seed,!full -DskipTests package
 
 FROM eclipse-temurin:25-jre-alpine
 WORKDIR /app

@@ -12,6 +12,7 @@ COPY pom.xml ./
 COPY .mvn/ ./.mvn/
 COPY checkstyle.xml ./
 COPY pmd-ruleset.xml ./
+COPY shared-resources/ ./shared-resources/
 COPY collector-contracts/ ./collector-contracts/
 COPY demo-seed/ ./demo-seed/
 COPY backend/ ./backend/

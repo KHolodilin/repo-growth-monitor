@@ -65,6 +65,11 @@
             <artifactId>collector-contracts</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <dependency>
+            <groupId>com.kholodilin</groupId>
+            <artifactId>shared-resources</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- Mock SQL fixtures + loader for ITs only; never packaged into the product boot JAR. -->
         <dependency>
             <groupId>com.kholodilin</groupId>

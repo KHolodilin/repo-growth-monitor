@@ -219,6 +219,9 @@ jobs:
           distribution: temurin
           cache: maven
 
+      - name: Install shared-resources
+        run: mvn -B -ntp -f shared-resources/pom.xml -DskipTests install
+
       - name: Verify demo-seed (tests, analyzers, JaCoCo; no PIT)
         id: verify
         run: |
@@ -316,7 +319,7 @@ jobs:
           java -jar tools/quality-metrics/target/quality-metrics-0.4.1.jar verify-manifest \
             --dir ci-inputs/demo-seed
 
-      - name: Install Parent POM, contracts, and demo-seed via install-file
+      - name: Install Parent POM, contracts, demo-seed, and shared-resources
         run: |
           mvn -B -ntp -N install:install-file \
             -Dfile=ci-inputs/contracts/parent-pom.xml \
@@ -326,6 +329,7 @@ jobs:
             -Dfile=ci-inputs/contracts/collector-contracts.jar \
             -DpomFile=ci-inputs/contracts/collector-contracts.pom \
             -DgeneratePom=false
+          mvn -B -ntp -f shared-resources/pom.xml -DskipTests install
           mvn -B -ntp -N install:install-file \
             -Dfile=ci-inputs/demo-seed/demo-seed.jar \
             -DpomFile=ci-inputs/demo-seed/demo-seed.pom \
@@ -420,7 +424,7 @@ jobs:
           java -jar tools/quality-metrics/target/quality-metrics-0.4.1.jar verify-manifest \
             --dir ci-inputs/contracts
 
-      - name: Install Parent POM and contracts via install-file
+      - name: Install Parent POM, contracts, and shared-resources
         run: |
           mvn -B -ntp -N install:install-file \
             -Dfile=ci-inputs/contracts/parent-pom.xml \
@@ -430,6 +434,7 @@ jobs:
             -Dfile=ci-inputs/contracts/collector-contracts.jar \
             -DpomFile=ci-inputs/contracts/collector-contracts.pom \
             -DgeneratePom=false
+          mvn -B -ntp -f shared-resources/pom.xml -DskipTests install
 
       - name: Verify github-collector (tests, analyzers, PIT, OWASP)
         id: verify
