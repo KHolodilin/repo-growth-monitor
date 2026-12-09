@@ -18,7 +18,7 @@ import org.springframework.stereotype.Repository;
 @Slf4j
 @Repository
 @RequiredArgsConstructor
-public class DemoSeedConfigRepository {
+public class DemoSeedParameterInserter {
 
   private static final String INSERT_CONFIG =
       """
@@ -33,7 +33,7 @@ public class DemoSeedConfigRepository {
 
   /** Boot / tests can pass {@link DataSource}; wraps into {@link NamedParameterJdbcTemplate}. */
   @Autowired
-  public DemoSeedConfigRepository(DataSource dataSource) {
+  public DemoSeedParameterInserter(DataSource dataSource) {
     this(new NamedParameterJdbcTemplate(Objects.requireNonNull(dataSource, "dataSource")));
   }
 

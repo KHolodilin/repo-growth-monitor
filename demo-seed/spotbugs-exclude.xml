@@ -33,6 +33,6 @@
   </Match>
   <Match>
     <Bug pattern="CT_CONSTRUCTOR_THROW"/>
-    <Class name="com.kholodilin.demoseed.repository.DemoSeedConfigRepository"/>
+    <Class name="com.kholodilin.demoseed.repository.DemoSeedParameterInserter"/>
   </Match>
 </FindBugsFilter>

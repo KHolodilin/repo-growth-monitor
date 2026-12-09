@@ -48,7 +48,7 @@ class DemoSeedFailureLoggingTest {
   void attachAppenders() {
     executorLogger = (Logger) LoggerFactory.getLogger(DemoSqlScriptExecutor.class);
     scannerLogger = (Logger) LoggerFactory.getLogger(DemoSqlScriptScanner.class);
-    configLogger = (Logger) LoggerFactory.getLogger(DemoSeedConfigRepository.class);
+    configLogger = (Logger) LoggerFactory.getLogger(DemoSeedParameterInserter.class);
     schemaLogger = (Logger) LoggerFactory.getLogger(DemoSeedSchemaRepository.class);
     executorLogs = attach(executorLogger);
     scannerLogs = attach(scannerLogger);
@@ -129,7 +129,7 @@ class DemoSeedFailureLoggingTest {
 
     assertThatThrownBy(
             () ->
-                new DemoSeedConfigRepository(dataSource)
+                new DemoSeedParameterInserter(dataSource)
                     .insertConfig(
                         DemoSeedSettings.forLoad("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9))))
         .isInstanceOf(RuntimeException.class);

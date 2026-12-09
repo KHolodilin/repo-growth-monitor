@@ -3,7 +3,7 @@ package com.kholodilin.demoseed.service;
 import com.kholodilin.demoseed.configuration.DemoSeedProperties;
 import com.kholodilin.demoseed.model.DemoSeedSettings;
 import com.kholodilin.demoseed.model.SeedCounts;
-import com.kholodilin.demoseed.repository.DemoSeedConfigRepository;
+import com.kholodilin.demoseed.repository.DemoSeedParameterInserter;
 import com.kholodilin.demoseed.repository.DemoSeedCountRepository;
 import com.kholodilin.demoseed.repository.DemoSeedSchemaRepository;
 import com.kholodilin.demoseed.repository.DemoSqlScriptExecutor;
@@ -29,7 +29,7 @@ public class DemoSeedService {
   private final DemoSqlScriptScanner scanner;
   private final DemoSeedSchemaRepository schema;
   private final DemoSqlScriptExecutor scripts;
-  private final DemoSeedConfigRepository config;
+  private final DemoSeedParameterInserter config;
   private final DemoSeedCountRepository counts;
 
   /**

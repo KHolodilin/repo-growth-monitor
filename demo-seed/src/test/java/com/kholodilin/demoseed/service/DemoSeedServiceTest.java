@@ -11,7 +11,7 @@ import static org.mockito.Mockito.when;
 import com.kholodilin.demoseed.configuration.DemoSeedProperties;
 import com.kholodilin.demoseed.model.DemoSeedSettings;
 import com.kholodilin.demoseed.model.SeedCounts;
-import com.kholodilin.demoseed.repository.DemoSeedConfigRepository;
+import com.kholodilin.demoseed.repository.DemoSeedParameterInserter;
 import com.kholodilin.demoseed.repository.DemoSeedCountRepository;
 import com.kholodilin.demoseed.repository.DemoSeedSchemaRepository;
 import com.kholodilin.demoseed.repository.DemoSqlScriptExecutor;
@@ -31,7 +31,7 @@ class DemoSeedServiceTest {
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
     DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
-    DemoSeedConfigRepository config = mock(DemoSeedConfigRepository.class);
+    DemoSeedParameterInserter config = mock(DemoSeedParameterInserter.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     String bootstrapDir = properties.getBootstrapDir();
     String fixturesDir = properties.getFixturesDir();
@@ -62,7 +62,7 @@ class DemoSeedServiceTest {
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
     DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
-    DemoSeedConfigRepository config = mock(DemoSeedConfigRepository.class);
+    DemoSeedParameterInserter config = mock(DemoSeedParameterInserter.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     String bootstrapDir = properties.getBootstrapDir();
     when(scanner.list(bootstrapDir))
@@ -86,7 +86,7 @@ class DemoSeedServiceTest {
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
     DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
-    DemoSeedConfigRepository config = mock(DemoSeedConfigRepository.class);
+    DemoSeedParameterInserter config = mock(DemoSeedParameterInserter.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     doThrow(new SQLException("no schema"))
         .when(schema)
@@ -107,7 +107,7 @@ class DemoSeedServiceTest {
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
     DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
-    DemoSeedConfigRepository config = mock(DemoSeedConfigRepository.class);
+    DemoSeedParameterInserter config = mock(DemoSeedParameterInserter.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     String bootstrapDir = properties.getBootstrapDir();
     String path = bootstrapDir + "00-config-schema.sql";
@@ -129,7 +129,7 @@ class DemoSeedServiceTest {
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
     DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
-    DemoSeedConfigRepository config = mock(DemoSeedConfigRepository.class);
+    DemoSeedParameterInserter config = mock(DemoSeedParameterInserter.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     when(scanner.list(properties.getBootstrapDir()))
         .thenReturn(List.of(properties.getBootstrapDir() + "00-config-schema.sql"));
@@ -149,7 +149,7 @@ class DemoSeedServiceTest {
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
     DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
-    DemoSeedConfigRepository config = mock(DemoSeedConfigRepository.class);
+    DemoSeedParameterInserter config = mock(DemoSeedParameterInserter.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     String fixturesDir = properties.getFixturesDir();
     String path = fixturesDir + "05-users.sql";
@@ -172,7 +172,7 @@ class DemoSeedServiceTest {
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
     DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
-    DemoSeedConfigRepository config = mock(DemoSeedConfigRepository.class);
+    DemoSeedParameterInserter config = mock(DemoSeedParameterInserter.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     when(scanner.list(properties.getBootstrapDir())).thenReturn(List.of());
     when(scanner.list(properties.getFixturesDir())).thenReturn(List.of());
@@ -191,7 +191,7 @@ class DemoSeedServiceTest {
       DemoSqlScriptScanner scanner,
       DemoSeedSchemaRepository schema,
       DemoSqlScriptExecutor scripts,
-      DemoSeedConfigRepository config,
+      DemoSeedParameterInserter config,
       DemoSeedCountRepository counts) {
     return new DemoSeedService(properties, scanner, schema, scripts, config, counts);
   }

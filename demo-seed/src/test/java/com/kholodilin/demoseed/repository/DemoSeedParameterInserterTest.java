@@ -15,7 +15,7 @@ import java.time.LocalDate;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 
-class DemoSeedConfigRepositoryTest {
+class DemoSeedParameterInserterTest {
 
   @Test
   void insertConfigBindsPresetAndCounts() throws Exception {
@@ -29,7 +29,7 @@ class DemoSeedConfigRepositoryTest {
 
     DemoSeedSettings settings =
         DemoSeedSettings.forLoad("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9));
-    new DemoSeedConfigRepository(dataSource).insertConfig(settings);
+    new DemoSeedParameterInserter(dataSource).insertConfig(settings);
 
     verify(connection).prepareStatement(contains("INSERT INTO demo_seed_config"));
     verify(prepared).setString(1, "ui");
@@ -54,7 +54,7 @@ class DemoSeedConfigRepositoryTest {
 
     DemoSeedSettings settings =
         DemoSeedSettings.forLoad("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9));
-    assertThatThrownBy(() -> new DemoSeedConfigRepository(dataSource).insertConfig(settings))
+    assertThatThrownBy(() -> new DemoSeedParameterInserter(dataSource).insertConfig(settings))
         .isInstanceOf(RuntimeException.class)
         .hasRootCauseInstanceOf(SQLException.class);
   }

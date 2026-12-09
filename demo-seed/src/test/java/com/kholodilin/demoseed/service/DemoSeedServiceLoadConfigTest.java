@@ -12,7 +12,7 @@ import static org.mockito.Mockito.when;
 import com.kholodilin.demoseed.configuration.DemoSeedProperties;
 import com.kholodilin.demoseed.model.DemoSeedSettings;
 import com.kholodilin.demoseed.model.SeedCounts;
-import com.kholodilin.demoseed.repository.DemoSeedConfigRepository;
+import com.kholodilin.demoseed.repository.DemoSeedParameterInserter;
 import com.kholodilin.demoseed.repository.DemoSeedCountRepository;
 import com.kholodilin.demoseed.repository.DemoSeedSchemaRepository;
 import com.kholodilin.demoseed.repository.DemoSqlScriptExecutor;
@@ -105,7 +105,7 @@ class DemoSeedServiceLoadConfigTest {
         scanner,
         new DemoSeedSchemaRepository(dataSource),
         executor,
-        new DemoSeedConfigRepository(dataSource),
+        new DemoSeedParameterInserter(dataSource),
         counts);
   }
 

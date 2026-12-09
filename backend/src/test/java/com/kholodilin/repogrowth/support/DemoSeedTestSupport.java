@@ -1,7 +1,7 @@
 package com.kholodilin.repogrowth.support;
 
 import com.kholodilin.demoseed.configuration.DemoSeedProperties;
-import com.kholodilin.demoseed.repository.DemoSeedConfigRepository;
+import com.kholodilin.demoseed.repository.DemoSeedParameterInserter;
 import com.kholodilin.demoseed.repository.DemoSeedCountRepository;
 import com.kholodilin.demoseed.repository.DemoSeedSchemaRepository;
 import com.kholodilin.demoseed.repository.DemoSqlScriptExecutor;
@@ -40,7 +40,7 @@ public final class DemoSeedTestSupport {
         scanner,
         new DemoSeedSchemaRepository(dataSource),
         executor,
-        new DemoSeedConfigRepository(dataSource),
+        new DemoSeedParameterInserter(dataSource),
         new DemoSeedCountRepository(dataSource));
   }
 
