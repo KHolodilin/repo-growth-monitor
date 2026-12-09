@@ -1,5 +1,6 @@
 package com.kholodilin.collector.repository;
 
+import com.kholodilin.collector.model.InMemoryPersistenceSlot;
 import com.kholodilin.idempotency.model.*;
 import com.kholodilin.idempotency.spi.PersistenceStore;
 import java.time.Instant;

@@ -169,6 +169,10 @@ class CollectorArchitectureTest {
           .doNotHaveSimpleName("CollectionDraft")
           .and()
           .doNotHaveSimpleName("CredentialSecret")
+          .and()
+          .doNotHaveSimpleName("InMemoryPersistenceSlot")
+          .and()
+          .doNotHaveSimpleName("GitHubRequestScope")
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage(
@@ -186,7 +190,8 @@ class CollectorArchitectureTest {
               "com.kholodilin.collector.contracts..")
           .because(
               "model holds plain states, errors and settings: no Spring, JSON, HTTP, storage or wire contracts"
-                  + " (CollectionDraft alone may carry protocol-shaped fields until Snapshot projection)");
+                  + " (CollectionDraft/GitHubRequestScope may carry protocol-shaped fields;"
+                  + " InMemoryPersistenceSlot wraps idempotency rows)");
 
   @ArchTest
   static final ArchRule serviceKnowsNeitherHttpNorSecurityNorBoundProperties =
@@ -263,13 +268,10 @@ class CollectorArchitectureTest {
           .areRecords()
           .and()
           .resideOutsideOfPackages(CONFIGURATION, ROOT + ".contracts..")
-          .and()
-          .doNotHaveSimpleName("GitHubRequestScope")
           .should()
           .resideInAPackage(MODEL)
           .because(
-              "top-level records/DTOs belong in model packages, not repository, service, or other layers"
-                  + " (GitHubRequestScope is a package-private integration ThreadLocal carrier)");
+              "top-level records/DTOs belong in model packages, not repository, service, or other layers");
 
   /**
    * Repository must not declare standalone top-level record DTOs (nested interface carriers OK).
@@ -452,6 +454,26 @@ class CollectorArchitectureTest {
           .resideInAPackage(MODEL)
           .because("InMemoryQueuedJob is a model carrier, not a repository stereotype");
 
+  /** Thread-bound GitHub request context is a model carrier, not an integration type. */
+  @ArchTest
+  static final ArchRule gitHubRequestScopeLivesInModel =
+      classes()
+          .that()
+          .haveSimpleName("GitHubRequestScope")
+          .should()
+          .resideInAPackage(MODEL)
+          .because("GitHubRequestScope is a model carrier, not an integration stereotype");
+
+  /** Process-local idempotency map entries are model carriers, not repository types. */
+  @ArchTest
+  static final ArchRule inMemoryPersistenceSlotLivesInModel =
+      classes()
+          .that()
+          .haveSimpleName("InMemoryPersistenceSlot")
+          .should()
+          .resideInAPackage(MODEL)
+          .because("InMemoryPersistenceSlot is a model carrier, not a repository stereotype");
+
   /** Concrete InMemory persistence collaborators are public {@code @Repository} beans. */
   @ArchTest
   static final ArchRule inMemoryRepositoriesArePublicRepositories =
@@ -464,8 +486,6 @@ class CollectorArchitectureTest {
           .areTopLevelClasses()
           .and()
           .doNotHaveSimpleName("InMemoryJobSupport")
-          .and()
-          .doNotHaveSimpleName("InMemoryPersistenceSlot")
           .should()
           .bePublic()
           .andShould()

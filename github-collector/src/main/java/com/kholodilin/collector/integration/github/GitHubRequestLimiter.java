@@ -1,5 +1,7 @@
 package com.kholodilin.collector.integration.github;
 
+
+import com.kholodilin.collector.model.GitHubRequestScope;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.CredentialUnavailableException;
