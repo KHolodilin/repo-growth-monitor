@@ -13,13 +13,13 @@ public class DemoSeedProperties {
 
   /**
    * Classpath directory of system DDL {@code *.sql} (scanned/executed before {@link
-   * com.kholodilin.demoseed.repository.DemoSeedParameterInserter#insert}).
+   * com.kholodilin.demoseed.repository.DemoSeedParameterInserter#write}).
    */
   private String bootstrapDir = "fixtures/bootstrap/";
 
   /**
    * Classpath directory of demo data {@code *.sql} (scanned/executed after {@link
-   * com.kholodilin.demoseed.repository.DemoSeedParameterInserter#insert}).
+   * com.kholodilin.demoseed.repository.DemoSeedParameterInserter#write}).
    */
   private String fixturesDir = "fixtures/demo/";
 

@@ -119,7 +119,7 @@ class DemoSeedFailureLoggingTest {
   }
 
   @Test
-  void insertLogsErrorWithDemoSeedConfigNameAndException() throws Exception {
+  void writeLogsErrorWithDemoSeedConfigNameAndException() throws Exception {
     DataSource dataSource = mock(DataSource.class);
     Connection connection = mock(Connection.class);
     PreparedStatement prepared = mock(PreparedStatement.class);
@@ -131,7 +131,7 @@ class DemoSeedFailureLoggingTest {
     assertThatThrownBy(
             () ->
                 new DemoSeedParameterInserter(dataSource)
-                    .insert(
+                    .write(
                         DemoSeedSettings.forLoad("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9))))
         .isInstanceOf(RuntimeException.class);
 

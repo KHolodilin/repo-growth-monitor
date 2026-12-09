@@ -31,10 +31,10 @@ import org.springframework.transaction.annotation.AnnotationTransactionAttribute
 import org.springframework.transaction.interceptor.TransactionInterceptor;
 
 /**
- * Asserts bootstrap → {@link com.kholodilin.demoseed.repository.DemoSeedParameterInserter#insert}
+ * Asserts bootstrap → {@link com.kholodilin.demoseed.repository.DemoSeedParameterInserter#write}
  * → fixtures fills {@code demo_seed_config} from properties. {@link
- * com.kholodilin.demoseed.repository.DemoSqlScriptExecutor} is {@code @Transactional}; parameter
- * insert is not.
+ * com.kholodilin.demoseed.repository.DemoSqlScriptExecutor} is {@code @Transactional}; {@code write}
+ * is not.
  */
 class DemoSeedServiceLoadConfigTest {
 

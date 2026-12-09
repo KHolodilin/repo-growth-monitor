@@ -46,7 +46,7 @@ class DemoSeedServiceTest {
     InOrder order = inOrder(scanner, executor, paramInserter, counts);
     order.verify(scanner).list(bootstrapDir);
     order.verify(executor).execute(bootstrapDir + "00-config-schema.sql");
-    order.verify(paramInserter).insert(properties.toSettings());
+    order.verify(paramInserter).write(properties.toSettings());
     order.verify(scanner).list(fixturesDir);
     order.verify(executor).execute(fixturesDir + "00-a.sql");
     order.verify(executor).execute(fixturesDir + "10-b.sql");
@@ -119,7 +119,7 @@ class DemoSeedServiceTest {
   }
 
   @Test
-  void runRethrowsInsertConfigFailures() throws Exception {
+  void runRethrowsWriteFailures() throws Exception {
     DemoSeedProperties properties =
         properties("ui", 1L, null, null, null, 30, LocalDate.of(2026, 3, 9), 0);
     DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
@@ -131,7 +131,7 @@ class DemoSeedServiceTest {
         .thenReturn(List.of(properties.getBootstrapDir() + "00-config-schema.sql"));
     doThrow(new IllegalStateException("constraint"))
         .when(paramInserter)
-        .insert(properties.toSettings());
+        .write(properties.toSettings());
 
     assertThatThrownBy(
             () -> service(properties, scanner, schemaWaiter, executor, paramInserter, counts).run())

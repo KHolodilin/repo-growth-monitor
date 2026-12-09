@@ -19,10 +19,10 @@ import org.springframework.stereotype.Service;
  * DemoSeedProperties#toSettings()}).
  *
  * <p>Pipeline: optional {@link DemoSeedSchemaWaiter}, {@link DemoSqlScriptScanner} + {@link
- * DemoSqlScriptExecutor} for bootstrap scripts, {@link DemoSeedParameterInserter#insert}, scanner +
+ * DemoSqlScriptExecutor} for bootstrap scripts, {@link DemoSeedParameterInserter#write}, scanner +
  * executor for fixture scripts, then {@link DemoSeedCountRepository#count}. The scanner cleans dirs
  * and returns full classpath paths the executor runs. Each script {@code execute} is {@code
- * @Transactional}; parameter insert is a single statement.
+ * @Transactional}; {@code write} is a single INSERT.
  */
 @Slf4j
 @Service
@@ -39,7 +39,7 @@ public class DemoSeedService {
   /**
    * Full oneshot pipeline from {@link DemoSeedProperties}. Never swallows failures — each step logs
    * ERROR then rethrows. Each SQL script runs in its own executor transaction; {@link
-   * DemoSeedParameterInserter#insert} is a single INSERT.
+   * DemoSeedParameterInserter#write} is a single INSERT.
    */
   public void run() throws Exception {
     DemoSeedSettings settings = properties.toSettings();
@@ -68,12 +68,12 @@ public class DemoSeedService {
       }
     }
 
-    log.info("demo-seed: insert start {}", settings);
+    log.info("demo-seed: write start {}", settings);
     try {
-      paramInserter.insert(settings);
-      log.info("demo-seed: insert finish");
+      paramInserter.write(settings);
+      log.info("demo-seed: write finish");
     } catch (RuntimeException ex) {
-      log.error("demo-seed: insert failed", ex);
+      log.error("demo-seed: write failed", ex);
       throw ex;
     }
 
