@@ -5,11 +5,10 @@ Packaged only in the `demo-seed` module JAR (not in the production backend image
 
 ## Layout
 
-| File | Role |
+| File / dir | Role |
 |------|------|
-| `*.sql` | Applied in **filename order** (discovered; README ignored) |
-| `00-config-schema.sql` | `demo_seed_config` DDL (must sort first; bound insert follows) |
-| `seed.sql` | Docs + harmless SELECT (sorts after numbered scripts) |
+| `fixtures/bootstrap/*.sql` | System DDL (e.g. `demo_seed_config`); applied before bound insert |
+| `fixtures/demo/*.sql` | Demo data scripts in **filename order** (discovered; README ignored) |
 | `00-params.sql` | Validate `demo_seed_config`, formula helpers, `demo_catalog` |
 | `05-users.sql` | Mock-only `demo_mock_login` catalog |
 | `10-catalog.sql` | Owners + repositories (`ui` 71 repos or `generated`) |
@@ -34,11 +33,11 @@ Packaged only in the `demo-seed` module JAR (not in the production backend image
 ## How to load
 
 - **IT / JDBC:** `com.kholodilin.demoseed.service.DemoSeedService` with `DemoSeedSettings`
-- **Scripts:** every discovered `*.sql` under `demo-seed.fixtures-dir` (`application.yml`), catalog
-  filename order only (no hardcoded script names); applied via Spring `ResourceDatabasePopulator` /
-  `ScriptUtils` (EOF separator so PG `DO $$` survives)
-- **Config row:** first catalog script creates `demo_seed_config`; values via `NamedParameterJdbcTemplate` right after it
-- **Mock-login ITs:** full `fixtures/demo` catalog load via `DemoSeedTestSupport`
+- **Scripts:** `demo-seed.bootstrap-dir` then Java `insertConfig`, then `demo-seed.fixtures-dir`
+  (catalog filename order; no hardcoded script names); applied via Spring
+  `ResourceDatabasePopulator` / `ScriptUtils` (EOF separator so PG `DO $$` survives)
+- **Config row:** bootstrap DDL creates `demo_seed_config`; values via `NamedParameterJdbcTemplate`
+- **Mock-login ITs:** full bootstrap + fixtures load via `DemoSeedTestSupport`
 - **Docker mock:** `Dockerfile.demo-seed` oneshot after backend process start (waits for schema)
 
 Compatibility target is the **current** product schema only; schema changes update these scripts in the same change.

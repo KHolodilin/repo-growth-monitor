@@ -23,7 +23,9 @@ spring:
 #   demo-seed.user-count / owner-count / repository-count / base-date (ISO-8601 date)
 # may be set via env/SPRING_APPLICATION_JSON when using generated presets.
 demo-seed:
-  # Classpath directory of *.sql fixtures (trailing slash optional; code normalizes it).
+  # Classpath directory of system DDL *.sql (applied before insertConfig).
+  bootstrap-dir: fixtures/bootstrap/
+  # Classpath directory of demo data *.sql (applied after insertConfig).
   fixtures-dir: fixtures/demo/
   # Seed mode: ui (fixed SQL catalog) or generated. Override: DEMO_PRESET.
   preset: ${DEMO_PRESET:ui}

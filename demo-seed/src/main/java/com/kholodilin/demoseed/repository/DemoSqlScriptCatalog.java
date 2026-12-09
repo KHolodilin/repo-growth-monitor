@@ -16,34 +16,41 @@ import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
 /**
- * Lists classpath {@code <fixtures-dir>/*.sql} in filename order via {@link ResourcePatternUtils} /
- * {@code classpath*:…/*.sql}. Does not execute scripts.
+ * Lists classpath {@code *.sql} under bootstrap and fixtures dirs in filename order via {@link
+ * ResourcePatternUtils} / {@code classpath*:…/*.sql}. Does not execute scripts.
  */
 @Repository
 public class DemoSqlScriptCatalog {
 
   private static final Logger log = LoggerFactory.getLogger(DemoSqlScriptCatalog.class);
 
+  private final String bootstrapDir;
   private final String fixturesDir;
   private final ResourcePatternResolver resolver;
 
-  /** Boot injects {@code demo-seed.fixtures-dir}; tests may pass a directory directly. */
+  /** Boot injects {@code demo-seed.bootstrap-dir} / {@code demo-seed.fixtures-dir}. */
   @Autowired
   public DemoSqlScriptCatalog(
+      @Value("${demo-seed.bootstrap-dir:fixtures/bootstrap/}") String bootstrapDir,
       @Value("${demo-seed.fixtures-dir:fixtures/demo/}") String fixturesDir) {
-    this(fixturesDir, defaultResolver());
+    this(bootstrapDir, fixturesDir, defaultResolver());
   }
 
-  public DemoSqlScriptCatalog(String fixturesDir, ResourcePatternResolver resolver) {
+  /** Tests may pass directories (and optionally a custom resolver). */
+  public DemoSqlScriptCatalog(
+      String bootstrapDir, String fixturesDir, ResourcePatternResolver resolver) {
+    this.bootstrapDir = DemoSqlClasspath.normalizeDir(bootstrapDir);
     this.fixturesDir = DemoSqlClasspath.normalizeDir(fixturesDir);
     this.resolver = Objects.requireNonNull(resolver, "resolver");
   }
 
-  /**
-   * Discovers {@code *.sql} under the injected fixtures directory, ignores non-SQL (e.g. README),
-   * sorts by filename.
-   */
-  public List<String> listSqlScripts() {
+  /** Discovers {@code *.sql} under the bootstrap directory, sorts by filename. */
+  public List<String> listBootstrapScripts() {
+    return listSqlScripts(bootstrapDir);
+  }
+
+  /** Discovers {@code *.sql} under the fixtures directory, sorts by filename. */
+  public List<String> listFixtureScripts() {
     return listSqlScripts(fixturesDir);
   }
 

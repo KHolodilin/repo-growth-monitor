@@ -5,7 +5,6 @@ import com.kholodilin.demoseed.repository.DemoSeedJdbcRepository;
 import com.kholodilin.demoseed.repository.DemoSeedTx;
 import com.kholodilin.demoseed.repository.DemoSqlScriptCatalog;
 import java.time.Duration;
-import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -50,19 +49,17 @@ public class DemoSeedService {
   }
 
   /**
-   * Applies every discovered {@code *.sql} in catalog filename order. After the first script (config
-   * DDL), inserts the bound {@code demo_seed_config} row so later scripts can read it.
+   * Applies bootstrap {@code *.sql}, then bound {@code demo_seed_config} insert, then fixtures
+   * {@code *.sql} — each catalog in filename order.
    */
   public void load(DemoSeedSettings settings) throws Exception {
     jdbc.inTransaction(tx -> {
-      List<String> files = catalog.listSqlScripts();
-      boolean configInserted = false;
-      for (String file : files) {
-        tx.executeScript(file);
-        if (!configInserted) {
-          insertConfig(tx, settings);
-          configInserted = true;
-        }
+      for (String file : catalog.listBootstrapScripts()) {
+        tx.executeBootstrapScript(file);
+      }
+      insertConfig(tx, settings);
+      for (String file : catalog.listFixtureScripts()) {
+        tx.executeFixtureScript(file);
       }
     });
   }

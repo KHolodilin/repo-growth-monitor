@@ -8,7 +8,9 @@ import java.time.LocalDate;
  */
 public interface DemoSeedTx {
 
-  void executeScript(String fileName) throws Exception;
+  void executeBootstrapScript(String fileName) throws Exception;
+
+  void executeFixtureScript(String fileName) throws Exception;
 
   void insertConfig(
       String preset,

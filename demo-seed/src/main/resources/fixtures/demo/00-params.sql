@@ -1,5 +1,5 @@
 -- Demo seed session parameters and deterministic helpers.
--- Expects a single-row table demo_seed_config (DDL: 00-config-schema.sql; row via loader
+-- Expects a single-row table demo_seed_config (DDL: fixtures/bootstrap; row via loader
 -- NamedParameterJdbcTemplate) with columns:
 --   preset text, seed bigint, user_count int, owner_count int, repository_count int,
 --   history_days int, base_date date

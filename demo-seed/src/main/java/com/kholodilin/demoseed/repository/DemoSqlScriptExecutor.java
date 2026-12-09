@@ -26,22 +26,33 @@ public class DemoSqlScriptExecutor {
 
   private static final Logger log = LoggerFactory.getLogger(DemoSqlScriptExecutor.class);
 
+  private final String bootstrapDir;
   private final String fixturesDir;
 
-  /** Boot injects {@code demo-seed.fixtures-dir}; tests may pass a directory directly. */
+  /** Boot injects {@code demo-seed.bootstrap-dir} / {@code demo-seed.fixtures-dir}. */
   @Autowired
   public DemoSqlScriptExecutor(
+      @Value("${demo-seed.bootstrap-dir:fixtures/bootstrap/}") String bootstrapDir,
       @Value("${demo-seed.fixtures-dir:fixtures/demo/}") String fixturesDir) {
+    this.bootstrapDir = DemoSqlClasspath.normalizeDir(bootstrapDir);
     this.fixturesDir = DemoSqlClasspath.normalizeDir(fixturesDir);
   }
 
   /**
-   * Executes one classpath script via {@link ResourceDatabasePopulator}.
+   * Executes one bootstrap classpath script via {@link ResourceDatabasePopulator}.
    *
    * <p>Uses {@link ScriptUtils#EOF_STATEMENT_SEPARATOR} so PostgreSQL {@code DO $$ … $$} bodies
    * that contain {@code ;} are not split by Spring's default separator.
    */
-  public void executeScript(Connection connection, String fileName) throws SQLException {
+  public void executeBootstrapScript(Connection connection, String fileName) throws SQLException {
+    executeScript(
+        connection,
+        new ClassPathResource(DemoSqlClasspath.classpathChild(bootstrapDir, fileName)),
+        fileName);
+  }
+
+  /** Executes one fixtures classpath script. */
+  public void executeFixtureScript(Connection connection, String fileName) throws SQLException {
     executeScript(
         connection,
         new ClassPathResource(DemoSqlClasspath.classpathChild(fixturesDir, fileName)),

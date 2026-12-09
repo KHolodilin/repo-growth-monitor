@@ -10,7 +10,10 @@ import org.springframework.util.StringUtils;
 @ConfigurationProperties(prefix = "demo-seed")
 public class DemoSeedProperties {
 
-  /** Classpath directory of {@code *.sql} fixtures. */
+  /** Classpath directory of system DDL {@code *.sql} (applied before {@code insertConfig}). */
+  private String bootstrapDir = "fixtures/bootstrap/";
+
+  /** Classpath directory of demo data {@code *.sql} (applied after {@code insertConfig}). */
   private String fixturesDir = "fixtures/demo/";
 
   private String preset = "ui";
@@ -21,6 +24,14 @@ public class DemoSeedProperties {
   private int historyDays = 30;
   private LocalDate baseDate;
   private int schemaWaitSeconds = 180;
+
+  public String getBootstrapDir() {
+    return bootstrapDir;
+  }
+
+  public void setBootstrapDir(String bootstrapDir) {
+    this.bootstrapDir = bootstrapDir;
+  }
 
   public String getFixturesDir() {
     return fixturesDir;
@@ -92,6 +103,14 @@ public class DemoSeedProperties {
 
   public void setSchemaWaitSeconds(int schemaWaitSeconds) {
     this.schemaWaitSeconds = schemaWaitSeconds;
+  }
+
+  /** Bootstrap classpath directory via {@link Path#normalize} + {@link StringUtils#cleanPath}. */
+  public String normalizedBootstrapDir() {
+    if (!StringUtils.hasText(bootstrapDir)) {
+      throw new IllegalArgumentException("demo-seed.bootstrap-dir required");
+    }
+    return StringUtils.cleanPath(Path.of(bootstrapDir.trim()).normalize().toString());
   }
 
   /** Fixtures classpath directory via {@link Path#normalize} + {@link StringUtils#cleanPath}. */

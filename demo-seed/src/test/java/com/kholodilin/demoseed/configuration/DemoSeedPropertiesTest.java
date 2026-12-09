@@ -21,6 +21,8 @@ class DemoSeedPropertiesTest {
 
   @Test
   void bindsDemoSeedFromApplicationYaml() {
+    assertThat(properties.getBootstrapDir()).isEqualTo("fixtures/bootstrap/");
+    assertThat(properties.normalizedBootstrapDir()).isEqualTo("fixtures/bootstrap");
     assertThat(properties.getFixturesDir()).isEqualTo("fixtures/demo/");
     assertThat(properties.normalizedFixturesDir()).isEqualTo("fixtures/demo");
     assertThat(properties.getPreset()).isEqualTo("ui");
@@ -32,25 +34,33 @@ class DemoSeedPropertiesTest {
   @Test
   void fieldDefaultsMatchPackagedYaml() {
     DemoSeedProperties defaults = new DemoSeedProperties();
+    assertThat(defaults.normalizedBootstrapDir()).isEqualTo("fixtures/bootstrap");
     assertThat(defaults.normalizedFixturesDir()).isEqualTo("fixtures/demo");
     assertThat(defaults.getPreset()).isEqualTo("ui");
     assertThat(defaults.getSeed()).isEqualTo(1L);
   }
 
   @Test
-  void normalizedFixturesDirUsesCleanPath() {
+  void normalizedDirsUseCleanPath() {
     DemoSeedProperties props = new DemoSeedProperties();
+    props.setBootstrapDir("custom/bootstrap/");
     props.setFixturesDir("custom/fixtures/");
+    assertThat(props.normalizedBootstrapDir()).isEqualTo("custom/bootstrap");
     assertThat(props.normalizedFixturesDir()).isEqualTo("custom/fixtures");
   }
 
   @Test
-  void normalizedFixturesDirRejectsBlank() {
+  void normalizedDirsRejectBlank() {
     DemoSeedProperties props = new DemoSeedProperties();
     props.setFixturesDir("  ");
     assertThatThrownBy(props::normalizedFixturesDir)
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("demo-seed.fixtures-dir");
+    props.setFixturesDir("fixtures/demo/");
+    props.setBootstrapDir("  ");
+    assertThatThrownBy(props::normalizedBootstrapDir)
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("demo-seed.bootstrap-dir");
   }
 
   @Test
@@ -69,6 +79,7 @@ class DemoSeedPropertiesTest {
     assertThat(props.getOwnerCount()).isEqualTo(4);
     assertThat(props.getRepositoryCount()).isEqualTo(11);
     assertThat(props.getBaseDate()).isEqualTo(LocalDate.of(2026, 3, 9));
+    assertThat(props.getBootstrapDir()).isEqualTo("fixtures/bootstrap/");
     assertThat(props.getFixturesDir()).isEqualTo("fixtures/demo/");
     assertThat(props.getHistoryDays()).isEqualTo(5);
     assertThat(props.getSchemaWaitSeconds()).isEqualTo(12);

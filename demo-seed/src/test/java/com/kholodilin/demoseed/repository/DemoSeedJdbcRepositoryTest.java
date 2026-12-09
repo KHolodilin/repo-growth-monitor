@@ -165,11 +165,11 @@ class DemoSeedJdbcRepositoryTest {
   void inTransactionCommitsAndRunsScripts() throws Exception {
     when(connection.getAutoCommit()).thenReturn(true);
 
-    jdbc.inTransaction(tx -> tx.executeScript("00-a.sql"));
+    jdbc.inTransaction(tx -> tx.executeFixtureScript("00-a.sql"));
 
     InOrder order = inOrder(connection, scripts);
     order.verify(connection).setAutoCommit(false);
-    order.verify(scripts).executeScript(connection, "00-a.sql");
+    order.verify(scripts).executeFixtureScript(connection, "00-a.sql");
     order.verify(connection).commit();
     order.verify(connection).setAutoCommit(true);
   }
@@ -177,9 +177,9 @@ class DemoSeedJdbcRepositoryTest {
   @Test
   void inTransactionRollsBackOnScriptFailure() throws Exception {
     when(connection.getAutoCommit()).thenReturn(true);
-    doThrow(new SQLException("boom")).when(scripts).executeScript(connection, "bad.sql");
+    doThrow(new SQLException("boom")).when(scripts).executeFixtureScript(connection, "bad.sql");
 
-    assertThatThrownBy(() -> jdbc.inTransaction(tx -> tx.executeScript("bad.sql")))
+    assertThatThrownBy(() -> jdbc.inTransaction(tx -> tx.executeFixtureScript("bad.sql")))
         .isInstanceOf(SQLException.class)
         .hasMessageContaining("boom");
     verify(connection).rollback();

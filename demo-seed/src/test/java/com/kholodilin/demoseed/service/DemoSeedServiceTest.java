@@ -27,12 +27,12 @@ import org.mockito.InOrder;
 class DemoSeedServiceTest {
 
   @Test
-  void loadRunsCatalogOrderThenInsertsConfigAfterFirstScript() throws Exception {
+  void loadRunsBootstrapInsertThenFixtures() throws Exception {
     DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
     DemoSeedJdbcRepository jdbc = mock(DemoSeedJdbcRepository.class);
     DemoSeedTx tx = mock(DemoSeedTx.class);
-    when(catalog.listSqlScripts())
-        .thenReturn(List.of("00-config-schema.sql", "00-a.sql", "10-b.sql"));
+    when(catalog.listBootstrapScripts()).thenReturn(List.of("00-config-schema.sql"));
+    when(catalog.listFixtureScripts()).thenReturn(List.of("00-a.sql", "10-b.sql"));
     doAnswer(
             inv -> {
               inv.getArgument(0, DemoSeedTxWork.class).execute(tx);
@@ -46,8 +46,8 @@ class DemoSeedServiceTest {
     new DemoSeedService(catalog, jdbc).load(settings);
 
     InOrder order = inOrder(catalog, tx);
-    order.verify(catalog).listSqlScripts();
-    order.verify(tx).executeScript("00-config-schema.sql");
+    order.verify(catalog).listBootstrapScripts();
+    order.verify(tx).executeBootstrapScript("00-config-schema.sql");
     order
         .verify(tx)
         .insertConfig(
@@ -58,8 +58,9 @@ class DemoSeedServiceTest {
             eq(11),
             eq(14),
             eq(LocalDate.of(2026, 6, 1)));
-    order.verify(tx).executeScript("00-a.sql");
-    order.verify(tx).executeScript("10-b.sql");
+    order.verify(catalog).listFixtureScripts();
+    order.verify(tx).executeFixtureScript("00-a.sql");
+    order.verify(tx).executeFixtureScript("10-b.sql");
   }
 
   @Test
@@ -78,7 +79,8 @@ class DemoSeedServiceTest {
     DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
     DemoSeedJdbcRepository jdbc = mock(DemoSeedJdbcRepository.class);
     DemoSeedTx tx = mock(DemoSeedTx.class);
-    when(catalog.listSqlScripts()).thenReturn(List.of("00-config-schema.sql"));
+    when(catalog.listBootstrapScripts()).thenReturn(List.of("00-config-schema.sql"));
+    when(catalog.listFixtureScripts()).thenReturn(List.of());
     when(jdbc.count()).thenReturn(new DemoSeedJdbcRepository.SeedCounts(34L, 71L, 5L));
     doAnswer(
             inv -> {
@@ -102,7 +104,8 @@ class DemoSeedServiceTest {
     DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
     DemoSeedJdbcRepository jdbc = mock(DemoSeedJdbcRepository.class);
     DemoSeedTx tx = mock(DemoSeedTx.class);
-    when(catalog.listSqlScripts()).thenReturn(List.of("00-config-schema.sql"));
+    when(catalog.listBootstrapScripts()).thenReturn(List.of("00-config-schema.sql"));
+    when(catalog.listFixtureScripts()).thenReturn(List.of());
     when(jdbc.count()).thenReturn(new DemoSeedJdbcRepository.SeedCounts(1L, 1L, 1L));
     doAnswer(
             inv -> {

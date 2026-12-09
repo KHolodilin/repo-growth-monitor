@@ -67,14 +67,15 @@ class DemoSeedFailureLoggingTest {
     when(statement.getUpdateCount()).thenReturn(-1);
     when(statement.getMoreResults()).thenReturn(false);
 
-    DemoSqlScriptExecutor executor = new DemoSqlScriptExecutor("fixtures/demo-discovery/");
-    executor.executeScript(connection, "01-first.sql");
+    DemoSqlScriptExecutor executor =
+        new DemoSqlScriptExecutor("fixtures/bootstrap/", "fixtures/demo-discovery/");
+    executor.executeFixtureScript(connection, "01-first.sql");
 
     assertThat(messages(executorLogs, Level.INFO))
         .contains("SQL script start: 01-first.sql", "SQL script finish: 01-first.sql");
 
     doThrow(new SQLException("boom")).when(statement).execute(anyString());
-    assertThatThrownBy(() -> executor.executeScript(connection, "01-first.sql"))
+    assertThatThrownBy(() -> executor.executeFixtureScript(connection, "01-first.sql"))
         .isInstanceOf(SQLException.class);
 
     ILoggingEvent error = last(executorLogs, Level.ERROR);
@@ -86,9 +87,10 @@ class DemoSeedFailureLoggingTest {
   void discoverLogsErrorWithDirectoryAndException() throws Exception {
     ResourcePatternResolver resolver = mock(ResourcePatternResolver.class);
     when(resolver.getResources(anyString())).thenThrow(new IOException("boom"));
-    DemoSqlScriptCatalog catalog = new DemoSqlScriptCatalog("fixtures/demo/", resolver);
+    DemoSqlScriptCatalog catalog =
+        new DemoSqlScriptCatalog("fixtures/bootstrap/", "fixtures/demo/", resolver);
 
-    assertThatThrownBy(catalog::listSqlScripts).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(catalog::listFixtureScripts).isInstanceOf(IllegalStateException.class);
 
     ILoggingEvent error = last(catalogLogs, Level.ERROR);
     assertThat(error.getFormattedMessage()).contains("SQL fixture discovery failed under");
@@ -97,7 +99,8 @@ class DemoSeedFailureLoggingTest {
 
   @Test
   void discoverEmptyLogsErrorWithDirectoryAndException() {
-    DemoSqlScriptCatalog catalog = new DemoSqlScriptCatalog("fixtures/demo/");
+    DemoSqlScriptCatalog catalog =
+        new DemoSqlScriptCatalog("fixtures/bootstrap/", "fixtures/demo/");
 
     assertThatThrownBy(() -> catalog.listSqlScripts("fixtures/demo-discovery/nested/missing/"))
         .isInstanceOf(IllegalStateException.class);
@@ -135,10 +138,10 @@ class DemoSeedFailureLoggingTest {
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
     when(dataSource.getConnection()).thenReturn(connection);
     when(connection.getAutoCommit()).thenReturn(true);
-    doThrow(new SQLException("boom")).when(scripts).executeScript(connection, "bad.sql");
+    doThrow(new SQLException("boom")).when(scripts).executeFixtureScript(connection, "bad.sql");
     DemoSeedJdbcRepository jdbc = new DemoSeedJdbcRepository(dataSource, scripts);
 
-    assertThatThrownBy(() -> jdbc.inTransaction(tx -> tx.executeScript("bad.sql")))
+    assertThatThrownBy(() -> jdbc.inTransaction(tx -> tx.executeFixtureScript("bad.sql")))
         .isInstanceOf(SQLException.class);
 
     ILoggingEvent error = last(jdbcLogs, Level.ERROR);

@@ -21,8 +21,13 @@ public final class DemoSeedConnectionTx implements DemoSeedTx {
   }
 
   @Override
-  public void executeScript(String fileName) throws Exception {
-    scripts.executeScript(connection, fileName);
+  public void executeBootstrapScript(String fileName) throws Exception {
+    scripts.executeBootstrapScript(connection, fileName);
+  }
+
+  @Override
+  public void executeFixtureScript(String fileName) throws Exception {
+    scripts.executeFixtureScript(connection, fileName);
   }
 
   @Override

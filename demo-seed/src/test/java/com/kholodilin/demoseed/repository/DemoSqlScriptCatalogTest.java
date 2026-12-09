@@ -23,7 +23,8 @@ import org.springframework.util.StreamUtils;
 
 class DemoSqlScriptCatalogTest {
 
-  private final DemoSqlScriptCatalog catalog = new DemoSqlScriptCatalog("fixtures/demo/");
+  private final DemoSqlScriptCatalog catalog =
+      new DemoSqlScriptCatalog("fixtures/bootstrap/", "fixtures/demo/");
 
   @Test
   void listSqlScriptsSortsByFilenameAndSkipsNonSql() {
@@ -33,19 +34,18 @@ class DemoSqlScriptCatalogTest {
   }
 
   @Test
-  void listSqlScriptsDiscoversPackagedDemoFixturesInFilenameOrder() throws Exception {
-    assertThat(catalog.listSqlScripts())
+  void listBootstrapAndFixtureScriptsDiscoverPackagedDirs() throws Exception {
+    assertThat(catalog.listBootstrapScripts()).containsExactly("00-config-schema.sql");
+    assertThat(catalog.listFixtureScripts())
         .containsExactly(
-            "00-config-schema.sql",
             "00-params.sql",
             "05-users.sql",
             "10-catalog.sql",
             "20-publication.sql",
             "30-traffic-stats.sql",
             "40-search-topics.sql",
-            "50-events.sql",
-            "seed.sql");
-    for (String file : catalog.listSqlScripts()) {
+            "50-events.sql");
+    for (String file : catalog.listFixtureScripts()) {
       String path = Path.of("fixtures/demo", file).toString().replace('\\', '/');
       assertThat(
               StreamUtils.copyToString(
@@ -56,13 +56,22 @@ class DemoSqlScriptCatalogTest {
 
   @Test
   void trailingSlashAndBareDirResolveSameScripts() {
-    assertThat(new DemoSqlScriptCatalog("fixtures/demo/").listSqlScripts())
-        .isEqualTo(new DemoSqlScriptCatalog("fixtures/demo").listSqlScripts());
+    assertThat(
+            new DemoSqlScriptCatalog("fixtures/bootstrap/", "fixtures/demo/")
+                .listFixtureScripts())
+        .isEqualTo(
+            new DemoSqlScriptCatalog("fixtures/bootstrap", "fixtures/demo").listFixtureScripts());
   }
 
   @Test
   void blankFixturesDirRejected() {
-    assertThatThrownBy(() -> new DemoSqlScriptCatalog("  "))
+    assertThatThrownBy(() -> new DemoSqlScriptCatalog("fixtures/bootstrap/", "  "))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void blankBootstrapDirRejected() {
+    assertThatThrownBy(() -> new DemoSqlScriptCatalog("  ", "fixtures/demo/"))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
@@ -78,7 +87,9 @@ class DemoSqlScriptCatalogTest {
     ClassLoader previous = Thread.currentThread().getContextClassLoader();
     Thread.currentThread().setContextClassLoader(null);
     try {
-      assertThat(new DemoSqlScriptCatalog("fixtures/demo/").listSqlScripts())
+      assertThat(
+              new DemoSqlScriptCatalog("fixtures/bootstrap/", "fixtures/demo/")
+                  .listBootstrapScripts())
           .contains("00-config-schema.sql");
     } finally {
       Thread.currentThread().setContextClassLoader(previous);
@@ -90,7 +101,10 @@ class DemoSqlScriptCatalogTest {
     ResourcePatternResolver resolver = mock(ResourcePatternResolver.class);
     when(resolver.getResources(anyString())).thenThrow(new IOException("boom"));
 
-    assertThatThrownBy(() -> new DemoSqlScriptCatalog("fixtures/demo/", resolver).listSqlScripts())
+    assertThatThrownBy(
+            () ->
+                new DemoSqlScriptCatalog("fixtures/bootstrap/", "fixtures/demo/", resolver)
+                    .listFixtureScripts())
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("Could not list");
   }
@@ -118,8 +132,9 @@ class DemoSqlScriptCatalogTest {
     try (URLClassLoader loader = new URLClassLoader(new URL[] {jarPath.toUri().toURL()}, null)) {
       Thread.currentThread().setContextClassLoader(loader);
       DemoSqlScriptCatalog jarCatalog =
-          new DemoSqlScriptCatalog("bundle/", new PathMatchingResourcePatternResolver(loader));
-      assertThat(jarCatalog.listSqlScripts()).containsExactly("01-a.sql", "02-b.sql");
+          new DemoSqlScriptCatalog(
+              "bundle/", "bundle/", new PathMatchingResourcePatternResolver(loader));
+      assertThat(jarCatalog.listFixtureScripts()).containsExactly("01-a.sql", "02-b.sql");
     } finally {
       Thread.currentThread().setContextClassLoader(previous);
     }

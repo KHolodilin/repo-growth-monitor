@@ -23,13 +23,13 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
 /**
- * Asserts catalog-only {@link DemoSeedService#load} fills {@code demo_seed_config} from settings via
- * {@code insertConfig} / {@code NamedParameterJdbcTemplate} after the first catalog script.
+ * Asserts bootstrap → insertConfig → fixtures fills {@code demo_seed_config} from settings via
+ * {@code NamedParameterJdbcTemplate}.
  */
 class DemoSeedServiceLoadConfigTest {
 
   @Test
-  void loadInsertsDemoSeedConfigFromSettingsAfterFirstCatalogScript() throws Exception {
+  void loadInsertsDemoSeedConfigFromSettingsAfterBootstrapBeforeFixtures() throws Exception {
     DataSource dataSource = mock(DataSource.class);
     Connection connection = mock(Connection.class);
     Statement scriptStatement = mock(Statement.class);
@@ -44,9 +44,10 @@ class DemoSeedServiceLoadConfigTest {
     when(insert.executeUpdate()).thenReturn(1);
 
     DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
-    when(catalog.listSqlScripts())
-        .thenReturn(List.of("00-config-schema.sql", "05-users.sql"));
-    DemoSqlScriptExecutor executor = new DemoSqlScriptExecutor("fixtures/demo/");
+    when(catalog.listBootstrapScripts()).thenReturn(List.of("00-config-schema.sql"));
+    when(catalog.listFixtureScripts()).thenReturn(List.of("05-users.sql"));
+    DemoSqlScriptExecutor executor =
+        new DemoSqlScriptExecutor("fixtures/bootstrap/", "fixtures/demo/");
     DemoSeedJdbcRepository jdbc = new DemoSeedJdbcRepository(dataSource, executor);
     DemoSeedService service = new DemoSeedService(catalog, jdbc);
 
@@ -70,7 +71,8 @@ class DemoSeedServiceLoadConfigTest {
     order.verify(connection).createStatement();
     order.verify(connection).commit();
 
-    verify(catalog).listSqlScripts();
+    verify(catalog).listBootstrapScripts();
+    verify(catalog).listFixtureScripts();
     assertThat(settings.preset()).isEqualTo("generated");
     assertThat(settings.seed()).isEqualTo(42L);
     assertThat(settings.userCount()).isEqualTo(5);
