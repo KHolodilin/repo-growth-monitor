@@ -16,11 +16,10 @@ import org.junit.jupiter.api.Test;
 class DemoSqlScriptExecutorTest {
 
   @Test
-  void blankFullPathRejected() {
+  void nullFullPathRejected() {
     DataSource dataSource = mock(DataSource.class);
     DemoSqlScriptExecutor executor = new DemoSqlScriptExecutor(dataSource);
-    assertThatThrownBy(() -> executor.execute("  "))
-        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> executor.execute(null)).isInstanceOf(NullPointerException.class);
   }
 
   @Test

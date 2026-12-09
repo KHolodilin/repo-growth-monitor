@@ -41,11 +41,7 @@ public class DemoSqlScriptExecutor {
   @Transactional(rollbackFor = Exception.class)
   public void execute(String fullPath) throws SQLException {
     Objects.requireNonNull(fullPath, "fullPath");
-    if (!StringUtils.hasText(fullPath)) {
-      throw new IllegalArgumentException("fullPath required");
-    }
-    String classpath = StringUtils.cleanPath(fullPath.trim());
-    apply(new ClassPathResource(classpath), classpath);
+    apply(new ClassPathResource(fullPath), fullPath);
   }
 
   private void apply(Resource script, String scriptName) throws SQLException {
