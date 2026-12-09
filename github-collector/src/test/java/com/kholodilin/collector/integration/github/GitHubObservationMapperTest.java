@@ -12,7 +12,12 @@ import tools.jackson.databind.node.MissingNode;
 
 class GitHubObservationMapperTest {
   JsonMapper json = JsonMapper.builder().build();
-  GitHubObservationMapper mapper = new GitHubObservationMapper();
+  GitHubObservationMapper mapper =
+      new GitHubObservationMapper(
+          new RepositoryObservationMapping(),
+          new IssuePullObservationMapping(),
+          new ContentObservationMapping(),
+          new TrafficSearchObservationMapping());
 
   private static String minimalRepo(
       long id, long stars, long forks, Long watchers, String extraFields) {

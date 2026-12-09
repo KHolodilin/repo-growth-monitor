@@ -1,31 +1,25 @@
 package com.kholodilin.collector.integration.credentials;
 
-import com.github.benmanes.caffeine.cache.Ticker;
 import com.kholodilin.collector.contracts.CollectorProtocol.CredentialLease;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.model.CredentialContextKey;
 import com.kholodilin.collector.model.CredentialProjectKey;
 import com.kholodilin.collector.model.CredentialSecretKey;
-import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.CredentialUnavailableException;
-import java.time.Clock;
+import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Repository;
 
 /**
  * Per-process bounded authorization mapping + separately bounded secret cache. Reads never extend
  * leases.
  */
+@Repository
+@RequiredArgsConstructor
+@ConditionalOnProperty(name = "collector.credentials.enabled", havingValue = "true")
 public final class CredentialCache {
   private final CredentialCacheStore store;
   private final CredentialCacheReader reader;
-
-  public CredentialCache(
-      CredentialResolver resolver, CredentialSettings settings, Clock clock, Ticker ticker) {
-    CredentialCacheStore cacheStore = new CredentialCacheStore(settings, clock, ticker);
-    CredentialSecretFetcher fetcher =
-        new CredentialSecretFetcher(cacheStore, resolver, this::allowed);
-    this.store = cacheStore;
-    this.reader = new CredentialCacheReader(cacheStore, fetcher, this::allowed);
-  }
 
   private CredentialProjectKey project(String origin, JobRequest job) {
     if (origin == null
@@ -39,13 +33,6 @@ public final class CredentialCache {
         job.repository() == null ? "discover" : job.repository().githubId(),
         job.authorization().context(),
         job.authorization().credentialRef());
-  }
-
-  private void allowed(CredentialProjectKey project) {
-    if (store.quarantined
-        || store.revoked.contains(new CredentialContextKey(project.origin(), project.context()))) {
-      throw new CredentialUnavailableException();
-    }
   }
 
   public CredentialLease get(String origin, JobRequest job) {

@@ -12,10 +12,12 @@ import com.kholodilin.collector.util.InMemoryJobSupport;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
 /** Accepts new submissions into the process-local job maps. */
 @Repository
+@ConditionalOnProperty(name = "collector.runtime.enabled", havingValue = "true")
 @RequiredArgsConstructor
 public final class InMemoryJobAcceptor {
   private final InMemoryJobQueueSettings settings;

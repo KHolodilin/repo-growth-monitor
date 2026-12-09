@@ -1,4 +1,4 @@
-package com.kholodilin.collector.model;
+package com.kholodilin.collector.util;
 
 import static org.assertj.core.api.Assertions.*;
 

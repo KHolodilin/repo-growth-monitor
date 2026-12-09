@@ -28,7 +28,12 @@ class AssignedGithubClientTest {
           5,
           5 * 1024 * 1024);
   GitHubSourceReader source = mock(GitHubSourceReader.class);
-  GitHubObservationMapper observations = new GitHubObservationMapper();
+  GitHubObservationMapper observations =
+      new GitHubObservationMapper(
+          new RepositoryObservationMapping(),
+          new IssuePullObservationMapping(),
+          new ContentObservationMapping(),
+          new TrafficSearchObservationMapping());
   AssignedGithubClient client = new AssignedGithubClient(source, settings, observations, json);
   JobRequest job =
       new JobRequest(

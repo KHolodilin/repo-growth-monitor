@@ -33,7 +33,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 /**
@@ -45,44 +47,20 @@ import org.springframework.stereotype.Service;
  * URLs or parse GitHub JSON.
  */
 @Service
+@RequiredArgsConstructor
 @Slf4j
+@ConditionalOnProperty(
+    name = {
+      "collector.execution.enabled",
+      "collector.runtime.enabled",
+      "collector.credentials.enabled"
+    },
+    havingValue = "true")
 public final class AssignedTaskCollectionService {
   private final ObservationCheckpoint checkpoint;
   private final AssignedGithubClient github;
   private final CollectionSnapshotAssembler snapshots;
   private final TaskTypeDispatcher dispatcher;
-
-  /**
-   * Wires collaborators for Spring and unit tests. No static factory — inject via this ctor.
-   *
-   * @param checkpoint per-observation checkpoint store
-   * @param github typed GitHub source client
-   * @param accessChecks {@code CHECK_GITHUB_ACCESS} collector
-   * @param searches {@code SEARCH_QUERY} / {@code TOPIC_WATCH} collector
-   */
-  public AssignedTaskCollectionService(
-      ObservationCheckpoint checkpoint,
-      AssignedGithubClient github,
-      AccessCheckCollector accessChecks,
-      SearchTaskCollector searches) {
-    this.checkpoint = Objects.requireNonNull(checkpoint, "checkpoint");
-    this.github = Objects.requireNonNull(github, "github");
-    Objects.requireNonNull(accessChecks, "accessChecks");
-    Objects.requireNonNull(searches, "searches");
-    this.snapshots = new CollectionSnapshotAssembler(checkpoint);
-    this.dispatcher =
-        new TaskTypeDispatcher()
-            .put(TaskType.STATS, this::collectStats)
-            .put(TaskType.GROWTH_EVENTS, this::collectGrowthEvents)
-            .put(TaskType.DISCOVER_REPOSITORIES, this::collectDiscovery)
-            .put(TaskType.CHECK_GITHUB_ACCESS, accessChecks::collect)
-            .put(TaskType.TRAFFIC, this::collectTraffic)
-            .put(TaskType.REFERRERS, this::collectPopularSources)
-            .put(TaskType.POPULAR_PATHS, this::collectPopularSources)
-            .put(TaskType.SEARCH_QUERY, searches::collect)
-            .put(TaskType.TOPIC_WATCH, searches::collect)
-            .requireComplete();
-  }
 
   private static final class TrafficAcc {
     Long views;
@@ -117,7 +95,7 @@ public final class AssignedTaskCollectionService {
     }
   }
 
-  private void collectStats(
+  public void collectStats(
       CollectionContext context, String origin, JobRequest job, CollectionDraft draft) {
     collectRepositoryCore(context, origin, job, draft);
     draft.community =
@@ -159,7 +137,7 @@ public final class AssignedTaskCollectionService {
                 "docs/ISSUE_TEMPLATE.md"));
   }
 
-  private void collectGrowthEvents(
+  public void collectGrowthEvents(
       CollectionContext context, String origin, JobRequest job, CollectionDraft draft) {
     ReadmeObservation readme = collectRepositoryCore(context, origin, job, draft);
     draft.issues = collectIssues(context, origin, job);
@@ -236,7 +214,7 @@ public final class AssignedTaskCollectionService {
     return readme;
   }
 
-  private void collectDiscovery(
+  public void collectDiscovery(
       CollectionContext context, String origin, JobRequest job, CollectionDraft draft) {
     List<RepositoryObservation> all = new ArrayList<>();
     RepositoryPage last = null;
@@ -267,7 +245,7 @@ public final class AssignedTaskCollectionService {
                 .toList();
   }
 
-  private void collectTraffic(
+  public void collectTraffic(
       CollectionContext context, String origin, JobRequest job, CollectionDraft draft) {
     TrafficSeries views =
         checkpoint.get(context, "views", TrafficSeries.class, () -> github.views(origin, job));
@@ -276,7 +254,7 @@ public final class AssignedTaskCollectionService {
     draft.traffic.addAll(mergeTraffic(views, clones));
   }
 
-  private void collectPopularSources(
+  public void collectPopularSources(
       CollectionContext context, String origin, JobRequest job, CollectionDraft draft) {
     PopularSources popular =
         checkpoint.get(

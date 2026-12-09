@@ -3,6 +3,7 @@ package com.kholodilin.collector.integration.github;
 import static com.kholodilin.collector.util.JsonObservationFields.*;
 import static com.kholodilin.collector.util.JsonObservationScalars.*;
 
+import com.kholodilin.collector.model.github.IssuePullActor;
 import com.kholodilin.collector.model.github.IssueObservation;
 import com.kholodilin.collector.model.github.IssuePage;
 import com.kholodilin.collector.model.github.PullObservation;
@@ -10,10 +11,20 @@ import com.kholodilin.collector.model.github.PullPage;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
 /** Maps issue and pull-request page JSON into typed observations. */
-final class IssuePullObservationMapping {
+@Component
+@ConditionalOnProperty(
+    name = {
+      "collector.execution.enabled",
+      "collector.runtime.enabled",
+      "collector.credentials.enabled"
+    },
+    havingValue = "true")
+public final class IssuePullObservationMapping {
   IssuePage issuesPage(JsonNode data, int requestedPageSize) {
     requirePositivePageSize(requestedPageSize);
     JsonNode array = requireArrayNode(data);
@@ -44,8 +55,8 @@ final class IssuePullObservationMapping {
         optionalText(row, "state"),
         optionalText(row, "html_url"),
         optionalInstant(row, "created_at"),
-        actor.login,
-        actor.type,
+        actor.login(),
+        actor.type(),
         row.has("pull_request") && !row.get("pull_request").isNull(),
         goodFirstIssue(row));
   }
@@ -60,8 +71,8 @@ final class IssuePullObservationMapping {
         optionalText(row, "html_url"),
         optionalInstant(row, "created_at"),
         mergedAt,
-        actor.login,
-        actor.type,
+        actor.login(),
+        actor.type(),
         merged);
   }
 

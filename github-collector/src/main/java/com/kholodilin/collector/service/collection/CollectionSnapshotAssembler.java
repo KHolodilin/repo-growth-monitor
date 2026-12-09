@@ -11,19 +11,27 @@ import com.kholodilin.collector.model.github.RepositoryObservation;
 import com.kholodilin.collector.service.ObservationCheckpoint;
 import java.time.Instant;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
 
 /**
  * Projects a mutable {@link CollectionDraft} onto the immutable collector {@link Snapshot}
  * contract, mapping GitHub model types to protocol DTOs.
  */
+@Service
+@RequiredArgsConstructor
+@ConditionalOnProperty(
+    name = {
+      "collector.execution.enabled",
+      "collector.runtime.enabled",
+      "collector.credentials.enabled"
+    },
+    havingValue = "true")
 public final class CollectionSnapshotAssembler {
   private final ObservationCheckpoint checkpoint;
 
-  CollectionSnapshotAssembler(ObservationCheckpoint checkpoint) {
-    this.checkpoint = checkpoint;
-  }
-
-  Snapshot toSnapshot(CollectionContext context, CollectionDraft draft) {
+  public Snapshot toSnapshot(CollectionContext context, CollectionDraft draft) {
     return new Snapshot(
         checkpoint.observedAt(context),
         true,

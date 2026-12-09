@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.integration.credentials.CredentialCache;
+import com.kholodilin.collector.integration.credentials.CredentialResolver;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.ExecutionSettings;
@@ -92,22 +93,29 @@ class GitHubSourceReaderTest {
             List.of(
                 new CredentialSettings.Origin(
                     "rgm", endpoint, "node-service-secret-0123456789012345")));
-    var cache =
-        new CredentialCache(
-            (origin, request) -> {
-              int version = resolved.incrementAndGet();
-              return new CredentialLease(
-                  VERSION,
-                  "ctx",
-                  "main",
-                  Integer.toString(version),
-                  "github-token-" + version,
-                  null,
-                  Instant.now().plusSeconds(600));
-            },
+    CredentialResolver resolver =
+        (origin, request) -> {
+          int version = resolved.incrementAndGet();
+          return new CredentialLease(
+              VERSION,
+              "ctx",
+              "main",
+              Integer.toString(version),
+              "github-token-" + version,
+              null,
+              Instant.now().plusSeconds(600));
+        };
+    var store =
+        new com.kholodilin.collector.integration.credentials.CredentialCacheStore(
             credentials,
             Clock.systemUTC(),
             com.github.benmanes.caffeine.cache.Ticker.systemTicker());
+    var fetcher =
+        new com.kholodilin.collector.integration.credentials.CredentialSecretFetcher(
+            store, resolver);
+    var cacheReader =
+        new com.kholodilin.collector.integration.credentials.CredentialCacheReader(store, fetcher);
+    var cache = new CredentialCache(store, cacheReader);
     var pacer = mock(LocalGitHubPacer.class);
     when(pacer.tryAcquire(anyString(), anyString()))
         .thenAnswer(invocation -> Optional.of((CredentialedGitHubRequest.Permit) () -> {}));
@@ -121,8 +129,13 @@ class GitHubSourceReaderTest {
             5,
             5 * 1024 * 1024);
     reader =
-        new GitHubSourceReader(
-            cache, credentials, execution, pacer, GitHubSourceReader.restClient(execution), json);
+        GitHubSourceReader.forTests(
+            cache,
+            credentials,
+            execution,
+            pacer,
+            GitHubSourceReader.restClient(execution),
+            json);
   }
 
   void respond(HttpExchange exchange, int status, String text) throws java.io.IOException {

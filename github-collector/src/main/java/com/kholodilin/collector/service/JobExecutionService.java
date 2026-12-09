@@ -1,56 +1,51 @@
 package com.kholodilin.collector.service;
 
 import com.kholodilin.collector.model.ExecutionSettings;
-import com.kholodilin.collector.model.RetrySettings;
 import com.kholodilin.collector.repository.JobQueue;
-import com.kholodilin.collector.service.collection.AssignedTaskCollectionService;
-import java.time.Clock;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
-import tools.jackson.databind.json.JsonMapper;
+import org.springframework.beans.factory.DisposableBean;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
 
 /**
  * Executes one claimed assignment: heartbeat the lease, collect, and decide retry / complete / fail
  * from semantic collection errors. No HTTP status code is interpreted here.
  */
+@Service
 @Slf4j
-public final class JobExecutionService implements AutoCloseable {
+@ConditionalOnProperty(
+    name = {
+      "collector.execution.enabled",
+      "collector.runtime.enabled",
+      "collector.credentials.enabled"
+    },
+    havingValue = "true")
+public final class JobExecutionService implements AutoCloseable, DisposableBean {
   private final JobQueue queue;
-  private final AssignedTaskCollectionService collector;
   private final ExecutionSettings settings;
-  private final RetrySettings githubRetry;
-  private final JsonMapper json;
-  private final Clock clock;
+  private final JobPollExecutor polls;
   private final ScheduledExecutorService heartbeats;
 
+  @Autowired
   public JobExecutionService(
-      JobQueue queue,
-      AssignedTaskCollectionService collector,
-      ExecutionSettings settings,
-      RetrySettings githubRetry,
-      JsonMapper json,
-      Clock clock) {
-    this(queue, collector, settings, githubRetry, json, clock, defaultHeartbeats());
+      JobQueue queue, ExecutionSettings settings, JobPollExecutor polls) {
+    this(queue, settings, polls, defaultHeartbeats());
   }
 
   /** Package-visible for tests that drive heartbeats with a controllable scheduler. */
   JobExecutionService(
       JobQueue queue,
-      AssignedTaskCollectionService collector,
       ExecutionSettings settings,
-      RetrySettings githubRetry,
-      JsonMapper json,
-      Clock clock,
+      JobPollExecutor polls,
       ScheduledExecutorService heartbeats) {
     this.queue = queue;
-    this.collector = collector;
     this.settings = settings;
-    this.githubRetry = githubRetry;
-    this.json = json;
-    this.clock = clock;
+    this.polls = polls;
     this.heartbeats = heartbeats;
   }
 
@@ -91,12 +86,16 @@ public final class JobExecutionService implements AutoCloseable {
             settings.lease().toMillis() / 3,
             settings.lease().toMillis() / 3,
             TimeUnit.MILLISECONDS);
-    return new JobPollExecutor(queue, collector, settings, githubRetry, json, clock)
-        .execute(lease, live, heartbeat);
+    return polls.execute(lease, live, heartbeat);
   }
 
   @Override
   public void close() {
     heartbeats.shutdownNow();
+  }
+
+  @Override
+  public void destroy() {
+    close();
   }
 }

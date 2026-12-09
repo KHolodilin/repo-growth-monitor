@@ -3,14 +3,16 @@ package com.kholodilin.collector.configuration;
 import com.kholodilin.collector.integration.delivery.ResultDeliveryClient;
 import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.DeliverySettings;
-import com.kholodilin.collector.repository.JobQueue;
 import com.kholodilin.collector.service.ResultDeliveryService;
 import java.time.Duration;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.SmartLifecycle;
-import org.springframework.context.annotation.*;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.FilterType;
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(
@@ -21,6 +23,13 @@ import org.springframework.context.annotation.*;
     },
     havingValue = "true")
 @EnableConfigurationProperties(DeliveryProperties.class)
+@ComponentScan(
+    basePackageClasses = {ResultDeliveryClient.class, ResultDeliveryService.class},
+    useDefaultFilters = false,
+    includeFilters =
+        @ComponentScan.Filter(
+            type = FilterType.ASSIGNABLE_TYPE,
+            classes = {ResultDeliveryClient.class, ResultDeliveryService.class}))
 @Slf4j
 public class CollectorDeliveryConfiguration {
   static void requireLeaseExceedsTimeouts(
@@ -32,22 +41,11 @@ public class CollectorDeliveryConfiguration {
   }
 
   @Bean
-  DeliverySettings deliverySettings(DeliveryProperties properties) {
-    return properties.toSettings();
-  }
-
-  @Bean
-  ResultDeliveryClient resultDeliveryClient(
-      DeliverySettings delivery, CredentialSettings credentials) {
+  DeliverySettings deliverySettings(
+      DeliveryProperties properties, CredentialSettings credentials) {
+    DeliverySettings delivery = properties.toSettings();
     requireLeaseExceedsTimeouts(delivery, credentials);
-    return new ResultDeliveryClient(
-        delivery, credentials, ResultDeliveryClient.restClient(credentials));
-  }
-
-  @Bean
-  ResultDeliveryService resultDeliveryService(
-      JobQueue queue, DeliverySettings delivery, ResultDeliveryClient client) {
-    return new ResultDeliveryService(queue, delivery, client);
+    return delivery;
   }
 
   @Bean

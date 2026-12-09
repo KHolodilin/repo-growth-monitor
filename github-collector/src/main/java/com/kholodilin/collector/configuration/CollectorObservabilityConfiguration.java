@@ -7,16 +7,21 @@ import io.micrometer.core.instrument.FunctionCounter;
 import io.micrometer.core.instrument.binder.MeterBinder;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.health.contributor.*;
-import org.springframework.context.annotation.*;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.FilterType;
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(name = "collector.runtime.enabled", havingValue = "true")
+@ComponentScan(
+    basePackageClasses = CollectorJobMetrics.class,
+    useDefaultFilters = false,
+    includeFilters =
+        @ComponentScan.Filter(
+            type = FilterType.ASSIGNABLE_TYPE,
+            classes = CollectorJobMetrics.class))
 public class CollectorObservabilityConfiguration {
-
-  @Bean
-  CollectorJobMetrics collectorJobMetrics() {
-    return new CollectorJobMetrics();
-  }
 
   @Bean
   MeterBinder collectorQueueMeters(

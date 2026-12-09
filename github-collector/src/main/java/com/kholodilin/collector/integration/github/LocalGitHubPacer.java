@@ -2,24 +2,40 @@ package com.kholodilin.collector.integration.github;
 
 import com.github.benmanes.caffeine.cache.*;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
+import com.kholodilin.collector.model.LocalGitHubPacerKey;
 import com.kholodilin.collector.model.PacingSettings;
 import io.github.bucket4j.*;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicBoolean;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
 
 /** Local protection supplements the durable RGM grant; it does not allocate shared quota. */
-@RequiredArgsConstructor
+@Component
+@ConditionalOnProperty(
+    name = {
+      "collector.execution.enabled",
+      "collector.runtime.enabled",
+      "collector.credentials.enabled"
+    },
+    havingValue = "true")
 public final class LocalGitHubPacer {
   private final Cache<LocalGitHubPacerKey, Bucket> buckets =
       Caffeine.newBuilder().maximumSize(10000).expireAfterAccess(Duration.ofHours(1)).build();
   private final Semaphore concurrent;
   private final PacingSettings pacing;
 
+  @Autowired
   public LocalGitHubPacer(PacingSettings pacing) {
     this(new Semaphore(Objects.requireNonNull(pacing).concurrency(), true), pacing);
+  }
+
+  private LocalGitHubPacer(Semaphore concurrent, PacingSettings pacing) {
+    this.concurrent = concurrent;
+    this.pacing = pacing;
   }
 
   public Optional<CredentialedGitHubRequest.Permit> tryAcquire(String identity, String resource) {

@@ -8,8 +8,9 @@ import com.kholodilin.collector.model.CollectionDraft;
 import com.kholodilin.collector.model.IncompleteObservationException;
 import com.kholodilin.collector.model.github.SearchObservation;
 import com.kholodilin.collector.service.ObservationCheckpoint;
-import java.util.Objects;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 /**
@@ -19,19 +20,19 @@ import org.springframework.stereotype.Service;
  * <p>Spring {@code @Service} with constructor injection. Does not parse GitHub JSON or build URLs.
  */
 @Service
+@RequiredArgsConstructor
 @Slf4j
+@ConditionalOnProperty(
+    name = {
+      "collector.execution.enabled",
+      "collector.runtime.enabled",
+      "collector.credentials.enabled"
+    },
+    havingValue = "true")
 public final class SearchTaskCollector {
   private final ObservationCheckpoint checkpoint;
   private final AssignedGithubClient github;
 
-  /**
-   * @param checkpoint per-observation checkpoint store
-   * @param github typed GitHub source client
-   */
-  public SearchTaskCollector(ObservationCheckpoint checkpoint, AssignedGithubClient github) {
-    this.checkpoint = Objects.requireNonNull(checkpoint, "checkpoint");
-    this.github = Objects.requireNonNull(github, "github");
-  }
 
   /**
    * Fills rankings, total results, tracked position, and public-scope flags on {@code draft} for

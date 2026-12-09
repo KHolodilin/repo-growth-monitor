@@ -12,10 +12,12 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
 /** Claim / renew / retry / complete for process-local jobs. */
 @Repository
+@ConditionalOnProperty(name = "collector.runtime.enabled", havingValue = "true")
 @RequiredArgsConstructor
 public final class InMemoryJobLeaseOps {
   private final InMemoryJobQueueSettings settings;

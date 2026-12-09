@@ -1,5 +1,6 @@
 package com.kholodilin.collector.integration.github;
 
+import com.kholodilin.collector.model.GitHubRequestFailureException;
 import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -144,7 +145,7 @@ class GitHubRequestLimiterTest {
     server.start();
     GitHubRequestLimiter limiter = new GitHubRequestLimiter("rgm", job, "core", settings(), pacer);
     assertThatThrownBy(() -> limiter.acquire(new GitHubQuotaKey("rgm", "main", "202")))
-        .isInstanceOf(CredentialedGitHubRequest.Failure.class);
+        .isInstanceOf(GitHubRequestFailureException.class);
 
     server.stop(0);
     server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);

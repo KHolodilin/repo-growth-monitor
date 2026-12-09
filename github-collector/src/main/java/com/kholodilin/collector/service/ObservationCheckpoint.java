@@ -6,13 +6,23 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Service-owned per-observation checkpoints. Serializes typed values with Jackson; does not call
  * GitHub or parse GitHub JSON.
  */
+@Service
 @RequiredArgsConstructor
+@ConditionalOnProperty(
+    name = {
+      "collector.execution.enabled",
+      "collector.runtime.enabled",
+      "collector.credentials.enabled"
+    },
+    havingValue = "true")
 public final class ObservationCheckpoint {
   private final ObservationStore observations;
   private final JsonMapper json;

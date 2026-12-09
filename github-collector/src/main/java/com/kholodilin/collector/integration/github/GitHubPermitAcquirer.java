@@ -1,5 +1,6 @@
 package com.kholodilin.collector.integration.github;
 
+import com.kholodilin.collector.model.GitHubRequestFailureException;
 import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.CredentialRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
@@ -40,7 +41,7 @@ final class GitHubPermitAcquirer {
         pacer
             .tryAcquire(origin + ":" + key.quotaIdentity(), resource)
             .orElseThrow(() ->
-                new CredentialedGitHubRequest.Failure(
+                new GitHubRequestFailureException(
                     HttpStatus.TOO_MANY_REQUESTS.value(), Instant.now().plusSeconds(3)));
     try {
       GitHubBudgetGrant grant = requestGrant();
@@ -48,10 +49,10 @@ final class GitHubPermitAcquirer {
       return activate.activate(grant, local);
     } catch (RuntimeException error) {
       local.close();
-      if (error instanceof CredentialedGitHubRequest.Failure failure) {
+      if (error instanceof GitHubRequestFailureException failure) {
         throw failure;
       }
-      throw new CredentialedGitHubRequest.Failure(
+      throw new GitHubRequestFailureException(
           HttpStatus.SERVICE_UNAVAILABLE.value(), Instant.now().plusSeconds(30));
     }
   }
@@ -81,7 +82,7 @@ final class GitHubPermitAcquirer {
         || grant.permitId() == null
         || grant.leasedUntil() == null
         || !grant.leasedUntil().isAfter(Instant.now().plus(requiredRequestTime))) {
-      throw new CredentialedGitHubRequest.Failure(
+      throw new GitHubRequestFailureException(
           HttpStatus.TOO_MANY_REQUESTS.value(),
           grant == null ? Instant.now().plusSeconds(30) : grant.retryAt());
     }

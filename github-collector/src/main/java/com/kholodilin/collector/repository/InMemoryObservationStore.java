@@ -7,10 +7,20 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import com.kholodilin.collector.model.ExecutionSettings;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
 /** Process-local observation checkpoints for one RUNNING observation job. */
 @Repository
+@ConditionalOnProperty(
+    name = {
+      "collector.runtime.enabled",
+      "collector.execution.enabled",
+      "collector.credentials.enabled"
+    },
+    havingValue = "true")
 public final class InMemoryObservationStore implements ObservationStore {
   private final int maximum;
   private final Clock clock;
@@ -18,6 +28,11 @@ public final class InMemoryObservationStore implements ObservationStore {
       new ConcurrentHashMap<>();
   private final ConcurrentHashMap<Long, Instant> first = new ConcurrentHashMap<>();
   private final ConcurrentHashMap<Long, Object> locks = new ConcurrentHashMap<>();
+
+  @Autowired
+  public InMemoryObservationStore(ExecutionSettings settings, Clock clock) {
+    this(settings.maximumPayloadBytes() - 512, clock);
+  }
 
   public InMemoryObservationStore(int maximum) {
     this(maximum, Clock.systemUTC());

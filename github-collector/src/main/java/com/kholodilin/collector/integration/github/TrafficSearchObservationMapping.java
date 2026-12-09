@@ -4,16 +4,27 @@ import static com.kholodilin.collector.util.JsonObservationFields.*;
 import static com.kholodilin.collector.util.JsonObservationScalars.*;
 
 import com.kholodilin.collector.model.IncompleteObservationException;
+import com.kholodilin.collector.model.github.TrafficPrivateVisibility;
 import com.kholodilin.collector.model.github.PopularSources;
 import com.kholodilin.collector.model.github.SearchObservation;
 import com.kholodilin.collector.model.github.TrafficSeries;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
 /** Maps traffic, popular-sources, and search JSON into typed observations. */
-final class TrafficSearchObservationMapping {
+@Component
+@ConditionalOnProperty(
+    name = {
+      "collector.execution.enabled",
+      "collector.runtime.enabled",
+      "collector.credentials.enabled"
+    },
+    havingValue = "true")
+public final class TrafficSearchObservationMapping {
   TrafficSeries views(JsonNode root) {
     return trafficSeries(root, "views");
   }

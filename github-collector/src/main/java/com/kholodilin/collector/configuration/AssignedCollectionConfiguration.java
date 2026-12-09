@@ -2,7 +2,9 @@ package com.kholodilin.collector.configuration;
 
 import com.kholodilin.collector.service.collection.AccessCheckCollector;
 import com.kholodilin.collector.service.collection.AssignedTaskCollectionService;
+import com.kholodilin.collector.service.collection.CollectionSnapshotAssembler;
 import com.kholodilin.collector.service.collection.SearchTaskCollector;
+import com.kholodilin.collector.service.collection.TaskTypeDispatcher;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
@@ -29,6 +31,8 @@ import org.springframework.context.annotation.FilterType;
             classes = {
               AssignedTaskCollectionService.class,
               AccessCheckCollector.class,
-              SearchTaskCollector.class
+              SearchTaskCollector.class,
+              CollectionSnapshotAssembler.class,
+              TaskTypeDispatcher.class
             }))
 public class AssignedCollectionConfiguration {}

@@ -8,6 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -16,6 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
  * holder instead of taking a long parameter list of maps and counters.
  */
 @Repository
+@ConditionalOnProperty(name = "collector.runtime.enabled", havingValue = "true")
 @RequiredArgsConstructor
 public final class InMemoryJobStore {
   final ConcurrentHashMap<Long, InMemoryQueuedJob> jobs = new ConcurrentHashMap<>();

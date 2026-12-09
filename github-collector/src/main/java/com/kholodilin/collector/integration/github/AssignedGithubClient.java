@@ -23,6 +23,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
 import org.springframework.web.util.UriUtils;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -31,7 +33,15 @@ import tools.jackson.databind.json.JsonMapper;
  * Typed GitHub observation operations for assigned collection. Owns URL/GraphQL request formation
  * and delegates JSON→observation mapping; no checkpoint.
  */
+@Component
 @RequiredArgsConstructor
+@ConditionalOnProperty(
+    name = {
+      "collector.execution.enabled",
+      "collector.runtime.enabled",
+      "collector.credentials.enabled"
+    },
+    havingValue = "true")
 public final class AssignedGithubClient {
   /** GitHub list page size used by assigned collection ({@code per_page}). */
   static final int PAGE_SIZE = 100;

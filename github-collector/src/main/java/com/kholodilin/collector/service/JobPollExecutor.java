@@ -17,7 +17,7 @@ import com.kholodilin.collector.model.GitHubRateLimitedException;
 import com.kholodilin.collector.model.GitHubResponseTooLargeException;
 import com.kholodilin.collector.model.LocalJobState;
 import com.kholodilin.collector.model.PayloadTooLarge;
-import com.kholodilin.collector.model.RetryBackoff;
+import com.kholodilin.collector.util.RetryBackoff;
 import com.kholodilin.collector.model.RetrySettings;
 import com.kholodilin.collector.repository.JobQueue;
 import com.kholodilin.collector.service.collection.AssignedTaskCollectionService;
@@ -28,11 +28,23 @@ import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Runs one claimed assignment through collect / retry / complete. */
+@Service
+@RequiredArgsConstructor
 @Slf4j
+@ConditionalOnProperty(
+    name = {
+      "collector.execution.enabled",
+      "collector.runtime.enabled",
+      "collector.credentials.enabled"
+    },
+    havingValue = "true")
 public final class JobPollExecutor {
   private final JobQueue queue;
   private final AssignedTaskCollectionService collector;
@@ -41,22 +53,7 @@ public final class JobPollExecutor {
   private final JsonMapper json;
   private final Clock clock;
 
-  JobPollExecutor(
-      JobQueue queue,
-      AssignedTaskCollectionService collector,
-      ExecutionSettings settings,
-      RetrySettings githubRetry,
-      JsonMapper json,
-      Clock clock) {
-    this.queue = queue;
-    this.collector = collector;
-    this.settings = settings;
-    this.githubRetry = githubRetry;
-    this.json = json;
-    this.clock = clock;
-  }
-
-  boolean execute(JobQueue.Lease lease, AtomicBoolean live, ScheduledFuture<?> heartbeat) {
+  public boolean execute(JobQueue.Lease lease, AtomicBoolean live, ScheduledFuture<?> heartbeat) {
     JobRequest job = parse(lease, heartbeat);
     if (job == null) {
       return true;

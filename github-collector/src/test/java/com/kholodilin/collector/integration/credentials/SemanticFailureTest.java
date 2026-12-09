@@ -2,7 +2,7 @@ package com.kholodilin.collector.integration.credentials;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest.Failure;
+import com.kholodilin.collector.model.GitHubRequestFailureException;
 import com.kholodilin.collector.model.GitHubAuthenticationFailedException;
 import com.kholodilin.collector.model.GitHubNotFoundException;
 import com.kholodilin.collector.model.GitHubPermissionDeniedException;
@@ -28,7 +28,7 @@ class SemanticFailureTest {
     "0,GitHubSourceUnavailableException"
   })
   void statusWithoutRetryAtMapsToSemanticError(int status, String type) {
-    GitHubSourceException semantic = new Failure(status).toSemantic();
+    GitHubSourceException semantic = new GitHubRequestFailureException(status).toSemantic();
 
     assertThat(semantic.getClass().getSimpleName()).isEqualTo(type);
   }
@@ -38,7 +38,7 @@ class SemanticFailureTest {
   void deferralWithRetryAtIsRateLimitedAndKeepsTheInstant(int status) {
     Instant retryAt = Instant.parse("2030-01-01T00:10:00Z");
 
-    var semantic = new Failure(status, retryAt).toSemantic();
+    var semantic = new GitHubRequestFailureException(status, retryAt).toSemantic();
 
     assertThat(semantic).isInstanceOf(GitHubRateLimitedException.class);
     assertThat(((GitHubRateLimitedException) semantic).retryAt()).isEqualTo(retryAt);
@@ -46,15 +46,15 @@ class SemanticFailureTest {
 
   @Test
   void retryAtOnOtherStatusesDoesNotMakeThemRateLimited() {
-    var semantic = new Failure(404, Instant.now()).toSemantic();
+    var semantic = new GitHubRequestFailureException(404, Instant.now()).toSemantic();
 
     assertThat(semantic).isInstanceOf(GitHubNotFoundException.class);
-    assertThat(new Failure(401, Instant.now()).toSemantic())
+    assertThat(new GitHubRequestFailureException(401, Instant.now()).toSemantic())
         .isInstanceOf(GitHubAuthenticationFailedException.class);
-    assertThat(new Failure(413, Instant.now()).toSemantic())
+    assertThat(new GitHubRequestFailureException(413, Instant.now()).toSemantic())
         .isInstanceOf(GitHubResponseTooLargeException.class);
-    assertThat(new Failure(502, Instant.now()).toSemantic())
+    assertThat(new GitHubRequestFailureException(502, Instant.now()).toSemantic())
         .isInstanceOf(GitHubSourceUnavailableException.class);
-    assertThat(new Failure(403).toSemantic()).isInstanceOf(GitHubPermissionDeniedException.class);
+    assertThat(new GitHubRequestFailureException(403).toSemantic()).isInstanceOf(GitHubPermissionDeniedException.class);
   }
 }

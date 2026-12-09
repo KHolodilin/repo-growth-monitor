@@ -2,15 +2,25 @@ package com.kholodilin.collector.integration.github;
 
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Projects GitHub list payloads onto the fields assigned collection needs. */
+@Component
 @RequiredArgsConstructor
-final class GitHubJsonProjector {
+@ConditionalOnProperty(
+    name = {
+      "collector.execution.enabled",
+      "collector.runtime.enabled",
+      "collector.credentials.enabled"
+    },
+    havingValue = "true")
+public final class GitHubJsonProjector {
   private final JsonMapper json;
 
-  JsonNode project(String key, JsonNode raw) {
+  public JsonNode project(String key, JsonNode raw) {
     if (raw.isNull()) {
       return raw;
     }

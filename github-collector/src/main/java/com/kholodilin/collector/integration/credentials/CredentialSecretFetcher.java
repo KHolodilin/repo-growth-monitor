@@ -10,17 +10,19 @@ import com.kholodilin.collector.model.CredentialSecret;
 import com.kholodilin.collector.model.CredentialSecretKey;
 import com.kholodilin.collector.model.CredentialUnavailableException;
 import java.time.Instant;
-import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Repository;
 
 /** Resolves and caches a credential secret for one project mapping. */
+@Repository
 @RequiredArgsConstructor
-final class CredentialSecretFetcher {
+@ConditionalOnProperty(name = "collector.credentials.enabled", havingValue = "true")
+public final class CredentialSecretFetcher {
   private final CredentialCacheStore store;
   private final CredentialResolver resolver;
-  private final Consumer<CredentialProjectKey> allowed;
 
-  CredentialMapping load(CredentialProjectKey project, JobRequest job) {
+  public CredentialMapping load(CredentialProjectKey project, JobRequest job) {
     try {
       CredentialSecret secret = fetch(project, job);
       CredentialSecretKey key = key(project.origin(), secret.lease());
@@ -32,16 +34,16 @@ final class CredentialSecretFetcher {
     }
   }
 
-  CredentialSecret fetch(CredentialProjectKey project, JobRequest job) {
+  public CredentialSecret fetch(CredentialProjectKey project, JobRequest job) {
     try {
-      allowed.accept(project);
+      store.requireAllowed(project);
       CredentialLease lease = resolve(project, job);
       requireMatching(project, lease);
       Instant until = window(lease, job.deadlineAt());
       if (!until.isAfter(store.clock.instant())) {
         throw new CredentialUnavailableException();
       }
-      allowed.accept(project);
+      store.requireAllowed(project);
       return new CredentialSecret(lease, until);
     } catch (RuntimeException error) {
       throw new CredentialUnavailableException();
@@ -76,7 +78,7 @@ final class CredentialSecretFetcher {
     return until;
   }
 
-  static CredentialSecretKey key(String origin, CredentialLease lease) {
+  public static CredentialSecretKey key(String origin, CredentialLease lease) {
     return new CredentialSecretKey(
         origin, lease.authorizationContext(), lease.credentialRef(), lease.credentialVersion());
   }

@@ -1,5 +1,6 @@
 package com.kholodilin.collector.integration.github;
 
+import com.kholodilin.collector.model.GitHubRequestFailureException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -77,9 +78,9 @@ class GitHubResponseExchangeTest {
                 response(403, "{\"message\":\"API rate limit exceeded\"}", new HttpHeaders()),
                 "repository",
                 false))
-        .isInstanceOf(CredentialedGitHubRequest.Failure.class)
+        .isInstanceOf(GitHubRequestFailureException.class)
         .satisfies(error -> {
-          var failure = (CredentialedGitHubRequest.Failure) error;
+          var failure = (GitHubRequestFailureException) error;
           assertThat(failure.status()).isEqualTo(403);
           assertThat(failure.retryAt()).isAfter(Instant.now().plusSeconds(50));
         });
@@ -90,9 +91,9 @@ class GitHubResponseExchangeTest {
     HttpHeaders retryAfter = new HttpHeaders();
     retryAfter.set(HttpHeaders.RETRY_AFTER, "9");
     assertThatThrownBy(() -> exchange.read(response(429, "slow", retryAfter), "repository", false))
-        .isInstanceOf(CredentialedGitHubRequest.Failure.class)
+        .isInstanceOf(GitHubRequestFailureException.class)
         .satisfies(error ->
-            assertThat(((CredentialedGitHubRequest.Failure) error).retryAt())
+            assertThat(((GitHubRequestFailureException) error).retryAt())
                 .isAfterOrEqualTo(Instant.now().plusSeconds(8)));
 
     HttpHeaders reset = new HttpHeaders();
@@ -100,9 +101,9 @@ class GitHubResponseExchangeTest {
     reset.set(GitHubHttp.RATE_LIMIT_REMAINING, "0");
     reset.set(GitHubHttp.RATE_LIMIT_RESET, "2000000000");
     assertThatThrownBy(() -> exchange.read(response(403, "x", reset), "repository", false))
-        .isInstanceOf(CredentialedGitHubRequest.Failure.class)
+        .isInstanceOf(GitHubRequestFailureException.class)
         .satisfies(error ->
-            assertThat(((CredentialedGitHubRequest.Failure) error).retryAt())
+            assertThat(((GitHubRequestFailureException) error).retryAt())
                 .isEqualTo(Instant.ofEpochSecond(2000000000L)));
   }
 
@@ -111,8 +112,8 @@ class GitHubResponseExchangeTest {
     String huge = "x".repeat(settings.maximumPayloadBytes() * 4 + 2);
     assertThatThrownBy(
             () -> exchange.read(response(200, huge, new HttpHeaders()), "repository", false))
-        .isInstanceOf(CredentialedGitHubRequest.Failure.class)
-        .extracting(error -> ((CredentialedGitHubRequest.Failure) error).status())
+        .isInstanceOf(GitHubRequestFailureException.class)
+        .extracting(error -> ((GitHubRequestFailureException) error).status())
         .isEqualTo(HttpStatus.CONTENT_TOO_LARGE.value());
   }
 

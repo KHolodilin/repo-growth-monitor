@@ -2,28 +2,60 @@ package com.kholodilin.collector.integration.github;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.integration.credentials.CredentialCache;
-import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.GitHubSourceUnavailableException;
 import com.kholodilin.collector.util.GitHubHttp;
 import com.kholodilin.collector.util.HttpClients;
 import java.net.URI;
-import lombok.RequiredArgsConstructor;
+import java.util.Objects;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.*;
+import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.*;
 import tools.jackson.databind.json.JsonMapper;
 
 /** GitHub HTTP observation fetch and response projection. No local storage. */
-@RequiredArgsConstructor
+@Component
+@ConditionalOnProperty(
+    name = {
+      "collector.execution.enabled",
+      "collector.runtime.enabled",
+      "collector.credentials.enabled"
+    },
+    havingValue = "true")
 public final class GitHubSourceReader {
-  private final CredentialCache cache;
-  private final CredentialSettings credentials;
   private final ExecutionSettings properties;
-  private final LocalGitHubPacer pacer;
   private final RestClient client;
-  private final JsonMapper json;
+  private final GitHubRequestSessionFactory sessions;
+
+  @Autowired
+  public GitHubSourceReader(ExecutionSettings properties, GitHubRequestSessionFactory sessions) {
+    this(properties, restClient(properties), sessions);
+  }
+
+  private GitHubSourceReader(
+      ExecutionSettings properties, RestClient client, GitHubRequestSessionFactory sessions) {
+    this.properties = Objects.requireNonNull(properties);
+    this.client = Objects.requireNonNull(client);
+    this.sessions = Objects.requireNonNull(sessions);
+  }
+
+  /** Test helper assembling a reader with an explicit session factory graph. */
+  public static GitHubSourceReader forTests(
+      CredentialCache cache,
+      CredentialSettings credentials,
+      ExecutionSettings properties,
+      LocalGitHubPacer pacer,
+      RestClient client,
+      JsonMapper json) {
+    GitHubRequestSessionFactory sessions =
+        new GitHubRequestSessionFactory(
+            cache, pacer, credentials, properties, new GitHubJsonProjector(json), json);
+    return new GitHubSourceReader(properties, client, sessions);
+  }
 
   public static RestClient restClient(ExecutionSettings properties) {
     return HttpClients.noRedirect(properties.requestTimeout(), properties.requestTimeout());
@@ -41,36 +73,32 @@ public final class GitHubSourceReader {
       throw new GitHubSourceUnavailableException();
     }
     String resource = resourceFor(path);
-    var limiter =
-        new GitHubRequestLimiter(
+    var session = sessions.open(trustedOrigin, job, resource);
+    return session
+        .requests()
+        .execute(
             trustedOrigin,
             job,
-            resource,
-            credentials,
-            pacer,
-            properties.requestTimeout().multipliedBy(2).plusSeconds(2));
-    var exchange =
-        new GitHubResponseExchange(properties, json, new GitHubJsonProjector(json), limiter);
-    var requests = new CredentialedGitHubRequest(cache, limiter);
-    return requests.execute(
-        trustedOrigin,
-        job,
-        token -> {
-          var request =
-              client
-                  .method(HttpMethod.valueOf(method))
-                  .uri(URI.create(properties.apiBaseUrl().toString().replaceAll("/+$", "") + path))
-                  .headers(h -> {
-                    h.setBearerAuth(token);
-                    h.set(HttpHeaders.ACCEPT, GitHubHttp.ACCEPT_JSON);
-                    h.set(GitHubHttp.API_VERSION_HEADER, GitHubHttp.API_VERSION);
-                  })
-                  .contentType(MediaType.APPLICATION_JSON);
-          if (body != null) {
-            request.body(body);
-          }
-          return request.exchange((sent, response) -> exchange.read(response, key, optional));
-        });
+            token -> {
+              var request =
+                  client
+                      .method(HttpMethod.valueOf(method))
+                      .uri(
+                          URI.create(
+                              properties.apiBaseUrl().toString().replaceAll("/+$", "") + path))
+                      .headers(
+                          h -> {
+                            h.setBearerAuth(token);
+                            h.set(HttpHeaders.ACCEPT, GitHubHttp.ACCEPT_JSON);
+                            h.set(GitHubHttp.API_VERSION_HEADER, GitHubHttp.API_VERSION);
+                          })
+                      .contentType(MediaType.APPLICATION_JSON);
+              if (body != null) {
+                request.body(body);
+              }
+              return request.exchange(
+                  (sent, response) -> session.exchange().read(response, key, optional));
+            });
   }
 
   private static String resourceFor(String path) {

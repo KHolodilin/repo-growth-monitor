@@ -35,8 +35,16 @@ class AssignedTaskCollectionServiceTest {
           5,
           5 * 1024 * 1024);
   GitHubSourceReader reader = mock(GitHubSourceReader.class);
+
+  static GitHubObservationMapper observationMapper() {
+    return new GitHubObservationMapper(
+        new com.kholodilin.collector.integration.github.RepositoryObservationMapping(),
+        new com.kholodilin.collector.integration.github.IssuePullObservationMapping(),
+        new com.kholodilin.collector.integration.github.ContentObservationMapping(),
+        new com.kholodilin.collector.integration.github.TrafficSearchObservationMapping());
+  }
   AssignedGithubClient github =
-      new AssignedGithubClient(reader, properties, new GitHubObservationMapper(), json);
+      new AssignedGithubClient(reader, properties, observationMapper(), json);
   Map<String, String> fixtures = new ConcurrentHashMap<>();
   List<String> fetchedKeys = Collections.synchronizedList(new ArrayList<>());
   InMemoryObservationStore store;
@@ -183,11 +191,42 @@ class AssignedTaskCollectionServiceTest {
 
   private static AssignedTaskCollectionService newCollector(
       ObservationCheckpoint checkpoint, AssignedGithubClient github) {
-    return new AssignedTaskCollectionService(
-        checkpoint,
-        github,
-        new AccessCheckCollector(checkpoint, github),
-        new SearchTaskCollector(checkpoint, github));
+    AccessCheckCollector access = new AccessCheckCollector(checkpoint, github);
+    SearchTaskCollector searches = new SearchTaskCollector(checkpoint, github);
+    CollectionSnapshotAssembler assembler = new CollectionSnapshotAssembler(checkpoint);
+    // Placeholder dispatcher; replaced after service construction is impossible with finals.
+    // Build handlers via a two-phase approach using TaskTypeDispatcher manual API:
+    TaskTypeDispatcher dispatcher = new TaskTypeDispatcher();
+    AssignedTaskCollectionService service =
+        new AssignedTaskCollectionService(checkpoint, github, assembler, dispatcher);
+    dispatcher
+        .put(com.kholodilin.collector.contracts.CollectorProtocol.TaskType.STATS, service::collectStats)
+        .put(
+            com.kholodilin.collector.contracts.CollectorProtocol.TaskType.GROWTH_EVENTS,
+            service::collectGrowthEvents)
+        .put(
+            com.kholodilin.collector.contracts.CollectorProtocol.TaskType.DISCOVER_REPOSITORIES,
+            service::collectDiscovery)
+        .put(
+            com.kholodilin.collector.contracts.CollectorProtocol.TaskType.CHECK_GITHUB_ACCESS,
+            access::collect)
+        .put(
+            com.kholodilin.collector.contracts.CollectorProtocol.TaskType.TRAFFIC,
+            service::collectTraffic)
+        .put(
+            com.kholodilin.collector.contracts.CollectorProtocol.TaskType.REFERRERS,
+            service::collectPopularSources)
+        .put(
+            com.kholodilin.collector.contracts.CollectorProtocol.TaskType.POPULAR_PATHS,
+            service::collectPopularSources)
+        .put(
+            com.kholodilin.collector.contracts.CollectorProtocol.TaskType.SEARCH_QUERY,
+            searches::collect)
+        .put(
+            com.kholodilin.collector.contracts.CollectorProtocol.TaskType.TOPIC_WATCH,
+            searches::collect)
+        .requireComplete();
+    return service;
   }
 
   @Test
@@ -348,7 +387,7 @@ class AssignedTaskCollectionServiceTest {
             5 * 1024 * 1024);
     return newCollector(
         checkpoint,
-        new AssignedGithubClient(reader, settings, new GitHubObservationMapper(), json));
+        new AssignedGithubClient(reader, settings, observationMapper(), json));
   }
 
   @Test

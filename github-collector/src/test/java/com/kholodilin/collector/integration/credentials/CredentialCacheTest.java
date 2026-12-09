@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.github.benmanes.caffeine.cache.Ticker;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
-import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest.Failure;
+import com.kholodilin.collector.model.GitHubRequestFailureException;
 import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.CredentialUnavailableException;
 import com.kholodilin.collector.model.GitHubAuthenticationFailedException;
@@ -61,6 +61,15 @@ class CredentialCacheTest {
         List.of());
   }
 
+
+  static CredentialCache cache(
+      CredentialResolver resolver, CredentialSettings settings, Clock clock, Ticker ticker) {
+    CredentialCacheStore store = new CredentialCacheStore(settings, clock, ticker);
+    CredentialSecretFetcher fetcher = new CredentialSecretFetcher(store, resolver);
+    CredentialCacheReader reader = new CredentialCacheReader(store, fetcher);
+    return new CredentialCache(store, reader);
+  }
+
   @BeforeEach
   void setup() {
     time = new Time();
@@ -68,7 +77,7 @@ class CredentialCacheTest {
     version = new AtomicInteger(1);
     permits = new AtomicInteger();
     jobs = new ConcurrentHashMap<>();
-    cache = new CredentialCache(this::resolve, properties(100, 1000), time, time);
+    cache = cache(this::resolve, properties(100, 1000), time, time);
   }
 
   JobRequest job(String context) {
@@ -168,7 +177,7 @@ class CredentialCacheTest {
       calls.set(0);
       var job = job("ctx" + expiryFirst);
       var limited =
-          new CredentialCache(
+          cache(
               (o, r) -> {
                 calls.incrementAndGet();
                 Instant until = time.instant().plusSeconds(60);
@@ -193,7 +202,7 @@ class CredentialCacheTest {
 
   @Test
   void boundedCachesEvictAndReloadWithoutMixingProjects() {
-    cache = new CredentialCache(this::resolve, properties(2, 1000), time, time);
+    cache = cache(this::resolve, properties(2, 1000), time, time);
     List<JobRequest> requests = new ArrayList<>();
     for (int i = 0; i < 20; i++) {
       var job = job("project-" + i);
@@ -248,7 +257,7 @@ class CredentialCacheTest {
                   requests.incrementAndGet();
                   if (token.endsWith("1")) {
                     version.set(2);
-                    throw new Failure(401);
+                    throw new GitHubRequestFailureException(401);
                   }
                   return "ok";
                 });
@@ -267,7 +276,7 @@ class CredentialCacheTest {
                         "rgm",
                         job,
                         t -> {
-                          throw new Failure(status);
+                          throw new GitHubRequestFailureException(status);
                         }))
             .isInstanceOf(semantic));
     assertThat(calls).hasValue(2);
@@ -313,7 +322,7 @@ class CredentialCacheTest {
                     token -> {
                       requests.incrementAndGet();
                       version.set(2);
-                      throw new Failure(401);
+                      throw new GitHubRequestFailureException(401);
                     }))
         .isInstanceOf(GitHubAuthenticationFailedException.class);
     assertThat(requests).hasValue(2);
@@ -328,7 +337,7 @@ class CredentialCacheTest {
     var job = job("ctx");
     AtomicBoolean down = new AtomicBoolean();
     cache =
-        new CredentialCache(
+        cache(
             (o, r) -> {
               if (down.get()) {
                 calls.incrementAndGet();
@@ -355,7 +364,7 @@ class CredentialCacheTest {
   void failoverStartsWithAnIndependentEmptyCache() {
     var job = job("ctx");
     var a = cache.get("rgm", job);
-    var nodeB = new CredentialCache(this::resolve, properties(100, 1000), time, time);
+    var nodeB = cache(this::resolve, properties(100, 1000), time, time);
     assertThat(nodeB.mappingSize()).isZero();
     assertThat(nodeB.get("rgm", job)).isEqualTo(a);
     assertThat(calls).hasValue(2);
@@ -370,7 +379,7 @@ class CredentialCacheTest {
     assertThatThrownBy(() -> cache.get("rgm", a))
         .isInstanceOf(CredentialUnavailableException.class);
     assertThat(cache.get("rgm", b)).isNotNull();
-    cache = new CredentialCache(this::resolve, properties(100, 1), time, time);
+    cache = cache(this::resolve, properties(100, 1), time, time);
     var old = cache.get("rgm", a);
     cache.reject("rgm", old);
     version.set(2);
@@ -384,7 +393,7 @@ class CredentialCacheTest {
   void mismatchedAuthorityAndUnscopedOrExpiredJobsNeverYieldTokens() {
     var job = job("ctx");
     cache =
-        new CredentialCache(
+        cache(
             (o, r) ->
                 new CredentialLease(
                     VERSION,
@@ -421,7 +430,7 @@ class CredentialCacheTest {
 
   @Test
   void secretEvictionReloadsThroughAuthorityAndDropsVersionMismatches() {
-    cache = new CredentialCache(this::resolve, properties(1, 1000), time, time);
+    cache = cache(this::resolve, properties(1, 1000), time, time);
     var first = job("keep");
     var second = job("evict-secret");
     cache.get("rgm", first);
@@ -433,7 +442,7 @@ class CredentialCacheTest {
 
     AtomicInteger versions = new AtomicInteger(1);
     cache =
-        new CredentialCache(
+        cache(
             (o, r) -> {
               calls.incrementAndGet();
               int v = versions.getAndIncrement();

@@ -16,18 +16,29 @@ import com.kholodilin.collector.model.github.SearchObservation;
 import com.kholodilin.collector.model.github.SocialPreview;
 import com.kholodilin.collector.model.github.TrafficSeries;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
 /**
  * Converts GitHub {@link JsonNode} responses into typed observation models. No HTTP, queue,
  * checkpoint, service or repository access. Does not expose GitHub wire JSON to Snapshot.
  */
+@Component
+@RequiredArgsConstructor
+@ConditionalOnProperty(
+    name = {
+      "collector.execution.enabled",
+      "collector.runtime.enabled",
+      "collector.credentials.enabled"
+    },
+    havingValue = "true")
 public final class GitHubObservationMapper {
-  private final RepositoryObservationMapping repositories = new RepositoryObservationMapping();
-  private final IssuePullObservationMapping issues = new IssuePullObservationMapping();
-  private final ContentObservationMapping content = new ContentObservationMapping();
-  private final TrafficSearchObservationMapping trafficSearch =
-      new TrafficSearchObservationMapping();
+  private final RepositoryObservationMapping repositories;
+  private final IssuePullObservationMapping issues;
+  private final ContentObservationMapping content;
+  private final TrafficSearchObservationMapping trafficSearch;
 
   public RepositoryObservation repository(JsonNode remote) {
     return repositories.repository(remote);

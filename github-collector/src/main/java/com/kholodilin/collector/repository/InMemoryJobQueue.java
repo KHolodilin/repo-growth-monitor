@@ -1,40 +1,26 @@
 package com.kholodilin.collector.repository;
 
 import com.kholodilin.collector.model.DeliveryError;
-import com.kholodilin.collector.model.InMemoryJobQueueSettings;
 import com.kholodilin.collector.model.LocalJobState;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
-import tools.jackson.databind.json.JsonMapper;
 
 /** Process-local JobQueue. No archive partitions; delivered terminals may be dropped. */
 @Repository
+@RequiredArgsConstructor
+@ConditionalOnProperty(name = "collector.runtime.enabled", havingValue = "true")
 public final class InMemoryJobQueue implements JobQueue {
   private final InMemoryJobStore store;
   private final InMemoryJobAcceptor acceptor;
   private final InMemoryJobLeaseOps leases;
   private final InMemoryJobDeliveryOps deliveries;
   private final InMemoryJobQueries queries;
-
-  public InMemoryJobQueue(
-      int maxJobs, long maxQueueBytes, int maxRequestBytes, Clock clock, JsonMapper json) {
-    Objects.requireNonNull(clock, "clock");
-    Objects.requireNonNull(json, "json");
-    InMemoryJobQueueSettings settings =
-        new InMemoryJobQueueSettings(maxJobs, maxQueueBytes, maxRequestBytes);
-    InMemoryJobStore jobStore = new InMemoryJobStore(clock, json);
-    this.store = jobStore;
-    this.acceptor = new InMemoryJobAcceptor(settings, jobStore);
-    this.leases = new InMemoryJobLeaseOps(settings, jobStore);
-    this.deliveries = new InMemoryJobDeliveryOps(jobStore);
-    this.queries = new InMemoryJobQueries(jobStore);
-  }
 
   @Override
   public Accepted accept(Submission s) {

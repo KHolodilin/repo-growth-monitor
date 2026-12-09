@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.UnaryOperator;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Repository;
  * returns {@code false} without waiting (matches single-executor unit tests).
  */
 @Repository
+@ConditionalOnProperty(name = "collector.runtime.enabled", havingValue = "true")
 public final class InMemoryPersistenceStore implements PersistenceStore {
   private final ConcurrentHashMap<IdempotencyKey, InMemoryPersistenceSlot> slots =
       new ConcurrentHashMap<>();

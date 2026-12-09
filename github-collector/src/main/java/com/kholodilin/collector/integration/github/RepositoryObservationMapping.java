@@ -7,10 +7,20 @@ import com.kholodilin.collector.model.github.RepositoryObservation;
 import com.kholodilin.collector.model.github.RepositoryPage;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
 /** Maps repository list/detail JSON into typed observations. */
-final class RepositoryObservationMapping {
+@Component
+@ConditionalOnProperty(
+    name = {
+      "collector.execution.enabled",
+      "collector.runtime.enabled",
+      "collector.credentials.enabled"
+    },
+    havingValue = "true")
+public final class RepositoryObservationMapping {
   RepositoryObservation repository(JsonNode remote) {
     requireObject(remote);
     Long watchers =

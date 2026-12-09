@@ -4,7 +4,9 @@ import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.DeliveryOutcome;
 import com.kholodilin.collector.model.DeliverySettings;
 import com.kholodilin.collector.util.HttpClients;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -15,12 +17,31 @@ import org.springframework.web.client.RestClient;
  * followed; the service credential is sent only to the configured endpoint. Transport details stay
  * here: callers receive a {@link DeliveryOutcome}.
  */
+@Component
 @Slf4j
-@RequiredArgsConstructor
+@ConditionalOnProperty(
+    name = {
+      "collector.delivery.enabled",
+      "collector.runtime.enabled",
+      "collector.credentials.enabled"
+    },
+    havingValue = "true")
 public final class ResultDeliveryClient {
   private final DeliverySettings delivery;
   private final CredentialSettings credentials;
   private final RestClient client;
+
+  @Autowired
+  public ResultDeliveryClient(DeliverySettings delivery, CredentialSettings credentials) {
+    this(delivery, credentials, restClient(credentials));
+  }
+
+  ResultDeliveryClient(
+      DeliverySettings delivery, CredentialSettings credentials, RestClient client) {
+    this.delivery = delivery;
+    this.credentials = credentials;
+    this.client = client;
+  }
 
   public static RestClient restClient(CredentialSettings credentials) {
     return HttpClients.noRedirect(credentials.connectTimeout(), credentials.readTimeout());

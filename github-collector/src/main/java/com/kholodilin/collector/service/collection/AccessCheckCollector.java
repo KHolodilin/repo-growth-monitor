@@ -13,8 +13,9 @@ import com.kholodilin.collector.model.github.TrafficSeries;
 import com.kholodilin.collector.service.ObservationCheckpoint;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 /**
@@ -25,19 +26,19 @@ import org.springframework.stereotype.Service;
  * parse GitHub JSON or build URLs.
  */
 @Service
+@RequiredArgsConstructor
 @Slf4j
+@ConditionalOnProperty(
+    name = {
+      "collector.execution.enabled",
+      "collector.runtime.enabled",
+      "collector.credentials.enabled"
+    },
+    havingValue = "true")
 public final class AccessCheckCollector {
   private final ObservationCheckpoint checkpoint;
   private final AssignedGithubClient github;
 
-  /**
-   * @param checkpoint per-observation checkpoint store
-   * @param github typed GitHub source client
-   */
-  public AccessCheckCollector(ObservationCheckpoint checkpoint, AssignedGithubClient github) {
-    this.checkpoint = Objects.requireNonNull(checkpoint, "checkpoint");
-    this.github = Objects.requireNonNull(github, "github");
-  }
 
   /**
    * Fills {@link CollectionDraft#accessCheck} for the assigned owner login in {@code

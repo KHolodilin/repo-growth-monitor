@@ -8,18 +8,20 @@ import com.kholodilin.collector.model.CredentialSecret;
 import com.kholodilin.collector.model.CredentialSecretKey;
 import com.kholodilin.collector.model.CredentialUnavailableException;
 import com.kholodilin.collector.model.CredentialVersionChangedException;
-import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Repository;
 
 /** Looks up a live credential lease through the bounded project/secret caches. */
+@Repository
 @RequiredArgsConstructor
-final class CredentialCacheReader {
+@ConditionalOnProperty(name = "collector.credentials.enabled", havingValue = "true")
+public final class CredentialCacheReader {
   private final CredentialCacheStore store;
   private final CredentialSecretFetcher fetcher;
-  private final Consumer<CredentialProjectKey> allowed;
 
-  CredentialLease get(String origin, JobRequest job, CredentialProjectKey project) {
-    allowed.accept(project);
+  public CredentialLease get(String origin, JobRequest job, CredentialProjectKey project) {
+    store.requireAllowed(project);
     // Eviction of a secret may leave a harmless mapping: reload through the authority rather than
     // guessing.
     for (int i = 0; i < 2; i++) {
@@ -33,7 +35,7 @@ final class CredentialCacheReader {
 
   private CredentialLease attempt(String origin, JobRequest job, CredentialProjectKey project) {
     CredentialMapping mapping = store.projects.get(project, p -> fetcher.load(p, job));
-    allowed.accept(project);
+    store.requireAllowed(project);
     if (mapping.secret() == null) {
       throw new CredentialUnavailableException();
     }

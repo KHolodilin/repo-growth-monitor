@@ -28,14 +28,28 @@ class InMemoryJobQueueTest {
   private MutableClock clock;
   private InMemoryJobQueue queue;
 
+
+  private static InMemoryJobQueue queue(
+      int maxJobs, long maxQueueBytes, int maxRequestBytes, Clock clock, JsonMapper json) {
+    var settings = new com.kholodilin.collector.model.InMemoryJobQueueSettings(
+        maxJobs, maxQueueBytes, maxRequestBytes);
+    var store = new InMemoryJobStore(clock, json);
+    return new InMemoryJobQueue(
+        store,
+        new InMemoryJobAcceptor(settings, store),
+        new InMemoryJobLeaseOps(settings, store),
+        new InMemoryJobDeliveryOps(store),
+        new InMemoryJobQueries(store));
+  }
+
   @BeforeEach
   void create() {
     clock = new MutableClock(Instant.parse("2026-06-01T12:00:00Z"));
-    queue = new InMemoryJobQueue(10, 1024 * 1024, 64 * 1024, clock, JSON);
+    queue = queue(10, 1024 * 1024, 64 * 1024, clock, JSON);
   }
 
   private InMemoryJobQueue queue(int maxJobs, long maxQueueBytes, int maxRequestBytes) {
-    return new InMemoryJobQueue(maxJobs, maxQueueBytes, maxRequestBytes, clock, JSON);
+    return queue(maxJobs, maxQueueBytes, maxRequestBytes, clock, JSON);
   }
 
   Submission submission() {

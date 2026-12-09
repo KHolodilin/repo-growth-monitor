@@ -1,5 +1,6 @@
 package com.kholodilin.collector.integration.github;
 
+import com.kholodilin.collector.model.GitHubRequestFailureException;
 import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -77,8 +78,8 @@ class GitHubPermitAcquirerTest {
             },
             (grant, local) -> local);
     assertThatThrownBy(() -> blocked.acquire(key))
-        .isInstanceOf(CredentialedGitHubRequest.Failure.class)
-        .extracting(error -> ((CredentialedGitHubRequest.Failure) error).status())
+        .isInstanceOf(GitHubRequestFailureException.class)
+        .extracting(error -> ((GitHubRequestFailureException) error).status())
         .isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value());
     held.close();
   }
@@ -87,9 +88,9 @@ class GitHubPermitAcquirerTest {
   void shortOrMissingGrantsCloseTheLocalPermitAndMapToFailures() {
     assertThatThrownBy(
             () -> acquirer(pacer(), (action, body) -> null, (grant, local) -> local).acquire(key))
-        .isInstanceOf(CredentialedGitHubRequest.Failure.class)
+        .isInstanceOf(GitHubRequestFailureException.class)
         .satisfies(error ->
-            assertThat(((CredentialedGitHubRequest.Failure) error).status())
+            assertThat(((GitHubRequestFailureException) error).status())
                 .isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value()));
 
     assertThatThrownBy(() ->
@@ -102,9 +103,9 @@ class GitHubPermitAcquirerTest {
                             Instant.now().plusSeconds(5)),
                     (grant, local) -> local)
                 .acquire(key))
-        .isInstanceOf(CredentialedGitHubRequest.Failure.class)
+        .isInstanceOf(GitHubRequestFailureException.class)
         .satisfies(error ->
-            assertThat(((CredentialedGitHubRequest.Failure) error).status())
+            assertThat(((GitHubRequestFailureException) error).status())
                 .isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value()));
 
     assertThatThrownBy(() ->
@@ -115,22 +116,22 @@ class GitHubPermitAcquirerTest {
                     },
                     (grant, local) -> local)
                 .acquire(key))
-        .isInstanceOf(CredentialedGitHubRequest.Failure.class)
+        .isInstanceOf(GitHubRequestFailureException.class)
         .satisfies(error ->
-            assertThat(((CredentialedGitHubRequest.Failure) error).status())
+            assertThat(((GitHubRequestFailureException) error).status())
                 .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE.value()));
 
     assertThatThrownBy(() ->
             acquirer(
                     pacer(),
                     (action, body) -> {
-                      throw new CredentialedGitHubRequest.Failure(HttpStatus.FORBIDDEN.value());
+                      throw new GitHubRequestFailureException(HttpStatus.FORBIDDEN.value());
                     },
                     (grant, local) -> local)
                 .acquire(key))
-        .isInstanceOf(CredentialedGitHubRequest.Failure.class)
+        .isInstanceOf(GitHubRequestFailureException.class)
         .satisfies(error ->
-            assertThat(((CredentialedGitHubRequest.Failure) error).status())
+            assertThat(((GitHubRequestFailureException) error).status())
                 .isEqualTo(HttpStatus.FORBIDDEN.value()));
   }
 

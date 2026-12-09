@@ -51,12 +51,18 @@ class CollectorWiringTest {
 
   @Test
   void recoveryServiceSeesTheExecutionServiceWhenItIsPresent() {
+    // withBean evaluates class-level @ConditionalOnProperty on JobExecutionService.
     runner
-        .withPropertyValues("collector.runtime.enabled=true")
+        .withPropertyValues(
+            "collector.runtime.enabled=true",
+            "collector.execution.enabled=true",
+            "collector.credentials.enabled=true")
         .withBean(
             JobExecutionService.class, () -> org.mockito.Mockito.mock(JobExecutionService.class))
-        .run(context ->
-            assertThat(context.getBean(RecoveryService.class).executionEnabled()).isTrue());
+        .run(context -> {
+          assertThat(context).hasSingleBean(JobExecutionService.class);
+          assertThat(context.getBean(RecoveryService.class).executionEnabled()).isTrue();
+        });
   }
 
   @Test

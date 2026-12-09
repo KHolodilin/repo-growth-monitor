@@ -18,10 +18,20 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
 /** Maps content-oriented GitHub payloads (readme, community, commits, releases, social). */
-final class ContentObservationMapping {
+@Component
+@ConditionalOnProperty(
+    name = {
+      "collector.execution.enabled",
+      "collector.runtime.enabled",
+      "collector.credentials.enabled"
+    },
+    havingValue = "true")
+public final class ContentObservationMapping {
   ContributorPage contributors(JsonNode data, int requestedPageSize) {
     requirePositivePageSize(requestedPageSize);
     JsonNode array = requireArrayNode(data);

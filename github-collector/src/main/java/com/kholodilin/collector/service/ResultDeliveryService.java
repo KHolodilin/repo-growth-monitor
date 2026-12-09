@@ -4,11 +4,13 @@ import com.kholodilin.collector.integration.delivery.ResultDeliveryClient;
 import com.kholodilin.collector.model.DeliveryError;
 import com.kholodilin.collector.model.DeliveryOutcome;
 import com.kholodilin.collector.model.DeliverySettings;
-import com.kholodilin.collector.model.RetryBackoff;
+import com.kholodilin.collector.util.RetryBackoff;
 import com.kholodilin.collector.repository.JobQueue;
 import java.time.Duration;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -16,8 +18,16 @@ import lombok.extern.slf4j.Slf4j;
  * Claims one delivery, hands it to the client and decides acknowledge / retry / dead-letter from
  * the client's outcome.
  */
+@Service
 @Slf4j
 @RequiredArgsConstructor
+@ConditionalOnProperty(
+    name = {
+      "collector.delivery.enabled",
+      "collector.runtime.enabled",
+      "collector.credentials.enabled"
+    },
+    havingValue = "true")
 public final class ResultDeliveryService {
   private final JobQueue queue;
   private final DeliverySettings settings;

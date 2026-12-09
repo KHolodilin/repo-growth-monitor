@@ -13,6 +13,7 @@ import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Repository;
 import org.springframework.stereotype.Service;
 
@@ -374,6 +375,8 @@ class CollectorArchitectureTest {
           .haveSimpleName("JsonObservationFields")
           .or()
           .haveSimpleName("JsonObservationScalars")
+          .or()
+          .haveSimpleName("RetryBackoff")
           .should()
           .resideInAPackage(UTIL)
           .because("cross-cutting helpers live in util, not repository/service/integration");
@@ -397,6 +400,8 @@ class CollectorArchitectureTest {
           .haveSimpleName("JsonObservationFields")
           .orShould()
           .haveSimpleName("JsonObservationScalars")
+          .orShould()
+          .haveSimpleName("RetryBackoff")
           .because("those helpers must live in util");
 
   /** Delivery/credential carriers used across layers live in model. */
@@ -413,6 +418,14 @@ class CollectorArchitectureTest {
           .haveSimpleName("GitHubQuotaKey")
           .or()
           .haveSimpleName("GitHubBudgetGrant")
+          .or()
+          .haveSimpleName("IssuePullActor")
+          .or()
+          .haveSimpleName("LocalGitHubPacerKey")
+          .or()
+          .haveSimpleName("TrafficPrivateVisibility")
+          .or()
+          .haveSimpleName("GitHubRequestFailureException")
           .should()
           .resideInAPackage(MODEL)
           .because("integration DTOs/enums belong in model");
@@ -458,6 +471,26 @@ class CollectorArchitectureTest {
           .beAnnotatedWith(Repository.class)
           .because("InMemory* stores/ops are public @Repository stereotypes");
 
+  /** Credential-cache facade/store/ops are public {@code @Repository} stereotypes. */
+  @ArchTest
+  static final ArchRule credentialCacheCollaboratorsArePublicRepositories =
+      classes()
+          .that()
+          .haveSimpleName("CredentialCache")
+          .or()
+          .haveSimpleName("CredentialCacheStore")
+          .or()
+          .haveSimpleName("CredentialCacheReader")
+          .or()
+          .haveSimpleName("CredentialSecretFetcher")
+          .should()
+          .bePublic()
+          .andShould()
+          .beAnnotatedWith(Repository.class)
+          .andShould()
+          .resideInAPackage(INTEGRATION)
+          .because("CredentialCache* store/ops are public @Repository stereotypes");
+
   /** Repository implementations must not hide nested private types (extract to model/top-level). */
   @ArchTest
   static final ArchRule repositoryHoldsNoPrivateNestedClasses =
@@ -499,4 +532,130 @@ class CollectorArchitectureTest {
           .areAnnotatedWith(Configuration.class)
           .should()
           .resideInAPackage(CONFIGURATION);
+
+  /** Stereotype-annotated service/repository/integration injectables must be public. */
+  @ArchTest
+  static final ArchRule stereotypedInjectablesArePublic =
+      classes()
+          .that()
+          .areAnnotatedWith(Service.class)
+          .or()
+          .areAnnotatedWith(Repository.class)
+          .or()
+          .areAnnotatedWith(Component.class)
+          .and()
+          .resideInAnyPackage(SERVICE, REPOSITORY, INTEGRATION)
+          .should()
+          .bePublic()
+          .because("Spring injectables with stereotypes must be public");
+
+  /** Collection orchestrator collaborators are public {@code @Service} stereotypes. */
+  @ArchTest
+  static final ArchRule collectionCollaboratorsArePublicServices =
+      classes()
+          .that()
+          .resideInAPackage(COLLECTION_SERVICE)
+          .and()
+          .areTopLevelClasses()
+          .and(
+              DescribedPredicate.describe(
+                  "Collector/Assembler/Dispatcher simple name",
+                  c -> {
+                    String n = c.getSimpleName();
+                    return n.endsWith("Collector")
+                        || n.endsWith("Assembler")
+                        || n.endsWith("Dispatcher");
+                  }))
+          .should()
+          .bePublic()
+          .andShould()
+          .beAnnotatedWith(Service.class)
+          .because("collection *Collector/*Assembler/*Dispatcher types are public @Service");
+
+  /** Named service collaborators keep public {@code @Service} stereotypes. */
+  @ArchTest
+  static final ArchRule namedServiceCollaboratorsArePublicServices =
+      classes()
+          .that()
+          .haveSimpleName("JobExecutionService")
+          .or()
+          .haveSimpleName("JobPollExecutor")
+          .or()
+          .haveSimpleName("ResultDeliveryService")
+          .or()
+          .haveSimpleName("RecoveryService")
+          .or()
+          .haveSimpleName("ObservationCheckpoint")
+          .or()
+          .haveSimpleName("CredentialInvalidationService")
+          .or()
+          .haveSimpleName("CollectorJobMetrics")
+          .should()
+          .bePublic()
+          .andShould()
+          .beAnnotatedWith(Service.class)
+          .because("named service collaborators are public @Service stereotypes");
+
+  /** Named integration collaborators keep public {@code @Component} stereotypes. */
+  @ArchTest
+  static final ArchRule namedIntegrationCollaboratorsArePublicComponents =
+      classes()
+          .that()
+          .haveSimpleName("GitHubSourceReader")
+          .or()
+          .haveSimpleName("AssignedGithubClient")
+          .or()
+          .haveSimpleName("GitHubObservationMapper")
+          .or()
+          .haveSimpleName("LocalGitHubPacer")
+          .or()
+          .haveSimpleName("ResultDeliveryClient")
+          .or()
+          .haveSimpleName("GitHubJsonProjector")
+          .or()
+          .haveSimpleName("GitHubRequestSessionFactory")
+          .or()
+          .haveSimpleName("HttpCredentialResolver")
+          .or()
+          .haveSimpleName("RepositoryObservationMapping")
+          .or()
+          .haveSimpleName("IssuePullObservationMapping")
+          .or()
+          .haveSimpleName("ContentObservationMapping")
+          .or()
+          .haveSimpleName("TrafficSearchObservationMapping")
+          .should()
+          .bePublic()
+          .andShould()
+          .beAnnotatedWith(Component.class)
+          .because("named integration collaborators are public @Component stereotypes");
+
+  /**
+   * Service/repository types must not construct sibling {@code @Service}/{@code @Repository}
+   * collaborators with {@code new} — Spring wiring (or a configuration/factory root) owns that.
+   * Configuration and dedicated {@code *Factory} types remain the allowed assembly points.
+   */
+  @ArchTest
+  static final ArchRule servicesAndRepositoriesDoNotNewSiblingStereotypes =
+      noClasses()
+          .that()
+          .resideInAnyPackage(SERVICE, REPOSITORY)
+          .and()
+          .haveSimpleNameNotEndingWith("Factory")
+          .should()
+          .callConstructorWhere(
+              DescribedPredicate.describe(
+                  "constructor of a @Service/@Repository collaborator",
+                  call -> {
+                    var target = call.getTargetOwner();
+                    var origin = call.getOriginOwner();
+                    if (origin.equals(target)) {
+                      return false; // allow this(...) overload chaining
+                    }
+                    return target.isAnnotatedWith(Service.class)
+                        || target.isAnnotatedWith(Repository.class);
+                  }))
+          .because(
+              "service/repository types inject stereotype collaborators; they do not new them");
+
 }

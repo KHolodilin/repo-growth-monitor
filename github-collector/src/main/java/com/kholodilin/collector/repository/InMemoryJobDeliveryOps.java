@@ -10,10 +10,12 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
 /** Delivery claim / ack / retry / dead-letter for process-local jobs. */
 @Repository
+@ConditionalOnProperty(name = "collector.runtime.enabled", havingValue = "true")
 @RequiredArgsConstructor
 public final class InMemoryJobDeliveryOps {
   private final InMemoryJobStore store;

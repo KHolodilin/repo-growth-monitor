@@ -1,5 +1,6 @@
 package com.kholodilin.collector.integration.github;
 
+import com.kholodilin.collector.model.GitHubRequestFailureException;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.util.GitHubHttp;
@@ -17,13 +18,13 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Decodes one GitHub HTTP response into projected observation JSON. */
 @RequiredArgsConstructor
-final class GitHubResponseExchange {
+public final class GitHubResponseExchange {
   private final ExecutionSettings properties;
   private final JsonMapper json;
   private final GitHubJsonProjector projector;
   private final GitHubRequestLimiter limiter;
 
-  JsonNode read(ConvertibleClientHttpResponse response, String key, boolean optional)
+  public JsonNode read(ConvertibleClientHttpResponse response, String key, boolean optional)
       throws IOException {
     int status = response.getStatusCode().value();
     limiter.observe(
@@ -52,14 +53,14 @@ final class GitHubResponseExchange {
     if (optional && status == HttpStatus.FORBIDDEN.value() && retry == null) {
       return json.readTree("null");
     }
-    throw new CredentialedGitHubRequest.Failure(status, retry);
+    throw new GitHubRequestFailureException(status, retry);
   }
 
   private JsonNode successBody(ConvertibleClientHttpResponse response, String key)
       throws IOException {
     byte[] bytes = response.getBody().readNBytes(properties.maximumPayloadBytes() * 4 + 1);
     if (bytes.length > properties.maximumPayloadBytes() * 4) {
-      throw new CredentialedGitHubRequest.Failure(HttpStatus.CONTENT_TOO_LARGE.value());
+      throw new GitHubRequestFailureException(HttpStatus.CONTENT_TOO_LARGE.value());
     }
     JsonNode parsed = bytes.length == 0 ? json.readTree("null") : json.readTree(bytes);
     if (key.equals("contributor-count")) {
