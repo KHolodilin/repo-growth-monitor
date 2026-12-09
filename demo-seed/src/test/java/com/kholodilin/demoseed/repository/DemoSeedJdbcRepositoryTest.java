@@ -1,5 +1,6 @@
 package com.kholodilin.demoseed.repository;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
@@ -109,5 +110,41 @@ class DemoSeedJdbcRepositoryTest {
     verify(prepared).setObject(eq(6), eq(30));
     verify(prepared).setObject(eq(7), eq(LocalDate.of(2026, 3, 9)));
     verify(prepared).executeUpdate();
+  }
+
+  @Test
+  void countReadsThreeTables() throws Exception {
+    Connection connection = mock(Connection.class);
+    Statement statement = mock(Statement.class);
+    when(connection.createStatement()).thenReturn(statement);
+    ResultSet owners = mock(ResultSet.class);
+    ResultSet repos = mock(ResultSet.class);
+    ResultSet logins = mock(ResultSet.class);
+    when(statement.executeQuery(anyString())).thenReturn(owners, repos, logins);
+    when(owners.next()).thenReturn(true);
+    when(repos.next()).thenReturn(true);
+    when(logins.next()).thenReturn(true);
+    when(owners.getLong(1)).thenReturn(34L);
+    when(repos.getLong(1)).thenReturn(71L);
+    when(logins.getLong(1)).thenReturn(5L);
+
+    DemoSeedJdbcRepository.SeedCounts counts = jdbc.count(connection);
+    assertThat(counts.owners()).isEqualTo(34L);
+    assertThat(counts.repositories()).isEqualTo(71L);
+    assertThat(counts.mockLogins()).isEqualTo(5L);
+  }
+
+  @Test
+  void countFailsWhenQueryReturnsNoRow() throws Exception {
+    Connection connection = mock(Connection.class);
+    Statement statement = mock(Statement.class);
+    ResultSet empty = mock(ResultSet.class);
+    when(connection.createStatement()).thenReturn(statement);
+    when(statement.executeQuery(anyString())).thenReturn(empty);
+    when(empty.next()).thenReturn(false);
+
+    assertThatThrownBy(() -> jdbc.count(connection))
+        .isInstanceOf(SQLException.class)
+        .hasMessageContaining("Expected a count row");
   }
 }

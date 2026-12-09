@@ -16,9 +16,7 @@ import com.kholodilin.demoseed.configuration.DemoSeedSettings;
 import com.kholodilin.demoseed.repository.DemoSeedJdbcRepository;
 import com.kholodilin.demoseed.repository.DemoSqlScriptRepository;
 import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
@@ -99,25 +97,18 @@ class DemoSeedServiceTest {
   }
 
   @Test
-  void countReadsThreeTables() throws Exception {
+  void countDelegatesToJdbcRepository() throws Exception {
+    DemoSqlScriptRepository scripts = mock(DemoSqlScriptRepository.class);
+    DemoSeedJdbcRepository jdbc = mock(DemoSeedJdbcRepository.class);
     Connection connection = mock(Connection.class);
-    Statement statement = mock(Statement.class);
-    when(connection.createStatement()).thenReturn(statement);
-    ResultSet owners = mock(ResultSet.class);
-    ResultSet repos = mock(ResultSet.class);
-    ResultSet logins = mock(ResultSet.class);
-    when(statement.executeQuery(anyString())).thenReturn(owners, repos, logins);
-    when(owners.next()).thenReturn(true);
-    when(repos.next()).thenReturn(true);
-    when(logins.next()).thenReturn(true);
-    when(owners.getLong(1)).thenReturn(34L);
-    when(repos.getLong(1)).thenReturn(71L);
-    when(logins.getLong(1)).thenReturn(5L);
+    when(jdbc.count(connection)).thenReturn(new DemoSeedJdbcRepository.SeedCounts(34L, 71L, 5L));
 
-    DemoSeedService.SeedCounts counts = new DemoSeedService().count(connection);
+    DemoSeedService.SeedCounts counts = new DemoSeedService(scripts, jdbc).count(connection);
+
     assertThat(counts.owners()).isEqualTo(34L);
     assertThat(counts.repositories()).isEqualTo(71L);
     assertThat(counts.mockLogins()).isEqualTo(5L);
+    verify(jdbc).count(connection);
   }
 
   @Test
@@ -144,20 +135,6 @@ class DemoSeedServiceTest {
   void scriptsOnlyConstructorWiresDefaultJdbc() {
     DemoSqlScriptRepository scripts = mock(DemoSqlScriptRepository.class);
     assertThat(new DemoSeedService(scripts)).isNotNull();
-  }
-
-  @Test
-  void countFailsWhenQueryReturnsNoRow() throws Exception {
-    Connection connection = mock(Connection.class);
-    Statement statement = mock(Statement.class);
-    ResultSet empty = mock(ResultSet.class);
-    when(connection.createStatement()).thenReturn(statement);
-    when(statement.executeQuery(anyString())).thenReturn(empty);
-    when(empty.next()).thenReturn(false);
-
-    assertThatThrownBy(() -> new DemoSeedService().count(connection))
-        .isInstanceOf(SQLException.class)
-        .hasMessageContaining("Expected a count row");
   }
 
   @Test
