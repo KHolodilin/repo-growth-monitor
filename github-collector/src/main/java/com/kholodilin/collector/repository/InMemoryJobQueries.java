@@ -1,5 +1,7 @@
 package com.kholodilin.collector.repository;
 
+import com.kholodilin.collector.model.InMemoryJobAttemptKey;
+
 import com.kholodilin.collector.model.DeliveryState;
 import com.kholodilin.collector.repository.JobQueue.Accepted;
 import com.kholodilin.collector.repository.JobQueue.Status;

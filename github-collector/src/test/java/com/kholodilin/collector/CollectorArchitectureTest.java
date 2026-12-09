@@ -148,6 +148,8 @@ class CollectorArchitectureTest {
       noClasses()
           .that()
           .resideInAPackage(MODEL)
+          .and()
+          .doNotHaveSimpleName("CollectionDraft")
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage(
@@ -164,7 +166,8 @@ class CollectorArchitectureTest {
               "com.kholodilin.idempotency..",
               "com.kholodilin.collector.contracts..")
           .because(
-              "model holds plain states, errors and settings: no Spring, JSON, HTTP, storage or wire contracts");
+              "model holds plain states, errors and settings: no Spring, JSON, HTTP, storage or wire contracts"
+                  + " (CollectionDraft alone may carry protocol-shaped fields until Snapshot projection)");
 
   @ArchTest
   static final ArchRule serviceKnowsNeitherHttpNorSecurityNorBoundProperties =
@@ -226,6 +229,75 @@ class CollectorArchitectureTest {
           .dependOnClassesThat()
           .resideInAnyPackage(
               "org.springframework.http..", "org.springframework.web..", "jakarta.servlet..");
+
+  /**
+   * Top-level records (DTO carriers) belong only in {@code model}. Nested records on repository
+   * interfaces (queue API carriers) remain allowed; {@code configuration} properties stay in
+   * configuration; wire contracts stay in {@code contracts}.
+   */
+  @ArchTest
+  static final ArchRule topLevelRecordsLiveInModel =
+      classes()
+          .that()
+          .areTopLevelClasses()
+          .and()
+          .areRecords()
+          .and()
+          .resideOutsideOfPackages(CONFIGURATION, ROOT + ".contracts..")
+          .should()
+          .resideInAPackage(MODEL)
+          .because(
+              "top-level records/DTOs belong in model packages, not repository, service, or other layers");
+
+  /**
+   * Repository must not declare standalone top-level record DTOs (nested interface carriers OK).
+   */
+  @ArchTest
+  static final ArchRule repositoryHoldsNoTopLevelRecords =
+      classes()
+          .that()
+          .resideInAPackage(REPOSITORY)
+          .and()
+          .areTopLevelClasses()
+          .should()
+          .notBeRecords()
+          .because("top-level records are model types, not repository types");
+
+  /** Service must not declare standalone top-level record DTOs (nested private helpers OK). */
+  @ArchTest
+  static final ArchRule serviceHoldsNoTopLevelRecords =
+      classes()
+          .that()
+          .resideInAPackage(SERVICE)
+          .and()
+          .areTopLevelClasses()
+          .should()
+          .notBeRecords()
+          .because("top-level records are model types, not service types");
+
+  /**
+   * Mutable assembly carriers ({@code *Draft}, e.g. {@code CollectionDraft}) live only in {@code
+   * model} — never in repository or service packages.
+   */
+  @ArchTest
+  static final ArchRule collectionDraftsLiveInModel =
+      classes()
+          .that()
+          .haveSimpleNameEndingWith("Draft")
+          .and()
+          .areTopLevelClasses()
+          .should()
+          .resideInAPackage(MODEL)
+          .because("collection draft DTOs belong in model packages");
+
+  @ArchTest
+  static final ArchRule repositoryAndServiceHoldNoDraftDtos =
+      noClasses()
+          .that()
+          .resideInAnyPackage(REPOSITORY, SERVICE)
+          .should()
+          .haveSimpleNameEndingWith("Draft")
+          .because("Draft DTOs must not live in repository or service packages");
 
   @ArchTest
   static final ArchRule loggingOnlyUsesJdkAndSlf4j =

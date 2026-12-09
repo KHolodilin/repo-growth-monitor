@@ -1,5 +1,7 @@
 package com.kholodilin.collector.repository;
 
+import com.kholodilin.collector.model.InMemoryJobAttemptKey;
+
 import com.kholodilin.collector.model.DeliveryError;
 import com.kholodilin.collector.model.LocalJobState;
 import java.time.Clock;

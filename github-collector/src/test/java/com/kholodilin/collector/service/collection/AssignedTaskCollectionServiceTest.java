@@ -86,7 +86,7 @@ class AssignedTaskCollectionServiceTest {
     fetchedKeys.clear();
     store = new InMemoryObservationStore(5 * 1024 * 1024);
     checkpoint = new ObservationCheckpoint(store, json);
-    collector = AssignedTaskCollectionService.create(checkpoint, github);
+    collector = newCollector(checkpoint, github);
     context = new CollectionContext("rgm", 1);
     reset(reader);
     when(reader.fetch(
@@ -181,11 +181,19 @@ class AssignedTaskCollectionServiceTest {
     }
   }
 
+  private static AssignedTaskCollectionService newCollector(
+      ObservationCheckpoint checkpoint, AssignedGithubClient github) {
+    return new AssignedTaskCollectionService(
+        checkpoint,
+        github,
+        new AccessCheckCollector(checkpoint, github),
+        new SearchTaskCollector(checkpoint, github));
+  }
+
   @Test
   void incompleteSearchNeverBecomesAFalseMissingRank() {
     var store = new InMemoryObservationStore(5 * 1024 * 1024);
-    var local =
-        AssignedTaskCollectionService.create(new ObservationCheckpoint(store, json), github);
+    var local = newCollector(new ObservationCheckpoint(store, json), github);
     fixtures.put("search", "{\"total_count\":50,\"incomplete_results\":true,\"items\":[]}");
     assertThatThrownBy(() -> local.collect(context, job(TaskType.SEARCH_QUERY)))
         .isInstanceOf(IncompleteObservationException.class);
@@ -338,7 +346,7 @@ class AssignedTaskCollectionServiceTest {
             5,
             maximumPages,
             5 * 1024 * 1024);
-    return AssignedTaskCollectionService.create(
+    return newCollector(
         checkpoint,
         new AssignedGithubClient(reader, settings, new GitHubObservationMapper(), json));
   }

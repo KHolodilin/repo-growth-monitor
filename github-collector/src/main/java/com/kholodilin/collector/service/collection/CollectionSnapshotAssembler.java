@@ -3,6 +3,7 @@ package com.kholodilin.collector.service.collection;
 import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
 import com.kholodilin.collector.model.CollectionContext;
+import com.kholodilin.collector.model.CollectionDraft;
 import com.kholodilin.collector.model.github.IssueObservation;
 import com.kholodilin.collector.model.github.PullObservation;
 import com.kholodilin.collector.model.github.ReleaseObservation;
@@ -11,7 +12,10 @@ import com.kholodilin.collector.service.ObservationCheckpoint;
 import java.time.Instant;
 import java.util.List;
 
-/** Projects a {@link CollectionDraft} onto the collector Snapshot contract. */
+/**
+ * Projects a mutable {@link CollectionDraft} onto the immutable collector {@link Snapshot}
+ * contract, mapping GitHub model types to protocol DTOs.
+ */
 final class CollectionSnapshotAssembler {
   private final ObservationCheckpoint checkpoint;
 

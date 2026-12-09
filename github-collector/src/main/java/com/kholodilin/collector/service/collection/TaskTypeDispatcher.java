@@ -3,11 +3,15 @@ package com.kholodilin.collector.service.collection;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.collector.model.CollectionContext;
+import com.kholodilin.collector.model.CollectionDraft;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
 
-/** Routes an assigned job type to its collection handler. */
+/**
+ * Routes an assigned {@link TaskType} to its collection handler. Fail-closed: every enum constant
+ * must be registered before dispatch.
+ */
 final class TaskTypeDispatcher {
   @FunctionalInterface
   interface Handler {

@@ -1,5 +1,7 @@
 package com.kholodilin.collector.repository;
 
+import com.kholodilin.collector.model.InMemoryJobAttemptKey;
+
 import com.kholodilin.collector.model.AttemptConflictException;
 import com.kholodilin.collector.model.CapacityExceededException;
 import com.kholodilin.collector.model.LocalJobState;

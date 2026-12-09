@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.Metric;
 import com.kholodilin.collector.model.CollectionContext;
+import com.kholodilin.collector.model.CollectionDraft;
 import com.kholodilin.collector.model.github.CommitObservation;
 import com.kholodilin.collector.model.github.CommunityFilesObservation;
 import com.kholodilin.collector.model.github.ContributorPage;

@@ -127,7 +127,8 @@ final class JobPollExecutor {
     }
     queue.complete(
         lease, LocalJobState.SUCCEEDED, delivery.resultId(), delivery.eventId(), payload);
-    log.info("Collect succeeded type={}", job.type());
+    log.info(
+        "Collect succeeded type={} repository={}", job.type(), repositoryGithubId(job));
   }
 
   private void handleFailure(
@@ -224,7 +225,11 @@ final class JobPollExecutor {
     if (!live.get()) {
       return;
     }
-    log.info("Collect failed type={} code={}", job.type(), failure.code());
+    log.error(
+        "Collect failed type={} repository={} code={}",
+        job.type(),
+        repositoryGithubId(job),
+        failure.code());
     var delivery =
         new ResultDelivery(
             CollectorProtocol.VERSION,

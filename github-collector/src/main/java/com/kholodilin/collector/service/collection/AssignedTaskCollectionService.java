@@ -8,6 +8,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.collector.contracts.CollectorProtocol.TrafficDay;
 import com.kholodilin.collector.integration.github.AssignedGithubClient;
 import com.kholodilin.collector.model.CollectionContext;
+import com.kholodilin.collector.model.CollectionDraft;
 import com.kholodilin.collector.model.IncompleteObservationException;
 import com.kholodilin.collector.model.github.CommitObservation;
 import com.kholodilin.collector.model.github.CommunityFilesObservation;
@@ -30,12 +31,21 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
 
 /**
- * Sequences assigned collection with typed GitHub observations and per-key checkpoints. Does not
- * build GitHub URLs or parse GitHub JSON fields. Fills typed {@link Snapshot} contract fields only.
+ * Orchestrates assigned GitHub collection: routes each {@link TaskType} to a typed handler, fills a
+ * {@link CollectionDraft}, then projects a contract {@link Snapshot}.
+ *
+ * <p>Spring {@code @Service} with constructor injection of checkpoint, GitHub client, and sibling
+ * collectors ({@link AccessCheckCollector}, {@link SearchTaskCollector}). Does not build GitHub
+ * URLs or parse GitHub JSON.
  */
+@Service
+@Slf4j
 public final class AssignedTaskCollectionService {
   private final ObservationCheckpoint checkpoint;
   private final AssignedGithubClient github;
@@ -43,22 +53,23 @@ public final class AssignedTaskCollectionService {
   private final TaskTypeDispatcher dispatcher;
 
   /**
-   * Factory for Spring and tests. Keeps the constructor private so SpotBugs does not treat DI of
-   * {@link AssignedGithubClient} as a public mutable-rep store (EI_EXPOSE_REP2). Wired from {@code
-   * configuration.AssignedCollectionConfiguration}.
+   * Wires collaborators for Spring and unit tests. No static factory — inject via this ctor.
+   *
+   * @param checkpoint per-observation checkpoint store
+   * @param github typed GitHub source client
+   * @param accessChecks {@code CHECK_GITHUB_ACCESS} collector
+   * @param searches {@code SEARCH_QUERY} / {@code TOPIC_WATCH} collector
    */
-  public static AssignedTaskCollectionService create(
-      ObservationCheckpoint checkpoint, AssignedGithubClient github) {
-    return new AssignedTaskCollectionService(checkpoint, github);
-  }
-
-  private AssignedTaskCollectionService(
-      ObservationCheckpoint checkpoint, AssignedGithubClient github) {
-    this.checkpoint = java.util.Objects.requireNonNull(checkpoint, "checkpoint");
-    this.github = java.util.Objects.requireNonNull(github, "github");
+  public AssignedTaskCollectionService(
+      ObservationCheckpoint checkpoint,
+      AssignedGithubClient github,
+      AccessCheckCollector accessChecks,
+      SearchTaskCollector searches) {
+    this.checkpoint = Objects.requireNonNull(checkpoint, "checkpoint");
+    this.github = Objects.requireNonNull(github, "github");
+    Objects.requireNonNull(accessChecks, "accessChecks");
+    Objects.requireNonNull(searches, "searches");
     this.snapshots = new CollectionSnapshotAssembler(checkpoint);
-    AccessCheckCollector accessChecks = new AccessCheckCollector(checkpoint, github);
-    SearchTaskCollector searches = new SearchTaskCollector(checkpoint, github);
     this.dispatcher =
         new TaskTypeDispatcher()
             .put(TaskType.STATS, this::collectStats)
@@ -80,12 +91,22 @@ public final class AssignedTaskCollectionService {
     Long uniqueClones;
   }
 
+  /**
+   * Collects one assigned job into a typed {@link Snapshot}. Downstream handlers own task-specific
+   * INFO/ERROR detail; this method logs the dispatch boundary only.
+   */
   public Snapshot collect(CollectionContext context, JobRequest job) {
     String origin = context.trustedOrigin();
+    log.info(
+        "Assigned collect start type={} repository={}",
+        job.type(),
+        job.repository() == null ? null : job.repository().githubId());
     CollectionDraft draft = new CollectionDraft();
     draft.sourceWindowPages = github.maximumPages();
     dispatcher.dispatch(context, origin, job, draft);
-    return snapshots.toSnapshot(context, draft);
+    Snapshot snapshot = snapshots.toSnapshot(context, draft);
+    log.info("Assigned collect complete type={}", job.type());
+    return snapshot;
   }
 
   private void collectStats(

@@ -5,6 +5,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.collector.integration.github.AssignedGithubClient;
 import com.kholodilin.collector.model.CollectionContext;
+import com.kholodilin.collector.model.CollectionDraft;
 import com.kholodilin.collector.model.IncompleteObservationException;
 import com.kholodilin.collector.model.github.RepositoryObservation;
 import com.kholodilin.collector.model.github.RepositoryPage;
@@ -12,34 +13,69 @@ import com.kholodilin.collector.model.github.TrafficSeries;
 import com.kholodilin.collector.service.ObservationCheckpoint;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
 
-/** Collects CHECK_GITHUB_ACCESS observations into a draft. */
-final class AccessCheckCollector {
+/**
+ * {@code CHECK_GITHUB_ACCESS} collector: lists owned repositories and probes traffic endpoints to
+ * classify token reachability into a typed {@link CollectorProtocol.AccessCheckObservation}.
+ *
+ * <p>Spring {@code @Service} with constructor injection of checkpoint + GitHub client. Does not
+ * parse GitHub JSON or build URLs.
+ */
+@Service
+@Slf4j
+public final class AccessCheckCollector {
   private final ObservationCheckpoint checkpoint;
   private final AssignedGithubClient github;
 
-  AccessCheckCollector(ObservationCheckpoint checkpoint, AssignedGithubClient github) {
-    this.checkpoint = checkpoint;
-    this.github = github;
+  /**
+   * @param checkpoint per-observation checkpoint store
+   * @param github typed GitHub source client
+   */
+  public AccessCheckCollector(ObservationCheckpoint checkpoint, AssignedGithubClient github) {
+    this.checkpoint = Objects.requireNonNull(checkpoint, "checkpoint");
+    this.github = Objects.requireNonNull(github, "github");
   }
 
-  void collect(CollectionContext context, String origin, JobRequest job, CollectionDraft draft) {
+  /**
+   * Fills {@link CollectionDraft#accessCheck} for the assigned owner login in {@code
+   * job.parameters().query()}.
+   */
+  public void collect(
+      CollectionContext context, String origin, JobRequest job, CollectionDraft draft) {
     String ownerLogin = job.parameters().query();
+    log.info("Access check start owner={}", ownerLogin);
     List<RepositoryObservation> owned = ownedRepositories(context, origin, job, ownerLogin);
     if (owned.isEmpty()) {
       draft.accessCheck =
           new CollectorProtocol.AccessCheckObservation(
               "NO_REPOS", "Token accepted. Traffic access has not been checked yet.", 0, 0, true);
+      log.info("Access check outcome=NO_REPOS owner={}", ownerLogin);
       return;
     }
     ProbeResult probe = probeTraffic(context, origin, job, owned);
     if (probe.rejected() != null) {
       draft.accessCheck = probe.rejected();
+      log.info(
+          "Access check outcome={} owner={} reposChecked={} trafficOk={}",
+          probe.rejected().outcome(),
+          ownerLogin,
+          probe.rejected().reposChecked(),
+          probe.rejected().trafficOk());
       return;
     }
     draft.accessCheck = classify(probe);
+    log.info(
+        "Access check outcome={} owner={} reposChecked={} trafficOk={}",
+        draft.accessCheck.outcome(),
+        ownerLogin,
+        draft.accessCheck.reposChecked(),
+        draft.accessCheck.trafficOk());
   }
 
+  /** Pages accessible repositories and keeps those owned by {@code ownerLogin}. */
   private List<RepositoryObservation> ownedRepositories(
       CollectionContext context, String origin, JobRequest job, String ownerLogin) {
     List<RepositoryObservation> owned = new ArrayList<>();
@@ -63,11 +99,15 @@ final class AccessCheckCollector {
       }
     }
     if (last != null && last.hasNext()) {
+      log.error(
+          "Access check incomplete owner={} reason=repository_page_budget",
+          ownerLogin);
       throw new IncompleteObservationException();
     }
     return owned;
   }
 
+  /** Probes traffic views for up to three owned repositories. */
   private ProbeResult probeTraffic(
       CollectionContext context, String origin, JobRequest job, List<RepositoryObservation> owned) {
     int trafficOk = 0;
@@ -94,6 +134,10 @@ final class AccessCheckCollector {
         if (isPermissionDenied(ex)) {
           permissionDenied++;
         } else if (!isRateLimited(ex)) {
+          log.error(
+              "Access check probe failed repository={} cause={}",
+              repo.githubId(),
+              ex.toString());
           throw ex;
         }
       }
@@ -101,6 +145,7 @@ final class AccessCheckCollector {
     return new ProbeResult(checked, trafficOk, permissionDenied, null);
   }
 
+  /** Builds a TRAFFIC probe request for one owned repository. */
   private static JobRequest trafficProbe(JobRequest job, RepositoryObservation repo) {
     return new JobRequest(
         job.schemaVersion(),
@@ -117,6 +162,7 @@ final class AccessCheckCollector {
         job.authorization());
   }
 
+  /** Maps hard token rejection into {@code TOKEN_REJECTED}; otherwise returns null. */
   private static CollectorProtocol.AccessCheckObservation classifyFailure(
       RuntimeException ex, int checked, int trafficOk) {
     String message = ex.getMessage() == null ? "" : ex.getMessage().toLowerCase();
@@ -137,6 +183,7 @@ final class AccessCheckCollector {
     return message.contains("rate limit");
   }
 
+  /** Classifies probe tallies into SUCCESS or PARTIAL outcomes. */
   private static CollectorProtocol.AccessCheckObservation classify(ProbeResult probe) {
     if (probe.trafficOk() == probe.checked()) {
       return new CollectorProtocol.AccessCheckObservation(

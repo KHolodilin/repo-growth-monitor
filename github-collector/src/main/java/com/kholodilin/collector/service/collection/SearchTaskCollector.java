@@ -4,21 +4,43 @@ import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.RankedRepository;
 import com.kholodilin.collector.integration.github.AssignedGithubClient;
 import com.kholodilin.collector.model.CollectionContext;
+import com.kholodilin.collector.model.CollectionDraft;
 import com.kholodilin.collector.model.IncompleteObservationException;
 import com.kholodilin.collector.model.github.SearchObservation;
 import com.kholodilin.collector.service.ObservationCheckpoint;
+import java.util.Objects;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
 
-/** Collects SEARCH_QUERY / TOPIC_WATCH observations into a draft. */
-final class SearchTaskCollector {
+/**
+ * {@code SEARCH_QUERY} / {@code TOPIC_WATCH} collector: loads ranked search hits into a draft,
+ * confirming incomplete result sets when the tracked repository is missing.
+ *
+ * <p>Spring {@code @Service} with constructor injection. Does not parse GitHub JSON or build URLs.
+ */
+@Service
+@Slf4j
+public final class SearchTaskCollector {
   private final ObservationCheckpoint checkpoint;
   private final AssignedGithubClient github;
 
-  SearchTaskCollector(ObservationCheckpoint checkpoint, AssignedGithubClient github) {
-    this.checkpoint = checkpoint;
-    this.github = github;
+  /**
+   * @param checkpoint per-observation checkpoint store
+   * @param github typed GitHub source client
+   */
+  public SearchTaskCollector(ObservationCheckpoint checkpoint, AssignedGithubClient github) {
+    this.checkpoint = Objects.requireNonNull(checkpoint, "checkpoint");
+    this.github = Objects.requireNonNull(github, "github");
   }
 
-  void collect(CollectionContext context, String origin, JobRequest job, CollectionDraft draft) {
+  /**
+   * Fills rankings, total results, tracked position, and public-scope flags on {@code draft} for
+   * the assigned search / topic job.
+   */
+  public void collect(
+      CollectionContext context, String origin, JobRequest job, CollectionDraft draft) {
+    String query = job.parameters().query();
+    log.info("Search collect start query={} type={}", query, job.type());
     int limit = job.parameters().resultLimit() == null ? 50 : job.parameters().resultLimit();
     SearchObservation data =
         checkpoint.get(
@@ -47,8 +69,18 @@ final class SearchTaskCollector {
               hit.knownPublic()));
     }
     draft.publicScopeVerified = job.parameters().publicOnly() && data.allPublic();
+    log.info(
+        "Search collect complete query={} total={} rankings={} trackedPosition={}",
+        query,
+        draft.totalResults,
+        draft.rankings.size(),
+        draft.trackedPosition);
   }
 
+  /**
+   * Confirms incomplete or truncated search pages; invalidates checkpoints and fails closed when
+   * confirmation is still incomplete.
+   */
   private SearchObservation confirm(
       CollectionContext context,
       String origin,
@@ -58,6 +90,11 @@ final class SearchTaskCollector {
       int limit) {
     if (data.incompleteResults() || data.items().size() < Math.min(limit, draft.totalResults)) {
       checkpoint.invalidate(context, "search");
+      log.error(
+          "Search incomplete query={} reason=primary_page total={} items={}",
+          job.parameters().query(),
+          draft.totalResults,
+          data.items().size());
       throw new IncompleteObservationException();
     }
     SearchObservation confirmed =
@@ -72,6 +109,11 @@ final class SearchTaskCollector {
         && (confirmed.incompleteResults()
             || confirmed.items().size() < Math.min(limit, draft.totalResults))) {
       checkpoint.invalidate(context, "search-confirmation");
+      log.error(
+          "Search incomplete query={} reason=confirmation_page total={} items={}",
+          job.parameters().query(),
+          draft.totalResults,
+          confirmed.items().size());
       throw new IncompleteObservationException();
     }
     return confirmed;

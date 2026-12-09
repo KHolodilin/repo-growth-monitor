@@ -1,17 +1,16 @@
 package com.kholodilin.collector.configuration;
 
-import com.kholodilin.collector.integration.github.AssignedGithubClient;
-import com.kholodilin.collector.service.ObservationCheckpoint;
+import com.kholodilin.collector.service.collection.AccessCheckCollector;
 import com.kholodilin.collector.service.collection.AssignedTaskCollectionService;
+import com.kholodilin.collector.service.collection.SearchTaskCollector;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.FilterType;
 
 /**
- * Wires {@link AssignedTaskCollectionService} under {@code configuration..} (ArchUnit). Uses {@link
- * AssignedTaskCollectionService#create} so the service keeps a private constructor and avoids
- * public EI_EXPOSE_REP2 on the GitHub client dependency. Conditions match {@link
- * CollectorExecutionConfiguration}.
+ * Registers assigned-collection {@code @Service} beans under {@code configuration..} (ArchUnit).
+ * Conditions match {@link CollectorExecutionConfiguration}.
  */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(
@@ -21,10 +20,15 @@ import org.springframework.context.annotation.Configuration;
       "collector.credentials.enabled"
     },
     havingValue = "true")
-public class AssignedCollectionConfiguration {
-  @Bean
-  AssignedTaskCollectionService assignedTaskCollectionService(
-      ObservationCheckpoint checkpoint, AssignedGithubClient github) {
-    return AssignedTaskCollectionService.create(checkpoint, github);
-  }
-}
+@ComponentScan(
+    basePackageClasses = AssignedTaskCollectionService.class,
+    useDefaultFilters = false,
+    includeFilters =
+        @ComponentScan.Filter(
+            type = FilterType.ASSIGNABLE_TYPE,
+            classes = {
+              AssignedTaskCollectionService.class,
+              AccessCheckCollector.class,
+              SearchTaskCollector.class
+            }))
+public class AssignedCollectionConfiguration {}

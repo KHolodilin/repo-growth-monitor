@@ -4,4 +4,17 @@
   by AtomicLong/AtomicInteger on generation counters; do not re-add blanket skips for that bug.
 -->
 <FindBugsFilter>
+  <!-- Constructor stores Spring-managed collaborators; not a mutable-rep leak. -->
+  <Match>
+    <Class name="com.kholodilin.collector.service.collection.AssignedTaskCollectionService"/>
+    <Bug pattern="EI_EXPOSE_REP2"/>
+  </Match>
+  <Match>
+    <Class name="com.kholodilin.collector.service.collection.AccessCheckCollector"/>
+    <Bug pattern="EI_EXPOSE_REP2"/>
+  </Match>
+  <Match>
+    <Class name="com.kholodilin.collector.service.collection.SearchTaskCollector"/>
+    <Bug pattern="EI_EXPOSE_REP2"/>
+  </Match>
 </FindBugsFilter>
