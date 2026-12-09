@@ -3,17 +3,14 @@ package com.kholodilin.collector.repository;
 import com.kholodilin.collector.model.AttemptConflictException;
 import com.kholodilin.collector.model.CapacityExceededException;
 import com.kholodilin.collector.model.InMemoryJobAttemptKey;
+import com.kholodilin.collector.model.InMemoryJobQueueSettings;
 import com.kholodilin.collector.model.InMemoryQueuedJob;
 import com.kholodilin.collector.model.LocalJobState;
 import com.kholodilin.collector.repository.JobQueue.Accepted;
 import com.kholodilin.collector.repository.JobQueue.Submission;
 import com.kholodilin.collector.util.InMemoryJobSupport;
-import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.locks.ReentrantLock;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -21,16 +18,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 public final class InMemoryJobAcceptor {
-  private final int maxJobs;
-  private final long maxQueueBytes;
-  private final int maxRequestBytes;
-  private final Clock clock;
-  private final AtomicLong ids;
-  private final ConcurrentHashMap<Long, InMemoryQueuedJob> jobs;
-  private final ConcurrentHashMap<InMemoryJobAttemptKey, Long> byAttempt;
-  private final ConcurrentHashMap<UUID, Long> byPublicId;
-  private final ReentrantLock lock;
-  private final AtomicLong totalBytes;
+  private final InMemoryJobQueueSettings settings;
+  private final InMemoryJobStore store;
 
   public Accepted accept(Submission s) {
     InMemoryJobSupport.owner(s.origin());
@@ -40,12 +29,12 @@ public final class InMemoryJobAcceptor {
     java.util.Objects.requireNonNull(s.payload());
     java.util.Objects.requireNonNull(s.deadline());
     int requestBytes = InMemoryJobSupport.utf8(s.payload());
-    if (requestBytes > maxRequestBytes) {
+    if (requestBytes > settings.maxRequestBytes()) {
       throw new CapacityExceededException("Request exceeds maxRequestBytes");
     }
     String digest = InMemoryJobSupport.hash(s.payload(), s.destination(), s.deadline());
     InMemoryJobAttemptKey key = new InMemoryJobAttemptKey(s.origin(), s.attemptId());
-    lock.lock();
+    store.lock.lock();
     try {
       Accepted replay = replay(key, digest, s.jobId());
       if (replay != null) {
@@ -53,16 +42,16 @@ public final class InMemoryJobAcceptor {
       }
       return insert(s, key, digest, requestBytes);
     } finally {
-      lock.unlock();
+      store.lock.unlock();
     }
   }
 
   private Accepted replay(InMemoryJobAttemptKey key, String digest, UUID jobId) {
-    Long existingId = byAttempt.get(key);
+    Long existingId = store.byAttempt.get(key);
     if (existingId == null) {
       return null;
     }
-    InMemoryQueuedJob job = jobs.get(existingId);
+    InMemoryQueuedJob job = store.jobs.get(existingId);
     if (job == null) {
       throw new IllegalStateException("Missing job for attempt identity");
     }
@@ -74,15 +63,15 @@ public final class InMemoryJobAcceptor {
 
   private Accepted insert(
       Submission s, InMemoryJobAttemptKey key, String digest, int requestBytes) {
-    if (jobs.size() >= maxJobs) {
+    if (store.jobs.size() >= settings.maxJobs()) {
       throw new CapacityExceededException("Queue is at maxJobs");
     }
-    if (totalBytes.get() + requestBytes > maxQueueBytes) {
+    if (store.totalBytes.get() + requestBytes > settings.maxQueueBytes()) {
       throw new CapacityExceededException("Queue is at maxQueueBytes");
     }
-    long id = ids.incrementAndGet();
+    long id = store.ids.incrementAndGet();
     UUID publicId = UUID.randomUUID();
-    Instant acceptedAt = clock.instant();
+    Instant acceptedAt = store.clock.instant();
     InMemoryQueuedJob job =
         new InMemoryQueuedJob(
             id,
@@ -96,10 +85,10 @@ public final class InMemoryJobAcceptor {
             s.deadline(),
             acceptedAt,
             requestBytes);
-    jobs.put(id, job);
-    byAttempt.put(key, id);
-    byPublicId.put(publicId, id);
-    totalBytes.addAndGet(requestBytes);
+    store.jobs.put(id, job);
+    store.byAttempt.put(key, id);
+    store.byPublicId.put(publicId, id);
+    store.totalBytes.addAndGet(requestBytes);
     return new Accepted(id, publicId, LocalJobState.READY.name(), false, acceptedAt);
   }
 }

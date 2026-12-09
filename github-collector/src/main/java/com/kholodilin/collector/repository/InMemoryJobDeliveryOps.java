@@ -5,13 +5,10 @@ import com.kholodilin.collector.model.DeliveryState;
 import com.kholodilin.collector.model.InMemoryQueuedJob;
 import com.kholodilin.collector.repository.JobQueue.Delivery;
 import com.kholodilin.collector.util.InMemoryJobSupport;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.locks.ReentrantLock;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -19,16 +16,13 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 public final class InMemoryJobDeliveryOps {
-  private final Clock clock;
-  private final ConcurrentHashMap<Long, InMemoryQueuedJob> jobs;
-  private final ConcurrentHashMap<UUID, Long> byPublicId;
-  private final ReentrantLock lock;
+  private final InMemoryJobStore store;
 
   public Optional<Delivery> claimDelivery(String worker, Duration duration) {
     InMemoryJobSupport.owner(worker);
     long ms = InMemoryJobSupport.millis(duration);
-    Instant now = clock.instant();
-    lock.lock();
+    Instant now = store.clock.instant();
+    store.lock.lock();
     try {
       InMemoryQueuedJob job = claimableDelivery(now);
       if (job == null) {
@@ -49,15 +43,15 @@ public final class InMemoryJobDeliveryOps {
               job.id,
               job.generation.get()));
     } finally {
-      lock.unlock();
+      store.lock.unlock();
     }
   }
 
   public boolean acknowledge(Delivery delivery) {
-    Instant now = clock.instant();
-    lock.lock();
+    Instant now = store.clock.instant();
+    store.lock.lock();
     try {
-      InMemoryQueuedJob job = jobs.get(delivery.jobId());
+      InMemoryQueuedJob job = store.jobs.get(delivery.jobId());
       if (!holdsDelivery(job, delivery, now)) {
         return false;
       }
@@ -66,15 +60,15 @@ public final class InMemoryJobDeliveryOps {
       job.deliveryLockedUntil = null;
       return true;
     } finally {
-      lock.unlock();
+      store.lock.unlock();
     }
   }
 
   public boolean retryDelivery(Delivery delivery, Instant nextAttempt) {
-    Instant now = clock.instant();
-    lock.lock();
+    Instant now = store.clock.instant();
+    store.lock.lock();
     try {
-      InMemoryQueuedJob job = jobs.get(delivery.jobId());
+      InMemoryQueuedJob job = store.jobs.get(delivery.jobId());
       if (!holdsDelivery(job, delivery, now)) {
         return false;
       }
@@ -84,16 +78,16 @@ public final class InMemoryJobDeliveryOps {
       job.deliveryLockedUntil = null;
       return true;
     } finally {
-      lock.unlock();
+      store.lock.unlock();
     }
   }
 
   public boolean deadLetter(Delivery delivery, DeliveryError error) {
     java.util.Objects.requireNonNull(error);
-    Instant now = clock.instant();
-    lock.lock();
+    Instant now = store.clock.instant();
+    store.lock.lock();
     try {
-      InMemoryQueuedJob job = jobs.get(delivery.jobId());
+      InMemoryQueuedJob job = store.jobs.get(delivery.jobId());
       if (!holdsDelivery(job, delivery, now)) {
         return false;
       }
@@ -102,18 +96,18 @@ public final class InMemoryJobDeliveryOps {
       job.deliveryLockedUntil = null;
       return true;
     } finally {
-      lock.unlock();
+      store.lock.unlock();
     }
   }
 
   public boolean confirmDelivery(UUID publicId, String origin, UUID eventId) {
-    lock.lock();
+    store.lock.lock();
     try {
-      Long id = byPublicId.get(publicId);
+      Long id = store.byPublicId.get(publicId);
       if (id == null) {
         return false;
       }
-      InMemoryQueuedJob job = jobs.get(id);
+      InMemoryQueuedJob job = store.jobs.get(id);
       if (job == null
           || !origin.equals(job.origin)
           || job.eventId == null
@@ -126,18 +120,18 @@ public final class InMemoryJobDeliveryOps {
       job.deliveryLockedUntil = null;
       return true;
     } finally {
-      lock.unlock();
+      store.lock.unlock();
     }
   }
 
   public boolean requeueDelivery(UUID publicId, String origin) {
-    lock.lock();
+    store.lock.lock();
     try {
-      Long id = byPublicId.get(publicId);
+      Long id = store.byPublicId.get(publicId);
       if (id == null) {
         return false;
       }
-      InMemoryQueuedJob job = jobs.get(id);
+      InMemoryQueuedJob job = store.jobs.get(id);
       if (job == null || !origin.equals(job.origin)) {
         return false;
       }
@@ -151,13 +145,13 @@ public final class InMemoryJobDeliveryOps {
       job.deliveryNextAttemptAt = Instant.EPOCH;
       return true;
     } finally {
-      lock.unlock();
+      store.lock.unlock();
     }
   }
 
   private InMemoryQueuedJob claimableDelivery(Instant now) {
     InMemoryQueuedJob best = null;
-    for (InMemoryQueuedJob job : jobs.values()) {
+    for (InMemoryQueuedJob job : store.jobs.values()) {
       if (job.deliveryState == null) {
         continue;
       }

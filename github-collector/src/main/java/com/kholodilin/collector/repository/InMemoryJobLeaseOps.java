@@ -2,18 +2,15 @@ package com.kholodilin.collector.repository;
 
 import com.kholodilin.collector.model.CapacityExceededException;
 import com.kholodilin.collector.model.DeliveryState;
+import com.kholodilin.collector.model.InMemoryJobQueueSettings;
 import com.kholodilin.collector.model.InMemoryQueuedJob;
 import com.kholodilin.collector.model.LocalJobState;
 import com.kholodilin.collector.repository.JobQueue.Lease;
 import com.kholodilin.collector.util.InMemoryJobSupport;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.locks.ReentrantLock;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -21,17 +18,14 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 public final class InMemoryJobLeaseOps {
-  private final long maxQueueBytes;
-  private final Clock clock;
-  private final ConcurrentHashMap<Long, InMemoryQueuedJob> jobs;
-  private final ReentrantLock lock;
-  private final AtomicLong totalBytes;
+  private final InMemoryJobQueueSettings settings;
+  private final InMemoryJobStore store;
 
   public Optional<Lease> claim(String worker, Duration duration) {
     InMemoryJobSupport.owner(worker);
     long ms = InMemoryJobSupport.millis(duration);
-    Instant now = clock.instant();
-    lock.lock();
+    Instant now = store.clock.instant();
+    store.lock.lock();
     try {
       InMemoryQueuedJob job = claimable(now);
       if (job == null) {
@@ -53,31 +47,31 @@ public final class InMemoryJobLeaseOps {
               job.publicId,
               job.failures.get()));
     } finally {
-      lock.unlock();
+      store.lock.unlock();
     }
   }
 
   public boolean renew(Lease lease, Duration duration) {
     long ms = InMemoryJobSupport.millis(duration);
-    Instant now = clock.instant();
-    lock.lock();
+    Instant now = store.clock.instant();
+    store.lock.lock();
     try {
-      InMemoryQueuedJob job = jobs.get(lease.id());
+      InMemoryQueuedJob job = store.jobs.get(lease.id());
       if (!holds(job, lease, now)) {
         return false;
       }
       job.lockedUntil = now.plusMillis(ms);
       return true;
     } finally {
-      lock.unlock();
+      store.lock.unlock();
     }
   }
 
   public boolean retry(Lease lease, Instant nextAttempt, boolean countFailure) {
-    Instant now = clock.instant();
-    lock.lock();
+    Instant now = store.clock.instant();
+    store.lock.lock();
     try {
-      InMemoryQueuedJob job = jobs.get(lease.id());
+      InMemoryQueuedJob job = store.jobs.get(lease.id());
       if (!holds(job, lease, now)) {
         return false;
       }
@@ -90,7 +84,7 @@ public final class InMemoryJobLeaseOps {
       }
       return true;
     } finally {
-      lock.unlock();
+      store.lock.unlock();
     }
   }
 
@@ -103,15 +97,15 @@ public final class InMemoryJobLeaseOps {
     java.util.Objects.requireNonNull(resultId);
     java.util.Objects.requireNonNull(eventId);
     java.util.Objects.requireNonNull(payload);
-    Instant now = clock.instant();
+    Instant now = store.clock.instant();
     int bytes = InMemoryJobSupport.utf8(payload);
-    lock.lock();
+    store.lock.lock();
     try {
-      InMemoryQueuedJob job = jobs.get(lease.id());
+      InMemoryQueuedJob job = store.jobs.get(lease.id());
       if (!holds(job, lease, now)) {
         return false;
       }
-      if (totalBytes.get() + bytes > maxQueueBytes) {
+      if (store.totalBytes.get() + bytes > settings.maxQueueBytes()) {
         throw new CapacityExceededException("Result exceeds maxQueueBytes");
       }
       job.state = terminalState;
@@ -127,16 +121,16 @@ public final class InMemoryJobLeaseOps {
       job.deliveryNextAttemptAt = Instant.EPOCH;
       job.deliveryLockedBy = null;
       job.deliveryLockedUntil = null;
-      totalBytes.addAndGet(bytes);
+      store.totalBytes.addAndGet(bytes);
       return true;
     } finally {
-      lock.unlock();
+      store.lock.unlock();
     }
   }
 
   private InMemoryQueuedJob claimable(Instant now) {
     InMemoryQueuedJob best = null;
-    for (InMemoryQueuedJob job : jobs.values()) {
+    for (InMemoryQueuedJob job : store.jobs.values()) {
       boolean ready = job.state.isDue() && !job.nextAttemptAt.isAfter(now);
       boolean expired =
           job.state.isRunning() && job.lockedUntil != null && !job.lockedUntil.isAfter(now);

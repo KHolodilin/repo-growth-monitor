@@ -1,8 +1,7 @@
 package com.kholodilin.collector.repository;
 
 import com.kholodilin.collector.model.DeliveryError;
-import com.kholodilin.collector.model.InMemoryJobAttemptKey;
-import com.kholodilin.collector.model.InMemoryQueuedJob;
+import com.kholodilin.collector.model.InMemoryJobQueueSettings;
 import com.kholodilin.collector.model.LocalJobState;
 import java.time.Clock;
 import java.time.Duration;
@@ -11,17 +10,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.locks.ReentrantLock;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Process-local JobQueue. No archive partitions; delivered terminals may be dropped. */
 @Repository
 public final class InMemoryJobQueue implements JobQueue {
-  private final ConcurrentHashMap<Long, InMemoryQueuedJob> jobs = new ConcurrentHashMap<>();
-  private final AtomicLong totalBytes = new AtomicLong();
+  private final InMemoryJobStore store;
   private final InMemoryJobAcceptor acceptor;
   private final InMemoryJobLeaseOps leases;
   private final InMemoryJobDeliveryOps deliveries;
@@ -29,30 +24,16 @@ public final class InMemoryJobQueue implements JobQueue {
 
   public InMemoryJobQueue(
       int maxJobs, long maxQueueBytes, int maxRequestBytes, Clock clock, JsonMapper json) {
-    if (maxJobs < 1 || maxQueueBytes < 1024 || maxRequestBytes < 256) {
-      throw new IllegalArgumentException("Invalid queue capacity");
-    }
     Objects.requireNonNull(clock, "clock");
     Objects.requireNonNull(json, "json");
-    AtomicLong ids = new AtomicLong();
-    ConcurrentHashMap<InMemoryJobAttemptKey, Long> byAttempt = new ConcurrentHashMap<>();
-    ConcurrentHashMap<UUID, Long> byPublicId = new ConcurrentHashMap<>();
-    ReentrantLock lock = new ReentrantLock();
-    acceptor =
-        new InMemoryJobAcceptor(
-            maxJobs,
-            maxQueueBytes,
-            maxRequestBytes,
-            clock,
-            ids,
-            jobs,
-            byAttempt,
-            byPublicId,
-            lock,
-            totalBytes);
-    leases = new InMemoryJobLeaseOps(maxQueueBytes, clock, jobs, lock, totalBytes);
-    deliveries = new InMemoryJobDeliveryOps(clock, jobs, byPublicId, lock);
-    queries = new InMemoryJobQueries(clock, json, jobs, byAttempt, byPublicId, lock, totalBytes);
+    InMemoryJobQueueSettings settings =
+        new InMemoryJobQueueSettings(maxJobs, maxQueueBytes, maxRequestBytes);
+    InMemoryJobStore jobStore = new InMemoryJobStore(clock, json);
+    this.store = jobStore;
+    this.acceptor = new InMemoryJobAcceptor(settings, jobStore);
+    this.leases = new InMemoryJobLeaseOps(settings, jobStore);
+    this.deliveries = new InMemoryJobDeliveryOps(jobStore);
+    this.queries = new InMemoryJobQueries(jobStore);
   }
 
   @Override
@@ -157,7 +138,7 @@ public final class InMemoryJobQueue implements JobQueue {
   }
 
   public long totalBytes() {
-    return totalBytes.get();
+    return store.totalBytes.get();
   }
 
   public long inFlight() {
@@ -165,7 +146,7 @@ public final class InMemoryJobQueue implements JobQueue {
   }
 
   public int size() {
-    return jobs.size();
+    return store.jobs.size();
   }
 
   /** Test/helper hook to drop all process-local state. */
