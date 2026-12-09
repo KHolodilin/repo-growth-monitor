@@ -10,13 +10,16 @@ import com.kholodilin.demoseed.service.DemoSeedService;
 import java.sql.Connection;
 import java.util.Objects;
 import javax.sql.DataSource;
+import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
 
 /**
- * Test helper: builds demo-seed service/repos with a {@code DataSourceTransactionManager} for
- * per-script {@link org.springframework.transaction.support.TransactionTemplate} commits. Call
- * {@link DemoSeedService#run} (schema wait is skipped when settings use {@code schemaWaitSeconds=0}).
+ * Test helper: builds demo-seed service/repos with Spring {@code @Transactional} proxies on script
+ * executor and config insert. Call {@link DemoSeedService#run} (schema wait is skipped when
+ * settings use {@code schemaWaitSeconds=0}).
  */
 public final class DemoSeedTestSupport {
 
@@ -33,18 +36,31 @@ public final class DemoSeedTestSupport {
     String fixturesDir = properties.normalizedFixturesDir();
     DemoSqlScriptCatalog catalog = new DemoSqlScriptCatalog(bootstrapDir, fixturesDir);
     DemoSqlScriptExecutor executor =
-        new DemoSqlScriptExecutor(dataSource, bootstrapDir, fixturesDir);
+        transactional(
+            new DemoSqlScriptExecutor(dataSource, bootstrapDir, fixturesDir), dataSource);
+    DemoSeedConfigRepository config =
+        transactional(new DemoSeedConfigRepository(dataSource), dataSource);
     return new DemoSeedService(
         catalog,
         new DemoSeedSchemaRepository(dataSource),
         executor,
-        new DemoSeedConfigRepository(dataSource),
-        new DemoSeedCountRepository(dataSource),
-        new DataSourceTransactionManager(dataSource));
+        config,
+        new DemoSeedCountRepository(dataSource));
   }
 
   public static DemoSeedService service(Connection connection) {
     Objects.requireNonNull(connection, "connection");
     return service(new SingleConnectionDataSource(connection, true));
+  }
+
+  @SuppressWarnings("unchecked")
+  private static <T> T transactional(T target, DataSource dataSource) {
+    DataSourceTransactionManager txManager = new DataSourceTransactionManager(dataSource);
+    TransactionInterceptor interceptor =
+        new TransactionInterceptor(txManager, new AnnotationTransactionAttributeSource());
+    ProxyFactory factory = new ProxyFactory(target);
+    factory.setProxyTargetClass(true);
+    factory.addAdvice(interceptor);
+    return (T) factory.getProxy();
   }
 }

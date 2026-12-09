@@ -6,8 +6,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Objects;
 import javax.sql.DataSource;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
@@ -17,6 +16,7 @@ import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.jdbc.datasource.init.ScriptException;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StreamUtils;
 import org.springframework.util.StringUtils;
 
@@ -24,10 +24,9 @@ import org.springframework.util.StringUtils;
  * Applies one classpath SQL script at a time with {@link ResourceDatabasePopulator}. Does not
  * discover or order fixture files. Uses the Spring-managed transaction connection when active.
  */
+@Slf4j
 @Repository
 public class DemoSqlScriptExecutor {
-
-  private static final Logger log = LoggerFactory.getLogger(DemoSqlScriptExecutor.class);
 
   private final DataSource dataSource;
   private final String bootstrapDir;
@@ -50,12 +49,14 @@ public class DemoSqlScriptExecutor {
    * <p>Uses {@link ScriptUtils#EOF_STATEMENT_SEPARATOR} so PostgreSQL {@code DO $$ … $$} bodies
    * that contain {@code ;} are not split by Spring's default separator.
    */
+  @Transactional(rollbackFor = Exception.class)
   public void executeBootstrapScript(String fileName) throws SQLException {
     executeScript(
         new ClassPathResource(DemoSqlClasspath.classpathChild(bootstrapDir, fileName)), fileName);
   }
 
   /** Executes one fixtures classpath script. */
+  @Transactional(rollbackFor = Exception.class)
   public void executeFixtureScript(String fileName) throws SQLException {
     executeScript(
         new ClassPathResource(DemoSqlClasspath.classpathChild(fixturesDir, fileName)), fileName);

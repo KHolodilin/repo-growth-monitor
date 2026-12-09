@@ -5,19 +5,17 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.Objects;
 import javax.sql.DataSource;
+import lombok.NonNull;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 /** Counts seeded catalog rows after fixtures load. */
 @Repository
+@RequiredArgsConstructor
 public class DemoSeedCountRepository {
 
-  private final DataSource dataSource;
-
-  public DemoSeedCountRepository(DataSource dataSource) {
-    this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
-  }
+  @NonNull private final DataSource dataSource;
 
   public SeedCounts count() throws SQLException {
     try (Connection connection = dataSource.getConnection()) {
@@ -30,7 +28,11 @@ public class DemoSeedCountRepository {
       long owners = singleLong(st, "SELECT count(*) FROM github_owner");
       long repos = singleLong(st, "SELECT count(*) FROM repository");
       long logins = singleLong(st, "SELECT count(*) FROM demo_mock_login");
-      return new SeedCounts(owners, repos, logins);
+      return SeedCounts.builder()
+          .owners(owners)
+          .repositories(repos)
+          .mockLogins(logins)
+          .build();
     }
   }
 

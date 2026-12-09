@@ -7,30 +7,25 @@ import java.sql.Statement;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Objects;
 import javax.sql.DataSource;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.NonNull;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
 /** Polls product schema readiness ({@code public.github_owner}). */
+@Slf4j
 @Repository
+@RequiredArgsConstructor
 public class DemoSeedSchemaRepository {
 
-  private static final Logger log = LoggerFactory.getLogger(DemoSeedSchemaRepository.class);
-
-  private final DataSource dataSource;
-  private final Clock clock;
+  @NonNull private final DataSource dataSource;
+  @NonNull private final Clock clock;
 
   @Autowired
   public DemoSeedSchemaRepository(DataSource dataSource) {
     this(dataSource, Clock.systemUTC());
-  }
-
-  public DemoSeedSchemaRepository(DataSource dataSource, Clock clock) {
-    this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
-    this.clock = Objects.requireNonNull(clock, "clock");
   }
 
   /**

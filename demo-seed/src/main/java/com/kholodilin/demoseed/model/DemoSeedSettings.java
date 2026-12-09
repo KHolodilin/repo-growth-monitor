@@ -2,8 +2,10 @@ package com.kholodilin.demoseed.model;
 
 import java.time.LocalDate;
 import java.util.Objects;
+import lombok.Builder;
 
 /** Immutable demo seed parameters (no JDBC — DataSource comes from {@code spring.datasource.*}). */
+@Builder
 public record DemoSeedSettings(
     String preset,
     long seed,
@@ -34,8 +36,16 @@ public record DemoSeedSettings(
       Integer repositoryCount,
       int historyDays,
       LocalDate baseDate) {
-    return new DemoSeedSettings(
-        preset, seed, userCount, ownerCount, repositoryCount, historyDays, baseDate, 0);
+    return DemoSeedSettings.builder()
+        .preset(preset)
+        .seed(seed)
+        .userCount(userCount)
+        .ownerCount(ownerCount)
+        .repositoryCount(repositoryCount)
+        .historyDays(historyDays)
+        .baseDate(baseDate)
+        .schemaWaitSeconds(0)
+        .build();
   }
 
   public static DemoSeedSettings ui(LocalDate baseDate) {

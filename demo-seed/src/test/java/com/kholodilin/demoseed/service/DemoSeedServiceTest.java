@@ -21,10 +21,6 @@ import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.TransactionStatus;
-import org.springframework.transaction.support.SimpleTransactionStatus;
 
 class DemoSeedServiceTest {
 
@@ -175,22 +171,6 @@ class DemoSeedServiceTest {
       DemoSqlScriptExecutor scripts,
       DemoSeedConfigRepository config,
       DemoSeedCountRepository counts) {
-    return new DemoSeedService(catalog, schema, scripts, config, counts, passthroughTxManager());
-  }
-
-  /** Runs callbacks immediately without a real DataSource (unit tests). */
-  private static PlatformTransactionManager passthroughTxManager() {
-    return new PlatformTransactionManager() {
-      @Override
-      public TransactionStatus getTransaction(TransactionDefinition definition) {
-        return new SimpleTransactionStatus();
-      }
-
-      @Override
-      public void commit(TransactionStatus status) {}
-
-      @Override
-      public void rollback(TransactionStatus status) {}
-    };
+    return new DemoSeedService(catalog, schema, scripts, config, counts);
   }
 }

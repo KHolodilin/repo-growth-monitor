@@ -25,11 +25,14 @@ import java.util.List;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
+import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
 
 /**
  * Asserts bootstrap → insertConfig → fixtures fills {@code demo_seed_config} from settings via
- * {@code NamedParameterJdbcTemplate}, each step in its own {@code TransactionTemplate} TX.
+ * {@code NamedParameterJdbcTemplate}, each repo step in its own {@code @Transactional}.
  */
 class DemoSeedServiceLoadConfigTest {
 
@@ -93,13 +96,26 @@ class DemoSeedServiceLoadConfigTest {
     String bootstrapDir = properties.normalizedBootstrapDir();
     String fixturesDir = properties.normalizedFixturesDir();
     DemoSqlScriptExecutor executor =
-        new DemoSqlScriptExecutor(dataSource, bootstrapDir, fixturesDir);
+        transactional(
+            new DemoSqlScriptExecutor(dataSource, bootstrapDir, fixturesDir), dataSource);
+    DemoSeedConfigRepository config =
+        transactional(new DemoSeedConfigRepository(dataSource), dataSource);
     return new DemoSeedService(
         catalog,
         new DemoSeedSchemaRepository(dataSource),
         executor,
-        new DemoSeedConfigRepository(dataSource),
-        counts,
-        new DataSourceTransactionManager(dataSource));
+        config,
+        counts);
+  }
+
+  @SuppressWarnings("unchecked")
+  private static <T> T transactional(T target, DataSource dataSource) {
+    DataSourceTransactionManager txManager = new DataSourceTransactionManager(dataSource);
+    TransactionInterceptor interceptor =
+        new TransactionInterceptor(txManager, new AnnotationTransactionAttributeSource());
+    ProxyFactory factory = new ProxyFactory(target);
+    factory.setProxyTargetClass(true);
+    factory.addAdvice(interceptor);
+    return (T) factory.getProxy();
   }
 }
