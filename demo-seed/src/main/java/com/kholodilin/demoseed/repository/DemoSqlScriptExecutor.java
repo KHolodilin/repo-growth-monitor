@@ -7,8 +7,6 @@ import java.sql.SQLException;
 import java.util.Objects;
 import javax.sql.DataSource;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.jdbc.datasource.DataSourceUtils;
@@ -23,46 +21,33 @@ import org.springframework.util.StringUtils;
 /**
  * Applies one classpath SQL script at a time with {@link ResourceDatabasePopulator}. Does not
  * discover or order fixture files. Uses the Spring-managed transaction connection when active.
+ * Caller supplies the classpath directory (e.g. bootstrap / fixtures from properties).
  */
 @Slf4j
 @Repository
 public class DemoSqlScriptExecutor {
 
   private final DataSource dataSource;
-  private final String bootstrapDir;
-  private final String fixturesDir;
 
-  /** Boot injects {@code DataSource} and {@code demo-seed.bootstrap-dir} / {@code fixtures-dir}. */
-  @Autowired
-  public DemoSqlScriptExecutor(
-      DataSource dataSource,
-      @Value("${demo-seed.bootstrap-dir:fixtures/bootstrap/}") String bootstrapDir,
-      @Value("${demo-seed.fixtures-dir:fixtures/demo/}") String fixturesDir) {
+  public DemoSqlScriptExecutor(DataSource dataSource) {
     this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
-    this.bootstrapDir = DemoSqlClasspath.normalizeDir(bootstrapDir);
-    this.fixturesDir = DemoSqlClasspath.normalizeDir(fixturesDir);
   }
 
   /**
-   * Executes one bootstrap classpath script via {@link ResourceDatabasePopulator}.
+   * Executes one classpath script under {@code dir} named {@code resource}.
    *
    * <p>Uses {@link ScriptUtils#EOF_STATEMENT_SEPARATOR} so PostgreSQL {@code DO $$ … $$} bodies
    * that contain {@code ;} are not split by Spring's default separator.
    */
   @Transactional(rollbackFor = Exception.class)
-  public void executeBootstrapScript(String fileName) throws SQLException {
-    executeScript(
-        new ClassPathResource(DemoSqlClasspath.classpathChild(bootstrapDir, fileName)), fileName);
+  public void execute(String dir, String resource) throws SQLException {
+    String fileName = Objects.requireNonNull(resource, "resource");
+    String classpath =
+        DemoSqlClasspath.classpathChild(DemoSqlClasspath.normalizeDir(dir), fileName);
+    apply(new ClassPathResource(classpath), fileName);
   }
 
-  /** Executes one fixtures classpath script. */
-  @Transactional(rollbackFor = Exception.class)
-  public void executeFixtureScript(String fileName) throws SQLException {
-    executeScript(
-        new ClassPathResource(DemoSqlClasspath.classpathChild(fixturesDir, fileName)), fileName);
-  }
-
-  public void executeScript(Resource script, String scriptName) throws SQLException {
+  private void apply(Resource script, String scriptName) throws SQLException {
     String name = StringUtils.hasText(scriptName) ? scriptName : String.valueOf(script);
     log.info("SQL script start: {}", name);
     log.debug("SQL script resource: {}", script);

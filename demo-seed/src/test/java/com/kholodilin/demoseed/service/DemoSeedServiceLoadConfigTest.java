@@ -93,12 +93,10 @@ class DemoSeedServiceLoadConfigTest {
   private static DemoSeedService transactionalService(
       DataSource dataSource, DemoSqlScriptCatalog catalog, DemoSeedCountRepository counts) {
     DemoSeedProperties properties = new DemoSeedProperties();
-    String bootstrapDir = properties.normalizedBootstrapDir();
-    String fixturesDir = properties.normalizedFixturesDir();
     DemoSqlScriptExecutor executor =
-        transactional(
-            new DemoSqlScriptExecutor(dataSource, bootstrapDir, fixturesDir), dataSource);
+        transactional(new DemoSqlScriptExecutor(dataSource), dataSource);
     return new DemoSeedService(
+        properties,
         catalog,
         new DemoSeedSchemaRepository(dataSource),
         executor,

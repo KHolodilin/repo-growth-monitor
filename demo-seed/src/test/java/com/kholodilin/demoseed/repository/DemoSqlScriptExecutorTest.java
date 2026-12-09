@@ -16,14 +16,15 @@ import org.junit.jupiter.api.Test;
 class DemoSqlScriptExecutorTest {
 
   @Test
-  void blankFixturesDirRejected() {
+  void blankDirRejected() {
     DataSource dataSource = mock(DataSource.class);
-    assertThatThrownBy(() -> new DemoSqlScriptExecutor(dataSource, "fixtures/bootstrap/", "  "))
+    DemoSqlScriptExecutor executor = new DemoSqlScriptExecutor(dataSource);
+    assertThatThrownBy(() -> executor.execute("  ", "01-first.sql"))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
-  void executeFixtureScriptRunsClasspathResourceViaSpringPopulator() throws Exception {
+  void executeRunsClasspathResourceViaSpringPopulator() throws Exception {
     DataSource dataSource = mock(DataSource.class);
     Connection connection = mock(Connection.class);
     Statement statement = mock(Statement.class);
@@ -33,15 +34,14 @@ class DemoSqlScriptExecutorTest {
     when(statement.getUpdateCount()).thenReturn(-1);
     when(statement.getMoreResults()).thenReturn(false);
 
-    DemoSqlScriptExecutor discovery =
-        new DemoSqlScriptExecutor(dataSource, "fixtures/bootstrap/", "fixtures/demo-discovery/");
-    discovery.executeFixtureScript("01-first.sql");
+    DemoSqlScriptExecutor discovery = new DemoSqlScriptExecutor(dataSource);
+    discovery.execute("fixtures/demo-discovery/", "01-first.sql");
 
     verify(statement).execute(anyString());
   }
 
   @Test
-  void executeBootstrapScriptRunsClasspathResource() throws Exception {
+  void executeRunsBootstrapClasspathResource() throws Exception {
     DataSource dataSource = mock(DataSource.class);
     Connection connection = mock(Connection.class);
     Statement statement = mock(Statement.class);
@@ -51,15 +51,14 @@ class DemoSqlScriptExecutorTest {
     when(statement.getUpdateCount()).thenReturn(-1);
     when(statement.getMoreResults()).thenReturn(false);
 
-    DemoSqlScriptExecutor executor =
-        new DemoSqlScriptExecutor(dataSource, "fixtures/bootstrap/", "fixtures/demo/");
-    executor.executeBootstrapScript("00-config-schema.sql");
+    DemoSqlScriptExecutor executor = new DemoSqlScriptExecutor(dataSource);
+    executor.execute("fixtures/bootstrap/", "00-config-schema.sql");
 
     verify(statement).execute(anyString());
   }
 
   @Test
-  void executeFixtureScriptWrapsScriptFailures() throws Exception {
+  void executeWrapsScriptFailures() throws Exception {
     DataSource dataSource = mock(DataSource.class);
     Connection connection = mock(Connection.class);
     Statement statement = mock(Statement.class);
@@ -67,9 +66,8 @@ class DemoSqlScriptExecutorTest {
     when(connection.createStatement()).thenReturn(statement);
     doThrow(new SQLException("boom")).when(statement).execute(anyString());
 
-    DemoSqlScriptExecutor executor =
-        new DemoSqlScriptExecutor(dataSource, "fixtures/bootstrap/", "fixtures/demo/");
-    assertThatThrownBy(() -> executor.executeFixtureScript("00-params.sql"))
+    DemoSqlScriptExecutor executor = new DemoSqlScriptExecutor(dataSource);
+    assertThatThrownBy(() -> executor.execute("fixtures/demo/", "00-params.sql"))
         .isInstanceOf(SQLException.class)
         .hasMessageContaining("Failed in 00-params.sql");
   }

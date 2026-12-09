@@ -75,15 +75,14 @@ class DemoSeedFailureLoggingTest {
     when(statement.getUpdateCount()).thenReturn(-1);
     when(statement.getMoreResults()).thenReturn(false);
 
-    DemoSqlScriptExecutor executor =
-        new DemoSqlScriptExecutor(dataSource, "fixtures/bootstrap/", "fixtures/demo-discovery/");
-    executor.executeFixtureScript("01-first.sql");
+    DemoSqlScriptExecutor executor = new DemoSqlScriptExecutor(dataSource);
+    executor.execute("fixtures/demo-discovery/", "01-first.sql");
 
     assertThat(messages(executorLogs, Level.INFO))
         .contains("SQL script start: 01-first.sql", "SQL script finish: 01-first.sql");
 
     doThrow(new SQLException("boom")).when(statement).execute(anyString());
-    assertThatThrownBy(() -> executor.executeFixtureScript("01-first.sql"))
+    assertThatThrownBy(() -> executor.execute("fixtures/demo-discovery/", "01-first.sql"))
         .isInstanceOf(SQLException.class);
 
     ILoggingEvent error = last(executorLogs, Level.ERROR);

@@ -1,5 +1,6 @@
 package com.kholodilin.demoseed.service;
 
+import com.kholodilin.demoseed.configuration.DemoSeedProperties;
 import com.kholodilin.demoseed.model.DemoSeedSettings;
 import com.kholodilin.demoseed.model.SeedCounts;
 import com.kholodilin.demoseed.repository.DemoSeedConfigRepository;
@@ -16,13 +17,14 @@ import org.springframework.stereotype.Service;
  * Oneshot orchestrator: {@link #run} is the only public API. Schema wait (optional), then each
  * bootstrap script, {@code insertConfig}, and each fixture script (script apply is
  * {@code @Transactional} per call; config insert is a single statement), then catalog counts.
- * Repositories own JDBC resources.
+ * Repositories own JDBC resources. Script directories come from {@link DemoSeedProperties}.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class DemoSeedService {
 
+  private final DemoSeedProperties properties;
   private final DemoSqlScriptCatalog catalog;
   private final DemoSeedSchemaRepository schema;
   private final DemoSqlScriptExecutor scripts;
@@ -48,10 +50,11 @@ public class DemoSeedService {
       }
     }
 
+    String bootstrapDir = properties.normalizedBootstrapDir();
     for (String file : catalog.listBootstrapScripts()) {
       log.info("demo-seed: script start (bootstrap) {}", file);
       try {
-        scripts.executeBootstrapScript(file);
+        scripts.execute(bootstrapDir, file);
         log.info("demo-seed: script finish (bootstrap) {}", file);
       } catch (Exception ex) {
         log.error("demo-seed: script failed (bootstrap) {}", file, ex);
@@ -68,10 +71,11 @@ public class DemoSeedService {
       throw ex;
     }
 
+    String fixturesDir = properties.normalizedFixturesDir();
     for (String file : catalog.listFixtureScripts()) {
       log.info("demo-seed: script start (fixtures) {}", file);
       try {
-        scripts.executeFixtureScript(file);
+        scripts.execute(fixturesDir, file);
         log.info("demo-seed: script finish (fixtures) {}", file);
       } catch (Exception ex) {
         log.error("demo-seed: script failed (fixtures) {}", file, ex);

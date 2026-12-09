@@ -36,9 +36,9 @@ public final class DemoSeedTestSupport {
     String fixturesDir = properties.normalizedFixturesDir();
     DemoSqlScriptCatalog catalog = new DemoSqlScriptCatalog(bootstrapDir, fixturesDir);
     DemoSqlScriptExecutor executor =
-        transactional(
-            new DemoSqlScriptExecutor(dataSource, bootstrapDir, fixturesDir), dataSource);
+        transactional(new DemoSqlScriptExecutor(dataSource), dataSource);
     return new DemoSeedService(
+        properties,
         catalog,
         new DemoSeedSchemaRepository(dataSource),
         executor,
