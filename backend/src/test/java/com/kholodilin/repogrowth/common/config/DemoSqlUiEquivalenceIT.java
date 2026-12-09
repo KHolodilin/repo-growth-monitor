@@ -42,6 +42,26 @@ class DemoSqlUiEquivalenceIT extends AbstractPostgresTest {
                 .query(String.class)
                 .single())
         .isEqualTo(DemoUiIds.OWNER_LOGIN);
+    // Insert order: northstar → orbit → quasar → … (clean Docker volume ⇒ ids 1/2/3 for E2E).
+    long northstarId =
+        jdbc.sql("SELECT id FROM github_owner WHERE login = :login")
+            .param("login", DemoUiIds.OWNER_LOGIN)
+            .query(Long.class)
+            .single();
+    long orbitId =
+        jdbc.sql("SELECT id FROM github_owner WHERE login = :login")
+            .param("login", DemoUiIds.ORBIT_OWNER_LOGIN)
+            .query(Long.class)
+            .single();
+    long quasarId =
+        jdbc.sql("SELECT id FROM github_owner WHERE login = :login")
+            .param("login", DemoUiIds.QUASAR_OWNER_LOGIN)
+            .query(Long.class)
+            .single();
+    long minOwnerId = jdbc.sql("SELECT min(id) FROM github_owner").query(Long.class).single();
+    assertThat(northstarId).isEqualTo(minOwnerId);
+    assertThat(northstarId).isLessThan(orbitId);
+    assertThat(orbitId).isLessThan(quasarId);
     assertThat(
             jdbc.sql(
                     """
