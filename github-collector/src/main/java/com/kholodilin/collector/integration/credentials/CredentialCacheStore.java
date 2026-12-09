@@ -19,14 +19,14 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.stereotype.Repository;
+import org.springframework.stereotype.Component;
 
 /**
  * Shared mutable credential-cache state. Ops collaborators take this holder instead of a long
  * parameter list of maps and settings.
  */
 @Slf4j
-@Repository
+@Component
 @ConditionalOnProperty(name = "collector.credentials.enabled", havingValue = "true")
 public final class CredentialCacheStore {
   final Cache<CredentialProjectKey, CredentialMapping> projects;

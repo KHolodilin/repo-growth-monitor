@@ -1,14 +1,14 @@
 package com.kholodilin.collector.integration.github;
 
+import com.kholodilin.collector.configuration.CollectorRestClientConfiguration;
 import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.CredentialUnavailableException;
-import com.kholodilin.collector.util.HttpClients;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -28,16 +28,9 @@ public final class GitHubBudgetClient {
   private final CredentialSettings settings;
   private final RestClient client;
 
-  @Autowired
-  public GitHubBudgetClient(CredentialSettings settings) {
-    this(
-        settings,
-        HttpClients.noRedirect(
-            Objects.requireNonNull(settings, "settings").connectTimeout(),
-            settings.readTimeout()));
-  }
-
-  GitHubBudgetClient(CredentialSettings settings, RestClient client) {
+  public GitHubBudgetClient(
+      CredentialSettings settings,
+      @Qualifier(CollectorRestClientConfiguration.CREDENTIAL_REST_CLIENT) RestClient client) {
     this.settings = Objects.requireNonNull(settings, "settings");
     this.client = Objects.requireNonNull(client, "client");
   }

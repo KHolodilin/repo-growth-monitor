@@ -12,8 +12,8 @@ import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.GitHubQuotaKey;
 import com.kholodilin.collector.model.GitHubRequestFailureException;
 import com.kholodilin.collector.model.PacingSettings;
+import com.kholodilin.collector.configuration.NoRedirectRestClient;
 import com.kholodilin.collector.util.GitHubHttp;
-import com.kholodilin.collector.util.HttpClients;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -118,7 +118,8 @@ class GitHubRequestLimiterTest {
   private GitHubRequestLimiter limiter(CredentialSettings settings) {
     GitHubBudgetClient budget =
         new GitHubBudgetClient(
-            settings, HttpClients.noRedirect(settings.connectTimeout(), settings.readTimeout()));
+            settings,
+            NoRedirectRestClient.create(settings.connectTimeout(), settings.readTimeout()));
     GitHubPermitAcquirer acquirer = new GitHubPermitAcquirer(pacer, budget, execution());
     return new GitHubRequestLimiter(acquirer, new GitHubRateLimitObserver(), budget);
   }

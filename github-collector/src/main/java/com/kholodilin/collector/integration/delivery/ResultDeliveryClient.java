@@ -1,15 +1,16 @@
 package com.kholodilin.collector.integration.delivery;
 
+import com.kholodilin.collector.configuration.CollectorRestClientConfiguration;
 import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.DeliveryOutcome;
 import com.kholodilin.collector.model.DeliverySettings;
-import com.kholodilin.collector.util.HttpClients;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.stereotype.Component;
+import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 /**
@@ -31,20 +32,13 @@ public final class ResultDeliveryClient {
   private final CredentialSettings credentials;
   private final RestClient client;
 
-  @Autowired
-  public ResultDeliveryClient(DeliverySettings delivery, CredentialSettings credentials) {
-    this(delivery, credentials, restClient(credentials));
-  }
-
-  ResultDeliveryClient(
-      DeliverySettings delivery, CredentialSettings credentials, RestClient client) {
-    this.delivery = delivery;
-    this.credentials = credentials;
-    this.client = client;
-  }
-
-  public static RestClient restClient(CredentialSettings credentials) {
-    return HttpClients.noRedirect(credentials.connectTimeout(), credentials.readTimeout());
+  public ResultDeliveryClient(
+      DeliverySettings delivery,
+      CredentialSettings credentials,
+      @Qualifier(CollectorRestClientConfiguration.CREDENTIAL_REST_CLIENT) RestClient client) {
+    this.delivery = Objects.requireNonNull(delivery, "delivery");
+    this.credentials = Objects.requireNonNull(credentials, "credentials");
+    this.client = Objects.requireNonNull(client, "client");
   }
 
   public DeliveryOutcome deliver(String origin, String destinationRef, String payload) {

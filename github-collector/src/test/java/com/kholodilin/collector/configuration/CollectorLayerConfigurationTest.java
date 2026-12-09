@@ -34,7 +34,8 @@ class CollectorLayerConfigurationTest {
   @Test
   void credentialConfigurationRegistersResolverCacheAndInvalidation() {
     new ApplicationContextRunner()
-        .withUserConfiguration(CollectorCredentialConfiguration.class)
+        .withUserConfiguration(
+            CollectorCredentialConfiguration.class, CollectorRestClientConfiguration.class)
         .withPropertyValues(
             "collector.credentials.enabled=true",
             "collector.credentials.allow-http=true",
@@ -83,7 +84,8 @@ class CollectorLayerConfigurationTest {
     new ApplicationContextRunner()
         .withBean(JobQueue.class, () -> queue)
         .withBean(CredentialSettings.class, () -> credentials)
-        .withUserConfiguration(CollectorDeliveryConfiguration.class)
+        .withUserConfiguration(
+            CollectorDeliveryConfiguration.class, CollectorRestClientConfiguration.class)
         .withPropertyValues(
             "collector.delivery.enabled=true",
             "collector.runtime.enabled=true",

@@ -75,7 +75,10 @@ class ResultDeliveryClientTest {
             new RetrySettings(3, Duration.ofSeconds(1), Duration.ofSeconds(5), 2.0, 0.0),
             List.of(new DeliverySettings.Destination("rgm-results", "rgm", endpoint)));
     return new ResultDeliveryClient(
-        delivery, credentials, ResultDeliveryClient.restClient(credentials));
+        delivery,
+        credentials,
+        com.kholodilin.collector.configuration.NoRedirectRestClient.create(
+            credentials.connectTimeout(), credentials.readTimeout()));
   }
 
   @Test

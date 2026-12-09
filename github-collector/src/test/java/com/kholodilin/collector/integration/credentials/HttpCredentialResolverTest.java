@@ -65,20 +65,29 @@ class HttpCredentialResolverTest {
       var request = new CredentialRequest(VERSION, UUID.randomUUID(), UUID.randomUUID());
       var properties = settings(URI.create(endpoint.toString()), serviceToken);
       assertThat(
-              new HttpCredentialResolver(properties, HttpCredentialResolver.restClient(properties))
+              new HttpCredentialResolver(
+                      properties,
+                      com.kholodilin.collector.configuration.NoRedirectRestClient.create(
+                          properties.connectTimeout(), properties.readTimeout()))
                   .resolve("rgm", request))
           .isEqualTo(lease);
       assertThat(auth).hasValue("Bearer " + serviceToken);
       var redirect = settings(URI.create(endpoint + "/redirect"), serviceToken);
       assertThatThrownBy(() ->
-              new HttpCredentialResolver(redirect, HttpCredentialResolver.restClient(redirect))
+              new HttpCredentialResolver(
+                      redirect,
+                      com.kholodilin.collector.configuration.NoRedirectRestClient.create(
+                          redirect.connectTimeout(), redirect.readTimeout()))
                   .resolve("rgm", request))
           .isInstanceOf(CredentialUnavailableException.class)
           .hasNoCause()
           .hasMessageNotContaining(serviceToken);
       assertThat(leaks).hasValue(0);
       assertThatThrownBy(() ->
-              new HttpCredentialResolver(properties, HttpCredentialResolver.restClient(properties))
+              new HttpCredentialResolver(
+                      properties,
+                      com.kholodilin.collector.configuration.NoRedirectRestClient.create(
+                          properties.connectTimeout(), properties.readTimeout()))
                   .resolve("untrusted", request))
           .isInstanceOf(CredentialUnavailableException.class);
     } finally {

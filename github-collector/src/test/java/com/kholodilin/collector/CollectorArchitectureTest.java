@@ -371,8 +371,6 @@ class CollectorArchitectureTest {
           .or()
           .haveSimpleName("InMemoryJobSupport")
           .or()
-          .haveSimpleName("HttpClients")
-          .or()
           .haveSimpleName("GitHubHttp")
           .or()
           .haveSimpleName("JsonObservationFields")
@@ -474,9 +472,20 @@ class CollectorArchitectureTest {
           .beAnnotatedWith(Repository.class)
           .because("InMemory* stores/ops are public @Repository stereotypes");
 
-  /** Credential-cache facade/store/ops are public {@code @Repository} stereotypes. */
+  /** Integration Spring beans use {@code @Component} only — never {@code @Service}/{@code @Repository}. */
   @ArchTest
-  static final ArchRule credentialCacheCollaboratorsArePublicRepositories =
+  static final ArchRule integrationBeansUseComponentOnly =
+      noClasses()
+          .that()
+          .resideInAPackage(INTEGRATION)
+          .should()
+          .beAnnotatedWith(Service.class)
+          .orShould()
+          .beAnnotatedWith(Repository.class)
+          .because("integration beans are @Component only");
+
+  @ArchTest
+  static final ArchRule credentialCacheCollaboratorsArePublicComponents =
       classes()
           .that()
           .haveSimpleName("CredentialCache")
@@ -489,10 +498,10 @@ class CollectorArchitectureTest {
           .should()
           .bePublic()
           .andShould()
-          .beAnnotatedWith(Repository.class)
+          .beAnnotatedWith(Component.class)
           .andShould()
           .resideInAPackage(INTEGRATION)
-          .because("CredentialCache* store/ops are public @Repository stereotypes");
+          .because("CredentialCache* collaborators are public @Component stereotypes");
 
   /** Repository implementations must not hide nested private types (extract to model/top-level). */
   @ArchTest
@@ -629,6 +638,14 @@ class CollectorArchitectureTest {
           .haveSimpleName("CredentialedGitHubRequest")
           .or()
           .haveSimpleName("HttpCredentialResolver")
+          .or()
+          .haveSimpleName("CredentialCache")
+          .or()
+          .haveSimpleName("CredentialCacheStore")
+          .or()
+          .haveSimpleName("CredentialCacheReader")
+          .or()
+          .haveSimpleName("CredentialSecretFetcher")
           .or()
           .haveSimpleName("RepositoryObservationMapping")
           .or()

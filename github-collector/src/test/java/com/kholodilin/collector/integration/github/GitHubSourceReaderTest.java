@@ -131,7 +131,7 @@ class GitHubSourceReaderTest {
     var budget =
         new GitHubBudgetClient(
             credentials,
-            com.kholodilin.collector.util.HttpClients.noRedirect(
+            com.kholodilin.collector.configuration.NoRedirectRestClient.create(
                 credentials.connectTimeout(), credentials.readTimeout()));
     var limiter =
         new GitHubRequestLimiter(
@@ -143,7 +143,12 @@ class GitHubSourceReaderTest {
     var requests = new CredentialedGitHubRequest(cache, limiter);
     reader =
         new GitHubSourceReader(
-            execution, GitHubSourceReader.restClient(execution), requests, exchange, limiter);
+            execution,
+            com.kholodilin.collector.configuration.NoRedirectRestClient.create(
+                execution.requestTimeout(), execution.requestTimeout()),
+            requests,
+            exchange,
+            limiter);
   }
 
   void respond(HttpExchange exchange, int status, String text) throws java.io.IOException {

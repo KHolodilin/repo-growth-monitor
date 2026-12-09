@@ -1,4 +1,4 @@
-package com.kholodilin.collector.util;
+package com.kholodilin.collector.configuration;
 
 import java.io.IOException;
 import java.net.HttpURLConnection;
@@ -6,11 +6,11 @@ import java.time.Duration;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
-/** Shared outbound HTTP client policy: bounded timeouts, and never follow redirects. */
-public final class HttpClients {
-  private HttpClients() {}
+/** Test-only RestClient builder mirroring {@code CollectorRestClientConfiguration} policy. */
+public final class NoRedirectRestClient {
+  private NoRedirectRestClient() {}
 
-  public static RestClient noRedirect(Duration connectTimeout, Duration readTimeout) {
+  public static RestClient create(Duration connectTimeout, Duration readTimeout) {
     var factory =
         new SimpleClientHttpRequestFactory() {
           @Override

@@ -1,14 +1,14 @@
 package com.kholodilin.collector.integration.github;
 
+import com.kholodilin.collector.configuration.CollectorRestClientConfiguration;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.GitHubSourceUnavailableException;
 import com.kholodilin.collector.util.GitHubHttp;
-import com.kholodilin.collector.util.HttpClients;
 import java.net.URI;
 import java.util.Objects;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.*;
 import org.springframework.stereotype.Component;
@@ -31,18 +31,9 @@ public final class GitHubSourceReader {
   private final GitHubResponseExchange exchange;
   private final GitHubRequestLimiter limiter;
 
-  @Autowired
   public GitHubSourceReader(
       ExecutionSettings properties,
-      CredentialedGitHubRequest requests,
-      GitHubResponseExchange exchange,
-      GitHubRequestLimiter limiter) {
-    this(properties, restClient(properties), requests, exchange, limiter);
-  }
-
-  GitHubSourceReader(
-      ExecutionSettings properties,
-      RestClient client,
+      @Qualifier(CollectorRestClientConfiguration.GITHUB_API_REST_CLIENT) RestClient client,
       CredentialedGitHubRequest requests,
       GitHubResponseExchange exchange,
       GitHubRequestLimiter limiter) {
@@ -51,10 +42,6 @@ public final class GitHubSourceReader {
     this.requests = Objects.requireNonNull(requests);
     this.exchange = Objects.requireNonNull(exchange);
     this.limiter = Objects.requireNonNull(limiter);
-  }
-
-  public static RestClient restClient(ExecutionSettings properties) {
-    return HttpClients.noRedirect(properties.requestTimeout(), properties.requestTimeout());
   }
 
   public JsonNode fetch(

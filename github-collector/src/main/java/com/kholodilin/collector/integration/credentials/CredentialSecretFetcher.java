@@ -13,11 +13,11 @@ import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.stereotype.Repository;
+import org.springframework.stereotype.Component;
 
 /** Resolves and caches a credential secret for one project mapping. */
 @Slf4j
-@Repository
+@Component
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "collector.credentials.enabled", havingValue = "true")
 public final class CredentialSecretFetcher {

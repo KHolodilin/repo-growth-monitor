@@ -46,6 +46,7 @@ class ExecutionLayerWiringTest {
                               "node-service-secret-0123456789012345"))))
           .withUserConfiguration(
               CollectorMemoryConfiguration.class,
+              CollectorRestClientConfiguration.class,
               CollectorExecutionConfiguration.class,
               AssignedCollectionConfiguration.class)
           .withPropertyValues(

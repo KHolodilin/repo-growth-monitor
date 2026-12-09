@@ -1,11 +1,11 @@
 package com.kholodilin.collector.integration.credentials;
 
+import com.kholodilin.collector.configuration.CollectorRestClientConfiguration;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.CredentialUnavailableException;
-import com.kholodilin.collector.util.HttpClients;
 import java.util.Objects;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.*;
 import org.springframework.stereotype.Component;
@@ -21,18 +21,11 @@ public final class HttpCredentialResolver implements CredentialResolver {
   private final CredentialSettings settings;
   private final RestClient client;
 
-  @Autowired
-  public HttpCredentialResolver(CredentialSettings settings) {
-    this(settings, restClient(Objects.requireNonNull(settings, "settings")));
-  }
-
-  public HttpCredentialResolver(CredentialSettings settings, RestClient client) {
+  public HttpCredentialResolver(
+      CredentialSettings settings,
+      @Qualifier(CollectorRestClientConfiguration.CREDENTIAL_REST_CLIENT) RestClient client) {
     this.settings = Objects.requireNonNull(settings, "settings");
     this.client = Objects.requireNonNull(client, "client");
-  }
-
-  public static RestClient restClient(CredentialSettings settings) {
-    return HttpClients.noRedirect(settings.connectTimeout(), settings.readTimeout());
   }
 
   @Override
@@ -51,13 +44,14 @@ public final class HttpCredentialResolver implements CredentialResolver {
           .headers(h -> h.setBearerAuth(authority.serviceToken()))
           .contentType(MediaType.APPLICATION_JSON)
           .body(request)
-          .exchange((sent, response) -> {
-            if (response.getStatusCode().value() != HttpStatus.OK.value())
-              throw new CredentialUnavailableException();
-            var lease = response.bodyTo(CredentialLease.class);
-            if (lease == null) throw new CredentialUnavailableException();
-            return lease;
-          });
+          .exchange(
+              (sent, response) -> {
+                if (response.getStatusCode().value() != HttpStatus.OK.value())
+                  throw new CredentialUnavailableException();
+                var lease = response.bodyTo(CredentialLease.class);
+                if (lease == null) throw new CredentialUnavailableException();
+                return lease;
+              });
     } catch (RuntimeException error) {
       throw new CredentialUnavailableException();
     }

@@ -10,10 +10,10 @@ import com.kholodilin.collector.model.CredentialUnavailableException;
 import com.kholodilin.collector.model.CredentialVersionChangedException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.stereotype.Repository;
+import org.springframework.stereotype.Component;
 
 /** Looks up a live credential lease through the bounded project/secret caches. */
-@Repository
+@Component
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "collector.credentials.enabled", havingValue = "true")
 public final class CredentialCacheReader {
