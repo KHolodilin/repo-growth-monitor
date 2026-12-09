@@ -20,8 +20,8 @@ import org.springframework.util.StringUtils;
 
 /**
  * Applies one classpath SQL script at a time with {@link ResourceDatabasePopulator}. Does not
- * discover or order fixture files. Uses the Spring-managed transaction connection when active.
- * Caller supplies the classpath directory (e.g. bootstrap / fixtures from properties).
+ * discover or order scripts. Caller supplies the full classpath location from {@link
+ * DemoSqlScriptScanner#list}.
  */
 @Slf4j
 @Repository
@@ -34,17 +34,19 @@ public class DemoSqlScriptExecutor {
   }
 
   /**
-   * Executes one classpath script under {@code dir} named {@code resource}.
+   * Executes one classpath script at {@code fullPath}.
    *
    * <p>Uses {@link ScriptUtils#EOF_STATEMENT_SEPARATOR} so PostgreSQL {@code DO $$ … $$} bodies
    * that contain {@code ;} are not split by Spring's default separator.
    */
   @Transactional(rollbackFor = Exception.class)
-  public void execute(String dir, String resource) throws SQLException {
-    String fileName = Objects.requireNonNull(resource, "resource");
-    String classpath =
-        DemoSqlClasspath.classpathChild(DemoSqlClasspath.normalizeDir(dir), fileName);
-    apply(new ClassPathResource(classpath), fileName);
+  public void execute(String fullPath) throws SQLException {
+    Objects.requireNonNull(fullPath, "fullPath");
+    if (!StringUtils.hasText(fullPath)) {
+      throw new IllegalArgumentException("fullPath required");
+    }
+    String classpath = StringUtils.cleanPath(fullPath.trim());
+    apply(new ClassPathResource(classpath), classpath);
   }
 
   private void apply(Resource script, String scriptName) throws SQLException {

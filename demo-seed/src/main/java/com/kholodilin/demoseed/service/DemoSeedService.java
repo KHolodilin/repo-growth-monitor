@@ -6,8 +6,8 @@ import com.kholodilin.demoseed.model.SeedCounts;
 import com.kholodilin.demoseed.repository.DemoSeedConfigRepository;
 import com.kholodilin.demoseed.repository.DemoSeedCountRepository;
 import com.kholodilin.demoseed.repository.DemoSeedSchemaRepository;
-import com.kholodilin.demoseed.repository.DemoSqlScriptCatalog;
 import com.kholodilin.demoseed.repository.DemoSqlScriptExecutor;
+import com.kholodilin.demoseed.repository.DemoSqlScriptScanner;
 import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,7 +17,8 @@ import org.springframework.stereotype.Service;
  * Oneshot orchestrator: {@link #run} is the only public API. Schema wait (optional), then each
  * bootstrap script, {@code insertConfig}, and each fixture script (script apply is
  * {@code @Transactional} per call; config insert is a single statement), then catalog counts.
- * Repositories own JDBC resources. Script directories come from {@link DemoSeedProperties}.
+ * Repositories own JDBC resources. Script directories come from {@link DemoSeedProperties}; scanner
+ * returns full classpath paths that the executor runs.
  */
 @Slf4j
 @Service
@@ -25,7 +26,7 @@ import org.springframework.stereotype.Service;
 public class DemoSeedService {
 
   private final DemoSeedProperties properties;
-  private final DemoSqlScriptCatalog catalog;
+  private final DemoSqlScriptScanner scanner;
   private final DemoSeedSchemaRepository schema;
   private final DemoSqlScriptExecutor scripts;
   private final DemoSeedConfigRepository config;
@@ -50,14 +51,13 @@ public class DemoSeedService {
       }
     }
 
-    String bootstrapDir = properties.normalizedBootstrapDir();
-    for (String file : catalog.list(bootstrapDir)) {
-      log.info("demo-seed: script start (bootstrap) {}", file);
+    for (String path : scanner.list(properties.normalizedBootstrapDir())) {
+      log.info("demo-seed: script start (bootstrap) {}", path);
       try {
-        scripts.execute(bootstrapDir, file);
-        log.info("demo-seed: script finish (bootstrap) {}", file);
+        scripts.execute(path);
+        log.info("demo-seed: script finish (bootstrap) {}", path);
       } catch (Exception ex) {
-        log.error("demo-seed: script failed (bootstrap) {}", file, ex);
+        log.error("demo-seed: script failed (bootstrap) {}", path, ex);
         throw ex;
       }
     }
@@ -71,14 +71,13 @@ public class DemoSeedService {
       throw ex;
     }
 
-    String fixturesDir = properties.normalizedFixturesDir();
-    for (String file : catalog.list(fixturesDir)) {
-      log.info("demo-seed: script start (fixtures) {}", file);
+    for (String path : scanner.list(properties.normalizedFixturesDir())) {
+      log.info("demo-seed: script start (fixtures) {}", path);
       try {
-        scripts.execute(fixturesDir, file);
-        log.info("demo-seed: script finish (fixtures) {}", file);
+        scripts.execute(path);
+        log.info("demo-seed: script finish (fixtures) {}", path);
       } catch (Exception ex) {
-        log.error("demo-seed: script failed (fixtures) {}", file, ex);
+        log.error("demo-seed: script failed (fixtures) {}", path, ex);
         throw ex;
       }
     }

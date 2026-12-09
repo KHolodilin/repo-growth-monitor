@@ -4,8 +4,8 @@ import com.kholodilin.demoseed.configuration.DemoSeedProperties;
 import com.kholodilin.demoseed.repository.DemoSeedConfigRepository;
 import com.kholodilin.demoseed.repository.DemoSeedCountRepository;
 import com.kholodilin.demoseed.repository.DemoSeedSchemaRepository;
-import com.kholodilin.demoseed.repository.DemoSqlScriptCatalog;
 import com.kholodilin.demoseed.repository.DemoSqlScriptExecutor;
+import com.kholodilin.demoseed.repository.DemoSqlScriptScanner;
 import com.kholodilin.demoseed.service.DemoSeedService;
 import java.sql.Connection;
 import java.util.Objects;
@@ -32,12 +32,12 @@ public final class DemoSeedTestSupport {
   public static DemoSeedService service(DataSource dataSource, DemoSeedProperties properties) {
     Objects.requireNonNull(dataSource, "dataSource");
     Objects.requireNonNull(properties, "properties");
-    DemoSqlScriptCatalog catalog = new DemoSqlScriptCatalog();
+    DemoSqlScriptScanner scanner = new DemoSqlScriptScanner();
     DemoSqlScriptExecutor executor =
         transactional(new DemoSqlScriptExecutor(dataSource), dataSource);
     return new DemoSeedService(
         properties,
-        catalog,
+        scanner,
         new DemoSeedSchemaRepository(dataSource),
         executor,
         new DemoSeedConfigRepository(dataSource),

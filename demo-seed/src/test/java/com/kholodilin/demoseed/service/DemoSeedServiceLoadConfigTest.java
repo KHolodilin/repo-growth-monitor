@@ -15,8 +15,8 @@ import com.kholodilin.demoseed.model.SeedCounts;
 import com.kholodilin.demoseed.repository.DemoSeedConfigRepository;
 import com.kholodilin.demoseed.repository.DemoSeedCountRepository;
 import com.kholodilin.demoseed.repository.DemoSeedSchemaRepository;
-import com.kholodilin.demoseed.repository.DemoSqlScriptCatalog;
 import com.kholodilin.demoseed.repository.DemoSqlScriptExecutor;
+import com.kholodilin.demoseed.repository.DemoSqlScriptScanner;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
@@ -52,14 +52,15 @@ class DemoSeedServiceLoadConfigTest {
     when(insert.executeUpdate()).thenReturn(1);
 
     DemoSeedProperties properties = new DemoSeedProperties();
-    DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
-    when(catalog.list(properties.normalizedBootstrapDir()))
-        .thenReturn(List.of("00-config-schema.sql"));
-    when(catalog.list(properties.normalizedFixturesDir())).thenReturn(List.of("05-users.sql"));
+    String bootstrapDir = properties.normalizedBootstrapDir();
+    String fixturesDir = properties.normalizedFixturesDir();
+    DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
+    when(scanner.list(bootstrapDir)).thenReturn(List.of(bootstrapDir + "/00-config-schema.sql"));
+    when(scanner.list(fixturesDir)).thenReturn(List.of(fixturesDir + "/05-users.sql"));
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     when(counts.count()).thenReturn(new SeedCounts(1L, 1L, 1L));
 
-    DemoSeedService service = transactionalService(dataSource, properties, catalog, counts);
+    DemoSeedService service = transactionalService(dataSource, properties, scanner, counts);
 
     LocalDate baseDate = LocalDate.of(2026, 6, 1);
     DemoSeedSettings settings =
@@ -80,8 +81,8 @@ class DemoSeedServiceLoadConfigTest {
     order.verify(insert).executeUpdate();
     order.verify(connection).createStatement();
 
-    verify(catalog).list(properties.normalizedBootstrapDir());
-    verify(catalog).list(properties.normalizedFixturesDir());
+    verify(scanner).list(bootstrapDir);
+    verify(scanner).list(fixturesDir);
     verify(counts).count();
     assertThat(settings.preset()).isEqualTo("generated");
     assertThat(settings.seed()).isEqualTo(42L);
@@ -95,13 +96,13 @@ class DemoSeedServiceLoadConfigTest {
   private static DemoSeedService transactionalService(
       DataSource dataSource,
       DemoSeedProperties properties,
-      DemoSqlScriptCatalog catalog,
+      DemoSqlScriptScanner scanner,
       DemoSeedCountRepository counts) {
     DemoSqlScriptExecutor executor =
         transactional(new DemoSqlScriptExecutor(dataSource), dataSource);
     return new DemoSeedService(
         properties,
-        catalog,
+        scanner,
         new DemoSeedSchemaRepository(dataSource),
         executor,
         new DemoSeedConfigRepository(dataSource),

@@ -36,22 +36,22 @@ import org.springframework.core.io.support.ResourcePatternResolver;
 class DemoSeedFailureLoggingTest {
 
   private ListAppender<ILoggingEvent> executorLogs;
-  private ListAppender<ILoggingEvent> catalogLogs;
+  private ListAppender<ILoggingEvent> scannerLogs;
   private ListAppender<ILoggingEvent> configLogs;
   private ListAppender<ILoggingEvent> schemaLogs;
   private Logger executorLogger;
-  private Logger catalogLogger;
+  private Logger scannerLogger;
   private Logger configLogger;
   private Logger schemaLogger;
 
   @BeforeEach
   void attachAppenders() {
     executorLogger = (Logger) LoggerFactory.getLogger(DemoSqlScriptExecutor.class);
-    catalogLogger = (Logger) LoggerFactory.getLogger(DemoSqlScriptCatalog.class);
+    scannerLogger = (Logger) LoggerFactory.getLogger(DemoSqlScriptScanner.class);
     configLogger = (Logger) LoggerFactory.getLogger(DemoSeedConfigRepository.class);
     schemaLogger = (Logger) LoggerFactory.getLogger(DemoSeedSchemaRepository.class);
     executorLogs = attach(executorLogger);
-    catalogLogs = attach(catalogLogger);
+    scannerLogs = attach(scannerLogger);
     configLogs = attach(configLogger);
     schemaLogs = attach(schemaLogger);
   }
@@ -59,7 +59,7 @@ class DemoSeedFailureLoggingTest {
   @AfterEach
   void detachAppenders() {
     executorLogger.detachAppender(executorLogs);
-    catalogLogger.detachAppender(catalogLogs);
+    scannerLogger.detachAppender(scannerLogs);
     configLogger.detachAppender(configLogs);
     schemaLogger.detachAppender(schemaLogs);
   }
@@ -76,17 +76,17 @@ class DemoSeedFailureLoggingTest {
     when(statement.getMoreResults()).thenReturn(false);
 
     DemoSqlScriptExecutor executor = new DemoSqlScriptExecutor(dataSource);
-    executor.execute("fixtures/demo-discovery/", "01-first.sql");
+    String path = "fixtures/demo-discovery/01-first.sql";
+    executor.execute(path);
 
     assertThat(messages(executorLogs, Level.INFO))
-        .contains("SQL script start: 01-first.sql", "SQL script finish: 01-first.sql");
+        .contains("SQL script start: " + path, "SQL script finish: " + path);
 
     doThrow(new SQLException("boom")).when(statement).execute(anyString());
-    assertThatThrownBy(() -> executor.execute("fixtures/demo-discovery/", "01-first.sql"))
-        .isInstanceOf(SQLException.class);
+    assertThatThrownBy(() -> executor.execute(path)).isInstanceOf(SQLException.class);
 
     ILoggingEvent error = last(executorLogs, Level.ERROR);
-    assertThat(error.getFormattedMessage()).contains("SQL script failed: 01-first.sql");
+    assertThat(error.getFormattedMessage()).contains("SQL script failed: " + path);
     assertThat(error.getThrowableProxy()).isNotNull();
   }
 
@@ -94,24 +94,24 @@ class DemoSeedFailureLoggingTest {
   void discoverLogsErrorWithDirectoryAndException() throws Exception {
     ResourcePatternResolver resolver = mock(ResourcePatternResolver.class);
     when(resolver.getResources(anyString())).thenThrow(new IOException("boom"));
-    DemoSqlScriptCatalog catalog = new DemoSqlScriptCatalog(resolver);
+    DemoSqlScriptScanner scanner = new DemoSqlScriptScanner(resolver);
 
-    assertThatThrownBy(() -> catalog.list("fixtures/demo/"))
+    assertThatThrownBy(() -> scanner.list("fixtures/demo/"))
         .isInstanceOf(IllegalStateException.class);
 
-    ILoggingEvent error = last(catalogLogs, Level.ERROR);
+    ILoggingEvent error = last(scannerLogs, Level.ERROR);
     assertThat(error.getFormattedMessage()).contains("SQL fixture discovery failed under");
     assertThat(error.getThrowableProxy()).isNotNull();
   }
 
   @Test
   void discoverEmptyLogsErrorWithDirectoryAndException() {
-    DemoSqlScriptCatalog catalog = new DemoSqlScriptCatalog();
+    DemoSqlScriptScanner scanner = new DemoSqlScriptScanner();
 
-    assertThatThrownBy(() -> catalog.list("fixtures/demo-discovery/nested/missing/"))
+    assertThatThrownBy(() -> scanner.list("fixtures/demo-discovery/nested/missing/"))
         .isInstanceOf(IllegalStateException.class);
 
-    ILoggingEvent error = last(catalogLogs, Level.ERROR);
+    ILoggingEvent error = last(scannerLogs, Level.ERROR);
     assertThat(error.getFormattedMessage())
         .contains("SQL fixture discovery found no scripts under");
     assertThat(error.getThrowableProxy()).isNotNull();

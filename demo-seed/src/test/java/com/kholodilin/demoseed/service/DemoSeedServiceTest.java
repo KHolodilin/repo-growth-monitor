@@ -14,8 +14,8 @@ import com.kholodilin.demoseed.model.SeedCounts;
 import com.kholodilin.demoseed.repository.DemoSeedConfigRepository;
 import com.kholodilin.demoseed.repository.DemoSeedCountRepository;
 import com.kholodilin.demoseed.repository.DemoSeedSchemaRepository;
-import com.kholodilin.demoseed.repository.DemoSqlScriptCatalog;
 import com.kholodilin.demoseed.repository.DemoSqlScriptExecutor;
+import com.kholodilin.demoseed.repository.DemoSqlScriptScanner;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -28,28 +28,30 @@ class DemoSeedServiceTest {
   @Test
   void runAppliesBootstrapInsertThenFixturesThenCounts() throws Exception {
     DemoSeedProperties properties = new DemoSeedProperties();
-    DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
+    DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
     DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
     DemoSeedConfigRepository config = mock(DemoSeedConfigRepository.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     String bootstrapDir = properties.normalizedBootstrapDir();
     String fixturesDir = properties.normalizedFixturesDir();
-    when(catalog.list(bootstrapDir)).thenReturn(List.of("00-config-schema.sql"));
-    when(catalog.list(fixturesDir)).thenReturn(List.of("00-a.sql", "10-b.sql"));
+    when(scanner.list(bootstrapDir))
+        .thenReturn(List.of(bootstrapDir + "/00-config-schema.sql"));
+    when(scanner.list(fixturesDir))
+        .thenReturn(List.of(fixturesDir + "/00-a.sql", fixturesDir + "/10-b.sql"));
     when(counts.count()).thenReturn(new SeedCounts(1L, 2L, 3L));
 
     DemoSeedSettings settings =
         DemoSeedSettings.forLoad("generated", 42L, 5, 7, 11, 14, LocalDate.of(2026, 6, 1));
-    service(properties, catalog, schema, scripts, config, counts).run(settings);
+    service(properties, scanner, schema, scripts, config, counts).run(settings);
 
-    InOrder order = inOrder(catalog, scripts, config, counts);
-    order.verify(catalog).list(bootstrapDir);
-    order.verify(scripts).execute(bootstrapDir, "00-config-schema.sql");
+    InOrder order = inOrder(scanner, scripts, config, counts);
+    order.verify(scanner).list(bootstrapDir);
+    order.verify(scripts).execute(bootstrapDir + "/00-config-schema.sql");
     order.verify(config).insertConfig(settings);
-    order.verify(catalog).list(fixturesDir);
-    order.verify(scripts).execute(fixturesDir, "00-a.sql");
-    order.verify(scripts).execute(fixturesDir, "10-b.sql");
+    order.verify(scanner).list(fixturesDir);
+    order.verify(scripts).execute(fixturesDir + "/00-a.sql");
+    order.verify(scripts).execute(fixturesDir + "/10-b.sql");
     order.verify(counts).count();
     verify(schema, never()).waitForProductSchema(org.mockito.ArgumentMatchers.any());
   }
@@ -57,30 +59,31 @@ class DemoSeedServiceTest {
   @Test
   void runWaitsBeforeFixturesWhenConfigured() throws Exception {
     DemoSeedProperties properties = new DemoSeedProperties();
-    DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
+    DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
     DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
     DemoSeedConfigRepository config = mock(DemoSeedConfigRepository.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     String bootstrapDir = properties.normalizedBootstrapDir();
-    when(catalog.list(bootstrapDir)).thenReturn(List.of("00-config-schema.sql"));
-    when(catalog.list(properties.normalizedFixturesDir())).thenReturn(List.of());
+    when(scanner.list(bootstrapDir))
+        .thenReturn(List.of(bootstrapDir + "/00-config-schema.sql"));
+    when(scanner.list(properties.normalizedFixturesDir())).thenReturn(List.of());
     when(counts.count()).thenReturn(new SeedCounts(34L, 71L, 5L));
     DemoSeedSettings settings =
         new DemoSeedSettings("ui", 1L, null, null, null, 30, LocalDate.of(2026, 3, 9), 12);
 
-    service(properties, catalog, schema, scripts, config, counts).run(settings);
+    service(properties, scanner, schema, scripts, config, counts).run(settings);
 
     InOrder order = inOrder(schema, scripts, counts);
     order.verify(schema).waitForProductSchema(Duration.ofSeconds(12));
-    order.verify(scripts).execute(bootstrapDir, "00-config-schema.sql");
+    order.verify(scripts).execute(bootstrapDir + "/00-config-schema.sql");
     order.verify(counts).count();
   }
 
   @Test
   void runRethrowsSchemaWaitFailures() throws Exception {
     DemoSeedProperties properties = new DemoSeedProperties();
-    DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
+    DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
     DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
     DemoSeedConfigRepository config = mock(DemoSeedConfigRepository.class);
@@ -92,29 +95,28 @@ class DemoSeedServiceTest {
         new DemoSeedSettings("ui", 1L, null, null, null, 30, LocalDate.of(2026, 3, 9), 5);
 
     assertThatThrownBy(
-            () -> service(properties, catalog, schema, scripts, config, counts).run(settings))
+            () -> service(properties, scanner, schema, scripts, config, counts).run(settings))
         .isInstanceOf(SQLException.class)
         .hasMessageContaining("no schema");
-    verify(scripts, never())
-        .execute(
-            org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
+    verify(scripts, never()).execute(org.mockito.ArgumentMatchers.anyString());
   }
 
   @Test
   void runRethrowsScriptFailures() throws Exception {
     DemoSeedProperties properties = new DemoSeedProperties();
-    DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
+    DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
     DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
     DemoSeedConfigRepository config = mock(DemoSeedConfigRepository.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     String bootstrapDir = properties.normalizedBootstrapDir();
-    when(catalog.list(bootstrapDir)).thenReturn(List.of("00-config-schema.sql"));
-    doThrow(new SQLException("nope")).when(scripts).execute(bootstrapDir, "00-config-schema.sql");
+    String path = bootstrapDir + "/00-config-schema.sql";
+    when(scanner.list(bootstrapDir)).thenReturn(List.of(path));
+    doThrow(new SQLException("nope")).when(scripts).execute(path);
 
     assertThatThrownBy(
             () ->
-                service(properties, catalog, schema, scripts, config, counts)
+                service(properties, scanner, schema, scripts, config, counts)
                     .run(DemoSeedSettings.ui(LocalDate.of(2026, 3, 9))))
         .isInstanceOf(SQLException.class)
         .hasMessageContaining("nope");
@@ -124,18 +126,18 @@ class DemoSeedServiceTest {
   @Test
   void runRethrowsInsertConfigFailures() throws Exception {
     DemoSeedProperties properties = new DemoSeedProperties();
-    DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
+    DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
     DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
     DemoSeedConfigRepository config = mock(DemoSeedConfigRepository.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
-    when(catalog.list(properties.normalizedBootstrapDir()))
-        .thenReturn(List.of("00-config-schema.sql"));
+    when(scanner.list(properties.normalizedBootstrapDir()))
+        .thenReturn(List.of(properties.normalizedBootstrapDir() + "/00-config-schema.sql"));
     DemoSeedSettings settings = DemoSeedSettings.ui(LocalDate.of(2026, 3, 9));
     doThrow(new IllegalStateException("constraint")).when(config).insertConfig(settings);
 
     assertThatThrownBy(
-            () -> service(properties, catalog, schema, scripts, config, counts).run(settings))
+            () -> service(properties, scanner, schema, scripts, config, counts).run(settings))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("constraint");
     verify(counts, never()).count();
@@ -144,19 +146,20 @@ class DemoSeedServiceTest {
   @Test
   void runRethrowsFixtureScriptFailures() throws Exception {
     DemoSeedProperties properties = new DemoSeedProperties();
-    DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
+    DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
     DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
     DemoSeedConfigRepository config = mock(DemoSeedConfigRepository.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     String fixturesDir = properties.normalizedFixturesDir();
-    when(catalog.list(properties.normalizedBootstrapDir())).thenReturn(List.of());
-    when(catalog.list(fixturesDir)).thenReturn(List.of("05-users.sql"));
-    doThrow(new SQLException("fixture boom")).when(scripts).execute(fixturesDir, "05-users.sql");
+    String path = fixturesDir + "/05-users.sql";
+    when(scanner.list(properties.normalizedBootstrapDir())).thenReturn(List.of());
+    when(scanner.list(fixturesDir)).thenReturn(List.of(path));
+    doThrow(new SQLException("fixture boom")).when(scripts).execute(path);
 
     assertThatThrownBy(
             () ->
-                service(properties, catalog, schema, scripts, config, counts)
+                service(properties, scanner, schema, scripts, config, counts)
                     .run(DemoSeedSettings.ui(LocalDate.of(2026, 3, 9))))
         .isInstanceOf(SQLException.class)
         .hasMessageContaining("fixture boom");
@@ -166,18 +169,18 @@ class DemoSeedServiceTest {
   @Test
   void runRethrowsCountFailures() throws Exception {
     DemoSeedProperties properties = new DemoSeedProperties();
-    DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
+    DemoSqlScriptScanner scanner = mock(DemoSqlScriptScanner.class);
     DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
     DemoSqlScriptExecutor scripts = mock(DemoSqlScriptExecutor.class);
     DemoSeedConfigRepository config = mock(DemoSeedConfigRepository.class);
     DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
-    when(catalog.list(properties.normalizedBootstrapDir())).thenReturn(List.of());
-    when(catalog.list(properties.normalizedFixturesDir())).thenReturn(List.of());
+    when(scanner.list(properties.normalizedBootstrapDir())).thenReturn(List.of());
+    when(scanner.list(properties.normalizedFixturesDir())).thenReturn(List.of());
     when(counts.count()).thenThrow(new SQLException("count boom"));
 
     assertThatThrownBy(
             () ->
-                service(properties, catalog, schema, scripts, config, counts)
+                service(properties, scanner, schema, scripts, config, counts)
                     .run(DemoSeedSettings.ui(LocalDate.of(2026, 3, 9))))
         .isInstanceOf(SQLException.class)
         .hasMessageContaining("count boom");
@@ -185,11 +188,11 @@ class DemoSeedServiceTest {
 
   private static DemoSeedService service(
       DemoSeedProperties properties,
-      DemoSqlScriptCatalog catalog,
+      DemoSqlScriptScanner scanner,
       DemoSeedSchemaRepository schema,
       DemoSqlScriptExecutor scripts,
       DemoSeedConfigRepository config,
       DemoSeedCountRepository counts) {
-    return new DemoSeedService(properties, catalog, schema, scripts, config, counts);
+    return new DemoSeedService(properties, scanner, schema, scripts, config, counts);
   }
 }

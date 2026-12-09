@@ -16,10 +16,10 @@ import org.junit.jupiter.api.Test;
 class DemoSqlScriptExecutorTest {
 
   @Test
-  void blankDirRejected() {
+  void blankFullPathRejected() {
     DataSource dataSource = mock(DataSource.class);
     DemoSqlScriptExecutor executor = new DemoSqlScriptExecutor(dataSource);
-    assertThatThrownBy(() -> executor.execute("  ", "01-first.sql"))
+    assertThatThrownBy(() -> executor.execute("  "))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
@@ -35,7 +35,7 @@ class DemoSqlScriptExecutorTest {
     when(statement.getMoreResults()).thenReturn(false);
 
     DemoSqlScriptExecutor discovery = new DemoSqlScriptExecutor(dataSource);
-    discovery.execute("fixtures/demo-discovery/", "01-first.sql");
+    discovery.execute("fixtures/demo-discovery/01-first.sql");
 
     verify(statement).execute(anyString());
   }
@@ -52,7 +52,7 @@ class DemoSqlScriptExecutorTest {
     when(statement.getMoreResults()).thenReturn(false);
 
     DemoSqlScriptExecutor executor = new DemoSqlScriptExecutor(dataSource);
-    executor.execute("fixtures/bootstrap/", "00-config-schema.sql");
+    executor.execute("fixtures/bootstrap/00-config-schema.sql");
 
     verify(statement).execute(anyString());
   }
@@ -67,8 +67,8 @@ class DemoSqlScriptExecutorTest {
     doThrow(new SQLException("boom")).when(statement).execute(anyString());
 
     DemoSqlScriptExecutor executor = new DemoSqlScriptExecutor(dataSource);
-    assertThatThrownBy(() -> executor.execute("fixtures/demo/", "00-params.sql"))
+    assertThatThrownBy(() -> executor.execute("fixtures/demo/00-params.sql"))
         .isInstanceOf(SQLException.class)
-        .hasMessageContaining("Failed in 00-params.sql");
+        .hasMessageContaining("Failed in fixtures/demo/00-params.sql");
   }
 }

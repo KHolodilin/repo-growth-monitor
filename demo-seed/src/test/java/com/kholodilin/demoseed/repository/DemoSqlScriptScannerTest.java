@@ -21,31 +21,32 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.core.io.support.ResourcePatternResolver;
 import org.springframework.util.StreamUtils;
 
-class DemoSqlScriptCatalogTest {
+class DemoSqlScriptScannerTest {
 
-  private final DemoSqlScriptCatalog catalog = new DemoSqlScriptCatalog();
+  private final DemoSqlScriptScanner scanner = new DemoSqlScriptScanner();
 
   @Test
-  void listSortsByFilenameAndSkipsNonSql() {
-    assertThat(catalog.list("fixtures/demo-discovery/"))
-        .containsExactly("01-first.sql", "10-second.sql")
+  void listReturnsFullClasspathPathsSortedByFilename() {
+    assertThat(scanner.list("fixtures/demo-discovery/"))
+        .containsExactly(
+            "fixtures/demo-discovery/01-first.sql", "fixtures/demo-discovery/10-second.sql")
         .doesNotContain("README.md", "notes.txt", "nested");
   }
 
   @Test
   void listDiscoversPackagedBootstrapAndFixtureDirs() throws Exception {
-    assertThat(catalog.list("fixtures/bootstrap/")).containsExactly("00-config-schema.sql");
-    assertThat(catalog.list("fixtures/demo/"))
+    assertThat(scanner.list("fixtures/bootstrap/"))
+        .containsExactly("fixtures/bootstrap/00-config-schema.sql");
+    assertThat(scanner.list("fixtures/demo/"))
         .containsExactly(
-            "00-params.sql",
-            "05-users.sql",
-            "10-catalog.sql",
-            "20-publication.sql",
-            "30-traffic-stats.sql",
-            "40-search-topics.sql",
-            "50-events.sql");
-    for (String file : catalog.list("fixtures/demo/")) {
-      String path = Path.of("fixtures/demo", file).toString().replace('\\', '/');
+            "fixtures/demo/00-params.sql",
+            "fixtures/demo/05-users.sql",
+            "fixtures/demo/10-catalog.sql",
+            "fixtures/demo/20-publication.sql",
+            "fixtures/demo/30-traffic-stats.sql",
+            "fixtures/demo/40-search-topics.sql",
+            "fixtures/demo/50-events.sql");
+    for (String path : scanner.list("fixtures/demo/")) {
       assertThat(
               StreamUtils.copyToString(
                   new ClassPathResource(path).getInputStream(), StandardCharsets.UTF_8))
@@ -55,17 +56,17 @@ class DemoSqlScriptCatalogTest {
 
   @Test
   void trailingSlashAndBareDirResolveSameScripts() {
-    assertThat(catalog.list("fixtures/demo/")).isEqualTo(catalog.list("fixtures/demo"));
+    assertThat(scanner.list("fixtures/demo/")).isEqualTo(scanner.list("fixtures/demo"));
   }
 
   @Test
   void blankDirRejected() {
-    assertThatThrownBy(() -> catalog.list("  ")).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> scanner.list("  ")).isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
   void listEmptyDirFails() {
-    assertThatThrownBy(() -> catalog.list("fixtures/demo-discovery/nested/missing/"))
+    assertThatThrownBy(() -> scanner.list("fixtures/demo-discovery/nested/missing/"))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("No *.sql");
   }
@@ -75,8 +76,8 @@ class DemoSqlScriptCatalogTest {
     ClassLoader previous = Thread.currentThread().getContextClassLoader();
     Thread.currentThread().setContextClassLoader(null);
     try {
-      assertThat(new DemoSqlScriptCatalog().list("fixtures/bootstrap/"))
-          .contains("00-config-schema.sql");
+      assertThat(new DemoSqlScriptScanner().list("fixtures/bootstrap/"))
+          .contains("fixtures/bootstrap/00-config-schema.sql");
     } finally {
       Thread.currentThread().setContextClassLoader(previous);
     }
@@ -87,7 +88,7 @@ class DemoSqlScriptCatalogTest {
     ResourcePatternResolver resolver = mock(ResourcePatternResolver.class);
     when(resolver.getResources(anyString())).thenThrow(new IOException("boom"));
 
-    assertThatThrownBy(() -> new DemoSqlScriptCatalog(resolver).list("fixtures/demo/"))
+    assertThatThrownBy(() -> new DemoSqlScriptScanner(resolver).list("fixtures/demo/"))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("Could not list");
   }
@@ -114,9 +115,10 @@ class DemoSqlScriptCatalogTest {
     ClassLoader previous = Thread.currentThread().getContextClassLoader();
     try (URLClassLoader loader = new URLClassLoader(new URL[] {jarPath.toUri().toURL()}, null)) {
       Thread.currentThread().setContextClassLoader(loader);
-      DemoSqlScriptCatalog jarCatalog =
-          new DemoSqlScriptCatalog(new PathMatchingResourcePatternResolver(loader));
-      assertThat(jarCatalog.list("bundle/")).containsExactly("01-a.sql", "02-b.sql");
+      DemoSqlScriptScanner jarScanner =
+          new DemoSqlScriptScanner(new PathMatchingResourcePatternResolver(loader));
+      assertThat(jarScanner.list("bundle/"))
+          .containsExactly("bundle/01-a.sql", "bundle/02-b.sql");
     } finally {
       Thread.currentThread().setContextClassLoader(previous);
     }

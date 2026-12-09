@@ -13,45 +13,48 @@ import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
 /**
- * Lists classpath {@code *.sql} under a caller-supplied directory in filename order via {@link
- * ResourcePatternUtils} / {@code classpath*:…/*.sql}. Does not execute scripts; directories come from
- * the service (properties), not from catalog fields.
+ * Scans classpath {@code *.sql} under a caller-supplied directory in path order via {@link
+ * ResourcePatternUtils} / {@code classpath*:…/*.sql}. Returns full classpath locations ({@code
+ * dir/filename}). Does not execute scripts; directories come from the service (properties).
  */
 @Slf4j
 @Repository
-public class DemoSqlScriptCatalog {
+public class DemoSqlScriptScanner {
 
   private final ResourcePatternResolver resolver;
 
-  public DemoSqlScriptCatalog() {
+  public DemoSqlScriptScanner() {
     this(defaultResolver());
   }
 
   /** Tests may pass a custom resolver. */
-  public DemoSqlScriptCatalog(ResourcePatternResolver resolver) {
+  public DemoSqlScriptScanner(ResourcePatternResolver resolver) {
     this.resolver = Objects.requireNonNull(resolver, "resolver");
   }
 
-  /** Discovers {@code *.sql} under {@code dir}, sorts by filename. */
+  /**
+   * Discovers {@code *.sql} under {@code dir} and returns full classpath locations ({@code
+   * dir/filename}), sorted.
+   */
   public List<String> list(String dir) {
     String normalized = DemoSqlClasspath.normalizeDir(dir);
     String pattern = DemoSqlClasspath.classpathSqlGlob(normalized);
     try {
       Resource[] resources = resolver.getResources(pattern);
-      TreeSet<String> names = new TreeSet<>();
+      TreeSet<String> paths = new TreeSet<>();
       for (Resource resource : resources) {
         String filename = resource.getFilename();
         if (StringUtils.hasText(filename)) {
-          names.add(filename);
+          paths.add(DemoSqlClasspath.classpathChild(normalized, filename));
         }
       }
-      if (names.isEmpty()) {
+      if (paths.isEmpty()) {
         IllegalStateException empty =
             new IllegalStateException("No *.sql scripts under " + normalized);
         log.error("SQL fixture discovery found no scripts under {}", normalized, empty);
         throw empty;
       }
-      return List.copyOf(names);
+      return List.copyOf(paths);
     } catch (IOException ex) {
       log.error("SQL fixture discovery failed under {}", normalized, ex);
       throw new IllegalStateException("Could not list " + normalized, ex);
