@@ -1,8 +1,9 @@
 -- Demo seed session parameters and deterministic helpers.
--- Expects a single-row table demo_seed_config (created by the loader) with columns:
+-- Expects a single-row table demo_seed_config (DDL: 00-config-schema.sql; row via loader
+-- NamedParameterJdbcTemplate) with columns:
 --   preset text, seed bigint, user_count int, owner_count int, repository_count int,
 --   history_days int, base_date date
--- Loader fails fast if that table is missing.
+-- Loader fails fast if that table/row is missing.
 
 DO $$
 BEGIN

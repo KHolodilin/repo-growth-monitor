@@ -1,5 +1,6 @@
 package com.kholodilin.demoseed.service;
 
+import com.kholodilin.demoseed.configuration.DemoSeedFixturesConfig;
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
 import com.kholodilin.demoseed.repository.DemoSeedJdbcRepository;
 import com.kholodilin.demoseed.repository.DemoSqlScriptRepository;
@@ -8,9 +9,13 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 
 /** Orchestrates schema wait then demo SQL fixtures in one transaction. */
 public class DemoSeedService {
+
+  /** DDL for {@code demo_seed_config}; applied before the bound-parameter insert. */
+  public static final String CONFIG_SCHEMA_SCRIPT = "00-config-schema.sql";
 
   private final DemoSqlScriptRepository scripts;
   private final DemoSeedJdbcRepository jdbc;
@@ -25,7 +30,9 @@ public class DemoSeedService {
   }
 
   public DemoSeedService() {
-    this(new DemoSqlScriptRepository(), new DemoSeedJdbcRepository());
+    this(
+        new DemoSqlScriptRepository(DemoSeedFixturesConfig.fixturesDir()),
+        new DemoSeedJdbcRepository());
   }
 
   /** Schema readiness lives in {@link DemoSeedJdbcRepository}; service only delegates. */
@@ -37,10 +44,12 @@ public class DemoSeedService {
     boolean previous = connection.getAutoCommit();
     connection.setAutoCommit(false);
     try {
-      writeConfig(connection, settings);
-      for (String file : DemoSqlScriptRepository.ORDERED_FILES) {
-        scripts.executeScript(
-            connection, scripts.readClasspath(DemoSqlScriptRepository.CLASSPATH_DIR + file), file);
+      applyConfig(connection, settings);
+      for (String file : scripts.listSqlScripts()) {
+        if (CONFIG_SCHEMA_SCRIPT.equals(file)) {
+          continue;
+        }
+        scripts.executeScript(connection, file);
       }
       connection.commit();
     } catch (SQLException | RuntimeException ex) {
@@ -56,11 +65,8 @@ public class DemoSeedService {
     boolean previous = connection.getAutoCommit();
     connection.setAutoCommit(false);
     try {
-      writeConfig(connection, settings);
-      scripts.executeScript(
-          connection,
-          scripts.readClasspath(DemoSqlScriptRepository.CLASSPATH_DIR + "05-users.sql"),
-          "05-users.sql");
+      applyConfig(connection, settings);
+      scripts.executeScript(connection, "05-users.sql");
       connection.commit();
     } catch (SQLException | RuntimeException ex) {
       connection.rollback();
@@ -81,38 +87,20 @@ public class DemoSeedService {
 
   public record SeedCounts(long owners, long repositories, long mockLogins) {}
 
-  private void writeConfig(Connection connection, DemoSeedSettings settings) throws SQLException {
-    try (Statement st = connection.createStatement()) {
-      st.execute("DROP TABLE IF EXISTS demo_seed_config");
-      st.execute(
-          """
-          CREATE TABLE demo_seed_config (
-            preset text NOT NULL,
-            seed bigint NOT NULL,
-            user_count int,
-            owner_count int,
-            repository_count int,
-            history_days int NOT NULL,
-            base_date date NOT NULL
-          )
-          """);
-      String insert =
-          """
-          INSERT INTO demo_seed_config (
-            preset, seed, user_count, owner_count, repository_count, history_days, base_date
-          ) VALUES (
-            '__PRESET__', __SEED__, __USERS__, __OWNERS__, __REPOS__, __HISTORY__, DATE '__BASE__'
-          )
-          """
-              .replace("__PRESET__", escapeLiteral(settings.preset()))
-              .replace("__SEED__", Long.toString(settings.seed()))
-              .replace("__USERS__", nullableInt(settings.userCount()))
-              .replace("__OWNERS__", nullableInt(settings.ownerCount()))
-              .replace("__REPOS__", nullableInt(settings.repositoryCount()))
-              .replace("__HISTORY__", Integer.toString(settings.historyDays()))
-              .replace("__BASE__", settings.baseDate().toString());
-      st.execute(insert);
-    }
+  private void applyConfig(Connection connection, DemoSeedSettings settings) throws SQLException {
+    scripts.executeScript(connection, CONFIG_SCHEMA_SCRIPT);
+    jdbc.insertConfig(connection, configParams(settings));
+  }
+
+  static MapSqlParameterSource configParams(DemoSeedSettings settings) {
+    return new MapSqlParameterSource()
+        .addValue("preset", settings.preset())
+        .addValue("seed", settings.seed())
+        .addValue("userCount", settings.userCount())
+        .addValue("ownerCount", settings.ownerCount())
+        .addValue("repositoryCount", settings.repositoryCount())
+        .addValue("historyDays", settings.historyDays())
+        .addValue("baseDate", settings.baseDate());
   }
 
   private static long singleLong(Statement st, String sql) throws SQLException {
@@ -122,13 +110,5 @@ public class DemoSeedService {
       }
       return rs.getLong(1);
     }
-  }
-
-  private static String nullableInt(Integer value) {
-    return value == null ? "NULL" : value.toString();
-  }
-
-  private static String escapeLiteral(String value) {
-    return value.replace("'", "''");
   }
 }

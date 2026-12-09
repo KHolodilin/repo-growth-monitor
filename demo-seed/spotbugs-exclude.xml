@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter>
+  <!-- Constructor validates fixturesDir and fails fast; fields assigned before throw. -->
+  <Match>
+    <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+    <Class name="com.kholodilin.demoseed.repository.DemoSqlScriptRepository"/>
+  </Match>
+
+  <!-- Collaborators are module-owned repositories, not escaped mutable state. -->
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP2"/>
+    <Class name="com.kholodilin.demoseed.service.DemoSeedService"/>
+  </Match>
+</FindBugsFilter>

@@ -8,71 +8,64 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.List;
+import java.util.TreeSet;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class DemoSqlScriptRepositoryTest {
 
-  private final DemoSqlScriptRepository repository = new DemoSqlScriptRepository();
+  private final DemoSqlScriptRepository repository = new DemoSqlScriptRepository("fixtures/demo/");
 
   @Test
-  void splitStatementsKeepsDollarQuotedBlocks() {
-    String script =
-        """
-        CREATE FUNCTION f() RETURNS void AS $$
-        BEGIN
-          PERFORM 1;
-        END;
-        $$ LANGUAGE plpgsql;
-        SELECT 1;
-        """;
-    List<String> parts = repository.splitStatements(script);
-    assertThat(parts).hasSize(2);
-    assertThat(parts.get(0)).contains("$$").contains("PERFORM 1");
-    assertThat(parts.get(1)).isEqualTo("SELECT 1");
+  void listSqlScriptsSortsByFilenameAndSkipsNonSql() {
+    assertThat(repository.listSqlScripts("fixtures/demo-discovery/"))
+        .containsExactly("01-first.sql", "10-second.sql")
+        .doesNotContain("README.md", "notes.txt", "nested");
   }
 
   @Test
-  void splitStatementsSkipsLineAndBlockComments() {
-    String script =
-        """
-        -- leading
-        SELECT 1; /* mid */ SELECT 2;
-        """;
-    assertThat(repository.splitStatements(script)).containsExactly("SELECT 1", "SELECT 2");
-  }
-
-  @Test
-  void splitStatementsHandlesEscapedQuotes() {
-    assertThat(repository.splitStatements("SELECT 'it''s';")).containsExactly("SELECT 'it''s'");
-  }
-
-  @Test
-  void splitStatementsRejectsUnclosedDollarQuote() {
-    assertThatThrownBy(() -> repository.splitStatements("DO $$ BEGIN"))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("Unclosed dollar quote");
-  }
-
-  @Test
-  void splitStatementsRejectsUnclosedBlockComment() {
-    assertThatThrownBy(() -> repository.splitStatements("SELECT 1; /* oops"))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("Unclosed block comment");
-  }
-
-  @Test
-  void orderedFilesAndClasspathScriptsExist() {
-    assertThat(DemoSqlScriptRepository.ORDERED_FILES).hasSize(7);
-    for (String file : DemoSqlScriptRepository.ORDERED_FILES) {
-      assertThat(repository.readClasspath(DemoSqlScriptRepository.CLASSPATH_DIR + file))
-          .isNotBlank();
+  void listSqlScriptsDiscoversPackagedDemoFixturesInFilenameOrder() {
+    assertThat(repository.listSqlScripts())
+        .containsExactly(
+            "00-config-schema.sql",
+            "00-params.sql",
+            "05-users.sql",
+            "10-catalog.sql",
+            "20-publication.sql",
+            "30-traffic-stats.sql",
+            "40-search-topics.sql",
+            "50-events.sql",
+            "seed.sql");
+    for (String file : repository.listSqlScripts()) {
+      assertThat(repository.readClasspath(repository.fixturesDir() + file)).isNotBlank();
     }
-    assertThat(repository.readClasspath(DemoSqlScriptRepository.CLASSPATH_DIR + "seed.sql"))
-        .contains("00-params.sql");
+  }
+
+  @Test
+  void fixturesDirNormalizesTrailingSlash() {
+    assertThat(new DemoSqlScriptRepository("fixtures/demo").fixturesDir())
+        .isEqualTo("fixtures/demo/");
+  }
+
+  @Test
+  void blankFixturesDirRejected() {
+    assertThatThrownBy(() -> new DemoSqlScriptRepository("  "))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void listSqlScriptsEmptyDirFails() {
+    assertThatThrownBy(() -> repository.listSqlScripts("fixtures/demo-discovery/nested/missing/"))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("No *.sql");
   }
 
   @Test
@@ -83,45 +76,104 @@ class DemoSqlScriptRepositoryTest {
   }
 
   @Test
-  void executeScriptRunsStatementsAndWrapsFailures() throws Exception {
+  void executeScriptRunsClasspathResourceViaSpringPopulator() throws Exception {
     Connection connection = mock(Connection.class);
     Statement statement = mock(Statement.class);
     when(connection.createStatement()).thenReturn(statement);
-    repository.executeScript(connection, "SELECT 1;", "label.sql");
-    verify(statement).execute("SELECT 1");
+    // ScriptUtils loops getMoreResults/getUpdateCount until updateCount == -1.
+    when(statement.execute(anyString())).thenReturn(false);
+    when(statement.getUpdateCount()).thenReturn(-1);
+    when(statement.getMoreResults()).thenReturn(false);
 
+    DemoSqlScriptRepository discovery = new DemoSqlScriptRepository("fixtures/demo-discovery/");
+    discovery.executeScript(connection, "01-first.sql");
+
+    verify(statement).execute(anyString());
+  }
+
+  @Test
+  void executeScriptWrapsScriptFailures() throws Exception {
+    Connection connection = mock(Connection.class);
+    Statement statement = mock(Statement.class);
+    when(connection.createStatement()).thenReturn(statement);
     doThrow(new SQLException("boom")).when(statement).execute(anyString());
-    assertThatThrownBy(() -> repository.executeScript(connection, "SELECT 2;", "bad.sql"))
+
+    assertThatThrownBy(() -> repository.executeScript(connection, "seed.sql"))
         .isInstanceOf(SQLException.class)
-        .hasMessageContaining("Failed in bad.sql");
+        .hasMessageContaining("Failed in seed.sql");
   }
 
   @Test
-  void splitStatementsIgnoresBareDollarWithoutTag() {
-    assertThat(repository.splitStatements("SELECT $1;")).containsExactly("SELECT $1");
+  void collectSqlFileNamesIgnoresNonDirectoryFileUrl(@TempDir Path temp) throws Exception {
+    Path file = temp.resolve("not-a-dir.txt");
+    Files.writeString(file, "x");
+    TreeSet<String> names = new TreeSet<>();
+    DemoSqlScriptRepository.collectSqlFileNames(file.toUri().toURL(), "x/", names);
+    assertThat(names).isEmpty();
   }
 
   @Test
-  void splitStatementsKeepsTrailingWithoutSemicolon() {
-    assertThat(repository.splitStatements("SELECT 1")).containsExactly("SELECT 1");
+  void collectSqlFileNamesIgnoresUnknownProtocols() throws Exception {
+    TreeSet<String> names = new TreeSet<>();
+    DemoSqlScriptRepository.collectSqlFileNames(new URL("https://example.test/x/"), "x/", names);
+    assertThat(names).isEmpty();
   }
 
   @Test
-  void splitStatementsSkipsCommentToEofAndNamedDollarTags() {
-    assertThat(repository.splitStatements("-- only comment")).isEmpty();
-    assertThat(repository.splitStatements("DO $tag$ SELECT 1; $tag$; SELECT 2;"))
-        .hasSize(2)
-        .first()
-        .asString()
-        .contains("$tag$");
+  void nullContextClassLoaderStillListsPackagedFixtures() {
+    ClassLoader previous = Thread.currentThread().getContextClassLoader();
+    Thread.currentThread().setContextClassLoader(null);
+    try {
+      assertThat(new DemoSqlScriptRepository("fixtures/demo/").listSqlScripts())
+          .contains("00-config-schema.sql");
+    } finally {
+      Thread.currentThread().setContextClassLoader(previous);
+    }
   }
 
   @Test
-  void executeScriptSkipsBlankFragments() throws Exception {
-    Connection connection = mock(Connection.class);
-    Statement statement = mock(Statement.class);
-    when(connection.createStatement()).thenReturn(statement);
-    repository.executeScript(connection, "   ; SELECT 1;", "blank.sql");
-    verify(statement).execute("SELECT 1");
+  void listSqlScriptsPropagatesResourceIoErrors() {
+    ClassLoader previous = Thread.currentThread().getContextClassLoader();
+    Thread.currentThread()
+        .setContextClassLoader(
+            new ClassLoader(null) {
+              @Override
+              public java.util.Enumeration<URL> getResources(String name)
+                  throws java.io.IOException {
+                throw new java.io.IOException("boom");
+              }
+            });
+    try {
+      assertThatThrownBy(() -> new DemoSqlScriptRepository("fixtures/demo/").listSqlScripts())
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("Could not list");
+    } finally {
+      Thread.currentThread().setContextClassLoader(previous);
+    }
+  }
+
+  @Test
+  void collectSqlFileNamesReadsJarEntries(@TempDir Path temp) throws Exception {
+    Path jarPath = temp.resolve("fixtures.jar");
+    try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(jarPath))) {
+      jar.putNextEntry(new JarEntry("bundle/"));
+      jar.closeEntry();
+      jar.putNextEntry(new JarEntry("bundle/README.md"));
+      jar.write("# no\n".getBytes());
+      jar.closeEntry();
+      jar.putNextEntry(new JarEntry("bundle/02-b.sql"));
+      jar.write("SELECT 2;\n".getBytes());
+      jar.closeEntry();
+      jar.putNextEntry(new JarEntry("bundle/01-a.sql"));
+      jar.write("SELECT 1;\n".getBytes());
+      jar.closeEntry();
+      jar.putNextEntry(new JarEntry("bundle/nested/x.sql"));
+      jar.write("SELECT 9;\n".getBytes());
+      jar.closeEntry();
+    }
+    URL root = new URL("jar:" + jarPath.toUri().toURL() + "!/bundle/");
+    TreeSet<String> names = new TreeSet<>();
+    DemoSqlScriptRepository.collectSqlFileNames(root, "bundle/", names);
+    assertThat(names).containsExactly("01-a.sql", "02-b.sql");
   }
 }

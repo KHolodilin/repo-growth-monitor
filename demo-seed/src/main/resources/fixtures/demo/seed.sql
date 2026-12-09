@@ -1,7 +1,8 @@
--- Demo fixture entrypoint (documentation + ordered file list).
--- Do not rely on psql \ir here: JDBC IT loader and demo-seed DemoSeedService both execute
--- the same relative files in this order after creating demo_seed_config:
+-- Demo fixture documentation entrypoint (not an \ir orchestrator).
+-- JDBC loader discovers fixtures/demo/*.sql (excludes README) and applies them in
+-- filename order after creating demo_seed_config DDL + bound insert:
 --
+--   00-config-schema.sql   (DDL; also applied explicitly before insert)
 --   00-params.sql
 --   05-users.sql
 --   10-catalog.sql
@@ -9,6 +10,7 @@
 --   30-traffic-stats.sql
 --   40-search-topics.sql
 --   50-events.sql
+--   seed.sql               (this file; harmless SELECT below)
 --
 -- Parameters (loader / env):
 --   DEMO_PRESET          ui | generated

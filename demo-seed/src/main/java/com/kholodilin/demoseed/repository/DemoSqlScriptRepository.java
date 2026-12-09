@@ -2,37 +2,95 @@ package com.kholodilin.demoseed.repository;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.JarURLConnection;
+import java.net.URISyntaxException;
+import java.net.URL;
+import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Statement;
-import java.util.ArrayList;
+import java.util.Enumeration;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.TreeSet;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
+import java.util.stream.Stream;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import org.springframework.jdbc.datasource.init.ScriptException;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
 
 /**
- * Reads classpath {@code fixtures/demo/*.sql} and executes them with a dollar-quote-aware splitter
- * so {@code DO $$ … $$} blocks survive JDBC.
+ * Discovers classpath {@code <fixtures-dir>/*.sql} (filename-sorted) and applies them with Spring
+ * {@link ResourceDatabasePopulator} / {@link ScriptUtils}.
  */
 public class DemoSqlScriptRepository {
 
-  public static final String CLASSPATH_DIR = "fixtures/demo/";
+  private final String fixturesDir;
 
-  public static final List<String> ORDERED_FILES =
-      List.of(
-          "00-params.sql",
-          "05-users.sql",
-          "10-catalog.sql",
-          "20-publication.sql",
-          "30-traffic-stats.sql",
-          "40-search-topics.sql",
-          "50-events.sql");
+  public DemoSqlScriptRepository(String fixturesDir) {
+    this.fixturesDir = normalizeDir(fixturesDir);
+  }
+
+  public String fixturesDir() {
+    return fixturesDir;
+  }
+
+  /**
+   * Discovers {@code *.sql} under {@link #fixturesDir()}, ignores non-SQL (e.g. README), sorts by
+   * filename.
+   */
+  public List<String> listSqlScripts() {
+    return listSqlScripts(fixturesDir);
+  }
+
+  /** Lists {@code *.sql} under an arbitrary classpath directory (tests / reuse). */
+  public List<String> listSqlScripts(String classpathDir) {
+    String dir = normalizeDir(classpathDir);
+    TreeSet<String> names = new TreeSet<>();
+    ClassLoader loader = classLoader();
+    try {
+      Enumeration<URL> roots = loader.getResources(trimTrailingSlash(dir));
+      while (roots.hasMoreElements()) {
+        collectSqlFileNames(roots.nextElement(), dir, names);
+      }
+      Enumeration<URL> rootsSlash = loader.getResources(dir);
+      while (rootsSlash.hasMoreElements()) {
+        collectSqlFileNames(rootsSlash.nextElement(), dir, names);
+      }
+    } catch (IOException ex) {
+      throw new IllegalStateException("Could not list " + dir, ex);
+    }
+    if (names.isEmpty()) {
+      throw new IllegalStateException("No *.sql scripts under " + dir);
+    }
+    return List.copyOf(names);
+  }
+
+  /**
+   * Executes one classpath script via {@link ResourceDatabasePopulator}.
+   *
+   * <p>Uses {@link ScriptUtils#EOF_STATEMENT_SEPARATOR} so PostgreSQL {@code DO $$ … $$} bodies
+   * that contain {@code ;} are not split by Spring's default separator.
+   */
+  public void executeScript(Connection connection, String fileName) throws SQLException {
+    String path = fixturesDir + fileName;
+    ResourceDatabasePopulator populator = new ResourceDatabasePopulator();
+    populator.setSeparator(ScriptUtils.EOF_STATEMENT_SEPARATOR);
+    populator.addScript(new ClassPathResource(path));
+    try {
+      populator.populate(connection);
+    } catch (ScriptException ex) {
+      throw new SQLException("Failed in " + fileName + ": " + ex.getMessage(), ex);
+    }
+  }
 
   public String readClasspath(String path) {
-    ClassLoader loader = Thread.currentThread().getContextClassLoader();
-    if (loader == null) {
-      loader = DemoSqlScriptRepository.class.getClassLoader();
-    }
-    try (InputStream in = loader.getResourceAsStream(path)) {
+    try (InputStream in = classLoader().getResourceAsStream(path)) {
       if (in == null) {
         throw new IllegalStateException("Could not read " + path);
       }
@@ -42,130 +100,99 @@ public class DemoSqlScriptRepository {
     }
   }
 
-  public void executeScript(Connection connection, String script, String label)
-      throws SQLException {
-    try (Statement st = connection.createStatement()) {
-      for (String statement : splitStatements(script)) {
-        if (!statement.isBlank()) {
-          try {
-            st.execute(statement);
-          } catch (SQLException ex) {
-            throw new SQLException("Failed in " + label + ": " + ex.getMessage(), ex);
-          }
-        }
+  static void collectSqlFileNames(URL root, String classpathDir, TreeSet<String> names)
+      throws IOException {
+    String protocol = root.getProtocol();
+    if ("file".equals(protocol)) {
+      collectFromDirectory(root, names);
+      return;
+    }
+    if ("jar".equals(protocol)) {
+      collectFromJar(root, classpathDir, names);
+    }
+  }
+
+  private static void collectFromDirectory(URL root, TreeSet<String> names) throws IOException {
+    Path dir;
+    try {
+      dir = Path.of(root.toURI());
+    } catch (URISyntaxException ex) {
+      throw new IOException("Bad classpath directory URL " + root, ex);
+    }
+    if (!Files.isDirectory(dir)) {
+      return;
+    }
+    try (Stream<Path> children = Files.list(dir)) {
+      children
+          .filter(Files::isRegularFile)
+          .map(path -> Objects.requireNonNull(path.getFileName()).toString())
+          .filter(DemoSqlScriptRepository::isSqlFile)
+          .forEach(names::add);
+    }
+  }
+
+  private static void collectFromJar(URL root, String classpathDir, TreeSet<String> names)
+      throws IOException {
+    URLConnection connection = root.openConnection();
+    if (!(connection instanceof JarURLConnection jarConnection)) {
+      return;
+    }
+    String prefix = jarEntryPrefix(jarConnection, classpathDir);
+    try (JarFile jar = jarConnection.getJarFile()) {
+      Enumeration<JarEntry> entries = jar.entries();
+      while (entries.hasMoreElements()) {
+        addSqlEntryName(entries.nextElement(), prefix, names);
       }
     }
   }
 
-  /** Splits on {@code ;} outside quotes / dollar-quoted bodies / line comments. */
-  public List<String> splitStatements(String script) {
-    List<String> out = new ArrayList<>();
-    StringBuilder current = new StringBuilder();
-    int i = 0;
-    int n = script.length();
-    while (i < n) {
-      char c = script.charAt(i);
-      int skipped = skipComment(script, i);
-      if (skipped > i) {
-        i = skipped;
-        continue;
-      }
-      if (c == '\'') {
-        i = appendSingleQuoted(script, i, current);
-        continue;
-      }
-      if (c == '$') {
-        int advanced = appendDollarQuoted(script, i, current);
-        if (advanced > i) {
-          i = advanced;
-          continue;
-        }
-      }
-      if (c == ';') {
-        out.add(current.toString().trim());
-        current.setLength(0);
-        i++;
-        continue;
-      }
-      current.append(c);
-      i++;
+  private static String jarEntryPrefix(JarURLConnection jarConnection, String classpathDir) {
+    String prefix = jarConnection.getEntryName();
+    if (prefix == null || prefix.isBlank()) {
+      prefix = classpathDir;
     }
-    String tail = current.toString().trim();
-    if (!tail.isEmpty()) {
-      out.add(tail);
-    }
-    return out;
+    return normalizeDir(prefix);
   }
 
-  private static int skipComment(String script, int start) {
-    if (start + 1 >= script.length()) {
-      return start;
+  private static void addSqlEntryName(JarEntry entry, String prefix, TreeSet<String> names) {
+    if (entry.isDirectory()) {
+      return;
     }
-    char c = script.charAt(start);
-    char n = script.charAt(start + 1);
-    if (c == '-' && n == '-') {
-      int end = script.indexOf('\n', start);
-      return end < 0 ? script.length() : end + 1;
+    String name = entry.getName();
+    if (!name.startsWith(prefix)) {
+      return;
     }
-    if (c == '/' && n == '*') {
-      int end = script.indexOf("*/", start + 2);
-      if (end < 0) {
-        throw new IllegalArgumentException("Unclosed block comment");
-      }
-      return end + 2;
+    String relative = name.substring(prefix.length());
+    if (relative.isEmpty() || relative.contains("/")) {
+      return;
     }
-    return start;
+    if (isSqlFile(relative)) {
+      names.add(relative);
+    }
   }
 
-  private static int appendSingleQuoted(String script, int start, StringBuilder current) {
-    int i = start;
-    int n = script.length();
-    current.append(script.charAt(i));
-    i++;
-    while (i < n) {
-      char q = script.charAt(i);
-      current.append(q);
-      i++;
-      if (q == '\'' && i < n && script.charAt(i) == '\'') {
-        current.append('\'');
-        i++;
-      } else if (q == '\'') {
-        break;
-      }
-    }
-    return i;
+  private static boolean isSqlFile(String fileName) {
+    return fileName.toLowerCase(Locale.ROOT).endsWith(".sql");
   }
 
-  private static int appendDollarQuoted(String script, int start, StringBuilder current) {
-    int tagEnd = findDollarTagEnd(script, start);
-    if (tagEnd <= start) {
-      return start;
+  private static ClassLoader classLoader() {
+    ClassLoader loader = Thread.currentThread().getContextClassLoader();
+    if (loader == null) {
+      return DemoSqlScriptRepository.class.getClassLoader();
     }
-    String tag = script.substring(start, tagEnd);
-    current.append(tag);
-    int close = script.indexOf(tag, tagEnd);
-    if (close < 0) {
-      throw new IllegalArgumentException("Unclosed dollar quote " + tag);
-    }
-    current.append(script, tagEnd, close + tag.length());
-    return close + tag.length();
+    return loader;
   }
 
-  private static int findDollarTagEnd(String script, int start) {
-    if (script.charAt(start) != '$') {
-      return -1;
+  private static String normalizeDir(String classpathDir) {
+    Objects.requireNonNull(classpathDir, "fixturesDir");
+    if (classpathDir.isBlank()) {
+      throw new IllegalArgumentException("fixturesDir required");
     }
-    int i = start + 1;
-    while (i < script.length()) {
-      char c = script.charAt(i);
-      if (c == '$') {
-        return i + 1;
-      }
-      if (!(Character.isLetterOrDigit(c) || c == '_')) {
-        return -1;
-      }
-      i++;
-    }
-    return -1;
+    String trimmed = classpathDir.trim();
+    return trimmed.endsWith("/") ? trimmed : trimmed + "/";
+  }
+
+  private static String trimTrailingSlash(String dir) {
+    return dir.endsWith("/") ? dir.substring(0, dir.length() - 1) : dir;
   }
 }
