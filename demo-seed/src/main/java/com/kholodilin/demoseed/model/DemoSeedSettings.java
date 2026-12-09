@@ -12,7 +12,7 @@ import lombok.experimental.Accessors;
 @Getter
 @Accessors(fluent = true)
 @Builder
-@ToString(onlyExplicitlyIncluded = true)
+@ToString
 @EqualsAndHashCode
 public final class DemoSeedSettings {
 
@@ -84,26 +84,5 @@ public final class DemoSeedSettings {
       LocalDate baseDate) {
     return forLoad(
         "generated", seed, userCount, ownerCount, repositoryCount, historyDays, baseDate);
-  }
-
-  /** Log view: omit null Integer counts so logs never show the literal {@code null}. */
-  @ToString.Include(name = "params", rank = 0)
-  private String params() {
-    StringBuilder text = new StringBuilder();
-    text.append("preset=").append(preset);
-    text.append(" seed=").append(seed);
-    appendCount(text, "users", userCount);
-    appendCount(text, "owners", ownerCount);
-    appendCount(text, "repos", repositoryCount);
-    text.append(" historyDays=").append(historyDays);
-    text.append(" baseDate=").append(baseDate);
-    text.append(" schemaWaitSeconds=").append(schemaWaitSeconds);
-    return text.toString();
-  }
-
-  private static void appendCount(StringBuilder text, String label, Integer value) {
-    if (value != null) {
-      text.append(' ').append(label).append('=').append(value);
-    }
   }
 }
