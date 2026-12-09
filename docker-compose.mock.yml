@@ -107,7 +107,7 @@ services:
       RGM_MOCK_GITHUB_TOKEN: mock-token
       # Account menu / login land on this owner (directory atlas-* owners stay public-only fixtures).
       RGM_MOCK_ADMIN_OWNER: northstar
-      # Management port for readiness healthcheck (Liquibase finishes before readiness UP).
+      # Management port for liveness healthcheck (see healthcheck comment).
       MANAGEMENT_PORT: "8081"
     depends_on:
       postgres:
@@ -116,13 +116,14 @@ services:
         condition: service_started
       collector:
         condition: service_started
-    # Prove Liquibase + app startup finished — not merely JVM/container started.
-    # Readiness includes readinessState + db; 503 until Spring is ready (migrations done).
+    # Liveness (ping) goes UP after Liquibase + Tomcat — ApplicationStarted — without waiting
+    # for ApplicationRunners. Do NOT use /readiness here: OwnerGitHubAccessMockSeed waits for
+    # demo-seed SQL while holding readiness REFUSING, which deadlocks depends_on:service_healthy.
     healthcheck:
       test:
         [
           "CMD-SHELL",
-          "wget -qO- http://127.0.0.1:8081/actuator/health/readiness | grep -qx '{\"status\":\"UP\"}'",
+          "wget -qO- http://127.0.0.1:8081/actuator/health/liveness | grep -qx '{\"status\":\"UP\"}'",
         ]
       interval: 5s
       timeout: 5s
@@ -130,6 +131,7 @@ services:
       start_period: 60s
 
   # Java JDBC oneshot from the demo-seed module (fixtures packaged in this JAR only).
+  # Starts once backend liveness is UP (schema migrated); unblocks OwnerGitHubAccessMockSeed.
   demo-seed:
     build:
       context: .
