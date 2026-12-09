@@ -56,7 +56,14 @@ public class DemoSeedJdbcRepository {
    * backend liveness, and this poll covers remaining migration lag.
    */
   public void waitForProductSchema(Duration timeout) throws SQLException {
-    try (Connection connection = dataSource.getConnection()) {
+    Connection connection;
+    try {
+      connection = dataSource.getConnection();
+    } catch (SQLException ex) {
+      log.error("Schema wait failed to obtain connection (github_owner)", ex);
+      throw ex;
+    }
+    try (connection) {
       waitForProductSchema(connection, timeout);
     }
   }
@@ -102,7 +109,14 @@ public class DemoSeedJdbcRepository {
 
   /** Runs {@code work} on one connection with commit/rollback owned here. */
   public void inTransaction(DemoSeedTxWork work) throws SQLException {
-    try (Connection connection = dataSource.getConnection()) {
+    Connection connection;
+    try {
+      connection = dataSource.getConnection();
+    } catch (SQLException ex) {
+      log.error("Demo seed transaction failed to obtain connection", ex);
+      throw ex;
+    }
+    try (connection) {
       boolean previous = connection.getAutoCommit();
       connection.setAutoCommit(false);
       try {

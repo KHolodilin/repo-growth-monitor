@@ -65,6 +65,9 @@ public class DemoSqlScriptExecutor {
     } catch (ScriptException ex) {
       log.error("SQL script failed: {}", name, ex);
       throw new SQLException("Failed in " + name + ": " + ex.getMessage(), ex);
+    } catch (RuntimeException ex) {
+      log.error("SQL script failed: {}", name, ex);
+      throw ex;
     }
   }
 
