@@ -8,17 +8,20 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.io.IOException;
 import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.TreeSet;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import org.springframework.core.io.support.ResourcePatternResolver;
 
 class DemoSqlScriptRepositoryTest {
 
@@ -104,22 +107,6 @@ class DemoSqlScriptRepositoryTest {
   }
 
   @Test
-  void collectSqlFileNamesIgnoresNonDirectoryFileUrl(@TempDir Path temp) throws Exception {
-    Path file = temp.resolve("not-a-dir.txt");
-    Files.writeString(file, "x");
-    TreeSet<String> names = new TreeSet<>();
-    DemoSqlScriptRepository.collectSqlFileNames(file.toUri().toURL(), "x/", names);
-    assertThat(names).isEmpty();
-  }
-
-  @Test
-  void collectSqlFileNamesIgnoresUnknownProtocols() throws Exception {
-    TreeSet<String> names = new TreeSet<>();
-    DemoSqlScriptRepository.collectSqlFileNames(new URL("https://example.test/x/"), "x/", names);
-    assertThat(names).isEmpty();
-  }
-
-  @Test
   void nullContextClassLoaderStillListsPackagedFixtures() {
     ClassLoader previous = Thread.currentThread().getContextClassLoader();
     Thread.currentThread().setContextClassLoader(null);
@@ -132,28 +119,17 @@ class DemoSqlScriptRepositoryTest {
   }
 
   @Test
-  void listSqlScriptsPropagatesResourceIoErrors() {
-    ClassLoader previous = Thread.currentThread().getContextClassLoader();
-    Thread.currentThread()
-        .setContextClassLoader(
-            new ClassLoader(null) {
-              @Override
-              public java.util.Enumeration<URL> getResources(String name)
-                  throws java.io.IOException {
-                throw new java.io.IOException("boom");
-              }
-            });
-    try {
-      assertThatThrownBy(() -> new DemoSqlScriptRepository("fixtures/demo/").listSqlScripts())
-          .isInstanceOf(IllegalStateException.class)
-          .hasMessageContaining("Could not list");
-    } finally {
-      Thread.currentThread().setContextClassLoader(previous);
-    }
+  void listSqlScriptsPropagatesResourceIoErrors() throws Exception {
+    ResourcePatternResolver resolver = mock(ResourcePatternResolver.class);
+    when(resolver.getResources(anyString())).thenThrow(new IOException("boom"));
+
+    assertThatThrownBy(() -> new DemoSqlScriptRepository("fixtures/demo/", resolver).listSqlScripts())
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("Could not list");
   }
 
   @Test
-  void collectSqlFileNamesReadsJarEntries(@TempDir Path temp) throws Exception {
+  void listSqlScriptsDiscoversJarClasspathEntries(@TempDir Path temp) throws Exception {
     Path jarPath = temp.resolve("fixtures.jar");
     try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(jarPath))) {
       jar.putNextEntry(new JarEntry("bundle/"));
@@ -171,9 +147,16 @@ class DemoSqlScriptRepositoryTest {
       jar.write("SELECT 9;\n".getBytes());
       jar.closeEntry();
     }
-    URL root = new URL("jar:" + jarPath.toUri().toURL() + "!/bundle/");
-    TreeSet<String> names = new TreeSet<>();
-    DemoSqlScriptRepository.collectSqlFileNames(root, "bundle/", names);
-    assertThat(names).containsExactly("01-a.sql", "02-b.sql");
+    ClassLoader previous = Thread.currentThread().getContextClassLoader();
+    try (URLClassLoader loader =
+        new URLClassLoader(new URL[] {jarPath.toUri().toURL()}, null)) {
+      Thread.currentThread().setContextClassLoader(loader);
+      DemoSqlScriptRepository jarRepo =
+          new DemoSqlScriptRepository(
+              "bundle/", new PathMatchingResourcePatternResolver(loader));
+      assertThat(jarRepo.listSqlScripts()).containsExactly("01-a.sql", "02-b.sql");
+    } finally {
+      Thread.currentThread().setContextClassLoader(previous);
+    }
   }
 }

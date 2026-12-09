@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.kholodilin.demoseed.configuration.DemoSeedProperties;
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
 import com.kholodilin.demoseed.service.DemoSeedService;
 import java.io.ByteArrayOutputStream;
@@ -61,6 +62,7 @@ class DemoSeedApplicationTest {
   @Test
   void runOpensConnectionAndWiresFactory() throws Exception {
     DemoSeedSettings settings = DemoSeedSettings.ui(LocalDate.of(2026, 3, 9));
+    DemoSeedProperties properties = new DemoSeedProperties();
     Connection connection = mock(Connection.class);
     DemoSeedService service = mock(DemoSeedService.class);
     when(service.count()).thenReturn(new DemoSeedService.SeedCounts(1, 1, 1));
@@ -69,16 +71,23 @@ class DemoSeedApplicationTest {
             Mockito.mockStatic(DemoSeedApplication.class, Mockito.CALLS_REAL_METHODS);
         MockedStatic<DemoSeedFactory> factoryMock = Mockito.mockStatic(DemoSeedFactory.class)) {
       appMock.when(() -> DemoSeedApplication.openConnection(settings)).thenReturn(connection);
-      factoryMock.when(() -> DemoSeedFactory.create(connection)).thenReturn(service);
-      DemoSeedApplication.run(settings);
-      factoryMock.verify(() -> DemoSeedFactory.create(connection));
+      factoryMock.when(() -> DemoSeedFactory.create(connection, properties)).thenReturn(service);
+      DemoSeedApplication.run(settings, properties);
+      factoryMock.verify(() -> DemoSeedFactory.create(connection, properties));
       verify(service).load(settings);
     }
   }
 
   @Test
+  void loadPropertiesBindsApplicationYaml() {
+    DemoSeedProperties properties = DemoSeedApplication.loadProperties(new String[0]);
+    assertThat(properties.normalizedFixturesDir()).isEqualTo("fixtures/demo/");
+  }
+
+  @Test
   void mainPrintsSharedBannerThenWiresEnvironmentSettingsIntoRun() throws Exception {
     DemoSeedSettings settings = DemoSeedSettings.ui(LocalDate.of(2026, 3, 9));
+    DemoSeedProperties properties = new DemoSeedProperties();
     PrintStream originalOut = System.out;
     ByteArrayOutputStream captured = new ByteArrayOutputStream();
     try (MockedStatic<DemoSeedSettings> settingsMock = Mockito.mockStatic(DemoSeedSettings.class);
@@ -87,9 +96,12 @@ class DemoSeedApplicationTest {
         PrintStream capture = new PrintStream(captured, true, StandardCharsets.UTF_8)) {
       System.setOut(capture);
       settingsMock.when(DemoSeedSettings::fromEnvironment).thenReturn(settings);
-      appMock.when(() -> DemoSeedApplication.run(any(DemoSeedSettings.class))).thenAnswer(inv -> null);
+      appMock.when(() -> DemoSeedApplication.loadProperties(any())).thenReturn(properties);
+      appMock
+          .when(() -> DemoSeedApplication.run(any(DemoSeedSettings.class), any(DemoSeedProperties.class)))
+          .thenAnswer(inv -> null);
       DemoSeedApplication.main(new String[0]);
-      appMock.verify(() -> DemoSeedApplication.run(eq(settings)));
+      appMock.verify(() -> DemoSeedApplication.run(eq(settings), eq(properties)));
     } finally {
       System.setOut(originalOut);
     }

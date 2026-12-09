@@ -1,4 +1,0 @@
-# Packaged as demo-seed.yml (not application.yml) so Boot apps that depend on this
-# module do not merge an extra application.yml from the oneshot JAR.
-demo-seed:
-  fixtures-dir: fixtures/demo/

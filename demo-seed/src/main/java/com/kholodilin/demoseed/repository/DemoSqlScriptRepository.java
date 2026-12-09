@@ -1,43 +1,45 @@
 package com.kholodilin.demoseed.repository;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.net.JarURLConnection;
-import java.net.URISyntaxException;
-import java.net.URL;
-import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.util.Enumeration;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.TreeSet;
-import java.util.jar.JarEntry;
-import java.util.jar.JarFile;
-import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.DefaultResourceLoader;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.ResourcePatternResolver;
+import org.springframework.core.io.support.ResourcePatternUtils;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.jdbc.datasource.init.ScriptException;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
+import org.springframework.util.StreamUtils;
+import org.springframework.util.StringUtils;
 
 /**
- * Discovers classpath {@code <fixtures-dir>/*.sql} (filename-sorted) and applies them with Spring
- * {@link ResourceDatabasePopulator} / {@link ScriptUtils}.
+ * Discovers classpath {@code <fixtures-dir>/*.sql} (filename-sorted) via {@link
+ * ResourcePatternUtils} / {@code classpath*:…/*.sql} and applies them with {@link
+ * ResourceDatabasePopulator}.
  */
 public class DemoSqlScriptRepository {
 
   private static final Logger log = LoggerFactory.getLogger(DemoSqlScriptRepository.class);
 
   private final String fixturesDir;
+  private final ResourcePatternResolver resolver;
 
   public DemoSqlScriptRepository(String fixturesDir) {
+    this(fixturesDir, defaultResolver());
+  }
+
+  public DemoSqlScriptRepository(String fixturesDir, ResourcePatternResolver resolver) {
     this.fixturesDir = normalizeDir(fixturesDir);
+    this.resolver = Objects.requireNonNull(resolver, "resolver");
   }
 
   public String fixturesDir() {
@@ -55,28 +57,27 @@ public class DemoSqlScriptRepository {
   /** Lists {@code *.sql} under an arbitrary classpath directory (tests / reuse). */
   public List<String> listSqlScripts(String classpathDir) {
     String dir = normalizeDir(classpathDir);
-    TreeSet<String> names = new TreeSet<>();
-    ClassLoader loader = classLoader();
+    String pattern = ResourcePatternResolver.CLASSPATH_ALL_URL_PREFIX + trimTrailingSlash(dir) + "/*.sql";
     try {
-      Enumeration<URL> roots = loader.getResources(trimTrailingSlash(dir));
-      while (roots.hasMoreElements()) {
-        collectSqlFileNames(roots.nextElement(), dir, names);
+      Resource[] resources = resolver.getResources(pattern);
+      TreeSet<String> names = new TreeSet<>();
+      for (Resource resource : resources) {
+        String filename = resource.getFilename();
+        if (StringUtils.hasText(filename)) {
+          names.add(filename);
+        }
       }
-      Enumeration<URL> rootsSlash = loader.getResources(dir);
-      while (rootsSlash.hasMoreElements()) {
-        collectSqlFileNames(rootsSlash.nextElement(), dir, names);
+      if (names.isEmpty()) {
+        IllegalStateException empty =
+            new IllegalStateException("No *.sql scripts under " + dir);
+        log.error("SQL fixture discovery found no scripts under {}", dir, empty);
+        throw empty;
       }
+      return List.copyOf(names);
     } catch (IOException ex) {
       log.error("SQL fixture discovery failed under {}", dir, ex);
       throw new IllegalStateException("Could not list " + dir, ex);
     }
-    if (names.isEmpty()) {
-      IllegalStateException empty =
-          new IllegalStateException("No *.sql scripts under " + dir);
-      log.error("SQL fixture discovery found no scripts under {}", dir, empty);
-      throw empty;
-    }
-    return List.copyOf(names);
   }
 
   /**
@@ -86,121 +87,48 @@ public class DemoSqlScriptRepository {
    * that contain {@code ;} are not split by Spring's default separator.
    */
   public void executeScript(Connection connection, String fileName) throws SQLException {
-    String path = fixturesDir + fileName;
-    log.info("SQL script start: {}", fileName);
-    log.debug("SQL script classpath path: {}", path);
+    executeScript(connection, new ClassPathResource(fixturesDir + fileName), fileName);
+  }
+
+  public void executeScript(Connection connection, Resource script, String scriptName)
+      throws SQLException {
+    String name = StringUtils.hasText(scriptName) ? scriptName : String.valueOf(script);
+    log.info("SQL script start: {}", name);
+    log.debug("SQL script resource: {}", script);
     if (log.isDebugEnabled()) {
-      log.debug("SQL script body ({}):\n{}", fileName, readClasspath(path));
+      log.debug("SQL script body ({}):\n{}", name, readResource(script));
     }
     ResourceDatabasePopulator populator = new ResourceDatabasePopulator();
     populator.setSeparator(ScriptUtils.EOF_STATEMENT_SEPARATOR);
-    populator.addScript(new ClassPathResource(path));
+    populator.addScript(script);
     try {
       populator.populate(connection);
-      log.info("SQL script finish: {}", fileName);
+      log.info("SQL script finish: {}", name);
     } catch (ScriptException ex) {
-      log.error("SQL script failed: {}", fileName, ex);
-      throw new SQLException("Failed in " + fileName + ": " + ex.getMessage(), ex);
+      log.error("SQL script failed: {}", name, ex);
+      throw new SQLException("Failed in " + name + ": " + ex.getMessage(), ex);
     }
   }
 
   public String readClasspath(String path) {
-    try (InputStream in = classLoader().getResourceAsStream(path)) {
-      if (in == null) {
-        throw new IllegalStateException("Could not read " + path);
-      }
-      return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-    } catch (IOException ex) {
-      throw new IllegalStateException("Could not read " + path, ex);
-    }
+    return readResource(new ClassPathResource(path));
   }
 
-  static void collectSqlFileNames(URL root, String classpathDir, TreeSet<String> names)
-      throws IOException {
-    String protocol = root.getProtocol();
-    if ("file".equals(protocol)) {
-      collectFromDirectory(root, names);
-      return;
-    }
-    if ("jar".equals(protocol)) {
-      collectFromJar(root, classpathDir, names);
-    }
-  }
-
-  private static void collectFromDirectory(URL root, TreeSet<String> names) throws IOException {
-    Path dir;
+  public String readResource(Resource resource) {
     try {
-      dir = Path.of(root.toURI());
-    } catch (URISyntaxException ex) {
-      throw new IOException("Bad classpath directory URL " + root, ex);
-    }
-    if (!Files.isDirectory(dir)) {
-      return;
-    }
-    try (Stream<Path> children = Files.list(dir)) {
-      children
-          .filter(Files::isRegularFile)
-          .map(path -> Objects.requireNonNull(path.getFileName()).toString())
-          .filter(DemoSqlScriptRepository::isSqlFile)
-          .forEach(names::add);
+      return StreamUtils.copyToString(resource.getInputStream(), StandardCharsets.UTF_8);
+    } catch (IOException ex) {
+      throw new IllegalStateException("Could not read " + resource, ex);
     }
   }
 
-  private static void collectFromJar(URL root, String classpathDir, TreeSet<String> names)
-      throws IOException {
-    URLConnection connection = root.openConnection();
-    if (!(connection instanceof JarURLConnection jarConnection)) {
-      return;
-    }
-    String prefix = jarEntryPrefix(jarConnection, classpathDir);
-    try (JarFile jar = jarConnection.getJarFile()) {
-      Enumeration<JarEntry> entries = jar.entries();
-      while (entries.hasMoreElements()) {
-        addSqlEntryName(entries.nextElement(), prefix, names);
-      }
-    }
-  }
-
-  private static String jarEntryPrefix(JarURLConnection jarConnection, String classpathDir) {
-    String prefix = jarConnection.getEntryName();
-    if (prefix == null || prefix.isBlank()) {
-      prefix = classpathDir;
-    }
-    return normalizeDir(prefix);
-  }
-
-  private static void addSqlEntryName(JarEntry entry, String prefix, TreeSet<String> names) {
-    if (entry.isDirectory()) {
-      return;
-    }
-    String name = entry.getName();
-    if (!name.startsWith(prefix)) {
-      return;
-    }
-    String relative = name.substring(prefix.length());
-    if (relative.isEmpty() || relative.contains("/")) {
-      return;
-    }
-    if (isSqlFile(relative)) {
-      names.add(relative);
-    }
-  }
-
-  private static boolean isSqlFile(String fileName) {
-    return fileName.toLowerCase(Locale.ROOT).endsWith(".sql");
-  }
-
-  private static ClassLoader classLoader() {
-    ClassLoader loader = Thread.currentThread().getContextClassLoader();
-    if (loader == null) {
-      return DemoSqlScriptRepository.class.getClassLoader();
-    }
-    return loader;
+  private static ResourcePatternResolver defaultResolver() {
+    return ResourcePatternUtils.getResourcePatternResolver(new DefaultResourceLoader());
   }
 
   private static String normalizeDir(String classpathDir) {
     Objects.requireNonNull(classpathDir, "fixturesDir");
-    if (classpathDir.isBlank()) {
+    if (!StringUtils.hasText(classpathDir)) {
       throw new IllegalArgumentException("fixturesDir required");
     }
     String trimmed = classpathDir.trim();
@@ -208,6 +136,6 @@ public class DemoSqlScriptRepository {
   }
 
   private static String trimTrailingSlash(String dir) {
-    return dir.endsWith("/") ? dir.substring(0, dir.length() - 1) : dir;
+    return StringUtils.trimTrailingCharacter(dir, '/');
   }
 }
