@@ -2,6 +2,7 @@ package com.kholodilin.demoseed.repository;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
@@ -63,8 +64,7 @@ public class DemoSqlScriptRepository {
   /** Lists {@code *.sql} under an arbitrary classpath directory (tests / reuse). */
   public List<String> listSqlScripts(String classpathDir) {
     String dir = normalizeDir(classpathDir);
-    String pattern =
-        ResourcePatternResolver.CLASSPATH_ALL_URL_PREFIX + trimTrailingSlash(dir) + "/*.sql";
+    String pattern = classpathSqlGlob(dir);
     try {
       Resource[] resources = resolver.getResources(pattern);
       TreeSet<String> names = new TreeSet<>();
@@ -93,7 +93,8 @@ public class DemoSqlScriptRepository {
    * that contain {@code ;} are not split by Spring's default separator.
    */
   public void executeScript(Connection connection, String fileName) throws SQLException {
-    executeScript(connection, new ClassPathResource(fixturesDir + fileName), fileName);
+    executeScript(
+        connection, new ClassPathResource(classpathChild(fixturesDir, fileName)), fileName);
   }
 
   public void executeScript(Connection connection, Resource script, String scriptName)
@@ -137,8 +138,21 @@ public class DemoSqlScriptRepository {
     if (!StringUtils.hasText(classpathDir)) {
       throw new IllegalArgumentException("fixturesDir required");
     }
-    String trimmed = classpathDir.trim();
-    return trimmed.endsWith("/") ? trimmed : trimmed + "/";
+    String cleaned = StringUtils.cleanPath(classpathDir.trim());
+    return cleaned.endsWith("/") ? cleaned : cleaned + "/";
+  }
+
+  /** {@code classpath*:&lt;dir&gt;/*.sql} via {@link Path} + {@link StringUtils#cleanPath}. */
+  private static String classpathSqlGlob(String normalizedDir) {
+    String relative =
+        StringUtils.cleanPath(Path.of(trimTrailingSlash(normalizedDir), "*.sql").toString());
+    return ResourcePatternResolver.CLASSPATH_ALL_URL_PREFIX + relative;
+  }
+
+  /** Classpath child under a directory (no string-concat {@code dir + file}). */
+  private static String classpathChild(String normalizedDir, String fileName) {
+    return StringUtils.cleanPath(
+        StringUtils.applyRelativePath(normalizedDir, Objects.requireNonNull(fileName, "fileName")));
   }
 
   private static String trimTrailingSlash(String dir) {
