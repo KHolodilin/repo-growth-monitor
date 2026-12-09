@@ -5,19 +5,19 @@ import java.time.LocalDate;
 import java.util.Objects;
 
 /**
- * JDBC-backed {@link DemoSeedTx} for one open connection owned by {@link DemoSeedJdbcRepository}.
+ * JDBC-backed {@link DemoSeedTx} for one open connection owned by {@link DemoSeedTransactions}.
  */
 public final class DemoSeedConnectionTx implements DemoSeedTx {
 
   private final Connection connection;
   private final DemoSqlScriptExecutor scripts;
-  private final DemoSeedJdbcRepository jdbc;
+  private final DemoSeedConfigRepository config;
 
   public DemoSeedConnectionTx(
-      Connection connection, DemoSqlScriptExecutor scripts, DemoSeedJdbcRepository jdbc) {
+      Connection connection, DemoSqlScriptExecutor scripts, DemoSeedConfigRepository config) {
     this.connection = Objects.requireNonNull(connection, "connection");
     this.scripts = Objects.requireNonNull(scripts, "scripts");
-    this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
+    this.config = Objects.requireNonNull(config, "config");
   }
 
   @Override
@@ -39,7 +39,7 @@ public final class DemoSeedConnectionTx implements DemoSeedTx {
       Integer repositoryCount,
       int historyDays,
       LocalDate baseDate) {
-    jdbc.insertConfig(
+    config.insertConfig(
         connection, preset, seed, userCount, ownerCount, repositoryCount, historyDays, baseDate);
   }
 }

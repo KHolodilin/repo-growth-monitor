@@ -1,7 +1,9 @@
 package com.kholodilin.demoseed.service;
 
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
-import com.kholodilin.demoseed.repository.DemoSeedJdbcRepository;
+import com.kholodilin.demoseed.repository.DemoSeedCountRepository;
+import com.kholodilin.demoseed.repository.DemoSeedSchemaRepository;
+import com.kholodilin.demoseed.repository.DemoSeedTransactions;
 import com.kholodilin.demoseed.repository.DemoSeedTx;
 import com.kholodilin.demoseed.repository.DemoSqlScriptCatalog;
 import java.time.Duration;
@@ -16,11 +18,19 @@ public class DemoSeedService {
   private static final Logger log = LoggerFactory.getLogger(DemoSeedService.class);
 
   private final DemoSqlScriptCatalog catalog;
-  private final DemoSeedJdbcRepository jdbc;
+  private final DemoSeedSchemaRepository schema;
+  private final DemoSeedTransactions transactions;
+  private final DemoSeedCountRepository counts;
 
-  public DemoSeedService(DemoSqlScriptCatalog catalog, DemoSeedJdbcRepository jdbc) {
+  public DemoSeedService(
+      DemoSqlScriptCatalog catalog,
+      DemoSeedSchemaRepository schema,
+      DemoSeedTransactions transactions,
+      DemoSeedCountRepository counts) {
     this.catalog = catalog;
-    this.jdbc = jdbc;
+    this.schema = schema;
+    this.transactions = transactions;
+    this.counts = counts;
   }
 
   /** Full oneshot: optional schema wait, load fixtures, log catalog counts. */
@@ -35,17 +45,17 @@ public class DemoSeedService {
       waitForProductSchema(Duration.ofSeconds(settings.schemaWaitSeconds()));
     }
     load(settings);
-    SeedCounts counts = count();
+    SeedCounts counted = count();
     log.info(
         "demo-seed: done owners={} repos={} mock_logins={}",
-        counts.owners(),
-        counts.repositories(),
-        counts.mockLogins());
+        counted.owners(),
+        counted.repositories(),
+        counted.mockLogins());
   }
 
-  /** Schema readiness lives in {@link DemoSeedJdbcRepository}; service only delegates. */
+  /** Schema readiness lives in {@link DemoSeedSchemaRepository}; service only delegates. */
   public void waitForProductSchema(Duration timeout) throws Exception {
-    jdbc.waitForProductSchema(timeout);
+    schema.waitForProductSchema(timeout);
   }
 
   /**
@@ -53,7 +63,7 @@ public class DemoSeedService {
    * {@code *.sql} — each catalog in filename order.
    */
   public void load(DemoSeedSettings settings) throws Exception {
-    jdbc.inTransaction(tx -> {
+    transactions.inTransaction(tx -> {
       for (String file : catalog.listBootstrapScripts()) {
         tx.executeBootstrapScript(file);
       }
@@ -65,7 +75,7 @@ public class DemoSeedService {
   }
 
   public SeedCounts count() throws Exception {
-    DemoSeedJdbcRepository.SeedCounts counted = jdbc.count();
+    DemoSeedCountRepository.SeedCounts counted = counts.count();
     return new SeedCounts(counted.owners(), counted.repositories(), counted.mockLogins());
   }
 

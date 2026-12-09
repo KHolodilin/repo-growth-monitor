@@ -25,11 +25,23 @@
     <Bug pattern="EI_EXPOSE_REP2"/>
     <Class name="com.kholodilin.demoseed.repository.DemoSeedConnectionTx"/>
   </Match>
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP2"/>
+    <Class name="com.kholodilin.demoseed.repository.DemoSeedTransactions"/>
+  </Match>
 
   <!-- requireNonNull after field assignment; fail-fast ctors. -->
   <Match>
     <Bug pattern="CT_CONSTRUCTOR_THROW"/>
-    <Class name="com.kholodilin.demoseed.repository.DemoSeedJdbcRepository"/>
+    <Class name="com.kholodilin.demoseed.repository.DemoSeedSchemaRepository"/>
+  </Match>
+  <Match>
+    <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+    <Class name="com.kholodilin.demoseed.repository.DemoSeedCountRepository"/>
+  </Match>
+  <Match>
+    <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+    <Class name="com.kholodilin.demoseed.repository.DemoSeedTransactions"/>
   </Match>
   <Match>
     <Bug pattern="CT_CONSTRUCTOR_THROW"/>

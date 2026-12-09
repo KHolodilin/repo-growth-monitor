@@ -13,7 +13,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
-import com.kholodilin.demoseed.repository.DemoSeedJdbcRepository;
+import com.kholodilin.demoseed.repository.DemoSeedCountRepository;
+import com.kholodilin.demoseed.repository.DemoSeedSchemaRepository;
+import com.kholodilin.demoseed.repository.DemoSeedTransactions;
 import com.kholodilin.demoseed.repository.DemoSeedTx;
 import com.kholodilin.demoseed.repository.DemoSeedTxWork;
 import com.kholodilin.demoseed.repository.DemoSqlScriptCatalog;
@@ -29,7 +31,9 @@ class DemoSeedServiceTest {
   @Test
   void loadRunsBootstrapInsertThenFixtures() throws Exception {
     DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
-    DemoSeedJdbcRepository jdbc = mock(DemoSeedJdbcRepository.class);
+    DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
+    DemoSeedTransactions transactions = mock(DemoSeedTransactions.class);
+    DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     DemoSeedTx tx = mock(DemoSeedTx.class);
     when(catalog.listBootstrapScripts()).thenReturn(List.of("00-config-schema.sql"));
     when(catalog.listFixtureScripts()).thenReturn(List.of("00-a.sql", "10-b.sql"));
@@ -38,12 +42,12 @@ class DemoSeedServiceTest {
               inv.getArgument(0, DemoSeedTxWork.class).execute(tx);
               return null;
             })
-        .when(jdbc)
+        .when(transactions)
         .inTransaction(any());
 
     DemoSeedSettings settings =
         DemoSeedSettings.forLoad("generated", 42L, 5, 7, 11, 14, LocalDate.of(2026, 6, 1));
-    new DemoSeedService(catalog, jdbc).load(settings);
+    new DemoSeedService(catalog, schema, transactions, counts).load(settings);
 
     InOrder order = inOrder(catalog, tx);
     order.verify(catalog).listBootstrapScripts();
@@ -66,84 +70,97 @@ class DemoSeedServiceTest {
   @Test
   void loadPropagatesRepositoryFailures() throws Exception {
     DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
-    DemoSeedJdbcRepository jdbc = mock(DemoSeedJdbcRepository.class);
-    doThrow(new SQLException("nope")).when(jdbc).inTransaction(any());
+    DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
+    DemoSeedTransactions transactions = mock(DemoSeedTransactions.class);
+    DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
+    doThrow(new SQLException("nope")).when(transactions).inTransaction(any());
 
     assertThatThrownBy(() ->
-            new DemoSeedService(catalog, jdbc).load(DemoSeedSettings.ui(LocalDate.of(2026, 3, 9))))
+            new DemoSeedService(catalog, schema, transactions, counts)
+                .load(DemoSeedSettings.ui(LocalDate.of(2026, 3, 9))))
         .isInstanceOf(SQLException.class);
   }
 
   @Test
   void runWaitsLoadsAndCounts() throws Exception {
     DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
-    DemoSeedJdbcRepository jdbc = mock(DemoSeedJdbcRepository.class);
+    DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
+    DemoSeedTransactions transactions = mock(DemoSeedTransactions.class);
+    DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     DemoSeedTx tx = mock(DemoSeedTx.class);
     when(catalog.listBootstrapScripts()).thenReturn(List.of("00-config-schema.sql"));
     when(catalog.listFixtureScripts()).thenReturn(List.of());
-    when(jdbc.count()).thenReturn(new DemoSeedJdbcRepository.SeedCounts(34L, 71L, 5L));
+    when(counts.count()).thenReturn(new DemoSeedCountRepository.SeedCounts(34L, 71L, 5L));
     doAnswer(
             inv -> {
               inv.getArgument(0, DemoSeedTxWork.class).execute(tx);
               return null;
             })
-        .when(jdbc)
+        .when(transactions)
         .inTransaction(any());
     DemoSeedSettings settings =
         new DemoSeedSettings("ui", 1L, null, null, null, 30, LocalDate.of(2026, 3, 9), 12);
 
-    new DemoSeedService(catalog, jdbc).run(settings);
+    new DemoSeedService(catalog, schema, transactions, counts).run(settings);
 
-    verify(jdbc).waitForProductSchema(Duration.ofSeconds(12));
-    verify(jdbc).inTransaction(any());
-    verify(jdbc).count();
+    verify(schema).waitForProductSchema(Duration.ofSeconds(12));
+    verify(transactions).inTransaction(any());
+    verify(counts).count();
   }
 
   @Test
   void runSkipsWaitWhenConfiguredZero() throws Exception {
     DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
-    DemoSeedJdbcRepository jdbc = mock(DemoSeedJdbcRepository.class);
+    DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
+    DemoSeedTransactions transactions = mock(DemoSeedTransactions.class);
+    DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     DemoSeedTx tx = mock(DemoSeedTx.class);
     when(catalog.listBootstrapScripts()).thenReturn(List.of("00-config-schema.sql"));
     when(catalog.listFixtureScripts()).thenReturn(List.of());
-    when(jdbc.count()).thenReturn(new DemoSeedJdbcRepository.SeedCounts(1L, 1L, 1L));
+    when(counts.count()).thenReturn(new DemoSeedCountRepository.SeedCounts(1L, 1L, 1L));
     doAnswer(
             inv -> {
               inv.getArgument(0, DemoSeedTxWork.class).execute(tx);
               return null;
             })
-        .when(jdbc)
+        .when(transactions)
         .inTransaction(any());
 
-    new DemoSeedService(catalog, jdbc).run(DemoSeedSettings.ui(LocalDate.of(2026, 3, 9)));
+    new DemoSeedService(catalog, schema, transactions, counts)
+        .run(DemoSeedSettings.ui(LocalDate.of(2026, 3, 9)));
 
-    verify(jdbc, never()).waitForProductSchema(any());
-    verify(jdbc).inTransaction(any());
-    verify(jdbc).count();
+    verify(schema, never()).waitForProductSchema(any());
+    verify(transactions).inTransaction(any());
+    verify(counts).count();
   }
 
   @Test
-  void waitForProductSchemaDelegatesToJdbcRepository() throws Exception {
+  void waitForProductSchemaDelegatesToSchemaRepository() throws Exception {
     DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
-    DemoSeedJdbcRepository jdbc = mock(DemoSeedJdbcRepository.class);
+    DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
+    DemoSeedTransactions transactions = mock(DemoSeedTransactions.class);
+    DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
     Duration timeout = Duration.ofSeconds(3);
 
-    new DemoSeedService(catalog, jdbc).waitForProductSchema(timeout);
+    new DemoSeedService(catalog, schema, transactions, counts).waitForProductSchema(timeout);
 
-    verify(jdbc).waitForProductSchema(timeout);
+    verify(schema).waitForProductSchema(timeout);
   }
 
   @Test
-  void countDelegatesToJdbcRepository() throws Exception {
+  void countDelegatesToCountRepository() throws Exception {
     DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
-    DemoSeedJdbcRepository jdbc = mock(DemoSeedJdbcRepository.class);
-    when(jdbc.count()).thenReturn(new DemoSeedJdbcRepository.SeedCounts(34L, 71L, 5L));
+    DemoSeedSchemaRepository schema = mock(DemoSeedSchemaRepository.class);
+    DemoSeedTransactions transactions = mock(DemoSeedTransactions.class);
+    DemoSeedCountRepository counts = mock(DemoSeedCountRepository.class);
+    when(counts.count()).thenReturn(new DemoSeedCountRepository.SeedCounts(34L, 71L, 5L));
 
-    DemoSeedService.SeedCounts counts = new DemoSeedService(catalog, jdbc).count();
+    DemoSeedService.SeedCounts counted =
+        new DemoSeedService(catalog, schema, transactions, counts).count();
 
-    assertThat(counts.owners()).isEqualTo(34L);
-    assertThat(counts.repositories()).isEqualTo(71L);
-    assertThat(counts.mockLogins()).isEqualTo(5L);
-    verify(jdbc).count();
+    assertThat(counted.owners()).isEqualTo(34L);
+    assertThat(counted.repositories()).isEqualTo(71L);
+    assertThat(counted.mockLogins()).isEqualTo(5L);
+    verify(counts).count();
   }
 }

@@ -1,0 +1,54 @@
+package com.kholodilin.demoseed.repository;
+
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import org.junit.jupiter.api.Test;
+
+class DemoSeedConfigRepositoryTest {
+
+  private final DemoSeedConfigRepository config = new DemoSeedConfigRepository();
+
+  @Test
+  void insertConfigBindsPresetAndCounts() throws Exception {
+    Connection connection = mock(Connection.class);
+    PreparedStatement prepared = mock(PreparedStatement.class);
+    when(connection.prepareStatement(contains("INSERT INTO demo_seed_config")))
+        .thenReturn(prepared);
+    when(prepared.executeUpdate()).thenReturn(1);
+
+    config.insertConfig(connection, "ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9));
+
+    verify(connection).prepareStatement(contains("INSERT INTO demo_seed_config"));
+    verify(prepared).setString(1, "ui");
+    verify(prepared).setObject(eq(2), eq(1L));
+    verify(prepared).setObject(eq(3), eq(2));
+    verify(prepared).setObject(eq(4), eq(3));
+    verify(prepared).setObject(eq(5), eq(4));
+    verify(prepared).setObject(eq(6), eq(30));
+    verify(prepared).setObject(eq(7), eq(LocalDate.of(2026, 3, 9)));
+    verify(prepared).executeUpdate();
+  }
+
+  @Test
+  void insertConfigFailurePropagates() throws Exception {
+    Connection connection = mock(Connection.class);
+    PreparedStatement prepared = mock(PreparedStatement.class);
+    when(connection.prepareStatement(contains("INSERT INTO demo_seed_config")))
+        .thenReturn(prepared);
+    when(prepared.executeUpdate()).thenThrow(new SQLException("constraint"));
+
+    assertThatThrownBy(
+            () -> config.insertConfig(connection, "ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9)))
+        .isInstanceOf(RuntimeException.class)
+        .hasRootCauseInstanceOf(SQLException.class);
+  }
+}

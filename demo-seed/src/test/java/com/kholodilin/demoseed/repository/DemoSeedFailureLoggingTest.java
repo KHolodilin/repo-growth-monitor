@@ -36,26 +36,36 @@ class DemoSeedFailureLoggingTest {
 
   private ListAppender<ILoggingEvent> executorLogs;
   private ListAppender<ILoggingEvent> catalogLogs;
-  private ListAppender<ILoggingEvent> jdbcLogs;
+  private ListAppender<ILoggingEvent> configLogs;
+  private ListAppender<ILoggingEvent> txLogs;
+  private ListAppender<ILoggingEvent> schemaLogs;
   private Logger executorLogger;
   private Logger catalogLogger;
-  private Logger jdbcLogger;
+  private Logger configLogger;
+  private Logger txLogger;
+  private Logger schemaLogger;
 
   @BeforeEach
   void attachAppenders() {
     executorLogger = (Logger) LoggerFactory.getLogger(DemoSqlScriptExecutor.class);
     catalogLogger = (Logger) LoggerFactory.getLogger(DemoSqlScriptCatalog.class);
-    jdbcLogger = (Logger) LoggerFactory.getLogger(DemoSeedJdbcRepository.class);
+    configLogger = (Logger) LoggerFactory.getLogger(DemoSeedConfigRepository.class);
+    txLogger = (Logger) LoggerFactory.getLogger(DemoSeedTransactions.class);
+    schemaLogger = (Logger) LoggerFactory.getLogger(DemoSeedSchemaRepository.class);
     executorLogs = attach(executorLogger);
     catalogLogs = attach(catalogLogger);
-    jdbcLogs = attach(jdbcLogger);
+    configLogs = attach(configLogger);
+    txLogs = attach(txLogger);
+    schemaLogs = attach(schemaLogger);
   }
 
   @AfterEach
   void detachAppenders() {
     executorLogger.detachAppender(executorLogs);
     catalogLogger.detachAppender(catalogLogs);
-    jdbcLogger.detachAppender(jdbcLogs);
+    configLogger.detachAppender(configLogs);
+    txLogger.detachAppender(txLogs);
+    schemaLogger.detachAppender(schemaLogs);
   }
 
   @Test
@@ -113,20 +123,18 @@ class DemoSeedFailureLoggingTest {
 
   @Test
   void insertLogsErrorWithDemoSeedConfigNameAndException() throws Exception {
-    DataSource dataSource = mock(DataSource.class);
     Connection connection = mock(Connection.class);
     PreparedStatement prepared = mock(PreparedStatement.class);
     when(connection.prepareStatement(contains("INSERT INTO demo_seed_config")))
         .thenReturn(prepared);
     when(prepared.executeUpdate()).thenThrow(new SQLException("constraint"));
-    DemoSeedJdbcRepository jdbc =
-        new DemoSeedJdbcRepository(dataSource, mock(DemoSqlScriptExecutor.class));
+    DemoSeedConfigRepository config = new DemoSeedConfigRepository();
 
     assertThatThrownBy(
-            () -> jdbc.insertConfig(connection, "ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9)))
+            () -> config.insertConfig(connection, "ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9)))
         .isInstanceOf(RuntimeException.class);
 
-    ILoggingEvent error = last(jdbcLogs, Level.ERROR);
+    ILoggingEvent error = last(configLogs, Level.ERROR);
     assertThat(error.getFormattedMessage()).contains("demo_seed_config insert failed");
     assertThat(error.getThrowableProxy()).isNotNull();
   }
@@ -139,12 +147,13 @@ class DemoSeedFailureLoggingTest {
     when(dataSource.getConnection()).thenReturn(connection);
     when(connection.getAutoCommit()).thenReturn(true);
     doThrow(new SQLException("boom")).when(scripts).executeFixtureScript(connection, "bad.sql");
-    DemoSeedJdbcRepository jdbc = new DemoSeedJdbcRepository(dataSource, scripts);
+    DemoSeedTransactions transactions =
+        new DemoSeedTransactions(dataSource, scripts, new DemoSeedConfigRepository());
 
-    assertThatThrownBy(() -> jdbc.inTransaction(tx -> tx.executeFixtureScript("bad.sql")))
+    assertThatThrownBy(() -> transactions.inTransaction(tx -> tx.executeFixtureScript("bad.sql")))
         .isInstanceOf(SQLException.class);
 
-    ILoggingEvent error = last(jdbcLogs, Level.ERROR);
+    ILoggingEvent error = last(txLogs, Level.ERROR);
     assertThat(error.getFormattedMessage()).contains("Demo seed transaction failed");
     assertThat(error.getThrowableProxy()).isNotNull();
   }
@@ -159,14 +168,13 @@ class DemoSeedFailureLoggingTest {
     when(connection.createStatement()).thenReturn(statement);
     when(statement.executeQuery(anyString())).thenReturn(empty);
     when(empty.next()).thenReturn(false);
-    DemoSeedJdbcRepository jdbc =
-        new DemoSeedJdbcRepository(dataSource, mock(DemoSqlScriptExecutor.class));
+    DemoSeedSchemaRepository schema = new DemoSeedSchemaRepository(dataSource);
 
-    assertThatThrownBy(() -> jdbc.waitForProductSchema(Duration.ofMillis(10)))
+    assertThatThrownBy(() -> schema.waitForProductSchema(Duration.ofMillis(10)))
         .isInstanceOf(SQLException.class)
         .hasMessageContaining("Timed out");
 
-    ILoggingEvent error = last(jdbcLogs, Level.ERROR);
+    ILoggingEvent error = last(schemaLogs, Level.ERROR);
     assertThat(error.getFormattedMessage()).contains("Schema wait timed out (github_owner");
     assertThat(error.getThrowableProxy()).isNotNull();
   }
@@ -175,14 +183,13 @@ class DemoSeedFailureLoggingTest {
   void schemaWaitConnectionFailureLogsErrorWithGithubOwnerAndException() throws Exception {
     DataSource dataSource = mock(DataSource.class);
     when(dataSource.getConnection()).thenThrow(new SQLException("down"));
-    DemoSeedJdbcRepository jdbc =
-        new DemoSeedJdbcRepository(dataSource, mock(DemoSqlScriptExecutor.class));
+    DemoSeedSchemaRepository schema = new DemoSeedSchemaRepository(dataSource);
 
-    assertThatThrownBy(() -> jdbc.waitForProductSchema(Duration.ofSeconds(1)))
+    assertThatThrownBy(() -> schema.waitForProductSchema(Duration.ofSeconds(1)))
         .isInstanceOf(SQLException.class)
         .hasMessageContaining("down");
 
-    ILoggingEvent error = last(jdbcLogs, Level.ERROR);
+    ILoggingEvent error = last(schemaLogs, Level.ERROR);
     assertThat(error.getFormattedMessage())
         .contains("Schema wait failed to obtain connection (github_owner)");
     assertThat(error.getThrowableProxy()).isNotNull();
@@ -192,14 +199,15 @@ class DemoSeedFailureLoggingTest {
   void transactionConnectionFailureLogsErrorWithException() throws Exception {
     DataSource dataSource = mock(DataSource.class);
     when(dataSource.getConnection()).thenThrow(new SQLException("down"));
-    DemoSeedJdbcRepository jdbc =
-        new DemoSeedJdbcRepository(dataSource, mock(DemoSqlScriptExecutor.class));
+    DemoSeedTransactions transactions =
+        new DemoSeedTransactions(
+            dataSource, mock(DemoSqlScriptExecutor.class), new DemoSeedConfigRepository());
 
-    assertThatThrownBy(() -> jdbc.inTransaction(tx -> {}))
+    assertThatThrownBy(() -> transactions.inTransaction(tx -> {}))
         .isInstanceOf(SQLException.class)
         .hasMessageContaining("down");
 
-    ILoggingEvent error = last(jdbcLogs, Level.ERROR);
+    ILoggingEvent error = last(txLogs, Level.ERROR);
     assertThat(error.getFormattedMessage())
         .contains("Demo seed transaction failed to obtain connection");
     assertThat(error.getThrowableProxy()).isNotNull();

@@ -10,7 +10,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
-import com.kholodilin.demoseed.repository.DemoSeedJdbcRepository;
+import com.kholodilin.demoseed.repository.DemoSeedConfigRepository;
+import com.kholodilin.demoseed.repository.DemoSeedCountRepository;
+import com.kholodilin.demoseed.repository.DemoSeedSchemaRepository;
+import com.kholodilin.demoseed.repository.DemoSeedTransactions;
 import com.kholodilin.demoseed.repository.DemoSqlScriptCatalog;
 import com.kholodilin.demoseed.repository.DemoSqlScriptExecutor;
 import java.sql.Connection;
@@ -48,8 +51,13 @@ class DemoSeedServiceLoadConfigTest {
     when(catalog.listFixtureScripts()).thenReturn(List.of("05-users.sql"));
     DemoSqlScriptExecutor executor =
         new DemoSqlScriptExecutor("fixtures/bootstrap/", "fixtures/demo/");
-    DemoSeedJdbcRepository jdbc = new DemoSeedJdbcRepository(dataSource, executor);
-    DemoSeedService service = new DemoSeedService(catalog, jdbc);
+    DemoSeedConfigRepository config = new DemoSeedConfigRepository();
+    DemoSeedService service =
+        new DemoSeedService(
+            catalog,
+            new DemoSeedSchemaRepository(dataSource),
+            new DemoSeedTransactions(dataSource, executor, config),
+            new DemoSeedCountRepository(dataSource));
 
     LocalDate baseDate = LocalDate.of(2026, 6, 1);
     DemoSeedSettings settings =

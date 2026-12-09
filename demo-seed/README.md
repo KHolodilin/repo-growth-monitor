@@ -8,7 +8,9 @@ Spring Boot oneshot that loads mock SQL into Postgres. Not shipped in the produc
 2. **`insertConfig`** — Java `NamedParameterJdbcTemplate` binds preset / seed / counts / history / baseDate into `demo_seed_config`
 3. **Demo fixtures** — every `*.sql` under `demo-seed.fixtures-dir` (filename order): params, users, catalog, publication, traffic, topics, events
 
-Optional schema wait for product Liquibase (`github_owner`) runs before step 1 when `schema-wait-seconds > 0`.
+Optional schema wait (`DemoSeedSchemaRepository` / `github_owner`) runs before step 1 when
+`schema-wait-seconds > 0`. JDBC responsibilities are split: schema wait, config insert, counts,
+and connection transactions.
 
 ## YAML (`application.yml`)
 
