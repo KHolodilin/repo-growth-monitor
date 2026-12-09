@@ -1,8 +1,8 @@
 -- Demo fixture documentation entrypoint (not an \ir orchestrator).
 -- JDBC loader discovers fixtures/demo/*.sql (excludes README) and applies them in
--- filename order after creating demo_seed_config DDL + bound insert:
+-- filename order; bound demo_seed_config insert runs after the first script:
 --
---   00-config-schema.sql   (DDL; also applied explicitly before insert)
+--   00-config-schema.sql   (DDL; first in catalog order)
 --   00-params.sql
 --   05-users.sql
 --   10-catalog.sql

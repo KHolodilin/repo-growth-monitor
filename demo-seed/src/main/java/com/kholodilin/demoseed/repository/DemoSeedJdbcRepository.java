@@ -127,8 +127,8 @@ public class DemoSeedJdbcRepository {
   }
 
   /**
-   * Inserts the single {@code demo_seed_config} row with bound parameters (DDL comes from {@code
-   * 00-config-schema.sql} via ScriptUtils).
+   * Inserts the single {@code demo_seed_config} row with bound parameters (table DDL comes from the
+   * first catalog SQL script).
    */
   void insertConfig(
       Connection connection,

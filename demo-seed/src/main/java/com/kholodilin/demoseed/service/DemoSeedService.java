@@ -5,6 +5,7 @@ import com.kholodilin.demoseed.repository.DemoSeedJdbcRepository;
 import com.kholodilin.demoseed.repository.DemoSeedTx;
 import com.kholodilin.demoseed.repository.DemoSqlScriptCatalog;
 import java.time.Duration;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -14,9 +15,6 @@ import org.springframework.stereotype.Service;
 public class DemoSeedService {
 
   private static final Logger log = LoggerFactory.getLogger(DemoSeedService.class);
-
-  /** DDL for {@code demo_seed_config}; applied before the bound-parameter insert. */
-  public static final String CONFIG_SCHEMA_SCRIPT = "00-config-schema.sql";
 
   private final DemoSqlScriptCatalog catalog;
   private final DemoSeedJdbcRepository jdbc;
@@ -51,23 +49,21 @@ public class DemoSeedService {
     jdbc.waitForProductSchema(timeout);
   }
 
+  /**
+   * Applies every discovered {@code *.sql} in catalog filename order. After the first script (config
+   * DDL), inserts the bound {@code demo_seed_config} row so later scripts can read it.
+   */
   public void load(DemoSeedSettings settings) throws Exception {
     jdbc.inTransaction(tx -> {
-      applyConfig(tx, settings);
-      for (String file : catalog.listSqlScripts()) {
-        if (CONFIG_SCHEMA_SCRIPT.equals(file)) {
-          continue;
-        }
+      List<String> files = catalog.listSqlScripts();
+      boolean configInserted = false;
+      for (String file : files) {
         tx.executeScript(file);
+        if (!configInserted) {
+          insertConfig(tx, settings);
+          configInserted = true;
+        }
       }
-    });
-  }
-
-  /** Loads only {@code 05-users.sql} (mock login catalog) for focused ITs. */
-  public void loadUsersOnly(DemoSeedSettings settings) throws Exception {
-    jdbc.inTransaction(tx -> {
-      applyConfig(tx, settings);
-      tx.executeScript("05-users.sql");
     });
   }
 
@@ -78,8 +74,7 @@ public class DemoSeedService {
 
   public record SeedCounts(long owners, long repositories, long mockLogins) {}
 
-  private void applyConfig(DemoSeedTx tx, DemoSeedSettings settings) throws Exception {
-    tx.executeScript(CONFIG_SCHEMA_SCRIPT);
+  private static void insertConfig(DemoSeedTx tx, DemoSeedSettings settings) {
     tx.insertConfig(
         settings.preset(),
         settings.seed(),

@@ -8,7 +8,7 @@ Packaged only in the `demo-seed` module JAR (not in the production backend image
 | File | Role |
 |------|------|
 | `*.sql` | Applied in **filename order** (discovered; README ignored) |
-| `00-config-schema.sql` | `demo_seed_config` DDL (loader applies before bound insert) |
+| `00-config-schema.sql` | `demo_seed_config` DDL (must sort first; bound insert follows) |
 | `seed.sql` | Docs + harmless SELECT (sorts after numbered scripts) |
 | `00-params.sql` | Validate `demo_seed_config`, formula helpers, `demo_catalog` |
 | `05-users.sql` | Mock-only `demo_mock_login` catalog |
@@ -34,9 +34,11 @@ Packaged only in the `demo-seed` module JAR (not in the production backend image
 ## How to load
 
 - **IT / JDBC:** `com.kholodilin.demoseed.service.DemoSeedService` with `DemoSeedSettings`
-- **Scripts:** discovered `*.sql` under `demo-seed.fixtures-dir` (`application.yml`), applied via Spring
-  `ResourceDatabasePopulator` / `ScriptUtils` (EOF separator so PG `DO $$` survives)
-- **Config row:** DDL in `00-config-schema.sql`; values via `NamedParameterJdbcTemplate`
+- **Scripts:** every discovered `*.sql` under `demo-seed.fixtures-dir` (`application.yml`), catalog
+  filename order only (no hardcoded script names); applied via Spring `ResourceDatabasePopulator` /
+  `ScriptUtils` (EOF separator so PG `DO $$` survives)
+- **Config row:** first catalog script creates `demo_seed_config`; values via `NamedParameterJdbcTemplate` right after it
+- **Mock-login ITs:** point `fixtures-dir` at `fixtures/demo-users/` (subset catalog)
 - **Docker mock:** `Dockerfile.demo-seed` oneshot after backend process start (waits for schema)
 
 Compatibility target is the **current** product schema only; schema changes update these scripts in the same change.

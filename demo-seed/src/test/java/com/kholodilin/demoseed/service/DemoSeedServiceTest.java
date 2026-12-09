@@ -10,7 +10,6 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -29,7 +28,7 @@ import org.mockito.InOrder;
 class DemoSeedServiceTest {
 
   @Test
-  void loadAppliesConfigSchemaThenBoundInsertThenDiscoveredScripts() throws Exception {
+  void loadRunsCatalogOrderThenInsertsConfigAfterFirstScript() throws Exception {
     DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
     DemoSeedJdbcRepository jdbc = mock(DemoSeedJdbcRepository.class);
     DemoSeedTx tx = mock(DemoSeedTx.class);
@@ -46,16 +45,15 @@ class DemoSeedServiceTest {
     DemoSeedSettings settings = DemoSeedSettings.ui(LocalDate.of(2026, 3, 9));
     new DemoSeedService(catalog, jdbc).load(settings);
 
-    InOrder order = inOrder(tx, catalog);
+    InOrder order = inOrder(catalog, tx);
+    order.verify(catalog).listSqlScripts();
     order.verify(tx).executeScript("00-config-schema.sql");
     order
         .verify(tx)
         .insertConfig(
             eq("ui"), eq(1L), isNull(), isNull(), isNull(), eq(30), eq(LocalDate.of(2026, 3, 9)));
-    order.verify(catalog).listSqlScripts();
     order.verify(tx).executeScript("00-a.sql");
     order.verify(tx).executeScript("10-b.sql");
-    verify(tx, times(1)).executeScript("00-config-schema.sql");
   }
 
   @Test
@@ -67,31 +65,6 @@ class DemoSeedServiceTest {
     assertThatThrownBy(() ->
             new DemoSeedService(catalog, jdbc).load(DemoSeedSettings.ui(LocalDate.of(2026, 3, 9))))
         .isInstanceOf(SQLException.class);
-  }
-
-  @Test
-  void loadUsersOnlyRunsSchemaInsertAndUsersScript() throws Exception {
-    DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
-    DemoSeedJdbcRepository jdbc = mock(DemoSeedJdbcRepository.class);
-    DemoSeedTx tx = mock(DemoSeedTx.class);
-    doAnswer(
-            inv -> {
-              inv.getArgument(0, DemoSeedTxWork.class).execute(tx);
-              return null;
-            })
-        .when(jdbc)
-        .inTransaction(any());
-    DemoSeedSettings settings = DemoSeedSettings.ui(LocalDate.of(2026, 3, 9));
-
-    new DemoSeedService(catalog, jdbc).loadUsersOnly(settings);
-
-    InOrder order = inOrder(tx);
-    order.verify(tx).executeScript("00-config-schema.sql");
-    order
-        .verify(tx)
-        .insertConfig(
-            eq("ui"), eq(1L), isNull(), isNull(), isNull(), eq(30), eq(LocalDate.of(2026, 3, 9)));
-    order.verify(tx).executeScript("05-users.sql");
   }
 
   @Test
@@ -163,18 +136,5 @@ class DemoSeedServiceTest {
     assertThat(counts.repositories()).isEqualTo(71L);
     assertThat(counts.mockLogins()).isEqualTo(5L);
     verify(jdbc).count();
-  }
-
-  @Test
-  void loadUsersOnlyPropagatesFailures() throws Exception {
-    DemoSqlScriptCatalog catalog = mock(DemoSqlScriptCatalog.class);
-    DemoSeedJdbcRepository jdbc = mock(DemoSeedJdbcRepository.class);
-    doThrow(new SQLException("x")).when(jdbc).inTransaction(any());
-
-    assertThatThrownBy(() ->
-            new DemoSeedService(catalog, jdbc)
-                .loadUsersOnly(DemoSeedSettings.ui(LocalDate.of(2026, 3, 9))))
-        .isInstanceOf(SQLException.class);
-    verify(jdbc).inTransaction(any());
   }
 }
