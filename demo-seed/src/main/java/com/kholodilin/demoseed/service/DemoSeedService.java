@@ -3,8 +3,8 @@ package com.kholodilin.demoseed.service;
 import com.kholodilin.demoseed.configuration.DemoSeedProperties;
 import com.kholodilin.demoseed.model.DemoSeedSettings;
 import com.kholodilin.demoseed.model.SeedCounts;
-import com.kholodilin.demoseed.repository.DemoSeedParameterInserter;
 import com.kholodilin.demoseed.repository.DemoSeedCountRepository;
+import com.kholodilin.demoseed.repository.DemoSeedParameterInserter;
 import com.kholodilin.demoseed.repository.DemoSeedSchemaWaiter;
 import com.kholodilin.demoseed.repository.DemoSqlScriptExecutor;
 import com.kholodilin.demoseed.repository.DemoSqlScriptScanner;
@@ -30,9 +30,9 @@ public class DemoSeedService {
 
   private final DemoSeedProperties properties;
   private final DemoSqlScriptScanner scanner;
-  private final DemoSeedSchemaWaiter schema;
-  private final DemoSqlScriptExecutor scripts;
-  private final DemoSeedParameterInserter config;
+  private final DemoSeedSchemaWaiter schemaWaiter;
+  private final DemoSqlScriptExecutor executor;
+  private final DemoSeedParameterInserter paramInserter;
   private final DemoSeedCountRepository counts;
 
   /**
@@ -47,7 +47,7 @@ public class DemoSeedService {
       Duration timeout = Duration.ofSeconds(settings.schemaWaitSeconds());
       log.info("demo-seed: wait schema start timeout={}", timeout);
       try {
-        schema.waitForProductSchema(timeout);
+        schemaWaiter.waitForProductSchema(timeout);
         log.info("demo-seed: wait schema finish");
       } catch (Exception ex) {
         log.error("demo-seed: wait schema failed", ex);
@@ -58,7 +58,7 @@ public class DemoSeedService {
     for (String path : scanner.list(properties.getBootstrapDir())) {
       log.info("demo-seed: script start (bootstrap) {}", path);
       try {
-        scripts.execute(path);
+        executor.execute(path);
         log.info("demo-seed: script finish (bootstrap) {}", path);
       } catch (Exception ex) {
         log.error("demo-seed: script failed (bootstrap) {}", path, ex);
@@ -68,7 +68,7 @@ public class DemoSeedService {
 
     log.info("demo-seed: insertConfig start {}", settings);
     try {
-      config.insertConfig(settings);
+      paramInserter.insertConfig(settings);
       log.info("demo-seed: insertConfig finish");
     } catch (RuntimeException ex) {
       log.error("demo-seed: insertConfig failed", ex);
@@ -78,7 +78,7 @@ public class DemoSeedService {
     for (String path : scanner.list(properties.getFixturesDir())) {
       log.info("demo-seed: script start (fixtures) {}", path);
       try {
-        scripts.execute(path);
+        executor.execute(path);
         log.info("demo-seed: script finish (fixtures) {}", path);
       } catch (Exception ex) {
         log.error("demo-seed: script failed (fixtures) {}", path, ex);

@@ -38,31 +38,31 @@ class DemoSeedFailureLoggingTest {
 
   private ListAppender<ILoggingEvent> executorLogs;
   private ListAppender<ILoggingEvent> scannerLogs;
-  private ListAppender<ILoggingEvent> configLogs;
-  private ListAppender<ILoggingEvent> schemaLogs;
+  private ListAppender<ILoggingEvent> paramInserterLogs;
+  private ListAppender<ILoggingEvent> schemaWaiterLogs;
   private Logger executorLogger;
   private Logger scannerLogger;
-  private Logger configLogger;
-  private Logger schemaLogger;
+  private Logger paramInserterLogger;
+  private Logger schemaWaiterLogger;
 
   @BeforeEach
   void attachAppenders() {
     executorLogger = (Logger) LoggerFactory.getLogger(DemoSqlScriptExecutor.class);
     scannerLogger = (Logger) LoggerFactory.getLogger(DemoSqlScriptScanner.class);
-    configLogger = (Logger) LoggerFactory.getLogger(DemoSeedParameterInserter.class);
-    schemaLogger = (Logger) LoggerFactory.getLogger(DemoSeedSchemaWaiter.class);
+    paramInserterLogger = (Logger) LoggerFactory.getLogger(DemoSeedParameterInserter.class);
+    schemaWaiterLogger = (Logger) LoggerFactory.getLogger(DemoSeedSchemaWaiter.class);
     executorLogs = attach(executorLogger);
     scannerLogs = attach(scannerLogger);
-    configLogs = attach(configLogger);
-    schemaLogs = attach(schemaLogger);
+    paramInserterLogs = attach(paramInserterLogger);
+    schemaWaiterLogs = attach(schemaWaiterLogger);
   }
 
   @AfterEach
   void detachAppenders() {
     executorLogger.detachAppender(executorLogs);
     scannerLogger.detachAppender(scannerLogs);
-    configLogger.detachAppender(configLogs);
-    schemaLogger.detachAppender(schemaLogs);
+    paramInserterLogger.detachAppender(paramInserterLogs);
+    schemaWaiterLogger.detachAppender(schemaWaiterLogs);
   }
 
   @Test
@@ -135,7 +135,7 @@ class DemoSeedFailureLoggingTest {
                         DemoSeedSettings.forLoad("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9))))
         .isInstanceOf(RuntimeException.class);
 
-    ILoggingEvent error = last(configLogs, Level.ERROR);
+    ILoggingEvent error = last(paramInserterLogs, Level.ERROR);
     assertThat(error.getFormattedMessage()).contains("demo_seed_config insert failed");
     assertThat(error.getThrowableProxy()).isNotNull();
   }
@@ -150,13 +150,13 @@ class DemoSeedFailureLoggingTest {
     when(connection.createStatement()).thenReturn(statement);
     when(statement.executeQuery(anyString())).thenReturn(empty);
     when(empty.next()).thenReturn(false);
-    DemoSeedSchemaWaiter schema = new DemoSeedSchemaWaiter(dataSource);
+    DemoSeedSchemaWaiter schemaWaiter = new DemoSeedSchemaWaiter(dataSource);
 
-    assertThatThrownBy(() -> schema.waitForProductSchema(Duration.ofMillis(10)))
+    assertThatThrownBy(() -> schemaWaiter.waitForProductSchema(Duration.ofMillis(10)))
         .isInstanceOf(SQLException.class)
         .hasMessageContaining("Timed out");
 
-    ILoggingEvent error = last(schemaLogs, Level.ERROR);
+    ILoggingEvent error = last(schemaWaiterLogs, Level.ERROR);
     assertThat(error.getFormattedMessage()).contains("Schema wait timed out (github_owner");
     assertThat(error.getThrowableProxy()).isNotNull();
   }
@@ -165,13 +165,13 @@ class DemoSeedFailureLoggingTest {
   void schemaWaitConnectionFailureLogsErrorWithGithubOwnerAndException() throws Exception {
     DataSource dataSource = mock(DataSource.class);
     when(dataSource.getConnection()).thenThrow(new SQLException("down"));
-    DemoSeedSchemaWaiter schema = new DemoSeedSchemaWaiter(dataSource);
+    DemoSeedSchemaWaiter schemaWaiter = new DemoSeedSchemaWaiter(dataSource);
 
-    assertThatThrownBy(() -> schema.waitForProductSchema(Duration.ofSeconds(1)))
+    assertThatThrownBy(() -> schemaWaiter.waitForProductSchema(Duration.ofSeconds(1)))
         .isInstanceOf(SQLException.class)
         .hasMessageContaining("down");
 
-    ILoggingEvent error = last(schemaLogs, Level.ERROR);
+    ILoggingEvent error = last(schemaWaiterLogs, Level.ERROR);
     assertThat(error.getFormattedMessage())
         .contains("Schema wait failed to obtain connection (github_owner)");
     assertThat(error.getThrowableProxy()).isNotNull();

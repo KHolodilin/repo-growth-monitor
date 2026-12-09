@@ -18,14 +18,14 @@ class DemoSeedSchemaWaiterTest {
 
   private DataSource dataSource;
   private Connection connection;
-  private DemoSeedSchemaWaiter schema;
+  private DemoSeedSchemaWaiter schemaWaiter;
 
   @BeforeEach
   void setUp() throws Exception {
     dataSource = mock(DataSource.class);
     connection = mock(Connection.class);
     when(dataSource.getConnection()).thenReturn(connection);
-    schema = new DemoSeedSchemaWaiter(dataSource);
+    schemaWaiter = new DemoSeedSchemaWaiter(dataSource);
   }
 
   @Test
@@ -40,7 +40,7 @@ class DemoSeedSchemaWaiterTest {
     when(present.executeQuery(anyString())).thenReturn(row);
     when(row.next()).thenReturn(true);
 
-    schema.waitForProductSchema(Duration.ofSeconds(5));
+    schemaWaiter.waitForProductSchema(Duration.ofSeconds(5));
   }
 
   @Test
@@ -51,7 +51,7 @@ class DemoSeedSchemaWaiterTest {
     when(statement.executeQuery(anyString())).thenReturn(empty);
     when(empty.next()).thenReturn(false);
 
-    assertThatThrownBy(() -> schema.waitForProductSchema(Duration.ofMillis(10)))
+    assertThatThrownBy(() -> schemaWaiter.waitForProductSchema(Duration.ofMillis(10)))
         .isInstanceOf(SQLException.class)
         .hasMessageContaining("Timed out");
   }
@@ -60,7 +60,7 @@ class DemoSeedSchemaWaiterTest {
   void waitForProductSchemaPropagatesLastSqlErrorOnTimeout() throws Exception {
     when(connection.createStatement()).thenThrow(new SQLException("down"));
 
-    assertThatThrownBy(() -> schema.waitForProductSchema(Duration.ofMillis(10)))
+    assertThatThrownBy(() -> schemaWaiter.waitForProductSchema(Duration.ofMillis(10)))
         .isInstanceOf(SQLException.class)
         .hasMessageContaining("Timed out")
         .hasCauseInstanceOf(SQLException.class);
@@ -75,7 +75,7 @@ class DemoSeedSchemaWaiterTest {
     when(empty.next()).thenReturn(false);
     Thread.currentThread().interrupt();
     try {
-      assertThatThrownBy(() -> schema.waitForProductSchema(Duration.ofSeconds(5)))
+      assertThatThrownBy(() -> schemaWaiter.waitForProductSchema(Duration.ofSeconds(5)))
           .isInstanceOf(SQLException.class)
           .hasMessageContaining("Interrupted");
     } finally {
