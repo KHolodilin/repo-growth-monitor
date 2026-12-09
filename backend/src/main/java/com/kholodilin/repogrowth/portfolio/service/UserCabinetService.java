@@ -17,8 +17,10 @@ import java.util.Set;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 /** Personal cabinet: membership list, scoped refresh, and KPI dashboard (#254). View-only. */
+@RequiredArgsConstructor
 @Service
 @ConditionalOnProperty(name = "rgm.credentials.enabled", havingValue = "true")
 public class UserCabinetService {
@@ -33,19 +35,6 @@ public class UserCabinetService {
   private final PortfolioDashboardService dashboard;
   private final ObjectProvider<CollectionRequestService> collections;
   private final Clock clock;
-
-  public UserCabinetService(
-      UserMembershipService memberships,
-      RepositoryService repositories,
-      PortfolioDashboardService dashboard,
-      ObjectProvider<CollectionRequestService> collections,
-      Clock clock) {
-    this.memberships = memberships;
-    this.repositories = repositories;
-    this.dashboard = dashboard;
-    this.collections = collections;
-    this.clock = clock;
-  }
 
   public List<MembershipRepositoryResponse> listRepositories(AppUser user) {
     requireUser(user);

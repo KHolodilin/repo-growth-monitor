@@ -24,11 +24,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Unified Events resource API ({@link ApiSurface#RESOURCE}). Event settings are admin-only — never
  * exposed as public reads by default.
  */
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/v1")
 public class EventsResourceController {
@@ -37,17 +39,6 @@ public class EventsResourceController {
   private final CurrentUserAccess currentUser;
   private final GrowthEventService events;
   private final RepositoryService repositories;
-
-  public EventsResourceController(
-      ResourceAccessPolicy access,
-      CurrentUserAccess currentUser,
-      GrowthEventService events,
-      RepositoryService repositories) {
-    this.access = access;
-    this.currentUser = currentUser;
-    this.events = events;
-    this.repositories = repositories;
-  }
 
   @GetMapping("/owners/{ownerId}/growth-events")
   public List<GrowthEvent> ownerEvents(

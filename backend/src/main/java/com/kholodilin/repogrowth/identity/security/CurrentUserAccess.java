@@ -5,15 +5,13 @@ import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Component
 public class CurrentUserAccess {
 
   private final UserAccountService users;
-
-  public CurrentUserAccess(UserAccountService users) {
-    this.users = users;
-  }
 
   /** True when the security context holds an application principal. */
   public boolean authenticated() {

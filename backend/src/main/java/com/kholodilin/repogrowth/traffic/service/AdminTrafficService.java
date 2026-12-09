@@ -33,7 +33,9 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Service
 public class AdminTrafficService {
 
@@ -48,21 +50,6 @@ public class AdminTrafficService {
   private final TrafficCollectionRunMapper collectionRunMapper;
   private final PlanningWindow planningWindow;
   private final Clock clock;
-
-  public AdminTrafficService(
-      RepositoryService repositoryService,
-      TrafficJdbcRepository trafficJdbcRepository,
-      TrafficCollectionProbe collections,
-      TrafficCollectionRunMapper collectionRunMapper,
-      PlanningWindow planningWindow,
-      Clock clock) {
-    this.repositoryService = repositoryService;
-    this.trafficJdbcRepository = trafficJdbcRepository;
-    this.collections = collections;
-    this.collectionRunMapper = collectionRunMapper;
-    this.planningWindow = planningWindow;
-    this.clock = clock;
-  }
 
   public RepositoryTrafficSnapshot traffic(
       long repositoryId, String periodParam, boolean includeServicePaths) {

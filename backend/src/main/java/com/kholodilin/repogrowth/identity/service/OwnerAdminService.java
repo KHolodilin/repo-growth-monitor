@@ -6,17 +6,14 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Service
 public class OwnerAdminService {
 
   private final OwnerAdminJdbcRepository ownerAdmins;
   private final UserAccountService users;
-
-  public OwnerAdminService(OwnerAdminJdbcRepository ownerAdmins, UserAccountService users) {
-    this.ownerAdmins = ownerAdmins;
-    this.users = users;
-  }
 
   public List<OwnerAdminAssignment> listForUser(long userId) {
     return ownerAdmins.listForUser(userId);

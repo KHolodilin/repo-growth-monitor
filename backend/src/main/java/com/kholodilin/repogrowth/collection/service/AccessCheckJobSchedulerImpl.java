@@ -26,7 +26,9 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Service
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
 public class AccessCheckJobSchedulerImpl implements AccessCheckJobScheduler {
@@ -36,19 +38,6 @@ public class AccessCheckJobSchedulerImpl implements AccessCheckJobScheduler {
   private final JsonMapper json;
   private final Clock clock;
   private final ObjectProvider<CollectorNodeMonitor> nodeMonitor;
-
-  public AccessCheckJobSchedulerImpl(
-      CollectionRequestJdbcRepository requests,
-      OrchestrationSettings settings,
-      JsonMapper json,
-      Clock clock,
-      ObjectProvider<CollectorNodeMonitor> nodeMonitor) {
-    this.requests = requests;
-    this.settings = settings;
-    this.json = json;
-    this.clock = clock;
-    this.nodeMonitor = nodeMonitor;
-  }
 
   @Override
   public void lockOwnerAccessCheck(long ownerId, long credentialVersion) {

@@ -19,7 +19,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/v1/badges")
 public class BadgePublicController {
@@ -27,17 +29,6 @@ public class BadgePublicController {
   private final BadgeWidgetService widgets;
   private final BadgeRedirectService redirects;
   private final BadgeConfigValidator validator;
-
-  public BadgePublicController(
-      BadgeImageService images,
-      BadgeWidgetService widgets,
-      BadgeRedirectService redirects,
-      BadgeConfigValidator validator) {
-    this.images = images;
-    this.widgets = widgets;
-    this.redirects = redirects;
-    this.validator = validator;
-  }
 
   @RequestMapping(
       value = "/{publicId}/image.svg",

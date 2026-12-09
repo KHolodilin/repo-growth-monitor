@@ -15,11 +15,13 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Admin-only repository discovery refresh. Per-repository collect aliases removed; use {@link
  * CollectionResourceController} {@code POST /api/v1/repositories/{id}/collections}.
  */
+@RequiredArgsConstructor
 @RestController
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
 @RequestMapping("/api/v1/admin/repositories")
@@ -29,13 +31,6 @@ public class CollectionRequestController {
   private final OwnerAdminService ownerAdmins;
 
   @org.springframework.beans.factory.annotation.Autowired private CollectionRequestService requests;
-
-  public CollectionRequestController(
-      PlanningWindow window, OwnerAccessPolicy ownerAccess, OwnerAdminService ownerAdmins) {
-    this.window = window;
-    this.ownerAccess = ownerAccess;
-    this.ownerAdmins = ownerAdmins;
-  }
 
   @PostMapping("/refresh")
   public ResponseEntity<java.util.List<CollectionRequestService.Created>> refresh(

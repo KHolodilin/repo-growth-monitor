@@ -6,14 +6,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Service
 public class CollectionRequestStatusService {
   private final CollectionRequestStatusJdbcRepository status;
-
-  public CollectionRequestStatusService(CollectionRequestStatusJdbcRepository status) {
-    this.status = status;
-  }
 
   public Map<String, Object> status(UUID id, long callerId, Set<Long> administeredOwners) {
     var rows = status.findRequest(id, callerId, administeredOwners);

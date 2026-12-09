@@ -8,13 +8,13 @@ import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
 import com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel;
 import java.util.List;
 import java.util.Locale;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 /**
  * Portfolio growth SVG (width 360). Exactly two section edge dividers: after summary and after
  * chart. No divider between title/owner and summary.
  */
-@Component
+@Service
 public class PortfolioGrowthSvgRenderer implements SvgBadgeRenderer {
   private static final String GRID = "#d0d7de";
   private static final String GRID_DARK = "#30363d";

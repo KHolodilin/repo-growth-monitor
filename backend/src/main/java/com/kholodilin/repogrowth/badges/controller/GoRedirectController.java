@@ -13,14 +13,12 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @RestController
 public class GoRedirectController {
   private final BadgeRedirectService redirects;
-
-  public GoRedirectController(BadgeRedirectService redirects) {
-    this.redirects = redirects;
-  }
 
   @RequestMapping(
       value = "/go/{publicId}",

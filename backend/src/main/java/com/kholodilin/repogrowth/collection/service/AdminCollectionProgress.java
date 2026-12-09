@@ -9,19 +9,17 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Admin operational projection only; Public APIs never use this payload. Returns a collection-owned
  * overlay; portfolio merges it into DashboardResponse.
  */
-@Component
+@RequiredArgsConstructor
+@Service
 public class AdminCollectionProgress {
   private final AdminCollectionProgressJdbcRepository progress;
-
-  public AdminCollectionProgress(AdminCollectionProgressJdbcRepository progress) {
-    this.progress = progress;
-  }
 
   public CollectionProgressOverlay forRepositories(List<Long> repositoryIds) {
     if (repositoryIds == null || repositoryIds.isEmpty()) {

@@ -6,7 +6,9 @@ import java.time.format.DateTimeFormatter;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/v1/admin/system")
 public class SystemStatusController {
@@ -15,12 +17,6 @@ public class SystemStatusController {
 
   private final GitHubAccessStatusService accessStatus;
   private final PlanningWindow planningWindow;
-
-  public SystemStatusController(
-      GitHubAccessStatusService accessStatus, PlanningWindow planningWindow) {
-    this.accessStatus = accessStatus;
-    this.planningWindow = planningWindow;
-  }
 
   @GetMapping("/status")
   public SystemStatusResponse status() {

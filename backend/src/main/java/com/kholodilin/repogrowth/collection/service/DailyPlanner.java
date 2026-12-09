@@ -8,12 +8,14 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
+@RequiredArgsConstructor
 @Slf4j
-@Component
+@Service
 public class DailyPlanner {
 
   @Autowired(required = false)
@@ -23,17 +25,6 @@ public class DailyPlanner {
   private final CollectionSettings collectionSettings;
   private final SnapshotSchedule snapshotSchedule;
   private final PlannerSlotJdbcRepository slotRepository;
-
-  public DailyPlanner(
-      PlanningWindow planningWindow,
-      CollectionSettings collectionSettings,
-      SnapshotSchedule snapshotSchedule,
-      PlannerSlotJdbcRepository slotRepository) {
-    this.planningWindow = planningWindow;
-    this.collectionSettings = collectionSettings;
-    this.snapshotSchedule = snapshotSchedule;
-    this.slotRepository = slotRepository;
-  }
 
   @Scheduled(fixedDelayString = "${collection.planner.interval}")
   public void tick() {

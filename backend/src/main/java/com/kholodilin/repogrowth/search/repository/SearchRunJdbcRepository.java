@@ -13,7 +13,9 @@ import java.util.Optional;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Repository
 public class SearchRunJdbcRepository {
 
@@ -40,10 +42,6 @@ public class SearchRunJdbcRepository {
               rs.getString("error_message"));
 
   private final JdbcClient jdbcClient;
-
-  public SearchRunJdbcRepository(JdbcClient jdbcClient) {
-    this.jdbcClient = jdbcClient;
-  }
 
   public void insertIgnore(long searchQueryId, long repositoryId, LocalDate businessDate) {
     jdbcClient

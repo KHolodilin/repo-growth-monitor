@@ -11,12 +11,14 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Administration commands ({@link ApiSurface#OPS} / admin-gated). Tracking and publication go
  * through existing services; refresh/discovery stays on Collection orchestration — no GitHub scrape
  * here.
  */
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/v1/admin")
 public class AdministrationController {
@@ -27,11 +29,6 @@ public class AdministrationController {
 
   private final OperatorAccess access;
   private final RepositoryService repositories;
-
-  public AdministrationController(OperatorAccess access, RepositoryService repositories) {
-    this.access = access;
-    this.repositories = repositories;
-  }
 
   /**
    * Preferred tracking verb for the administration module; legacy POST remains on

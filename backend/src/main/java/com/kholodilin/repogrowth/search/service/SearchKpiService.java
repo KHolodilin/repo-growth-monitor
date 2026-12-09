@@ -18,8 +18,10 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 /** Search KPI and query-history reads. Access checks belong in the controller. */
+@RequiredArgsConstructor
 @Service
 public class SearchKpiService {
 
@@ -28,11 +30,6 @@ public class SearchKpiService {
 
   private final SearchQueryService searchQueries;
   private final Clock clock;
-
-  public SearchKpiService(SearchQueryService searchQueries, Clock clock) {
-    this.searchQueries = searchQueries;
-    this.clock = clock;
-  }
 
   public SearchKpiResponse repositoryKpi(long repositoryId, String periodParam) {
     List<SearchHistory> histories = searchQueries.visibility(repositoryId);

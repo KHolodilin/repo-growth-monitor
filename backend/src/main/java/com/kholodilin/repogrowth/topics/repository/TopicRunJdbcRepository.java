@@ -12,7 +12,9 @@ import java.util.Optional;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Repository
 public class TopicRunJdbcRepository {
 
@@ -43,10 +45,6 @@ public class TopicRunJdbcRepository {
       };
 
   private final JdbcClient jdbcClient;
-
-  public TopicRunJdbcRepository(JdbcClient jdbcClient) {
-    this.jdbcClient = jdbcClient;
-  }
 
   public void insertIgnore(long topicWatchId, long repositoryId, LocalDate businessDate) {
     jdbcClient

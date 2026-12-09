@@ -20,11 +20,13 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Unified Traffic resource reads ({@link ApiSurface#RESOURCE}). Daily traffic-history is separate
  * from rolling-window referrer-history / path-history — do not sum overlapping snapshots as days.
  */
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/v1")
 public class TrafficController {
@@ -34,19 +36,6 @@ public class TrafficController {
   private final RepositoryService repositories;
   private final TrafficReadService traffic;
   private final AdminTrafficService adminTraffic;
-
-  public TrafficController(
-      ResourceAccessPolicy access,
-      OwnerAccessPolicy ownerAccess,
-      RepositoryService repositories,
-      TrafficReadService traffic,
-      AdminTrafficService adminTraffic) {
-    this.access = access;
-    this.ownerAccess = ownerAccess;
-    this.repositories = repositories;
-    this.traffic = traffic;
-    this.adminTraffic = adminTraffic;
-  }
 
   @GetMapping("/owners/{ownerId}/traffic/kpi")
   public TrafficKpiResponse ownerTrafficKpi(

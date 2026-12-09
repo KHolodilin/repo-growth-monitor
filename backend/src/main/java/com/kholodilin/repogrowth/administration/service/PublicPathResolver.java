@@ -8,18 +8,15 @@ import com.kholodilin.repogrowth.common.model.PublicationSettings;
 import java.util.List;
 import java.util.Map;
 import java.util.function.LongPredicate;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 /** Resolves pretty public paths onto canonical published owner/repository identities. */
-@Component
+@RequiredArgsConstructor
+@Service
 public class PublicPathResolver {
   private final PublicationJdbcRepository publication;
   private final PublicationSettings settings;
-
-  public PublicPathResolver(PublicationJdbcRepository publication, PublicationSettings settings) {
-    this.publication = publication;
-    this.settings = settings;
-  }
 
   public PublicPathResolution resolve(String path, LongPredicate eligible) {
     String[] parts = pathParts(path);

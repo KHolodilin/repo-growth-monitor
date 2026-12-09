@@ -7,15 +7,13 @@ import java.time.LocalDate;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import lombok.RequiredArgsConstructor;
 
 /** Stats-owned persistence for daily stats and contributor logins. */
+@RequiredArgsConstructor
 @Service
 public class StatsSnapshotApply {
   private final StatsJdbcRepository stats;
-
-  public StatsSnapshotApply(StatsJdbcRepository stats) {
-    this.stats = stats;
-  }
 
   @Transactional
   public void applyDaily(

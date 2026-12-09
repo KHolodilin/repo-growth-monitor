@@ -5,9 +5,9 @@ import com.kholodilin.repogrowth.badges.model.SvgEscape;
 import com.kholodilin.repogrowth.badges.model.render.BadgeRenderModel;
 import com.kholodilin.repogrowth.badges.model.render.CompactBadgeModel;
 import com.kholodilin.repogrowth.badges.model.render.MetricLine;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
-@Component
+@Service
 public class CompactBadgeSvgRenderer {
   private static final int WIDTH = 360;
   private static final int HEIGHT = 32;

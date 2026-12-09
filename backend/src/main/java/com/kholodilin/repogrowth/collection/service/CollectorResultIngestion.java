@@ -8,6 +8,7 @@ import com.kholodilin.repogrowth.collection.repository.CollectorResultIngestionJ
 import com.kholodilin.repogrowth.common.api.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
@@ -15,6 +16,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
+@Slf4j
 @Service
 @ConditionalOnProperty(
     name = {"rgm.orchestration.enabled", "rgm.credentials.enabled"},
@@ -44,7 +46,30 @@ public class CollectorResultIngestion {
   public Applied apply(String node, ResultDelivery result) {
     if (json.writeValueAsString(result).getBytes(StandardCharsets.UTF_8).length > 5 * 1024 * 1024)
       throw ApiException.validation("Collector result exceeds 5MB");
-    return tx.execute(status -> applyLocked(node, result));
+    log.info(
+        "Collector result apply start node={} jobId={} attemptId={} type={}",
+        node,
+        result.jobId(),
+        result.attemptId(),
+        result.type());
+    try {
+      Applied applied = tx.execute(status -> applyLocked(node, result));
+      log.info(
+          "Collector result apply done node={} jobId={} attemptId={} outcome={}",
+          node,
+          result.jobId(),
+          result.attemptId(),
+          applied == null ? null : applied.outcome());
+      return applied;
+    } catch (RuntimeException ex) {
+      log.error(
+          "Collector result apply failed node={} jobId={} attemptId={}",
+          node,
+          result.jobId(),
+          result.attemptId(),
+          ex);
+      throw ex;
+    }
   }
 
   private Applied applyLocked(String node, ResultDelivery result) {

@@ -14,18 +14,14 @@ import java.util.Objects;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import lombok.RequiredArgsConstructor;
 
 /** Catalog-owned persistence for collector discovery and stats snapshots. */
+@RequiredArgsConstructor
 @Service
 public class CatalogSnapshotApply {
   private final RepositoryJdbcRepository repositories;
   private final GitHubOwnerJdbcRepository owners;
-
-  public CatalogSnapshotApply(
-      RepositoryJdbcRepository repositories, GitHubOwnerJdbcRepository owners) {
-    this.repositories = repositories;
-    this.owners = owners;
-  }
 
   /** Result of discovering one remote repository; collection orchestrates publication next. */
   public record DiscoveredApplyResult(long repositoryId, RepositoryObservation remote) {}

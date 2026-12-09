@@ -11,20 +11,15 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Service
 public class AdminStatsHistoryService {
 
   private final RepositoryService repositoryService;
   private final StatsJdbcRepository statsJdbcRepository;
   private final Clock clock;
-
-  public AdminStatsHistoryService(
-      RepositoryService repositoryService, StatsJdbcRepository statsJdbcRepository, Clock clock) {
-    this.repositoryService = repositoryService;
-    this.statsJdbcRepository = statsJdbcRepository;
-    this.clock = clock;
-  }
 
   public RepositoryStatsHistory statsHistory(long repositoryId, String periodParam) {
     repositoryService.get(repositoryId);

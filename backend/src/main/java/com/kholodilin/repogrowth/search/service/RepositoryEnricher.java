@@ -7,18 +7,15 @@ import com.kholodilin.repogrowth.catalog.service.ActivityClassifier;
 import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
 import com.kholodilin.repogrowth.search.model.SearchResult;
 import java.time.Instant;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
-@Component
+@RequiredArgsConstructor
+@Service
 public class RepositoryEnricher {
 
   private final CatalogSnapshotApply catalog;
   private final ActivityClassifier activityClassifier;
-
-  public RepositoryEnricher(CatalogSnapshotApply catalog, ActivityClassifier activityClassifier) {
-    this.catalog = catalog;
-    this.activityClassifier = activityClassifier;
-  }
 
   public SearchResult fromRanking(long searchRunId, int position, RankedRepository item) {
     String ownerLogin = item.ownerLogin() == null ? "" : item.ownerLogin();

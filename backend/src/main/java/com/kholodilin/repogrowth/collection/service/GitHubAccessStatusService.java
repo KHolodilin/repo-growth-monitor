@@ -5,6 +5,7 @@ import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.model.TokenState;
 import com.kholodilin.repogrowth.credentials.service.CredentialPresence;
 import lombok.extern.slf4j.Slf4j;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Service;
  * TokenState#COLLECTOR_UNAVAILABLE} means orchestration is on but no usable collector node is
  * present.
  */
+@RequiredArgsConstructor
 @Slf4j
 @Service
 public class GitHubAccessStatusService {
@@ -53,17 +55,6 @@ public class GitHubAccessStatusService {
   private final ObjectProvider<CollectionRequestService> orchestration;
   private final ObjectProvider<OrchestrationSettings> orchestrationProperties;
   private final ObjectProvider<CollectorNodeMonitor> nodeMonitor;
-
-  public GitHubAccessStatusService(
-      CredentialPresence credentials,
-      ObjectProvider<CollectionRequestService> orchestration,
-      ObjectProvider<OrchestrationSettings> orchestrationProperties,
-      ObjectProvider<CollectorNodeMonitor> nodeMonitor) {
-    this.credentials = credentials;
-    this.orchestration = orchestration;
-    this.orchestrationProperties = orchestrationProperties;
-    this.nodeMonitor = nodeMonitor;
-  }
 
   public Status status() {
     return Status.from(accessStatus());

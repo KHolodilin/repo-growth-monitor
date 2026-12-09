@@ -20,18 +20,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 /** Topics KPI and watch-history reads. Access checks belong in the controller. */
+@RequiredArgsConstructor
 @Service
 public class TopicsKpiService {
 
   private final TopicVisibilityService topics;
   private final Clock clock;
-
-  public TopicsKpiService(TopicVisibilityService topics, Clock clock) {
-    this.topics = topics;
-    this.clock = clock;
-  }
 
   public TopicsKpiResponse repositoryKpi(long repositoryId, String periodParam, String scope) {
     String topicScope = normalizeScope(scope);

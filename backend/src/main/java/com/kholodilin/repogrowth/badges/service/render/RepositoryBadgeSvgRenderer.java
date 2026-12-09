@@ -4,18 +4,14 @@ import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.render.BadgeRenderModel;
 import com.kholodilin.repogrowth.badges.model.render.CompactBadgeModel;
 import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
-@Component
+@RequiredArgsConstructor
+@Service
 public class RepositoryBadgeSvgRenderer implements SvgBadgeRenderer {
   private final StatisticsCardSvgRenderer cards;
   private final CompactBadgeSvgRenderer compact;
-
-  public RepositoryBadgeSvgRenderer(
-      StatisticsCardSvgRenderer cards, CompactBadgeSvgRenderer compact) {
-    this.cards = cards;
-    this.compact = compact;
-  }
 
   @Override
   public BadgeType type() {

@@ -5,15 +5,13 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Repository
 public class OwnerAdminJdbcRepository {
 
   private final JdbcClient jdbc;
-
-  public OwnerAdminJdbcRepository(JdbcClient jdbc) {
-    this.jdbc = jdbc;
-  }
 
   public boolean isAdmin(long userId, long ownerId) {
     return jdbc.sql(

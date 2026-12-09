@@ -5,15 +5,13 @@ import java.time.LocalTime;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Repository
 public class PlannerSlotJdbcRepository {
 
   private final JdbcClient jdbcClient;
-
-  public PlannerSlotJdbcRepository(JdbcClient jdbcClient) {
-    this.jdbcClient = jdbcClient;
-  }
 
   public Optional<LocalTime> find(LocalDate businessDate) {
     return jdbcClient

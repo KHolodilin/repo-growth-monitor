@@ -10,7 +10,9 @@ import java.util.List;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Repository
 public class CollectionJobJdbcRepository {
 
@@ -33,10 +35,6 @@ public class CollectionJobJdbcRepository {
               rs.getString("error_message"));
 
   private final JdbcClient jdbcClient;
-
-  public CollectionJobJdbcRepository(JdbcClient jdbcClient) {
-    this.jdbcClient = jdbcClient;
-  }
 
   public void insertIgnore(
       long runId, long repositoryId, LocalDate businessDate, CollectionJobType type) {

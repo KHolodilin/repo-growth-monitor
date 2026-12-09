@@ -3,13 +3,13 @@ package com.kholodilin.repogrowth.badges.service.render;
 import com.kholodilin.repogrowth.badges.model.SvgEscape;
 import com.kholodilin.repogrowth.badges.model.render.BadgeRenderModel;
 import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 /**
  * Profile / Repository Statistics card SVG. Normative layout: Valera Repository statistics light /
  * dark 4-variant mocks (Show change × Mini charts).
  */
-@Component
+@Service
 public class StatisticsCardSvgRenderer {
 
   public String render(BadgeRenderModel model) {

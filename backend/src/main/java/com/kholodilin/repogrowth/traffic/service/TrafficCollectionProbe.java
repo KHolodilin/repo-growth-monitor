@@ -7,16 +7,14 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 /** Collection run/job reads for traffic-gap and last-collection projections. */
+@RequiredArgsConstructor
 @Service
 public class TrafficCollectionProbe {
 
   private final TrafficCollectionReadJdbcRepository collections;
-
-  public TrafficCollectionProbe(TrafficCollectionReadJdbcRepository collections) {
-    this.collections = collections;
-  }
 
   public Optional<TrafficCollectionRun> find(long repositoryId, LocalDate businessDate) {
     return collections.find(repositoryId, businessDate);

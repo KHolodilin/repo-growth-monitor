@@ -10,22 +10,15 @@ import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import lombok.RequiredArgsConstructor;
 
 /** Search-owned persistence for SEARCH_QUERY collector snapshots. */
+@RequiredArgsConstructor
 @Service
 public class SearchRankApply {
   private final SearchRunJdbcRepository searchRuns;
   private final SearchResultJdbcRepository searchResults;
   private final RepositoryEnricher enricher;
-
-  public SearchRankApply(
-      SearchRunJdbcRepository searchRuns,
-      SearchResultJdbcRepository searchResults,
-      RepositoryEnricher enricher) {
-    this.searchRuns = searchRuns;
-    this.searchResults = searchResults;
-    this.enricher = enricher;
-  }
 
   @Transactional
   public long applySuccess(long targetId, long repositoryId, JobRequest job, Snapshot snapshot) {

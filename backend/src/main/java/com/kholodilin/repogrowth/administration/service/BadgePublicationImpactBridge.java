@@ -4,16 +4,14 @@ import com.kholodilin.repogrowth.administration.model.PublicationModule;
 import com.kholodilin.repogrowth.administration.model.PublicationPolicy;
 import com.kholodilin.repogrowth.common.service.BadgePublicationImpact;
 import java.util.List;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 /** Translates administration publication models to the module-neutral badge contract. */
-@Component
+@RequiredArgsConstructor
+@Service
 public class BadgePublicationImpactBridge implements BadgePublicationImpactPort {
   private final BadgePublicationImpact badges;
-
-  public BadgePublicationImpactBridge(BadgePublicationImpact badges) {
-    this.badges = badges;
-  }
 
   @Override
   public List<AffectedBadge> findAffected(

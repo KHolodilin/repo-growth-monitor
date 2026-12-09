@@ -17,7 +17,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Service
 public class GrowthEventService {
 
@@ -25,17 +27,6 @@ public class GrowthEventService {
   private final GrowthEventJdbcRepository eventRepository;
   private final GrowthEventSettingJdbcRepository settingRepository;
   private final PlanningWindow planningWindow;
-
-  public GrowthEventService(
-      RepositoryService repositoryService,
-      GrowthEventJdbcRepository eventRepository,
-      GrowthEventSettingJdbcRepository settingRepository,
-      PlanningWindow planningWindow) {
-    this.repositoryService = repositoryService;
-    this.eventRepository = eventRepository;
-    this.settingRepository = settingRepository;
-    this.planningWindow = planningWindow;
-  }
 
   public GrowthEvent get(long id) {
     return eventRepository

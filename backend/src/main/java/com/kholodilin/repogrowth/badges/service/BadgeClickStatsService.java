@@ -12,19 +12,14 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Service
 public class BadgeClickStatsService {
   private final BadgeJdbcRepository badges;
   private final BadgeAnalyticsJdbcRepository analytics;
   private final Clock clock;
-
-  public BadgeClickStatsService(
-      BadgeJdbcRepository badges, BadgeAnalyticsJdbcRepository analytics, Clock clock) {
-    this.badges = badges;
-    this.analytics = analytics;
-    this.clock = clock;
-  }
 
   public ClickStats badgeStats(long badgeId, String periodWire) {
     BadgeRecord badge =

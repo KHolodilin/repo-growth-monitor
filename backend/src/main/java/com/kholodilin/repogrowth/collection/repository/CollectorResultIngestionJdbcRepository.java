@@ -5,16 +5,14 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
 /** Persistence for collector result receipts and task/attempt completion. */
+@RequiredArgsConstructor
 @Repository
 public class CollectorResultIngestionJdbcRepository {
 
   private final JdbcTemplate jdbc;
-
-  public CollectorResultIngestionJdbcRepository(JdbcTemplate jdbc) {
-    this.jdbc = jdbc;
-  }
 
   public List<Long> lockRequestByJob(UUID jobId) {
     return jdbc.queryForList(

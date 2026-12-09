@@ -12,7 +12,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Service
 public class CompetitorCardService {
 
@@ -20,17 +22,6 @@ public class CompetitorCardService {
   private final SearchResultJdbcRepository resultRepository;
   private final SearchRunJdbcRepository runRepository;
   private final CompetitorCardAssembler assembler;
-
-  public CompetitorCardService(
-      SearchQueryService searchQueryService,
-      SearchResultJdbcRepository resultRepository,
-      SearchRunJdbcRepository runRepository,
-      CompetitorCardAssembler assembler) {
-    this.searchQueryService = searchQueryService;
-    this.resultRepository = resultRepository;
-    this.runRepository = runRepository;
-    this.assembler = assembler;
-  }
 
   public CompetitorCard card(long searchQueryId, long githubRepositoryId) {
     searchQueryService.getQuery(searchQueryId);

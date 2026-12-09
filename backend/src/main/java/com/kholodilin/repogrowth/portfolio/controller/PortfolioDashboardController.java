@@ -19,10 +19,12 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import lombok.RequiredArgsConstructor;
 
 /** Portfolio/dashboard composite reads on the unified resource API (no {@code /admin} prefix). */
 @RestController
 @RequestMapping("/api/v1")
+@RequiredArgsConstructor
 public class PortfolioDashboardController {
 
   @Autowired(required = false)
@@ -31,15 +33,6 @@ public class PortfolioDashboardController {
   private final PortfolioDashboardService dashboard;
   private final CurrentUserAccess currentUser;
   private final OwnerAccessPolicy ownerAccess;
-
-  public PortfolioDashboardController(
-      PortfolioDashboardService dashboard,
-      CurrentUserAccess currentUser,
-      OwnerAccessPolicy ownerAccess) {
-    this.dashboard = dashboard;
-    this.currentUser = currentUser;
-    this.ownerAccess = ownerAccess;
-  }
 
   @GetMapping("/dashboard")
   public DashboardResponse dashboard(

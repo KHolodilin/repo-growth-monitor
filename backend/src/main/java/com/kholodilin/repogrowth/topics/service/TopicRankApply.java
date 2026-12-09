@@ -10,17 +10,14 @@ import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import lombok.RequiredArgsConstructor;
 
 /** Topics-owned persistence for TOPIC_WATCH collector snapshots. */
+@RequiredArgsConstructor
 @Service
 public class TopicRankApply {
   private final TopicRunJdbcRepository topicRuns;
   private final TopicResultJdbcRepository topicResults;
-
-  public TopicRankApply(TopicRunJdbcRepository topicRuns, TopicResultJdbcRepository topicResults) {
-    this.topicRuns = topicRuns;
-    this.topicResults = topicResults;
-  }
 
   @Transactional
   public long applySuccess(long targetId, long repositoryId, JobRequest job, Snapshot snapshot) {

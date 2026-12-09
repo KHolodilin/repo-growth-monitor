@@ -6,11 +6,13 @@ import com.kholodilin.repogrowth.common.model.PublicationSettings;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import lombok.RequiredArgsConstructor;
 
 /**
  * HTML pretty-path gate for {@code /owner} and {@code /owner/repo}. Not a JSON read API — resource
  * GETs live under {@code /api/v1/owners} and {@code /api/v1/repositories/{id}}.
  */
+@RequiredArgsConstructor
 @Service
 @Transactional(readOnly = true)
 public class PublicHtmlService {
@@ -18,13 +20,6 @@ public class PublicHtmlService {
   private final PublicationAccess policy;
   private final PublicationSettings settings;
   private final PublicHtmlJdbcRepository reads;
-
-  public PublicHtmlService(
-      PublicationAccess policy, PublicationSettings settings, PublicHtmlJdbcRepository reads) {
-    this.policy = policy;
-    this.settings = settings;
-    this.reads = reads;
-  }
 
   public PublicationAccess.Resolved resolve(String path) {
     return policy.resolve(path);

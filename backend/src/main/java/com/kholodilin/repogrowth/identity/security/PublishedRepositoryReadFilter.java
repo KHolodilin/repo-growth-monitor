@@ -15,11 +15,13 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.json.JsonMapper;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Anonymous GETs under /api/v1/admin/repositories/{id}/** are allowed only for published
  * dashboards. Admins keep full read access. Mutations remain blocked by HTTP security config.
  */
+@RequiredArgsConstructor
 @Component
 public class PublishedRepositoryReadFilter extends OncePerRequestFilter {
 
@@ -29,13 +31,6 @@ public class PublishedRepositoryReadFilter extends OncePerRequestFilter {
   private final CurrentUserAccess currentUserAccess;
   private final PublicationService publicationService;
   private final JsonMapper json;
-
-  public PublishedRepositoryReadFilter(
-      CurrentUserAccess currentUserAccess, PublicationService publicationService, JsonMapper json) {
-    this.currentUserAccess = currentUserAccess;
-    this.publicationService = publicationService;
-    this.json = json;
-  }
 
   @Override
   protected void doFilterInternal(

@@ -14,7 +14,9 @@ import java.util.Optional;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Component
 public class RepositoryJdbcRepository {
 
@@ -48,10 +50,6 @@ public class RepositoryJdbcRepository {
               toInstant(rs.getTimestamp("updated_at")));
 
   private final JdbcClient jdbcClient;
-
-  public RepositoryJdbcRepository(JdbcClient jdbcClient) {
-    this.jdbcClient = jdbcClient;
-  }
 
   public Repository upsertKeepingTracking(Repository incoming) {
     return jdbcClient

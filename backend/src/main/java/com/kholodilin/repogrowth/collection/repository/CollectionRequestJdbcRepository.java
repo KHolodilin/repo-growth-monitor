@@ -9,16 +9,14 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
 /** Persistence for collection requests, tasks, attempts, and dispatch envelopes. */
+@RequiredArgsConstructor
 @Repository
 public class CollectionRequestJdbcRepository {
 
   private final JdbcTemplate jdbc;
-
-  public CollectionRequestJdbcRepository(JdbcTemplate jdbc) {
-    this.jdbc = jdbc;
-  }
 
   public List<Long> discoverySeedRepositoryIds() {
     return jdbc.queryForList(

@@ -14,25 +14,18 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Compact collection status for header polling — replaces full dashboard reads for Layout progress.
  */
+@RequiredArgsConstructor
 @Service
 public class CollectionStatusService {
 
   private final RepositoryService repositories;
   private final CollectionRunJdbcRepository runs;
   private final CollectionJobJdbcRepository jobs;
-
-  public CollectionStatusService(
-      RepositoryService repositories,
-      CollectionRunJdbcRepository runs,
-      CollectionJobJdbcRepository jobs) {
-    this.repositories = repositories;
-    this.runs = runs;
-    this.jobs = jobs;
-  }
 
   public CollectionStatusResponse status(String ownerLogin, Set<Long> manageableOwnerIds) {
     if (manageableOwnerIds.isEmpty()) {

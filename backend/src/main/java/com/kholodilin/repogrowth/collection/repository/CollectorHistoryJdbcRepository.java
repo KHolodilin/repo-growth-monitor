@@ -9,16 +9,14 @@ import java.util.Map;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
 /** Persistence for collector snapshot headers, history mapping, and legacy run/job rows. */
+@RequiredArgsConstructor
 @Repository
 public class CollectorHistoryJdbcRepository {
 
   private final JdbcTemplate jdbc;
-
-  public CollectorHistoryJdbcRepository(JdbcTemplate jdbc) {
-    this.jdbc = jdbc;
-  }
 
   public void upsertSnapshotHeader(
       long repositoryId, String family, LocalDate businessDate, Instant observedAt) {

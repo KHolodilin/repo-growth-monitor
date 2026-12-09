@@ -6,22 +6,15 @@ import com.kholodilin.repogrowth.catalog.repository.CatalogSearchQueryReadJdbcRe
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
 import java.util.List;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Service
 public class RepositoryHealthService {
 
   private final RepositoryJdbcRepository repositoryJdbcRepository;
   private final CatalogSearchQueryReadJdbcRepository searchQueryReads;
   private final RepositoryHealthEvaluator evaluator;
-
-  public RepositoryHealthService(
-      RepositoryJdbcRepository repositoryJdbcRepository,
-      CatalogSearchQueryReadJdbcRepository searchQueryReads,
-      RepositoryHealthEvaluator evaluator) {
-    this.repositoryJdbcRepository = repositoryJdbcRepository;
-    this.searchQueryReads = searchQueryReads;
-    this.evaluator = evaluator;
-  }
 
   public RepositoryHealthResponse forRepository(Repository repository) {
     RepositoryHealthFacts facts =

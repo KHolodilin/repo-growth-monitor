@@ -20,7 +20,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/v1/admin/repositories")
 public class RepositoryController {
@@ -29,17 +31,6 @@ public class RepositoryController {
   private final RepositoryHealthService repositoryHealthService;
   private final ActivityClassifier activityClassifier;
   private final OperatorAccess operatorAccess;
-
-  public RepositoryController(
-      RepositoryService repositoryService,
-      RepositoryHealthService repositoryHealthService,
-      ActivityClassifier activityClassifier,
-      OperatorAccess operatorAccess) {
-    this.repositoryService = repositoryService;
-    this.repositoryHealthService = repositoryHealthService;
-    this.activityClassifier = activityClassifier;
-    this.operatorAccess = operatorAccess;
-  }
 
   @GetMapping
   public List<RepositoryResponse> list(@RequestParam(defaultValue = "false") boolean refresh) {

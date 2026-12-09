@@ -11,19 +11,15 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Controller
 @Profile("!cli")
 public class LoginPageController {
 
   private final AuthProvider provider;
   private final ObjectProvider<GitHubOAuthRuntime> githubOAuth;
-
-  public LoginPageController(
-      AuthProvider provider, ObjectProvider<GitHubOAuthRuntime> githubOAuth) {
-    this.provider = provider;
-    this.githubOAuth = githubOAuth;
-  }
 
   @GetMapping("/login")
   public String login(

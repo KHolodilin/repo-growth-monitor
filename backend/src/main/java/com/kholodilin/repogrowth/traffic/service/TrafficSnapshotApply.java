@@ -9,17 +9,14 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import lombok.RequiredArgsConstructor;
 
 /** Traffic-owned persistence for TRAFFIC / REFERRERS / POPULAR_PATHS snapshots. */
+@RequiredArgsConstructor
 @Service
 public class TrafficSnapshotApply {
   private final TrafficJdbcRepository traffic;
   private final ServicePathClassifier paths;
-
-  public TrafficSnapshotApply(TrafficJdbcRepository traffic, ServicePathClassifier paths) {
-    this.traffic = traffic;
-    this.paths = paths;
-  }
 
   @Transactional
   public void applyTraffic(long repository, Snapshot snapshot) {

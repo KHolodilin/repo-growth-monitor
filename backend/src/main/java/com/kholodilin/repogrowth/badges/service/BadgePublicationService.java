@@ -8,7 +8,9 @@ import com.kholodilin.repogrowth.common.api.ApiException;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Service
 public class BadgePublicationService {
   private final BadgeJdbcRepository badges;
@@ -16,19 +18,6 @@ public class BadgePublicationService {
   private final BadgeConfigCodec codec;
   private final BadgeConfigValidator validator;
   private final BadgePublicCacheInvalidator caches;
-
-  public BadgePublicationService(
-      BadgeJdbcRepository badges,
-      BadgeAnalyticsJdbcRepository analytics,
-      BadgeConfigCodec codec,
-      BadgeConfigValidator validator,
-      BadgePublicCacheInvalidator caches) {
-    this.badges = badges;
-    this.analytics = analytics;
-    this.codec = codec;
-    this.validator = validator;
-    this.caches = caches;
-  }
 
   @Transactional
   public BadgeRecord setPublished(long badgeId, boolean published) {

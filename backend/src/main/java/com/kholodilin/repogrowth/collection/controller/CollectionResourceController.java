@@ -27,12 +27,14 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Resource-surface collection commands ({@link ApiSurface#RESOURCE}). Mutations require admin plus
  * an {@code owner_admin} assignment for the repository owner; Idempotency-Key is mandatory for
  * repository collections.
  */
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/v1")
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
@@ -48,23 +50,6 @@ public class CollectionResourceController {
 
   @Autowired(required = false)
   private CollectionRequestService commands;
-
-  public CollectionResourceController(
-      ResourceAccessPolicy access,
-      OwnerAccessPolicy ownerAccess,
-      RepositoryService repositories,
-      IdempotentCollectionRequests idempotent,
-      PlanningWindow window,
-      SearchQueryService searchQueries,
-      TopicVisibilityService topicWatches) {
-    this.access = access;
-    this.ownerAccess = ownerAccess;
-    this.repositories = repositories;
-    this.idempotent = idempotent;
-    this.window = window;
-    this.searchQueries = searchQueries;
-    this.topicWatches = topicWatches;
-  }
 
   @PostMapping("/repositories/{repositoryId}/collections")
   public ResponseEntity<CollectionRequestService.Created> collect(

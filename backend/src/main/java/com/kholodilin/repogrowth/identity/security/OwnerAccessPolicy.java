@@ -9,21 +9,18 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Owner-scoped administration gate for GitHub access. Global {@code ADMIN} alone is never enough;
  * the caller must hold an active user↔owner admin assignment.
  */
+@RequiredArgsConstructor
 @Component
 public class OwnerAccessPolicy {
 
   private final UserAccountService users;
   private final OwnerAdminService ownerAdmins;
-
-  public OwnerAccessPolicy(UserAccountService users, OwnerAdminService ownerAdmins) {
-    this.users = users;
-    this.ownerAdmins = ownerAdmins;
-  }
 
   public AppUser requireAuthenticated(Authentication authentication) {
     AppUser user = activeUser(authentication);

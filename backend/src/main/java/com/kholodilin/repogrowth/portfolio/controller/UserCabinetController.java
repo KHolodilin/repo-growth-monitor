@@ -15,7 +15,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/v1/me")
 @ConditionalOnProperty(name = "rgm.credentials.enabled", havingValue = "true")
@@ -23,11 +25,6 @@ public class UserCabinetController {
 
   private final UserCabinetService cabinet;
   private final OwnerAccessPolicy ownerAccess;
-
-  public UserCabinetController(UserCabinetService cabinet, OwnerAccessPolicy ownerAccess) {
-    this.cabinet = cabinet;
-    this.ownerAccess = ownerAccess;
-  }
 
   @GetMapping("/repositories")
   public List<MembershipRepositoryResponse> repositories(Authentication authentication) {

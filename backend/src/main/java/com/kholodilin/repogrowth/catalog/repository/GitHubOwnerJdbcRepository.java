@@ -7,7 +7,9 @@ import java.time.Instant;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Repository
 public class GitHubOwnerJdbcRepository {
 
@@ -24,10 +26,6 @@ public class GitHubOwnerJdbcRepository {
               toInstant(rs.getTimestamp("updated_at")));
 
   private final JdbcClient jdbcClient;
-
-  public GitHubOwnerJdbcRepository(JdbcClient jdbcClient) {
-    this.jdbcClient = jdbcClient;
-  }
 
   public GitHubOwner upsert(
       long githubId, String login, OwnerType type, String avatarUrl, String htmlUrl) {

@@ -8,13 +8,17 @@ import com.kholodilin.repogrowth.collection.repository.DispatchRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Claims pending dispatches and applies transport outcomes — no RestClient / HttpStatus here. */
-@Component
+@Slf4j
+@RequiredArgsConstructor
+@Service
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
 public class CollectorDispatcher {
   private final DispatchRepository repository;
@@ -22,17 +26,6 @@ public class CollectorDispatcher {
   private final OrchestrationSettings settings;
   private final Clock clock;
   private final String owner = "dispatch-" + UUID.randomUUID();
-
-  public CollectorDispatcher(
-      DispatchRepository repository,
-      CollectorTransport transport,
-      OrchestrationSettings settings,
-      Clock clock) {
-    this.repository = repository;
-    this.transport = transport;
-    this.settings = settings;
-    this.clock = clock;
-  }
 
   @Scheduled(fixedDelayString = "${rgm.orchestration.dispatch-interval:1000}")
   public void tick() {
@@ -46,13 +39,30 @@ public class CollectorDispatcher {
     if (pending.isEmpty()) return false;
     var claim = pending.get();
     if (!claim.deadlineAt().isAfter(clock.instant())) {
+      log.info("Dispatch expired attemptId={} jobId={}", claim.attemptId(), claim.jobId());
       repository.expired(claim);
       return true;
     }
+    log.info("Dispatch start attemptId={} jobId={}", claim.attemptId(), claim.jobId());
     SendResult result = transport.send(claim);
     if (result instanceof SendResult.Accepted accepted) {
       repository.acknowledge(claim, accepted.accepted());
+      log.info("Dispatch accepted attemptId={} jobId={}", claim.attemptId(), claim.jobId());
     } else if (result instanceof SendResult.Failed failed) {
+      boolean retry = failed.retry();
+      if (retry) {
+        log.warn(
+            "Dispatch failed, will retry attemptId={} jobId={} error={}",
+            claim.attemptId(),
+            claim.jobId(),
+            failed.error());
+      } else {
+        log.error(
+            "Dispatch failed attemptId={} jobId={} error={}",
+            claim.attemptId(),
+            claim.jobId(),
+            failed.error());
+      }
       repository.failed(
           claim, failed.error(), failed.retry(), retryDelay(claim, failed.retryAfter()));
     }

@@ -23,22 +23,19 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Resource-API Stats reads. Stars/forks/watchers/contributors are tip levels at period end — not
  * summed traffic-style windows. Owner aggregates only include readable repositories. Access checks
  * belong in the controller.
  */
+@RequiredArgsConstructor
 @Service
 public class StatsReadService {
 
   private final StatsJdbcRepository stats;
   private final Clock clock;
-
-  public StatsReadService(StatsJdbcRepository stats, Clock clock) {
-    this.stats = stats;
-    this.clock = clock;
-  }
 
   public StatsKpiResponse repositoryKpi(long repositoryId, String periodParam) {
     History history = repositoryHistory(repositoryId, periodParam);

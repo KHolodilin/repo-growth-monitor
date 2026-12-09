@@ -5,16 +5,14 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
 /** Persistence for idempotent collection-request command bindings. */
+@RequiredArgsConstructor
 @Repository
 public class CollectionRequestCommandJdbcRepository {
 
   private final JdbcTemplate jdbc;
-
-  public CollectionRequestCommandJdbcRepository(JdbcTemplate jdbc) {
-    this.jdbc = jdbc;
-  }
 
   public List<Map<String, Object>> findBinding(String commandKey) {
     return jdbc.queryForList(

@@ -7,16 +7,13 @@ import com.kholodilin.repogrowth.badges.model.BadgesSettings;
 import com.kholodilin.repogrowth.common.model.AppSettings;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Service
 public class EmbedCodeExporter {
   private final AppSettings appSettings;
   private final BadgesSettings badgesSettings;
-
-  public EmbedCodeExporter(AppSettings appSettings, BadgesSettings badgesSettings) {
-    this.appSettings = appSettings;
-    this.badgesSettings = badgesSettings;
-  }
 
   public String baseUrl() {
     if (badgesSettings.baseUrlOverride() != null && !badgesSettings.baseUrlOverride().isBlank()) {

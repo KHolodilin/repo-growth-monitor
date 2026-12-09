@@ -12,25 +12,16 @@ import java.util.stream.Collectors;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
 
 /** Identity implementation of administration's operator port. */
+@RequiredArgsConstructor
 @Component
 public class AdministrationOperatorAccessAdapter implements OperatorAccess {
   private final ResourceAccessPolicy access;
   private final CurrentUserAccess currentUser;
   private final OwnerAdminService ownerAdmins;
   private final UserAccountService users;
-
-  public AdministrationOperatorAccessAdapter(
-      ResourceAccessPolicy access,
-      CurrentUserAccess currentUser,
-      OwnerAdminService ownerAdmins,
-      UserAccountService users) {
-    this.access = access;
-    this.currentUser = currentUser;
-    this.ownerAdmins = ownerAdmins;
-    this.users = users;
-  }
 
   @Override
   public boolean canSeePrivateRepositories() {

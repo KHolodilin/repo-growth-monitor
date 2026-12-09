@@ -17,13 +17,15 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Lazy;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Collection orchestration for successful/failed collector results. Delegates persistence to
  * subject-module apply services; does not parse GitHub wire JSON.
  */
-@Component
+@RequiredArgsConstructor
+@Service
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
 public class CollectorHistoryApplier {
   @Autowired private PublicationService publication;
@@ -50,25 +52,6 @@ public class CollectorHistoryApplier {
   private final GrowthEventApply growthEvents;
   private final SearchRankApply searchRanks;
   private final TopicRankApply topicRanks;
-
-  public CollectorHistoryApplier(
-      CollectorHistoryJdbcRepository history,
-      CatalogSnapshotApply catalog,
-      TrafficSnapshotApply traffic,
-      StatsSnapshotApply stats,
-      TopicWatchSync watches,
-      GrowthEventApply growthEvents,
-      SearchRankApply searchRanks,
-      TopicRankApply topicRanks) {
-    this.history = history;
-    this.catalog = catalog;
-    this.traffic = traffic;
-    this.stats = stats;
-    this.watches = watches;
-    this.growthEvents = growthEvents;
-    this.searchRanks = searchRanks;
-    this.topicRanks = topicRanks;
-  }
 
   @org.springframework.transaction.annotation.Transactional
   public void apply(Map<String, Object> task, JobRequest job, ResultDelivery result) {

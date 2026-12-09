@@ -4,16 +4,14 @@ import com.kholodilin.repogrowth.collection.service.CollectorRecoveryDiagnostics
 import java.util.Map;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.*;
+import lombok.RequiredArgsConstructor;
 
 /** Admin-only diagnostics. Never returns tokens, source payloads or configured secret endpoints. */
+@RequiredArgsConstructor
 @RestController
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
 public class CollectorRecoveryDiagnosticsController {
   private final CollectorRecoveryDiagnosticsService diagnostics;
-
-  public CollectorRecoveryDiagnosticsController(CollectorRecoveryDiagnosticsService diagnostics) {
-    this.diagnostics = diagnostics;
-  }
 
   @GetMapping("/api/v1/admin/collectors")
   public Map<String, Object> status() {

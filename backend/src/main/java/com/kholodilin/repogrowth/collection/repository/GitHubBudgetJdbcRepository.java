@@ -11,17 +11,15 @@ import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
 /** Persistence for shared GitHub quota budget rows and request permits. */
+@RequiredArgsConstructor
 @Repository
 @ConditionalOnProperty(name = "rgm.credentials.enabled", havingValue = "true")
 public class GitHubBudgetJdbcRepository {
 
   private final JdbcTemplate jdbc;
-
-  public GitHubBudgetJdbcRepository(JdbcTemplate jdbc) {
-    this.jdbc = jdbc;
-  }
 
   public void advisoryLock(String identity) {
     jdbc.queryForObject(

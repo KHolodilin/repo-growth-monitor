@@ -7,19 +7,14 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Service
 public class BadgeLoadTracker {
   private final BadgeJdbcRepository badges;
   private final BadgeAnalyticsJdbcRepository analytics;
   private final Clock clock;
-
-  public BadgeLoadTracker(
-      BadgeJdbcRepository badges, BadgeAnalyticsJdbcRepository analytics, Clock clock) {
-    this.badges = badges;
-    this.analytics = analytics;
-    this.clock = clock;
-  }
 
   @Transactional
   public void track(long badgeId) {

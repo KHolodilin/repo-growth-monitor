@@ -8,7 +8,9 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Repository
 public class UserGitHubAccessJdbcRepository {
 
@@ -26,10 +28,6 @@ public class UserGitHubAccessJdbcRepository {
       Instant updatedAt) {}
 
   private final JdbcTemplate jdbc;
-
-  public UserGitHubAccessJdbcRepository(JdbcTemplate jdbc) {
-    this.jdbc = jdbc;
-  }
 
   public void insert(AccessCheckRow row) {
     jdbc.update(

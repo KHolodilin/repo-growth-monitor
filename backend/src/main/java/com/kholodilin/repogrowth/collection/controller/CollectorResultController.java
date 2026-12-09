@@ -11,19 +11,16 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import tools.jackson.databind.json.JsonMapper;
+import lombok.RequiredArgsConstructor;
 
 @RestController
 @ConditionalOnProperty(
     name = {"rgm.orchestration.enabled", "rgm.credentials.enabled"},
     havingValue = "true")
+@RequiredArgsConstructor
 public class CollectorResultController {
   private final CollectorResultIngestion service;
   private final JsonMapper json;
-
-  public CollectorResultController(CollectorResultIngestion service, JsonMapper json) {
-    this.service = service;
-    this.json = json;
-  }
 
   @PostMapping(
       value = "/internal/v1/collector-results",

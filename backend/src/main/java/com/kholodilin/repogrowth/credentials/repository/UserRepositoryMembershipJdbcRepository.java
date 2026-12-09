@@ -7,7 +7,9 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Repository
 public class UserRepositoryMembershipJdbcRepository {
 
@@ -20,10 +22,6 @@ public class UserRepositoryMembershipJdbcRepository {
       Instant updatedAt) {}
 
   private final JdbcTemplate jdbc;
-
-  public UserRepositoryMembershipJdbcRepository(JdbcTemplate jdbc) {
-    this.jdbc = jdbc;
-  }
 
   public void upsertDiscovered(
       long userId, long repositoryId, String credentialRef, boolean accountAccessible) {

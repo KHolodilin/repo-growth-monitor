@@ -23,7 +23,9 @@ import java.util.Set;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Repository
 public class TrafficJdbcRepository {
 
@@ -39,10 +41,6 @@ public class TrafficJdbcRepository {
               rs.getInt("unique_cloners"));
 
   private final JdbcClient jdbcClient;
-
-  public TrafficJdbcRepository(JdbcClient jdbcClient) {
-    this.jdbcClient = jdbcClient;
-  }
 
   public long observedDays(Set<Long> repositoryIds, LocalDate from, LocalDate to) {
     if (repositoryIds.isEmpty() || to.isBefore(from)) return 0;

@@ -54,7 +54,9 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Service
 public class PortfolioDashboardService {
 
@@ -70,29 +72,6 @@ public class PortfolioDashboardService {
   private final PlanningWindow planningWindow;
   private final PublicationAccess publication;
   private final Clock clock;
-
-  public PortfolioDashboardService(
-      RepositoryService repositoryService,
-      TrafficReadService trafficReads,
-      StatsReadService stats,
-      CollectionTrafficProbe collections,
-      ActivityClassifier activityClassifier,
-      RepositoryHealthService healthService,
-      PortfolioHighlightsService highlightsService,
-      PlanningWindow planningWindow,
-      PublicationAccess publication,
-      Clock clock) {
-    this.repositoryService = repositoryService;
-    this.trafficReads = trafficReads;
-    this.stats = stats;
-    this.collections = collections;
-    this.activityClassifier = activityClassifier;
-    this.healthService = healthService;
-    this.highlightsService = highlightsService;
-    this.planningWindow = planningWindow;
-    this.publication = publication;
-    this.clock = clock;
-  }
 
   public ScopedDashboard dashboard(
       String periodParam, String ownerLogin, boolean includePrivate, Set<Long> administeredOwners) {

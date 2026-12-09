@@ -13,7 +13,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Service
 public class TopicCompetitorService {
 
@@ -21,17 +23,6 @@ public class TopicCompetitorService {
   private final TopicRunJdbcRepository runRepository;
   private final TopicResultJdbcRepository resultRepository;
   private final CompetitorCardAssembler competitorCards;
-
-  public TopicCompetitorService(
-      TopicVisibilityService topicVisibilityService,
-      TopicRunJdbcRepository runRepository,
-      TopicResultJdbcRepository resultRepository,
-      CompetitorCardAssembler competitorCards) {
-    this.topicVisibilityService = topicVisibilityService;
-    this.runRepository = runRepository;
-    this.resultRepository = resultRepository;
-    this.competitorCards = competitorCards;
-  }
 
   /** Authorization and scope resolution are shared with the topic detail history. */
   public List<RankSeries> series(long repositoryId, String topic, String scope) {

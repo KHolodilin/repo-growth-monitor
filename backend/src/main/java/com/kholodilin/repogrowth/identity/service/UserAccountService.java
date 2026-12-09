@@ -11,22 +11,15 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Service
 public class UserAccountService {
 
   private final AppUserJdbcRepository users;
   private final UserExternalIdentityJdbcRepository externalIdentities;
   private final Clock clock;
-
-  public UserAccountService(
-      AppUserJdbcRepository users,
-      UserExternalIdentityJdbcRepository externalIdentities,
-      Clock clock) {
-    this.users = users;
-    this.externalIdentities = externalIdentities;
-    this.clock = clock;
-  }
 
   public Optional<AppUser> findById(long id) {
     return users.findById(id);

@@ -10,22 +10,15 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Service
 public class TopicWatchSync {
 
   private final CatalogSnapshotApply catalog;
   private final TopicWatchJdbcRepository watchRepository;
   private final TopicWatchSettings topicWatchSettings;
-
-  public TopicWatchSync(
-      CatalogSnapshotApply catalog,
-      TopicWatchJdbcRepository watchRepository,
-      TopicWatchSettings topicWatchSettings) {
-    this.catalog = catalog;
-    this.watchRepository = watchRepository;
-    this.topicWatchSettings = topicWatchSettings;
-  }
 
   public void syncTracked() {
     for (Repository repository : catalog.findTracked()) {

@@ -6,15 +6,13 @@ import com.kholodilin.repogrowth.catalog.model.Repository;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 /** Filters repositories for public badge projections before aggregation, ranking, or totals. */
+@RequiredArgsConstructor
 @Service
 public class BadgePublicFilter {
   private final PublicationService publication;
-
-  public BadgePublicFilter(PublicationService publication) {
-    this.publication = publication;
-  }
 
   public List<Repository> filterDashboard(List<Repository> repositories) {
     List<Repository> out = new ArrayList<>();

@@ -15,7 +15,9 @@ import java.util.Map;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Service
 public class RepositoryService {
 
@@ -24,19 +26,6 @@ public class RepositoryService {
   private final AppMetrics metrics;
   private final Clock clock;
   private final ObjectProvider<RepositoryTrackingCommands> trackingCommands;
-
-  public RepositoryService(
-      GitHubOwnerJdbcRepository ownerRepository,
-      RepositoryJdbcRepository repositoryJdbcRepository,
-      AppMetrics metrics,
-      Clock clock,
-      ObjectProvider<RepositoryTrackingCommands> trackingCommands) {
-    this.ownerRepository = ownerRepository;
-    this.repositoryJdbcRepository = repositoryJdbcRepository;
-    this.metrics = metrics;
-    this.clock = clock;
-    this.trackingCommands = trackingCommands;
-  }
 
   @Transactional
   public List<Repository> list(boolean refresh) {

@@ -8,7 +8,9 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.*;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @RestController
 @ConditionalOnProperty(name = "rgm.credentials.enabled", havingValue = "true")
 public class CredentialController {
@@ -26,10 +28,6 @@ public class CredentialController {
   public record Binding(String ref) {}
 
   private final CredentialVault vault;
-
-  public CredentialController(CredentialVault vault) {
-    this.vault = vault;
-  }
 
   @PostMapping("/internal/v1/credentials/resolve")
   public ResponseEntity<CredentialLease> resolve(

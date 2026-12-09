@@ -5,18 +5,16 @@ import com.kholodilin.repogrowth.search.model.SearchQuery;
 import com.kholodilin.repogrowth.search.repository.SearchQueryJdbcRepository;
 import java.util.List;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Collection-facing search query reads without pulling {@link SearchQueryService} (and its catalog
  * dependency) into the collection orchestration cycle.
  */
+@RequiredArgsConstructor
 @Service
 public class SearchCollectionSupport {
   private final SearchQueryJdbcRepository queries;
-
-  public SearchCollectionSupport(SearchQueryJdbcRepository queries) {
-    this.queries = queries;
-  }
 
   public List<SearchQuery> listByRepository(long repositoryId) {
     return queries.findByRepository(repositoryId);

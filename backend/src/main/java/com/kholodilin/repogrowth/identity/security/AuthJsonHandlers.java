@@ -17,15 +17,13 @@ import org.springframework.security.web.csrf.InvalidCsrfTokenException;
 import org.springframework.security.web.csrf.MissingCsrfTokenException;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Component
 public class AuthJsonHandlers implements AuthenticationEntryPoint, AccessDeniedHandler {
 
   private final JsonMapper jsonMapper;
-
-  public AuthJsonHandlers(JsonMapper jsonMapper) {
-    this.jsonMapper = jsonMapper;
-  }
 
   @Override
   public void commence(

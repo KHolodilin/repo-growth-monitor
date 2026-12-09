@@ -10,7 +10,9 @@ import java.util.List;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Repository
 public class SearchResultJdbcRepository {
 
@@ -37,10 +39,6 @@ public class SearchResultJdbcRepository {
               toInstant(rs.getTimestamp("metadata_updated_at")));
 
   private final JdbcClient jdbcClient;
-
-  public SearchResultJdbcRepository(JdbcClient jdbcClient) {
-    this.jdbcClient = jdbcClient;
-  }
 
   public void replaceAll(long searchRunId, List<SearchResult> results) {
     jdbcClient

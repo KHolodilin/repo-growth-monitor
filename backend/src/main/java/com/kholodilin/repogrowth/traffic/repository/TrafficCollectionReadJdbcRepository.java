@@ -10,11 +10,13 @@ import java.util.Optional;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Read-only access to collection run/job rows for traffic-gap and last-collection projections.
  * Collection owns these tables and their writes; traffic never mutates them.
  */
+@RequiredArgsConstructor
 @Repository
 public class TrafficCollectionReadJdbcRepository {
 
@@ -46,10 +48,6 @@ public class TrafficCollectionReadJdbcRepository {
               rs.getString("error_message"));
 
   private final JdbcClient jdbcClient;
-
-  public TrafficCollectionReadJdbcRepository(JdbcClient jdbcClient) {
-    this.jdbcClient = jdbcClient;
-  }
 
   public Optional<TrafficCollectionRun> find(long repositoryId, LocalDate businessDate) {
     return jdbcClient

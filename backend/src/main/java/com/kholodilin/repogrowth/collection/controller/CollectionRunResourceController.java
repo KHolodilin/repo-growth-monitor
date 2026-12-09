@@ -8,20 +8,16 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import lombok.RequiredArgsConstructor;
 
 /** Resource read for collection runs (ТЗ {@code GET /collection-runs/{id}}). */
 @RestController
 @RequestMapping("/api/v1/collection-runs")
+@RequiredArgsConstructor
 public class CollectionRunResourceController {
 
   private final CollectionRunQueryService runs;
   private final OwnerAccessPolicy ownerAccess;
-
-  public CollectionRunResourceController(
-      CollectionRunQueryService runs, OwnerAccessPolicy ownerAccess) {
-    this.runs = runs;
-    this.ownerAccess = ownerAccess;
-  }
 
   @GetMapping("/{id}")
   public CollectionRunResponse getRun(@PathVariable long id, Authentication authentication) {

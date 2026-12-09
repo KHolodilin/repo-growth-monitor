@@ -20,11 +20,13 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Unified Topics resource API ({@link ApiSurface#RESOURCE}). Legacy {@code topics-visibility}
  * remains until charts switch to include=history / KPI endpoints.
  */
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/v1")
 public class TopicsResourceController {
@@ -34,19 +36,6 @@ public class TopicsResourceController {
   private final TopicsKpiService kpi;
   private final TopicVisibilityService topics;
   private final TopicCompetitorService topicCompetitors;
-
-  public TopicsResourceController(
-      ResourceAccessPolicy access,
-      RepositoryService repositories,
-      TopicsKpiService kpi,
-      TopicVisibilityService topics,
-      TopicCompetitorService topicCompetitors) {
-    this.access = access;
-    this.repositories = repositories;
-    this.kpi = kpi;
-    this.topics = topics;
-    this.topicCompetitors = topicCompetitors;
-  }
 
   @GetMapping("/owners/{ownerId}/topics/kpi")
   public TopicsKpiResponse ownerTopicsKpi(

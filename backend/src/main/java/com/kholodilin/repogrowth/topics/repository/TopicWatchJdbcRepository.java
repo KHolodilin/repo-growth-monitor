@@ -8,7 +8,9 @@ import java.util.Optional;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Repository
 public class TopicWatchJdbcRepository {
 
@@ -27,10 +29,6 @@ public class TopicWatchJdbcRepository {
               toInstant(rs.getTimestamp("updated_at")));
 
   private final JdbcClient jdbcClient;
-
-  public TopicWatchJdbcRepository(JdbcClient jdbcClient) {
-    this.jdbcClient = jdbcClient;
-  }
 
   public TopicWatch insert(long repositoryId, String topic, String language, int resultLimit) {
     return jdbcClient

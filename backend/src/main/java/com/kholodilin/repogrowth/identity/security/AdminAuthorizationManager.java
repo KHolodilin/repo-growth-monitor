@@ -11,16 +11,14 @@ import org.springframework.security.authorization.AuthorizationResult;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Component
 public class AdminAuthorizationManager
     implements AuthorizationManager<RequestAuthorizationContext> {
 
   private final UserAccountService users;
-
-  public AdminAuthorizationManager(UserAccountService users) {
-    this.users = users;
-  }
 
   @Override
   public AuthorizationResult authorize(

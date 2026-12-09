@@ -9,21 +9,17 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Resource read for collection-request status (ТЗ {@code GET /collection-requests/{requestId}}).
  */
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/v1/collection-requests")
 public class CollectionRequestStatusController {
   private final CollectionRequestStatusService requests;
   private final OwnerAccessPolicy ownerAccess;
-
-  public CollectionRequestStatusController(
-      CollectionRequestStatusService requests, OwnerAccessPolicy ownerAccess) {
-    this.requests = requests;
-    this.ownerAccess = ownerAccess;
-  }
 
   @GetMapping("/{id}")
   public Map<String, Object> status(@PathVariable UUID id, Authentication authentication) {

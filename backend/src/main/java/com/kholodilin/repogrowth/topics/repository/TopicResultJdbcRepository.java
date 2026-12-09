@@ -6,7 +6,9 @@ import java.util.List;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Repository
 public class TopicResultJdbcRepository {
 
@@ -27,10 +29,6 @@ public class TopicResultJdbcRepository {
               rs.getString("html_url"));
 
   private final JdbcClient jdbcClient;
-
-  public TopicResultJdbcRepository(JdbcClient jdbcClient) {
-    this.jdbcClient = jdbcClient;
-  }
 
   public void replaceAll(long topicRunId, List<TopicResult> results) {
     jdbcClient

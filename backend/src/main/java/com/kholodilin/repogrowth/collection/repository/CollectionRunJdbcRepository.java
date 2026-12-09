@@ -11,7 +11,9 @@ import java.util.Set;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Repository
 public class CollectionRunJdbcRepository {
 
@@ -29,10 +31,6 @@ public class CollectionRunJdbcRepository {
               toInstant(rs.getTimestamp("completed_at")));
 
   private final JdbcClient jdbcClient;
-
-  public CollectionRunJdbcRepository(JdbcClient jdbcClient) {
-    this.jdbcClient = jdbcClient;
-  }
 
   public CollectionRun insertIgnore(long repositoryId, LocalDate businessDate, int plannedJobs) {
     jdbcClient

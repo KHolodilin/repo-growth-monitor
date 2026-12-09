@@ -8,9 +8,9 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
-@Component
+@Service
 @ConditionalOnProperty(name = "auth.provider", havingValue = "github")
 @ConditionalOnProperty(name = "auth.github.mode", havingValue = "mock")
 public final class GitHubOAuthCodeStore {

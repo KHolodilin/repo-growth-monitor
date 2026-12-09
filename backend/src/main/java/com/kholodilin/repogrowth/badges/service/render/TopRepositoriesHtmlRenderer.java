@@ -3,13 +3,13 @@ package com.kholodilin.repogrowth.badges.service.render;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.SvgEscape;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 /**
  * GitHub Pinned–like responsive HTML widget for Top repositories badges. Used for public embed
  * (iframe) and admin preview — not SVG.
  */
-@Component
+@Service
 public class TopRepositoriesHtmlRenderer {
   /** Full HTML document for public iframe embeds. */
   public String renderDocument(TopRepositoriesModel model) {

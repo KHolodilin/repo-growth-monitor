@@ -4,21 +4,19 @@ import com.kholodilin.repogrowth.common.api.CollectionRunResponses.CollectionJob
 import com.kholodilin.repogrowth.common.api.CollectionRunResponses.CollectionRunResponse;
 import com.kholodilin.repogrowth.traffic.model.TrafficCollectionJob;
 import com.kholodilin.repogrowth.traffic.model.TrafficCollectionRun;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Maps a collection run to the {@code lastCollection} JSON shape. Uses the shared {@link
  * com.kholodilin.repogrowth.common.api.CollectionRunResponses} wire DTOs so traffic stays
  * wire-compatible with collection without importing the collection module.
  */
-@Component
+@RequiredArgsConstructor
+@Service
 public class TrafficCollectionRunMapper {
 
   private final TrafficCollectionProbe collections;
-
-  public TrafficCollectionRunMapper(TrafficCollectionProbe collections) {
-    this.collections = collections;
-  }
 
   public CollectionRunResponse toResponse(TrafficCollectionRun run) {
     return new CollectionRunResponse(

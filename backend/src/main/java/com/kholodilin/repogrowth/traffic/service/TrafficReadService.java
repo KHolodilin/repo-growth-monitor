@@ -42,12 +42,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Resource-API Traffic reads: typed KPI, daily series, referrers/paths snapshots and rolling-window
  * histories. Owner aggregates include only repositories the caller may read for the Traffic module.
  * Access checks belong in the controller.
  */
+@RequiredArgsConstructor
 @Service
 public class TrafficReadService {
 
@@ -59,19 +61,6 @@ public class TrafficReadService {
   private final TrafficCollectionRunMapper collectionRunMapper;
   private final PlanningWindow planningWindow;
   private final Clock clock;
-
-  public TrafficReadService(
-      TrafficJdbcRepository traffic,
-      TrafficCollectionProbe collections,
-      TrafficCollectionRunMapper collectionRunMapper,
-      PlanningWindow planningWindow,
-      Clock clock) {
-    this.traffic = traffic;
-    this.collections = collections;
-    this.collectionRunMapper = collectionRunMapper;
-    this.planningWindow = planningWindow;
-    this.clock = clock;
-  }
 
   public TrafficKpiResponse repositoryKpi(long repositoryId, String periodParam) {
     return kpi(

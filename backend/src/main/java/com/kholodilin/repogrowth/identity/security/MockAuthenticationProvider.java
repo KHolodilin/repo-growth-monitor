@@ -7,20 +7,15 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Component
 public class MockAuthenticationProvider implements AuthenticationProvider {
 
   private final AuthProvider provider;
   private final MockUserCatalog catalog;
   private final UserAccountService users;
-
-  public MockAuthenticationProvider(
-      AuthProvider provider, MockUserCatalog catalog, UserAccountService users) {
-    this.provider = provider;
-    this.catalog = catalog;
-    this.users = users;
-  }
 
   @Override
   public Authentication authenticate(Authentication authentication) throws AuthenticationException {

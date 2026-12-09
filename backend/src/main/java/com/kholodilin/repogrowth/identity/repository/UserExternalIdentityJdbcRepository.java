@@ -3,15 +3,13 @@ package com.kholodilin.repogrowth.identity.repository;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Repository
 public class UserExternalIdentityJdbcRepository {
 
   private final JdbcClient jdbc;
-
-  public UserExternalIdentityJdbcRepository(JdbcClient jdbc) {
-    this.jdbc = jdbc;
-  }
 
   public Optional<Long> findUserId(String provider, String subject) {
     return jdbc.sql(

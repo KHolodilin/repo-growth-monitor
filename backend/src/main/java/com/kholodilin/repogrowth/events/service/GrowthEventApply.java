@@ -24,25 +24,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import lombok.RequiredArgsConstructor;
 
 /** Events-owned persistence for GROWTH_EVENTS collector snapshots. */
+@RequiredArgsConstructor
 @Service
 public class GrowthEventApply {
   private final GrowthEventStateJdbcRepository eventState;
   private final GrowthEventJdbcRepository events;
   private final GrowthEventSettingJdbcRepository settings;
   private final JsonMapper json;
-
-  public GrowthEventApply(
-      GrowthEventStateJdbcRepository eventState,
-      GrowthEventJdbcRepository events,
-      GrowthEventSettingJdbcRepository settings,
-      JsonMapper json) {
-    this.eventState = eventState;
-    this.events = events;
-    this.settings = settings;
-    this.json = json;
-  }
 
   /** Ensure default automatic growth-event toggles exist for collection configuration. */
   public List<GrowthEventSetting> ensureDefaults(long repositoryId) {

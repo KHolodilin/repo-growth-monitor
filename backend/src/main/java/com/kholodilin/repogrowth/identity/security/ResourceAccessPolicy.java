@@ -8,12 +8,14 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Shared resource/action checks for the unified resource API. Filter visibility before totals,
  * counts, sort and pagination. Ops surfaces stay separate from resource reads — do not simply
  * permitAll admin GETs when migrating URLs.
  */
+@RequiredArgsConstructor
 @Component
 public class ResourceAccessPolicy {
 
@@ -31,12 +33,6 @@ public class ResourceAccessPolicy {
 
   private final CurrentUserAccess currentUserAccess;
   private final PublicationService publicationService;
-
-  public ResourceAccessPolicy(
-      CurrentUserAccess currentUserAccess, PublicationService publicationService) {
-    this.currentUserAccess = currentUserAccess;
-    this.publicationService = publicationService;
-  }
 
   /** Admins see every repository; anonymous/user only published modules. */
   public Decision canReadRepository(long repositoryId, PublicationService.Module module) {

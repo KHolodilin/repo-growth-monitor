@@ -13,6 +13,7 @@ import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.stereotype.Component;
 
 /**
  * Classic layered architecture of the collector: controller -> service -> repository/integration ->
@@ -298,6 +299,20 @@ class CollectorArchitectureTest {
           .should()
           .haveSimpleNameEndingWith("Draft")
           .because("Draft DTOs must not live in repository or service packages");
+
+  /**
+   * Service-layer Spring beans use {@code @Service}, not bare {@code @Component}. Keep {@code
+   * @ConditionalOnProperty} on the type where required. ArchUnit treats {@code @Service} as distinct
+   * from bare {@code @Component} here (no meta-annotation match).
+   */
+  @ArchTest
+  static final ArchRule serviceLayerDoesNotUseBareComponent =
+      noClasses()
+          .that()
+          .resideInAPackage(SERVICE)
+          .should()
+          .beAnnotatedWith(Component.class)
+          .because("service-layer beans use @Service, not bare @Component");
 
   @ArchTest
   static final ArchRule loggingOnlyUsesJdkAndSlf4j =

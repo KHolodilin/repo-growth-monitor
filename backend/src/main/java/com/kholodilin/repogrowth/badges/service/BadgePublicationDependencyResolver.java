@@ -15,10 +15,12 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 /** Resolves the repository publication sources used by a typed badge configuration. */
-@Component
+@RequiredArgsConstructor
+@Service
 public class BadgePublicationDependencyResolver {
   public enum Module {
     DASHBOARD,
@@ -27,10 +29,6 @@ public class BadgePublicationDependencyResolver {
   }
 
   private final RepositoryService repositories;
-
-  public BadgePublicationDependencyResolver(RepositoryService repositories) {
-    this.repositories = repositories;
-  }
 
   public List<Set<Module>> sourceGroups(BadgeConfig config) {
     List<Set<Module>> groups = new ArrayList<>();

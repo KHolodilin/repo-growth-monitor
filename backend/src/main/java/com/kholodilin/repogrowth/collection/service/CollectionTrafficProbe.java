@@ -9,22 +9,18 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Narrow collection reads for Portfolio traffic-gap and job status projections. Keeps foreign
  * modules off collection repositories.
  */
+@RequiredArgsConstructor
 @Service
 public class CollectionTrafficProbe {
 
   private final CollectionRunJdbcRepository runs;
   private final CollectionJobJdbcRepository jobs;
-
-  public CollectionTrafficProbe(
-      CollectionRunJdbcRepository runs, CollectionJobJdbcRepository jobs) {
-    this.runs = runs;
-    this.jobs = jobs;
-  }
 
   public List<CollectionRun> latestPerTrackedRepository() {
     return runs.latestPerTrackedRepository();

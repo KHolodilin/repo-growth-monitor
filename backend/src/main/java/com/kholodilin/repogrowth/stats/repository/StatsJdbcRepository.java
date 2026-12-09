@@ -11,9 +11,11 @@ import java.util.Optional;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
 /** Persistence for {@code repository_daily_stats} and contributor login tips. */
 @Repository
+@RequiredArgsConstructor
 public class StatsJdbcRepository {
 
   private static final RowMapper<RepositoryDailyStats> DAILY_STATS_MAPPER =
@@ -26,10 +28,6 @@ public class StatsJdbcRepository {
               rs.getInt("contributors"));
 
   private final JdbcClient jdbcClient;
-
-  public StatsJdbcRepository(JdbcClient jdbcClient) {
-    this.jdbcClient = jdbcClient;
-  }
 
   public void upsertDailyStats(
       long repositoryId,

@@ -9,17 +9,14 @@ import com.kholodilin.repogrowth.search.service.SearchQueryService;
 import java.util.List;
 import java.util.Set;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Service
 public class PortfolioHighlightsService {
 
   private final SearchQueryService searchQueries;
   private final GrowthEventService events;
-
-  public PortfolioHighlightsService(SearchQueryService searchQueries, GrowthEventService events) {
-    this.searchQueries = searchQueries;
-    this.events = events;
-  }
 
   public Highlights build(DashboardPeriod period, List<RepositoryRow> rows) {
     var ranks = searchQueries.successfulPositions(period.to());

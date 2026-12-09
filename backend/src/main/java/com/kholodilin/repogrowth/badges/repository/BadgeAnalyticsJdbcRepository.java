@@ -4,14 +4,12 @@ import java.time.LocalDate;
 import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Repository
 public class BadgeAnalyticsJdbcRepository {
   private final JdbcTemplate jdbc;
-
-  public BadgeAnalyticsJdbcRepository(JdbcTemplate jdbc) {
-    this.jdbc = jdbc;
-  }
 
   public void incrementLoads(long badgeId, LocalDate date) {
     jdbc.update(

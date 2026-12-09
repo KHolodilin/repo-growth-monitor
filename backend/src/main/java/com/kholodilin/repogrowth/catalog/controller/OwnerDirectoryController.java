@@ -11,11 +11,13 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Catalog owner directory ({@link ApiSurface#RESOURCE}). Exact {@code login} supports F5; {@code
  * sort}/{@code order}/{@code after} serves the published landing directory.
  */
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/v1")
 public class OwnerDirectoryController {
@@ -26,11 +28,6 @@ public class OwnerDirectoryController {
 
   private final CatalogResourceAccess access;
   private final OwnerDirectoryService readModel;
-
-  public OwnerDirectoryController(CatalogResourceAccess access, OwnerDirectoryService readModel) {
-    this.access = access;
-    this.readModel = readModel;
-  }
 
   @GetMapping("/owners")
   public Object owners(

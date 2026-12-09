@@ -8,9 +8,11 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
-@Component
+@RequiredArgsConstructor
+@Service
 public class RepositoryHealthEvaluator {
 
   public static final int MIN_DESCRIPTION_LENGTH = 50;
@@ -20,10 +22,6 @@ public class RepositoryHealthEvaluator {
   private static final Pattern MARKDOWN_H1 = Pattern.compile("(?m)^#\\s+\\S");
 
   private final Clock clock;
-
-  public RepositoryHealthEvaluator(Clock clock) {
-    this.clock = clock;
-  }
 
   public RepositoryHealthResponse evaluate(
       Repository repository,

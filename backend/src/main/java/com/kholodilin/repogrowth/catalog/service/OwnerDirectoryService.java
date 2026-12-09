@@ -8,8 +8,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 /** Catalog owner-directory reads for the resource API. */
+@RequiredArgsConstructor
 @Service
 public class OwnerDirectoryService {
 
@@ -20,15 +22,6 @@ public class OwnerDirectoryService {
   private final OwnerDirectoryReadModel readModel;
   private final PublicHtmlJdbcRepository htmlReads;
   private final PublicationSettings settings;
-
-  public OwnerDirectoryService(
-      OwnerDirectoryReadModel readModel,
-      PublicHtmlJdbcRepository htmlReads,
-      PublicationSettings settings) {
-    this.readModel = readModel;
-    this.htmlReads = htmlReads;
-    this.settings = settings;
-  }
 
   public List<OwnerRow> list(String exactLogin) {
     return readModel.list(exactLogin).stream()

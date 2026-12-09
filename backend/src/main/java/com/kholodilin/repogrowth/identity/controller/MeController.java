@@ -13,7 +13,9 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/v1")
 public class MeController {
@@ -24,21 +26,6 @@ public class MeController {
   private final OwnerAdminService ownerAdmins;
   private final OwnerAccessPolicy ownerAccess;
   private final ObjectProvider<PersonalCabinetSignals> cabinetSignals;
-
-  public MeController(
-      UserAccountService users,
-      AuthProvider provider,
-      AdminOwnerService adminOwners,
-      OwnerAdminService ownerAdmins,
-      OwnerAccessPolicy ownerAccess,
-      ObjectProvider<PersonalCabinetSignals> cabinetSignals) {
-    this.users = users;
-    this.provider = provider;
-    this.adminOwners = adminOwners;
-    this.ownerAdmins = ownerAdmins;
-    this.ownerAccess = ownerAccess;
-    this.cabinetSignals = cabinetSignals;
-  }
 
   @GetMapping("/me")
   public MeResponse me(Authentication authentication) {

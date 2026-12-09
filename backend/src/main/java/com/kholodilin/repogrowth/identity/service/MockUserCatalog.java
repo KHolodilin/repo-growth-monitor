@@ -13,13 +13,13 @@ import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 /**
  * Mock login catalog backed by the mock-only {@code demo_mock_login} table (SQL demo fixtures).
  * There is no second editable YAML source of truth.
  */
-@Component
+@Service
 public final class MockUserCatalog {
 
   public static final String ISSUER = "mock";

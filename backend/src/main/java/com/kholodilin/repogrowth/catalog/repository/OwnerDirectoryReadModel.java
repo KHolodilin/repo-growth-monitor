@@ -6,18 +6,16 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
 
 /** Narrow catalog read for the phase 1 owners directory skeleton. */
+@RequiredArgsConstructor
 @Component
 public class OwnerDirectoryReadModel {
 
   public record OwnerRow(long ownerId, String login, List<Long> repositoryIds) {}
 
   private final JdbcTemplate jdbc;
-
-  public OwnerDirectoryReadModel(JdbcTemplate jdbc) {
-    this.jdbc = jdbc;
-  }
 
   public List<OwnerRow> list(String exactLogin) {
     String sql =

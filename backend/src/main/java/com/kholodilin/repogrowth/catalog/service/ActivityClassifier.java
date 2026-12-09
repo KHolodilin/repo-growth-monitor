@@ -5,18 +5,15 @@ import com.kholodilin.repogrowth.catalog.model.ActivityStatus;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
-@Component
+@RequiredArgsConstructor
+@Service
 public class ActivityClassifier {
 
   private final ActivitySettings activitySettings;
   private final Clock clock;
-
-  public ActivityClassifier(ActivitySettings activitySettings, Clock clock) {
-    this.activitySettings = activitySettings;
-    this.clock = clock;
-  }
 
   public ActivityStatus classify(Instant activityAt) {
     return classify(false, activityAt);

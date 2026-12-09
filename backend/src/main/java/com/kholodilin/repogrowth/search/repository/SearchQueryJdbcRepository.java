@@ -8,7 +8,9 @@ import java.util.Optional;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Repository
 public class SearchQueryJdbcRepository {
 
@@ -25,10 +27,6 @@ public class SearchQueryJdbcRepository {
               toInstant(rs.getTimestamp("updated_at")));
 
   private final JdbcClient jdbcClient;
-
-  public SearchQueryJdbcRepository(JdbcClient jdbcClient) {
-    this.jdbcClient = jdbcClient;
-  }
 
   public SearchQuery insert(
       long repositoryId, String name, String query, boolean enabled, int resultLimit) {

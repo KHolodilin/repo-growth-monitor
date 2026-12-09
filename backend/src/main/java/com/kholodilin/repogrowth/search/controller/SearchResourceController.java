@@ -26,11 +26,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Unified Search resource API ({@link ApiSurface#RESOURCE}). Legacy {@code search-visibility}
  * remains until frontend charts switch to include=history / KPI endpoints.
  */
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/v1")
 public class SearchResourceController {
@@ -40,19 +42,6 @@ public class SearchResourceController {
   private final SearchKpiService kpi;
   private final SearchQueryService searchQueries;
   private final CompetitorCardService competitors;
-
-  public SearchResourceController(
-      ResourceAccessPolicy access,
-      RepositoryService repositories,
-      SearchKpiService kpi,
-      SearchQueryService searchQueries,
-      CompetitorCardService competitors) {
-    this.access = access;
-    this.repositories = repositories;
-    this.kpi = kpi;
-    this.searchQueries = searchQueries;
-    this.competitors = competitors;
-  }
 
   @GetMapping("/owners/{ownerId}/search/kpi")
   public SearchKpiResponse ownerSearchKpi(

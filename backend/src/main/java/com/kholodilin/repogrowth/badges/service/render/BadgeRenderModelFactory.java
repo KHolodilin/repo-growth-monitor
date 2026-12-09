@@ -29,7 +29,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Service
 public class BadgeRenderModelFactory {
   private static final DateTimeFormatter DATA_DAY =
@@ -37,11 +39,6 @@ public class BadgeRenderModelFactory {
 
   private final Clock clock;
   private final EmbedCodeExporter embeds;
-
-  public BadgeRenderModelFactory(Clock clock, EmbedCodeExporter embeds) {
-    this.clock = clock;
-    this.embeds = embeds;
-  }
 
   public BadgeRenderModel from(BadgeMetricsSnapshot snapshot) {
     return switch (snapshot.config()) {

@@ -4,11 +4,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.SmartLifecycle;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 /** Stops accepting new jobs on shutdown while in-flight work drains. */
 @Slf4j
-@Component
+@Service
 @ConditionalOnProperty(name = "collector.runtime.enabled", havingValue = "true")
 public class CollectorLifecycleGate implements SmartLifecycle {
   private final AtomicBoolean accepting = new AtomicBoolean(true);

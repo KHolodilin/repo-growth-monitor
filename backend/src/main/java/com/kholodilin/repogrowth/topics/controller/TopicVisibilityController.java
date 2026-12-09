@@ -9,24 +9,19 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Topic visibility and by-topic chart helpers. Watch CRUD/run/history by id live on resource
  * controllers — no {@code /admin} prefix.
  */
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/v1")
 public class TopicVisibilityController {
 
   private final TopicVisibilityService topicVisibilityService;
   private final TopicCompetitorService topicCompetitorService;
-
-  public TopicVisibilityController(
-      TopicVisibilityService topicVisibilityService,
-      TopicCompetitorService topicCompetitorService) {
-    this.topicVisibilityService = topicVisibilityService;
-    this.topicCompetitorService = topicCompetitorService;
-  }
 
   @GetMapping("/repositories/{id}/topics-visibility")
   public List<TopicVisibilityService.TopicHistory> visibility(

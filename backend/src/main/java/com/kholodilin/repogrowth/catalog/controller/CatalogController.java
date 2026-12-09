@@ -21,11 +21,13 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Unified catalog resource reads ({@link ApiSurface#RESOURCE}). Exact {@code login}/{@code name}
  * filters support F5 without localStorage; internal IDs are the API identity.
  */
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/v1")
 public class CatalogController {
@@ -98,21 +100,6 @@ public class CatalogController {
   private final RepositoryHealthService health;
   private final ActivityClassifier activity;
   private final PublicationAccess publication;
-
-  public CatalogController(
-      CatalogResourceAccess access,
-      OwnerDirectoryService owners,
-      RepositoryService repositories,
-      RepositoryHealthService health,
-      ActivityClassifier activity,
-      PublicationAccess publication) {
-    this.access = access;
-    this.owners = owners;
-    this.repositories = repositories;
-    this.health = health;
-    this.activity = activity;
-    this.publication = publication;
-  }
 
   @GetMapping("/owners/{ownerId}")
   public OwnerAbout owner(@PathVariable String ownerId) {

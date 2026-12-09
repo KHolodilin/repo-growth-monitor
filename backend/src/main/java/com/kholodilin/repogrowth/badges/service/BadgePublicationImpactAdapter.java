@@ -13,11 +13,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
+import lombok.RequiredArgsConstructor;
 
 /** Badge-side boundary for repository publication changes. */
-@Component
+@RequiredArgsConstructor
+@Service
 public class BadgePublicationImpactAdapter implements BadgePublicationImpact {
   private final BadgeJdbcRepository badges;
   private final BadgeConfigCodec codec;
@@ -25,21 +27,6 @@ public class BadgePublicationImpactAdapter implements BadgePublicationImpact {
   private final RepositoryService repositories;
   private final BadgePublicCacheInvalidator caches;
   private final JsonMapper json;
-
-  public BadgePublicationImpactAdapter(
-      BadgeJdbcRepository badges,
-      BadgeConfigCodec codec,
-      BadgePublicationDependencyResolver dependencies,
-      RepositoryService repositories,
-      BadgePublicCacheInvalidator caches,
-      JsonMapper json) {
-    this.badges = badges;
-    this.codec = codec;
-    this.dependencies = dependencies;
-    this.repositories = repositories;
-    this.caches = caches;
-    this.json = json;
-  }
 
   @Override
   public List<BadgePublicationImpact.AffectedBadge> findAffected(

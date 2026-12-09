@@ -6,19 +6,14 @@ import com.kholodilin.repogrowth.catalog.repository.CompetitorProfileJdbcReposit
 import com.kholodilin.repogrowth.catalog.service.CompetitorCard.CompetitorPoint;
 import java.util.List;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 /** Catalog-owned competitor card assembly shared by search and topics. */
+@RequiredArgsConstructor
 @Service
 public class CompetitorCardAssembler {
   private final CompetitorProfileJdbcRepository profileRepository;
   private final RepositoryHealthEvaluator healthEvaluator;
-
-  public CompetitorCardAssembler(
-      CompetitorProfileJdbcRepository profileRepository,
-      RepositoryHealthEvaluator healthEvaluator) {
-    this.profileRepository = profileRepository;
-    this.healthEvaluator = healthEvaluator;
-  }
 
   public CompetitorCard assemble(
       long githubRepositoryId, String snapshotName, List<CompetitorPoint> points) {

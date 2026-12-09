@@ -17,7 +17,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Service
 public class TopicVisibilityService {
 
@@ -26,19 +28,6 @@ public class TopicVisibilityService {
   private final TopicResultJdbcRepository resultRepository;
   private final TopicWatchSync topicWatchSync;
   private final RepositoryService repositoryService;
-
-  public TopicVisibilityService(
-      TopicWatchJdbcRepository watchRepository,
-      TopicRunJdbcRepository runRepository,
-      TopicResultJdbcRepository resultRepository,
-      TopicWatchSync topicWatchSync,
-      RepositoryService repositoryService) {
-    this.watchRepository = watchRepository;
-    this.runRepository = runRepository;
-    this.resultRepository = resultRepository;
-    this.topicWatchSync = topicWatchSync;
-    this.repositoryService = repositoryService;
-  }
 
   public List<TopicHistory> visibility(long repositoryId, String scope) {
     repositoryService.get(repositoryId);

@@ -4,14 +4,14 @@ import com.kholodilin.repogrowth.traffic.model.TrafficSettings;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 /**
  * GitHub reports popular paths without saying who opened them, so the owner reading Insights lands
  * in the same list as a visitor reading the README. Paths under the repository tabs are treated as
  * service traffic: they are still stored, but hidden unless asked for.
  */
-@Component
+@Service
 public class ServicePathClassifier {
 
   private final Set<String> serviceSegments;

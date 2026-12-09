@@ -20,7 +20,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/v1/admin/owners/{owner}/github-access")
 @ConditionalOnProperty(name = "rgm.credentials.enabled", havingValue = "true")
@@ -43,12 +45,6 @@ public class OwnerGitHubAccessController {
 
   private final OwnerGitHubAccessService access;
   private final OwnerAccessPolicy ownerAccess;
-
-  public OwnerGitHubAccessController(
-      OwnerGitHubAccessService access, OwnerAccessPolicy ownerAccess) {
-    this.access = access;
-    this.ownerAccess = ownerAccess;
-  }
 
   @GetMapping
   public ConnectionResponse get(@PathVariable String owner, Authentication authentication) {

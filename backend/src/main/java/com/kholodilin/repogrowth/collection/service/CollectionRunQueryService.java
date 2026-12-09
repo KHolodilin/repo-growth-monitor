@@ -6,23 +6,16 @@ import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.api.CollectionRunResponses.CollectionRunResponse;
 import java.util.Set;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 /** Resource reads for collection runs. */
+@RequiredArgsConstructor
 @Service
 public class CollectionRunQueryService {
 
   private final CollectionRunJdbcRepository runs;
   private final CollectionRunMapper mapper;
   private final RepositoryService repositories;
-
-  public CollectionRunQueryService(
-      CollectionRunJdbcRepository runs,
-      CollectionRunMapper mapper,
-      RepositoryService repositories) {
-    this.runs = runs;
-    this.mapper = mapper;
-    this.repositories = repositories;
-  }
 
   public CollectionRunResponse get(long id, Set<Long> administeredOwners) {
     var run =

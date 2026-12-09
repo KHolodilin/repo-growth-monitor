@@ -7,13 +7,13 @@ import com.kholodilin.repogrowth.badges.model.render.BadgeRenderModel;
 import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
 import java.util.Locale;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 /**
  * Appendix A6 Top repositories SVG: 360px ranked list with summary, same-row comparison bars, and
  * footer. Normative Dark card: constructor-normative-top.png.
  */
-@Component
+@Service
 public class TopRepositoriesSvgRenderer implements SvgBadgeRenderer {
   private static final int WIDTH = TopRepositoriesSvgGeometry.WIDTH;
   private static final int PAD = TopRepositoriesSvgGeometry.PAD;

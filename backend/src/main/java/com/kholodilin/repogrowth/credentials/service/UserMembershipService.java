@@ -10,20 +10,16 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 /** Personal repository membership for user cabinets (#254). View + credential binding only. */
+@RequiredArgsConstructor
 @Service
 @ConditionalOnProperty(name = "rgm.credentials.enabled", havingValue = "true")
 public class UserMembershipService implements PersonalCabinetSignals {
 
   private final UserRepositoryMembershipJdbcRepository memberships;
   private final CredentialVault vault;
-
-  public UserMembershipService(
-      UserRepositoryMembershipJdbcRepository memberships, CredentialVault vault) {
-    this.memberships = memberships;
-    this.vault = vault;
-  }
 
   public List<UserRepositoryMembership> list(long userId) {
     return memberships.listForUser(userId).stream().map(this::toModel).toList();

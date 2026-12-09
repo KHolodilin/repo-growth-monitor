@@ -9,15 +9,13 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Repository
 public class CompetitorProfileJdbcRepository {
 
   private final JdbcClient jdbcClient;
-
-  public CompetitorProfileJdbcRepository(JdbcClient jdbcClient) {
-    this.jdbcClient = jdbcClient;
-  }
 
   public Optional<CompetitorProfile> find(long githubRepositoryId) {
     return jdbcClient

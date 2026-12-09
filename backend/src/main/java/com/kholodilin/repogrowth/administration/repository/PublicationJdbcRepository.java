@@ -11,16 +11,14 @@ import java.util.Map;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
 /** Persistence for publication flags, visibility verification, and public path resolution. */
+@RequiredArgsConstructor
 @Repository
 public class PublicationJdbcRepository {
 
   private final JdbcTemplate jdbc;
-
-  public PublicationJdbcRepository(JdbcTemplate jdbc) {
-    this.jdbc = jdbc;
-  }
 
   private static String eligibleSql() {
     return "r.public_dashboard_enabled AND r.visibility='PUBLIC' AND r.visibility_verified_at<=clock_timestamp() AND r.visibility_verified_at>clock_timestamp()-(?*interval '1 millisecond')";

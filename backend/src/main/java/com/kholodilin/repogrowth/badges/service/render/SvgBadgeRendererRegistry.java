@@ -5,9 +5,9 @@ import com.kholodilin.repogrowth.badges.model.render.BadgeRenderModel;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
-@Component
+@Service
 public class SvgBadgeRendererRegistry {
   private final Map<BadgeType, SvgBadgeRenderer> byType = new EnumMap<>(BadgeType.class);
 

@@ -26,7 +26,9 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Service
 public class PublicationService implements PublicationAccess {
 
@@ -91,23 +93,6 @@ public class PublicationService implements PublicationAccess {
   private final PublicPathResolver paths;
   private final JsonMapper json;
   private final Clock clock;
-
-  public PublicationService(
-      PublicationJdbcRepository publication,
-      PublicationSettings settings,
-      CatalogSnapshotApply catalog,
-      BadgePublicationImpactPort badges,
-      PublicPathResolver paths,
-      JsonMapper json,
-      Clock clock) {
-    this.publication = publication;
-    this.settings = settings;
-    this.catalog = catalog;
-    this.badges = badges;
-    this.paths = paths;
-    this.json = json;
-    this.clock = clock;
-  }
 
   @Transactional
   public void publish(long repository, Policy policy) {

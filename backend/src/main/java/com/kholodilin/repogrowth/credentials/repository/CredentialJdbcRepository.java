@@ -12,16 +12,14 @@ import java.util.UUID;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
 /** Persistence for credential vault rows, bindings, discovery scopes, and lease resolution. */
+@RequiredArgsConstructor
 @Repository
 public class CredentialJdbcRepository {
 
   private final JdbcTemplate jdbc;
-
-  public CredentialJdbcRepository(JdbcTemplate jdbc) {
-    this.jdbc = jdbc;
-  }
 
   public boolean hasActiveCredential() {
     try {

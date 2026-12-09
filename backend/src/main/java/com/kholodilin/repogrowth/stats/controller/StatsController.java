@@ -16,27 +16,18 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import lombok.RequiredArgsConstructor;
 
 /** Unified Stats resource reads ({@link ApiSurface#RESOURCE}). */
 @RestController
 @RequestMapping("/api/v1")
+@RequiredArgsConstructor
 public class StatsController {
 
   private final ResourceAccessPolicy access;
   private final RepositoryService repositories;
   private final StatsReadService stats;
   private final AdminStatsHistoryService adminStatsHistory;
-
-  public StatsController(
-      ResourceAccessPolicy access,
-      RepositoryService repositories,
-      StatsReadService stats,
-      AdminStatsHistoryService adminStatsHistory) {
-    this.access = access;
-    this.repositories = repositories;
-    this.stats = stats;
-    this.adminStatsHistory = adminStatsHistory;
-  }
 
   @GetMapping("/owners/{ownerId}/stats/kpi")
   public StatsKpiResponse ownerStatsKpi(

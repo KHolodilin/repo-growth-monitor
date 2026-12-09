@@ -8,16 +8,14 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
 /** Persistence for collector node health probes and attempt reconciliation. */
+@RequiredArgsConstructor
 @Repository
 public class CollectorNodeMonitorJdbcRepository {
 
   private final JdbcTemplate jdbc;
-
-  public CollectorNodeMonitorJdbcRepository(JdbcTemplate jdbc) {
-    this.jdbc = jdbc;
-  }
 
   public boolean isEligible(String node, long freshnessMillis) {
     return !jdbc.queryForList(

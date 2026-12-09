@@ -9,23 +9,20 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Compact collection status for header UI ({@link ApiSurface#RESOURCE}). Layout must not poll the
  * full admin dashboard for progress. Callers only see repositories under their {@code owner_admin}
  * assignments.
  */
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/v1")
 public class CollectionStatusController {
 
   private final CollectionStatusService status;
   private final OwnerAccessPolicy ownerAccess;
-
-  public CollectionStatusController(CollectionStatusService status, OwnerAccessPolicy ownerAccess) {
-    this.status = status;
-    this.ownerAccess = ownerAccess;
-  }
 
   @GetMapping("/collection-status")
   public CollectionStatusResponse collectionStatus(

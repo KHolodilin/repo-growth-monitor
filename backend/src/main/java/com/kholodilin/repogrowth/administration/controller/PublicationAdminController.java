@@ -10,17 +10,14 @@ import com.kholodilin.repogrowth.common.api.AppHttpHeaders;
 import java.util.List;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/v1/admin")
 public class PublicationAdminController {
   private final PublicationService policy;
   private final OperatorAccess operator;
-
-  public PublicationAdminController(PublicationService policy, OperatorAccess operator) {
-    this.policy = policy;
-    this.operator = operator;
-  }
 
   @GetMapping("/repositories/{id}/publication")
   public PublicationAdminView get(@PathVariable long id) {

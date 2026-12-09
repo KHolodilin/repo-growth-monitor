@@ -14,16 +14,14 @@ import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Repository
 public class BadgeJdbcRepository {
   private static final RowMapper<BadgeRecord> MAPPER = BadgeJdbcRepository::mapRow;
 
   private final JdbcTemplate jdbc;
-
-  public BadgeJdbcRepository(JdbcTemplate jdbc) {
-    this.jdbc = jdbc;
-  }
 
   public BadgeRecord insert(
       String publicId,

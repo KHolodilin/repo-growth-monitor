@@ -59,6 +59,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.stereotype.Component;
 
 /**
  * Classic layered architecture of the product backend, adapted from {@code
@@ -303,6 +304,20 @@ class BackendArchitectureTest {
           .should()
           .dependOnClassesThat()
           .resideInAPackage(CONTROLLER);
+
+  /**
+   * Service-layer Spring beans use {@code @Service}, not bare {@code @Component}. {@code
+   * @ConditionalOnProperty} and other conditions stay on the type. ArchUnit treats {@code @Service}
+   * as distinct from bare {@code @Component} here (no meta-annotation match).
+   */
+  @ArchTest
+  static final ArchRule serviceLayerDoesNotUseBareComponent =
+      noClasses()
+          .that()
+          .resideInAPackage(SERVICE)
+          .should()
+          .beAnnotatedWith(Component.class)
+          .because("service-layer beans use @Service, not bare @Component");
 
   @ArchTest
   static final ArchRule repositoriesDoNotDependOnServices =
