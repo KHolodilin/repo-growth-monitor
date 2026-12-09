@@ -3,22 +3,45 @@ package com.kholodilin.demoseed.model;
 import java.time.LocalDate;
 import java.util.Objects;
 import lombok.Builder;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.ToString;
+import lombok.experimental.Accessors;
 
 /** Immutable demo seed parameters (no JDBC — DataSource comes from {@code spring.datasource.*}). */
+@Getter
+@Accessors(fluent = true)
 @Builder
-public record DemoSeedSettings(
-    String preset,
-    long seed,
-    Integer userCount,
-    Integer ownerCount,
-    Integer repositoryCount,
-    int historyDays,
-    LocalDate baseDate,
-    int schemaWaitSeconds) {
+@ToString
+@EqualsAndHashCode
+public final class DemoSeedSettings {
 
-  public DemoSeedSettings {
-    Objects.requireNonNull(preset, "preset");
-    Objects.requireNonNull(baseDate, "baseDate");
+  private final String preset;
+  private final long seed;
+  private final Integer userCount;
+  private final Integer ownerCount;
+  private final Integer repositoryCount;
+  private final int historyDays;
+  private final LocalDate baseDate;
+  private final int schemaWaitSeconds;
+
+  public DemoSeedSettings(
+      String preset,
+      long seed,
+      Integer userCount,
+      Integer ownerCount,
+      Integer repositoryCount,
+      int historyDays,
+      LocalDate baseDate,
+      int schemaWaitSeconds) {
+    this.preset = Objects.requireNonNull(preset, "preset");
+    this.seed = seed;
+    this.userCount = userCount;
+    this.ownerCount = ownerCount;
+    this.repositoryCount = repositoryCount;
+    this.historyDays = historyDays;
+    this.baseDate = Objects.requireNonNull(baseDate, "baseDate");
+    this.schemaWaitSeconds = schemaWaitSeconds;
     if (historyDays < 1) {
       throw new IllegalArgumentException("historyDays must be >= 1");
     }
@@ -61,25 +84,5 @@ public record DemoSeedSettings(
       LocalDate baseDate) {
     return forLoad(
         "generated", seed, userCount, ownerCount, repositoryCount, historyDays, baseDate);
-  }
-
-  @Override
-  public String toString() {
-    return "preset="
-        + preset
-        + " seed="
-        + seed
-        + " users="
-        + userCount
-        + " owners="
-        + ownerCount
-        + " repos="
-        + repositoryCount
-        + " historyDays="
-        + historyDays
-        + " baseDate="
-        + baseDate
-        + " schemaWaitSeconds="
-        + schemaWaitSeconds;
   }
 }

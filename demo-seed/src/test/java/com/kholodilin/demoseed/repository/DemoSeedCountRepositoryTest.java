@@ -48,7 +48,8 @@ class DemoSeedCountRepositoryTest {
     assertThat(counted.owners()).isEqualTo(34L);
     assertThat(counted.repositories()).isEqualTo(71L);
     assertThat(counted.mockLogins()).isEqualTo(5L);
-    assertThat(counted.toString()).isEqualTo("owners=34 repos=71 mock_logins=5");
+    assertThat(counted.toString())
+        .isEqualTo("SeedCounts(owners=34, repositories=71, mockLogins=5)");
   }
 
   @Test
