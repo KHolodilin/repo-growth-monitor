@@ -1,29 +1,36 @@
 package com.kholodilin.demoseed.service;
 
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
+import com.kholodilin.demoseed.repository.DemoSeedJdbcRepository;
 import com.kholodilin.demoseed.repository.DemoSqlScriptRepository;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
-import java.time.Instant;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-/** Applies demo SQL fixtures in one transaction after optional schema wait. */
+/** Orchestrates schema wait then demo SQL fixtures in one transaction. */
 public class DemoSeedService {
 
-  private static final Logger log = LoggerFactory.getLogger(DemoSeedService.class);
-
   private final DemoSqlScriptRepository scripts;
+  private final DemoSeedJdbcRepository jdbc;
+
+  public DemoSeedService(DemoSqlScriptRepository scripts, DemoSeedJdbcRepository jdbc) {
+    this.scripts = scripts;
+    this.jdbc = jdbc;
+  }
 
   public DemoSeedService(DemoSqlScriptRepository scripts) {
-    this.scripts = scripts;
+    this(scripts, new DemoSeedJdbcRepository());
   }
 
   public DemoSeedService() {
-    this(new DemoSqlScriptRepository());
+    this(new DemoSqlScriptRepository(), new DemoSeedJdbcRepository());
+  }
+
+  /** Schema readiness lives in {@link DemoSeedJdbcRepository}; service only delegates. */
+  public void waitForProductSchema(Connection connection, Duration timeout) throws SQLException {
+    jdbc.waitForProductSchema(connection, timeout);
   }
 
   public void load(Connection connection, DemoSeedSettings settings) throws SQLException {
@@ -61,38 +68,6 @@ public class DemoSeedService {
     } finally {
       connection.setAutoCommit(previous);
     }
-  }
-
-  public void waitForProductSchema(Connection connection, Duration timeout) throws SQLException {
-    Instant deadline = Instant.now().plus(timeout);
-    SQLException last = null;
-    while (Instant.now().isBefore(deadline)) {
-      try (Statement st = connection.createStatement();
-          ResultSet rs =
-              st.executeQuery(
-                  """
-                  SELECT 1
-                  FROM information_schema.tables
-                  WHERE table_schema = 'public' AND table_name = 'github_owner'
-                  """)) {
-        if (rs.next()) {
-          log.info("Product schema ready (github_owner present)");
-          return;
-        }
-      } catch (SQLException ex) {
-        last = ex;
-      }
-      try {
-        Thread.sleep(2000L);
-      } catch (InterruptedException ie) {
-        Thread.currentThread().interrupt();
-        throw new SQLException("Interrupted while waiting for schema", ie);
-      }
-    }
-    if (last != null) {
-      throw new SQLException("Timed out waiting for Liquibase schema", last);
-    }
-    throw new SQLException("Timed out waiting for Liquibase schema (github_owner missing)");
   }
 
   public SeedCounts count(Connection connection) throws SQLException {

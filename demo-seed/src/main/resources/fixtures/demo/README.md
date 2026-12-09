@@ -27,7 +27,7 @@ Packaged only in the `demo-seed` module JAR (not in the production backend image
 | `DEMO_REPOSITORY_COUNT` | Total repositories (generated) |
 | `DEMO_HISTORY_DAYS` | History length (default `30`) |
 | `DEMO_BASE_DATE` | `YYYY-MM-DD` (IT fixed; mock stand defaults to current UTC date) |
-| `DEMO_SCHEMA_WAIT_SECONDS` | Oneshot wait for backend Liquibase (`github_owner`) |
+| `DEMO_SCHEMA_WAIT_SECONDS` | Oneshot wait via `DemoSeedJdbcRepository` for backend Liquibase (`github_owner`) |
 
 ## How to load
 

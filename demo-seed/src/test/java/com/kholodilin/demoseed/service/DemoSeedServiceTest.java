@@ -14,6 +14,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
+import com.kholodilin.demoseed.repository.DemoSeedJdbcRepository;
 import com.kholodilin.demoseed.repository.DemoSqlScriptRepository;
 import java.sql.Connection;
 import java.sql.ResultSet;
@@ -86,46 +87,15 @@ class DemoSeedServiceTest {
   }
 
   @Test
-  void waitForProductSchemaSucceedsWhenTableAppears() throws Exception {
+  void waitForProductSchemaDelegatesToJdbcRepository() throws Exception {
+    DemoSqlScriptRepository scripts = mock(DemoSqlScriptRepository.class);
+    DemoSeedJdbcRepository jdbc = mock(DemoSeedJdbcRepository.class);
     Connection connection = mock(Connection.class);
-    Statement missing = mock(Statement.class);
-    Statement present = mock(Statement.class);
-    ResultSet empty = mock(ResultSet.class);
-    ResultSet row = mock(ResultSet.class);
-    when(connection.createStatement()).thenReturn(missing, present);
-    when(missing.executeQuery(anyString())).thenReturn(empty);
-    when(empty.next()).thenReturn(false);
-    when(present.executeQuery(anyString())).thenReturn(row);
-    when(row.next()).thenReturn(true);
+    Duration timeout = Duration.ofSeconds(3);
 
-    new DemoSeedService().waitForProductSchema(connection, Duration.ofSeconds(5));
-  }
+    new DemoSeedService(scripts, jdbc).waitForProductSchema(connection, timeout);
 
-  @Test
-  void waitForProductSchemaTimesOut() throws Exception {
-    Connection connection = mock(Connection.class);
-    Statement statement = mock(Statement.class);
-    ResultSet empty = mock(ResultSet.class);
-    when(connection.createStatement()).thenReturn(statement);
-    when(statement.executeQuery(anyString())).thenReturn(empty);
-    when(empty.next()).thenReturn(false);
-
-    assertThatThrownBy(
-            () -> new DemoSeedService().waitForProductSchema(connection, Duration.ofMillis(10)))
-        .isInstanceOf(SQLException.class)
-        .hasMessageContaining("Timed out");
-  }
-
-  @Test
-  void waitForProductSchemaPropagatesLastSqlErrorOnTimeout() throws Exception {
-    Connection connection = mock(Connection.class);
-    when(connection.createStatement()).thenThrow(new SQLException("down"));
-
-    assertThatThrownBy(
-            () -> new DemoSeedService().waitForProductSchema(connection, Duration.ofMillis(10)))
-        .isInstanceOf(SQLException.class)
-        .hasMessageContaining("Timed out")
-        .hasCauseInstanceOf(SQLException.class);
+    verify(jdbc).waitForProductSchema(connection, timeout);
   }
 
   @Test
@@ -188,25 +158,6 @@ class DemoSeedServiceTest {
                 .loadUsersOnly(connection, DemoSeedSettings.ui(LocalDate.of(2026, 3, 9))))
         .isInstanceOf(SQLException.class);
     verify(connection).rollback();
-  }
-
-  @Test
-  void waitIgnoresInterruptedSleepAsSqlException() throws Exception {
-    Connection connection = mock(Connection.class);
-    Statement statement = mock(Statement.class);
-    ResultSet empty = mock(ResultSet.class);
-    when(connection.createStatement()).thenReturn(statement);
-    when(statement.executeQuery(anyString())).thenReturn(empty);
-    when(empty.next()).thenReturn(false);
-    Thread.currentThread().interrupt();
-    try {
-      assertThatThrownBy(
-              () -> new DemoSeedService().waitForProductSchema(connection, Duration.ofSeconds(5)))
-          .isInstanceOf(SQLException.class)
-          .hasMessageContaining("Interrupted");
-    } finally {
-      Thread.interrupted();
-    }
   }
 
   @Test
