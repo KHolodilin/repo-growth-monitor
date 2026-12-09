@@ -71,13 +71,20 @@ public class DemoSeedJdbcRepository {
         Thread.sleep(2000L);
       } catch (InterruptedException ie) {
         Thread.currentThread().interrupt();
-        throw new SQLException("Interrupted while waiting for schema", ie);
+        SQLException interrupted = new SQLException("Interrupted while waiting for schema", ie);
+        log.error("Schema wait interrupted (github_owner)", interrupted);
+        throw interrupted;
       }
     }
     if (last != null) {
-      throw new SQLException("Timed out waiting for Liquibase schema", last);
+      SQLException timedOut = new SQLException("Timed out waiting for Liquibase schema", last);
+      log.error("Schema wait timed out (github_owner)", timedOut);
+      throw timedOut;
     }
-    throw new SQLException("Timed out waiting for Liquibase schema (github_owner missing)");
+    SQLException missing =
+        new SQLException("Timed out waiting for Liquibase schema (github_owner missing)");
+    log.error("Schema wait timed out (github_owner missing)", missing);
+    throw missing;
   }
 
   /** Runs {@code work} on one connection with commit/rollback owned here. */
@@ -90,12 +97,16 @@ public class DemoSeedJdbcRepository {
         connection.commit();
       } catch (SQLException ex) {
         connection.rollback();
+        log.error("Demo seed transaction failed", ex);
         throw ex;
       } catch (Exception ex) {
         connection.rollback();
-        throw ex instanceof RuntimeException runtime
-            ? new SQLException(runtime)
-            : new SQLException(ex);
+        SQLException wrapped =
+            ex instanceof RuntimeException runtime
+                ? new SQLException(runtime)
+                : new SQLException(ex);
+        log.error("Demo seed transaction failed", wrapped);
+        throw wrapped;
       } finally {
         connection.setAutoCommit(previous);
       }
@@ -107,9 +118,14 @@ public class DemoSeedJdbcRepository {
    * 00-config-schema.sql} via ScriptUtils).
    */
   void insertConfig(Connection connection, SqlParameterSource params) {
-    SingleConnectionDataSource single = new SingleConnectionDataSource(connection, true);
-    NamedParameterJdbcTemplate named = new NamedParameterJdbcTemplate(single);
-    named.update(INSERT_CONFIG, params);
+    try {
+      SingleConnectionDataSource single = new SingleConnectionDataSource(connection, true);
+      NamedParameterJdbcTemplate named = new NamedParameterJdbcTemplate(single);
+      named.update(INSERT_CONFIG, params);
+    } catch (RuntimeException ex) {
+      log.error("demo_seed_config insert failed", ex);
+      throw ex;
+    }
   }
 
   /** Counts seeded catalog rows after fixtures load. */

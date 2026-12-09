@@ -67,10 +67,14 @@ public class DemoSqlScriptRepository {
         collectSqlFileNames(rootsSlash.nextElement(), dir, names);
       }
     } catch (IOException ex) {
+      log.error("SQL fixture discovery failed under {}", dir, ex);
       throw new IllegalStateException("Could not list " + dir, ex);
     }
     if (names.isEmpty()) {
-      throw new IllegalStateException("No *.sql scripts under " + dir);
+      IllegalStateException empty =
+          new IllegalStateException("No *.sql scripts under " + dir);
+      log.error("SQL fixture discovery found no scripts under {}", dir, empty);
+      throw empty;
     }
     return List.copyOf(names);
   }

@@ -125,6 +125,28 @@ class DemoSeedJdbcRepositoryTest {
   }
 
   @Test
+  void insertConfigFailurePropagates() throws Exception {
+    PreparedStatement prepared = mock(PreparedStatement.class);
+    when(connection.prepareStatement(contains("INSERT INTO demo_seed_config")))
+        .thenReturn(prepared);
+    when(prepared.executeUpdate()).thenThrow(new SQLException("constraint"));
+
+    MapSqlParameterSource params =
+        new MapSqlParameterSource()
+            .addValue("preset", "ui")
+            .addValue("seed", 1L)
+            .addValue("userCount", 2)
+            .addValue("ownerCount", 3)
+            .addValue("repositoryCount", 4)
+            .addValue("historyDays", 30)
+            .addValue("baseDate", LocalDate.of(2026, 3, 9));
+
+    assertThatThrownBy(() -> jdbc.insertConfig(connection, params))
+        .isInstanceOf(RuntimeException.class)
+        .hasRootCauseInstanceOf(SQLException.class);
+  }
+
+  @Test
   void countReadsThreeTables() throws Exception {
     Statement statement = mock(Statement.class);
     when(connection.createStatement()).thenReturn(statement);
