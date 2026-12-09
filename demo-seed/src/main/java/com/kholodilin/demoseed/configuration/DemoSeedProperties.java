@@ -47,7 +47,15 @@ public class DemoSeedProperties {
   /** Snapshot used by the seed service (demo params only). */
   public DemoSeedSettings toSettings() {
     LocalDate day = baseDate != null ? baseDate : LocalDate.now(ZoneOffset.UTC);
-    return new DemoSeedSettings(
-        preset, seed, userCount, ownerCount, repositoryCount, historyDays, day, schemaWaitSeconds);
+    return DemoSeedSettings.builder()
+        .preset(preset)
+        .seed(seed)
+        .userCount(userCount)
+        .ownerCount(ownerCount)
+        .repositoryCount(repositoryCount)
+        .historyDays(historyDays)
+        .baseDate(day)
+        .schemaWaitSeconds(schemaWaitSeconds)
+        .build();
   }
 }

@@ -56,7 +56,7 @@ class DemoSeedSettingsTest {
     DemoSeedSettings settings = DemoSeedSettings.forLoad("generated", 42L, 5, 7, 11, 14, day);
     assertThat(settings.toString())
         .isEqualTo(
-            "DemoSeedSettings[preset=generated, seed=42, userCount=5, ownerCount=7,"
-                + " repositoryCount=11, historyDays=14, baseDate=2026-06-01, schemaWaitSeconds=0]");
+            "DemoSeedSettings(preset=generated, seed=42, userCount=5, ownerCount=7,"
+                + " repositoryCount=11, historyDays=14, baseDate=2026-06-01, schemaWaitSeconds=0)");
   }
 }
