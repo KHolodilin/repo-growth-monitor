@@ -106,7 +106,7 @@ public class DemoSeedJdbcRepository {
       boolean previous = connection.getAutoCommit();
       connection.setAutoCommit(false);
       try {
-        work.execute(new ConnectionTx(connection));
+        work.execute(new DemoSeedConnectionTx(connection, scripts, this));
         connection.commit();
       } catch (SQLException ex) {
         connection.rollback();
@@ -182,32 +182,6 @@ public class DemoSeedJdbcRepository {
         throw new SQLException("Expected a count row for: " + sql);
       }
       return rs.getLong(1);
-    }
-  }
-
-  private final class ConnectionTx implements DemoSeedTx {
-    private final Connection connection;
-
-    private ConnectionTx(Connection connection) {
-      this.connection = connection;
-    }
-
-    @Override
-    public void executeScript(String fileName) throws Exception {
-      scripts.executeScript(connection, fileName);
-    }
-
-    @Override
-    public void insertConfig(
-        String preset,
-        long seed,
-        Integer userCount,
-        Integer ownerCount,
-        Integer repositoryCount,
-        int historyDays,
-        LocalDate baseDate) {
-      DemoSeedJdbcRepository.this.insertConfig(
-          connection, preset, seed, userCount, ownerCount, repositoryCount, historyDays, baseDate);
     }
   }
 }

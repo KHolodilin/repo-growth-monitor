@@ -2,7 +2,10 @@ package com.kholodilin.demoseed.repository;
 
 import java.time.LocalDate;
 
-/** Transaction-scoped demo-seed operations; hides {@link java.sql.Connection} from callers. */
+/**
+ * Transaction-scoped demo-seed operations. Callers use this API; JDBC connection stays in the
+ * repository implementation ({@link DemoSeedConnectionTx}).
+ */
 public interface DemoSeedTx {
 
   void executeScript(String fileName) throws Exception;

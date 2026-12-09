@@ -11,4 +11,24 @@
     <Bug pattern="EI_EXPOSE_REP2"/>
     <Class name="com.kholodilin.demoseed.service.DemoSeedService"/>
   </Match>
+
+  <!-- Spring injects collaborators; fields hold module-owned beans, not escaped mutable state. -->
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP2"/>
+    <Class name="com.kholodilin.demoseed.DemoSeedRunner"/>
+  </Match>
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP2"/>
+    <Class name="com.kholodilin.demoseed.repository.DemoSeedConnectionTx"/>
+  </Match>
+
+  <!-- requireNonNull after field assignment; fail-fast ctors. -->
+  <Match>
+    <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+    <Class name="com.kholodilin.demoseed.repository.DemoSeedJdbcRepository"/>
+  </Match>
+  <Match>
+    <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+    <Class name="com.kholodilin.demoseed.repository.DemoSeedConnectionTx"/>
+  </Match>
 </FindBugsFilter>

@@ -7,8 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
-import com.kholodilin.repogrowth.support.DemoSeedTestSupport;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
+import com.kholodilin.repogrowth.support.DemoSeedTestSupport;
 import java.sql.Connection;
 import java.time.LocalDate;
 import javax.sql.DataSource;

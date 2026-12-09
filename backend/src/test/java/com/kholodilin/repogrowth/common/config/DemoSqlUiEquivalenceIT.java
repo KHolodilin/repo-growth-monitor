@@ -3,9 +3,9 @@ package com.kholodilin.repogrowth.common.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
-import com.kholodilin.repogrowth.support.DemoSeedTestSupport;
 import com.kholodilin.repogrowth.common.model.DemoUiIds;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
+import com.kholodilin.repogrowth.support.DemoSeedTestSupport;
 import java.sql.Connection;
 import java.time.LocalDate;
 import javax.sql.DataSource;

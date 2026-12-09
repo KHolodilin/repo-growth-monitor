@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
-import com.kholodilin.repogrowth.support.DemoSeedTestSupport;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
+import com.kholodilin.repogrowth.support.DemoSeedTestSupport;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -32,7 +32,7 @@ class DemoSqlGeneratedModeIT extends AbstractPostgresTest {
     clearGeneratedLogins();
     try (Connection connection = dataSource.getConnection()) {
       DemoSeedTestSupport.service(connection)
-          .load( DemoSeedSettings.generated(11L, 100, 2, 4, 5, BASE_DATE));
+          .load(DemoSeedSettings.generated(11L, 100, 2, 4, 5, BASE_DATE));
     }
 
     assertThat(
@@ -78,7 +78,7 @@ class DemoSqlGeneratedModeIT extends AbstractPostgresTest {
     clearGeneratedLogins();
     try (Connection connection = dataSource.getConnection()) {
       DemoSeedTestSupport.service(connection)
-          .load( DemoSeedSettings.generated(42L, 3, 4, 11, 5, BASE_DATE));
+          .load(DemoSeedSettings.generated(42L, 3, 4, 11, 5, BASE_DATE));
     }
 
     assertThat(jdbc.sql("SELECT count(*) FROM github_owner").query(Long.class).single())
@@ -103,7 +103,7 @@ class DemoSqlGeneratedModeIT extends AbstractPostgresTest {
     clearGeneratedLogins();
     try (Connection connection = dataSource.getConnection()) {
       DemoSeedTestSupport.service(connection)
-          .load( DemoSeedSettings.generated(42L, 3, 4, 11, 5, BASE_DATE));
+          .load(DemoSeedSettings.generated(42L, 3, 4, 11, 5, BASE_DATE));
     }
     assertThat(ownerShareSignatures()).isEqualTo(shares);
   }
@@ -144,7 +144,7 @@ class DemoSqlGeneratedModeIT extends AbstractPostgresTest {
     clearGeneratedLogins();
     try (Connection connection = dataSource.getConnection()) {
       DemoSeedTestSupport.service(connection)
-          .load( DemoSeedSettings.generated(1L, null, 5, 17, 5, BASE_DATE));
+          .load(DemoSeedSettings.generated(1L, null, 5, 17, 5, BASE_DATE));
     }
     List<String> sharesSeed1 = ownerShareSignatures();
 
@@ -152,7 +152,7 @@ class DemoSqlGeneratedModeIT extends AbstractPostgresTest {
     clearGeneratedLogins();
     try (Connection connection = dataSource.getConnection()) {
       DemoSeedTestSupport.service(connection)
-          .load( DemoSeedSettings.generated(999L, null, 5, 17, 5, BASE_DATE));
+          .load(DemoSeedSettings.generated(999L, null, 5, 17, 5, BASE_DATE));
     }
     List<String> sharesSeed999 = ownerShareSignatures();
     assertThat(sharesSeed999).isNotEqualTo(sharesSeed1);
@@ -164,7 +164,7 @@ class DemoSqlGeneratedModeIT extends AbstractPostgresTest {
     clearGeneratedLogins();
     try (Connection connection = dataSource.getConnection()) {
       DemoSeedTestSupport.service(connection)
-          .load( DemoSeedSettings.generated(3L, null, 2, 4, 5, BASE_DATE));
+          .load(DemoSeedSettings.generated(3L, null, 2, 4, 5, BASE_DATE));
     }
     long first =
         jdbc.sql(
@@ -179,7 +179,7 @@ class DemoSqlGeneratedModeIT extends AbstractPostgresTest {
     clearGeneratedLogins();
     try (Connection connection = dataSource.getConnection()) {
       DemoSeedTestSupport.service(connection)
-          .load( DemoSeedSettings.generated(3L, null, 2, 4, 5, BASE_DATE));
+          .load(DemoSeedSettings.generated(3L, null, 2, 4, 5, BASE_DATE));
     }
     assertThat(
             jdbc.sql(

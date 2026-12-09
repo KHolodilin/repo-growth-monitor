@@ -27,8 +27,8 @@ import org.springframework.stereotype.Component;
  * <p>Waits for the {@code demo-seed} oneshot (SQL) because Liquibase now runs in this process and
  * the oneshot starts after the backend is up. This runner blocks Spring {@code readinessState}
  * (ACCEPTING_TRAFFIC) until the catalog appears — mock Compose must healthcheck {@code liveness}
- * (or another probe that does not wait on ApplicationRunners), not {@code readiness}, or
- * {@code demo-seed} {@code depends_on: service_healthy} deadlocks.
+ * (or another probe that does not wait on ApplicationRunners), not {@code readiness}, or {@code
+ * demo-seed} {@code depends_on: service_healthy} deadlocks.
  */
 @Component
 @Order(250)
