@@ -96,7 +96,7 @@ services:
       AUTH_GITHUB_TOKEN_URI: http://127.0.0.1:8080/mock/github/login/oauth/access_token
       AUTH_GITHUB_USER_INFO_URI: http://127.0.0.1:8080/mock/github/user
       AUTH_PRODUCTION: "false"
-      # Vault/owner-admin mock bootstrap; catalog/history come from demo-seed oneshot (waits in-runner).
+      # Vault/owner-admin mock bootstrap; catalog/history come from demo-seed oneshot.
       RGM_MOCK_SEED_DEMO: "true"
       # Vault + orchestration + dummy token for collector status (WireMock).
       # Map keys must use JSON — RGM_CREDENTIALS_ENCRYPTION_KEYS_MOCK does not bind encryption-keys.mock.
@@ -107,6 +107,8 @@ services:
       RGM_MOCK_GITHUB_TOKEN: mock-token
       # Account menu / login land on this owner (directory atlas-* owners stay public-only fixtures).
       RGM_MOCK_ADMIN_OWNER: northstar
+      # Management port for readiness healthcheck (Liquibase finishes before readiness UP).
+      MANAGEMENT_PORT: "8081"
     depends_on:
       postgres:
         condition: service_healthy
@@ -114,6 +116,18 @@ services:
         condition: service_started
       collector:
         condition: service_started
+    # Prove Liquibase + app startup finished — not merely JVM/container started.
+    # Readiness includes readinessState + db; 503 until Spring is ready (migrations done).
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://127.0.0.1:8081/actuator/health/readiness | grep -qx '{\"status\":\"UP\"}'",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 36
+      start_period: 60s
 
   # Java JDBC oneshot from the demo-seed module (fixtures packaged in this JAR only).
   demo-seed:
@@ -135,7 +149,7 @@ services:
       postgres:
         condition: service_healthy
       repo-growth-monitor:
-        condition: service_started
+        condition: service_healthy
 
 volumes:
   pgdata_mock_18:
