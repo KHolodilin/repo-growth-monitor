@@ -2,8 +2,8 @@ package com.kholodilin.demoseed;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -11,14 +11,20 @@ import static org.mockito.Mockito.when;
 import com.kholodilin.demoseed.configuration.DemoSeedProperties;
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
 import com.kholodilin.demoseed.service.DemoSeedService;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
-import java.sql.Connection;
 import java.time.LocalDate;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.SpringApplication;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.core.io.Resource;
 
 class DemoSeedApplicationTest {
 
@@ -27,18 +33,7 @@ class DemoSeedApplicationTest {
     DemoSeedService service = mock(DemoSeedService.class);
     when(service.count()).thenReturn(new DemoSeedService.SeedCounts(34, 71, 5));
     DemoSeedSettings settings =
-        new DemoSeedSettings(
-            "jdbc:postgresql://localhost/x",
-            "u",
-            "p",
-            "ui",
-            1L,
-            null,
-            null,
-            null,
-            30,
-            LocalDate.of(2026, 3, 9),
-            12);
+        new DemoSeedSettings("ui", 1L, null, null, null, 30, LocalDate.of(2026, 3, 9), 12);
 
     assertThatCode(() -> DemoSeedApplication.run(settings, service)).doesNotThrowAnyException();
 
@@ -60,48 +55,46 @@ class DemoSeedApplicationTest {
   }
 
   @Test
-  void runOpensConnectionAndWiresFactory() throws Exception {
-    DemoSeedSettings settings = DemoSeedSettings.ui(LocalDate.of(2026, 3, 9));
+  void demoSeedRunnerWiresFactoryAndRuns() throws Exception {
+    DataSource dataSource = mock(DataSource.class);
     DemoSeedProperties properties = new DemoSeedProperties();
-    Connection connection = mock(Connection.class);
+    properties.setSchemaWaitSeconds(0);
     DemoSeedService service = mock(DemoSeedService.class);
     when(service.count()).thenReturn(new DemoSeedService.SeedCounts(1, 1, 1));
 
-    try (MockedStatic<DemoSeedApplication> appMock =
-            Mockito.mockStatic(DemoSeedApplication.class, Mockito.CALLS_REAL_METHODS);
-        MockedStatic<DemoSeedFactory> factoryMock = Mockito.mockStatic(DemoSeedFactory.class)) {
-      appMock.when(() -> DemoSeedApplication.openConnection(settings)).thenReturn(connection);
-      factoryMock.when(() -> DemoSeedFactory.create(connection, properties)).thenReturn(service);
-      DemoSeedApplication.run(settings, properties);
-      factoryMock.verify(() -> DemoSeedFactory.create(connection, properties));
-      verify(service).load(settings);
+    try (MockedStatic<DemoSeedFactory> factoryMock = Mockito.mockStatic(DemoSeedFactory.class);
+        MockedStatic<DemoSeedApplication> appMock =
+            Mockito.mockStatic(DemoSeedApplication.class, Mockito.CALLS_REAL_METHODS)) {
+      factoryMock.when(() -> DemoSeedFactory.create(dataSource, properties)).thenReturn(service);
+      appMock
+          .when(
+              () ->
+                  DemoSeedApplication.run(any(DemoSeedSettings.class), any(DemoSeedService.class)))
+          .thenAnswer(inv -> null);
+
+      ApplicationRunner runner = new DemoSeedApplication().demoSeedRunner(dataSource, properties);
+      runner.run(mock(ApplicationArguments.class));
+
+      factoryMock.verify(() -> DemoSeedFactory.create(dataSource, properties));
+      appMock.verify(
+          () -> DemoSeedApplication.run(any(DemoSeedSettings.class), any(DemoSeedService.class)));
     }
   }
 
   @Test
-  void loadPropertiesBindsApplicationYaml() {
-    DemoSeedProperties properties = DemoSeedApplication.loadProperties(new String[0]);
-    assertThat(properties.normalizedFixturesDir()).isEqualTo("fixtures/demo/");
-  }
-
-  @Test
-  void mainPrintsSharedBannerThenWiresEnvironmentSettingsIntoRun() throws Exception {
-    DemoSeedSettings settings = DemoSeedSettings.ui(LocalDate.of(2026, 3, 9));
-    DemoSeedProperties properties = new DemoSeedProperties();
+  void bootstrapAndMainSucceedWhenSpringExitsZero() throws Exception {
+    ConfigurableApplicationContext context = mock(ConfigurableApplicationContext.class);
     PrintStream originalOut = System.out;
     ByteArrayOutputStream captured = new ByteArrayOutputStream();
-    try (MockedStatic<DemoSeedSettings> settingsMock = Mockito.mockStatic(DemoSeedSettings.class);
-        MockedStatic<DemoSeedApplication> appMock =
-            Mockito.mockStatic(DemoSeedApplication.class, Mockito.CALLS_REAL_METHODS);
+    try (MockedStatic<SpringApplication> springMock = Mockito.mockStatic(SpringApplication.class);
         PrintStream capture = new PrintStream(captured, true, StandardCharsets.UTF_8)) {
       System.setOut(capture);
-      settingsMock.when(DemoSeedSettings::fromEnvironment).thenReturn(settings);
-      appMock.when(() -> DemoSeedApplication.loadProperties(any())).thenReturn(properties);
-      appMock
-          .when(() -> DemoSeedApplication.run(any(DemoSeedSettings.class), any(DemoSeedProperties.class)))
-          .thenAnswer(inv -> null);
-      DemoSeedApplication.main(new String[0]);
-      appMock.verify(() -> DemoSeedApplication.run(eq(settings), eq(properties)));
+      springMock
+          .when(() -> SpringApplication.run(DemoSeedApplication.class, new String[0]))
+          .thenReturn(context);
+      springMock.when(() -> SpringApplication.exit(context)).thenReturn(0);
+      assertThat(DemoSeedApplication.bootstrap(new String[0])).isZero();
+      assertThatCode(() -> DemoSeedApplication.main(new String[0])).doesNotThrowAnyException();
     } finally {
       System.setOut(originalOut);
     }
@@ -111,21 +104,40 @@ class DemoSeedApplicationTest {
   }
 
   @Test
-  void openConnectionUsesDriverManager() {
-    DemoSeedSettings settings =
-        new DemoSeedSettings(
-            "jdbc:postgresql://127.0.0.1:1/nope",
-            "u",
-            "p",
-            "ui",
-            1L,
-            null,
-            null,
-            null,
-            30,
-            LocalDate.of(2026, 3, 9),
-            0);
-    assertThatCode(() -> DemoSeedApplication.openConnection(settings))
-        .isInstanceOf(Exception.class);
+  void mainFailsWhenSpringExitsNonZero() throws Exception {
+    ConfigurableApplicationContext context = mock(ConfigurableApplicationContext.class);
+    try (MockedStatic<SpringApplication> springMock = Mockito.mockStatic(SpringApplication.class)) {
+      springMock
+          .when(() -> SpringApplication.run(DemoSeedApplication.class, new String[0]))
+          .thenReturn(context);
+      springMock.when(() -> SpringApplication.exit(context)).thenReturn(2);
+      assertThatThrownBy(() -> DemoSeedApplication.main(new String[0]))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("exit");
+    }
+  }
+
+  @Test
+  void printBannerSkipsMissingResource() throws Exception {
+    Resource banner = mock(Resource.class);
+    when(banner.exists()).thenReturn(false);
+    assertThatCode(() -> DemoSeedApplication.printBanner(banner)).doesNotThrowAnyException();
+  }
+
+  @Test
+  void printBannerWritesResourceBody() throws Exception {
+    Resource banner = mock(Resource.class);
+    when(banner.exists()).thenReturn(true);
+    when(banner.getInputStream())
+        .thenReturn(new ByteArrayInputStream("hello ${application.version}".getBytes(StandardCharsets.UTF_8)));
+    PrintStream originalOut = System.out;
+    ByteArrayOutputStream captured = new ByteArrayOutputStream();
+    try (PrintStream capture = new PrintStream(captured, true, StandardCharsets.UTF_8)) {
+      System.setOut(capture);
+      DemoSeedApplication.printBanner(banner);
+    } finally {
+      System.setOut(originalOut);
+    }
+    assertThat(captured.toString(StandardCharsets.UTF_8)).contains("hello");
   }
 }

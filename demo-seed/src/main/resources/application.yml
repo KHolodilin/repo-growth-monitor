@@ -1,2 +1,14 @@
+spring:
+  main:
+    web-application-type: none
+  datasource:
+    url: jdbc:postgresql://${PGHOST:postgres}:${PGPORT:5432}/${PGDATABASE:${POSTGRES_DB:repogrowth_mock}}
+    username: ${SPRING_DATASOURCE_USERNAME:${PGUSER:${POSTGRES_USER:postgres}}}
+    password: ${SPRING_DATASOURCE_PASSWORD:${PGPASSWORD:${POSTGRES_PASSWORD:postgres}}}
+
 demo-seed:
   fixtures-dir: fixtures/demo/
+  preset: ${DEMO_PRESET:ui}
+  seed: ${DEMO_SEED:1}
+  history-days: ${DEMO_HISTORY_DAYS:30}
+  schema-wait-seconds: ${DEMO_SCHEMA_WAIT_SECONDS:180}

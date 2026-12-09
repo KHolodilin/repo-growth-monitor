@@ -219,4 +219,43 @@ class DemoSeedJdbcRepositoryTest {
         .hasCauseInstanceOf(IllegalStateException.class);
     verify(connection).rollback();
   }
+
+  @Test
+  void inTransactionWrapsCheckedFailures() throws Exception {
+    when(connection.getAutoCommit()).thenReturn(true);
+
+    assertThatThrownBy(
+            () ->
+                jdbc.inTransaction(
+                    tx -> {
+                      throw new Exception("checked");
+                    }))
+        .isInstanceOf(SQLException.class)
+        .hasCauseInstanceOf(Exception.class);
+    verify(connection).rollback();
+  }
+
+  @Test
+  void inTransactionInsertConfigDelegates() throws Exception {
+    when(connection.getAutoCommit()).thenReturn(true);
+    PreparedStatement prepared = mock(PreparedStatement.class);
+    when(connection.prepareStatement(contains("INSERT INTO demo_seed_config")))
+        .thenReturn(prepared);
+    when(prepared.executeUpdate()).thenReturn(1);
+
+    MapSqlParameterSource params =
+        new MapSqlParameterSource()
+            .addValue("preset", "ui")
+            .addValue("seed", 1L)
+            .addValue("userCount", 2)
+            .addValue("ownerCount", 3)
+            .addValue("repositoryCount", 4)
+            .addValue("historyDays", 30)
+            .addValue("baseDate", LocalDate.of(2026, 3, 9));
+
+    jdbc.inTransaction(tx -> tx.insertConfig(params));
+
+    verify(prepared).executeUpdate();
+    verify(connection).commit();
+  }
 }

@@ -1,65 +1,60 @@
 package com.kholodilin.demoseed;
 
-import com.kholodilin.demoseed.configuration.DemoSeedConfiguration;
 import com.kholodilin.demoseed.configuration.DemoSeedProperties;
 import com.kholodilin.demoseed.configuration.DemoSeedSettings;
 import com.kholodilin.demoseed.service.DemoSeedService;
 import java.nio.charset.StandardCharsets;
-import java.sql.Connection;
 import java.time.Duration;
+import javax.sql.DataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.Banner;
-import org.springframework.boot.WebApplicationType;
-import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.core.io.Resource;
 import org.springframework.util.StreamUtils;
+import org.springframework.util.StringUtils;
 
 /**
- * Compose oneshot entrypoint: wait for backend Liquibase schema, apply demo SQL, exit.
+ * Compose oneshot: Spring Boot binds {@code spring.datasource.*} + {@code demo-seed.*}, then seeds.
  *
  * <p>Not part of the production application image.
  */
-public final class DemoSeedApplication {
+@SpringBootApplication
+@EnableConfigurationProperties(DemoSeedProperties.class)
+public class DemoSeedApplication {
 
   private static final Logger log = LoggerFactory.getLogger(DemoSeedApplication.class);
 
-  private DemoSeedApplication() {}
-
   public static void main(String[] args) throws Exception {
-    printBanner();
-    run(DemoSeedSettings.fromEnvironment(), loadProperties(args));
-  }
-
-  /** Boots a non-web context to bind {@link DemoSeedProperties} from {@code application.yml}. */
-  static DemoSeedProperties loadProperties(String[] args) {
-    try (ConfigurableApplicationContext context =
-        new SpringApplicationBuilder(DemoSeedConfiguration.class)
-            .web(WebApplicationType.NONE)
-            .bannerMode(Banner.Mode.OFF)
-            .run(args)) {
-      return context.getBean(DemoSeedProperties.class);
+    int code = bootstrap(args);
+    if (code != 0) {
+      throw new IllegalStateException("demo-seed exited with code " + code);
     }
   }
 
-  /** Opens JDBC, wires repositories into the service, waits, loads, logs counts. */
-  static void run(DemoSeedSettings settings, DemoSeedProperties properties) throws Exception {
-    try (Connection connection = openConnection(settings)) {
-      run(settings, DemoSeedFactory.create(connection, properties));
-    }
+  /** Banner + Boot run; returns process exit code (tests mock {@link SpringApplication}). */
+  static int bootstrap(String[] args) throws Exception {
+    printBanner(new ClassPathResource("banner.txt"));
+    return SpringApplication.exit(SpringApplication.run(DemoSeedApplication.class, args));
+  }
+
+  @Bean
+  ApplicationRunner demoSeedRunner(DataSource dataSource, DemoSeedProperties properties) {
+    return args -> run(properties.toSettings(), DemoSeedFactory.create(dataSource, properties));
   }
 
   /** Testable entry: wait for schema, load fixtures, log counts (service already wired). */
   static void run(DemoSeedSettings settings, DemoSeedService service) throws Exception {
     log.info(
-        "demo-seed: preset={} seed={} history={} base={} jdbc={}",
+        "demo-seed: preset={} seed={} history={} base={}",
         settings.preset(),
         settings.seed(),
         settings.historyDays(),
-        settings.baseDate(),
-        settings.jdbcUrl());
+        settings.baseDate());
     if (settings.schemaWaitSeconds() > 0) {
       service.waitForProductSchema(Duration.ofSeconds(settings.schemaWaitSeconds()));
     }
@@ -72,17 +67,7 @@ public final class DemoSeedApplication {
         counts.mockLogins());
   }
 
-  static Connection openConnection(DemoSeedSettings settings) throws Exception {
-    DriverManagerDataSource dataSource = new DriverManagerDataSource();
-    dataSource.setUrl(settings.jdbcUrl());
-    dataSource.setUsername(settings.username());
-    dataSource.setPassword(settings.password());
-    return dataSource.getConnection();
-  }
-
-  private static void printBanner() throws Exception {
-    // Shared KH Labs banner from shared-resources (same classpath:banner.txt Boot apps use).
-    ClassPathResource banner = new ClassPathResource("banner.txt");
+  static void printBanner(Resource banner) throws Exception {
     if (!banner.exists()) {
       return;
     }
@@ -90,7 +75,7 @@ public final class DemoSeedApplication {
     Package pkg = DemoSeedApplication.class.getPackage();
     if (pkg != null) {
       String impl = pkg.getImplementationVersion();
-      if (impl != null && !impl.isBlank()) {
+      if (StringUtils.hasText(impl)) {
         version = impl;
       }
     }
