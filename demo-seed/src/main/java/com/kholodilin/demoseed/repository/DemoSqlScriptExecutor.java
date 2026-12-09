@@ -18,7 +18,6 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StreamUtils;
-import org.springframework.util.StringUtils;
 
 /**
  * Applies one classpath SQL script at a time with {@link ResourceDatabasePopulator}. Does not
@@ -40,16 +39,16 @@ public class DemoSqlScriptExecutor {
    */
   @Transactional(rollbackFor = Exception.class)
   public void execute(String fullPath) throws SQLException {
-    Objects.requireNonNull(fullPath, "fullPath");
-    apply(new ClassPathResource(fullPath), fullPath);
+    apply(fullPath);
   }
 
-  private void apply(Resource script, String scriptName) throws SQLException {
-    String name = StringUtils.hasText(scriptName) ? scriptName : String.valueOf(script);
-    log.info("SQL script start: {}", name);
+  private void apply(String fullPath) throws SQLException {
+    Objects.requireNonNull(fullPath, "fullPath");
+    Resource script = new ClassPathResource(fullPath);
+    log.info("SQL script start: {}", fullPath);
     log.debug("SQL script resource: {}", script);
     if (log.isDebugEnabled()) {
-      log.debug("SQL script body ({}):\n{}", name, readResource(script));
+      log.debug("SQL script body ({}):\n{}", fullPath, readResource(script));
     }
     Connection connection = DataSourceUtils.getConnection(dataSource);
     try {
@@ -57,12 +56,12 @@ public class DemoSqlScriptExecutor {
       populator.setSeparator(ScriptUtils.EOF_STATEMENT_SEPARATOR);
       populator.addScript(script);
       populator.populate(connection);
-      log.info("SQL script finish: {}", name);
+      log.info("SQL script finish: {}", fullPath);
     } catch (ScriptException ex) {
-      log.error("SQL script failed: {}", name, ex);
-      throw new SQLException("Failed in " + name + ": " + ex.getMessage(), ex);
+      log.error("SQL script failed: {}", fullPath, ex);
+      throw new SQLException("Failed in " + fullPath + ": " + ex.getMessage(), ex);
     } catch (RuntimeException ex) {
-      log.error("SQL script failed: {}", name, ex);
+      log.error("SQL script failed: {}", fullPath, ex);
       throw ex;
     } finally {
       DataSourceUtils.releaseConnection(connection, dataSource);
