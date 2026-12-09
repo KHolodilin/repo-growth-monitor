@@ -1,9 +1,9 @@
 package com.kholodilin.collector.integration.credentials;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
-import com.kholodilin.collector.integration.HttpClients;
 import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.CredentialUnavailableException;
+import com.kholodilin.collector.util.HttpClients;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.*;
 import org.springframework.web.client.RestClient;

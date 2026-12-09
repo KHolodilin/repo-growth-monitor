@@ -1,7 +1,7 @@
 package com.kholodilin.collector.integration.github;
 
-import static com.kholodilin.collector.integration.github.JsonObservationFields.*;
-import static com.kholodilin.collector.integration.github.JsonObservationScalars.*;
+import static com.kholodilin.collector.util.JsonObservationFields.*;
+import static com.kholodilin.collector.util.JsonObservationScalars.*;
 
 import com.kholodilin.collector.model.github.IssueObservation;
 import com.kholodilin.collector.model.github.IssuePage;
@@ -37,21 +37,21 @@ final class IssuePullObservationMapping {
   }
 
   IssueObservation issue(JsonNode row) {
-    Actor actor = actor(row);
+    IssuePullActor actor = actor(row);
     return new IssueObservation(
         Long.parseLong(requiredGithubId(row, "id")),
         optionalText(row, "title") == null ? "" : optionalText(row, "title"),
         optionalText(row, "state"),
         optionalText(row, "html_url"),
         optionalInstant(row, "created_at"),
-        actor.login(),
-        actor.type(),
+        actor.login,
+        actor.type,
         row.has("pull_request") && !row.get("pull_request").isNull(),
         goodFirstIssue(row));
   }
 
   PullObservation pull(JsonNode row) {
-    Actor actor = actor(row);
+    IssuePullActor actor = actor(row);
     Instant mergedAt = optionalInstant(row, "merged_at");
     boolean merged = optionalBoolean(row, "merged", false) || mergedAt != null;
     return new PullObservation(
@@ -60,17 +60,17 @@ final class IssuePullObservationMapping {
         optionalText(row, "html_url"),
         optionalInstant(row, "created_at"),
         mergedAt,
-        actor.login(),
-        actor.type(),
+        actor.login,
+        actor.type,
         merged);
   }
 
-  private static Actor actor(JsonNode row) {
+  private static IssuePullActor actor(JsonNode row) {
     if (row.hasNonNull("user") && row.get("user").isObject()) {
-      return new Actor(
+      return new IssuePullActor(
           optionalText(row.get("user"), "login"), optionalText(row.get("user"), "type"));
     }
-    return new Actor(null, null);
+    return new IssuePullActor(null, null);
   }
 
   private static boolean goodFirstIssue(JsonNode row) {
@@ -88,6 +88,4 @@ final class IssuePullObservationMapping {
     }
     return false;
   }
-
-  private record Actor(String login, String type) {}
 }

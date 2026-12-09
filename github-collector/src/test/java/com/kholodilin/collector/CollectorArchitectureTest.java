@@ -108,9 +108,11 @@ class CollectorArchitectureTest {
           // Logging is a narrow side layer: only the layers that correlate logs may use it.
           .whereLayer("Logging")
           .mayOnlyBeAccessedByLayers("Controller", "Service", "Security", "Configuration")
-          // Pure helpers (key derivation, etc.): service/repository/configuration may call them.
+          // Pure helpers (key derivation, HTTP policy, JSON readers):
+          // service/repository/integration/
+          // configuration may call them.
           .whereLayer("Util")
-          .mayOnlyBeAccessedByLayers("Service", "Repository", "Configuration")
+          .mayOnlyBeAccessedByLayers("Service", "Repository", "Integration", "Configuration")
           .ensureAllClassesAreContainedInArchitectureIgnoring(COLLECTOR_CONTRACTS);
 
   @ArchTest
@@ -165,6 +167,8 @@ class CollectorArchitectureTest {
           .resideInAPackage(MODEL)
           .and()
           .doNotHaveSimpleName("CollectionDraft")
+          .and()
+          .doNotHaveSimpleName("CredentialSecret")
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage(
@@ -363,22 +367,67 @@ class CollectorArchitectureTest {
           .haveSimpleName("JobStateMapper")
           .or()
           .haveSimpleName("InMemoryJobSupport")
+          .or()
+          .haveSimpleName("HttpClients")
+          .or()
+          .haveSimpleName("GitHubHttp")
+          .or()
+          .haveSimpleName("JsonObservationFields")
+          .or()
+          .haveSimpleName("JsonObservationScalars")
           .should()
           .resideInAPackage(UTIL)
-          .because("cross-cutting helpers live in util, not repository/service");
+          .because("cross-cutting helpers live in util, not repository/service/integration");
 
   @ArchTest
   static final ArchRule repositoryAndServiceHoldNoStaticHelpers =
       noClasses()
           .that()
-          .resideInAnyPackage(REPOSITORY, SERVICE)
+          .resideInAnyPackage(REPOSITORY, SERVICE, INTEGRATION)
           .should()
           .haveSimpleName("ScopedIdempotency")
           .orShould()
           .haveSimpleName("JobStateMapper")
           .orShould()
           .haveSimpleName("InMemoryJobSupport")
+          .orShould()
+          .haveSimpleName("HttpClients")
+          .orShould()
+          .haveSimpleName("GitHubHttp")
+          .orShould()
+          .haveSimpleName("JsonObservationFields")
+          .orShould()
+          .haveSimpleName("JsonObservationScalars")
           .because("those helpers must live in util");
+
+  /** Delivery/credential carriers used across layers live in model. */
+  @ArchTest
+  static final ArchRule integrationDtosLiveInModel =
+      classes()
+          .that()
+          .haveSimpleName("DeliveryOutcome")
+          .or()
+          .haveSimpleName("CredentialSecretKey")
+          .or()
+          .haveSimpleName("CredentialProjectKey")
+          .or()
+          .haveSimpleName("GitHubQuotaKey")
+          .or()
+          .haveSimpleName("GitHubBudgetGrant")
+          .should()
+          .resideInAPackage(MODEL)
+          .because("integration DTOs/enums belong in model");
+
+  @ArchTest
+  static final ArchRule integrationHoldsNoPrivateNestedClasses =
+      noClasses()
+          .that()
+          .resideInAPackage(INTEGRATION)
+          .and()
+          .areNestedClasses()
+          .should()
+          .bePrivate()
+          .because("no nested private integration types; extract carriers to model or top-level");
 
   /** Process-local queued job rows are model state, not repository types. */
   @ArchTest

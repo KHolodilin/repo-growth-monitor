@@ -1,12 +1,13 @@
 package com.kholodilin.collector.integration.github;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
-import com.kholodilin.collector.integration.HttpClients;
 import com.kholodilin.collector.integration.credentials.CredentialCache;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.GitHubSourceUnavailableException;
+import com.kholodilin.collector.util.GitHubHttp;
+import com.kholodilin.collector.util.HttpClients;
 import java.net.URI;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.*;

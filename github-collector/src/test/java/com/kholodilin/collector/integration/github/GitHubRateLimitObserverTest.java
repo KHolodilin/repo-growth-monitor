@@ -2,6 +2,7 @@ package com.kholodilin.collector.integration.github;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.kholodilin.collector.util.GitHubHttp;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -12,14 +13,13 @@ import org.springframework.http.HttpHeaders;
 class GitHubRateLimitObserverTest {
   GitHubRateLimitObserver observer = new GitHubRateLimitObserver("core");
 
-  private GitHubRequestLimiter.ActivePermit permit() {
-    return new GitHubRequestLimiter.ActivePermit(
-        UUID.randomUUID(), () -> {}, (id, active) -> {}, () -> {});
+  private GitHubActivePermit permit() {
+    return new GitHubActivePermit(UUID.randomUUID(), () -> {}, (id, active) -> {}, () -> {});
   }
 
   @Test
   void mismatchedResourceLeavesPriorLimitsUntouched() {
-    GitHubRequestLimiter.ActivePermit permit = permit();
+    GitHubActivePermit permit = permit();
     permit.remaining = 9L;
     HttpHeaders headers = new HttpHeaders();
     headers.set(GitHubHttp.RATE_LIMIT_RESOURCE, "search");
@@ -35,7 +35,7 @@ class GitHubRateLimitObserverTest {
 
   @Test
   void zeroRemainingPromotesResetOntoRetryWhenRetryIsEarlierOrMissing() {
-    GitHubRequestLimiter.ActivePermit permit = permit();
+    GitHubActivePermit permit = permit();
     HttpHeaders headers = new HttpHeaders();
     headers.set(GitHubHttp.RATE_LIMIT_REMAINING, "0");
     headers.set(GitHubHttp.RATE_LIMIT_RESET, "2000000000");
@@ -53,7 +53,7 @@ class GitHubRateLimitObserverTest {
 
   @Test
   void malformedNumericHeadersAndRetryAfterFallbacksAreIgnoredGracefully() {
-    GitHubRequestLimiter.ActivePermit permit = permit();
+    GitHubActivePermit permit = permit();
     HttpHeaders headers = new HttpHeaders();
     headers.set(GitHubHttp.RATE_LIMIT_REMAINING, "nope");
     headers.set(GitHubHttp.RATE_LIMIT_RESET, "-1");
@@ -68,14 +68,14 @@ class GitHubRateLimitObserverTest {
 
   @Test
   void retryAfterAcceptsSecondsAndRfc1123Dates() {
-    GitHubRequestLimiter.ActivePermit seconds = permit();
+    GitHubActivePermit seconds = permit();
     HttpHeaders numeric = new HttpHeaders();
     numeric.set(HttpHeaders.RETRY_AFTER, "12");
     Instant before = Instant.now();
     observer.observe(seconds, 429, numeric);
     assertThat(seconds.retry).isAfterOrEqualTo(before.plusSeconds(12));
 
-    GitHubRequestLimiter.ActivePermit dated = permit();
+    GitHubActivePermit dated = permit();
     Instant when = Instant.parse("2030-06-01T12:00:00Z");
     HttpHeaders rfc = new HttpHeaders();
     rfc.set(
@@ -87,7 +87,7 @@ class GitHubRateLimitObserverTest {
 
   @Test
   void negativeRetryAfterSecondsAreIgnored() {
-    GitHubRequestLimiter.ActivePermit permit = permit();
+    GitHubActivePermit permit = permit();
     HttpHeaders headers = new HttpHeaders();
     headers.set(HttpHeaders.RETRY_AFTER, "-3");
     observer.observe(permit, 429, headers);

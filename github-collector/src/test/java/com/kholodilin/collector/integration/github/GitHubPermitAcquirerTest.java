@@ -7,6 +7,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.CredentialUnavailableException;
+import com.kholodilin.collector.model.GitHubBudgetGrant;
+import com.kholodilin.collector.model.GitHubQuotaKey;
 import com.kholodilin.collector.model.PacingSettings;
 import java.time.*;
 import java.util.UUID;
@@ -31,8 +33,7 @@ class GitHubPermitAcquirerTest {
           Instant.now().plusSeconds(600),
           new AuthorizationScope("ctx", "main"));
 
-  CredentialedGitHubRequest.QuotaKey key =
-      new CredentialedGitHubRequest.QuotaKey("rgm", "main", "202");
+  GitHubQuotaKey key = new GitHubQuotaKey("rgm", "main", "202");
 
   private LocalGitHubPacer pacer() {
     return new LocalGitHubPacer(
@@ -41,7 +42,7 @@ class GitHubPermitAcquirerTest {
 
   private GitHubPermitAcquirer acquirer(
       LocalGitHubPacer pacer,
-      java.util.function.BiFunction<String, Object, GitHubRequestLimiter.Grant> post,
+      java.util.function.BiFunction<String, Object, GitHubBudgetGrant> post,
       GitHubPermitAcquirer.Activator activate) {
     return new GitHubPermitAcquirer(
         "rgm", job, "core", pacer, Duration.ofSeconds(1), post, activate, () -> {});
@@ -56,11 +57,9 @@ class GitHubPermitAcquirerTest {
               throw new AssertionError("must not acquire");
             },
             (grant, local) -> local);
-    assertThatThrownBy(
-            () -> acquirer.acquire(new CredentialedGitHubRequest.QuotaKey("other", "main", "202")))
+    assertThatThrownBy(() -> acquirer.acquire(new GitHubQuotaKey("other", "main", "202")))
         .isInstanceOf(CredentialUnavailableException.class);
-    assertThatThrownBy(
-            () -> acquirer.acquire(new CredentialedGitHubRequest.QuotaKey("rgm", "wrong", "202")))
+    assertThatThrownBy(() -> acquirer.acquire(new GitHubQuotaKey("rgm", "wrong", "202")))
         .isInstanceOf(CredentialUnavailableException.class);
   }
 
@@ -97,7 +96,7 @@ class GitHubPermitAcquirerTest {
             acquirer(
                     pacer(),
                     (action, body) ->
-                        new GitHubRequestLimiter.Grant(
+                        new GitHubBudgetGrant(
                             UUID.randomUUID(),
                             Instant.now().plusMillis(100),
                             Instant.now().plusSeconds(5)),
@@ -139,14 +138,14 @@ class GitHubPermitAcquirerTest {
   void usableGrantIsActivatedAndLocalPermitSurvivesUntilClose() {
     UUID permitId = UUID.randomUUID();
     Instant leasedUntil = Instant.now().plusSeconds(60);
-    AtomicReference<GitHubRequestLimiter.Grant> seen = new AtomicReference<>();
+    AtomicReference<GitHubBudgetGrant> seen = new AtomicReference<>();
     AtomicBoolean localClosed = new AtomicBoolean();
     CredentialedGitHubRequest.Permit activated =
         acquirer(
                 pacer(),
                 (action, body) -> {
                   assertThat(action).isEqualTo("acquire");
-                  return new GitHubRequestLimiter.Grant(permitId, leasedUntil, null);
+                  return new GitHubBudgetGrant(permitId, leasedUntil, null);
                 },
                 (grant, local) -> {
                   seen.set(grant);

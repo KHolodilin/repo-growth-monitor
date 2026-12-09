@@ -1,7 +1,7 @@
 package com.kholodilin.repogrowth.collection.service;
 
 import com.kholodilin.repogrowth.collection.integration.CollectorTransport;
-import com.kholodilin.repogrowth.collection.integration.CollectorTransport.SendResult;
+import com.kholodilin.repogrowth.collection.integration.DispatchSendResult;
 import com.kholodilin.repogrowth.collection.model.DispatchClaim;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.repository.DispatchRepository;
@@ -44,11 +44,11 @@ public class CollectorDispatcher {
       return true;
     }
     log.info("Dispatch start attemptId={} jobId={}", claim.attemptId(), claim.jobId());
-    SendResult result = transport.send(claim);
-    if (result instanceof SendResult.Accepted accepted) {
+    DispatchSendResult result = transport.send(claim);
+    if (result instanceof DispatchSendResult.Accepted accepted) {
       repository.acknowledge(claim, accepted.accepted());
       log.info("Dispatch accepted attemptId={} jobId={}", claim.attemptId(), claim.jobId());
-    } else if (result instanceof SendResult.Failed failed) {
+    } else if (result instanceof DispatchSendResult.Failed failed) {
       boolean retry = failed.retry();
       if (retry) {
         log.warn(

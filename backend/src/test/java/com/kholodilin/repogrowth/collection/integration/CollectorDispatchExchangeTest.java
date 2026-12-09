@@ -27,16 +27,16 @@ class CollectorDispatchExchangeTest {
   @Test
   void mapsTransportAndAcceptanceFailures() {
     assertThat(CollectorDispatchExchange.failure(new ResourceAccessException("down"), clock))
-        .isInstanceOf(CollectorTransport.SendResult.Failed.class)
-        .extracting(r -> ((CollectorTransport.SendResult.Failed) r).error())
+        .isInstanceOf(DispatchSendResult.Failed.class)
+        .extracting(r -> ((DispatchSendResult.Failed) r).error())
         .isEqualTo(DispatchError.TRANSPORT);
     assertThat(
             CollectorDispatchExchange.failure(
                 new IllegalArgumentException("bad acceptance"), clock))
-        .extracting(r -> ((CollectorTransport.SendResult.Failed) r).error())
+        .extracting(r -> ((DispatchSendResult.Failed) r).error())
         .isEqualTo(DispatchError.INVALID_ACCEPTANCE);
     assertThat(CollectorDispatchExchange.failure(new IllegalStateException("untrusted"), clock))
-        .extracting(r -> ((CollectorTransport.SendResult.Failed) r).error())
+        .extracting(r -> ((DispatchSendResult.Failed) r).error())
         .isEqualTo(DispatchError.UNTRUSTED_NODE);
   }
 
@@ -57,8 +57,7 @@ class CollectorDispatchExchangeTest {
             headers,
             new byte[0],
             null);
-    var failed =
-        (CollectorTransport.SendResult.Failed) CollectorDispatchExchange.failure(error, clock);
+    var failed = (DispatchSendResult.Failed) CollectorDispatchExchange.failure(error, clock);
     assertThat(failed.error()).isEqualTo(DispatchError.HTTP_RETRY);
     assertThat(failed.retry()).isTrue();
     assertThat(failed.retryAfter().getSeconds()).isEqualTo(12);
@@ -119,8 +118,7 @@ class CollectorDispatchExchangeTest {
             new HttpHeaders(),
             new byte[0],
             null);
-    var failed =
-        (CollectorTransport.SendResult.Failed) CollectorDispatchExchange.failure(error, clock);
+    var failed = (DispatchSendResult.Failed) CollectorDispatchExchange.failure(error, clock);
     assertThat(failed.error()).isEqualTo(DispatchError.HTTP_REJECTED);
     assertThat(failed.retry()).isFalse();
     assertThat(failed.retryAfter()).isNull();
@@ -137,8 +135,7 @@ class CollectorDispatchExchangeTest {
             headers,
             new byte[0],
             null);
-    var failed =
-        (CollectorTransport.SendResult.Failed) CollectorDispatchExchange.failure(error, clock);
+    var failed = (DispatchSendResult.Failed) CollectorDispatchExchange.failure(error, clock);
     assertThat(failed.retry()).isTrue();
     assertThat(failed.retryAfter()).isEqualTo(Duration.ofSeconds(30));
 
@@ -151,7 +148,7 @@ class CollectorDispatchExchangeTest {
             headers,
             new byte[0],
             null);
-    failed = (CollectorTransport.SendResult.Failed) CollectorDispatchExchange.failure(error, clock);
+    failed = (DispatchSendResult.Failed) CollectorDispatchExchange.failure(error, clock);
     assertThat(failed.retryAfter()).isEqualTo(Duration.ofSeconds(45));
 
     headers = new HttpHeaders();
@@ -163,7 +160,7 @@ class CollectorDispatchExchangeTest {
             headers,
             new byte[0],
             null);
-    failed = (CollectorTransport.SendResult.Failed) CollectorDispatchExchange.failure(error, clock);
+    failed = (DispatchSendResult.Failed) CollectorDispatchExchange.failure(error, clock);
     assertThat(failed.retryAfter()).isEqualTo(Duration.ofSeconds(20));
   }
 
@@ -178,8 +175,7 @@ class CollectorDispatchExchangeTest {
             headers,
             new byte[0],
             null);
-    var failed =
-        (CollectorTransport.SendResult.Failed) CollectorDispatchExchange.failure(error, clock);
+    var failed = (DispatchSendResult.Failed) CollectorDispatchExchange.failure(error, clock);
     assertThat(failed.retryAfter()).isEqualTo(Duration.ZERO);
   }
 
@@ -194,8 +190,7 @@ class CollectorDispatchExchangeTest {
             headers,
             new byte[0],
             null);
-    var failed =
-        (CollectorTransport.SendResult.Failed) CollectorDispatchExchange.failure(error, clock);
+    var failed = (DispatchSendResult.Failed) CollectorDispatchExchange.failure(error, clock);
     assertThat(failed.error()).isEqualTo(DispatchError.HTTP_RETRY);
     assertThat(failed.retryAfter()).isNull();
   }
@@ -211,8 +206,7 @@ class CollectorDispatchExchangeTest {
             headers,
             new byte[0],
             null);
-    var failed =
-        (CollectorTransport.SendResult.Failed) CollectorDispatchExchange.failure(error, clock);
+    var failed = (DispatchSendResult.Failed) CollectorDispatchExchange.failure(error, clock);
     assertThat(failed.retryAfter()).isNull();
 
     headers = new HttpHeaders();
@@ -224,7 +218,7 @@ class CollectorDispatchExchangeTest {
             headers,
             new byte[0],
             null);
-    failed = (CollectorTransport.SendResult.Failed) CollectorDispatchExchange.failure(error, clock);
+    failed = (DispatchSendResult.Failed) CollectorDispatchExchange.failure(error, clock);
     assertThat(failed.retryAfter()).isNull();
   }
 
@@ -234,8 +228,7 @@ class CollectorDispatchExchangeTest {
     when(error.getStatusCode()).thenReturn(HttpStatusCode.valueOf(503));
     when(error.getResponseHeaders()).thenReturn(null);
 
-    var failed =
-        (CollectorTransport.SendResult.Failed) CollectorDispatchExchange.failure(error, clock);
+    var failed = (DispatchSendResult.Failed) CollectorDispatchExchange.failure(error, clock);
     assertThat(failed.error()).isEqualTo(DispatchError.HTTP_RETRY);
     assertThat(failed.retry()).isTrue();
     assertThat(failed.retryAfter()).isNull();

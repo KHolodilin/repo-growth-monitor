@@ -1,4 +1,4 @@
-package com.kholodilin.collector.integration.github;
+package com.kholodilin.collector.util;
 
 /** GitHub REST header and Accept values used by the collector integration. */
 public final class GitHubHttp {

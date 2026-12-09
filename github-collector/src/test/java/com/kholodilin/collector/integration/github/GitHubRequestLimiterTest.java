@@ -8,7 +8,9 @@ import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.CredentialUnavailableException;
+import com.kholodilin.collector.model.GitHubQuotaKey;
 import com.kholodilin.collector.model.PacingSettings;
+import com.kholodilin.collector.util.GitHubHttp;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -114,9 +116,8 @@ class GitHubRequestLimiterTest {
         .hasMessageContaining("active shared permit");
 
     CredentialedGitHubRequest.Permit permit =
-        limiter.acquire(new CredentialedGitHubRequest.QuotaKey("rgm", "main", "202"));
-    assertThatThrownBy(
-            () -> limiter.acquire(new CredentialedGitHubRequest.QuotaKey("rgm", "main", "202")))
+        limiter.acquire(new GitHubQuotaKey("rgm", "main", "202"));
+    assertThatThrownBy(() -> limiter.acquire(new GitHubQuotaKey("rgm", "main", "202")))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("Nested");
     HttpHeaders headers = new HttpHeaders();
@@ -142,8 +143,7 @@ class GitHubRequestLimiterTest {
         });
     server.start();
     GitHubRequestLimiter limiter = new GitHubRequestLimiter("rgm", job, "core", settings(), pacer);
-    assertThatThrownBy(
-            () -> limiter.acquire(new CredentialedGitHubRequest.QuotaKey("rgm", "main", "202")))
+    assertThatThrownBy(() -> limiter.acquire(new GitHubQuotaKey("rgm", "main", "202")))
         .isInstanceOf(CredentialedGitHubRequest.Failure.class);
 
     server.stop(0);
@@ -177,7 +177,7 @@ class GitHubRequestLimiterTest {
     GitHubRequestLimiter reporting =
         new GitHubRequestLimiter("rgm", job, "core", settings(), pacer);
     CredentialedGitHubRequest.Permit permit =
-        reporting.acquire(new CredentialedGitHubRequest.QuotaKey("rgm", "main", "202"));
+        reporting.acquire(new GitHubQuotaKey("rgm", "main", "202"));
     permit.close();
     assertThat(reportCalls.get()).isEqualTo(1);
   }

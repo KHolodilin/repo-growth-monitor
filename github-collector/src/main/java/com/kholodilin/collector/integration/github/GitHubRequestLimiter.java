@@ -1,26 +1,29 @@
 package com.kholodilin.collector.integration.github;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
-import com.kholodilin.collector.integration.HttpClients;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.CredentialUnavailableException;
-import java.time.*;
-import java.util.*;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.BiConsumer;
-import org.springframework.http.*;
+import com.kholodilin.collector.model.GitHubBudgetGrant;
+import com.kholodilin.collector.model.GitHubQuotaKey;
+import com.kholodilin.collector.util.HttpClients;
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
 
 /**
  * Per-task adapter: local pacing plus one durable cross-node grant for every actual HTTP request.
  */
 public final class GitHubRequestLimiter implements CredentialedGitHubRequest.RequestGate {
-  public record Grant(UUID permitId, Instant leasedUntil, Instant retryAt) {}
-
   private final CredentialSettings.Origin authority;
   private final RestClient client;
-  private final ThreadLocal<ActivePermit> active = new ThreadLocal<>();
+  private final ThreadLocal<GitHubActivePermit> active = new ThreadLocal<>();
   private final GitHubPermitAcquirer acquirer;
   private final GitHubRateLimitObserver observer;
 
@@ -63,13 +66,13 @@ public final class GitHubRequestLimiter implements CredentialedGitHubRequest.Req
             resource,
             pacer,
             requiredRequestTime,
-            (action, body) -> post(action, body, Grant.class),
+            (action, body) -> post(action, body, GitHubBudgetGrant.class),
             this::activate,
             this::assertIdle);
   }
 
   @Override
-  public CredentialedGitHubRequest.Permit acquire(CredentialedGitHubRequest.QuotaKey key) {
+  public CredentialedGitHubRequest.Permit acquire(GitHubQuotaKey key) {
     return acquirer.acquire(key);
   }
 
@@ -78,7 +81,7 @@ public final class GitHubRequestLimiter implements CredentialedGitHubRequest.Req
    * exceptions.
    */
   public void observe(int status, HttpHeaders headers) {
-    ActivePermit permit = active.get();
+    GitHubActivePermit permit = active.get();
     if (permit == null) {
       throw new IllegalStateException("A GitHub response requires an active shared permit");
     }
@@ -92,14 +95,14 @@ public final class GitHubRequestLimiter implements CredentialedGitHubRequest.Req
   }
 
   private CredentialedGitHubRequest.Permit activate(
-      Grant grant, CredentialedGitHubRequest.Permit local) {
-    ActivePermit permit =
-        new ActivePermit(grant.permitId(), local, this::report, () -> active.remove());
+      GitHubBudgetGrant grant, CredentialedGitHubRequest.Permit local) {
+    GitHubActivePermit permit =
+        new GitHubActivePermit(grant.permitId(), local, this::report, () -> active.remove());
     active.set(permit);
     return permit;
   }
 
-  private void report(UUID permitId, ActivePermit permit) {
+  private void report(UUID permitId, GitHubActivePermit permit) {
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("permitId", permitId);
     body.put("status", permit.status);
@@ -133,42 +136,6 @@ public final class GitHubRequestLimiter implements CredentialedGitHubRequest.Req
           });
     } catch (RuntimeException error) {
       throw new CredentialUnavailableException();
-    }
-  }
-
-  /** Mutable observation state for one in-flight shared permit. */
-  static final class ActivePermit implements CredentialedGitHubRequest.Permit {
-    private final UUID id;
-    private final CredentialedGitHubRequest.Permit local;
-    private final AtomicBoolean closed = new AtomicBoolean();
-    private final BiConsumer<UUID, ActivePermit> reporter;
-    private final Runnable clear;
-    int status;
-    Long remaining;
-    Instant reset, retry;
-
-    ActivePermit(
-        UUID id,
-        CredentialedGitHubRequest.Permit local,
-        BiConsumer<UUID, ActivePermit> reporter,
-        Runnable clear) {
-      this.id = id;
-      this.local = local;
-      this.reporter = reporter;
-      this.clear = clear;
-    }
-
-    @Override
-    public void close() {
-      if (!closed.compareAndSet(false, true)) {
-        return;
-      }
-      try {
-        reporter.accept(id, this);
-      } finally {
-        clear.run();
-        local.close();
-      }
     }
   }
 }

@@ -5,50 +5,35 @@ import com.kholodilin.collector.contracts.CollectorProtocol.CredentialRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.CredentialUnavailableException;
+import com.kholodilin.collector.model.GitHubBudgetGrant;
+import com.kholodilin.collector.model.GitHubQuotaKey;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.BiFunction;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 
 /** Acquires one durable shared GitHub permit for an actual HTTP request. */
+@RequiredArgsConstructor
 final class GitHubPermitAcquirer {
   @FunctionalInterface
   interface Activator {
     CredentialedGitHubRequest.Permit activate(
-        GitHubRequestLimiter.Grant grant, CredentialedGitHubRequest.Permit local);
+        GitHubBudgetGrant grant, CredentialedGitHubRequest.Permit local);
   }
 
   private final String origin;
-  private final String resource;
   private final JobRequest job;
+  private final String resource;
   private final LocalGitHubPacer pacer;
   private final Duration requiredRequestTime;
-  private final BiFunction<String, Object, GitHubRequestLimiter.Grant> post;
+  private final BiFunction<String, Object, GitHubBudgetGrant> post;
   private final Activator activate;
   private final Runnable assertIdle;
 
-  GitHubPermitAcquirer(
-      String origin,
-      JobRequest job,
-      String resource,
-      LocalGitHubPacer pacer,
-      Duration requiredRequestTime,
-      BiFunction<String, Object, GitHubRequestLimiter.Grant> post,
-      Activator activate,
-      Runnable assertIdle) {
-    this.origin = origin;
-    this.job = job;
-    this.resource = resource;
-    this.pacer = pacer;
-    this.requiredRequestTime = requiredRequestTime;
-    this.post = post;
-    this.activate = activate;
-    this.assertIdle = assertIdle;
-  }
-
-  CredentialedGitHubRequest.Permit acquire(CredentialedGitHubRequest.QuotaKey key) {
+  CredentialedGitHubRequest.Permit acquire(GitHubQuotaKey key) {
     validate(key);
     assertIdle.run();
     var local =
@@ -58,7 +43,7 @@ final class GitHubPermitAcquirer {
                 new CredentialedGitHubRequest.Failure(
                     HttpStatus.TOO_MANY_REQUESTS.value(), Instant.now().plusSeconds(3)));
     try {
-      GitHubRequestLimiter.Grant grant = requestGrant();
+      GitHubBudgetGrant grant = requestGrant();
       requireUsable(grant);
       return activate.activate(grant, local);
     } catch (RuntimeException error) {
@@ -71,7 +56,7 @@ final class GitHubPermitAcquirer {
     }
   }
 
-  private void validate(CredentialedGitHubRequest.QuotaKey key) {
+  private void validate(GitHubQuotaKey key) {
     if (!origin.equals(key.origin())
         || job.authorization() == null
         || !job.authorization().credentialRef().equals(key.credentialRef())) {
@@ -79,7 +64,7 @@ final class GitHubPermitAcquirer {
     }
   }
 
-  private GitHubRequestLimiter.Grant requestGrant() {
+  private GitHubBudgetGrant requestGrant() {
     return post.apply(
         "acquire",
         Map.of(
@@ -91,7 +76,7 @@ final class GitHubPermitAcquirer {
             resource));
   }
 
-  private void requireUsable(GitHubRequestLimiter.Grant grant) {
+  private void requireUsable(GitHubBudgetGrant grant) {
     if (grant == null
         || grant.permitId() == null
         || grant.leasedUntil() == null

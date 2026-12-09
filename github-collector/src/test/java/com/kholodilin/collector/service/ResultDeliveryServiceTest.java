@@ -8,9 +8,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.kholodilin.collector.integration.delivery.DeliveryOutcome;
 import com.kholodilin.collector.integration.delivery.ResultDeliveryClient;
 import com.kholodilin.collector.model.DeliveryError;
+import com.kholodilin.collector.model.DeliveryOutcome;
 import com.kholodilin.collector.model.DeliverySettings;
 import com.kholodilin.collector.model.RetrySettings;
 import com.kholodilin.collector.repository.JobQueue;

@@ -2,11 +2,13 @@ package com.kholodilin.collector.integration.github;
 
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.ExecutionSettings;
+import com.kholodilin.collector.util.GitHubHttp;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.regex.Pattern;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.client.RestClient.RequestHeadersSpec.ConvertibleClientHttpResponse;
@@ -14,22 +16,12 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Decodes one GitHub HTTP response into projected observation JSON. */
+@RequiredArgsConstructor
 final class GitHubResponseExchange {
   private final ExecutionSettings properties;
   private final JsonMapper json;
   private final GitHubJsonProjector projector;
   private final GitHubRequestLimiter limiter;
-
-  GitHubResponseExchange(
-      ExecutionSettings properties,
-      JsonMapper json,
-      GitHubJsonProjector projector,
-      GitHubRequestLimiter limiter) {
-    this.properties = properties;
-    this.json = json;
-    this.projector = projector;
-    this.limiter = limiter;
-  }
 
   JsonNode read(ConvertibleClientHttpResponse response, String key, boolean optional)
       throws IOException {

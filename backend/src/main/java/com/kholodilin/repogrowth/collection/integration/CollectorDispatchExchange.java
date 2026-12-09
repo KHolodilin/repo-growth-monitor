@@ -1,7 +1,6 @@
 package com.kholodilin.repogrowth.collection.integration;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.JobAccepted;
-import com.kholodilin.repogrowth.collection.integration.CollectorTransport.SendResult;
 import com.kholodilin.repogrowth.collection.model.DispatchError;
 import java.time.Clock;
 import java.time.Duration;
@@ -16,10 +15,10 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 /** Maps collector dispatch HTTP outcomes onto typed send results. */
-final class CollectorDispatchExchange {
+public final class CollectorDispatchExchange {
   private CollectorDispatchExchange() {}
 
-  static JobAccepted requireCreated(
+  public static JobAccepted requireCreated(
       org.springframework.web.client.RestClient.RequestHeadersSpec.ConvertibleClientHttpResponse
           response)
       throws java.io.IOException {
@@ -52,26 +51,26 @@ final class CollectorDispatchExchange {
         response.getStatusCode(), statusText, headers, body, null);
   }
 
-  static SendResult failure(RuntimeException error, Clock clock) {
+  public static DispatchSendResult failure(RuntimeException error, Clock clock) {
     if (error instanceof RestClientResponseException response) {
       return httpFailure(response, clock);
     }
     if (error instanceof RestClientException) {
-      return new SendResult.Failed(DispatchError.TRANSPORT, true, null);
+      return new DispatchSendResult.Failed(DispatchError.TRANSPORT, true, null);
     }
     if (error instanceof IllegalArgumentException) {
-      return new SendResult.Failed(DispatchError.INVALID_ACCEPTANCE, false, null);
+      return new DispatchSendResult.Failed(DispatchError.INVALID_ACCEPTANCE, false, null);
     }
     if (error instanceof IllegalStateException) {
-      return new SendResult.Failed(DispatchError.UNTRUSTED_NODE, false, null);
+      return new DispatchSendResult.Failed(DispatchError.UNTRUSTED_NODE, false, null);
     }
     throw error;
   }
 
-  private static SendResult httpFailure(RestClientResponseException error, Clock clock) {
+  private static DispatchSendResult httpFailure(RestClientResponseException error, Clock clock) {
     int code = error.getStatusCode().value();
     boolean retry = code == 408 || code == 429 || code >= 500;
-    return new SendResult.Failed(
+    return new DispatchSendResult.Failed(
         retry ? DispatchError.HTTP_RETRY : DispatchError.HTTP_REJECTED,
         retry,
         retry ? retryAfter(error, clock) : null);

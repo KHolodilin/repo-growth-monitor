@@ -1,16 +1,14 @@
 package com.kholodilin.collector.integration.github;
 
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Projects GitHub list payloads onto the fields assigned collection needs. */
+@RequiredArgsConstructor
 final class GitHubJsonProjector {
   private final JsonMapper json;
-
-  GitHubJsonProjector(JsonMapper json) {
-    this.json = json;
-  }
 
   JsonNode project(String key, JsonNode raw) {
     if (raw.isNull()) {

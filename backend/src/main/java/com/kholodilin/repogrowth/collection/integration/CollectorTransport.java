@@ -6,7 +6,6 @@ import com.kholodilin.repogrowth.collection.model.DispatchClaim;
 import com.kholodilin.repogrowth.collection.model.DispatchError;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import java.time.Clock;
-import java.time.Duration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.*;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -22,12 +21,6 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
 public class CollectorTransport {
-  public sealed interface SendResult {
-    record Accepted(JobAccepted accepted) implements SendResult {}
-
-    record Failed(DispatchError error, boolean retry, Duration retryAfter) implements SendResult {}
-  }
-
   private final OrchestrationSettings settings;
   private final JsonMapper json;
   private final Clock clock;
@@ -37,6 +30,10 @@ public class CollectorTransport {
     this.settings = settings;
     this.json = json;
     this.clock = clock;
+    this.client = restClient(settings);
+  }
+
+  static RestClient restClient(OrchestrationSettings settings) {
     var factory =
         new SimpleClientHttpRequestFactory() {
           @Override
@@ -48,14 +45,14 @@ public class CollectorTransport {
         };
     factory.setConnectTimeout(settings.connectTimeout());
     factory.setReadTimeout(settings.readTimeout());
-    client = RestClient.builder().requestFactory(factory).build();
+    return RestClient.builder().requestFactory(factory).build();
   }
 
-  public SendResult send(DispatchClaim claim) {
+  public DispatchSendResult send(DispatchClaim claim) {
     try {
       var node = settings.trusted(claim.nodeKey(), claim.endpoint());
       if (node.serviceToken() == null || node.serviceToken().isBlank())
-        return new SendResult.Failed(DispatchError.UNTRUSTED_NODE, false, null);
+        return new DispatchSendResult.Failed(DispatchError.UNTRUSTED_NODE, false, null);
       JobRequest request = json.readValue(claim.requestJson(), JobRequest.class);
       JobAccepted accepted =
           client
@@ -66,7 +63,7 @@ public class CollectorTransport {
               .contentType(MediaType.APPLICATION_JSON)
               .body(request)
               .exchange((req, response) -> CollectorDispatchExchange.requireCreated(response));
-      return new SendResult.Accepted(accepted);
+      return new DispatchSendResult.Accepted(accepted);
     } catch (RuntimeException error) {
       return CollectorDispatchExchange.failure(error, clock);
     }

@@ -4,6 +4,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import java.io.IOException;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.*;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
@@ -11,14 +12,17 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Configured node endpoints only; all calls run outside product transactions. */
+@RequiredArgsConstructor
 public final class CollectorNodeClient {
   private final OrchestrationSettings settings;
   private final RestClient client;
   private final JsonMapper json;
 
   public CollectorNodeClient(OrchestrationSettings settings, JsonMapper json) {
-    this.settings = settings;
-    this.json = json;
+    this(settings, restClient(settings), json);
+  }
+
+  static RestClient restClient(OrchestrationSettings settings) {
     var factory =
         new SimpleClientHttpRequestFactory() {
           @Override
@@ -30,7 +34,7 @@ public final class CollectorNodeClient {
         };
     factory.setConnectTimeout(settings.connectTimeout());
     factory.setReadTimeout(settings.readTimeout());
-    client = RestClient.builder().requestFactory(factory).build();
+    return RestClient.builder().requestFactory(factory).build();
   }
 
   private <T> Optional<T> get(String node, String endpoint, String path, Class<T> type) {

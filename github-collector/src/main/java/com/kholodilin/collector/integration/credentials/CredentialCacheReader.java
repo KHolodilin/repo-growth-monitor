@@ -1,46 +1,24 @@
 package com.kholodilin.collector.integration.credentials;
 
-import com.github.benmanes.caffeine.cache.Cache;
 import com.kholodilin.collector.contracts.CollectorProtocol.CredentialLease;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
-import com.kholodilin.collector.integration.credentials.CredentialCacheTypes.Mapping;
-import com.kholodilin.collector.integration.credentials.CredentialCacheTypes.ProjectKey;
-import com.kholodilin.collector.integration.credentials.CredentialCacheTypes.Secret;
-import com.kholodilin.collector.integration.credentials.CredentialCacheTypes.VersionChanged;
-import com.kholodilin.collector.model.CredentialSettings;
+import com.kholodilin.collector.model.CredentialMapping;
+import com.kholodilin.collector.model.CredentialProjectKey;
+import com.kholodilin.collector.model.CredentialSecret;
+import com.kholodilin.collector.model.CredentialSecretKey;
 import com.kholodilin.collector.model.CredentialUnavailableException;
-import java.time.Clock;
-import java.util.Set;
+import com.kholodilin.collector.model.CredentialVersionChangedException;
 import java.util.function.Consumer;
+import lombok.RequiredArgsConstructor;
 
 /** Looks up a live credential lease through the bounded project/secret caches. */
+@RequiredArgsConstructor
 final class CredentialCacheReader {
-  private final Cache<ProjectKey, Mapping> projects;
-  private final Cache<CredentialCache.SecretKey, Secret> secrets;
-  private final Set<CredentialCache.SecretKey> rejected;
-  private final CredentialSettings settings;
-  private final Clock clock;
+  private final CredentialCacheStore store;
   private final CredentialSecretFetcher fetcher;
-  private final Consumer<ProjectKey> allowed;
+  private final Consumer<CredentialProjectKey> allowed;
 
-  CredentialCacheReader(
-      Cache<ProjectKey, Mapping> projects,
-      Cache<CredentialCache.SecretKey, Secret> secrets,
-      Set<CredentialCache.SecretKey> rejected,
-      CredentialSettings settings,
-      Clock clock,
-      CredentialSecretFetcher fetcher,
-      Consumer<ProjectKey> allowed) {
-    this.projects = projects;
-    this.secrets = secrets;
-    this.rejected = rejected;
-    this.settings = settings;
-    this.clock = clock;
-    this.fetcher = fetcher;
-    this.allowed = allowed;
-  }
-
-  CredentialLease get(String origin, JobRequest job, ProjectKey project) {
+  CredentialLease get(String origin, JobRequest job, CredentialProjectKey project) {
     allowed.accept(project);
     // Eviction of a secret may leave a harmless mapping: reload through the authority rather than
     // guessing.
@@ -53,13 +31,13 @@ final class CredentialCacheReader {
     throw new CredentialUnavailableException();
   }
 
-  private CredentialLease attempt(String origin, JobRequest job, ProjectKey project) {
-    Mapping mapping = projects.get(project, p -> fetcher.load(p, job));
+  private CredentialLease attempt(String origin, JobRequest job, CredentialProjectKey project) {
+    CredentialMapping mapping = store.projects.get(project, p -> fetcher.load(p, job));
     allowed.accept(project);
     if (mapping.secret() == null) {
       throw new CredentialUnavailableException();
     }
-    Secret secret = secrets.getIfPresent(mapping.secret());
+    CredentialSecret secret = store.secrets.getIfPresent(mapping.secret());
     if (secret == null) {
       secret = loadMissing(origin, job, project, mapping);
       if (secret == null) {
@@ -69,31 +47,36 @@ final class CredentialCacheReader {
     if (usable(secret, mapping.secret())) {
       return secret.lease();
     }
-    projects.asMap().remove(project, mapping);
+    store.projects.asMap().remove(project, mapping);
     return null;
   }
 
-  private Secret loadMissing(String origin, JobRequest job, ProjectKey project, Mapping mapping) {
+  private CredentialSecret loadMissing(
+      String origin, JobRequest job, CredentialProjectKey project, CredentialMapping mapping) {
     try {
-      return secrets.get(
+      return store.secrets.get(
           mapping.secret(),
           key -> {
-            Secret fresh = fetcher.fetch(project, job);
+            CredentialSecret fresh = fetcher.fetch(project, job);
             if (!key.equals(CredentialSecretFetcher.key(origin, fresh.lease()))) {
-              throw new VersionChanged();
+              throw new CredentialVersionChangedException();
             }
             return fresh;
           });
-    } catch (VersionChanged changed) {
-      projects.asMap().remove(project, mapping);
+    } catch (CredentialVersionChangedException changed) {
+      store.projects.asMap().remove(project, mapping);
       return null;
     } catch (RuntimeException failed) {
-      projects.put(project, new Mapping(null, clock.instant().plus(settings.failureBackoff())));
+      store.projects.put(
+          project,
+          new CredentialMapping(null, store.clock.instant().plus(store.settings.failureBackoff())));
       throw new CredentialUnavailableException();
     }
   }
 
-  private boolean usable(Secret secret, CredentialCache.SecretKey key) {
-    return secret != null && secret.until().isAfter(clock.instant()) && !rejected.contains(key);
+  private boolean usable(CredentialSecret secret, CredentialSecretKey key) {
+    return secret != null
+        && secret.until().isAfter(store.clock.instant())
+        && !store.rejected.contains(key);
   }
 }

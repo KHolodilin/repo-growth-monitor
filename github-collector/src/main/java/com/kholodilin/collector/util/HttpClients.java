@@ -1,4 +1,4 @@
-package com.kholodilin.collector.integration;
+package com.kholodilin.collector.util;
 
 import java.io.IOException;
 import java.net.HttpURLConnection;

@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.ExecutionSettings;
+import com.kholodilin.collector.util.GitHubHttp;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;

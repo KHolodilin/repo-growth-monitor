@@ -1,7 +1,7 @@
 package com.kholodilin.collector.integration.github;
 
-import static com.kholodilin.collector.integration.github.JsonObservationFields.*;
-import static com.kholodilin.collector.integration.github.JsonObservationScalars.*;
+import static com.kholodilin.collector.util.JsonObservationFields.*;
+import static com.kholodilin.collector.util.JsonObservationScalars.*;
 
 import com.kholodilin.collector.model.IncompleteObservationException;
 import com.kholodilin.collector.model.github.CommitObservation;

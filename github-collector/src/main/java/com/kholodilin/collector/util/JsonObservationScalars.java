@@ -1,4 +1,4 @@
-package com.kholodilin.collector.integration.github;
+package com.kholodilin.collector.util;
 
 import com.kholodilin.collector.model.IncompleteObservationException;
 import java.time.Instant;
@@ -8,10 +8,10 @@ import java.time.format.DateTimeParseException;
 import tools.jackson.databind.JsonNode;
 
 /** Scalar/text/boolean/date readers for GitHub observation JSON. */
-final class JsonObservationScalars {
+public final class JsonObservationScalars {
   private JsonObservationScalars() {}
 
-  static String requiredText(JsonNode node, String field) {
+  public static String requiredText(JsonNode node, String field) {
     if (node == null || !node.hasNonNull(field)) {
       throw new IncompleteObservationException();
     }
@@ -26,7 +26,7 @@ final class JsonObservationScalars {
     return text;
   }
 
-  static String optionalText(JsonNode node, String field) {
+  public static String optionalText(JsonNode node, String field) {
     if (node == null || !node.has(field) || node.get(field).isNull()) {
       return null;
     }
@@ -38,14 +38,14 @@ final class JsonObservationScalars {
     return text.isBlank() ? null : text;
   }
 
-  static boolean requiredBoolean(JsonNode node, String field) {
+  public static boolean requiredBoolean(JsonNode node, String field) {
     if (node == null || !node.hasNonNull(field) || !node.get(field).isBoolean()) {
       throw new IncompleteObservationException();
     }
     return node.get(field).asBoolean();
   }
 
-  static boolean optionalBoolean(JsonNode node, String field, boolean fallback) {
+  public static boolean optionalBoolean(JsonNode node, String field, boolean fallback) {
     if (node == null || !node.has(field) || node.get(field).isNull()) {
       return fallback;
     }
@@ -55,7 +55,7 @@ final class JsonObservationScalars {
     return node.get(field).asBoolean();
   }
 
-  static Instant optionalInstant(JsonNode node, String field) {
+  public static Instant optionalInstant(JsonNode node, String field) {
     String text = optionalText(node, field);
     if (text == null) {
       return null;
@@ -67,7 +67,7 @@ final class JsonObservationScalars {
     }
   }
 
-  static long requiredNonNegativeLong(JsonNode node, String field) {
+  public static long requiredNonNegativeLong(JsonNode node, String field) {
     if (node == null || !node.hasNonNull(field)) {
       throw new IncompleteObservationException();
     }
@@ -82,7 +82,7 @@ final class JsonObservationScalars {
     return number;
   }
 
-  static LocalDate requiredUtcDate(JsonNode node, String field) {
+  public static LocalDate requiredUtcDate(JsonNode node, String field) {
     String timestamp = requiredText(node, field);
     try {
       return Instant.parse(timestamp).atZone(ZoneOffset.UTC).toLocalDate();
@@ -91,7 +91,7 @@ final class JsonObservationScalars {
     }
   }
 
-  static boolean optionalIncompleteResults(JsonNode data) {
+  public static boolean optionalIncompleteResults(JsonNode data) {
     if (!data.has("incomplete_results")) {
       return false;
     }

@@ -1,19 +1,18 @@
 package com.kholodilin.collector.integration.github;
 
+import com.kholodilin.collector.util.GitHubHttp;
 import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 
 /** Parses GitHub rate-limit headers into the active shared permit state. */
+@RequiredArgsConstructor
 final class GitHubRateLimitObserver {
   private final String resource;
 
-  GitHubRateLimitObserver(String resource) {
-    this.resource = resource;
-  }
-
-  void observe(GitHubRequestLimiter.ActivePermit permit, int status, HttpHeaders headers) {
+  void observe(GitHubActivePermit permit, int status, HttpHeaders headers) {
     permit.status = status;
     applyResourceLimits(permit, headers);
     applyRetryAfter(permit, headers);
@@ -25,7 +24,7 @@ final class GitHubRateLimitObserver {
     }
   }
 
-  private void applyResourceLimits(GitHubRequestLimiter.ActivePermit permit, HttpHeaders headers) {
+  private void applyResourceLimits(GitHubActivePermit permit, HttpHeaders headers) {
     String observed = headers.getFirst(GitHubHttp.RATE_LIMIT_RESOURCE);
     if (observed != null && !observed.equals(resource)) {
       return;
@@ -41,7 +40,7 @@ final class GitHubRateLimitObserver {
     }
   }
 
-  private void applyRetryAfter(GitHubRequestLimiter.ActivePermit permit, HttpHeaders headers) {
+  private void applyRetryAfter(GitHubActivePermit permit, HttpHeaders headers) {
     String retry = headers.getFirst(HttpHeaders.RETRY_AFTER);
     if (retry == null) {
       return;

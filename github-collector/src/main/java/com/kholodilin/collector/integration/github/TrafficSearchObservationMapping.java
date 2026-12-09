@@ -1,7 +1,7 @@
 package com.kholodilin.collector.integration.github;
 
-import static com.kholodilin.collector.integration.github.JsonObservationFields.*;
-import static com.kholodilin.collector.integration.github.JsonObservationScalars.*;
+import static com.kholodilin.collector.util.JsonObservationFields.*;
+import static com.kholodilin.collector.util.JsonObservationScalars.*;
 
 import com.kholodilin.collector.model.IncompleteObservationException;
 import com.kholodilin.collector.model.github.PopularSources;
@@ -45,8 +45,8 @@ final class TrafficSearchObservationMapping {
       if (id.equals(trackedGithubId)) {
         position = rank;
       }
-      PrivateVisibility visibility = privateVisibility(row);
-      boolean knownPublic = visibility == PrivateVisibility.PUBLIC;
+      TrafficPrivateVisibility visibility = privateVisibility(row);
+      boolean knownPublic = visibility == TrafficPrivateVisibility.PUBLIC;
       if (!knownPublic) {
         allPublic = false;
       }
@@ -113,20 +113,14 @@ final class TrafficSearchObservationMapping {
     return new PopularSources(entries);
   }
 
-  private static PrivateVisibility privateVisibility(JsonNode row) {
+  private static TrafficPrivateVisibility privateVisibility(JsonNode row) {
     if (!row.has("private") || row.get("private").isNull()) {
-      return PrivateVisibility.UNKNOWN;
+      return TrafficPrivateVisibility.UNKNOWN;
     }
     JsonNode value = row.get("private");
     if (!value.isBoolean()) {
-      return PrivateVisibility.UNKNOWN;
+      return TrafficPrivateVisibility.UNKNOWN;
     }
-    return value.asBoolean() ? PrivateVisibility.PRIVATE : PrivateVisibility.PUBLIC;
-  }
-
-  private enum PrivateVisibility {
-    PUBLIC,
-    PRIVATE,
-    UNKNOWN
+    return value.asBoolean() ? TrafficPrivateVisibility.PRIVATE : TrafficPrivateVisibility.PUBLIC;
   }
 }

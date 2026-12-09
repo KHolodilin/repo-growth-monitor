@@ -1,4 +1,4 @@
-package com.kholodilin.collector.integration.delivery;
+package com.kholodilin.collector.model;
 
 /** What one delivery attempt achieved, with the transport details already interpreted. */
 public enum DeliveryOutcome {

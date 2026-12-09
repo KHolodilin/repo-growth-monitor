@@ -1,8 +1,9 @@
 package com.kholodilin.collector.integration.delivery;
 
-import com.kholodilin.collector.integration.HttpClients;
 import com.kholodilin.collector.model.CredentialSettings;
+import com.kholodilin.collector.model.DeliveryOutcome;
 import com.kholodilin.collector.model.DeliverySettings;
+import com.kholodilin.collector.util.HttpClients;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;

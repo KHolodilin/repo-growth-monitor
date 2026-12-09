@@ -3,6 +3,7 @@ package com.kholodilin.collector.integration.delivery;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.kholodilin.collector.model.CredentialSettings;
+import com.kholodilin.collector.model.DeliveryOutcome;
 import com.kholodilin.collector.model.DeliverySettings;
 import com.kholodilin.collector.model.RetrySettings;
 import com.sun.net.httpserver.HttpServer;

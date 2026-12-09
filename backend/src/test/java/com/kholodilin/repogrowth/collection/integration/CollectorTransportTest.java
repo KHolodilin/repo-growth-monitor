@@ -75,8 +75,8 @@ class CollectorTransportTest {
 
     var result = transport.send(claim());
 
-    assertThat(result).isInstanceOf(CollectorTransport.SendResult.Accepted.class);
-    JobAccepted accepted = ((CollectorTransport.SendResult.Accepted) result).accepted();
+    assertThat(result).isInstanceOf(DispatchSendResult.Accepted.class);
+    JobAccepted accepted = ((DispatchSendResult.Accepted) result).accepted();
     assertThat(accepted.collectorJobId()).isEqualTo(collectorJobId);
     assertThat(accepted.status()).isEqualTo(JobState.ACCEPTED);
   }
@@ -94,7 +94,7 @@ class CollectorTransportTest {
                         {"error":"INVALID_REQUEST","message":"bad job","retry":false}
                         """)));
 
-    var failed = (CollectorTransport.SendResult.Failed) transport.send(claim());
+    var failed = (DispatchSendResult.Failed) transport.send(claim());
 
     assertThat(failed.error()).isEqualTo(DispatchError.HTTP_REJECTED);
     assertThat(failed.retry()).isFalse();
@@ -114,7 +114,7 @@ class CollectorTransportTest {
                         {"error":"CONFLICT","message":"duplicate","retry":false}
                         """)));
 
-    var failed = (CollectorTransport.SendResult.Failed) transport.send(claim());
+    var failed = (DispatchSendResult.Failed) transport.send(claim());
 
     assertThat(failed.error()).isEqualTo(DispatchError.HTTP_REJECTED);
     assertThat(failed.retry()).isFalse();
@@ -126,7 +126,7 @@ class CollectorTransportTest {
         post(urlEqualTo("/internal/v1/jobs"))
             .willReturn(aResponse().withStatus(503).withBody("unavailable")));
 
-    var failed = (CollectorTransport.SendResult.Failed) transport.send(claim());
+    var failed = (DispatchSendResult.Failed) transport.send(claim());
 
     assertThat(failed.error()).isEqualTo(DispatchError.HTTP_RETRY);
     assertThat(failed.retry()).isTrue();
@@ -142,7 +142,7 @@ class CollectorTransportTest {
                     .withHeader("Retry-After", "42")
                     .withBody("unavailable")));
 
-    var failed = (CollectorTransport.SendResult.Failed) transport.send(claim());
+    var failed = (DispatchSendResult.Failed) transport.send(claim());
 
     assertThat(failed.error()).isEqualTo(DispatchError.HTTP_RETRY);
     assertThat(failed.retry()).isTrue();
@@ -160,7 +160,7 @@ class CollectorTransportTest {
             json,
             CLOCK);
 
-    var failed = (CollectorTransport.SendResult.Failed) transport.send(claim());
+    var failed = (DispatchSendResult.Failed) transport.send(claim());
 
     assertThat(failed.error()).isEqualTo(DispatchError.UNTRUSTED_NODE);
     assertThat(failed.retry()).isFalse();

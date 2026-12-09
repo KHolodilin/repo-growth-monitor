@@ -8,19 +8,18 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicBoolean;
+import lombok.RequiredArgsConstructor;
 
 /** Local protection supplements the durable RGM grant; it does not allocate shared quota. */
+@RequiredArgsConstructor
 public final class LocalGitHubPacer {
-  private record Key(String identity, String resource) {}
-
-  private final Cache<Key, Bucket> buckets =
+  private final Cache<LocalGitHubPacerKey, Bucket> buckets =
       Caffeine.newBuilder().maximumSize(10000).expireAfterAccess(Duration.ofHours(1)).build();
   private final Semaphore concurrent;
   private final PacingSettings pacing;
 
   public LocalGitHubPacer(PacingSettings pacing) {
-    this.pacing = Objects.requireNonNull(pacing);
-    this.concurrent = new Semaphore(pacing.concurrency(), true);
+    this(new Semaphore(Objects.requireNonNull(pacing).concurrency(), true), pacing);
   }
 
   public Optional<CredentialedGitHubRequest.Permit> tryAcquire(String identity, String resource) {
@@ -35,7 +34,7 @@ public final class LocalGitHubPacer {
     int burst = Math.max(1, pacing.concurrency());
     Bucket bucket =
         buckets.get(
-            new Key(identity, resource),
+            new LocalGitHubPacerKey(identity, resource),
             key ->
                 Bucket.builder()
                     .addLimit(

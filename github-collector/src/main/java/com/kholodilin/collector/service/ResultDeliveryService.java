@@ -1,8 +1,8 @@
 package com.kholodilin.collector.service;
 
-import com.kholodilin.collector.integration.delivery.DeliveryOutcome;
 import com.kholodilin.collector.integration.delivery.ResultDeliveryClient;
 import com.kholodilin.collector.model.DeliveryError;
+import com.kholodilin.collector.model.DeliveryOutcome;
 import com.kholodilin.collector.model.DeliverySettings;
 import com.kholodilin.collector.model.RetryBackoff;
 import com.kholodilin.collector.repository.JobQueue;

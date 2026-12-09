@@ -11,12 +11,6 @@ import org.springframework.http.HttpStatus;
  */
 @RequiredArgsConstructor
 public final class CredentialedGitHubRequest {
-  public record QuotaKey(String origin, String credentialRef, String quotaIdentity) {
-    public QuotaKey(String origin, String credentialRef) {
-      this(origin, credentialRef, "github:unclassified");
-    }
-  }
-
   public interface Permit extends AutoCloseable {
     @Override
     void close();
@@ -24,7 +18,7 @@ public final class CredentialedGitHubRequest {
 
   @FunctionalInterface
   public interface RequestGate {
-    Permit acquire(QuotaKey key);
+    Permit acquire(GitHubQuotaKey key);
   }
 
   @FunctionalInterface
@@ -102,7 +96,7 @@ public final class CredentialedGitHubRequest {
 
   private <T> T invoke(String origin, CredentialLease lease, Call<T> call) {
     try (Permit _ =
-        gate.acquire(new QuotaKey(origin, lease.credentialRef(), lease.quotaIdentity()))) {
+        gate.acquire(new GitHubQuotaKey(origin, lease.credentialRef(), lease.quotaIdentity()))) {
       return call.execute(lease.token());
     } catch (Failure error) {
       throw error;

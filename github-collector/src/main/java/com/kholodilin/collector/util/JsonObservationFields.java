@@ -1,40 +1,40 @@
-package com.kholodilin.collector.integration.github;
+package com.kholodilin.collector.util;
 
 import com.kholodilin.collector.model.IncompleteObservationException;
 import tools.jackson.databind.JsonNode;
 
 /** Shared structural JSON readers for GitHub observation mappers. */
-final class JsonObservationFields {
+public final class JsonObservationFields {
   private JsonObservationFields() {}
 
-  static void requirePositivePageSize(int requestedPageSize) {
+  public static void requirePositivePageSize(int requestedPageSize) {
     if (requestedPageSize <= 0) {
       throw new IncompleteObservationException();
     }
   }
 
-  static boolean isAbsentJson(JsonNode node) {
+  public static boolean isAbsentJson(JsonNode node) {
     return node == null || node.isNull() || node.isMissingNode();
   }
 
-  static boolean present(JsonNode node) {
+  public static boolean present(JsonNode node) {
     return node != null && !node.isNull() && !node.isMissingNode();
   }
 
-  static void requireObject(JsonNode node) {
+  public static void requireObject(JsonNode node) {
     if (isAbsentJson(node) || !node.isObject()) {
       throw new IncompleteObservationException();
     }
   }
 
-  static JsonNode requireArrayNode(JsonNode node) {
+  public static JsonNode requireArrayNode(JsonNode node) {
     if (isAbsentJson(node) || !node.isArray()) {
       throw new IncompleteObservationException();
     }
     return node;
   }
 
-  static JsonNode requiredArray(JsonNode node, String field) {
+  public static JsonNode requiredArray(JsonNode node, String field) {
     if (node == null || !node.has(field)) {
       throw new IncompleteObservationException();
     }
@@ -45,7 +45,7 @@ final class JsonObservationFields {
     return value;
   }
 
-  static String requiredGithubId(JsonNode node, String field) {
+  public static String requiredGithubId(JsonNode node, String field) {
     if (node == null || !node.hasNonNull(field)) {
       throw new IncompleteObservationException();
     }
