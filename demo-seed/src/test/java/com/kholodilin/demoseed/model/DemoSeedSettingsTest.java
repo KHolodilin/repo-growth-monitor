@@ -51,12 +51,24 @@ class DemoSeedSettingsTest {
   }
 
   @Test
-  void toStringListsBoundSeedFields() {
+  void toStringListsBoundSeedFieldsWithoutLiteralNull() {
     LocalDate day = LocalDate.of(2026, 6, 1);
-    DemoSeedSettings settings = DemoSeedSettings.forLoad("generated", 42L, 5, 7, 11, 14, day);
-    assertThat(settings.toString())
+    DemoSeedSettings withCounts =
+        DemoSeedSettings.forLoad("generated", 42L, 5, 7, 11, 14, day);
+    assertThat(withCounts.toString())
         .isEqualTo(
-            "DemoSeedSettings(preset=generated, seed=42, userCount=5, ownerCount=7,"
-                + " repositoryCount=11, historyDays=14, baseDate=2026-06-01, schemaWaitSeconds=0)");
+            "DemoSeedSettings(params=preset=generated seed=42 users=5 owners=7 repos=11"
+                + " historyDays=14 baseDate=2026-06-01 schemaWaitSeconds=0)")
+        .doesNotContain("null");
+
+    DemoSeedSettings ui = DemoSeedSettings.ui(day);
+    assertThat(ui.toString())
+        .isEqualTo(
+            "DemoSeedSettings(params=preset=ui seed=1 historyDays=30 baseDate=2026-06-01"
+                + " schemaWaitSeconds=0)")
+        .doesNotContain("null")
+        .doesNotContain("users=")
+        .doesNotContain("owners=")
+        .doesNotContain("repos=");
   }
 }

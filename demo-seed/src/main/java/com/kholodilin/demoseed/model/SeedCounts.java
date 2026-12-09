@@ -10,7 +10,7 @@ import lombok.experimental.Accessors;
 @Getter
 @Accessors(fluent = true)
 @Builder
-@ToString
+@ToString(onlyExplicitlyIncluded = true)
 @EqualsAndHashCode
 public final class SeedCounts {
 
@@ -22,5 +22,10 @@ public final class SeedCounts {
     this.owners = owners;
     this.repositories = repositories;
     this.mockLogins = mockLogins;
+  }
+
+  @ToString.Include(name = "params", rank = 0)
+  private String params() {
+    return "owners=" + owners + " repos=" + repositories + " mock_logins=" + mockLogins;
   }
 }
