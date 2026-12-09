@@ -23,9 +23,6 @@ final class DemoSqlClasspath {
 
   private static String join(String dir, String name) {
     Objects.requireNonNull(dir, "dir");
-    if (dir.endsWith("/")) {
-      return dir + name;
-    }
     return dir + "/" + name;
   }
 }
