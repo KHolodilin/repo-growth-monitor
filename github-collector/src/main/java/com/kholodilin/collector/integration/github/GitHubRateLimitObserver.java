@@ -19,8 +19,7 @@ import org.springframework.stereotype.Component;
     havingValue = "true")
 public final class GitHubRateLimitObserver {
 
-  public void observe(
-      String resource, GitHubActivePermit permit, int status, HttpHeaders headers) {
+  public void observe(String resource, GitHubActivePermit permit, int status, HttpHeaders headers) {
     permit.status = status;
     applyResourceLimits(resource, permit, headers);
     applyRetryAfter(permit, headers);

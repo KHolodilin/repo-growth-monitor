@@ -6,21 +6,16 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+@RequiredArgsConstructor
 @Service
 public class PlanningWindow {
 
   private final CollectionSettings collectionSettings;
   private final Clock clock;
-  private final ZoneId zoneId;
-
-  public PlanningWindow(
-      CollectionSettings collectionSettings, Clock clock, AppSettings appSettings) {
-    this.collectionSettings = collectionSettings;
-    this.clock = clock;
-    this.zoneId = ZoneId.of(appSettings.timezone());
-  }
+  private final AppSettings appSettings;
 
   public boolean isOpen() {
     LocalTime now = localTime();
@@ -38,7 +33,7 @@ public class PlanningWindow {
   }
 
   public ZoneId zoneId() {
-    return zoneId;
+    return ZoneId.of(appSettings.timezone());
   }
 
   public LocalTime from() {

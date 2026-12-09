@@ -11,6 +11,7 @@ import com.kholodilin.repogrowth.identity.util.GitHubOAuthEmulatorPages;
 import com.kholodilin.repogrowth.identity.util.GitHubOAuthTokenExchange;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpHeaders;
@@ -32,6 +33,7 @@ import org.springframework.web.util.UriComponentsBuilder;
  * GitHub-styled username/password form backed by {@code demo_mock_login}; live mode uses real
  * GitHub and never loads this controller.
  */
+@RequiredArgsConstructor
 @Controller
 @Profile("!cli")
 @ConditionalOnProperty(name = "auth.provider", havingValue = "github")
@@ -42,19 +44,6 @@ public class GitHubOAuthEmulatorController {
   private final MockUserCatalog catalog;
   private final GitHubOAuthCodeStore codeStore;
   private final GitHubOAuthAccessTokenStore tokenStore;
-  private final boolean mockEnabled;
-
-  public GitHubOAuthEmulatorController(
-      GitHubOAuthRuntime githubOAuth,
-      MockUserCatalog catalog,
-      GitHubOAuthCodeStore codeStore,
-      GitHubOAuthAccessTokenStore tokenStore) {
-    this.githubOAuth = githubOAuth;
-    this.catalog = catalog;
-    this.codeStore = codeStore;
-    this.tokenStore = tokenStore;
-    this.mockEnabled = githubOAuth.mockMode();
-  }
 
   @GetMapping("/mock/github/login/oauth/authorize")
   public ResponseEntity<String> authorize(
@@ -65,7 +54,7 @@ public class GitHubOAuthEmulatorController {
       @RequestParam(value = "code_challenge", required = false) String codeChallenge,
       @RequestParam(value = "code_challenge_method", required = false) String codeChallengeMethod,
       @RequestParam(value = "error", required = false) String error) {
-    if (!mockEnabled) {
+    if (!githubOAuth.mockMode()) {
       return ResponseEntity.notFound().build();
     }
     String validationError =
@@ -115,7 +104,7 @@ public class GitHubOAuthEmulatorController {
       @RequestParam(value = "password", required = false) String password,
       @RequestParam(value = "cancel", required = false) String cancel) {
     return GitHubOAuthAuthorizeSubmit.submit(
-        mockEnabled,
+        githubOAuth.mockMode(),
         githubOAuth,
         catalog,
         codeStore,
@@ -137,7 +126,7 @@ public class GitHubOAuthEmulatorController {
   public ResponseEntity<Map<String, Object>> accessTokenForm(
       @RequestParam MultiValueMap<String, String> form) {
     return GitHubOAuthTokenExchange.exchange(
-        mockEnabled,
+        githubOAuth.mockMode(),
         githubOAuth,
         codeStore,
         tokenStore,
@@ -156,7 +145,7 @@ public class GitHubOAuthEmulatorController {
       @RequestBody(required = false) Map<String, Object> json) {
     Map<String, Object> body = json == null ? Map.of() : json;
     return GitHubOAuthTokenExchange.exchange(
-        mockEnabled,
+        githubOAuth.mockMode(),
         githubOAuth,
         codeStore,
         tokenStore,
@@ -171,7 +160,7 @@ public class GitHubOAuthEmulatorController {
   @ResponseBody
   public ResponseEntity<?> user(
       @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-    if (!mockEnabled) {
+    if (!githubOAuth.mockMode()) {
       return ResponseEntity.notFound().build();
     }
     String token = bearerToken(authorization);

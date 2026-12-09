@@ -11,10 +11,12 @@ import com.kholodilin.repogrowth.credentials.model.UserCredentialMetadata;
 import com.kholodilin.repogrowth.credentials.repository.CredentialJdbcRepository;
 import java.time.*;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+@RequiredArgsConstructor
 @Service
 @ConditionalOnProperty(name = "rgm.credentials.enabled", havingValue = "true")
 public class CredentialVault {
@@ -38,19 +40,6 @@ public class CredentialVault {
   private final CredentialEncryption encryption;
   private final CredentialVaultSettings settings;
   private final Clock clock;
-
-  public CredentialVault(
-      CredentialJdbcRepository credentials,
-      TransactionTemplate tx,
-      CredentialVaultSettings settings,
-      CredentialEncryption encryption,
-      Clock clock) {
-    this.tx = tx;
-    this.credentials = credentials;
-    this.settings = settings;
-    this.encryption = encryption;
-    this.clock = clock;
-  }
 
   private ApiException denied() {
     return ApiException.forbidden("Credential assignment is not authorized");

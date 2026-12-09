@@ -22,8 +22,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+@RequiredArgsConstructor
 @Service
 public class SearchQueryService {
 
@@ -37,19 +39,8 @@ public class SearchQueryService {
   private final SearchRuntimeSettings searchSettings;
   private final CollectorSearchSettings rankSort;
 
-  public SearchQueryService(
-      SearchQueryJdbcRepository queryRepository,
-      SearchRunJdbcRepository runRepository,
-      SearchResultJdbcRepository resultRepository,
-      RepositoryService repositoryService,
-      SearchRuntimeSettings searchSettings,
-      CollectorSearchSettings rankSort) {
-    this.queryRepository = queryRepository;
-    this.runRepository = runRepository;
-    this.resultRepository = resultRepository;
-    this.repositoryService = repositoryService;
-    this.searchSettings = searchSettings;
-    this.rankSort = rankSort == null ? new CollectorSearchSettings("best_match", "desc") : rankSort;
+  private CollectorSearchSettings rankSortOrDefault() {
+    return rankSort == null ? new CollectorSearchSettings("best_match", "desc") : rankSort;
   }
 
   public List<SearchQuery> list(long repositoryId) {
@@ -123,7 +114,7 @@ public class SearchQueryService {
     SearchQuery query = getQuery(searchQueryId);
     List<SearchRun> runs = runRepository.snapshots(searchQueryId);
     SearchRun latestSnapshot = runs.isEmpty() ? null : runs.get(runs.size() - 1);
-    String sortMode = chartSortMode(runs, latestSnapshot, rankSort.sortModeLabel());
+    String sortMode = chartSortMode(runs, latestSnapshot, rankSortOrDefault().sortModeLabel());
     // Deltas and best only within the same GitHub sort mode (Best Match vs Stars are not
     // comparable).
     List<SearchRun> comparable =

@@ -7,6 +7,7 @@ import com.kholodilin.collector.util.ScopedIdempotency;
 import com.kholodilin.idempotency.*;
 import com.kholodilin.idempotency.model.IdempotencyKey;
 import com.kholodilin.idempotency.spi.PersistenceStore;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -40,12 +41,14 @@ public class CollectorAcceptanceService {
         request.attemptId());
     try {
       JobAccepted accepted =
-          idempotency
-              .operation(OPERATION)
-              .key(scoped)
-              .request(request)
-              .execute(JobAccepted.class, () -> jobAcceptor.accept(trustedOrigin, key, request))
-              .valueOrThrow();
+          Objects.requireNonNull(
+              idempotency
+                  .operation(OPERATION)
+                  .key(scoped)
+                  .request(request)
+                  .execute(JobAccepted.class, () -> jobAcceptor.accept(trustedOrigin, key, request))
+                  .valueOrThrow(),
+              "accept result");
       log.info(
           "Accept complete origin={} collectorJobId={} jobId={} attemptId={}",
           trustedOrigin,

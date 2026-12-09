@@ -1,5 +1,6 @@
 package com.kholodilin.collector.repository;
 
+import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.InMemoryObservationEntry;
 import com.kholodilin.collector.model.PayloadTooLarge;
 import java.nio.charset.StandardCharsets;
@@ -7,12 +8,13 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import com.kholodilin.collector.model.ExecutionSettings;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
 /** Process-local observation checkpoints for one RUNNING observation job. */
+@RequiredArgsConstructor(onConstructor_ = @Autowired)
 @Repository
 @ConditionalOnProperty(
     name = {
@@ -22,27 +24,33 @@ import org.springframework.stereotype.Repository;
     },
     havingValue = "true")
 public final class InMemoryObservationStore implements ObservationStore {
-  private final int maximum;
+  private final ExecutionSettings settings;
   private final Clock clock;
+  private Integer maximumOverride;
   private final ConcurrentHashMap<Long, ConcurrentHashMap<String, InMemoryObservationEntry>> byJob =
       new ConcurrentHashMap<>();
   private final ConcurrentHashMap<Long, Instant> first = new ConcurrentHashMap<>();
   private final ConcurrentHashMap<Long, Object> locks = new ConcurrentHashMap<>();
 
-  @Autowired
-  public InMemoryObservationStore(ExecutionSettings settings, Clock clock) {
-    this(settings.maximumPayloadBytes() - 512, clock);
-  }
-
   public InMemoryObservationStore(int maximum) {
-    this(maximum, Clock.systemUTC());
+    this(null, Clock.systemUTC());
+    if (maximum < 256)
+      throw new IllegalArgumentException("Observation maximum must be at least 256 bytes");
+    this.maximumOverride = maximum;
   }
 
   public InMemoryObservationStore(int maximum, Clock clock) {
+    this(null, clock);
     if (maximum < 256)
       throw new IllegalArgumentException("Observation maximum must be at least 256 bytes");
-    this.maximum = maximum;
-    this.clock = Objects.requireNonNull(clock);
+    this.maximumOverride = maximum;
+  }
+
+  private int maximum() {
+    if (maximumOverride != null) {
+      return maximumOverride;
+    }
+    return settings.maximumPayloadBytes() - 512;
   }
 
   private static String requireKey(String key) {
@@ -73,7 +81,7 @@ public final class InMemoryObservationStore implements ObservationStore {
               .filter(e -> !e.getKey().equals(observationKey))
               .mapToLong(e -> e.getValue().bytes())
               .sum();
-      if (existing + bytes > maximum) throw new PayloadTooLarge();
+      if (existing + bytes > maximum()) throw new PayloadTooLarge();
       Instant at = clock.instant();
       map.put(observationKey, new InMemoryObservationEntry(payload, bytes, at));
       first.putIfAbsent(observationJobId, at);

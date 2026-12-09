@@ -1,6 +1,7 @@
 package com.kholodilin.repogrowth.common.config;
 
 import java.util.function.IntConsumer;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +14,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /** One-shot Liquibase migrate container: apply changelogs then exit. */
+@RequiredArgsConstructor(onConstructor_ = @Autowired)
 @Component
 @Profile("migrate")
 @Order
@@ -21,12 +23,7 @@ public class MigrateExitRunner implements ApplicationRunner {
   private static final Logger log = LoggerFactory.getLogger(MigrateExitRunner.class);
 
   private final ConfigurableApplicationContext context;
-  private final IntConsumer exit;
-
-  @Autowired
-  public MigrateExitRunner(ConfigurableApplicationContext context) {
-    this(context, System::exit);
-  }
+  private IntConsumer exit = System::exit;
 
   MigrateExitRunner(ConfigurableApplicationContext context, IntConsumer exit) {
     this.context = context;

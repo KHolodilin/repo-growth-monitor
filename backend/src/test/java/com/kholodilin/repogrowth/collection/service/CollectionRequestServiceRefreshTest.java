@@ -153,7 +153,8 @@ class CollectionRequestServiceRefreshTest {
             null,
             creation,
             credentialGate);
-    var configured = (CollectorSearchSettings) ReflectionTestUtils.getField(withDefaults, "search");
+    var configured =
+        (CollectorSearchSettings) ReflectionTestUtils.invokeMethod(withDefaults, "searchOrDefault");
     assertThat(configured.sortModeLabel()).isEqualTo("best_match");
   }
 

@@ -3,9 +3,9 @@ package com.kholodilin.collector.integration.github;
 import static com.kholodilin.collector.util.JsonObservationFields.*;
 import static com.kholodilin.collector.util.JsonObservationScalars.*;
 
-import com.kholodilin.collector.model.github.IssuePullActor;
 import com.kholodilin.collector.model.github.IssueObservation;
 import com.kholodilin.collector.model.github.IssuePage;
+import com.kholodilin.collector.model.github.IssuePullActor;
 import com.kholodilin.collector.model.github.PullObservation;
 import com.kholodilin.collector.model.github.PullPage;
 import java.time.Instant;

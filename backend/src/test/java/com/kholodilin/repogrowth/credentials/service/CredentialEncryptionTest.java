@@ -55,16 +55,18 @@ class CredentialEncryptionTest {
   void rejectsMalformedAndWrongSizedKeys() {
     assertThatThrownBy(() ->
             new CredentialEncryption(
-                new CredentialVaultSettings(true, "bad", Map.of("bad", "!!!"), null)))
+                    new CredentialVaultSettings(true, "bad", Map.of("bad", "!!!"), null))
+                .encrypt("ref", 1, "token"))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("encoding");
     assertThatThrownBy(() ->
             new CredentialEncryption(
-                new CredentialVaultSettings(
-                    true,
-                    "short",
-                    Map.of("short", Base64.getEncoder().encodeToString(new byte[16])),
-                    null)))
+                    new CredentialVaultSettings(
+                        true,
+                        "short",
+                        Map.of("short", Base64.getEncoder().encodeToString(new byte[16])),
+                        null))
+                .encrypt("ref", 1, "token"))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("AES-256");
   }

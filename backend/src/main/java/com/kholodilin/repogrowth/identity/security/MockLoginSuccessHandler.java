@@ -1,6 +1,7 @@
 package com.kholodilin.repogrowth.identity.security;
 
 import com.kholodilin.repogrowth.identity.service.AdminOwnerService;
+import jakarta.annotation.PostConstruct;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -8,19 +9,20 @@ import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 import org.springframework.stereotype.Component;
 
+@RequiredArgsConstructor
 @Component
 public class MockLoginSuccessHandler extends SavedRequestAwareAuthenticationSuccessHandler {
 
   private final Clock clock;
   private final AdminOwnerService adminOwners;
 
-  public MockLoginSuccessHandler(Clock clock, AdminOwnerService adminOwners) {
-    this.clock = clock;
-    this.adminOwners = adminOwners;
+  @PostConstruct
+  void initRedirect() {
     setDefaultTargetUrl("/");
     setAlwaysUseDefaultTargetUrl(false);
   }

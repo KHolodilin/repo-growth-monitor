@@ -4,9 +4,9 @@ import static com.kholodilin.collector.util.JsonObservationFields.*;
 import static com.kholodilin.collector.util.JsonObservationScalars.*;
 
 import com.kholodilin.collector.model.IncompleteObservationException;
-import com.kholodilin.collector.model.github.TrafficPrivateVisibility;
 import com.kholodilin.collector.model.github.PopularSources;
 import com.kholodilin.collector.model.github.SearchObservation;
+import com.kholodilin.collector.model.github.TrafficPrivateVisibility;
 import com.kholodilin.collector.model.github.TrafficSeries;
 import java.time.LocalDate;
 import java.util.ArrayList;

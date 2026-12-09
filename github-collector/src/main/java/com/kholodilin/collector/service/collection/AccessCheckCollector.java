@@ -39,7 +39,6 @@ public final class AccessCheckCollector {
   private final ObservationCheckpoint checkpoint;
   private final AssignedGithubClient github;
 
-
   /**
    * Fills {@link CollectionDraft#accessCheck} for the assigned owner login in {@code
    * job.parameters().query()}.

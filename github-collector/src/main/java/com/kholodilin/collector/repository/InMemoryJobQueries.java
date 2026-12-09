@@ -80,29 +80,27 @@ public final class InMemoryJobQueries {
   }
 
   public boolean archiveDelivered() {
-    return store.locked(
-        () -> {
-          for (InMemoryQueuedJob job : store.jobs()) {
-            if (job.deliveryState == DeliveryState.DELIVERED && job.state.isTerminal()) {
-              return store.remove(job);
-            }
-          }
-          return false;
-        });
+    return store.locked(() -> {
+      for (InMemoryQueuedJob job : store.jobs()) {
+        if (job.deliveryState == DeliveryState.DELIVERED && job.state.isTerminal()) {
+          return store.remove(job);
+        }
+      }
+      return false;
+    });
   }
 
   public boolean archive(long jobId, long expectedGeneration) {
-    return store.locked(
-        () -> {
-          InMemoryQueuedJob job = store.findById(jobId);
-          if (job == null || job.generation.get() != expectedGeneration) {
-            return false;
-          }
-          if (!job.state.isTerminal() || job.deliveryState != DeliveryState.DELIVERED) {
-            return false;
-          }
-          return store.remove(job);
-        });
+    return store.locked(() -> {
+      InMemoryQueuedJob job = store.findById(jobId);
+      if (job == null || job.generation.get() != expectedGeneration) {
+        return false;
+      }
+      if (!job.state.isTerminal() || job.deliveryState != DeliveryState.DELIVERED) {
+        return false;
+      }
+      return store.remove(job);
+    });
   }
 
   public Optional<Stored> find(UUID publicId) {

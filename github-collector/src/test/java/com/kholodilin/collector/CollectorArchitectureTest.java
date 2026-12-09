@@ -492,7 +492,10 @@ class CollectorArchitectureTest {
           .beAnnotatedWith(Repository.class)
           .because("InMemory* stores/ops are public @Repository stereotypes");
 
-  /** Integration Spring beans use {@code @Component} only — never {@code @Service}/{@code @Repository}. */
+  /**
+   * Integration Spring beans use {@code @Component} only — never
+   * {@code @Service}/{@code @Repository}.
+   */
   @ArchTest
   static final ArchRule integrationBeansUseComponentOnly =
       noClasses()
@@ -710,7 +713,8 @@ class CollectorArchitectureTest {
 
   /**
    * GitHub integration collaborators must not {@code new} sibling {@code @Component} types.
-   * Ephemeral carriers such as {@code GitHubActivePermit} stay package-private without a stereotype.
+   * Ephemeral carriers such as {@code GitHubActivePermit} stay package-private without a
+   * stereotype.
    */
   @ArchTest
   static final ArchRule githubIntegrationDoesNotNewSiblingComponents =
@@ -736,7 +740,5 @@ class CollectorArchitectureTest {
                         || target.isAnnotatedWith(Service.class)
                         || target.isAnnotatedWith(Repository.class);
                   }))
-          .because(
-              "github integration injects stereotype collaborators; it does not new them");
-
+          .because("github integration injects stereotype collaborators; it does not new them");
 }

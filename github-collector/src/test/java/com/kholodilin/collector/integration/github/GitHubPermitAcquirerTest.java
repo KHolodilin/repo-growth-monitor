@@ -66,9 +66,11 @@ class GitHubPermitAcquirerTest {
   void mismatchedQuotaKeyIsUnavailableBeforePacing() {
     GitHubBudgetClient budget = mock(GitHubBudgetClient.class);
     GitHubPermitAcquirer acquirer = acquirer(pacer(), budget);
-    assertThatThrownBy(() -> acquirer.acquire("rgm", job, "core", new GitHubQuotaKey("other", "main", "202")))
+    assertThatThrownBy(
+            () -> acquirer.acquire("rgm", job, "core", new GitHubQuotaKey("other", "main", "202")))
         .isInstanceOf(CredentialUnavailableException.class);
-    assertThatThrownBy(() -> acquirer.acquire("rgm", job, "core", new GitHubQuotaKey("rgm", "wrong", "202")))
+    assertThatThrownBy(
+            () -> acquirer.acquire("rgm", job, "core", new GitHubQuotaKey("rgm", "wrong", "202")))
         .isInstanceOf(CredentialUnavailableException.class);
   }
 
@@ -90,13 +92,13 @@ class GitHubPermitAcquirerTest {
   @Test
   void shortOrMissingGrantsCloseTheLocalPermitAndMapToFailures() {
     GitHubBudgetClient nullGrant = mock(GitHubBudgetClient.class);
-    when(nullGrant.post(anyString(), anyString(), any(), eq(GitHubBudgetGrant.class))).thenReturn(null);
+    when(nullGrant.post(anyString(), anyString(), any(), eq(GitHubBudgetGrant.class)))
+        .thenReturn(null);
     assertThatThrownBy(() -> acquirer(pacer(), nullGrant).acquire("rgm", job, "core", key))
         .isInstanceOf(GitHubRequestFailureException.class)
-        .satisfies(
-            error ->
-                assertThat(((GitHubRequestFailureException) error).status())
-                    .isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value()));
+        .satisfies(error ->
+            assertThat(((GitHubRequestFailureException) error).status())
+                .isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value()));
 
     GitHubBudgetClient shortGrant = mock(GitHubBudgetClient.class);
     when(shortGrant.post(anyString(), anyString(), any(), eq(GitHubBudgetGrant.class)))
@@ -105,30 +107,27 @@ class GitHubPermitAcquirerTest {
                 UUID.randomUUID(), Instant.now().plusMillis(100), Instant.now().plusSeconds(5)));
     assertThatThrownBy(() -> acquirer(pacer(), shortGrant).acquire("rgm", job, "core", key))
         .isInstanceOf(GitHubRequestFailureException.class)
-        .satisfies(
-            error ->
-                assertThat(((GitHubRequestFailureException) error).status())
-                    .isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value()));
+        .satisfies(error ->
+            assertThat(((GitHubRequestFailureException) error).status())
+                .isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value()));
 
     GitHubBudgetClient down = mock(GitHubBudgetClient.class);
     when(down.post(anyString(), anyString(), any(), eq(GitHubBudgetGrant.class)))
         .thenThrow(new IllegalStateException("budget down"));
     assertThatThrownBy(() -> acquirer(pacer(), down).acquire("rgm", job, "core", key))
         .isInstanceOf(GitHubRequestFailureException.class)
-        .satisfies(
-            error ->
-                assertThat(((GitHubRequestFailureException) error).status())
-                    .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE.value()));
+        .satisfies(error ->
+            assertThat(((GitHubRequestFailureException) error).status())
+                .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE.value()));
 
     GitHubBudgetClient forbidden = mock(GitHubBudgetClient.class);
     when(forbidden.post(anyString(), anyString(), any(), eq(GitHubBudgetGrant.class)))
         .thenThrow(new GitHubRequestFailureException(HttpStatus.FORBIDDEN.value()));
     assertThatThrownBy(() -> acquirer(pacer(), forbidden).acquire("rgm", job, "core", key))
         .isInstanceOf(GitHubRequestFailureException.class)
-        .satisfies(
-            error ->
-                assertThat(((GitHubRequestFailureException) error).status())
-                    .isEqualTo(HttpStatus.FORBIDDEN.value()));
+        .satisfies(error ->
+            assertThat(((GitHubRequestFailureException) error).status())
+                .isEqualTo(HttpStatus.FORBIDDEN.value()));
   }
 
   @Test

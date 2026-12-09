@@ -11,6 +11,7 @@ import com.kholodilin.repogrowth.common.api.*;
 import com.kholodilin.repogrowth.common.util.ScopedIdempotency;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
+@RequiredArgsConstructor
 @Slf4j
 @Service
 @ConditionalOnProperty(
@@ -28,22 +30,12 @@ public class CollectorResultIngestion {
 
   private final CollectorResultIngestionJdbcRepository ingestion;
   private final TransactionTemplate tx;
+
+  @Qualifier("rgmIdempotency")
   private final IdempotencyService idempotency;
+
   private final CollectorHistoryApplier history;
   private final JsonMapper json;
-
-  public CollectorResultIngestion(
-      CollectorResultIngestionJdbcRepository ingestion,
-      TransactionTemplate tx,
-      @Qualifier("rgmIdempotency") IdempotencyService idempotency,
-      CollectorHistoryApplier history,
-      JsonMapper json) {
-    this.tx = tx;
-    this.ingestion = ingestion;
-    this.idempotency = idempotency;
-    this.history = history;
-    this.json = json;
-  }
 
   public Applied apply(String node, ResultDelivery result) {
     if (json.writeValueAsString(result).getBytes(StandardCharsets.UTF_8).length > 5 * 1024 * 1024)

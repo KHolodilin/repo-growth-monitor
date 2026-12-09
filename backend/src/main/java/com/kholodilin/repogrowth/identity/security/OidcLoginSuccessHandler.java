@@ -4,6 +4,7 @@ import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.model.GitHubOAuthRuntime;
 import com.kholodilin.repogrowth.identity.service.AdminOwnerService;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
+import jakarta.annotation.PostConstruct;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -11,6 +12,7 @@ import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -29,6 +31,7 @@ import org.springframework.stereotype.Component;
  * principal into {@link AppUserPrincipal} using issuer/sub (GitHub uses provider namespace +
  * numeric id).
  */
+@RequiredArgsConstructor
 @Component
 public class OidcLoginSuccessHandler extends SavedRequestAwareAuthenticationSuccessHandler {
 
@@ -38,28 +41,21 @@ public class OidcLoginSuccessHandler extends SavedRequestAwareAuthenticationSucc
   private final UserAccountService users;
   private final AuthProvider provider;
   private final ObjectProvider<GitHubOAuthRuntime> githubOAuth;
+
+  @Value("${auth.oidc.issuer-uri:}")
   private final String oidcIssuerUri;
+
   private final Clock clock;
   private final AdminOwnerService adminOwners;
-  private final SecurityContextRepository securityContextRepository =
-      new HttpSessionSecurityContextRepository();
 
-  public OidcLoginSuccessHandler(
-      UserAccountService users,
-      AuthProvider provider,
-      ObjectProvider<GitHubOAuthRuntime> githubOAuth,
-      @Value("${auth.oidc.issuer-uri:}") String oidcIssuerUri,
-      Clock clock,
-      AdminOwnerService adminOwners) {
-    this.users = users;
-    this.provider = provider;
-    this.githubOAuth = githubOAuth;
-    this.oidcIssuerUri = oidcIssuerUri;
-    this.clock = clock;
-    this.adminOwners = adminOwners;
+  @PostConstruct
+  void initOidcRedirect() {
     setDefaultTargetUrl("/");
     setAlwaysUseDefaultTargetUrl(true);
   }
+
+  private final SecurityContextRepository securityContextRepository =
+      new HttpSessionSecurityContextRepository();
 
   @Override
   protected String determineTargetUrl(

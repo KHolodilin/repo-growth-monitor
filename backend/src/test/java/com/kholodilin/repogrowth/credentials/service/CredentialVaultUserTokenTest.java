@@ -58,7 +58,7 @@ class CredentialVaultUserTokenTest {
     CredentialVaultSettings settings =
         new CredentialVaultSettings(true, "k1", Map.of("k1", encoded), Duration.ofMinutes(5));
     CredentialEncryption encryption = new CredentialEncryption(settings);
-    vault = new CredentialVault(credentials, tx, settings, encryption, clock);
+    vault = new CredentialVault(credentials, tx, encryption, settings, clock);
   }
 
   @Test

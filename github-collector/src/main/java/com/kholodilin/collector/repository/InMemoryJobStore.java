@@ -33,7 +33,8 @@ import tools.jackson.databind.json.JsonMapper;
 @RequiredArgsConstructor
 public final class InMemoryJobStore {
   private final ConcurrentHashMap<Long, InMemoryQueuedJob> jobs = new ConcurrentHashMap<>();
-  private final ConcurrentHashMap<InMemoryJobAttemptKey, Long> byAttempt = new ConcurrentHashMap<>();
+  private final ConcurrentHashMap<InMemoryJobAttemptKey, Long> byAttempt =
+      new ConcurrentHashMap<>();
   private final ConcurrentHashMap<UUID, Long> byPublicId = new ConcurrentHashMap<>();
   private final AtomicLong ids = new AtomicLong();
   private final AtomicLong totalBytes = new AtomicLong();

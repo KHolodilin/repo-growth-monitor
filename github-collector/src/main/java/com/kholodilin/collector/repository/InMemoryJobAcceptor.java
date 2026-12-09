@@ -41,14 +41,13 @@ public final class InMemoryJobAcceptor {
     String digest = InMemoryJobSupport.hash(s.payload(), s.destination(), s.deadline());
     InMemoryJobAttemptKey key = new InMemoryJobAttemptKey(s.origin(), s.attemptId());
     try {
-      return store.locked(
-          () -> {
-            Accepted replay = store.replayIfPresent(key, digest, s.jobId());
-            if (replay != null) {
-              return replay;
-            }
-            return store.insertReady(s, key, digest, requestBytes, settings);
-          });
+      return store.locked(() -> {
+        Accepted replay = store.replayIfPresent(key, digest, s.jobId());
+        if (replay != null) {
+          return replay;
+        }
+        return store.insertReady(s, key, digest, requestBytes, settings);
+      });
     } catch (CapacityExceededException capacity) {
       log.warn(
           "Accept denied: capacity origin={} attemptId={} jobs={} bytes={} message={}",

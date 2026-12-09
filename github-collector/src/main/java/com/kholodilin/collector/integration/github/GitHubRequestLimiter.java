@@ -1,13 +1,12 @@
 package com.kholodilin.collector.integration.github;
 
-
-import com.kholodilin.collector.model.GitHubRequestScope;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.CredentialUnavailableException;
 import com.kholodilin.collector.model.GitHubBudgetGrant;
 import com.kholodilin.collector.model.GitHubQuotaKey;
 import com.kholodilin.collector.model.GitHubRequestFailureException;
+import com.kholodilin.collector.model.GitHubRequestScope;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -19,8 +18,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 
 /**
- * Shared GitHub request gate: local pacing plus one durable cross-node grant per HTTP call.
- * Request scope (origin/job/resource) is bound for the duration of {@link #withRequest}.
+ * Shared GitHub request gate: local pacing plus one durable cross-node grant per HTTP call. Request
+ * scope (origin/job/resource) is bound for the duration of {@link #withRequest}.
  */
 @Slf4j
 @Component

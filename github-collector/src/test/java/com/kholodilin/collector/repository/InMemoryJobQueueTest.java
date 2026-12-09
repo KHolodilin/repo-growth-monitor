@@ -28,11 +28,11 @@ class InMemoryJobQueueTest {
   private MutableClock clock;
   private InMemoryJobQueue queue;
 
-
   private static InMemoryJobQueue queue(
       int maxJobs, long maxQueueBytes, int maxRequestBytes, Clock clock, JsonMapper json) {
-    var settings = new com.kholodilin.collector.model.InMemoryJobQueueSettings(
-        maxJobs, maxQueueBytes, maxRequestBytes);
+    var settings =
+        new com.kholodilin.collector.model.InMemoryJobQueueSettings(
+            maxJobs, maxQueueBytes, maxRequestBytes);
     var store = new InMemoryJobStore(clock, json);
     return new InMemoryJobQueue(
         store,

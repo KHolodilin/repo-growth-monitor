@@ -18,8 +18,10 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.concurrent.atomic.AtomicLong;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+@RequiredArgsConstructor
 @Service
 public class BadgeImageService {
   private final BadgePublicRenderDependencies deps;
@@ -27,19 +29,6 @@ public class BadgeImageService {
   private final LoadingCache<BadgeSvgCacheKey, CachedSvg> badgeSvgCache;
   private final AtomicLong badgesPublicationRevision;
   private final BadgesSettings settings;
-
-  public BadgeImageService(
-      BadgePublicRenderDependencies deps,
-      SvgBadgeRendererRegistry renderers,
-      LoadingCache<BadgeSvgCacheKey, CachedSvg> badgeSvgCache,
-      AtomicLong badgesPublicationRevision,
-      BadgesSettings settings) {
-    this.deps = deps;
-    this.renderers = renderers;
-    this.badgeSvgCache = badgeSvgCache;
-    this.badgesPublicationRevision = badgesPublicationRevision;
-    this.settings = settings;
-  }
 
   public ImageResult image(
       String publicId, BadgeTheme themeOverride, Period periodOverride, boolean trackLoad) {

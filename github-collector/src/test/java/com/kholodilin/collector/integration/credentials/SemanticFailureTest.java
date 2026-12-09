@@ -2,11 +2,11 @@ package com.kholodilin.collector.integration.credentials;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.kholodilin.collector.model.GitHubRequestFailureException;
 import com.kholodilin.collector.model.GitHubAuthenticationFailedException;
 import com.kholodilin.collector.model.GitHubNotFoundException;
 import com.kholodilin.collector.model.GitHubPermissionDeniedException;
 import com.kholodilin.collector.model.GitHubRateLimitedException;
+import com.kholodilin.collector.model.GitHubRequestFailureException;
 import com.kholodilin.collector.model.GitHubResponseTooLargeException;
 import com.kholodilin.collector.model.GitHubSourceException;
 import com.kholodilin.collector.model.GitHubSourceUnavailableException;
@@ -55,6 +55,7 @@ class SemanticFailureTest {
         .isInstanceOf(GitHubResponseTooLargeException.class);
     assertThat(new GitHubRequestFailureException(502, Instant.now()).toSemantic())
         .isInstanceOf(GitHubSourceUnavailableException.class);
-    assertThat(new GitHubRequestFailureException(403).toSemantic()).isInstanceOf(GitHubPermissionDeniedException.class);
+    assertThat(new GitHubRequestFailureException(403).toSemantic())
+        .isInstanceOf(GitHubPermissionDeniedException.class);
   }
 }

@@ -17,4 +17,10 @@
     <Class name="com.kholodilin.collector.service.collection.SearchTaskCollector"/>
     <Bug pattern="EI_EXPOSE_REP2"/>
   </Match>
+  <!-- Shared Jackson collaborator for same-package InMemoryJobQueries; not a mutable DTO leak. -->
+  <Match>
+    <Class name="com.kholodilin.collector.repository.InMemoryJobStore"/>
+    <Method name="json"/>
+    <Bug pattern="EI_EXPOSE_REP"/>
+  </Match>
 </FindBugsFilter>

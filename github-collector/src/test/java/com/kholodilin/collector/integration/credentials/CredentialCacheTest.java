@@ -6,11 +6,11 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.github.benmanes.caffeine.cache.Ticker;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
-import com.kholodilin.collector.model.GitHubRequestFailureException;
 import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.CredentialUnavailableException;
 import com.kholodilin.collector.model.GitHubAuthenticationFailedException;
 import com.kholodilin.collector.model.GitHubPermissionDeniedException;
+import com.kholodilin.collector.model.GitHubRequestFailureException;
 import com.kholodilin.collector.model.GitHubSourceUnavailableException;
 import java.time.*;
 import java.util.*;
@@ -60,7 +60,6 @@ class CredentialCacheTest {
         Duration.ofSeconds(10),
         List.of());
   }
-
 
   static CredentialCache cache(
       CredentialResolver resolver, CredentialSettings settings, Clock clock, Ticker ticker) {

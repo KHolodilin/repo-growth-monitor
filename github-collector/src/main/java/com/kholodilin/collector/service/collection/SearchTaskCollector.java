@@ -33,7 +33,6 @@ public final class SearchTaskCollector {
   private final ObservationCheckpoint checkpoint;
   private final AssignedGithubClient github;
 
-
   /**
    * Fills rankings, total results, tracked position, and public-scope flags on {@code draft} for
    * the assigned search / topic job.

@@ -4,14 +4,14 @@ import com.kholodilin.collector.integration.delivery.ResultDeliveryClient;
 import com.kholodilin.collector.model.DeliveryError;
 import com.kholodilin.collector.model.DeliveryOutcome;
 import com.kholodilin.collector.model.DeliverySettings;
-import com.kholodilin.collector.util.RetryBackoff;
 import com.kholodilin.collector.repository.JobQueue;
+import com.kholodilin.collector.util.RetryBackoff;
 import java.time.Duration;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * Only terminal immutable results are delivered; retrying transport never calls a source collector.

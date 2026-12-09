@@ -41,8 +41,7 @@ public class CollectorDeliveryConfiguration {
   }
 
   @Bean
-  DeliverySettings deliverySettings(
-      DeliveryProperties properties, CredentialSettings credentials) {
+  DeliverySettings deliverySettings(DeliveryProperties properties, CredentialSettings credentials) {
     DeliverySettings delivery = properties.toSettings();
     requireLeaseExceedsTimeouts(delivery, credentials);
     return delivery;

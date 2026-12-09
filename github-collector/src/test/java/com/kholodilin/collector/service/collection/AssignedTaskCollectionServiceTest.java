@@ -21,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
 import tools.jackson.databind.json.JsonMapper;
 
 class AssignedTaskCollectionServiceTest {
@@ -43,6 +44,7 @@ class AssignedTaskCollectionServiceTest {
         new com.kholodilin.collector.integration.github.ContentObservationMapping(),
         new com.kholodilin.collector.integration.github.TrafficSearchObservationMapping());
   }
+
   AssignedGithubClient github =
       new AssignedGithubClient(reader, properties, observationMapper(), json);
   Map<String, String> fixtures = new ConcurrentHashMap<>();
@@ -197,10 +199,15 @@ class AssignedTaskCollectionServiceTest {
     // Placeholder dispatcher; replaced after service construction is impossible with finals.
     // Build handlers via a two-phase approach using TaskTypeDispatcher manual API:
     TaskTypeDispatcher dispatcher = new TaskTypeDispatcher();
+    @SuppressWarnings("unchecked")
+    ObjectProvider<TaskTypeDispatcher> dispatcherProvider = mock(ObjectProvider.class);
+    when(dispatcherProvider.getObject()).thenReturn(dispatcher);
     AssignedTaskCollectionService service =
-        new AssignedTaskCollectionService(checkpoint, github, assembler, dispatcher);
+        new AssignedTaskCollectionService(checkpoint, github, assembler, dispatcherProvider);
     dispatcher
-        .put(com.kholodilin.collector.contracts.CollectorProtocol.TaskType.STATS, service::collectStats)
+        .put(
+            com.kholodilin.collector.contracts.CollectorProtocol.TaskType.STATS,
+            service::collectStats)
         .put(
             com.kholodilin.collector.contracts.CollectorProtocol.TaskType.GROWTH_EVENTS,
             service::collectGrowthEvents)
@@ -386,8 +393,7 @@ class AssignedTaskCollectionServiceTest {
             maximumPages,
             5 * 1024 * 1024);
     return newCollector(
-        checkpoint,
-        new AssignedGithubClient(reader, settings, observationMapper(), json));
+        checkpoint, new AssignedGithubClient(reader, settings, observationMapper(), json));
   }
 
   @Test

@@ -6,10 +6,12 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
+@RequiredArgsConstructor
 @Service
 @ConditionalOnProperty(name = "auth.provider", havingValue = "github")
 @ConditionalOnProperty(name = "auth.github.mode", havingValue = "mock")
@@ -28,18 +30,9 @@ public final class GitHubOAuthCodeStore {
 
   private final ConcurrentHashMap<String, IssuedCode> codes = new ConcurrentHashMap<>();
   private final Clock clock;
+
+  @Value("${auth.github.mock-code-ttl:10m}")
   private final Duration ttl;
-
-  @Autowired
-  public GitHubOAuthCodeStore(Clock clock) {
-    this(clock, Duration.ofMinutes(10));
-  }
-
-  /** For unit tests that need a custom TTL; Spring uses the {@code Clock}-only constructor. */
-  public GitHubOAuthCodeStore(Clock clock, Duration ttl) {
-    this.clock = clock;
-    this.ttl = ttl;
-  }
 
   public String issue(
       String clientId,

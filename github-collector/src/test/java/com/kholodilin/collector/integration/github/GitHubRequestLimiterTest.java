@@ -4,6 +4,7 @@ import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.kholodilin.collector.configuration.NoRedirectRestClient;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.CredentialSettings;
@@ -12,7 +13,6 @@ import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.GitHubQuotaKey;
 import com.kholodilin.collector.model.GitHubRequestFailureException;
 import com.kholodilin.collector.model.PacingSettings;
-import com.kholodilin.collector.configuration.NoRedirectRestClient;
 import com.kholodilin.collector.util.GitHubHttp;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
@@ -125,28 +125,29 @@ class GitHubRequestLimiterTest {
   }
 
   private <T> T scoped(
-      GitHubRequestLimiter limiter, String origin, String resource, Function<GitHubRequestLimiter, T> work) {
+      GitHubRequestLimiter limiter,
+      String origin,
+      String resource,
+      Function<GitHubRequestLimiter, T> work) {
     return limiter.withRequest(origin, job, resource, () -> work.apply(limiter));
   }
 
   @Test
   void unsupportedResourceAndUnknownOriginFailClosed() {
     GitHubRequestLimiter limiter = limiter(settings());
-    assertThatThrownBy(
-            () ->
-                scoped(
-                    limiter,
-                    "rgm",
-                    "actions",
-                    gate -> gate.acquire(new GitHubQuotaKey("rgm", "main", "202"))))
+    assertThatThrownBy(() ->
+            scoped(
+                limiter,
+                "rgm",
+                "actions",
+                gate -> gate.acquire(new GitHubQuotaKey("rgm", "main", "202"))))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(
-            () ->
-                scoped(
-                    limiter,
-                    "missing",
-                    "core",
-                    gate -> gate.acquire(new GitHubQuotaKey("missing", "main", "202"))))
+    assertThatThrownBy(() ->
+            scoped(
+                limiter,
+                "missing",
+                "core",
+                gate -> gate.acquire(new GitHubQuotaKey("missing", "main", "202"))))
         .isInstanceOf(CredentialUnavailableException.class);
   }
 
@@ -196,13 +197,12 @@ class GitHubRequestLimiterTest {
         });
     server.start();
     GitHubRequestLimiter limiter = limiter(settings());
-    assertThatThrownBy(
-            () ->
-                scoped(
-                    limiter,
-                    "rgm",
-                    "core",
-                    gate -> gate.acquire(new GitHubQuotaKey("rgm", "main", "202"))))
+    assertThatThrownBy(() ->
+            scoped(
+                limiter,
+                "rgm",
+                "core",
+                gate -> gate.acquire(new GitHubQuotaKey("rgm", "main", "202"))))
         .isInstanceOf(GitHubRequestFailureException.class);
 
     server.stop(0);

@@ -8,11 +8,14 @@ import com.kholodilin.repogrowth.collection.util.GitHubBudgetCooldownPolicy;
 import com.kholodilin.repogrowth.credentials.service.CredentialVault;
 import java.time.*;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** Central, durable quota authority. A node restart never replenishes the shared budget. */
+@RequiredArgsConstructor(onConstructor_ = @Autowired)
 @Service
 @ConditionalOnProperty(name = "rgm.credentials.enabled", havingValue = "true")
 public class SharedGitHubBudget {
@@ -33,16 +36,10 @@ public class SharedGitHubBudget {
   private final GitHubBudgetSettings settings;
   private final Clock clock;
 
-  @org.springframework.beans.factory.annotation.Autowired(required = false)
+  @Autowired(required = false)
   private io.micrometer.core.instrument.MeterRegistry metrics;
 
-  private void decision(String resource, String decision) {
-    if (metrics != null)
-      metrics
-          .counter("rgm.github.budget.decisions", "resource", resource, "decision", decision)
-          .increment();
-  }
-
+  /** Test convenience: default budget settings and UTC clock. */
   public SharedGitHubBudget(
       GitHubBudgetJdbcRepository budgets, TransactionTemplate tx, CredentialVault vault) {
     this(
@@ -53,18 +50,11 @@ public class SharedGitHubBudget {
         Clock.systemUTC());
   }
 
-  @org.springframework.beans.factory.annotation.Autowired
-  public SharedGitHubBudget(
-      GitHubBudgetJdbcRepository budgets,
-      TransactionTemplate tx,
-      CredentialVault vault,
-      GitHubBudgetSettings settings,
-      Clock clock) {
-    this.tx = tx;
-    this.budgets = budgets;
-    this.vault = vault;
-    this.settings = settings;
-    this.clock = clock;
+  private void decision(String resource, String decision) {
+    if (metrics != null)
+      metrics
+          .counter("rgm.github.budget.decisions", "resource", resource, "decision", decision)
+          .increment();
   }
 
   public Grant acquire(String node, Acquisition request) {

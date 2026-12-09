@@ -7,7 +7,7 @@ import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.GitHubSourceUnavailableException;
 import com.kholodilin.collector.util.GitHubHttp;
 import java.net.URI;
-import java.util.Objects;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.*;
@@ -16,6 +16,7 @@ import org.springframework.web.client.RestClient;
 import tools.jackson.databind.*;
 
 /** GitHub HTTP observation fetch and response projection. No local storage. */
+@RequiredArgsConstructor
 @Component
 @ConditionalOnProperty(
     name = {
@@ -26,23 +27,13 @@ import tools.jackson.databind.*;
     havingValue = "true")
 public final class GitHubSourceReader {
   private final ExecutionSettings properties;
+
+  @Qualifier(CollectorRestClientConfiguration.GITHUB_API_REST_CLIENT)
   private final RestClient client;
+
   private final CredentialedGitHubRequest requests;
   private final GitHubResponseExchange exchange;
   private final GitHubRequestLimiter limiter;
-
-  public GitHubSourceReader(
-      ExecutionSettings properties,
-      @Qualifier(CollectorRestClientConfiguration.GITHUB_API_REST_CLIENT) RestClient client,
-      CredentialedGitHubRequest requests,
-      GitHubResponseExchange exchange,
-      GitHubRequestLimiter limiter) {
-    this.properties = Objects.requireNonNull(properties);
-    this.client = Objects.requireNonNull(client);
-    this.requests = Objects.requireNonNull(requests);
-    this.exchange = Objects.requireNonNull(exchange);
-    this.limiter = Objects.requireNonNull(limiter);
-  }
 
   public JsonNode fetch(
       String trustedOrigin,
@@ -70,14 +61,12 @@ public final class GitHubSourceReader {
                           .method(HttpMethod.valueOf(method))
                           .uri(
                               URI.create(
-                                  properties.apiBaseUrl().toString().replaceAll("/+$", "")
-                                      + path))
-                          .headers(
-                              h -> {
-                                h.setBearerAuth(token);
-                                h.set(HttpHeaders.ACCEPT, GitHubHttp.ACCEPT_JSON);
-                                h.set(GitHubHttp.API_VERSION_HEADER, GitHubHttp.API_VERSION);
-                              })
+                                  properties.apiBaseUrl().toString().replaceAll("/+$", "") + path))
+                          .headers(h -> {
+                            h.setBearerAuth(token);
+                            h.set(HttpHeaders.ACCEPT, GitHubHttp.ACCEPT_JSON);
+                            h.set(GitHubHttp.API_VERSION_HEADER, GitHubHttp.API_VERSION);
+                          })
                           .contentType(MediaType.APPLICATION_JSON);
                   if (body != null) {
                     request.body(body);

@@ -36,25 +36,22 @@ public final class GitHubPermitAcquirer {
   private final ExecutionSettings execution;
 
   /** Local pace hold plus durable grant; caller activates the shared permit. */
-  public record Acquired(
-      GitHubBudgetGrant grant, CredentialedGitHubRequest.Permit local) {}
+  public record Acquired(GitHubBudgetGrant grant, CredentialedGitHubRequest.Permit local) {}
 
-  public Acquired acquire(
-      String origin, JobRequest job, String resource, GitHubQuotaKey key) {
+  public Acquired acquire(String origin, JobRequest job, String resource, GitHubQuotaKey key) {
     validate(origin, job, key);
     var local =
         pacer
             .tryAcquire(origin + ":" + key.quotaIdentity(), resource)
-            .orElseThrow(
-                () -> {
-                  log.warn(
-                      "GitHub local pace denied origin={} resource={} quotaIdentity={}",
-                      origin,
-                      resource,
-                      key.quotaIdentity());
-                  return new GitHubRequestFailureException(
-                      HttpStatus.TOO_MANY_REQUESTS.value(), Instant.now().plusSeconds(3));
-                });
+            .orElseThrow(() -> {
+              log.warn(
+                  "GitHub local pace denied origin={} resource={} quotaIdentity={}",
+                  origin,
+                  resource,
+                  key.quotaIdentity());
+              return new GitHubRequestFailureException(
+                  HttpStatus.TOO_MANY_REQUESTS.value(), Instant.now().plusSeconds(3));
+            });
     try {
       GitHubBudgetGrant grant = requestGrant(origin, job, resource);
       requireUsable(grant);

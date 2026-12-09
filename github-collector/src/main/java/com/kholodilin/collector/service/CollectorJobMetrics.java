@@ -1,9 +1,8 @@
 package com.kholodilin.collector.service;
 
+import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
-
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Per-node accept counters. Controllers/services record; the configuration layer binds these values

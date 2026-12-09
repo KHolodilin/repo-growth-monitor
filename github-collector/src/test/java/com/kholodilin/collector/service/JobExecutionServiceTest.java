@@ -63,7 +63,6 @@ class JobExecutionServiceTest {
           UUID.randomUUID(),
           0);
 
-
   JobPollExecutor pollExecutor() {
     return new JobPollExecutor(queue, collector, properties, RETRY, json, CLOCK);
   }
@@ -198,8 +197,7 @@ class JobExecutionServiceTest {
           return Snapshot.of(
               CLOCK.instant(), true, Map.of(), null, List.of(), List.of(), List.of(), null, null);
         });
-    try (var executor =
-        execution(shortLease, controllable)) {
+    try (var executor = execution(shortLease, controllable)) {
       executor.poll("worker");
     }
     verify(queue, atLeast(2)).renew(lease, shortLease.lease());
@@ -216,8 +214,7 @@ class JobExecutionServiceTest {
           return Snapshot.of(
               CLOCK.instant(), true, Map.of(), null, List.of(), List.of(), List.of(), null, null);
         });
-    try (var executor =
-        execution(shortLease, controllable)) {
+    try (var executor = execution(shortLease, controllable)) {
       executor.poll("worker");
     }
     verify(queue, never()).complete(any(), any(), any(), any(), anyString());
@@ -247,8 +244,7 @@ class JobExecutionServiceTest {
       when(queue.claim(anyString(), any())).thenReturn(Optional.of(lease));
       when(queue.renew(any(), any())).thenReturn(true);
       when(collector.collect(any(CollectionContext.class), eq(job))).thenThrow(error);
-      try (var executor =
-          execution()) {
+      try (var executor = execution()) {
         executor.poll("worker");
       }
       verify(queue).complete(eq(lease), eq(LocalJobState.FAILED), any(), any(), contains(code));
@@ -264,8 +260,7 @@ class JobExecutionServiceTest {
       when(queue.claim(anyString(), any())).thenReturn(Optional.of(lease));
       when(queue.renew(any(), any())).thenReturn(true);
       when(collector.collect(any(CollectionContext.class), eq(job))).thenThrow(error);
-      try (var executor =
-          execution()) {
+      try (var executor = execution()) {
         executor.poll("worker");
       }
       verify(queue)
@@ -487,8 +482,7 @@ class JobExecutionServiceTest {
         new RetrySettings(5, Duration.ofSeconds(5), Duration.ofMinutes(5), 2.0, 0);
     when(collector.collect(any(CollectionContext.class), eq(job)))
         .thenThrow(new GitHubSourceUnavailableException());
-    try (var executor =
-        execution(deterministic, fixed)) {
+    try (var executor = execution(deterministic, fixed)) {
       executor.poll("worker");
     }
     verify(queue).retry(eq(lease), eq(now.plusSeconds(5)), eq(true));

@@ -4,6 +4,7 @@ import com.kholodilin.repogrowth.traffic.model.TrafficSettings;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
@@ -11,18 +12,11 @@ import org.springframework.stereotype.Service;
  * in the same list as a visitor reading the README. Paths under the repository tabs are treated as
  * service traffic: they are still stored, but hidden unless asked for.
  */
+@RequiredArgsConstructor
 @Service
 public class ServicePathClassifier {
 
-  private final Set<String> serviceSegments;
-
-  public ServicePathClassifier(TrafficSettings settings) {
-    this.serviceSegments =
-        settings.servicePaths().stream()
-            .map(segment -> segment.replace("/", "").toLowerCase(Locale.ROOT))
-            .filter(segment -> !segment.isEmpty())
-            .collect(Collectors.toUnmodifiableSet());
-  }
+  private final TrafficSettings settings;
 
   public boolean isServicePath(String path) {
     if (path == null) {
@@ -34,6 +28,13 @@ public class ServicePathClassifier {
     if (segments.length < 4) {
       return false;
     }
-    return serviceSegments.contains(segments[3].toLowerCase(Locale.ROOT));
+    return serviceSegments().contains(segments[3].toLowerCase(Locale.ROOT));
+  }
+
+  private Set<String> serviceSegments() {
+    return settings.servicePaths().stream()
+        .map(segment -> segment.replace("/", "").toLowerCase(Locale.ROOT))
+        .filter(segment -> !segment.isEmpty())
+        .collect(Collectors.toUnmodifiableSet());
   }
 }

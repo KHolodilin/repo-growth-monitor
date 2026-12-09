@@ -1058,8 +1058,10 @@ class BackendArchitectureTest {
               "java..",
               "org.slf4j..",
               "io.micrometer..",
+              "jakarta.annotation..",
               "jakarta.servlet..",
               "org.springframework..",
+              "lombok..",
               LOGGING,
               API,
               MODEL);

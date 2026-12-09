@@ -7,6 +7,7 @@ import com.kholodilin.repogrowth.collection.model.RecoverySettings;
 import com.kholodilin.repogrowth.collection.repository.AssignmentRecoveryJdbcRepository;
 import java.time.*;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -16,6 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
  * RGM-owned atomic reassignment. A network failure alone must never call this without policy
  * evaluation.
  */
+@RequiredArgsConstructor
 @Service
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
 public class AssignmentRecovery {
@@ -27,21 +29,6 @@ public class AssignmentRecovery {
   private final RecoverySettings recoverySettings;
   private final JsonMapper json;
   private final LegacyCollectionRunFinalizer legacyRuns;
-
-  public AssignmentRecovery(
-      AssignmentRecoveryJdbcRepository recovery,
-      TransactionTemplate tx,
-      OrchestrationSettings settings,
-      RecoverySettings recoverySettings,
-      JsonMapper json,
-      LegacyCollectionRunFinalizer legacyRuns) {
-    this.tx = tx;
-    this.recovery = recovery;
-    this.settings = settings;
-    this.recoverySettings = recoverySettings;
-    this.json = json;
-    this.legacyRuns = legacyRuns;
-  }
 
   public Reassigned reassign(UUID jobId, UUID expectedAttempt, String targetNode) {
     return tx.execute(status -> {

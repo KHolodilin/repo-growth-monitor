@@ -4,6 +4,8 @@ import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import java.io.IOException;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.*;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -13,21 +15,19 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Configured node endpoints only; all calls run outside product transactions. */
+@RequiredArgsConstructor(onConstructor_ = @Autowired)
 @Component
 @ConditionalOnProperty(name = "rgm.orchestration.recovery.enabled", havingValue = "true")
 public final class CollectorNodeClient {
   private final OrchestrationSettings settings;
-  private final RestClient client;
   private final JsonMapper json;
+  private volatile RestClient client;
 
-  public CollectorNodeClient(OrchestrationSettings settings, JsonMapper json) {
-    this(settings, restClient(settings), json);
-  }
-
+  /** Test seam: inject a prepared {@link RestClient}. */
   CollectorNodeClient(OrchestrationSettings settings, RestClient client, JsonMapper json) {
     this.settings = settings;
-    this.client = client;
     this.json = json;
+    this.client = client;
   }
 
   static RestClient restClient(OrchestrationSettings settings) {
@@ -45,12 +45,25 @@ public final class CollectorNodeClient {
     return RestClient.builder().requestFactory(factory).build();
   }
 
+  private RestClient client() {
+    RestClient local = client;
+    if (local != null) {
+      return local;
+    }
+    synchronized (this) {
+      if (client == null) {
+        client = restClient(settings);
+      }
+      return client;
+    }
+  }
+
   private <T> Optional<T> get(String node, String endpoint, String path, Class<T> type) {
     var configured = settings.trusted(node, endpoint);
     if (configured.serviceToken() == null || configured.serviceToken().isBlank())
       throw new IllegalStateException("Node authentication unavailable");
     try {
-      return client
+      return client()
           .get()
           .uri(endpoint + path)
           .headers(h -> h.setBearerAuth(configured.serviceToken()))
@@ -96,7 +109,7 @@ public final class CollectorNodeClient {
   public void confirm(String node, String endpoint, UUID id, UUID eventId) {
     var configured = settings.trusted(node, endpoint);
     try {
-      client
+      client()
           .post()
           .uri(endpoint + "/internal/v1/jobs/" + id + "/delivery/ack")
           .headers(h -> h.setBearerAuth(configured.serviceToken()))

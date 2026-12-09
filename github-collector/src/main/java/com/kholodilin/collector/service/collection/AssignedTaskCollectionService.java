@@ -31,10 +31,10 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.TreeMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
@@ -60,7 +60,7 @@ public final class AssignedTaskCollectionService {
   private final ObservationCheckpoint checkpoint;
   private final AssignedGithubClient github;
   private final CollectionSnapshotAssembler snapshots;
-  private final TaskTypeDispatcher dispatcher;
+  private final ObjectProvider<TaskTypeDispatcher> dispatcher;
 
   private static final class TrafficAcc {
     Long views;
@@ -80,7 +80,7 @@ public final class AssignedTaskCollectionService {
     try {
       CollectionDraft draft = new CollectionDraft();
       draft.sourceWindowPages = github.maximumPages();
-      dispatcher.dispatch(context, origin, job, draft);
+      dispatcher.getObject().dispatch(context, origin, job, draft);
       Snapshot snapshot = snapshots.toSnapshot(context, draft);
       log.info("Assigned collect complete type={} repository={}", job.type(), repositoryId);
       return snapshot;

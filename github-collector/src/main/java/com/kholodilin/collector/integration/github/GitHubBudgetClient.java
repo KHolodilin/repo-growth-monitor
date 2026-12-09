@@ -5,8 +5,8 @@ import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.CredentialUnavailableException;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 /** HTTP client for RGM durable GitHub-budget acquire/report endpoints. */
+@RequiredArgsConstructor
 @Slf4j
 @Component
 @ConditionalOnProperty(
@@ -26,14 +27,9 @@ import org.springframework.web.client.RestClient;
     havingValue = "true")
 public final class GitHubBudgetClient {
   private final CredentialSettings settings;
-  private final RestClient client;
 
-  public GitHubBudgetClient(
-      CredentialSettings settings,
-      @Qualifier(CollectorRestClientConfiguration.CREDENTIAL_REST_CLIENT) RestClient client) {
-    this.settings = Objects.requireNonNull(settings, "settings");
-    this.client = Objects.requireNonNull(client, "client");
-  }
+  @Qualifier(CollectorRestClientConfiguration.CREDENTIAL_REST_CLIENT)
+  private final RestClient client;
 
   public CredentialSettings.Origin authority(String origin) {
     return settings.origins().stream()
@@ -54,13 +50,12 @@ public final class GitHubBudgetClient {
           .headers(h -> h.setBearerAuth(authority.serviceToken()))
           .contentType(MediaType.APPLICATION_JSON)
           .body(body)
-          .exchange(
-              (request, response) -> {
-                if (!response.getStatusCode().is2xxSuccessful()) {
-                  throw new CredentialUnavailableException();
-                }
-                return type == Void.class ? null : response.bodyTo(type);
-              });
+          .exchange((request, response) -> {
+            if (!response.getStatusCode().is2xxSuccessful()) {
+              throw new CredentialUnavailableException();
+            }
+            return type == Void.class ? null : response.bodyTo(type);
+          });
     } catch (RuntimeException error) {
       log.warn("GitHub budget {} denied origin={} reason={}", action, origin, error.toString());
       throw new CredentialUnavailableException();

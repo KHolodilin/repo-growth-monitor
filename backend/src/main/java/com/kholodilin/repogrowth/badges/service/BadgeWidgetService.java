@@ -15,19 +15,15 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /** Serves the public HTML widget for Top repositories badges (iframe embed path). */
+@RequiredArgsConstructor
 @Service
 public class BadgeWidgetService {
   private final BadgePublicRenderDependencies deps;
   private final TopRepositoriesHtmlRenderer htmlRenderer;
-
-  public BadgeWidgetService(
-      BadgePublicRenderDependencies deps, TopRepositoriesHtmlRenderer htmlRenderer) {
-    this.deps = deps;
-    this.htmlRenderer = htmlRenderer;
-  }
 
   public WidgetResult widget(
       String publicId, BadgeTheme themeOverride, Period periodOverride, boolean trackLoad) {

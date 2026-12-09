@@ -1,6 +1,5 @@
 package com.kholodilin.collector.integration.github;
 
-import com.kholodilin.collector.model.GitHubRequestFailureException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -10,8 +9,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
-import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.ExecutionSettings;
+import com.kholodilin.collector.model.GitHubRequestFailureException;
 import com.kholodilin.collector.util.GitHubHttp;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;

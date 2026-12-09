@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -19,30 +20,23 @@ import org.springframework.stereotype.Service;
  * Mock login catalog backed by the mock-only {@code demo_mock_login} table (SQL demo fixtures).
  * There is no second editable YAML source of truth.
  */
+@RequiredArgsConstructor(onConstructor_ = @Autowired)
 @Service
 public final class MockUserCatalog {
 
   public static final String ISSUER = "mock";
 
+  private final AuthSettings settings;
   private final UserAccountService users;
-  private final boolean mockEnabled;
   private final JdbcClient jdbc;
-  private final Map<String, MockUserDefinition> fixed;
+  private Map<String, MockUserDefinition> fixed;
   private volatile Map<String, MockUserDefinition> byUsername;
-
-  @Autowired
-  public MockUserCatalog(AuthSettings settings, UserAccountService users, JdbcClient jdbc) {
-    this.users = users;
-    this.mockEnabled = settings.mock();
-    this.jdbc = jdbc;
-    this.fixed = null;
-  }
 
   /** Test seam: fixed in-memory definitions without JDBC. */
   MockUserCatalog(
       AuthSettings settings, UserAccountService users, Map<String, MockUserDefinition> fixed) {
+    this.settings = settings;
     this.users = users;
-    this.mockEnabled = settings.mock();
     this.jdbc = null;
     this.fixed = Map.copyOf(fixed);
     this.byUsername = this.fixed;
@@ -68,7 +62,7 @@ public final class MockUserCatalog {
   }
 
   public void syncMissingUsers() {
-    if (!mockEnabled) {
+    if (!settings.mock()) {
       return;
     }
     for (MockUserDefinition definition : catalog().values()) {

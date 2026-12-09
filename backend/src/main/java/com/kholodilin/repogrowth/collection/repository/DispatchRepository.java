@@ -1,6 +1,5 @@
 package com.kholodilin.repogrowth.collection.repository;
 
-import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.collection.model.DispatchClaim;
 import com.kholodilin.repogrowth.collection.model.DispatchError;
 import com.kholodilin.repogrowth.collection.model.DispatchSendResult;

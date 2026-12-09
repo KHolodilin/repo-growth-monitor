@@ -4,7 +4,7 @@ import com.kholodilin.collector.configuration.CollectorRestClientConfiguration;
 import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.DeliveryOutcome;
 import com.kholodilin.collector.model.DeliverySettings;
-import java.util.Objects;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -18,6 +18,7 @@ import org.springframework.web.client.RestClient;
  * followed; the service credential is sent only to the configured endpoint. Transport details stay
  * here: callers receive a {@link DeliveryOutcome}.
  */
+@RequiredArgsConstructor
 @Component
 @Slf4j
 @ConditionalOnProperty(
@@ -30,16 +31,9 @@ import org.springframework.web.client.RestClient;
 public final class ResultDeliveryClient {
   private final DeliverySettings delivery;
   private final CredentialSettings credentials;
-  private final RestClient client;
 
-  public ResultDeliveryClient(
-      DeliverySettings delivery,
-      CredentialSettings credentials,
-      @Qualifier(CollectorRestClientConfiguration.CREDENTIAL_REST_CLIENT) RestClient client) {
-    this.delivery = Objects.requireNonNull(delivery, "delivery");
-    this.credentials = Objects.requireNonNull(credentials, "credentials");
-    this.client = Objects.requireNonNull(client, "client");
-  }
+  @Qualifier(CollectorRestClientConfiguration.CREDENTIAL_REST_CLIENT)
+  private final RestClient client;
 
   public DeliveryOutcome deliver(String origin, String destinationRef, String payload) {
     var destination =

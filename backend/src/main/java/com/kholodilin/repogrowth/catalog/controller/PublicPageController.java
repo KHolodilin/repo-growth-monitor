@@ -6,6 +6,8 @@ import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.PublicRoutes;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 
 /** Resolve publication before returning HTML. Unknown and unpublished paths are real 404s. */
+@RequiredArgsConstructor(onConstructor_ = @Autowired)
 @Controller
 public class PublicPageController {
   // Exclude reserved first segments at handler selection, before a generic entity route can shadow
@@ -26,13 +29,9 @@ public class PublicPageController {
       "/{owner:(?!(?i:api|admin|me|login|logout|oauth2|settings|assets|actuator|dashboard|repositories|search-runs|error|v3|swagger-ui.*)$)[A-Za-z0-9][A-Za-z0-9-]{0,99}}";
   private static final String REPO = OWNER + "/{repository}";
   private final PublicHtmlService pages;
-  private final Resource index;
+  private Resource index = new ClassPathResource("static/index.html");
 
-  @org.springframework.beans.factory.annotation.Autowired
-  public PublicPageController(PublicHtmlService pages) {
-    this(pages, new ClassPathResource("static/index.html"));
-  }
-
+  /** Test seam: override the SPA index resource. */
   PublicPageController(PublicHtmlService pages, Resource index) {
     this.pages = pages;
     this.index = index;

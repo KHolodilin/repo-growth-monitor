@@ -2,24 +2,32 @@ package com.kholodilin.repogrowth.events.repository;
 
 import com.kholodilin.repogrowth.events.model.GrowthEventState;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.json.JsonMapper;
 
+@RequiredArgsConstructor
 @Repository
 public class GrowthEventStateJdbcRepository {
 
   private final JdbcClient jdbcClient;
   private final JsonMapper jsonMapper;
+  private volatile JsonMapper tolerantMapper;
 
-  public GrowthEventStateJdbcRepository(JdbcClient jdbcClient, JsonMapper jsonMapper) {
-    this.jdbcClient = jdbcClient;
+  private JsonMapper mapper() {
+    JsonMapper local = tolerantMapper;
+    if (local != null) {
+      return local;
+    }
     // Unknown historical keys stay repository-side — model must stay framework-free.
-    this.jsonMapper =
+    local =
         jsonMapper
             .rebuild()
             .disable(tools.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .build();
+    tolerantMapper = local;
+    return local;
   }
 
   public GrowthEventState find(long repositoryId) {
@@ -32,11 +40,11 @@ public class GrowthEventStateJdbcRepository {
     if (raw.isEmpty() || raw.get().isBlank()) {
       return GrowthEventState.empty();
     }
-    return this.jsonMapper.readValue(raw.get(), GrowthEventState.class);
+    return mapper().readValue(raw.get(), GrowthEventState.class);
   }
 
   public void upsert(long repositoryId, GrowthEventState state) {
-    String json = jsonMapper.writeValueAsString(state);
+    String json = mapper().writeValueAsString(state);
     jdbcClient
         .sql(
             """

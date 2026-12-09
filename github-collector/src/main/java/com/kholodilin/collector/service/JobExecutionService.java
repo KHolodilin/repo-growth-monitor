@@ -6,6 +6,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
  * Executes one claimed assignment: heartbeat the lease, collect, and decide retry / complete / fail
  * from semantic collection errors. No HTTP status code is interpreted here.
  */
+@RequiredArgsConstructor(onConstructor_ = @Autowired)
 @Service
 @Slf4j
 @ConditionalOnProperty(
@@ -29,13 +31,7 @@ public final class JobExecutionService implements AutoCloseable, DisposableBean 
   private final JobQueue queue;
   private final ExecutionSettings settings;
   private final JobPollExecutor polls;
-  private final ScheduledExecutorService heartbeats;
-
-  @Autowired
-  public JobExecutionService(
-      JobQueue queue, ExecutionSettings settings, JobPollExecutor polls) {
-    this(queue, settings, polls, defaultHeartbeats());
-  }
+  private ScheduledExecutorService heartbeats = defaultHeartbeats();
 
   /** Package-visible for tests that drive heartbeats with a controllable scheduler. */
   JobExecutionService(

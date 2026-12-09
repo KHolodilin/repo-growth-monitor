@@ -16,11 +16,13 @@ import com.kholodilin.repogrowth.search.service.SearchCollectionSupport;
 import com.kholodilin.repogrowth.topics.service.TopicWatchSync;
 import java.time.*;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
+@RequiredArgsConstructor
 @Service
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
 public class CollectionRequestService implements RepositoryTrackingCommands, SearchCancellation {
@@ -41,33 +43,13 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
   private final GrowthEventApply growthEvents;
   private final JsonMapper json;
   private final CollectorSearchSettings search;
+
+  private CollectorSearchSettings searchOrDefault() {
+    return search == null ? new CollectorSearchSettings("best_match", "desc") : search;
+  }
+
   private final CollectionRequestCreation creation;
   private final CollectionCredentialGate credentialGate;
-
-  public CollectionRequestService(
-      CollectionRequestJdbcRepository requests,
-      TransactionTemplate tx,
-      OrchestrationSettings settings,
-      CatalogSnapshotApply catalog,
-      SearchCollectionSupport searchQueries,
-      TopicWatchSync watchSync,
-      GrowthEventApply growthEvents,
-      JsonMapper json,
-      CollectorSearchSettings search,
-      CollectionRequestCreation creation,
-      CollectionCredentialGate credentialGate) {
-    this.tx = tx;
-    this.requests = requests;
-    this.settings = settings;
-    this.catalog = catalog;
-    this.searchQueries = searchQueries;
-    this.watchSync = watchSync;
-    this.growthEvents = growthEvents;
-    this.json = json;
-    this.search = search == null ? new CollectorSearchSettings("best_match", "desc") : search;
-    this.creation = creation;
-    this.credentialGate = credentialGate;
-  }
 
   public Created manual(long repositoryId, LocalDate date) {
     Created created = create(repositoryId, date, null);
@@ -391,7 +373,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
    */
   private void repairIncompatibleSearchSortTips(long repositoryId, LocalDate asOf) {
     // Only when Rank History prefers stars; best_match must not force a stars refill.
-    if (!"stars".equals(search.sortModeLabel())) return;
+    if (!"stars".equals(searchOrDefault().sortModeLabel())) return;
     tx.executeWithoutResult(status -> {
       requests.advisoryLock(repositoryId);
       var active = requests.activeRequest(repositoryId);
