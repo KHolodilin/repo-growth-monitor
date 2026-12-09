@@ -11,10 +11,12 @@ import com.kholodilin.collector.model.CredentialSecretKey;
 import com.kholodilin.collector.model.CredentialUnavailableException;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
 /** Resolves and caches a credential secret for one project mapping. */
+@Slf4j
 @Repository
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "collector.credentials.enabled", havingValue = "true")
@@ -29,6 +31,11 @@ public final class CredentialSecretFetcher {
       store.secrets.put(key, secret);
       return new CredentialMapping(key, secret.until());
     } catch (RuntimeException error) {
+      log.warn(
+          "Credential secret load failed; backing off origin={} githubId={} reason={}",
+          project.origin(),
+          project.githubId(),
+          error.toString());
       return new CredentialMapping(
           null, store.clock.instant().plus(store.settings.failureBackoff()));
     }
@@ -46,6 +53,11 @@ public final class CredentialSecretFetcher {
       store.requireAllowed(project);
       return new CredentialSecret(lease, until);
     } catch (RuntimeException error) {
+      log.warn(
+          "Credential secret fetch denied origin={} githubId={} reason={}",
+          project.origin(),
+          project.githubId(),
+          error.toString());
       throw new CredentialUnavailableException();
     }
   }

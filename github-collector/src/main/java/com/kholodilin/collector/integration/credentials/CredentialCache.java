@@ -7,6 +7,7 @@ import com.kholodilin.collector.model.CredentialProjectKey;
 import com.kholodilin.collector.model.CredentialSecretKey;
 import com.kholodilin.collector.model.CredentialUnavailableException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Repository;
  * Per-process bounded authorization mapping + separately bounded secret cache. Reads never extend
  * leases.
  */
+@Slf4j
 @Repository
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "collector.credentials.enabled", havingValue = "true")
@@ -26,6 +28,11 @@ public final class CredentialCache {
         || origin.isBlank()
         || job.authorization() == null
         || !job.deadlineAt().isAfter(store.clock.instant())) {
+      log.warn(
+          "Credential denied: invalid project scope originBlank={} auth={} deadlineOk={}",
+          origin == null || origin.isBlank(),
+          job.authorization() != null,
+          job.deadlineAt() != null && job.deadlineAt().isAfter(store.clock.instant()));
       throw new CredentialUnavailableException();
     }
     return new CredentialProjectKey(
@@ -36,7 +43,24 @@ public final class CredentialCache {
   }
 
   public CredentialLease get(String origin, JobRequest job) {
-    return reader.get(origin, job, project(origin, job));
+    try {
+      return reader.get(origin, job, project(origin, job));
+    } catch (CredentialUnavailableException denied) {
+      log.warn(
+          "Credential get denied origin={} jobId={} attemptId={}",
+          origin,
+          job.jobId(),
+          job.attemptId());
+      throw denied;
+    } catch (RuntimeException error) {
+      log.error(
+          "Credential get failed origin={} jobId={} attemptId={}",
+          origin,
+          job.jobId(),
+          job.attemptId(),
+          error);
+      throw error;
+    }
   }
 
   /** A stale 401 invalidates only the rejected version, never a newer credential. */
@@ -45,8 +69,18 @@ public final class CredentialCache {
     if (!store.rejected.contains(key)
         && store.rejected.size() + store.revoked.size() >= store.settings.maximumRejected()) {
       store.quarantined = true;
+      log.error(
+          "Credential cache quarantined after reject origin={} credentialRef={} version={}",
+          origin,
+          lease.credentialRef(),
+          lease.credentialVersion());
     } else {
       store.rejected.add(key);
+      log.warn(
+          "Credential rejected origin={} credentialRef={} version={}",
+          origin,
+          lease.credentialRef(),
+          lease.credentialVersion());
     }
     store.secrets.invalidate(key);
     store.projects.asMap().entrySet().removeIf(e -> key.equals(e.getValue().secret()));
@@ -64,8 +98,13 @@ public final class CredentialCache {
     if (!store.revoked.contains(key)
         && store.rejected.size() + store.revoked.size() >= store.settings.maximumRejected()) {
       store.quarantined = true;
+      log.error(
+          "Credential cache quarantined after context revoke origin={} context={}",
+          origin,
+          context);
     } else {
       store.revoked.add(key);
+      log.warn("Credential context revoked origin={} context={}", origin, context);
     }
     store
         .projects

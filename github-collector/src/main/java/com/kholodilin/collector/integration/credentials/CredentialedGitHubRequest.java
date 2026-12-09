@@ -3,12 +3,22 @@ package com.kholodilin.collector.integration.credentials;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.model.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
 
 /**
  * Execution primitive for #215. A real limiter gate must be supplied by #214; there is no bypass
  * bean.
  */
+@Component
 @RequiredArgsConstructor
+@ConditionalOnProperty(
+    name = {
+      "collector.execution.enabled",
+      "collector.runtime.enabled",
+      "collector.credentials.enabled"
+    },
+    havingValue = "true")
 public final class CredentialedGitHubRequest {
   public interface Permit extends AutoCloseable {
     @Override

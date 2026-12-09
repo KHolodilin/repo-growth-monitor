@@ -1,6 +1,5 @@
 package com.kholodilin.collector.integration.github;
 
-import com.kholodilin.collector.model.GitHubRequestFailureException;
 import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -9,9 +8,12 @@ import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.CredentialUnavailableException;
+import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.GitHubQuotaKey;
+import com.kholodilin.collector.model.GitHubRequestFailureException;
 import com.kholodilin.collector.model.PacingSettings;
 import com.kholodilin.collector.util.GitHubHttp;
+import com.kholodilin.collector.util.HttpClients;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -21,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -101,34 +104,82 @@ class GitHubRequestLimiterTest {
                 "rgm", endpoint, "node-service-secret-0123456789012345")));
   }
 
+  private ExecutionSettings execution() {
+    return new ExecutionSettings(
+        URI.create("https://api.github.com"),
+        Duration.ofMinutes(1),
+        Duration.ofMillis(250),
+        Duration.ofSeconds(1),
+        5,
+        5,
+        1024);
+  }
+
+  private GitHubRequestLimiter limiter(CredentialSettings settings) {
+    GitHubBudgetClient budget =
+        new GitHubBudgetClient(
+            settings, HttpClients.noRedirect(settings.connectTimeout(), settings.readTimeout()));
+    GitHubPermitAcquirer acquirer = new GitHubPermitAcquirer(pacer, budget, execution());
+    return new GitHubRequestLimiter(acquirer, new GitHubRateLimitObserver(), budget);
+  }
+
+  private <T> T scoped(
+      GitHubRequestLimiter limiter, String origin, String resource, Function<GitHubRequestLimiter, T> work) {
+    return limiter.withRequest(origin, job, resource, () -> work.apply(limiter));
+  }
+
   @Test
   void unsupportedResourceAndUnknownOriginFailClosed() {
-    assertThatThrownBy(() -> new GitHubRequestLimiter("rgm", job, "actions", settings(), pacer))
+    GitHubRequestLimiter limiter = limiter(settings());
+    assertThatThrownBy(
+            () ->
+                scoped(
+                    limiter,
+                    "rgm",
+                    "actions",
+                    gate -> gate.acquire(new GitHubQuotaKey("rgm", "main", "202"))))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> new GitHubRequestLimiter("missing", job, "core", settings(), pacer))
+    assertThatThrownBy(
+            () ->
+                scoped(
+                    limiter,
+                    "missing",
+                    "core",
+                    gate -> gate.acquire(new GitHubQuotaKey("missing", "main", "202"))))
         .isInstanceOf(CredentialUnavailableException.class);
   }
 
   @Test
   void observeRequiresAnActivePermitAndNestedAcquireIsForbidden() {
-    GitHubRequestLimiter limiter = new GitHubRequestLimiter("rgm", job, "core", settings(), pacer);
+    GitHubRequestLimiter limiter = limiter(settings());
     assertThatThrownBy(() -> limiter.observe(200, new HttpHeaders()))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("active shared permit");
+        .hasMessageContaining("scope");
 
-    CredentialedGitHubRequest.Permit permit =
-        limiter.acquire(new GitHubQuotaKey("rgm", "main", "202"));
-    assertThatThrownBy(() -> limiter.acquire(new GitHubQuotaKey("rgm", "main", "202")))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("Nested");
-    HttpHeaders headers = new HttpHeaders();
-    headers.set(GitHubHttp.RATE_LIMIT_REMAINING, "1");
-    limiter.observe(200, headers);
-    permit.close();
-    assertThat(acquires.get()).isEqualTo(1);
-    assertThat(reports.get()).isEqualTo(1);
-    permit.close();
-    assertThat(reports.get()).isEqualTo(1);
+    scoped(
+        limiter,
+        "rgm",
+        "core",
+        gate -> {
+          assertThatThrownBy(() -> gate.observe(200, new HttpHeaders()))
+              .isInstanceOf(IllegalStateException.class)
+              .hasMessageContaining("active shared permit");
+
+          CredentialedGitHubRequest.Permit permit =
+              gate.acquire(new GitHubQuotaKey("rgm", "main", "202"));
+          assertThatThrownBy(() -> gate.acquire(new GitHubQuotaKey("rgm", "main", "202")))
+              .isInstanceOf(IllegalStateException.class)
+              .hasMessageContaining("Nested");
+          HttpHeaders headers = new HttpHeaders();
+          headers.set(GitHubHttp.RATE_LIMIT_REMAINING, "1");
+          gate.observe(200, headers);
+          permit.close();
+          assertThat(acquires.get()).isEqualTo(1);
+          assertThat(reports.get()).isEqualTo(1);
+          permit.close();
+          assertThat(reports.get()).isEqualTo(1);
+          return null;
+        });
   }
 
   @Test
@@ -143,8 +194,14 @@ class GitHubRequestLimiterTest {
           exchange.close();
         });
     server.start();
-    GitHubRequestLimiter limiter = new GitHubRequestLimiter("rgm", job, "core", settings(), pacer);
-    assertThatThrownBy(() -> limiter.acquire(new GitHubQuotaKey("rgm", "main", "202")))
+    GitHubRequestLimiter limiter = limiter(settings());
+    assertThatThrownBy(
+            () ->
+                scoped(
+                    limiter,
+                    "rgm",
+                    "core",
+                    gate -> gate.acquire(new GitHubQuotaKey("rgm", "main", "202"))))
         .isInstanceOf(GitHubRequestFailureException.class);
 
     server.stop(0);
@@ -175,11 +232,17 @@ class GitHubRequestLimiterTest {
           exchange.close();
         });
     server.start();
-    GitHubRequestLimiter reporting =
-        new GitHubRequestLimiter("rgm", job, "core", settings(), pacer);
-    CredentialedGitHubRequest.Permit permit =
-        reporting.acquire(new GitHubQuotaKey("rgm", "main", "202"));
-    permit.close();
+    GitHubRequestLimiter reporting = limiter(settings());
+    scoped(
+        reporting,
+        "rgm",
+        "core",
+        gate -> {
+          CredentialedGitHubRequest.Permit permit =
+              gate.acquire(new GitHubQuotaKey("rgm", "main", "202"));
+          permit.close();
+          return null;
+        });
     assertThat(reportCalls.get()).isEqualTo(1);
   }
 }

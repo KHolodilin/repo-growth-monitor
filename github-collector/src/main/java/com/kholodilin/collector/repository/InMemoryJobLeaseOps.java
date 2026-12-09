@@ -26,68 +26,62 @@ public final class InMemoryJobLeaseOps {
   public Optional<Lease> claim(String worker, Duration duration) {
     InMemoryJobSupport.owner(worker);
     long ms = InMemoryJobSupport.millis(duration);
-    Instant now = store.clock.instant();
-    store.lock.lock();
-    try {
-      InMemoryQueuedJob job = claimable(now);
-      if (job == null) {
-        return Optional.empty();
-      }
-      job.state = LocalJobState.RUNNING;
-      long generation = job.generation.incrementAndGet();
-      job.lockedBy = worker;
-      job.lockedUntil = now.plusMillis(ms);
-      job.nextAttemptAt = now;
-      return Optional.of(
-          new Lease(
-              job.id,
-              worker,
-              generation,
-              job.payload,
-              job.deadline,
-              job.origin,
-              job.publicId,
-              job.failures.get()));
-    } finally {
-      store.lock.unlock();
-    }
+    Instant now = store.now();
+    return store.locked(
+        () -> {
+          InMemoryQueuedJob job = claimable(now);
+          if (job == null) {
+            return Optional.empty();
+          }
+          job.state = LocalJobState.RUNNING;
+          long generation = job.generation.incrementAndGet();
+          job.lockedBy = worker;
+          job.lockedUntil = now.plusMillis(ms);
+          job.nextAttemptAt = now;
+          return Optional.of(
+              new Lease(
+                  job.id,
+                  worker,
+                  generation,
+                  job.payload,
+                  job.deadline,
+                  job.origin,
+                  job.publicId,
+                  job.failures.get()));
+        });
   }
 
   public boolean renew(Lease lease, Duration duration) {
     long ms = InMemoryJobSupport.millis(duration);
-    Instant now = store.clock.instant();
-    store.lock.lock();
-    try {
-      InMemoryQueuedJob job = store.jobs.get(lease.id());
-      if (!holds(job, lease, now)) {
-        return false;
-      }
-      job.lockedUntil = now.plusMillis(ms);
-      return true;
-    } finally {
-      store.lock.unlock();
-    }
+    Instant now = store.now();
+    return store.locked(
+        () -> {
+          InMemoryQueuedJob job = store.findById(lease.id());
+          if (!holds(job, lease, now)) {
+            return false;
+          }
+          job.lockedUntil = now.plusMillis(ms);
+          return true;
+        });
   }
 
   public boolean retry(Lease lease, Instant nextAttempt, boolean countFailure) {
-    Instant now = store.clock.instant();
-    store.lock.lock();
-    try {
-      InMemoryQueuedJob job = store.jobs.get(lease.id());
-      if (!holds(job, lease, now)) {
-        return false;
-      }
-      job.state = LocalJobState.RETRY;
-      job.lockedBy = null;
-      job.lockedUntil = null;
-      job.nextAttemptAt = nextAttempt;
-      if (countFailure) {
-        job.failures.incrementAndGet();
-      }
-      return true;
-    } finally {
-      store.lock.unlock();
-    }
+    Instant now = store.now();
+    return store.locked(
+        () -> {
+          InMemoryQueuedJob job = store.findById(lease.id());
+          if (!holds(job, lease, now)) {
+            return false;
+          }
+          job.state = LocalJobState.RETRY;
+          job.lockedBy = null;
+          job.lockedUntil = null;
+          job.nextAttemptAt = nextAttempt;
+          if (countFailure) {
+            job.failures.incrementAndGet();
+          }
+          return true;
+        });
   }
 
   public boolean complete(
@@ -99,40 +93,38 @@ public final class InMemoryJobLeaseOps {
     java.util.Objects.requireNonNull(resultId);
     java.util.Objects.requireNonNull(eventId);
     java.util.Objects.requireNonNull(payload);
-    Instant now = store.clock.instant();
+    Instant now = store.now();
     int bytes = InMemoryJobSupport.utf8(payload);
-    store.lock.lock();
-    try {
-      InMemoryQueuedJob job = store.jobs.get(lease.id());
-      if (!holds(job, lease, now)) {
-        return false;
-      }
-      if (store.totalBytes.get() + bytes > settings.maxQueueBytes()) {
-        throw new CapacityExceededException("Result exceeds maxQueueBytes");
-      }
-      job.state = terminalState;
-      job.lockedBy = null;
-      job.lockedUntil = null;
-      job.resultId = resultId;
-      job.eventId = eventId;
-      job.resultPayload = payload;
-      job.resultBytes = bytes;
-      job.deliveryId = job.id;
-      job.deliveryState = DeliveryState.READY;
-      job.deliveryGeneration.set(0);
-      job.deliveryNextAttemptAt = Instant.EPOCH;
-      job.deliveryLockedBy = null;
-      job.deliveryLockedUntil = null;
-      store.totalBytes.addAndGet(bytes);
-      return true;
-    } finally {
-      store.lock.unlock();
-    }
+    return store.locked(
+        () -> {
+          InMemoryQueuedJob job = store.findById(lease.id());
+          if (!holds(job, lease, now)) {
+            return false;
+          }
+          if (store.totalBytes() + bytes > settings.maxQueueBytes()) {
+            throw new CapacityExceededException("Result exceeds maxQueueBytes");
+          }
+          job.state = terminalState;
+          job.lockedBy = null;
+          job.lockedUntil = null;
+          job.resultId = resultId;
+          job.eventId = eventId;
+          job.resultPayload = payload;
+          job.resultBytes = bytes;
+          job.deliveryId = job.id;
+          job.deliveryState = DeliveryState.READY;
+          job.deliveryGeneration.set(0);
+          job.deliveryNextAttemptAt = Instant.EPOCH;
+          job.deliveryLockedBy = null;
+          job.deliveryLockedUntil = null;
+          store.addBytes(bytes);
+          return true;
+        });
   }
 
   private InMemoryQueuedJob claimable(Instant now) {
     InMemoryQueuedJob best = null;
-    for (InMemoryQueuedJob job : store.jobs.values()) {
+    for (InMemoryQueuedJob job : store.jobs()) {
       boolean ready = job.state.isDue() && !job.nextAttemptAt.isAfter(now);
       boolean expired =
           job.state.isRunning() && job.lockedUntil != null && !job.lockedUntil.isAfter(now);

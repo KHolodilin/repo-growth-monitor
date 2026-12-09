@@ -1,79 +1,95 @@
 package com.kholodilin.collector.integration.github;
 
-import com.kholodilin.collector.contracts.CollectorProtocol.*;
+import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
-import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.CredentialUnavailableException;
 import com.kholodilin.collector.model.GitHubBudgetGrant;
 import com.kholodilin.collector.model.GitHubQuotaKey;
-import com.kholodilin.collector.util.HttpClients;
-import java.time.Duration;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import com.kholodilin.collector.model.GitHubRequestFailureException;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.web.client.RestClient;
+import org.springframework.stereotype.Component;
 
 /**
- * Per-task adapter: local pacing plus one durable cross-node grant for every actual HTTP request.
+ * Shared GitHub request gate: local pacing plus one durable cross-node grant per HTTP call.
+ * Request scope (origin/job/resource) is bound for the duration of {@link #withRequest}.
  */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+@ConditionalOnProperty(
+    name = {
+      "collector.execution.enabled",
+      "collector.runtime.enabled",
+      "collector.credentials.enabled"
+    },
+    havingValue = "true")
 public final class GitHubRequestLimiter implements CredentialedGitHubRequest.RequestGate {
-  private final CredentialSettings.Origin authority;
-  private final RestClient client;
-  private final ThreadLocal<GitHubActivePermit> active = new ThreadLocal<>();
   private final GitHubPermitAcquirer acquirer;
   private final GitHubRateLimitObserver observer;
+  private final GitHubBudgetClient budget;
+  private final ThreadLocal<GitHubRequestScope> scope = new ThreadLocal<>();
+  private final ThreadLocal<GitHubActivePermit> active = new ThreadLocal<>();
 
-  public GitHubRequestLimiter(
-      String origin,
-      JobRequest job,
-      String resource,
-      CredentialSettings settings,
-      LocalGitHubPacer pacer) {
-    this(
-        origin,
-        job,
-        resource,
-        settings,
-        pacer,
-        settings.connectTimeout().plus(settings.readTimeout()).plusSeconds(2));
-  }
-
-  public GitHubRequestLimiter(
-      String origin,
-      JobRequest job,
-      String resource,
-      CredentialSettings settings,
-      LocalGitHubPacer pacer,
-      Duration requiredRequestTime) {
+  public <T> T withRequest(String origin, JobRequest job, String resource, Supplier<T> work) {
+    Objects.requireNonNull(origin, "origin");
+    Objects.requireNonNull(job, "job");
+    Objects.requireNonNull(resource, "resource");
+    Objects.requireNonNull(work, "work");
     if (!Set.of("core", "search", "graphql").contains(resource)) {
+      log.warn("GitHub request denied: unsupported resource={} origin={}", resource, origin);
       throw new IllegalArgumentException("Unsupported GitHub resource");
     }
-    authority =
-        settings.origins().stream()
-            .filter(o -> o.origin().equals(origin))
-            .findFirst()
-            .orElseThrow(CredentialUnavailableException::new);
-    client = HttpClients.noRedirect(settings.connectTimeout(), settings.readTimeout());
-    observer = new GitHubRateLimitObserver(resource);
-    acquirer =
-        new GitHubPermitAcquirer(
-            origin,
-            job,
-            resource,
-            pacer,
-            requiredRequestTime,
-            (action, body) -> post(action, body, GitHubBudgetGrant.class),
-            this::activate,
-            this::assertIdle);
+    try {
+      budget.authority(origin);
+    } catch (CredentialUnavailableException unavailable) {
+      log.warn("GitHub request denied: unknown budget origin={}", origin);
+      throw unavailable;
+    }
+    if (scope.get() != null) {
+      log.error(
+          "GitHub request denied: nested request scope origin={} resource={}", origin, resource);
+      throw new IllegalStateException("Nested GitHub request scopes are forbidden");
+    }
+    scope.set(new GitHubRequestScope(origin, job, resource));
+    try {
+      return work.get();
+    } finally {
+      scope.remove();
+    }
   }
 
   @Override
   public CredentialedGitHubRequest.Permit acquire(GitHubQuotaKey key) {
-    return acquirer.acquire(key);
+    GitHubRequestScope current = requireScope();
+    assertIdle();
+    try {
+      GitHubPermitAcquirer.Acquired acquired =
+          acquirer.acquire(current.origin(), current.job(), current.resource(), key);
+      return activate(acquired.grant(), acquired.local());
+    } catch (GitHubRequestFailureException | CredentialUnavailableException denied) {
+      log.warn(
+          "GitHub permit acquire denied origin={} resource={} credentialRef={} reason={}",
+          current.origin(),
+          current.resource(),
+          key.credentialRef(),
+          denied.toString());
+      throw denied;
+    } catch (RuntimeException error) {
+      log.error(
+          "GitHub permit acquire failed origin={} resource={} credentialRef={}",
+          current.origin(),
+          current.resource(),
+          key.credentialRef(),
+          error);
+      throw error;
+    }
   }
 
   /**
@@ -81,61 +97,45 @@ public final class GitHubRequestLimiter implements CredentialedGitHubRequest.Req
    * exceptions.
    */
   public void observe(int status, HttpHeaders headers) {
+    GitHubRequestScope current = requireScope();
     GitHubActivePermit permit = active.get();
     if (permit == null) {
+      log.error("GitHub observe denied: no active shared permit status={}", status);
       throw new IllegalStateException("A GitHub response requires an active shared permit");
     }
-    observer.observe(permit, status, headers);
+    observer.observe(current.resource(), permit, status, headers);
   }
 
   private void assertIdle() {
     if (active.get() != null) {
+      log.error("GitHub permit acquire denied: nested permit while another is active");
       throw new IllegalStateException("Nested GitHub permits are forbidden");
     }
   }
 
   private CredentialedGitHubRequest.Permit activate(
       GitHubBudgetGrant grant, CredentialedGitHubRequest.Permit local) {
+    String origin = requireScope().origin();
     GitHubActivePermit permit =
-        new GitHubActivePermit(grant.permitId(), local, this::report, () -> active.remove());
+        new GitHubActivePermit(
+            grant.permitId(),
+            local,
+            (id, activePermit) -> report(origin, id, activePermit),
+            () -> active.remove());
     active.set(permit);
     return permit;
   }
 
-  private void report(UUID permitId, GitHubActivePermit permit) {
-    Map<String, Object> body = new LinkedHashMap<>();
-    body.put("permitId", permitId);
-    body.put("status", permit.status);
-    body.put("remaining", permit.remaining);
-    body.put("resetAt", permit.reset);
-    body.put("retryAt", permit.retry);
-    try {
-      post("report", body, Void.class);
-    } catch (RuntimeException unavailable) {
-      // Durable permit expiry remains conservative; no fresh local budget is minted.
-      Objects.requireNonNull(unavailable);
-    }
+  private void report(String origin, UUID permitId, GitHubActivePermit permit) {
+    budget.report(origin, permitId, permit);
   }
 
-  private <T> T post(String action, Object body, Class<T> type) {
-    try {
-      return client
-          .post()
-          .uri(
-              authority.endpoint().toString().replaceAll("/+$", "")
-                  + "/internal/v1/github-budget/"
-                  + action)
-          .headers(h -> h.setBearerAuth(authority.serviceToken()))
-          .contentType(MediaType.APPLICATION_JSON)
-          .body(body)
-          .exchange((request, response) -> {
-            if (!response.getStatusCode().is2xxSuccessful()) {
-              throw new CredentialUnavailableException();
-            }
-            return type == Void.class ? null : response.bodyTo(type);
-          });
-    } catch (RuntimeException error) {
-      throw new CredentialUnavailableException();
+  private GitHubRequestScope requireScope() {
+    GitHubRequestScope current = scope.get();
+    if (current == null) {
+      log.error("GitHub request denied: request scope is not bound");
+      throw new IllegalStateException("GitHub request scope is not bound");
     }
+    return current;
   }
 }

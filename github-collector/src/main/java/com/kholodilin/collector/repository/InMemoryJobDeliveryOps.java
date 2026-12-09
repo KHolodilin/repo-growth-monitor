@@ -23,137 +23,117 @@ public final class InMemoryJobDeliveryOps {
   public Optional<Delivery> claimDelivery(String worker, Duration duration) {
     InMemoryJobSupport.owner(worker);
     long ms = InMemoryJobSupport.millis(duration);
-    Instant now = store.clock.instant();
-    store.lock.lock();
-    try {
-      InMemoryQueuedJob job = claimableDelivery(now);
-      if (job == null) {
-        return Optional.empty();
-      }
-      job.deliveryState = DeliveryState.SENDING;
-      long deliveryGeneration = job.deliveryGeneration.incrementAndGet();
-      job.deliveryLockedBy = worker;
-      job.deliveryLockedUntil = now.plusMillis(ms);
-      return Optional.of(
-          new Delivery(
-              job.deliveryId,
-              worker,
-              deliveryGeneration,
-              job.destination,
-              job.resultPayload,
-              job.origin,
-              job.id,
-              job.generation.get()));
-    } finally {
-      store.lock.unlock();
-    }
+    Instant now = store.now();
+    return store.locked(
+        () -> {
+          InMemoryQueuedJob job = claimableDelivery(now);
+          if (job == null) {
+            return Optional.empty();
+          }
+          job.deliveryState = DeliveryState.SENDING;
+          long deliveryGeneration = job.deliveryGeneration.incrementAndGet();
+          job.deliveryLockedBy = worker;
+          job.deliveryLockedUntil = now.plusMillis(ms);
+          return Optional.of(
+              new Delivery(
+                  job.deliveryId,
+                  worker,
+                  deliveryGeneration,
+                  job.destination,
+                  job.resultPayload,
+                  job.origin,
+                  job.id,
+                  job.generation.get()));
+        });
   }
 
   public boolean acknowledge(Delivery delivery) {
-    Instant now = store.clock.instant();
-    store.lock.lock();
-    try {
-      InMemoryQueuedJob job = store.jobs.get(delivery.jobId());
-      if (!holdsDelivery(job, delivery, now)) {
-        return false;
-      }
-      job.deliveryState = DeliveryState.DELIVERED;
-      job.deliveryLockedBy = null;
-      job.deliveryLockedUntil = null;
-      return true;
-    } finally {
-      store.lock.unlock();
-    }
+    Instant now = store.now();
+    return store.locked(
+        () -> {
+          InMemoryQueuedJob job = store.findById(delivery.jobId());
+          if (!holdsDelivery(job, delivery, now)) {
+            return false;
+          }
+          job.deliveryState = DeliveryState.DELIVERED;
+          job.deliveryLockedBy = null;
+          job.deliveryLockedUntil = null;
+          return true;
+        });
   }
 
   public boolean retryDelivery(Delivery delivery, Instant nextAttempt) {
-    Instant now = store.clock.instant();
-    store.lock.lock();
-    try {
-      InMemoryQueuedJob job = store.jobs.get(delivery.jobId());
-      if (!holdsDelivery(job, delivery, now)) {
-        return false;
-      }
-      job.deliveryState = DeliveryState.RETRY;
-      job.deliveryNextAttemptAt = nextAttempt;
-      job.deliveryLockedBy = null;
-      job.deliveryLockedUntil = null;
-      return true;
-    } finally {
-      store.lock.unlock();
-    }
+    Instant now = store.now();
+    return store.locked(
+        () -> {
+          InMemoryQueuedJob job = store.findById(delivery.jobId());
+          if (!holdsDelivery(job, delivery, now)) {
+            return false;
+          }
+          job.deliveryState = DeliveryState.RETRY;
+          job.deliveryNextAttemptAt = nextAttempt;
+          job.deliveryLockedBy = null;
+          job.deliveryLockedUntil = null;
+          return true;
+        });
   }
 
   public boolean deadLetter(Delivery delivery, DeliveryError error) {
     java.util.Objects.requireNonNull(error);
-    Instant now = store.clock.instant();
-    store.lock.lock();
-    try {
-      InMemoryQueuedJob job = store.jobs.get(delivery.jobId());
-      if (!holdsDelivery(job, delivery, now)) {
-        return false;
-      }
-      job.deliveryState = DeliveryState.DEAD;
-      job.deliveryLockedBy = null;
-      job.deliveryLockedUntil = null;
-      return true;
-    } finally {
-      store.lock.unlock();
-    }
+    Instant now = store.now();
+    return store.locked(
+        () -> {
+          InMemoryQueuedJob job = store.findById(delivery.jobId());
+          if (!holdsDelivery(job, delivery, now)) {
+            return false;
+          }
+          job.deliveryState = DeliveryState.DEAD;
+          job.deliveryLockedBy = null;
+          job.deliveryLockedUntil = null;
+          return true;
+        });
   }
 
   public boolean confirmDelivery(UUID publicId, String origin, UUID eventId) {
-    store.lock.lock();
-    try {
-      Long id = store.byPublicId.get(publicId);
-      if (id == null) {
-        return false;
-      }
-      InMemoryQueuedJob job = store.jobs.get(id);
-      if (job == null
-          || !origin.equals(job.origin)
-          || job.eventId == null
-          || !job.eventId.equals(eventId)
-          || job.deliveryState == null) {
-        return false;
-      }
-      job.deliveryState = DeliveryState.DELIVERED;
-      job.deliveryLockedBy = null;
-      job.deliveryLockedUntil = null;
-      return true;
-    } finally {
-      store.lock.unlock();
-    }
+    return store.locked(
+        () -> {
+          InMemoryQueuedJob job = store.findByPublicId(publicId);
+          if (job == null
+              || !origin.equals(job.origin)
+              || job.eventId == null
+              || !job.eventId.equals(eventId)
+              || job.deliveryState == null) {
+            return false;
+          }
+          job.deliveryState = DeliveryState.DELIVERED;
+          job.deliveryLockedBy = null;
+          job.deliveryLockedUntil = null;
+          return true;
+        });
   }
 
   public boolean requeueDelivery(UUID publicId, String origin) {
-    store.lock.lock();
-    try {
-      Long id = store.byPublicId.get(publicId);
-      if (id == null) {
-        return false;
-      }
-      InMemoryQueuedJob job = store.jobs.get(id);
-      if (job == null || !origin.equals(job.origin)) {
-        return false;
-      }
-      if (job.deliveryState == null || !job.deliveryState.isRequeueable()) {
-        return false;
-      }
-      job.deliveryState = DeliveryState.READY;
-      job.deliveryLockedBy = null;
-      job.deliveryLockedUntil = null;
-      job.deliveryGeneration.incrementAndGet();
-      job.deliveryNextAttemptAt = Instant.EPOCH;
-      return true;
-    } finally {
-      store.lock.unlock();
-    }
+    return store.locked(
+        () -> {
+          InMemoryQueuedJob job = store.findByPublicId(publicId);
+          if (job == null || !origin.equals(job.origin)) {
+            return false;
+          }
+          if (job.deliveryState == null || !job.deliveryState.isRequeueable()) {
+            return false;
+          }
+          job.deliveryState = DeliveryState.READY;
+          job.deliveryLockedBy = null;
+          job.deliveryLockedUntil = null;
+          job.deliveryGeneration.incrementAndGet();
+          job.deliveryNextAttemptAt = Instant.EPOCH;
+          return true;
+        });
   }
 
   private InMemoryQueuedJob claimableDelivery(Instant now) {
     InMemoryQueuedJob best = null;
-    for (InMemoryQueuedJob job : store.jobs.values()) {
+    for (InMemoryQueuedJob job : store.jobs()) {
       if (job.deliveryState == null) {
         continue;
       }

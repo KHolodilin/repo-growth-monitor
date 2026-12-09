@@ -124,7 +124,7 @@ public final class InMemoryJobQueue implements JobQueue {
   }
 
   public long totalBytes() {
-    return store.totalBytes.get();
+    return store.totalBytes();
   }
 
   public long inFlight() {
@@ -132,7 +132,7 @@ public final class InMemoryJobQueue implements JobQueue {
   }
 
   public int size() {
-    return store.jobs.size();
+    return store.jobCount();
   }
 
   /** Test/helper hook to drop all process-local state. */

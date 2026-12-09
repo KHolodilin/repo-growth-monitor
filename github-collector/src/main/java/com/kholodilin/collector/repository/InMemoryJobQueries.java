@@ -24,20 +24,16 @@ public final class InMemoryJobQueries {
   private final InMemoryJobStore store;
 
   public Optional<Status> statusByAttempt(UUID attemptId, String origin) {
-    Long id = store.byAttempt.get(new InMemoryJobAttemptKey(origin, attemptId));
-    if (id == null) {
-      return Optional.empty();
-    }
-    InMemoryQueuedJob job = store.jobs.get(id);
+    InMemoryQueuedJob job = store.findByAttempt(new InMemoryJobAttemptKey(origin, attemptId));
     return job == null ? Optional.empty() : status(job.publicId, origin);
   }
 
   public Map<String, Object> diagnostics(String origin) {
-    Instant now = store.clock.instant();
+    Instant now = store.now();
     long pending = 0;
     long dead = 0;
     Instant oldest = null;
-    for (InMemoryQueuedJob job : store.jobs.values()) {
+    for (InMemoryQueuedJob job : store.jobs()) {
       if (!origin.equals(job.origin)) {
         continue;
       }
@@ -61,11 +57,7 @@ public final class InMemoryJobQueries {
   }
 
   public Optional<Status> status(UUID publicId, String origin) {
-    Long id = store.byPublicId.get(publicId);
-    if (id == null) {
-      return Optional.empty();
-    }
-    InMemoryQueuedJob job = store.jobs.get(id);
+    InMemoryQueuedJob job = store.findByPublicId(publicId);
     if (job == null || !origin.equals(job.origin)) {
       return Optional.empty();
     }
@@ -80,11 +72,7 @@ public final class InMemoryJobQueries {
   }
 
   public Optional<String> result(UUID publicId, String origin) {
-    Long id = store.byPublicId.get(publicId);
-    if (id == null) {
-      return Optional.empty();
-    }
-    InMemoryQueuedJob job = store.jobs.get(id);
+    InMemoryQueuedJob job = store.findByPublicId(publicId);
     if (job == null || !origin.equals(job.origin) || job.resultPayload == null) {
       return Optional.empty();
     }
@@ -92,45 +80,38 @@ public final class InMemoryJobQueries {
   }
 
   public boolean archiveDelivered() {
-    store.lock.lock();
-    try {
-      for (InMemoryQueuedJob job : store.jobs.values()) {
-        if (job.deliveryState == DeliveryState.DELIVERED && job.state.isTerminal()) {
-          return remove(job);
-        }
-      }
-      return false;
-    } finally {
-      store.lock.unlock();
-    }
+    return store.locked(
+        () -> {
+          for (InMemoryQueuedJob job : store.jobs()) {
+            if (job.deliveryState == DeliveryState.DELIVERED && job.state.isTerminal()) {
+              return store.remove(job);
+            }
+          }
+          return false;
+        });
   }
 
   public boolean archive(long jobId, long expectedGeneration) {
-    store.lock.lock();
-    try {
-      InMemoryQueuedJob job = store.jobs.get(jobId);
-      if (job == null || job.generation.get() != expectedGeneration) {
-        return false;
-      }
-      if (!job.state.isTerminal() || job.deliveryState != DeliveryState.DELIVERED) {
-        return false;
-      }
-      return remove(job);
-    } finally {
-      store.lock.unlock();
-    }
+    return store.locked(
+        () -> {
+          InMemoryQueuedJob job = store.findById(jobId);
+          if (job == null || job.generation.get() != expectedGeneration) {
+            return false;
+          }
+          if (!job.state.isTerminal() || job.deliveryState != DeliveryState.DELIVERED) {
+            return false;
+          }
+          return store.remove(job);
+        });
   }
 
   public Optional<Stored> find(UUID publicId) {
-    Long id = store.byPublicId.get(publicId);
-    if (id == null) {
-      return Optional.empty();
-    }
-    InMemoryQueuedJob job = store.jobs.get(id);
+    InMemoryQueuedJob job = store.findByPublicId(publicId);
     if (job == null) {
       return Optional.empty();
     }
-    var root = store.json.createObjectNode();
+    var mapper = store.json();
+    var root = mapper.createObjectNode();
     var jobNode = root.putObject("job");
     jobNode.put("id", job.id);
     jobNode.put("state", job.state.name());
@@ -139,18 +120,18 @@ public final class InMemoryJobQueries {
       var result = root.putObject("result");
       result.put("public_id", job.resultId.toString());
       result.put("event_id", job.eventId.toString());
-      result.set("payload", store.json.readTree(job.resultPayload));
+      result.set("payload", mapper.readTree(job.resultPayload));
     }
     return Optional.of(
         new Stored(
             new Accepted(job.id, job.publicId, job.state.name(), true, job.acceptedAt),
             job.archivedAt,
-            store.json.writeValueAsString(root)));
+            mapper.writeValueAsString(root)));
   }
 
   public Map<String, Long> jobCountsByState() {
     Map<String, Long> counts = new LinkedHashMap<>();
-    for (InMemoryQueuedJob job : store.jobs.values()) {
+    for (InMemoryQueuedJob job : store.jobs()) {
       counts.merge(job.state.name(), 1L, Long::sum);
     }
     return counts;
@@ -158,7 +139,7 @@ public final class InMemoryJobQueries {
 
   public long inFlight() {
     long n = 0;
-    for (InMemoryQueuedJob job : store.jobs.values()) {
+    for (InMemoryQueuedJob job : store.jobs()) {
       if (job.state.isRunning() || job.deliveryState == DeliveryState.SENDING) {
         n++;
       }
@@ -167,23 +148,6 @@ public final class InMemoryJobQueries {
   }
 
   public void clear() {
-    store.lock.lock();
-    try {
-      store.jobs.clear();
-      store.byAttempt.clear();
-      store.byPublicId.clear();
-      store.totalBytes.set(0);
-    } finally {
-      store.lock.unlock();
-    }
-  }
-
-  private boolean remove(InMemoryQueuedJob job) {
-    store.jobs.remove(job.id);
-    store.byAttempt.remove(new InMemoryJobAttemptKey(job.origin, job.externalAttemptId));
-    store.byPublicId.remove(job.publicId);
-    store.totalBytes.addAndGet(-(job.payloadBytes + job.resultBytes));
-    job.archivedAt = store.clock.instant();
-    return true;
+    store.locked(store::clear);
   }
 }

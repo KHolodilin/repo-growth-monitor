@@ -1,10 +1,15 @@
 package com.kholodilin.collector.configuration;
 
+import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.integration.github.AssignedGithubClient;
 import com.kholodilin.collector.integration.github.ContentObservationMapping;
+import com.kholodilin.collector.integration.github.GitHubBudgetClient;
 import com.kholodilin.collector.integration.github.GitHubJsonProjector;
 import com.kholodilin.collector.integration.github.GitHubObservationMapper;
-import com.kholodilin.collector.integration.github.GitHubRequestSessionFactory;
+import com.kholodilin.collector.integration.github.GitHubPermitAcquirer;
+import com.kholodilin.collector.integration.github.GitHubRateLimitObserver;
+import com.kholodilin.collector.integration.github.GitHubRequestLimiter;
+import com.kholodilin.collector.integration.github.GitHubResponseExchange;
 import com.kholodilin.collector.integration.github.GitHubSourceReader;
 import com.kholodilin.collector.integration.github.IssuePullObservationMapping;
 import com.kholodilin.collector.integration.github.LocalGitHubPacer;
@@ -38,6 +43,7 @@ import org.springframework.context.annotation.FilterType;
 @ComponentScan(
     basePackageClasses = {
       GitHubSourceReader.class,
+      CredentialedGitHubRequest.class,
       JobExecutionService.class,
       ObservationCheckpoint.class,
       InMemoryObservationStore.class
@@ -54,7 +60,12 @@ import org.springframework.context.annotation.FilterType;
               ContentObservationMapping.class,
               TrafficSearchObservationMapping.class,
               GitHubObservationMapper.class,
-              GitHubRequestSessionFactory.class,
+              GitHubBudgetClient.class,
+              GitHubRateLimitObserver.class,
+              GitHubPermitAcquirer.class,
+              GitHubRequestLimiter.class,
+              GitHubResponseExchange.class,
+              CredentialedGitHubRequest.class,
               GitHubSourceReader.class,
               AssignedGithubClient.class,
               InMemoryObservationStore.class,

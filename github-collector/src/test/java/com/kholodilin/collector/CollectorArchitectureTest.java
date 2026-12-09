@@ -263,10 +263,13 @@ class CollectorArchitectureTest {
           .areRecords()
           .and()
           .resideOutsideOfPackages(CONFIGURATION, ROOT + ".contracts..")
+          .and()
+          .doNotHaveSimpleName("GitHubRequestScope")
           .should()
           .resideInAPackage(MODEL)
           .because(
-              "top-level records/DTOs belong in model packages, not repository, service, or other layers");
+              "top-level records/DTOs belong in model packages, not repository, service, or other layers"
+                  + " (GitHubRequestScope is a package-private integration ThreadLocal carrier)");
 
   /**
    * Repository must not declare standalone top-level record DTOs (nested interface carriers OK).
@@ -613,7 +616,17 @@ class CollectorArchitectureTest {
           .or()
           .haveSimpleName("GitHubJsonProjector")
           .or()
-          .haveSimpleName("GitHubRequestSessionFactory")
+          .haveSimpleName("GitHubBudgetClient")
+          .or()
+          .haveSimpleName("GitHubRateLimitObserver")
+          .or()
+          .haveSimpleName("GitHubPermitAcquirer")
+          .or()
+          .haveSimpleName("GitHubRequestLimiter")
+          .or()
+          .haveSimpleName("GitHubResponseExchange")
+          .or()
+          .haveSimpleName("CredentialedGitHubRequest")
           .or()
           .haveSimpleName("HttpCredentialResolver")
           .or()
@@ -657,5 +670,36 @@ class CollectorArchitectureTest {
                   }))
           .because(
               "service/repository types inject stereotype collaborators; they do not new them");
+
+  /**
+   * GitHub integration collaborators must not {@code new} sibling {@code @Component} types.
+   * Ephemeral carriers such as {@code GitHubActivePermit} stay package-private without a stereotype.
+   */
+  @ArchTest
+  static final ArchRule githubIntegrationDoesNotNewSiblingComponents =
+      noClasses()
+          .that()
+          .resideInAPackage(ROOT + ".integration.github..")
+          .and()
+          .haveSimpleNameNotEndingWith("Factory")
+          .should()
+          .callConstructorWhere(
+              DescribedPredicate.describe(
+                  "constructor of a sibling @Component collaborator",
+                  call -> {
+                    var target = call.getTargetOwner();
+                    var origin = call.getOriginOwner();
+                    if (origin.equals(target)) {
+                      return false;
+                    }
+                    if (!target.getPackageName().startsWith(ROOT + ".integration")) {
+                      return false;
+                    }
+                    return target.isAnnotatedWith(Component.class)
+                        || target.isAnnotatedWith(Service.class)
+                        || target.isAnnotatedWith(Repository.class);
+                  }))
+          .because(
+              "github integration injects stereotype collaborators; it does not new them");
 
 }

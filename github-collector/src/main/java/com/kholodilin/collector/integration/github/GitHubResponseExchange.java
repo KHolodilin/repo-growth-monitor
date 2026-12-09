@@ -1,8 +1,7 @@
 package com.kholodilin.collector.integration.github;
 
-import com.kholodilin.collector.model.GitHubRequestFailureException;
-import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.ExecutionSettings;
+import com.kholodilin.collector.model.GitHubRequestFailureException;
 import com.kholodilin.collector.util.GitHubHttp;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -10,14 +9,24 @@ import java.time.Instant;
 import java.util.Locale;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient.RequestHeadersSpec.ConvertibleClientHttpResponse;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Decodes one GitHub HTTP response into projected observation JSON. */
+@Component
 @RequiredArgsConstructor
+@ConditionalOnProperty(
+    name = {
+      "collector.execution.enabled",
+      "collector.runtime.enabled",
+      "collector.credentials.enabled"
+    },
+    havingValue = "true")
 public final class GitHubResponseExchange {
   private final ExecutionSettings properties;
   private final JsonMapper json;

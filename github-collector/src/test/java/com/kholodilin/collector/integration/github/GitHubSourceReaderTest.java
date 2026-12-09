@@ -128,14 +128,22 @@ class GitHubSourceReaderTest {
             5,
             5,
             5 * 1024 * 1024);
-    reader =
-        GitHubSourceReader.forTests(
-            cache,
+    var budget =
+        new GitHubBudgetClient(
             credentials,
-            execution,
-            pacer,
-            GitHubSourceReader.restClient(execution),
-            json);
+            com.kholodilin.collector.util.HttpClients.noRedirect(
+                credentials.connectTimeout(), credentials.readTimeout()));
+    var limiter =
+        new GitHubRequestLimiter(
+            new GitHubPermitAcquirer(pacer, budget, execution),
+            new GitHubRateLimitObserver(),
+            budget);
+    var projector = new GitHubJsonProjector(json);
+    var exchange = new GitHubResponseExchange(execution, json, projector, limiter);
+    var requests = new CredentialedGitHubRequest(cache, limiter);
+    reader =
+        new GitHubSourceReader(
+            execution, GitHubSourceReader.restClient(execution), requests, exchange, limiter);
   }
 
   void respond(HttpExchange exchange, int status, String text) throws java.io.IOException {
