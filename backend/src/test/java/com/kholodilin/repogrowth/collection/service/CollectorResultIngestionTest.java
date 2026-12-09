@@ -20,8 +20,8 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 class CollectorResultIngestionTest {
@@ -47,8 +47,18 @@ class CollectorResultIngestionTest {
         .when(call)
         .execute(eq(CollectorResultIngestion.Applied.class), any());
     TransactionTemplate tx = mock(TransactionTemplate.class);
-    when(tx.execute(any())).thenAnswer(inv -> inv.getArgument(0, org.springframework.transaction.support.TransactionCallback.class).doInTransaction(new SimpleTransactionStatus()));
-    doAnswer(inv -> { inv.getArgument(0, java.util.function.Consumer.class).accept(new SimpleTransactionStatus()); return null; }).when(tx).executeWithoutResult(any());
+    when(tx.execute(any()))
+        .thenAnswer(inv ->
+            inv.getArgument(0, org.springframework.transaction.support.TransactionCallback.class)
+                .doInTransaction(new SimpleTransactionStatus()));
+    doAnswer(
+            inv -> {
+              inv.getArgument(0, java.util.function.Consumer.class)
+                  .accept(new SimpleTransactionStatus());
+              return null;
+            })
+        .when(tx)
+        .executeWithoutResult(any());
     service =
         new CollectorResultIngestion(
             ingestion, tx, idem, mock(CollectorHistoryApplier.class), json);

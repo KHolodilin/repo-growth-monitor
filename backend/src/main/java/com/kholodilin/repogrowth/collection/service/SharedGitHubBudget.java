@@ -1,17 +1,16 @@
 package com.kholodilin.repogrowth.collection.service;
 
-
-import com.kholodilin.repogrowth.collection.util.GitHubBudgetCooldownPolicy;
 import com.kholodilin.collector.contracts.CollectorProtocol.CredentialRequest;
 import com.kholodilin.repogrowth.collection.model.GitHubBudgetSettings;
 import com.kholodilin.repogrowth.collection.repository.GitHubBudgetJdbcRepository;
+import com.kholodilin.repogrowth.collection.util.GitHubBudgetAcquisition;
+import com.kholodilin.repogrowth.collection.util.GitHubBudgetCooldownPolicy;
 import com.kholodilin.repogrowth.credentials.service.CredentialVault;
 import java.time.*;
 import java.util.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
-import com.kholodilin.repogrowth.collection.util.GitHubBudgetAcquisition;
 
 /** Central, durable quota authority. A node restart never replenishes the shared budget. */
 @Service

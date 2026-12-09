@@ -1,15 +1,15 @@
 package com.kholodilin.repogrowth.search.controller;
 
 import com.kholodilin.repogrowth.administration.service.PublicationService;
-import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.model.CompetitorCard;
+import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.api.ApiSurface;
 import com.kholodilin.repogrowth.identity.security.ResourceAccessPolicy;
+import com.kholodilin.repogrowth.search.model.SearchKpiResponse;
 import com.kholodilin.repogrowth.search.model.SearchQuery;
 import com.kholodilin.repogrowth.search.service.CompetitorCardService;
-import com.kholodilin.repogrowth.search.model.SearchKpiResponse;
 import com.kholodilin.repogrowth.search.service.SearchKpiService;
 import com.kholodilin.repogrowth.search.service.SearchQueryService;
 import com.kholodilin.repogrowth.search.service.SearchQueryService.SearchHistory;

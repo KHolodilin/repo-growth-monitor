@@ -1,14 +1,13 @@
 package com.kholodilin.repogrowth.stats.service;
 
-
-import com.kholodilin.repogrowth.stats.util.StatsTotalsMath;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
-import com.kholodilin.repogrowth.common.util.PeriodParser;
 import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
 import com.kholodilin.repogrowth.common.model.period.Period;
+import com.kholodilin.repogrowth.common.util.PeriodParser;
 import com.kholodilin.repogrowth.stats.model.RepositoryDailyStats;
 import com.kholodilin.repogrowth.stats.repository.StatsJdbcRepository;
+import com.kholodilin.repogrowth.stats.util.StatsTotalsMath;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;

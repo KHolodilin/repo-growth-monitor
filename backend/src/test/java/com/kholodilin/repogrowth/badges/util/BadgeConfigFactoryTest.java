@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.badges.service;
+package com.kholodilin.repogrowth.badges.util;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

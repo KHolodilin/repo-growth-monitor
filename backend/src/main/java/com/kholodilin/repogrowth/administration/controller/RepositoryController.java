@@ -1,5 +1,7 @@
 package com.kholodilin.repogrowth.administration.controller;
 
+import com.kholodilin.repogrowth.administration.model.RepositoryResponse;
+import com.kholodilin.repogrowth.administration.model.TrackingRequest;
 import com.kholodilin.repogrowth.administration.service.OperatorAccess;
 import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
 import com.kholodilin.repogrowth.catalog.model.Repository;
@@ -21,8 +23,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import com.kholodilin.repogrowth.administration.model.RepositoryResponse;
-import com.kholodilin.repogrowth.administration.model.TrackingRequest;
 
 @RequiredArgsConstructor
 @RestController

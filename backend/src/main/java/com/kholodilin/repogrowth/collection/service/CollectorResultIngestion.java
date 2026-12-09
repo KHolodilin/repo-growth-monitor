@@ -5,6 +5,8 @@ import com.kholodilin.idempotency.*;
 import com.kholodilin.idempotency.jackson.CanonicalJsonFingerprintStrategy;
 import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
 import com.kholodilin.repogrowth.collection.repository.CollectorResultIngestionJdbcRepository;
+import com.kholodilin.repogrowth.collection.util.CollectorResultIdentity;
+import com.kholodilin.repogrowth.collection.util.CollectorResultValidator;
 import com.kholodilin.repogrowth.common.api.*;
 import com.kholodilin.repogrowth.common.util.ScopedIdempotency;
 import java.nio.charset.StandardCharsets;
@@ -15,8 +17,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
-import com.kholodilin.repogrowth.collection.util.CollectorResultIdentity;
-import com.kholodilin.repogrowth.collection.util.CollectorResultValidator;
 
 @Slf4j
 @Service

@@ -3,15 +3,15 @@ package com.kholodilin.repogrowth.search.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.kholodilin.repogrowth.catalog.model.CompetitorCard;
 import com.kholodilin.repogrowth.catalog.model.CompetitorProfile;
 import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
+import com.kholodilin.repogrowth.catalog.model.HealthCheckItem;
 import com.kholodilin.repogrowth.catalog.model.OwnerType;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.repository.CompetitorProfileJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
-import com.kholodilin.repogrowth.catalog.model.CompetitorCard;
-import com.kholodilin.repogrowth.catalog.model.HealthCheckItem;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.util.SqlTime;
 import com.kholodilin.repogrowth.search.model.SearchQuery;

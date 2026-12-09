@@ -1,6 +1,5 @@
 package com.kholodilin.repogrowth.collection.service;
 
-import com.kholodilin.repogrowth.collection.util.CollectorResultValidator;
 import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -16,6 +15,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.ResultDelivery;
 import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.collector.contracts.CollectorProtocol.TrafficDay;
+import com.kholodilin.repogrowth.collection.util.CollectorResultValidator;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import java.time.Instant;
 import java.time.LocalDate;

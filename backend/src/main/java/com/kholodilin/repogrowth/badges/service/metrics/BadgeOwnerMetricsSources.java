@@ -1,7 +1,5 @@
 package com.kholodilin.repogrowth.badges.service.metrics;
 
-import org.springframework.stereotype.Service;
-import lombok.RequiredArgsConstructor;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.config.ProfileBadgeConfig;
 import com.kholodilin.repogrowth.badges.service.BadgePublicFilter;
@@ -13,6 +11,8 @@ import com.kholodilin.repogrowth.traffic.model.TrafficKpiResponse;
 import com.kholodilin.repogrowth.traffic.service.TrafficReadService;
 import com.kholodilin.repogrowth.traffic.service.TrafficReadService.DailyHistoryResponse;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
@@ -21,7 +21,6 @@ public class BadgeOwnerMetricsSources {
   private final StatsReadService stats;
   private final TrafficReadService traffic;
   private final BadgePublicFilter publicFilter;
-
 
   record Loaded(
       StatsKpiResponse statsKpi,

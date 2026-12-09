@@ -1,6 +1,5 @@
 package com.kholodilin.repogrowth.badges.service;
 
-import lombok.RequiredArgsConstructor;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.BadgePeriods;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
@@ -11,15 +10,16 @@ import com.kholodilin.repogrowth.badges.model.config.ProfileBadgeConfig;
 import com.kholodilin.repogrowth.badges.model.config.RepositoryBadgeConfig;
 import com.kholodilin.repogrowth.badges.model.config.TopRepositoriesConfig;
 import com.kholodilin.repogrowth.badges.model.config.ViewCounterConfig;
+import com.kholodilin.repogrowth.badges.util.BadgeMetricsConfigValidator;
+import com.kholodilin.repogrowth.badges.util.BadgeTopConfigValidator;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import java.util.EnumSet;
 import java.util.Set;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import com.kholodilin.repogrowth.badges.util.BadgeTopConfigValidator;
-import com.kholodilin.repogrowth.badges.util.BadgeMetricsConfigValidator;
 
 @Service
 @RequiredArgsConstructor

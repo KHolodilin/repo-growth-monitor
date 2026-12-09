@@ -1,22 +1,19 @@
 package com.kholodilin.repogrowth.badges.service.render;
 
-
-
-
-import com.kholodilin.repogrowth.badges.util.BadgeSvgDividers;
-import com.kholodilin.repogrowth.badges.util.BadgeFooterTexts;
-import com.kholodilin.repogrowth.badges.util.BadgeBrandLinks;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.NumberFormat;
 import com.kholodilin.repogrowth.badges.model.SvgEscape;
 import com.kholodilin.repogrowth.badges.model.render.BadgeRenderModel;
+import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
 import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
+import com.kholodilin.repogrowth.badges.util.render.BadgeBrandLinks;
+import com.kholodilin.repogrowth.badges.util.render.BadgeFooterTexts;
+import com.kholodilin.repogrowth.badges.util.render.BadgeSvgDividers;
+import com.kholodilin.repogrowth.badges.util.render.TopRepositoriesRowRenderer;
+import com.kholodilin.repogrowth.badges.util.render.TopRepositoriesSvgGeometry;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
-import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
-import com.kholodilin.repogrowth.badges.util.TopRepositoriesSvgGeometry;
-import com.kholodilin.repogrowth.badges.util.TopRepositoriesRowRenderer;
 
 /**
  * Appendix A6 Top repositories SVG: 360px ranked list with summary, same-row comparison bars, and

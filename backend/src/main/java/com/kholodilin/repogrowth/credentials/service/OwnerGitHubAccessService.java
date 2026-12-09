@@ -1,14 +1,14 @@
 package com.kholodilin.repogrowth.credentials.service;
 
-
-import com.kholodilin.repogrowth.credentials.model.AccessCheckSchedulingUnavailable;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.common.api.ApiException;
+import com.kholodilin.repogrowth.credentials.model.AccessCheckSchedulingUnavailable;
 import com.kholodilin.repogrowth.credentials.model.OwnerCredentialMetadata;
 import com.kholodilin.repogrowth.credentials.model.OwnerGitHubAccessModels.*;
 import com.kholodilin.repogrowth.credentials.repository.OwnerGitHubAccessJdbcRepository;
 import com.kholodilin.repogrowth.credentials.repository.OwnerGitHubAccessJdbcRepository.AccessCheckRow;
 import com.kholodilin.repogrowth.credentials.service.AccessCheckJobScheduler.ScheduledJob;
+import com.kholodilin.repogrowth.credentials.util.GitHubAccessCheckMapping;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.model.OwnerAdminAssignment;
 import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
@@ -16,13 +16,14 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
-import com.kholodilin.repogrowth.credentials.util.GitHubAccessCheckMapping;
 
+@RequiredArgsConstructor
 @Service
 @ConditionalOnProperty(name = "rgm.credentials.enabled", havingValue = "true")
 public class OwnerGitHubAccessService {
@@ -30,24 +31,13 @@ public class OwnerGitHubAccessService {
   private final CredentialVault vault;
   private final OwnerGitHubAccessJdbcRepository checks;
   private final OwnerAdminService ownerAdmins;
+
+  @Lazy
+  @Autowired(required = false)
   private final AccessCheckJobScheduler accessCheckJobs;
+
   private final TransactionTemplate tx;
   private final Clock clock;
-
-  public OwnerGitHubAccessService(
-      CredentialVault vault,
-      OwnerGitHubAccessJdbcRepository checks,
-      OwnerAdminService ownerAdmins,
-      @Lazy @Autowired(required = false) AccessCheckJobScheduler accessCheckJobs,
-      TransactionTemplate tx,
-      Clock clock) {
-    this.tx = tx;
-    this.vault = vault;
-    this.checks = checks;
-    this.ownerAdmins = ownerAdmins;
-    this.accessCheckJobs = accessCheckJobs;
-    this.clock = clock;
-  }
 
   public ConnectionResponse getConnection(String ownerLogin, AppUser user) {
     OwnerAdminAssignment owner = requireOwnerAdmin(ownerLogin, user);

@@ -1,15 +1,15 @@
 package com.kholodilin.repogrowth.badges.service;
 
 import com.github.benmanes.caffeine.cache.LoadingCache;
+import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
+import com.kholodilin.repogrowth.badges.model.BadgeRateLimitedException;
 import com.kholodilin.repogrowth.badges.model.BadgeRecord;
 import com.kholodilin.repogrowth.badges.model.BadgeSvgCacheKey;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgesSettings;
 import com.kholodilin.repogrowth.badges.model.CachedSvg;
 import com.kholodilin.repogrowth.badges.model.config.BadgeConfig;
-import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.badges.service.render.SvgBadgeRendererRegistry;
-import com.kholodilin.repogrowth.badges.model.BadgeRateLimitedException;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import io.github.bucket4j.ConsumptionProbe;
@@ -82,15 +82,16 @@ public class BadgeImageService {
             ? badge.loadCount()
             : 0L;
     BadgeMetricsSnapshot snapshot =
-        deps.snapshots().build(
-            badge.badgeType(),
-            config,
-            theme,
-            period,
-            badge.ownerId(),
-            badge.repositoryId(),
-            profileViews,
-            true);
+        deps.snapshots()
+            .build(
+                badge.badgeType(),
+                config,
+                theme,
+                period,
+                badge.ownerId(),
+                badge.repositoryId(),
+                profileViews,
+                true);
     String svg = renderers.render(badge.badgeType(), deps.models().from(snapshot));
     return new CachedSvg(svg, etag(svg));
   }

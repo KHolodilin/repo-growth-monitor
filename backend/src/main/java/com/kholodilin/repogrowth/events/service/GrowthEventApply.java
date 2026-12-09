@@ -1,7 +1,5 @@
 package com.kholodilin.repogrowth.events.service;
 
-
-import com.kholodilin.repogrowth.events.util.GrowthEventDetections;
 import com.kholodilin.collector.contracts.CollectorProtocol.ContributorObservation;
 import com.kholodilin.collector.contracts.CollectorProtocol.IssueObservation;
 import com.kholodilin.collector.contracts.CollectorProtocol.PullObservation;
@@ -20,6 +18,7 @@ import com.kholodilin.repogrowth.events.model.GrowthEventSetting;
 import com.kholodilin.repogrowth.events.repository.GrowthEventJdbcRepository;
 import com.kholodilin.repogrowth.events.repository.GrowthEventSettingJdbcRepository;
 import com.kholodilin.repogrowth.events.repository.GrowthEventStateJdbcRepository;
+import com.kholodilin.repogrowth.events.util.GrowthEventDetections;
 import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;

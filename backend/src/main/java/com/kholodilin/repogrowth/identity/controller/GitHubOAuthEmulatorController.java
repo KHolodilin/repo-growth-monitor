@@ -5,6 +5,10 @@ import com.kholodilin.repogrowth.identity.service.GitHubOAuthAccessTokenStore;
 import com.kholodilin.repogrowth.identity.service.GitHubOAuthAccessTokenStore.GitHubEmulatorUser;
 import com.kholodilin.repogrowth.identity.service.GitHubOAuthCodeStore;
 import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
+import com.kholodilin.repogrowth.identity.util.GitHubOAuthAuthorizeRules;
+import com.kholodilin.repogrowth.identity.util.GitHubOAuthAuthorizeSubmit;
+import com.kholodilin.repogrowth.identity.util.GitHubOAuthEmulatorPages;
+import com.kholodilin.repogrowth.identity.util.GitHubOAuthTokenExchange;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -22,10 +26,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.util.UriComponentsBuilder;
-import com.kholodilin.repogrowth.identity.util.GitHubOAuthTokenExchange;
-import com.kholodilin.repogrowth.identity.util.GitHubOAuthEmulatorPages;
-import com.kholodilin.repogrowth.identity.util.GitHubOAuthAuthorizeRules;
-import com.kholodilin.repogrowth.identity.util.GitHubOAuthAuthorizeSubmit;
 
 /**
  * Mock GitHub OAuth endpoints used when {@code auth.github.mode=mock}. Browser authorize shows a

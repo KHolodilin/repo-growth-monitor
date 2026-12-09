@@ -1,6 +1,5 @@
 package com.kholodilin.repogrowth.collection.service;
 
-import com.kholodilin.repogrowth.collection.util.GitHubBudgetAcquisition;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
@@ -13,6 +12,7 @@ import com.kholodilin.repogrowth.collection.model.GitHubBudgetSettings;
 import com.kholodilin.repogrowth.collection.model.PermitRow;
 import com.kholodilin.repogrowth.collection.repository.GitHubBudgetJdbcRepository;
 import com.kholodilin.repogrowth.collection.service.SharedGitHubBudget.Acquisition;
+import com.kholodilin.repogrowth.collection.util.GitHubBudgetAcquisition;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;

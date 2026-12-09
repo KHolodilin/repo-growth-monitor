@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.badges.util;
+package com.kholodilin.repogrowth.badges.util.render;
 
 import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
 

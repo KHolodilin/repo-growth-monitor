@@ -535,7 +535,8 @@ class CredentialVaultIT extends AbstractPostgresTest {
     assertThat(
             dispatch.acknowledge(
                 claim,
-                new com.kholodilin.repogrowth.collection.model.DispatchSendResult.Accepted(job.jobId(), job.attemptId(), delivered.collectorJobId(), Instant.now())))
+                new com.kholodilin.repogrowth.collection.model.DispatchSendResult.Accepted(
+                    job.jobId(), job.attemptId(), delivered.collectorJobId(), Instant.now())))
         .isTrue();
     assertThat(
             jdbc.queryForObject(
@@ -665,7 +666,8 @@ class CredentialVaultIT extends AbstractPostgresTest {
                 org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString()))
         .thenReturn(true);
     var nodesDb =
-        new com.kholodilin.repogrowth.collection.repository.CollectorNodeMonitorJdbcRepository(jdbc);
+        new com.kholodilin.repogrowth.collection.repository.CollectorNodeMonitorJdbcRepository(
+            jdbc);
     var policy =
         new com.kholodilin.repogrowth.collection.configuration.RecoveryProperties(
                 true, Duration.ofMillis(100), Duration.ZERO, Duration.ofSeconds(1), 2, 100, 3)

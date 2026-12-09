@@ -1,21 +1,19 @@
 package com.kholodilin.repogrowth.collection.service;
 
-
 import com.kholodilin.collector.contracts.CollectorProtocol.JobStatus;
-import com.kholodilin.repogrowth.collection.integration.CollectorNodeClient;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
-import com.kholodilin.repogrowth.collection.model.RecoverySettings;
-import com.kholodilin.repogrowth.collection.repository.CollectorNodeMonitorJdbcRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+@RequiredArgsConstructor
 @Service
 @ConditionalOnProperty(
     name = {
@@ -32,19 +30,6 @@ public class CollectorNodeMonitor {
   private final Clock clock;
   private final String owner = "monitor-" + UUID.randomUUID();
 
-  public CollectorNodeMonitor(
-      CollectorMonitorDependencies deps,
-      TransactionTemplate tx,
-      AssignmentRecovery recovery,
-      CollectorResultIngestion ingestion,
-      Clock clock) {
-    this.deps = deps;
-    this.tx = tx;
-    this.recovery = recovery;
-    this.ingestion = ingestion;
-    this.clock = clock;
-  }
-
   public boolean eligible(String node) {
     return deps.nodesDb().isEligible(node, deps.policy().nodeInterval().multipliedBy(3).toMillis());
   }
@@ -54,7 +39,9 @@ public class CollectorNodeMonitor {
     if (TransactionSynchronizationManager.isActualTransactionActive())
       throw new IllegalStateException("Node HTTP cannot run in a product transaction");
     for (var node : deps.nodes().nodes()) if (node.enabled()) probe(node);
-    var attempts = deps.nodesDb().attemptsDue(deps.policy().nodeInterval().toMillis(), deps.policy().batchSize());
+    var attempts =
+        deps.nodesDb()
+            .attemptsDue(deps.policy().nodeInterval().toMillis(), deps.policy().batchSize());
     for (var attempt : attempts) reconcile(attempt);
   }
 
@@ -65,11 +52,16 @@ public class CollectorNodeMonitor {
           var rows = deps.nodesDb().claimHealthCheck(node.key());
           if (rows.isEmpty()) return null;
           long next = rows.getFirst() + 1;
-          deps.nodesDb().lockHealthCheck(
-              next,
-              owner,
-              deps.nodes().connectTimeout().plus(deps.nodes().readTimeout()).plusSeconds(10).toMillis(),
-              node.key());
+          deps.nodesDb()
+              .lockHealthCheck(
+                  next,
+                  owner,
+                  deps.nodes()
+                      .connectTimeout()
+                      .plus(deps.nodes().readTimeout())
+                      .plusSeconds(10)
+                      .toMillis(),
+                  node.key());
           return next;
         });
     if (generation == null) return;
@@ -79,7 +71,9 @@ public class CollectorNodeMonitor {
     } catch (RuntimeException error) {
       up = false;
     }
-    deps.nodesDb().recordHealthResult(up, deps.policy().nodeInterval().toMillis(), node.key(), owner, generation);
+    deps.nodesDb()
+        .recordHealthResult(
+            up, deps.policy().nodeInterval().toMillis(), node.key(), owner, generation);
   }
 
   private void reconcile(Map<String, Object> attempt) {
@@ -108,8 +102,9 @@ public class CollectorNodeMonitor {
         throw new IllegalStateException("Collector job identity changed");
       Instant now = clock.instant();
       Instant progress = status.updatedAt().isAfter(now) ? now : status.updatedAt();
-      deps.nodesDb().rememberProgress(
-          status.collectorJobId(), progress, status.status().name(), status.attemptId());
+      deps.nodesDb()
+          .rememberProgress(
+              status.collectorJobId(), progress, status.status().name(), status.attemptId());
       deps.nodesDb().acceptReadyTask(status.jobId());
       deps.nodesDb().ackDispatch(status.attemptId());
     });

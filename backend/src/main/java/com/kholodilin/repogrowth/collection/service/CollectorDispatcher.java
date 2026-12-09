@@ -1,8 +1,8 @@
 package com.kholodilin.repogrowth.collection.service;
 
 import com.kholodilin.repogrowth.collection.integration.CollectorTransport;
-import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
 import com.kholodilin.repogrowth.collection.model.DispatchClaim;
+import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.repository.DispatchRepository;
 import java.time.Clock;

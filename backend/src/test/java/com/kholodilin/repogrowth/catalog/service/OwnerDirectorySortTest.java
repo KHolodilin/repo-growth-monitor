@@ -1,9 +1,9 @@
 package com.kholodilin.repogrowth.catalog.service;
 
-import com.kholodilin.repogrowth.catalog.util.OwnerDirectorySort;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.kholodilin.repogrowth.catalog.util.OwnerDirectorySort;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import org.junit.jupiter.api.Test;
 

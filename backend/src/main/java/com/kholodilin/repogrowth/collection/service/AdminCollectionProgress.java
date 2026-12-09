@@ -5,14 +5,13 @@ import com.kholodilin.repogrowth.collection.model.CollectionProgressOverlay;
 import com.kholodilin.repogrowth.collection.model.CollectionProgressOverlay.ActiveSummary;
 import com.kholodilin.repogrowth.collection.model.CollectionProgressOverlay.JobView;
 import com.kholodilin.repogrowth.collection.repository.AdminCollectionProgressJdbcRepository;
+import com.kholodilin.repogrowth.collection.util.AdminCollectionJobMapping;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
-import com.kholodilin.repogrowth.collection.util.AdminCollectionJobMapping;
 
 /**
  * Admin operational projection only; Public APIs never use this payload. Returns a collection-owned

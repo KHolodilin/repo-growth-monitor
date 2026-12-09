@@ -1,6 +1,5 @@
 package com.kholodilin.repogrowth.collection.service;
 
-
 import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;

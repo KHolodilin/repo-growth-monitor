@@ -1,13 +1,13 @@
 package com.kholodilin.repogrowth.badges.service;
 
+import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
+import com.kholodilin.repogrowth.badges.model.BadgeRateLimitedException;
 import com.kholodilin.repogrowth.badges.model.BadgeRecord;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.BadgeConfig;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
-import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.badges.service.render.TopRepositoriesHtmlRenderer;
-import com.kholodilin.repogrowth.badges.model.BadgeRateLimitedException;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import io.github.bucket4j.ConsumptionProbe;
@@ -46,15 +46,16 @@ public class BadgeWidgetService {
     deps.validator().requirePeriod(period.wire());
     BadgeConfig config = deps.codec().read(badge.badgeType(), badge.configJson());
     BadgeMetricsSnapshot snapshot =
-        deps.snapshots().build(
-            badge.badgeType(),
-            config,
-            theme,
-            period,
-            badge.ownerId(),
-            badge.repositoryId(),
-            0L,
-            true);
+        deps.snapshots()
+            .build(
+                badge.badgeType(),
+                config,
+                theme,
+                period,
+                badge.ownerId(),
+                badge.repositoryId(),
+                0L,
+                true);
     if (!(deps.models().from(snapshot) instanceof TopRepositoriesModel top)) {
       throw ApiException.serviceUnavailable("Top repositories model unavailable");
     }

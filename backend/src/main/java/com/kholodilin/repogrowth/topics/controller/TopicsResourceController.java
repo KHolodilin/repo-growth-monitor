@@ -1,18 +1,18 @@
 package com.kholodilin.repogrowth.topics.controller;
 
 import com.kholodilin.repogrowth.administration.service.PublicationService;
-import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.model.CompetitorCard;
+import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.api.ApiSurface;
 import com.kholodilin.repogrowth.identity.security.ResourceAccessPolicy;
 import com.kholodilin.repogrowth.topics.model.TopicWatch;
+import com.kholodilin.repogrowth.topics.model.TopicsKpiResponse;
 import com.kholodilin.repogrowth.topics.service.TopicCompetitorService;
 import com.kholodilin.repogrowth.topics.service.TopicVisibilityService;
 import com.kholodilin.repogrowth.topics.service.TopicVisibilityService.TopicHistory;
 import com.kholodilin.repogrowth.topics.service.TopicVisibilityService.TopicRunResults;
-import com.kholodilin.repogrowth.topics.model.TopicsKpiResponse;
 import com.kholodilin.repogrowth.topics.service.TopicsKpiService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;

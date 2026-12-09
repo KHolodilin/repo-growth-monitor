@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.badges.service;
 
-import lombok.RequiredArgsConstructor;
+import com.kholodilin.repogrowth.badges.model.BadgeRateLimitedException;
 import com.kholodilin.repogrowth.badges.model.BadgeRecord;
 import com.kholodilin.repogrowth.badges.model.BadgesSettings;
 import com.kholodilin.repogrowth.badges.repository.BadgeJdbcRepository;
@@ -10,8 +10,8 @@ import com.kholodilin.repogrowth.common.model.AppSettings;
 import io.github.bucket4j.Bucket;
 import io.github.bucket4j.ConsumptionProbe;
 import java.net.URI;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import com.kholodilin.repogrowth.badges.model.BadgeRateLimitedException;
 
 @Service
 @RequiredArgsConstructor

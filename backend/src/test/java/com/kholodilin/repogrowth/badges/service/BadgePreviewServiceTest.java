@@ -8,12 +8,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.TopRepositoriesConfig;
 import com.kholodilin.repogrowth.badges.model.config.ViewCounterConfig;
 import com.kholodilin.repogrowth.badges.model.render.ViewCounterModel;
-import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshotService;
 import com.kholodilin.repogrowth.badges.service.render.BadgeRenderModelFactory;
 import com.kholodilin.repogrowth.badges.service.render.SvgBadgeRendererRegistry;

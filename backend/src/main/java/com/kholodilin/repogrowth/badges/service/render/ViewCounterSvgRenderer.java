@@ -4,9 +4,9 @@ import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.NumberFormat;
 import com.kholodilin.repogrowth.badges.model.SvgEscape;
 import com.kholodilin.repogrowth.badges.model.render.BadgeRenderModel;
+import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
 import com.kholodilin.repogrowth.badges.model.render.ViewCounterModel;
 import org.springframework.stereotype.Service;
-import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
 
 @Service
 public class ViewCounterSvgRenderer implements SvgBadgeRenderer {

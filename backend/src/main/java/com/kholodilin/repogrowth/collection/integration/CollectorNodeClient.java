@@ -4,15 +4,17 @@ import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import java.io.IOException;
 import java.util.*;
-import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.*;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Configured node endpoints only; all calls run outside product transactions. */
-@RequiredArgsConstructor
+@Component
+@ConditionalOnProperty(name = "rgm.orchestration.recovery.enabled", havingValue = "true")
 public final class CollectorNodeClient {
   private final OrchestrationSettings settings;
   private final RestClient client;
@@ -20,6 +22,12 @@ public final class CollectorNodeClient {
 
   public CollectorNodeClient(OrchestrationSettings settings, JsonMapper json) {
     this(settings, restClient(settings), json);
+  }
+
+  CollectorNodeClient(OrchestrationSettings settings, RestClient client, JsonMapper json) {
+    this.settings = settings;
+    this.client = client;
+    this.json = json;
   }
 
   static RestClient restClient(OrchestrationSettings settings) {

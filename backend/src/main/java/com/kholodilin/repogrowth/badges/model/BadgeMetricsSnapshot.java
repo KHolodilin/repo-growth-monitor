@@ -1,8 +1,5 @@
 package com.kholodilin.repogrowth.badges.model;
 
-import com.kholodilin.repogrowth.badges.model.BadgeMetric;
-import com.kholodilin.repogrowth.badges.model.BadgeTheme;
-import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.BadgeConfig;
 import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
 import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;

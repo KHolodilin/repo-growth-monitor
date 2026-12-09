@@ -4,6 +4,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.administration.service.PublicationService;
 import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
 import com.kholodilin.repogrowth.collection.repository.CollectorHistoryJdbcRepository;
+import com.kholodilin.repogrowth.collection.util.CollectorSuccessApplier;
 import com.kholodilin.repogrowth.events.service.GrowthEventApply;
 import com.kholodilin.repogrowth.search.service.SearchRankApply;
 import com.kholodilin.repogrowth.stats.service.StatsSnapshotApply;
@@ -19,7 +20,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
-import com.kholodilin.repogrowth.collection.util.CollectorSuccessApplier;
 
 /**
  * Collection orchestration for successful/failed collector results. Delegates persistence to

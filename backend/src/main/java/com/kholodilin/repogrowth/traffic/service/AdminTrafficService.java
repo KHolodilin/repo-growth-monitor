@@ -1,20 +1,16 @@
 package com.kholodilin.repogrowth.traffic.service;
 
-
-
-import com.kholodilin.repogrowth.traffic.util.TrafficCompleteness;
-import com.kholodilin.repogrowth.traffic.util.SnapshotHistoryMath;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.api.CollectionRunResponses;
-import com.kholodilin.repogrowth.common.util.PeriodParser;
 import com.kholodilin.repogrowth.common.model.GrowthMath;
 import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import com.kholodilin.repogrowth.common.service.PlanningWindow;
+import com.kholodilin.repogrowth.common.util.PeriodParser;
 import com.kholodilin.repogrowth.traffic.model.MetricValue;
 import com.kholodilin.repogrowth.traffic.model.PathRow;
 import com.kholodilin.repogrowth.traffic.model.PathSnapshot;
@@ -29,6 +25,8 @@ import com.kholodilin.repogrowth.traffic.model.TrafficDaily;
 import com.kholodilin.repogrowth.traffic.model.TrafficNotice;
 import com.kholodilin.repogrowth.traffic.model.TrafficTotals;
 import com.kholodilin.repogrowth.traffic.repository.TrafficJdbcRepository;
+import com.kholodilin.repogrowth.traffic.util.SnapshotHistoryMath;
+import com.kholodilin.repogrowth.traffic.util.TrafficCompleteness;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;

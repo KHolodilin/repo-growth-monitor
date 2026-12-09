@@ -1,14 +1,17 @@
-package com.kholodilin.repogrowth.badges.service;
+package com.kholodilin.repogrowth.badges.util;
 
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.BadgeConfig;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import java.util.List;
-import org.springframework.stereotype.Service;
-import com.kholodilin.repogrowth.badges.util.BadgeConfigBuilders;
+import org.springframework.stereotype.Component;
 
-/** Builds typed {@link BadgeConfig} from admin request fields. */
-@Service
+/**
+ * Dispatches admin request fields to the type-specific badge config builder.
+ *
+ * <p>One Spring factory collaborator ({@code @Component}); each badge type owns its builder.
+ */
+@Component
 public class BadgeConfigFactory {
 
   public BadgeConfig create(
@@ -34,13 +37,15 @@ public class BadgeConfigFactory {
     try {
       return switch (type) {
         case PROFILE ->
-            BadgeConfigBuilders.profile(
+            ProfileBadgeConfigBuilder.create(
                 format, metrics, showChange, showMiniCharts, includeProfileViews, showOwner);
         case REPOSITORY ->
-            BadgeConfigBuilders.repository(format, metrics, showChange, showMiniCharts, showOwner);
-        case PORTFOLIO_GROWTH -> BadgeConfigBuilders.portfolio(portfolioMode, showOwner, metrics);
+            RepositoryBadgeConfigBuilder.create(
+                format, metrics, showChange, showMiniCharts, showOwner);
+        case PORTFOLIO_GROWTH ->
+            PortfolioGrowthConfigBuilder.create(portfolioMode, showOwner, metrics);
         case TOP_REPOSITORIES ->
-            BadgeConfigBuilders.top(
+            TopRepositoriesConfigBuilder.create(
                 topCount,
                 selectionMode,
                 rankBy,
@@ -53,7 +58,7 @@ public class BadgeConfigFactory {
                 showOwner,
                 showPortfolioTotal,
                 showComparisonBars);
-        case VIEW_COUNTER -> BadgeConfigBuilders.viewCounter(viewCounterLabel);
+        case VIEW_COUNTER -> ViewCounterConfigBuilder.create(viewCounterLabel);
       };
     } catch (IllegalArgumentException ex) {
       throw ApiException.validation(ex.getMessage());

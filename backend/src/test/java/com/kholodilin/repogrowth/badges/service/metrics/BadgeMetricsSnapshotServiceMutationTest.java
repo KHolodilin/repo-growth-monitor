@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import com.kholodilin.repogrowth.badges.model.BadgeFormat;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
+import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
@@ -54,7 +55,6 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 
 class BadgeMetricsSnapshotServiceMutationTest {
   RepositoryService repositories;
@@ -70,7 +70,14 @@ class BadgeMetricsSnapshotServiceMutationTest {
     stats = mock(StatsReadService.class);
     traffic = mock(TrafficReadService.class);
     filter = mock(BadgePublicFilter.class);
-    service = new BadgeMetricsSnapshotService(repositories, filter, new BadgeOwnerMetricsFiller(new BadgeOwnerMetricsSources(stats, traffic, filter)), new BadgeRepositoryMetricsFiller(stats, traffic, filter), new PortfolioSeriesBuilder(stats, traffic, filter, clock), new TopRepositoriesAssembler(stats, traffic, filter, clock));
+    service =
+        new BadgeMetricsSnapshotService(
+            repositories,
+            filter,
+            new BadgeOwnerMetricsFiller(new BadgeOwnerMetricsSources(stats, traffic, filter)),
+            new BadgeRepositoryMetricsFiller(stats, traffic, filter),
+            new PortfolioSeriesBuilder(stats, traffic, filter, clock),
+            new TopRepositoriesAssembler(stats, traffic, filter, clock));
     when(repositories.owner(1L))
         .thenReturn(
             new GitHubOwner(

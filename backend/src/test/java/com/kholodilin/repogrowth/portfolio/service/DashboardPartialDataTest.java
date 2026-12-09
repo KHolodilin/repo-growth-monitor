@@ -1,8 +1,8 @@
 package com.kholodilin.repogrowth.portfolio.service;
 
-import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
 import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.PortfolioStats;
 import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.StatsPoint;
 import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.TrafficLeader;

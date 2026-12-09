@@ -1,9 +1,6 @@
 package com.kholodilin.repogrowth.stats.service;
 
-
-import com.kholodilin.repogrowth.stats.util.StatsTotalsMath;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.kholodilin.repogrowth.common.util.PeriodParser;
 import com.kholodilin.repogrowth.common.model.kpi.DataStatus;
 import com.kholodilin.repogrowth.common.model.kpi.KpiChange;
 import com.kholodilin.repogrowth.common.model.kpi.KpiScope;
@@ -14,9 +11,13 @@ import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
 import com.kholodilin.repogrowth.common.model.period.DateRange;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import com.kholodilin.repogrowth.common.model.period.PeriodRanges;
+import com.kholodilin.repogrowth.common.util.PeriodParser;
 import com.kholodilin.repogrowth.stats.model.RepositoryDailyStats;
 import com.kholodilin.repogrowth.stats.model.RepositoryStatDay;
+import com.kholodilin.repogrowth.stats.model.StatsKpiResponse;
 import com.kholodilin.repogrowth.stats.repository.StatsJdbcRepository;
+import com.kholodilin.repogrowth.stats.util.OwnerStatsHistoryBuilder;
+import com.kholodilin.repogrowth.stats.util.StatsTotalsMath;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -26,8 +27,6 @@ import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import com.kholodilin.repogrowth.stats.model.StatsKpiResponse;
-import com.kholodilin.repogrowth.stats.util.OwnerStatsHistoryBuilder;
 
 /**
  * Resource-API Stats reads. Stars/forks/watchers/contributors are tip levels at period end — not

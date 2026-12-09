@@ -1,7 +1,5 @@
 package com.kholodilin.repogrowth.credentials.service;
 
-
-import com.kholodilin.repogrowth.credentials.model.AccessCheckSchedulingUnavailable;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -9,7 +7,6 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -26,6 +23,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.ResultDelivery;
 import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.repogrowth.common.api.ApiException;
+import com.kholodilin.repogrowth.credentials.model.AccessCheckSchedulingUnavailable;
 import com.kholodilin.repogrowth.credentials.model.UserCredentialMetadata;
 import com.kholodilin.repogrowth.credentials.model.UserGitHubAccessModels.ConnectionResponse;
 import com.kholodilin.repogrowth.credentials.repository.UserGitHubAccessJdbcRepository;
@@ -50,8 +48,8 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @ExtendWith(MockitoExtension.class)
 class UserGitHubAccessServiceTest {
@@ -89,8 +87,19 @@ class UserGitHubAccessServiceTest {
 
   @BeforeEach
   void setUp() {
-    lenient().when(tx.execute(any())).thenAnswer(inv -> inv.getArgument(0, org.springframework.transaction.support.TransactionCallback.class).doInTransaction(new SimpleTransactionStatus()));
-    lenient().doAnswer(inv -> { inv.getArgument(0, java.util.function.Consumer.class).accept(new SimpleTransactionStatus()); return null; }).when(tx).executeWithoutResult(any());
+    lenient()
+        .when(tx.execute(any()))
+        .thenAnswer(inv ->
+            inv.getArgument(0, org.springframework.transaction.support.TransactionCallback.class)
+                .doInTransaction(new SimpleTransactionStatus()));
+    lenient()
+        .doAnswer(inv -> {
+          inv.getArgument(0, java.util.function.Consumer.class)
+              .accept(new SimpleTransactionStatus());
+          return null;
+        })
+        .when(tx)
+        .executeWithoutResult(any());
     service = new UserGitHubAccessService(vault, checks, users, accessCheckJobs, tx, clock);
   }
 

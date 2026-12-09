@@ -12,7 +12,6 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.function.ToIntFunction;
 import java.util.function.ToLongFunction;
-import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
 
 /** Facade for portfolio traffic/stats series math. */
 public final class PortfolioSeriesMath {

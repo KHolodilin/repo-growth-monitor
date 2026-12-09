@@ -1,8 +1,5 @@
 package com.kholodilin.repogrowth.credentials.service;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.stereotype.Service;
-import lombok.RequiredArgsConstructor;
 import com.kholodilin.repogrowth.credentials.model.CredentialVaultSettings;
 import com.kholodilin.repogrowth.credentials.model.EncryptedCredential;
 import java.nio.charset.StandardCharsets;
@@ -10,6 +7,8 @@ import java.security.*;
 import java.util.*;
 import javax.crypto.*;
 import javax.crypto.spec.*;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
 
 /** AES-256-GCM with per-write random nonce and row-bound authenticated metadata. */
 @Service

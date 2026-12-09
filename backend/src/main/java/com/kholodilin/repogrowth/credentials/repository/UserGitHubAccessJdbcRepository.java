@@ -1,6 +1,7 @@
 package com.kholodilin.repogrowth.credentials.repository;
 
 import com.kholodilin.repogrowth.common.util.SqlTime;
+import com.kholodilin.repogrowth.credentials.util.GitHubAccessCheckSql;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -9,7 +10,6 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
-import com.kholodilin.repogrowth.credentials.util.GitHubAccessCheckSql;
 
 @RequiredArgsConstructor
 @Repository

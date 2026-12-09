@@ -1,10 +1,10 @@
 package com.kholodilin.repogrowth.badges.service;
 
+import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.BadgeConfig;
 import com.kholodilin.repogrowth.badges.model.render.BadgeRenderModel;
-import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshotService;
 import com.kholodilin.repogrowth.badges.service.render.BadgeRenderModelFactory;
 import com.kholodilin.repogrowth.badges.service.render.SvgBadgeRendererRegistry;

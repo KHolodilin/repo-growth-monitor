@@ -2,8 +2,8 @@ package com.kholodilin.repogrowth.badges.service;
 
 import com.kholodilin.repogrowth.badges.model.BadgeRecord;
 import com.kholodilin.repogrowth.badges.model.config.BadgeConfig;
-import com.kholodilin.repogrowth.badges.util.BadgeConfigCodec;
 import com.kholodilin.repogrowth.badges.repository.BadgeJdbcRepository;
+import com.kholodilin.repogrowth.badges.util.BadgeConfigCodec;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.api.ApiException;

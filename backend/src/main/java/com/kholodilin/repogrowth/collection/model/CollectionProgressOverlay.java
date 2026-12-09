@@ -2,7 +2,6 @@ package com.kholodilin.repogrowth.collection.model;
 
 import java.util.List;
 import java.util.Map;
-import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
 
 /**
  * Collection-owned progress projection for portfolio merge. Portfolio applies this onto its

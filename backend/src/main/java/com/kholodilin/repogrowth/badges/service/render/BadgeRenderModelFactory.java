@@ -1,9 +1,8 @@
 package com.kholodilin.repogrowth.badges.service.render;
 
-
-import com.kholodilin.repogrowth.badges.util.BadgeBrandLinks;
 import com.kholodilin.repogrowth.badges.model.BadgeFormat;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
+import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.badges.model.BadgePeriods;
 import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
 import com.kholodilin.repogrowth.badges.model.config.ProfileBadgeConfig;
@@ -21,7 +20,9 @@ import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
 import com.kholodilin.repogrowth.badges.model.render.ViewCounterModel;
 import com.kholodilin.repogrowth.badges.service.export.EmbedCodeExporter;
-import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
+import com.kholodilin.repogrowth.badges.util.render.BadgeBrandLinks;
+import com.kholodilin.repogrowth.badges.util.render.BadgePeriodLabels;
+import com.kholodilin.repogrowth.badges.util.render.PortfolioChartLabels;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -32,7 +33,6 @@ import java.util.List;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import com.kholodilin.repogrowth.badges.util.PortfolioChartLabels;
 
 @RequiredArgsConstructor
 @Service
@@ -251,28 +251,11 @@ public class BadgeRenderModelFactory {
   }
 
   static String periodLabel(Period period) {
-    return switch (period) {
-      case D7 -> "Last 7 days";
-      case D30 -> "Last 30 days";
-      case D90 -> "Last 90 days";
-      case Y1 -> "Last year";
-      case ALL -> "All time";
-      default -> BadgePeriods.wire(period);
-    };
+    return BadgePeriodLabels.periodLabel(period);
   }
 
   public static String periodLabelFromWire(String wire) {
-    if (wire == null || wire.isBlank()) {
-      return "";
-    }
-    return switch (wire.trim().toLowerCase(Locale.ROOT)) {
-      case "7d" -> "Last 7 days";
-      case "30d" -> "Last 30 days";
-      case "90d" -> "Last 90 days";
-      case "1y" -> "Last year";
-      case "all" -> "All time";
-      default -> wire;
-    };
+    return BadgePeriodLabels.periodLabelFromWire(wire);
   }
 
   static String portfolioRangeLabel(Period period, List<ChartPoint> points) {

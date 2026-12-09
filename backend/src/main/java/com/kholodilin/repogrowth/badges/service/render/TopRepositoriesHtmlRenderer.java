@@ -2,10 +2,10 @@ package com.kholodilin.repogrowth.badges.service.render;
 
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.SvgEscape;
-import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
-import org.springframework.stereotype.Service;
 import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
-import com.kholodilin.repogrowth.badges.util.TopRepositoriesHtmlCards;
+import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
+import com.kholodilin.repogrowth.badges.util.render.TopRepositoriesHtmlCards;
+import org.springframework.stereotype.Service;
 
 /**
  * GitHub Pinned–like responsive HTML widget for Top repositories badges. Used for public embed

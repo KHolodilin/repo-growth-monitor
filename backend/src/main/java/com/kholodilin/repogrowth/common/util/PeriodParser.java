@@ -1,7 +1,7 @@
 package com.kholodilin.repogrowth.common.util;
 
-import com.kholodilin.repogrowth.common.model.period.Period;
 import com.kholodilin.repogrowth.common.api.ApiException;
+import com.kholodilin.repogrowth.common.model.period.Period;
 
 /** Parses period wire values for resource APIs. Invalid values are validation errors. */
 public final class PeriodParser {

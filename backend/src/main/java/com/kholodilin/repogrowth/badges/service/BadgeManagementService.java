@@ -1,7 +1,5 @@
 package com.kholodilin.repogrowth.badges.service;
 
-
-import com.kholodilin.repogrowth.badges.util.PublicIdGenerator;
 import com.kholodilin.idempotency.ExecutionResult;
 import com.kholodilin.idempotency.IdempotencyService;
 import com.kholodilin.repogrowth.badges.model.BadgePeriods;
@@ -9,34 +7,28 @@ import com.kholodilin.repogrowth.badges.model.BadgeRecord;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.BadgeConfig;
-import com.kholodilin.repogrowth.badges.util.BadgeConfigCodec;
 import com.kholodilin.repogrowth.badges.repository.BadgeJdbcRepository;
+import com.kholodilin.repogrowth.badges.util.BadgeConfigCodec;
+import com.kholodilin.repogrowth.badges.util.PublicIdGenerator;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import com.kholodilin.repogrowth.common.util.ScopedIdempotency;
 import java.util.List;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@RequiredArgsConstructor
 @Service
 public class BadgeManagementService {
   private final BadgeJdbcRepository badges;
   private final BadgeConfigCodec codec;
   private final BadgeConfigValidator validator;
-  private final IdempotencyService idempotency;
 
-  public BadgeManagementService(
-      BadgeJdbcRepository badges,
-      BadgeConfigCodec codec,
-      BadgeConfigValidator validator,
-      @Qualifier("rgmIdempotency") IdempotencyService idempotency) {
-    this.badges = badges;
-    this.codec = codec;
-    this.validator = validator;
-    this.idempotency = idempotency;
-  }
+  @Qualifier("rgmIdempotency")
+  private final IdempotencyService idempotency;
 
   public List<BadgeRecord> list(long ownerId) {
     return badges.listByOwner(ownerId);

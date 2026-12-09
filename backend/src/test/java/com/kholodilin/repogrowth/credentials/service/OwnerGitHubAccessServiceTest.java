@@ -1,7 +1,5 @@
 package com.kholodilin.repogrowth.credentials.service;
 
-
-import com.kholodilin.repogrowth.credentials.model.AccessCheckSchedulingUnavailable;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -9,7 +7,6 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -26,6 +23,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.ResultDelivery;
 import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.repogrowth.common.api.ApiException;
+import com.kholodilin.repogrowth.credentials.model.AccessCheckSchedulingUnavailable;
 import com.kholodilin.repogrowth.credentials.model.OwnerCredentialMetadata;
 import com.kholodilin.repogrowth.credentials.repository.OwnerGitHubAccessJdbcRepository;
 import com.kholodilin.repogrowth.credentials.repository.OwnerGitHubAccessJdbcRepository.AccessCheckRow;
@@ -51,8 +49,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @ExtendWith(MockitoExtension.class)
 class OwnerGitHubAccessServiceTest {
@@ -101,8 +99,19 @@ class OwnerGitHubAccessServiceTest {
 
   @BeforeEach
   void setUp() {
-    lenient().when(tx.execute(any())).thenAnswer(inv -> inv.getArgument(0, org.springframework.transaction.support.TransactionCallback.class).doInTransaction(new SimpleTransactionStatus()));
-    lenient().doAnswer(inv -> { inv.getArgument(0, java.util.function.Consumer.class).accept(new SimpleTransactionStatus()); return null; }).when(tx).executeWithoutResult(any());
+    lenient()
+        .when(tx.execute(any()))
+        .thenAnswer(inv ->
+            inv.getArgument(0, org.springframework.transaction.support.TransactionCallback.class)
+                .doInTransaction(new SimpleTransactionStatus()));
+    lenient()
+        .doAnswer(inv -> {
+          inv.getArgument(0, java.util.function.Consumer.class)
+              .accept(new SimpleTransactionStatus());
+          return null;
+        })
+        .when(tx)
+        .executeWithoutResult(any());
     service = new OwnerGitHubAccessService(vault, checks, ownerAdmins, accessCheckJobs, tx, clock);
     lenient().when(ownerAdmins.findOwnerByLogin("orbit")).thenReturn(Optional.of(owner));
     lenient().when(ownerAdmins.isAdmin(5L, 10L)).thenReturn(true);

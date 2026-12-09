@@ -24,8 +24,8 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionTemplate;
 
 class SharedGitHubBudgetTest {
   private static final Instant NOW = Instant.parse("2026-06-01T12:00:00Z");
@@ -38,8 +38,18 @@ class SharedGitHubBudgetTest {
     budgets = mock(GitHubBudgetJdbcRepository.class);
     vault = mock(CredentialVault.class);
     TransactionTemplate tx = mock(TransactionTemplate.class);
-    when(tx.execute(any())).thenAnswer(inv -> inv.getArgument(0, org.springframework.transaction.support.TransactionCallback.class).doInTransaction(new SimpleTransactionStatus()));
-    doAnswer(inv -> { inv.getArgument(0, java.util.function.Consumer.class).accept(new SimpleTransactionStatus()); return null; }).when(tx).executeWithoutResult(any());
+    when(tx.execute(any()))
+        .thenAnswer(inv ->
+            inv.getArgument(0, org.springframework.transaction.support.TransactionCallback.class)
+                .doInTransaction(new SimpleTransactionStatus()));
+    doAnswer(
+            inv -> {
+              inv.getArgument(0, java.util.function.Consumer.class)
+                  .accept(new SimpleTransactionStatus());
+              return null;
+            })
+        .when(tx)
+        .executeWithoutResult(any());
     service =
         new SharedGitHubBudget(
             budgets,

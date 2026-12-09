@@ -2,6 +2,7 @@ package com.kholodilin.repogrowth.catalog.service;
 
 import com.kholodilin.repogrowth.catalog.repository.OwnerDirectoryReadModel;
 import com.kholodilin.repogrowth.catalog.repository.PublicHtmlJdbcRepository;
+import com.kholodilin.repogrowth.catalog.util.OwnerDirectorySort;
 import com.kholodilin.repogrowth.common.model.PublicRoutes;
 import com.kholodilin.repogrowth.common.model.PublicationSettings;
 import java.util.LinkedHashMap;
@@ -9,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import com.kholodilin.repogrowth.catalog.util.OwnerDirectorySort;
 
 /** Catalog owner-directory reads for the resource API. */
 @RequiredArgsConstructor

@@ -4,6 +4,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
 import com.kholodilin.repogrowth.catalog.service.RepositoryTrackingCommands;
+import com.kholodilin.repogrowth.collection.model.CollectionTaskSpec;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequestJdbcRepository;
@@ -19,7 +20,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
-import com.kholodilin.repogrowth.collection.model.CollectionTaskSpec;
 
 @Service
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
@@ -120,7 +120,8 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
           .toList();
     }
     // Empty install: discover from vault credentials without inventing a seed repository.
-    if (!credentialGate.vaultAvailable()) throw CollectionRequestCreation.discoveryCredentialRequired();
+    if (!credentialGate.vaultAvailable())
+      throw CollectionRequestCreation.discoveryCredentialRequired();
     var refs =
         requests.activeCredentialRefs().stream()
             // Personal cabinets discover via /api/v1/me/... — admin refresh must not burn user
@@ -154,7 +155,8 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
 
   /** Credential-scoped discovery for a personal user cabinet (single {@code user-{id}} ref). */
   public Created refreshForCredential(String credentialRef, LocalDate date) {
-    if (!credentialGate.vaultAvailable()) throw CollectionRequestCreation.discoveryCredentialRequired();
+    if (!credentialGate.vaultAvailable())
+      throw CollectionRequestCreation.discoveryCredentialRequired();
     if (credentialRef == null || credentialRef.isBlank())
       throw CollectionRequestCreation.discoveryCredentialRequired();
     return createCredentialDiscovery(credentialRef, date);
@@ -165,7 +167,8 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
    * vault.scope()} / default-ref auto-bind.
    */
   public Created manualForCredential(long repositoryId, LocalDate date, String credentialRef) {
-    if (!credentialGate.vaultAvailable()) throw CollectionRequestCreation.discoveryCredentialRequired();
+    if (!credentialGate.vaultAvailable())
+      throw CollectionRequestCreation.discoveryCredentialRequired();
     AuthorizationScope authority = credentialGate.discoveryScope(credentialRef);
     Created created = create(repositoryId, date, null, false, null, authority);
     repairIncompatibleSearchSortTips(repositoryId, date);
@@ -286,7 +289,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
 
   public Created searchCommand(long id, LocalDate date) {
     var query = searchQueries.require(id);
-        Created created =
+    Created created =
         create(
             query.repositoryId(),
             date,
@@ -300,7 +303,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
   }
 
   public Created searchAllCommand(long id, LocalDate date) {
-        var specs =
+    var specs =
         searchQueries.listByRepository(id).stream()
             .filter(q -> q.enabled())
             .map(q ->
@@ -338,7 +341,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
     if (!Set.of("all", "language").contains(scope))
       throw ApiException.validation("Topic scope must be all or language");
     watchSync.sync(id);
-        var specs =
+    var specs =
         watchSync.listEnabledByRepository(id, scope.equals("all")).stream()
             .map(w ->
                 new CollectionTaskSpec(
@@ -397,7 +400,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
       LocalDate requestDate = (LocalDate) active.getFirst().get("business_date");
       List<LocalDate> tips =
           requests.incompatibleSearchTipDates(repositoryId, asOf.minusDays(14), asOf);
-            for (LocalDate tip : tips) {
+      for (LocalDate tip : tips) {
         for (var query : searchQueries.listByRepository(repositoryId)) {
           if (!query.enabled() || !needsStarsRepair(query.id(), tip)) continue;
           creation.append(

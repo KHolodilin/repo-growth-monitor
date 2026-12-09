@@ -1,7 +1,9 @@
 package com.kholodilin.repogrowth.catalog.service;
 
+import com.kholodilin.repogrowth.catalog.model.HealthCheckItem;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.model.RepositoryHealthFacts;
+import com.kholodilin.repogrowth.catalog.model.RepositoryHealthResponse;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -10,8 +12,6 @@ import java.util.List;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import com.kholodilin.repogrowth.catalog.model.RepositoryHealthResponse;
-import com.kholodilin.repogrowth.catalog.model.HealthCheckItem;
 
 @RequiredArgsConstructor
 @Service

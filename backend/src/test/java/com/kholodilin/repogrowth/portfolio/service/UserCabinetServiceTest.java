@@ -16,6 +16,7 @@ import com.kholodilin.repogrowth.credentials.model.UserRepositoryMembership;
 import com.kholodilin.repogrowth.credentials.service.UserMembershipService;
 import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -29,7 +30,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.ObjectProvider;
-import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
 
 @ExtendWith(MockitoExtension.class)
 class UserCabinetServiceTest {

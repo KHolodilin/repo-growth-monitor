@@ -1,27 +1,28 @@
 package com.kholodilin.repogrowth.credentials.service;
 
-
-import com.kholodilin.repogrowth.credentials.model.AccessCheckSchedulingUnavailable;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.common.api.ApiException;
+import com.kholodilin.repogrowth.credentials.model.AccessCheckSchedulingUnavailable;
 import com.kholodilin.repogrowth.credentials.model.UserCredentialMetadata;
 import com.kholodilin.repogrowth.credentials.model.UserGitHubAccessModels.*;
 import com.kholodilin.repogrowth.credentials.repository.UserGitHubAccessJdbcRepository;
 import com.kholodilin.repogrowth.credentials.repository.UserGitHubAccessJdbcRepository.AccessCheckRow;
 import com.kholodilin.repogrowth.credentials.service.AccessCheckJobScheduler.ScheduledJob;
+import com.kholodilin.repogrowth.credentials.util.GitHubAccessCheckMapping;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
-import com.kholodilin.repogrowth.credentials.util.GitHubAccessCheckMapping;
 
+@RequiredArgsConstructor
 @Service
 @ConditionalOnProperty(name = "rgm.credentials.enabled", havingValue = "true")
 public class UserGitHubAccessService {
@@ -29,24 +30,13 @@ public class UserGitHubAccessService {
   private final CredentialVault vault;
   private final UserGitHubAccessJdbcRepository checks;
   private final UserAccountService users;
+
+  @Lazy
+  @Autowired(required = false)
   private final AccessCheckJobScheduler accessCheckJobs;
+
   private final TransactionTemplate tx;
   private final Clock clock;
-
-  public UserGitHubAccessService(
-      CredentialVault vault,
-      UserGitHubAccessJdbcRepository checks,
-      UserAccountService users,
-      @Lazy @Autowired(required = false) AccessCheckJobScheduler accessCheckJobs,
-      TransactionTemplate tx,
-      Clock clock) {
-    this.tx = tx;
-    this.vault = vault;
-    this.checks = checks;
-    this.users = users;
-    this.accessCheckJobs = accessCheckJobs;
-    this.clock = clock;
-  }
 
   public ConnectionResponse getConnection(AppUser user) {
     requireUser(user);

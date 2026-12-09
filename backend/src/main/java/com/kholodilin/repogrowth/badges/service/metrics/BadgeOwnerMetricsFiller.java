@@ -1,25 +1,21 @@
 package com.kholodilin.repogrowth.badges.service.metrics;
 
-import org.springframework.stereotype.Service;
-import lombok.RequiredArgsConstructor;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
+import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.badges.model.config.ProfileBadgeConfig;
 import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
-import com.kholodilin.repogrowth.badges.service.BadgePublicFilter;
+import com.kholodilin.repogrowth.badges.util.BadgeKpiResolver;
 import com.kholodilin.repogrowth.catalog.model.Repository;
-import com.kholodilin.repogrowth.stats.service.StatsReadService;
-import com.kholodilin.repogrowth.traffic.service.TrafficReadService;
 import java.util.List;
 import java.util.Map;
-import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
-import com.kholodilin.repogrowth.badges.util.BadgeKpiResolver;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
 /** Fills profile/owner badge KPI and sparkline maps. */
 public class BadgeOwnerMetricsFiller {
   private final BadgeOwnerMetricsSources sources;
-
 
   public void fill(
       Map<BadgeMetric, BadgeMetricsSnapshot.MetricValue> metrics,

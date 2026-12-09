@@ -22,8 +22,8 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionTemplate;
 
 class CollectorNodeMonitorTest {
   @Test
@@ -31,8 +31,18 @@ class CollectorNodeMonitorTest {
     var nodesDb = mock(CollectorNodeMonitorJdbcRepository.class);
     var client = mock(CollectorNodeClient.class);
     TransactionTemplate tx = mock(TransactionTemplate.class);
-    when(tx.execute(any())).thenAnswer(inv -> inv.getArgument(0, org.springframework.transaction.support.TransactionCallback.class).doInTransaction(new SimpleTransactionStatus()));
-    doAnswer(inv -> { inv.getArgument(0, java.util.function.Consumer.class).accept(new SimpleTransactionStatus()); return null; }).when(tx).executeWithoutResult(any());
+    when(tx.execute(any()))
+        .thenAnswer(inv ->
+            inv.getArgument(0, org.springframework.transaction.support.TransactionCallback.class)
+                .doInTransaction(new SimpleTransactionStatus()));
+    doAnswer(
+            inv -> {
+              inv.getArgument(0, java.util.function.Consumer.class)
+                  .accept(new SimpleTransactionStatus());
+              return null;
+            })
+        .when(tx)
+        .executeWithoutResult(any());
     RecoverySettings policy =
         new RecoverySettings(
             true, Duration.ofSeconds(30), Duration.ofSeconds(10), Duration.ofMinutes(2), 3, 5, 3);
@@ -56,7 +66,12 @@ class CollectorNodeMonitorTest {
                     "service-token-01234567890123456789")),
             List.of());
     var monitor =
-        new CollectorNodeMonitor(new CollectorMonitorDependencies(nodesDb, nodes, policy, client), tx, mock(AssignmentRecovery.class), mock(CollectorResultIngestion.class), Clock.fixed(Instant.parse("2026-06-01T12:00:00Z"), ZoneOffset.UTC));
+        new CollectorNodeMonitor(
+            new CollectorMonitorDependencies(nodesDb, nodes, policy, client),
+            tx,
+            mock(AssignmentRecovery.class),
+            mock(CollectorResultIngestion.class),
+            Clock.fixed(Instant.parse("2026-06-01T12:00:00Z"), ZoneOffset.UTC));
     when(nodesDb.isEligible("node-a", 90_000L)).thenReturn(true);
     assertThat(monitor.eligible("node-a")).isTrue();
     when(nodesDb.claimHealthCheck("node-a")).thenReturn(List.of(1L));

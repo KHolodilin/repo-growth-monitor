@@ -1,15 +1,14 @@
 package com.kholodilin.repogrowth.badges.service.render;
 
-
-import com.kholodilin.repogrowth.badges.util.MetricIconPaths;
 import com.kholodilin.repogrowth.badges.model.NumberFormat;
 import com.kholodilin.repogrowth.badges.model.SvgEscape;
 import com.kholodilin.repogrowth.badges.model.render.BadgeRenderModel;
+import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
 import com.kholodilin.repogrowth.badges.model.render.CompactBadgeModel;
 import com.kholodilin.repogrowth.badges.model.render.MetricLine;
+import com.kholodilin.repogrowth.badges.util.render.GitHubMarkSvg;
+import com.kholodilin.repogrowth.badges.util.render.MetricIconPaths;
 import org.springframework.stereotype.Service;
-import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
-import com.kholodilin.repogrowth.badges.util.GitHubMarkSvg;
 
 @Service
 public class CompactBadgeSvgRenderer {

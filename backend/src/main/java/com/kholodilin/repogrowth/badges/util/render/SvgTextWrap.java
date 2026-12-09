@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.badges.util;
+package com.kholodilin.repogrowth.badges.util.render;
 
 import java.util.List;
 

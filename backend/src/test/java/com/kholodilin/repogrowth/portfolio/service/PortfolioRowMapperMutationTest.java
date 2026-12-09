@@ -1,6 +1,5 @@
 package com.kholodilin.repogrowth.portfolio.service;
 
-import com.kholodilin.repogrowth.portfolio.util.PortfolioRowMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -18,6 +17,7 @@ import com.kholodilin.repogrowth.collection.model.CollectionRun;
 import com.kholodilin.repogrowth.collection.model.CollectionRunStatus;
 import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
 import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.JobStatus;
+import com.kholodilin.repogrowth.portfolio.util.PortfolioRowMapper;
 import com.kholodilin.repogrowth.traffic.model.RepositoryPeriodTotals;
 import com.kholodilin.repogrowth.traffic.model.TrafficCoverage;
 import java.time.Instant;

@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -14,17 +15,11 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 /**
  * Invalidates application-managed public badge projections only after their transaction commits.
  */
+@RequiredArgsConstructor
 @Service
 public class BadgePublicCacheInvalidator {
   private final LoadingCache<BadgeSvgCacheKey, CachedSvg> images;
   private final AtomicLong publicationRevision;
-
-  public BadgePublicCacheInvalidator(
-      LoadingCache<BadgeSvgCacheKey, CachedSvg> badgeSvgCache,
-      AtomicLong badgesPublicationRevision) {
-    this.images = badgeSvgCache;
-    this.publicationRevision = badgesPublicationRevision;
-  }
 
   public void afterCommit(Collection<String> publicIds) {
     Set<String> ids = Set.copyOf(new LinkedHashSet<>(publicIds));

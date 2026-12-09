@@ -1,10 +1,9 @@
-package com.kholodilin.repogrowth.badges.util;
+package com.kholodilin.repogrowth.badges.util.render;
 
 import com.kholodilin.repogrowth.badges.model.NumberFormat;
+import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
 import com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel;
 import java.util.Locale;
-import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
-import com.kholodilin.repogrowth.badges.util.BadgeSvgPrimitives;
 
 /** Summary row markup for portfolio growth badges. */
 public final class PortfolioGrowthSummary {
@@ -12,7 +11,8 @@ public final class PortfolioGrowthSummary {
 
   private PortfolioGrowthSummary() {}
 
-  public static String render(PortfolioGrowthModel chart, boolean gains, BadgeThemeColors colors, int y) {
+  public static String render(
+      PortfolioGrowthModel chart, boolean gains, BadgeThemeColors colors, int y) {
     String unit = metricUnit(chart);
     if (gains) {
       return gainsSummary(chart, colors, y, unit);

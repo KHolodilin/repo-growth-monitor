@@ -1,6 +1,7 @@
 package com.kholodilin.repogrowth.portfolio.util;
 
 import com.kholodilin.repogrowth.common.model.GrowthMath;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
 import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.PortfolioStats;
 import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.StatsPoint;
 import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.StatsTotal;
@@ -15,7 +16,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.ToIntFunction;
-import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
 
 /** Stats series and tip totals for portfolio charts. */
 public final class PortfolioStatsSeriesMath {

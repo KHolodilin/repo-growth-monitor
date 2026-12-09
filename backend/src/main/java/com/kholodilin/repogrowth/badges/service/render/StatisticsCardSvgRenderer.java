@@ -1,21 +1,16 @@
 package com.kholodilin.repogrowth.badges.service.render;
 
-
-
-
-
-
-import com.kholodilin.repogrowth.badges.util.BadgeSvgPrimitives;
-import com.kholodilin.repogrowth.badges.util.BadgeSvgDividers;
-import com.kholodilin.repogrowth.badges.util.BadgeFooterTexts;
-import com.kholodilin.repogrowth.badges.util.BadgeBrandLinks;
-import com.kholodilin.repogrowth.badges.util.StatisticsCardLayout;
 import com.kholodilin.repogrowth.badges.model.SvgEscape;
 import com.kholodilin.repogrowth.badges.model.render.BadgeRenderModel;
-import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
-import org.springframework.stereotype.Service;
 import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
-import com.kholodilin.repogrowth.badges.util.StatisticsCardRows;
+import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
+import com.kholodilin.repogrowth.badges.util.render.BadgeBrandLinks;
+import com.kholodilin.repogrowth.badges.util.render.BadgeFooterTexts;
+import com.kholodilin.repogrowth.badges.util.render.BadgeSvgDividers;
+import com.kholodilin.repogrowth.badges.util.render.BadgeSvgPrimitives;
+import com.kholodilin.repogrowth.badges.util.render.StatisticsCardLayout;
+import com.kholodilin.repogrowth.badges.util.render.StatisticsCardRows;
+import org.springframework.stereotype.Service;
 
 /**
  * Profile / Repository Statistics card SVG. Normative layout: Valera Repository statistics light /

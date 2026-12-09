@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.badges.util;
+package com.kholodilin.repogrowth.badges.util.render;
 
 /** Inline GitHub octocat mark (16×16 viewBox). */
 public final class GitHubMarkSvg {

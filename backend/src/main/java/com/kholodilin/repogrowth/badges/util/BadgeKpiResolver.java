@@ -1,6 +1,7 @@
 package com.kholodilin.repogrowth.badges.util;
 
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
+import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
 import com.kholodilin.repogrowth.common.model.kpi.DataStatus;
 import com.kholodilin.repogrowth.common.model.kpi.KpiValue;
@@ -16,7 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
 import java.util.function.Function;
-import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 
 /** Resolves KPI values and sparklines for badge metrics without large switches. */
 public final class BadgeKpiResolver {
@@ -108,7 +108,8 @@ public final class BadgeKpiResolver {
     }
   }
 
-  public static List<ChartPoint> statsSparkline(BadgeMetric metric, List<StatsHistoryPoint> points) {
+  public static List<ChartPoint> statsSparkline(
+      BadgeMetric metric, List<StatsHistoryPoint> points) {
     Function<StatsHistoryPoint, Integer> reader = STATS_SPARK.get(metric);
     List<ChartPoint> out = new ArrayList<>();
     if (reader == null) {

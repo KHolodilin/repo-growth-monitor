@@ -1,6 +1,5 @@
 package com.kholodilin.repogrowth.collection.util;
 
-import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -10,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.JobAccepted;
 import com.kholodilin.repogrowth.collection.model.DispatchError;
+import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;

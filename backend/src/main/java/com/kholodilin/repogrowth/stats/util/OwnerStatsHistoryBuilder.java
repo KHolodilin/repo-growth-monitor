@@ -1,9 +1,9 @@
 package com.kholodilin.repogrowth.stats.util;
 
-import com.kholodilin.repogrowth.common.util.PeriodParser;
 import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
 import com.kholodilin.repogrowth.common.model.period.DateRange;
 import com.kholodilin.repogrowth.common.model.period.Period;
+import com.kholodilin.repogrowth.common.util.PeriodParser;
 import com.kholodilin.repogrowth.stats.model.RepositoryStatDay;
 import com.kholodilin.repogrowth.stats.repository.StatsJdbcRepository;
 import com.kholodilin.repogrowth.stats.service.StatsReadService.StatsHistoryPoint;
@@ -17,7 +17,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.ToIntFunction;
-import com.kholodilin.repogrowth.stats.util.StatsTotalsMath;
 
 /** Builds owner-scoped stats history aggregates. */
 public final class OwnerStatsHistoryBuilder {

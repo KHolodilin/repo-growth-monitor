@@ -425,7 +425,8 @@ public class CollectionRequestCreation {
   public AssignedNode ensureCollectorNode(String pool, String routingKey) {
     var candidates =
         settings.nodes().stream()
-            .filter(n -> n.enabled() && n.pool().equals(pool) && credentialGate.nodeEligible(n.key()))
+            .filter(
+                n -> n.enabled() && n.pool().equals(pool) && credentialGate.nodeEligible(n.key()))
             .sorted(Comparator.comparing(OrchestrationSettings.Node::key))
             .toList();
     if (candidates.isEmpty())

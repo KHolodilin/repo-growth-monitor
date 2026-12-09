@@ -11,6 +11,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.Parameters;
 import com.kholodilin.collector.contracts.CollectorProtocol.RepositoryTarget;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
+import com.kholodilin.repogrowth.collection.model.CollectionTaskSpec;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequestJdbcRepository;
 import com.kholodilin.repogrowth.collection.service.CollectionRequestService.Created;
@@ -33,11 +34,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
-import com.kholodilin.repogrowth.collection.model.CollectionTaskSpec;
 
 class CollectionRequestCreationTest {
   private final CollectionCredentialGate credentialGate = mock(CollectionCredentialGate.class);
-
 
   private static final LocalDate DATE = LocalDate.parse("2026-06-01");
   private static final long REPOSITORY_ID = 42L;
@@ -89,7 +88,15 @@ class CollectionRequestCreationTest {
     when(credentialGate.scope(anyLong())).thenReturn(AUTH);
     when(credentialGate.discoveryScope(anyString())).thenReturn(AUTH);
     creation =
-        new CollectionRequestCreation(requests, settings, searchQueries, watchSync, growthEvents, json, new CollectorSearchSettings("best_match", "desc"), credentialGate);
+        new CollectionRequestCreation(
+            requests,
+            settings,
+            searchQueries,
+            watchSync,
+            growthEvents,
+            json,
+            new CollectorSearchSettings("best_match", "desc"),
+            credentialGate);
   }
 
   @Test
@@ -169,7 +176,15 @@ class CollectionRequestCreationTest {
     when(credentialGate.scope(anyLong())).thenReturn(null);
     when(credentialGate.vaultAvailable()).thenReturn(false);
     creation =
-        new CollectionRequestCreation(requests, creationSettings(), searchQueries, watchSync, growthEvents, json, new CollectorSearchSettings("best_match", "desc"), credentialGate);
+        new CollectionRequestCreation(
+            requests,
+            creationSettings(),
+            searchQueries,
+            watchSync,
+            growthEvents,
+            json,
+            new CollectorSearchSettings("best_match", "desc"),
+            credentialGate);
 
     assertThatThrownBy(() -> creation.create(REPOSITORY_ID, DATE, null, true, null, null))
         .isInstanceOf(ApiException.class)
@@ -188,7 +203,9 @@ class CollectionRequestCreationTest {
   @Test
   void ensureCollectorNodeRejectsPoolsWithoutEnabledNodes() {
     var strict =
-        new CollectionRequestCreation(requests, new OrchestrationSettings(
+        new CollectionRequestCreation(
+            requests,
+            new OrchestrationSettings(
                 true,
                 "default",
                 "rgm-results",
@@ -199,7 +216,13 @@ class CollectionRequestCreationTest {
                 Duration.ofSeconds(5),
                 true,
                 List.of(),
-                List.of()), searchQueries, watchSync, growthEvents, json, new CollectorSearchSettings("best_match", "desc"), credentialGate);
+                List.of()),
+            searchQueries,
+            watchSync,
+            growthEvents,
+            json,
+            new CollectorSearchSettings("best_match", "desc"),
+            credentialGate);
 
     assertThatThrownBy(() -> strict.ensureCollectorNode("default", "202"))
         .isInstanceOf(ApiException.class)
@@ -416,7 +439,15 @@ class CollectionRequestCreationTest {
     assertThat(parameters.sort()).isNull();
     assertThat(parameters.publicOnly()).isFalse();
     creation =
-        new CollectionRequestCreation(requests, creationSettings(), searchQueries, watchSync, growthEvents, json, new CollectorSearchSettings("stars", "desc"), credentialGate);
+        new CollectionRequestCreation(
+            requests,
+            creationSettings(),
+            searchQueries,
+            watchSync,
+            growthEvents,
+            json,
+            new CollectorSearchSettings("stars", "desc"),
+            credentialGate);
     when(requests.searchPublic(12L)).thenReturn(true);
     parameters = creation.searchParameters(query);
     assertThat(parameters.sort()).isEqualTo("stars");

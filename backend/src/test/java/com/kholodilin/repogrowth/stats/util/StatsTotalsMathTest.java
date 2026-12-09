@@ -1,12 +1,10 @@
 package com.kholodilin.repogrowth.stats.util;
 
-import com.kholodilin.repogrowth.stats.service.AdminStatsHistoryService;
-
-import com.kholodilin.repogrowth.stats.service.StatsReadService;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.kholodilin.repogrowth.stats.model.RepositoryDailyStats;
+import com.kholodilin.repogrowth.stats.service.AdminStatsHistoryService;
+import com.kholodilin.repogrowth.stats.service.StatsReadService;
 import com.kholodilin.repogrowth.stats.service.StatsReadService.StatsHistoryPoint;
 import java.time.LocalDate;
 import java.util.List;

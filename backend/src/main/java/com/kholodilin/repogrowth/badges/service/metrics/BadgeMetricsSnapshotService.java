@@ -1,7 +1,7 @@
 package com.kholodilin.repogrowth.badges.service.metrics;
 
-import lombok.RequiredArgsConstructor;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
+import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.badges.model.BadgePeriods;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
@@ -21,8 +21,8 @@ import com.kholodilin.repogrowth.common.model.period.Period;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 
 @Service
 @RequiredArgsConstructor
@@ -33,8 +33,6 @@ public class BadgeMetricsSnapshotService {
   private final BadgeRepositoryMetricsFiller repositoryMetrics;
   private final PortfolioSeriesBuilder portfolioSeries;
   private final TopRepositoriesAssembler topRepositories;
-
-
 
   public BadgeMetricsSnapshot build(
       BadgeType type,

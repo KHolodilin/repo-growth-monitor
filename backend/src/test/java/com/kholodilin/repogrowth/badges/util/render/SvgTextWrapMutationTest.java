@@ -1,6 +1,5 @@
-package com.kholodilin.repogrowth.badges.service.render;
+package com.kholodilin.repogrowth.badges.util.render;
 
-import com.kholodilin.repogrowth.badges.util.SvgTextWrap;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;

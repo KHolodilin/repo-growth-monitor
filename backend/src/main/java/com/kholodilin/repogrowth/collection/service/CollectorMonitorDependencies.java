@@ -4,9 +4,11 @@ import com.kholodilin.repogrowth.collection.integration.CollectorNodeClient;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.model.RecoverySettings;
 import com.kholodilin.repogrowth.collection.repository.CollectorNodeMonitorJdbcRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
+@RequiredArgsConstructor
 @Service
 @ConditionalOnProperty(
     name = {
@@ -20,17 +22,6 @@ public class CollectorMonitorDependencies {
   private final OrchestrationSettings nodes;
   private final RecoverySettings policy;
   private final CollectorNodeClient client;
-
-  public CollectorMonitorDependencies(
-      CollectorNodeMonitorJdbcRepository nodesDb,
-      OrchestrationSettings nodes,
-      RecoverySettings policy,
-      CollectorNodeClient client) {
-    this.nodesDb = nodesDb;
-    this.nodes = nodes;
-    this.policy = policy;
-    this.client = client;
-  }
 
   public CollectorNodeMonitorJdbcRepository nodesDb() {
     return nodesDb;

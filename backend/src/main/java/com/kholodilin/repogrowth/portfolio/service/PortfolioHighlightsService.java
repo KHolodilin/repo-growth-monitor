@@ -1,18 +1,17 @@
 package com.kholodilin.repogrowth.portfolio.service;
 
-
-import com.kholodilin.repogrowth.portfolio.util.PortfolioHighlightMath;
 import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
 import com.kholodilin.repogrowth.events.service.GrowthEventService;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
 import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.Highlights;
 import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.RepositoryRow;
+import com.kholodilin.repogrowth.portfolio.util.PortfolioHighlightMath;
 import com.kholodilin.repogrowth.portfolio.util.PortfolioHighlightMath.VisitorRow;
 import com.kholodilin.repogrowth.search.service.SearchQueryService;
 import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
 
 @RequiredArgsConstructor
 @Service

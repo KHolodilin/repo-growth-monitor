@@ -15,10 +15,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import com.kholodilin.repogrowth.events.util.GrowthEventMilestoneDetections;
-import com.kholodilin.repogrowth.events.util.GrowthEventSocialPreview;
-import com.kholodilin.repogrowth.events.util.GrowthEventDetectionSupport;
-import com.kholodilin.repogrowth.events.util.GrowthEventCommunityDetections;
 
 public final class GrowthEventDetections {
 

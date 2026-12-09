@@ -2,10 +2,10 @@ package com.kholodilin.repogrowth.stats.util;
 
 import com.kholodilin.repogrowth.common.model.GrowthMath;
 import com.kholodilin.repogrowth.stats.model.RepositoryDailyStats;
+import com.kholodilin.repogrowth.stats.service.AdminStatsHistoryService;
 import com.kholodilin.repogrowth.stats.service.StatsReadService.StatsHistoryPoint;
 import com.kholodilin.repogrowth.stats.service.StatsReadService.StatsMetricTotal;
 import com.kholodilin.repogrowth.stats.service.StatsReadService.StatsTotals;
-import com.kholodilin.repogrowth.stats.service.AdminStatsHistoryService;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.ToIntFunction;

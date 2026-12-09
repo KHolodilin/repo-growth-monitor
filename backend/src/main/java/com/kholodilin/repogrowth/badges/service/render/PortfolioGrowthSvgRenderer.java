@@ -1,27 +1,22 @@
 package com.kholodilin.repogrowth.badges.service.render;
 
-
-
-
-
-
-import com.kholodilin.repogrowth.badges.util.SparklinePath;
-import com.kholodilin.repogrowth.badges.util.BadgeSvgPrimitives;
-import com.kholodilin.repogrowth.badges.util.BadgeSvgDividers;
-import com.kholodilin.repogrowth.badges.util.BadgeFooterTexts;
-import com.kholodilin.repogrowth.badges.util.BadgeBrandLinks;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.SvgEscape;
 import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
 import com.kholodilin.repogrowth.badges.model.render.BadgeRenderModel;
+import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
 import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
 import com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel;
+import com.kholodilin.repogrowth.badges.util.render.BadgeBrandLinks;
+import com.kholodilin.repogrowth.badges.util.render.BadgeFooterTexts;
+import com.kholodilin.repogrowth.badges.util.render.BadgeSvgDividers;
+import com.kholodilin.repogrowth.badges.util.render.BadgeSvgPrimitives;
+import com.kholodilin.repogrowth.badges.util.render.PortfolioGrowthLayout;
+import com.kholodilin.repogrowth.badges.util.render.PortfolioGrowthSummary;
+import com.kholodilin.repogrowth.badges.util.render.SparklinePath;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
-import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
-import com.kholodilin.repogrowth.badges.util.PortfolioGrowthSummary;
-import com.kholodilin.repogrowth.badges.util.PortfolioGrowthLayout;
 
 /**
  * Portfolio growth SVG (width 360). Exactly two section edge dividers: after summary and after

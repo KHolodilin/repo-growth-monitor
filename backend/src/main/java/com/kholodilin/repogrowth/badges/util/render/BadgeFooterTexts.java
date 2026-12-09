@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.badges.util;
+package com.kholodilin.repogrowth.badges.util.render;
 
 /** Shared footer copy for badge cards (period moved out of the header). */
 public final class BadgeFooterTexts {

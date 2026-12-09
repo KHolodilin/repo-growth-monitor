@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.ToLongFunction;
-import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
 
 /** Traffic series math for portfolio charts. */
 public final class PortfolioTrafficSeriesMath {

@@ -60,15 +60,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.stereotype.Component;
-import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
-import com.kholodilin.repogrowth.badges.util.StatisticsCardHeader;
-import com.kholodilin.repogrowth.badges.util.StatisticsCardRows;
-import com.kholodilin.repogrowth.badges.util.PortfolioGrowthSummary;
-import com.kholodilin.repogrowth.badges.util.PortfolioGrowthLayout;
-import com.kholodilin.repogrowth.badges.util.PortfolioChartLabels;
-import com.kholodilin.repogrowth.badges.util.BadgeKpiResolver;
-import com.kholodilin.repogrowth.badges.util.SvgTextWrap;
-import com.kholodilin.repogrowth.badges.util.GitHubMarkSvg;
 
 /**
  * Classic layered architecture of the product backend, adapted from {@code
@@ -196,7 +187,6 @@ class BackendArchitectureTest {
               "Api",
               "Logging");
 
-
   @ArchTest
   static final ArchRule topLevelRecordsLiveInModel =
       classes()
@@ -231,14 +221,23 @@ class BackendArchitectureTest {
           .areTopLevelClasses()
           .should()
           .resideInAnyPackage(MODEL, API)
-          .because("domain *Exception types belong in model (API transport exceptions stay in api)");
+          .because(
+              "domain *Exception types belong in model (API transport exceptions stay in api)");
 
   @ArchTest
   static final ArchRule nonModelPackagesHoldNoDomainExceptions =
       noClasses()
           .that()
           .resideInAnyPackage(
-              CONTROLLER, SERVICE, REPOSITORY, INTEGRATION, CONFIGURATION, CONFIG, SECURITY, LOGGING, UTIL)
+              CONTROLLER,
+              SERVICE,
+              REPOSITORY,
+              INTEGRATION,
+              CONFIGURATION,
+              CONFIG,
+              SECURITY,
+              LOGGING,
+              UTIL)
           .should()
           .haveSimpleNameEndingWith("Exception")
           .because("domain *Exception types must not live outside model/api");
@@ -276,7 +275,17 @@ class BackendArchitectureTest {
           .that()
           .haveSimpleName("ScopedIdempotency")
           .or()
-          .haveSimpleName("BadgeConfigBuilders")
+          .haveSimpleName("BadgeConfigParsing")
+          .or()
+          .haveSimpleName("ProfileBadgeConfigBuilder")
+          .or()
+          .haveSimpleName("RepositoryBadgeConfigBuilder")
+          .or()
+          .haveSimpleName("PortfolioGrowthConfigBuilder")
+          .or()
+          .haveSimpleName("TopRepositoriesConfigBuilder")
+          .or()
+          .haveSimpleName("ViewCounterConfigBuilder")
           .or()
           .haveSimpleName("BadgeMetricsConfigValidator")
           .or()
@@ -408,6 +417,8 @@ class BackendArchitectureTest {
           .or()
           .haveSimpleName("LanguageColors")
           .or()
+          .haveSimpleName("BadgePeriodLabels")
+          .or()
           .haveSimpleName("BadgeBrandLinks")
           .or()
           .haveSimpleName("BadgeFooterTexts")
@@ -425,6 +436,8 @@ class BackendArchitectureTest {
           .haveSimpleName("GitHubBudgetCooldownPolicy")
           .or()
           .haveSimpleName("CollectorDispatchExchange")
+          .or()
+          .haveSimpleName("BadgeConfigFactory")
           .should()
           .resideInAPackage(UTIL)
           .because("cross-cutting helpers live in util, not repository/service/controller");
@@ -437,7 +450,17 @@ class BackendArchitectureTest {
           .should()
           .haveSimpleName("ScopedIdempotency")
           .orShould()
-          .haveSimpleName("BadgeConfigBuilders")
+          .haveSimpleName("BadgeConfigParsing")
+          .orShould()
+          .haveSimpleName("ProfileBadgeConfigBuilder")
+          .orShould()
+          .haveSimpleName("RepositoryBadgeConfigBuilder")
+          .orShould()
+          .haveSimpleName("PortfolioGrowthConfigBuilder")
+          .orShould()
+          .haveSimpleName("TopRepositoriesConfigBuilder")
+          .orShould()
+          .haveSimpleName("ViewCounterConfigBuilder")
           .orShould()
           .haveSimpleName("BadgeMetricsConfigValidator")
           .orShould()
@@ -569,6 +592,8 @@ class BackendArchitectureTest {
           .orShould()
           .haveSimpleName("LanguageColors")
           .orShould()
+          .haveSimpleName("BadgePeriodLabels")
+          .orShould()
           .haveSimpleName("BadgeBrandLinks")
           .orShould()
           .haveSimpleName("BadgeFooterTexts")
@@ -586,6 +611,8 @@ class BackendArchitectureTest {
           .haveSimpleName("GitHubBudgetCooldownPolicy")
           .orShould()
           .haveSimpleName("CollectorDispatchExchange")
+          .orShould()
+          .haveSimpleName("BadgeConfigFactory")
           .because("those helpers must live in util");
 
   @ArchTest
@@ -629,7 +656,8 @@ class BackendArchitectureTest {
 
   /**
    * Repository packages hold persistence collaborators ({@code @Repository}/{@code @Component}
-   * stores). Helpers, codecs, and SQL/time utilities do not belong there — put them in {@code util}.
+   * stores). Helpers, codecs, and SQL/time utilities do not belong there — put them in {@code
+   * util}.
    */
   @ArchTest
   static final ArchRule repositoryHoldsNoHelpersOrCodecs =
@@ -655,8 +683,8 @@ class BackendArchitectureTest {
           .because("non-@Repository helpers/codecs must not live in repository packages");
 
   /**
-   * Service packages hold {@code @Service} use-cases. Pure helpers/codecs/math/aggregators
-   * belong in {@code util}, even when historically nested under {@code service.*}.
+   * Service packages hold {@code @Service} use-cases. Pure helpers/codecs/math/aggregators belong
+   * in {@code util}, even when historically nested under {@code service.*}.
    */
   @ArchTest
   static final ArchRule serviceHoldsNoHelpersOrCodecs =
@@ -711,7 +739,144 @@ class BackendArchitectureTest {
           .haveSimpleNameEndingWith("Paths")
           .orShould()
           .haveSimpleName("SparklinePath")
+          .orShould()
+          .haveSimpleNameEndingWith("Packer")
+          .orShould()
+          .haveSimpleNameEndingWith("Tokenizer")
+          .orShould()
+          .haveSimpleNameEndingWith("Geometry")
+          .orShould()
+          .haveSimpleName("SvgTextWrap")
+          .orShould()
+          .haveSimpleName("GitHubMarkSvg")
+          .orShould()
+          .haveSimpleName("TopRepositoriesRowRenderer")
+          .orShould()
+          .haveSimpleName("StatisticsCardHeader")
+          .orShould()
+          .haveSimpleName("StatisticsCardRows")
+          .orShould()
+          .haveSimpleName("TopRepositoriesHtmlCards")
+          .orShould()
+          .haveSimpleName("PortfolioChartLabels")
+          .orShould()
+          .haveSimpleName("PortfolioGrowthSummary")
+          .orShould()
+          .haveSimpleNameEndingWith("Builder")
+          .orShould()
+          .haveSimpleNameEndingWith("Parsing")
+          .orShould()
+          .haveSimpleName("BadgeConfigFactory")
           .because("non-@Service helpers/codecs must not live in service packages");
+
+  /** Badge SVG/HTML render helpers keep the util.render subpackage. */
+  @ArchTest
+  static final ArchRule badgesRenderHelpersLiveInUtilRender =
+      classes()
+          .that()
+          .haveSimpleName("BadgePeriodLabels")
+          .or()
+          .haveSimpleName("BadgeBrandLinks")
+          .or()
+          .haveSimpleName("BadgeFooterTexts")
+          .or()
+          .haveSimpleName("BadgeSvgDividers")
+          .or()
+          .haveSimpleName("BadgeSvgPrimitives")
+          .or()
+          .haveSimpleName("MetricIconPaths")
+          .or()
+          .haveSimpleName("SparklinePath")
+          .or()
+          .haveSimpleName("StatisticsCardLayout")
+          .or()
+          .haveSimpleName("StatisticsCardHeader")
+          .or()
+          .haveSimpleName("StatisticsCardRows")
+          .or()
+          .haveSimpleName("SvgTextLinePacker")
+          .or()
+          .haveSimpleName("SvgTextTokenizer")
+          .or()
+          .haveSimpleName("SvgTextWrap")
+          .or()
+          .haveSimpleName("TopRepositoriesHtmlCards")
+          .or()
+          .haveSimpleName("TopRepositoriesRowRenderer")
+          .or()
+          .haveSimpleName("TopRepositoriesSvgGeometry")
+          .or()
+          .haveSimpleName("GitHubMarkSvg")
+          .or()
+          .haveSimpleName("PortfolioChartLabels")
+          .or()
+          .haveSimpleName("PortfolioGrowthLayout")
+          .or()
+          .haveSimpleName("PortfolioGrowthSummary")
+          .should()
+          .resideInAPackage("..util.render..")
+          .because("badges render helpers live under util.render, not service.render or flat util");
+
+  /** service.render holds renderer beans — not pure layout/SVG helpers. */
+  @ArchTest
+  static final ArchRule badgesServiceRenderHoldsNoPureHelpers =
+      noClasses()
+          .that()
+          .resideInAPackage("..badges.service.render..")
+          .and()
+          .areTopLevelClasses()
+          .should()
+          .haveSimpleNameEndingWith("Links")
+          .orShould()
+          .haveSimpleNameEndingWith("Texts")
+          .orShould()
+          .haveSimpleNameEndingWith("Dividers")
+          .orShould()
+          .haveSimpleNameEndingWith("Primitives")
+          .orShould()
+          .haveSimpleNameEndingWith("Paths")
+          .orShould()
+          .haveSimpleName("SparklinePath")
+          .orShould()
+          .haveSimpleNameEndingWith("Layout")
+          .orShould()
+          .haveSimpleNameEndingWith("Header")
+          .orShould()
+          .haveSimpleNameEndingWith("Rows")
+          .orShould()
+          .haveSimpleNameEndingWith("Packer")
+          .orShould()
+          .haveSimpleNameEndingWith("Tokenizer")
+          .orShould()
+          .haveSimpleName("SvgTextWrap")
+          .orShould()
+          .haveSimpleNameEndingWith("Cards")
+          .orShould()
+          .haveSimpleNameEndingWith("Geometry")
+          .orShould()
+          .haveSimpleName("GitHubMarkSvg")
+          .orShould()
+          .haveSimpleNameEndingWith("Labels")
+          .orShould()
+          .haveSimpleNameEndingWith("Summary")
+          .orShould()
+          .haveSimpleName("TopRepositoriesRowRenderer")
+          .because("pure badges render helpers belong in util.render");
+
+  /** Request-time badge config construction is a util @Component factory, not a @Service. */
+  @ArchTest
+  static final ArchRule badgeConfigFactoryIsComponentInUtil =
+      classes()
+          .that()
+          .haveSimpleName("BadgeConfigFactory")
+          .should()
+          .resideInAPackage(UTIL)
+          .andShould()
+          .beAnnotatedWith(Component.class)
+          .andShould()
+          .notBeAnnotatedWith(org.springframework.stereotype.Service.class)
+          .because(
+              "BadgeConfigFactory is a Spring factory collaborator (@Component), not a use-case @Service");
 
   @ArchTest
   static final ArchRule dispatchSendResultLivesInModel =
@@ -721,7 +886,6 @@ class BackendArchitectureTest {
           .should()
           .resideInAPackage(MODEL)
           .because("dispatch outcome carriers belong in model");
-
 
   @ArchTest
   static final ArchRule integrationDoesNotDependOnRepository =
@@ -742,6 +906,55 @@ class BackendArchitectureTest {
           .dependOnClassesThat()
           .resideInAPackage(SERVICE)
           .because("integration never calls back into service");
+
+  /**
+   * Integration Spring beans use {@code @Component} only — never
+   * {@code @Service}/{@code @Repository}.
+   */
+  @ArchTest
+  static final ArchRule integrationBeansUseComponentOnly =
+      noClasses()
+          .that()
+          .resideInAPackage(INTEGRATION)
+          .should()
+          .beAnnotatedWith(org.springframework.stereotype.Service.class)
+          .orShould()
+          .beAnnotatedWith(org.springframework.stereotype.Repository.class)
+          .because("integration beans are @Component only");
+
+  /** Top-level integration adapters are public {@code @Component} collaborators. */
+  @ArchTest
+  static final ArchRule integrationTopLevelClassesArePublicComponents =
+      classes()
+          .that()
+          .resideInAPackage(INTEGRATION)
+          .and()
+          .areTopLevelClasses()
+          .and()
+          .areNotAnnotations()
+          .and()
+          .doNotHaveSimpleName("package-info")
+          .should()
+          .bePublic()
+          .andShould()
+          .beAnnotatedWith(Component.class)
+          .because("backend integration adapters are public @Component stereotypes");
+
+  @ArchTest
+  static final ArchRule collectorNodeClientIsPublicComponent =
+      classes()
+          .that()
+          .haveSimpleName("CollectorNodeClient")
+          .should()
+          .resideInAPackage(INTEGRATION)
+          .andShould()
+          .bePublic()
+          .andShould()
+          .beAnnotatedWith(Component.class)
+          .andShould()
+          .notBeAnnotatedWith(org.springframework.stereotype.Service.class)
+          .because(
+              "CollectorNodeClient is an integration @Component, not a @Service or config @Bean");
 
   @ArchTest
   static final ArchRule rootPackageHoldsOnlyTheApplication =

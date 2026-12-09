@@ -1,7 +1,5 @@
 package com.kholodilin.repogrowth.portfolio.service;
 
-import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -20,6 +18,7 @@ import com.kholodilin.repogrowth.collection.model.CollectionRun;
 import com.kholodilin.repogrowth.collection.model.CollectionRunStatus;
 import com.kholodilin.repogrowth.collection.service.CollectionTrafficProbe;
 import com.kholodilin.repogrowth.common.service.PlanningWindow;
+import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
 import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.ActiveCollection;
 import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.CollectionWarning;
 import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.DashboardState;

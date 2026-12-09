@@ -1,6 +1,5 @@
 package com.kholodilin.repogrowth.collection.integration;
 
-import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -8,12 +7,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
-import com.kholodilin.collector.contracts.CollectorProtocol.JobState;
 import com.kholodilin.collector.contracts.CollectorProtocol.Parameters;
 import com.kholodilin.collector.contracts.CollectorProtocol.RepositoryTarget;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.repogrowth.collection.model.DispatchClaim;
 import com.kholodilin.repogrowth.collection.model.DispatchError;
+import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import java.net.URI;
 import java.time.Clock;

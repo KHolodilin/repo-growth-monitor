@@ -1,12 +1,10 @@
-package com.kholodilin.repogrowth.badges.util;
+package com.kholodilin.repogrowth.badges.util.render;
 
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.NumberFormat;
 import com.kholodilin.repogrowth.badges.model.SvgEscape;
 import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
-import com.kholodilin.repogrowth.badges.util.BadgeBrandLinks;
-import com.kholodilin.repogrowth.badges.util.SparklinePath;
 
 /** HTML card markup for Top repositories widgets. */
 public final class TopRepositoriesHtmlCards {

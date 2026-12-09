@@ -1,15 +1,13 @@
 package com.kholodilin.repogrowth.badges.service.metrics;
 
-
-import com.kholodilin.repogrowth.badges.util.LanguageColors;
-import org.springframework.stereotype.Service;
-import lombok.RequiredArgsConstructor;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.BadgePeriods;
 import com.kholodilin.repogrowth.badges.model.config.TopRepositoriesConfig;
 import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
 import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.service.BadgePublicFilter;
+import com.kholodilin.repogrowth.badges.util.BadgeKpiResolver;
+import com.kholodilin.repogrowth.badges.util.LanguageColors;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import com.kholodilin.repogrowth.common.model.period.PeriodRanges;
@@ -28,7 +26,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.ToLongFunction;
-import com.kholodilin.repogrowth.badges.util.BadgeKpiResolver;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
@@ -57,7 +56,6 @@ public class TopRepositoriesAssembler {
   private final TrafficReadService traffic;
   private final BadgePublicFilter publicFilter;
   private final Clock clock;
-
 
   public List<TopRepoItem> assemble(
       List<Repository> candidates,

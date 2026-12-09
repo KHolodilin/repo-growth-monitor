@@ -1,13 +1,10 @@
 package com.kholodilin.repogrowth.badges.service.metrics;
 
-
-import com.kholodilin.repogrowth.badges.util.PortfolioGrowthAggregator;
-import org.springframework.stereotype.Service;
-import lombok.RequiredArgsConstructor;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
 import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
 import com.kholodilin.repogrowth.badges.service.BadgePublicFilter;
+import com.kholodilin.repogrowth.badges.util.PortfolioGrowthAggregator;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import com.kholodilin.repogrowth.common.model.period.PeriodRanges;
@@ -25,6 +22,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
@@ -58,7 +57,6 @@ public class PortfolioSeriesBuilder {
   private final TrafficReadService traffic;
   private final BadgePublicFilter publicFilter;
   private final Clock clock;
-
 
   public PortfolioSeries build(
       List<Repository> scoped, Period period, PortfolioGrowthConfig.Mode mode, BadgeMetric metric) {

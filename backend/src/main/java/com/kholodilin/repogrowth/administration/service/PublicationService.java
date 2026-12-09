@@ -9,6 +9,7 @@ import com.kholodilin.repogrowth.administration.repository.PublicationJdbcReposi
 import com.kholodilin.repogrowth.administration.repository.PublicationJdbcRepository.PublicationRow;
 import com.kholodilin.repogrowth.administration.service.BadgePublicationImpactPort.AffectedBadge;
 import com.kholodilin.repogrowth.administration.service.BadgePublicationImpactPort.BadgeConfirmation;
+import com.kholodilin.repogrowth.administration.util.PublicationPolicyGuard;
 import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
 import com.kholodilin.repogrowth.catalog.service.PublicationAccess;
 import com.kholodilin.repogrowth.common.api.ApiException;
@@ -27,7 +28,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
-import com.kholodilin.repogrowth.administration.util.PublicationPolicyGuard;
 
 @RequiredArgsConstructor
 @Service

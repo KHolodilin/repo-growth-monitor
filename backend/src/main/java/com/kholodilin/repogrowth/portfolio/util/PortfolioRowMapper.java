@@ -20,7 +20,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
-import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
 
 /** Maps period totals into portfolio repository rows. */
 public final class PortfolioRowMapper {

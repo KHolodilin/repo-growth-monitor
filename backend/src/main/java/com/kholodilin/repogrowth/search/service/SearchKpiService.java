@@ -1,6 +1,5 @@
 package com.kholodilin.repogrowth.search.service;
 
-import com.kholodilin.repogrowth.common.util.PeriodParser;
 import com.kholodilin.repogrowth.common.model.BandKpiMath;
 import com.kholodilin.repogrowth.common.model.BandKpiMath.BandKpi;
 import com.kholodilin.repogrowth.common.model.BandKpiMath.DayMode;
@@ -11,6 +10,8 @@ import com.kholodilin.repogrowth.common.model.period.ComparisonRange;
 import com.kholodilin.repogrowth.common.model.period.DateRange;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import com.kholodilin.repogrowth.common.model.period.PeriodRanges;
+import com.kholodilin.repogrowth.common.util.PeriodParser;
+import com.kholodilin.repogrowth.search.model.SearchKpiResponse;
 import com.kholodilin.repogrowth.search.service.SearchQueryService.SearchHistory;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -19,7 +20,6 @@ import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import com.kholodilin.repogrowth.search.model.SearchKpiResponse;
 
 /** Search KPI and query-history reads. Access checks belong in the controller. */
 @RequiredArgsConstructor

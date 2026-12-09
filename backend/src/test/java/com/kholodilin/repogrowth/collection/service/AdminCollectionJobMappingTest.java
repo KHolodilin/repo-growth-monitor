@@ -1,8 +1,8 @@
 package com.kholodilin.repogrowth.collection.service;
 
-import com.kholodilin.repogrowth.collection.util.AdminCollectionJobMapping;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.kholodilin.repogrowth.collection.util.AdminCollectionJobMapping;
 import org.junit.jupiter.api.Test;
 
 class AdminCollectionJobMappingTest {

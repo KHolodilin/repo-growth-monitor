@@ -1,13 +1,14 @@
 package com.kholodilin.repogrowth.collection.repository;
 
-import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.collection.model.DispatchClaim;
 import com.kholodilin.repogrowth.collection.model.DispatchError;
+import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
 import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
 import com.kholodilin.repogrowth.common.util.SqlTime;
 import java.time.*;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -15,18 +16,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+@RequiredArgsConstructor
 @Repository
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
 public class DispatchRepository {
   private final JdbcTemplate jdbc;
   private final TransactionTemplate tx;
   private final JsonMapper json;
-
-  public DispatchRepository(JdbcTemplate jdbc, TransactionTemplate tx, JsonMapper json) {
-    this.tx = tx;
-    this.jdbc = jdbc;
-    this.json = json;
-  }
 
   public Optional<DispatchClaim> claim(String owner, Duration lease) {
     if (owner == null || owner.isBlank() || owner.length() > 128)

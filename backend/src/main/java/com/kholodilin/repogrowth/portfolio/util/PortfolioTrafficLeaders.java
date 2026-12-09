@@ -3,7 +3,6 @@ package com.kholodilin.repogrowth.portfolio.util;
 import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.TrafficLeader;
 import java.util.Comparator;
 import java.util.List;
-import com.kholodilin.repogrowth.portfolio.model.DashboardResponse;
 
 /** Shared top-N traffic/stat leader ranking for portfolio series. */
 public final class PortfolioTrafficLeaders {

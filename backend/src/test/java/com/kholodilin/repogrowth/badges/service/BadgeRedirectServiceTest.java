@@ -35,7 +35,13 @@ class BadgeRedirectServiceTest {
                 Bandwidth.builder().capacity(100).refillGreedy(100, Duration.ofMinutes(1)).build())
             .build();
     BadgeRedirectService service =
-        new BadgeRedirectService(badges, clicks, new AppSettings("UTC", "https://app.example", null), new BadgesSettings(null, 100, Duration.ofMinutes(1), 1000, 30), bucket, new BadgeRedirectDestination(repositories));
+        new BadgeRedirectService(
+            badges,
+            clicks,
+            new AppSettings("UTC", "https://app.example", null),
+            new BadgesSettings(null, 100, Duration.ofMinutes(1), 1000, 30),
+            bucket,
+            new BadgeRedirectDestination(repositories));
 
     when(repositories.owner(1L))
         .thenReturn(

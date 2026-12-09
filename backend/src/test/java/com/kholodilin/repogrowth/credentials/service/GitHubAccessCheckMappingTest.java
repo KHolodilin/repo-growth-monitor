@@ -1,6 +1,5 @@
 package com.kholodilin.repogrowth.credentials.service;
 
-import com.kholodilin.repogrowth.credentials.util.GitHubAccessCheckMapping;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.kholodilin.collector.contracts.CollectorProtocol;
@@ -11,6 +10,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.JobState;
 import com.kholodilin.collector.contracts.CollectorProtocol.ResultDelivery;
 import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
+import com.kholodilin.repogrowth.credentials.util.GitHubAccessCheckMapping;
 import com.kholodilin.repogrowth.credentials.util.GitHubAccessCheckMapping.Mapped;
 import java.time.Instant;
 import java.util.ArrayList;

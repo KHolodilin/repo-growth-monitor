@@ -1,13 +1,8 @@
 package com.kholodilin.repogrowth.traffic.service;
 
-
-
-import com.kholodilin.repogrowth.traffic.util.TrafficCompleteness;
-import com.kholodilin.repogrowth.traffic.util.SnapshotHistoryMath;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.api.CollectionRunResponses;
-import com.kholodilin.repogrowth.common.util.PeriodParser;
 import com.kholodilin.repogrowth.common.model.GrowthMath;
 import com.kholodilin.repogrowth.common.model.kpi.Coverage;
 import com.kholodilin.repogrowth.common.model.kpi.DataStatus;
@@ -21,6 +16,7 @@ import com.kholodilin.repogrowth.common.model.period.DateRange;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import com.kholodilin.repogrowth.common.model.period.PeriodRanges;
 import com.kholodilin.repogrowth.common.service.PlanningWindow;
+import com.kholodilin.repogrowth.common.util.PeriodParser;
 import com.kholodilin.repogrowth.traffic.model.LatestTrafficDate;
 import com.kholodilin.repogrowth.traffic.model.PathSnapshot;
 import com.kholodilin.repogrowth.traffic.model.ReferrerSnapshot;
@@ -32,9 +28,13 @@ import com.kholodilin.repogrowth.traffic.model.StoredTrafficDay;
 import com.kholodilin.repogrowth.traffic.model.TrafficCollectionJob;
 import com.kholodilin.repogrowth.traffic.model.TrafficCollectionRun;
 import com.kholodilin.repogrowth.traffic.model.TrafficDaily;
+import com.kholodilin.repogrowth.traffic.model.TrafficKpiResponse;
 import com.kholodilin.repogrowth.traffic.model.TrafficNotice;
 import com.kholodilin.repogrowth.traffic.model.TrafficTotals;
 import com.kholodilin.repogrowth.traffic.repository.TrafficJdbcRepository;
+import com.kholodilin.repogrowth.traffic.util.OwnerDailyHistoryAggregator;
+import com.kholodilin.repogrowth.traffic.util.SnapshotHistoryMath;
+import com.kholodilin.repogrowth.traffic.util.TrafficCompleteness;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -47,8 +47,6 @@ import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import com.kholodilin.repogrowth.traffic.model.TrafficKpiResponse;
-import com.kholodilin.repogrowth.traffic.util.OwnerDailyHistoryAggregator;
 
 /**
  * Resource-API Traffic reads: typed KPI, daily series, referrers/paths snapshots and rolling-window

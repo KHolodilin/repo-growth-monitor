@@ -1,7 +1,6 @@
-package com.kholodilin.repogrowth.badges.util;
+package com.kholodilin.repogrowth.badges.util.render;
 
 import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
-import com.kholodilin.repogrowth.badges.util.StatisticsCardHeader;
 
 /** Geometry and header text for statistics card SVG badges. */
 public final class StatisticsCardLayout {

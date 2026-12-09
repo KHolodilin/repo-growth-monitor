@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.LoadingCache;
+import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.badges.model.BadgeRecord;
 import com.kholodilin.repogrowth.badges.model.BadgeSvgCacheKey;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
@@ -20,13 +21,12 @@ import com.kholodilin.repogrowth.badges.model.BadgesSettings;
 import com.kholodilin.repogrowth.badges.model.CachedSvg;
 import com.kholodilin.repogrowth.badges.model.config.ViewCounterConfig;
 import com.kholodilin.repogrowth.badges.model.render.ViewCounterModel;
-import com.kholodilin.repogrowth.badges.util.BadgeConfigCodec;
 import com.kholodilin.repogrowth.badges.repository.BadgeJdbcRepository;
-import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.badges.service.metrics.BadgeMetricsSnapshotService;
 import com.kholodilin.repogrowth.badges.service.render.BadgeRenderModelFactory;
 import com.kholodilin.repogrowth.badges.service.render.SvgBadgeRendererRegistry;
 import com.kholodilin.repogrowth.badges.service.tracking.BadgeLoadTracker;
+import com.kholodilin.repogrowth.badges.util.BadgeConfigCodec;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import io.github.bucket4j.Bandwidth;
@@ -61,7 +61,13 @@ class BadgeImageServiceTest {
                 Bandwidth.builder().capacity(10).refillGreedy(10, Duration.ofMinutes(1)).build())
             .build();
     BadgeImageService service =
-        new BadgeImageService(new BadgePublicRenderDependencies(badges, codec, validator, snapshots, models, tracker, bucket), renderers, cache, new AtomicLong(1), new BadgesSettings(null, 10, Duration.ofMinutes(1), 10_000, 30));
+        new BadgeImageService(
+            new BadgePublicRenderDependencies(
+                badges, codec, validator, snapshots, models, tracker, bucket),
+            renderers,
+            cache,
+            new AtomicLong(1),
+            new BadgesSettings(null, 10, Duration.ofMinutes(1), 10_000, 30));
 
     when(badges.findByPublicId("missing")).thenReturn(Optional.empty());
     assertThatThrownBy(() -> service.image("missing", null, null, true))

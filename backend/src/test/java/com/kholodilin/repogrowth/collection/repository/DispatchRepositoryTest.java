@@ -1,15 +1,13 @@
 package com.kholodilin.repogrowth.collection.repository;
 
-import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-import com.kholodilin.collector.contracts.CollectorProtocol;
-import com.kholodilin.collector.contracts.CollectorProtocol.JobState;
 import com.kholodilin.repogrowth.collection.model.DispatchClaim;
 import com.kholodilin.repogrowth.collection.model.DispatchError;
+import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
 import java.sql.ResultSet;
 import java.time.Duration;
 import java.time.Instant;
@@ -20,8 +18,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 @SuppressWarnings("unchecked")
@@ -37,8 +35,18 @@ class DispatchRepositoryTest {
   void setUp() {
     jdbc = mock(JdbcTemplate.class);
     TransactionTemplate tx = mock(TransactionTemplate.class);
-    when(tx.execute(any())).thenAnswer(inv -> inv.getArgument(0, org.springframework.transaction.support.TransactionCallback.class).doInTransaction(new SimpleTransactionStatus()));
-    doAnswer(inv -> { inv.getArgument(0, java.util.function.Consumer.class).accept(new SimpleTransactionStatus()); return null; }).when(tx).executeWithoutResult(any());
+    when(tx.execute(any()))
+        .thenAnswer(inv ->
+            inv.getArgument(0, org.springframework.transaction.support.TransactionCallback.class)
+                .doInTransaction(new SimpleTransactionStatus()));
+    doAnswer(
+            inv -> {
+              inv.getArgument(0, java.util.function.Consumer.class)
+                  .accept(new SimpleTransactionStatus());
+              return null;
+            })
+        .when(tx)
+        .executeWithoutResult(any());
     repo = new DispatchRepository(jdbc, tx, JsonMapper.builder().build());
   }
 

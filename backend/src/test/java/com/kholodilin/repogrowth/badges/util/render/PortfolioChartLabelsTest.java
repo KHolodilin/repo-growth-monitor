@@ -1,8 +1,6 @@
-package com.kholodilin.repogrowth.badges.service.render;
+package com.kholodilin.repogrowth.badges.util.render;
 
-import com.kholodilin.repogrowth.badges.util.PortfolioChartLabels;
-
-import static com.kholodilin.repogrowth.badges.util.PortfolioChartLabels.*;
+import static com.kholodilin.repogrowth.badges.util.render.PortfolioChartLabels.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
@@ -30,8 +28,7 @@ class PortfolioChartLabelsTest {
         List.of(
             new ChartPoint(LocalDate.of(2024, 1, 1), -40),
             new ChartPoint(LocalDate.of(2024, 1, 2), -5));
-    assertThat(yLabels(negativeGains, true))
-        .containsExactly("-40", "-20", "0");
+    assertThat(yLabels(negativeGains, true)).containsExactly("-40", "-20", "0");
 
     List<ChartPoint> flatZero = List.of(new ChartPoint(LocalDate.of(2024, 1, 1), 0));
     assertThat(yLabels(flatZero, false)).containsExactly("0", "1");
@@ -87,8 +84,7 @@ class PortfolioChartLabelsTest {
         List.of(
             new ChartPoint(LocalDate.of(2024, 2, 1), 1000),
             new ChartPoint(LocalDate.of(2024, 2, 2), 2000));
-    assertThat(yLabels(positiveLevels, false))
-        .containsExactly("0", "1k", "2k");
+    assertThat(yLabels(positiveLevels, false)).containsExactly("0", "1k", "2k");
     assertThat(yLabels(positiveLevels, true)).containsExactly("0", "1k", "2k");
 
     List<ChartPoint> flatPositive = List.of(new ChartPoint(LocalDate.of(2024, 2, 1), 7));
@@ -99,8 +95,7 @@ class PortfolioChartLabelsTest {
         List.of(
             new ChartPoint(LocalDate.of(2024, 2, 1), 0),
             new ChartPoint(LocalDate.of(2024, 2, 2), 1500));
-    assertThat(yLabels(nearThousand, false))
-        .containsExactly("0", "750", "1.5k");
+    assertThat(yLabels(nearThousand, false)).containsExactly("0", "750", "1.5k");
   }
 
   @Test

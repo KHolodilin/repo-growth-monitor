@@ -3,6 +3,7 @@ package com.kholodilin.repogrowth.catalog.controller;
 import com.kholodilin.repogrowth.catalog.service.CatalogResourceAccess;
 import com.kholodilin.repogrowth.catalog.service.OwnerDirectoryService;
 import com.kholodilin.repogrowth.catalog.service.PublicationAccess;
+import com.kholodilin.repogrowth.catalog.util.OwnerDirectoryPaging;
 import com.kholodilin.repogrowth.common.api.ApiSurface;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,7 +13,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import com.kholodilin.repogrowth.catalog.util.OwnerDirectoryPaging;
 
 /**
  * Catalog owner directory ({@link ApiSurface#RESOURCE}). Exact {@code login} supports F5; {@code

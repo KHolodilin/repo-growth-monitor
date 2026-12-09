@@ -8,6 +8,7 @@ import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
 import java.time.Duration;
 import java.time.Instant;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -30,6 +31,7 @@ import org.springframework.stereotype.Component;
  * (or another probe that does not wait on ApplicationRunners), not {@code readiness}, or {@code
  * demo-seed} {@code depends_on: service_healthy} deadlocks.
  */
+@RequiredArgsConstructor
 @Component
 @Order(250)
 @Conditional(DemoSeedEnabledCondition.class)
@@ -41,21 +43,12 @@ public class OwnerGitHubAccessMockSeed implements ApplicationRunner {
   private final CredentialVault vault;
   private final OwnerAdminService ownerAdmins;
   private final MockUserCatalog catalog;
-  private final String defaultRef;
-  private final Duration catalogWait;
 
-  public OwnerGitHubAccessMockSeed(
-      CredentialVault vault,
-      OwnerAdminService ownerAdmins,
-      MockUserCatalog catalog,
-      @Value("${rgm.credentials.default-ref:mock-github}") String defaultRef,
-      @Value("${rgm.mock.demo-catalog-wait:180s}") Duration catalogWait) {
-    this.vault = vault;
-    this.ownerAdmins = ownerAdmins;
-    this.catalog = catalog;
-    this.defaultRef = defaultRef;
-    this.catalogWait = catalogWait == null ? Duration.ofSeconds(180) : catalogWait;
-  }
+  @Value("${rgm.credentials.default-ref:mock-github}")
+  private final String defaultRef;
+
+  @Value("${rgm.mock.demo-catalog-wait:180s}")
+  private final Duration catalogWait;
 
   @Override
   public void run(ApplicationArguments args) {

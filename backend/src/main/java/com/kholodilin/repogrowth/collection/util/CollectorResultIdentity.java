@@ -17,7 +17,8 @@ public final class CollectorResultIdentity {
       throw ApiException.forbidden("Result is not authorized for this assignment");
   }
 
-  public static void requireMatching(JobRequest job, ResultDelivery result, Map<String, Object> attempt) {
+  public static void requireMatching(
+      JobRequest job, ResultDelivery result, Map<String, Object> attempt) {
     requireJobMatch(job, result);
     requireRepositoryMatch(job, result);
     requireCollectorJobMatch(result, attempt);

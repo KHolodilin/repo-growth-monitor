@@ -11,7 +11,8 @@ import java.util.Set;
 public final class BadgeMetricsConfigValidator {
   private BadgeMetricsConfigValidator() {}
 
-  public static void validate(List<BadgeMetric> metrics, Set<BadgeMetric> allowed, BadgeFormat format) {
+  public static void validate(
+      List<BadgeMetric> metrics, Set<BadgeMetric> allowed, BadgeFormat format) {
     requireNonEmpty(metrics);
     requireWithinFormatLimit(metrics, format);
     requireAllowedUnique(metrics, allowed);

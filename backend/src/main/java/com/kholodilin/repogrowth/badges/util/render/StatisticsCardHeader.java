@@ -1,9 +1,7 @@
-package com.kholodilin.repogrowth.badges.util;
+package com.kholodilin.repogrowth.badges.util.render;
 
 import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
 import java.util.List;
-import com.kholodilin.repogrowth.badges.util.StatisticsCardLayout;
-import com.kholodilin.repogrowth.badges.service.render.BadgeRenderModelFactory;
 
 /** Header presence and text for statistics card layout. */
 public final class StatisticsCardHeader {
@@ -31,6 +29,6 @@ public final class StatisticsCardHeader {
     if (card.periodWire() == null || card.periodWire().isBlank()) {
       return "";
     }
-    return BadgeRenderModelFactory.periodLabelFromWire(card.periodWire());
+    return BadgePeriodLabels.periodLabelFromWire(card.periodWire());
   }
 }

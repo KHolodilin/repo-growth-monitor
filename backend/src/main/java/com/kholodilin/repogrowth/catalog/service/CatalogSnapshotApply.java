@@ -8,6 +8,7 @@ import com.kholodilin.repogrowth.catalog.model.OwnerType;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
+import com.kholodilin.repogrowth.catalog.util.CatalogHealthFactsApply;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -15,7 +16,6 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.kholodilin.repogrowth.catalog.util.CatalogHealthFactsApply;
 
 /** Catalog-owned persistence for collector discovery and stats snapshots. */
 @RequiredArgsConstructor

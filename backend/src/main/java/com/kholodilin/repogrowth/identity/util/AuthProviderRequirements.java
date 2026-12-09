@@ -1,8 +1,8 @@
 package com.kholodilin.repogrowth.identity.util;
 
+import com.kholodilin.repogrowth.identity.config.AuthProperties;
 import com.kholodilin.repogrowth.identity.model.GitHubOAuthMode;
 import com.kholodilin.repogrowth.identity.security.AuthProvider;
-import com.kholodilin.repogrowth.identity.config.AuthProperties;
 
 /** Validates auth configuration for the selected {@link AuthProvider}. */
 public final class AuthProviderRequirements {

@@ -1,8 +1,8 @@
 package com.kholodilin.repogrowth.collection.util;
 
-import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobAccepted;
 import com.kholodilin.repogrowth.collection.model.DispatchError;
+import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;

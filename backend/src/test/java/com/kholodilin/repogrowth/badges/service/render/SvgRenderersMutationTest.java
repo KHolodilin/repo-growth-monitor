@@ -1,15 +1,12 @@
 package com.kholodilin.repogrowth.badges.service.render;
 
-
-
-import com.kholodilin.repogrowth.badges.util.MetricIconPaths;
-import com.kholodilin.repogrowth.badges.util.BadgeSvgDividers;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
+import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
 import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
 import com.kholodilin.repogrowth.badges.model.render.CompactBadgeModel;
 import com.kholodilin.repogrowth.badges.model.render.MetricLine;
@@ -17,11 +14,12 @@ import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
 import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.model.render.ViewCounterModel;
 import com.kholodilin.repogrowth.badges.service.BadgeTestSupport;
+import com.kholodilin.repogrowth.badges.util.render.BadgeSvgDividers;
+import com.kholodilin.repogrowth.badges.util.render.MetricIconPaths;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
 
 class SvgRenderersMutationTest {
   private final StatisticsCardSvgRenderer cards = new StatisticsCardSvgRenderer();

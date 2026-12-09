@@ -4,21 +4,18 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /** JDBC helpers for HTML pretty-path gating and the published owners directory. */
+@RequiredArgsConstructor
 @Repository
 public class PublicHtmlJdbcRepository {
 
   private final JdbcTemplate jdbc;
   private final NamedParameterJdbcTemplate sql;
-
-  public PublicHtmlJdbcRepository(JdbcTemplate jdbc, NamedParameterJdbcTemplate sql) {
-    this.jdbc = jdbc;
-    this.sql = sql;
-  }
 
   public String gateSql() {
     return "r.public_dashboard_enabled AND r.visibility='PUBLIC' AND r.visibility_verified_at<=clock_timestamp() AND r.visibility_verified_at>clock_timestamp()-(:age*interval '1 millisecond')";

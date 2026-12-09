@@ -1,11 +1,11 @@
 package com.kholodilin.repogrowth.portfolio.service;
 
-import com.kholodilin.repogrowth.portfolio.util.PortfolioSnapshotBuilder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.portfolio.service.PortfolioDashboardService.PortfolioSnapshot;
+import com.kholodilin.repogrowth.portfolio.util.PortfolioSnapshotBuilder;
 import com.kholodilin.repogrowth.traffic.model.TrafficTotals;
 import com.kholodilin.repogrowth.traffic.service.TrafficReadService;
 import java.time.LocalDate;

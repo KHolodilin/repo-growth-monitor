@@ -1,12 +1,12 @@
-package com.kholodilin.repogrowth.badges.util;
+package com.kholodilin.repogrowth.badges.util.render;
 
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.NumberFormat;
 import com.kholodilin.repogrowth.badges.model.SvgEscape;
+import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
 import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.model.render.TopRepositoriesModel;
 import java.util.List;
-import com.kholodilin.repogrowth.badges.model.render.BadgeThemeColors;
 
 /** Shared geometry and text helpers for Top repositories SVG badges. */
 public final class TopRepositoriesSvgGeometry {

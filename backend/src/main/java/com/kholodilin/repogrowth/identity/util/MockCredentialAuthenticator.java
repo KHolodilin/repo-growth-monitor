@@ -2,14 +2,14 @@ package com.kholodilin.repogrowth.identity.util;
 
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.model.MockUserDefinition;
+import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
+import com.kholodilin.repogrowth.identity.security.SecurityAuthorities;
 import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
-import com.kholodilin.repogrowth.identity.security.SecurityAuthorities;
 
 /** Validates mock username/password credentials and builds an authenticated token. */
 public final class MockCredentialAuthenticator {

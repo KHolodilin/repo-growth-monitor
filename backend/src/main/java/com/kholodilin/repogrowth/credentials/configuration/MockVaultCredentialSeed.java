@@ -3,6 +3,7 @@ package com.kholodilin.repogrowth.credentials.configuration;
 import com.kholodilin.repogrowth.common.config.DemoSeedEnabledCondition;
 import com.kholodilin.repogrowth.credentials.service.CredentialPresence;
 import com.kholodilin.repogrowth.credentials.service.CredentialVault;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Component;
  * deploy/bootstrap-combined-local.py}). WireMock accepts a dummy token; the product only checks
  * vault presence for the MISSING banner.
  */
+@RequiredArgsConstructor
 @Component
 @Order(200)
 @Conditional(DemoSeedEnabledCondition.class)
@@ -28,19 +30,12 @@ public class MockVaultCredentialSeed implements ApplicationRunner {
 
   private final CredentialVault vault;
   private final CredentialPresence presence;
-  private final String defaultRef;
-  private final String token;
 
-  public MockVaultCredentialSeed(
-      CredentialVault vault,
-      CredentialPresence presence,
-      @Value("${rgm.credentials.default-ref:mock-github}") String defaultRef,
-      @Value("${rgm.mock.github-token:mock-token}") String token) {
-    this.vault = vault;
-    this.presence = presence;
-    this.defaultRef = defaultRef;
-    this.token = token;
-  }
+  @Value("${rgm.credentials.default-ref:mock-github}")
+  private final String defaultRef;
+
+  @Value("${rgm.mock.github-token:mock-token}")
+  private final String token;
 
   @Override
   public void run(ApplicationArguments args) {

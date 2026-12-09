@@ -1,9 +1,9 @@
 package com.kholodilin.repogrowth.identity.config;
 
-import lombok.RequiredArgsConstructor;
 import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import com.kholodilin.repogrowth.identity.service.UsersCli;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.ExitCodeGenerator;

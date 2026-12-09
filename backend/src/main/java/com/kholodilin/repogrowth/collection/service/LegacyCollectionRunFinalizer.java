@@ -5,6 +5,7 @@ import com.kholodilin.repogrowth.collection.repository.CollectorHistoryJdbcRepos
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -15,6 +16,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * ends without a collector result (ATTEMPT_LIMIT, docker recreate orphans). Without this the UI
  * banner can freeze on RUNNING forever.
  */
+@RequiredArgsConstructor
 @Service
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
 public class LegacyCollectionRunFinalizer {
@@ -23,12 +25,6 @@ public class LegacyCollectionRunFinalizer {
 
   private final CollectorHistoryJdbcRepository history;
   private final TransactionTemplate tx;
-
-  public LegacyCollectionRunFinalizer(
-      CollectorHistoryJdbcRepository history, TransactionTemplate tx) {
-    this.tx = tx;
-    this.history = history;
-  }
 
   /** Map orchestration task failure onto the matching legacy collection_job row when applicable. */
   public void recordTaskFailure(Object taskId, String errorCode, String message) {

@@ -1,9 +1,5 @@
 package com.kholodilin.repogrowth.collection.service;
 
-import com.kholodilin.collector.contracts.CollectorProtocol.JobState;
-
-import com.kholodilin.collector.contracts.CollectorProtocol.JobAccepted;
-
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.*;
@@ -14,6 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
+import com.kholodilin.collector.contracts.CollectorProtocol.JobAccepted;
+import com.kholodilin.collector.contracts.CollectorProtocol.JobState;
 import com.kholodilin.repogrowth.collection.integration.CollectorNodeClient;
 import com.kholodilin.repogrowth.collection.integration.CollectorTransport;
 import com.kholodilin.repogrowth.collection.model.DispatchClaim;
@@ -303,7 +301,8 @@ class OrchestrationIT extends AbstractPostgresTest {
     assertThat(
             dispatch.acknowledge(
                 original,
-                new com.kholodilin.repogrowth.collection.model.DispatchSendResult.Accepted(original.jobId(), original.attemptId(), UUID.randomUUID(), Instant.now())))
+                new com.kholodilin.repogrowth.collection.model.DispatchSendResult.Accepted(
+                    original.jobId(), original.attemptId(), UUID.randomUUID(), Instant.now())))
         .isFalse();
   }
 
@@ -318,8 +317,17 @@ class OrchestrationIT extends AbstractPostgresTest {
         "UPDATE collection_task SET state='SUCCEEDED',completed_at=clock_timestamp() WHERE public_id=?",
         claim.jobId());
     var accepted =
-        new com.kholodilin.repogrowth.collection.model.DispatchSendResult.Accepted(claim.jobId(), claim.attemptId(), UUID.randomUUID(), Instant.now());
-    assertThat(dispatch.acknowledge(claim, new com.kholodilin.repogrowth.collection.model.DispatchSendResult.Accepted(accepted.jobId(), accepted.attemptId(), accepted.collectorJobId(), accepted.acceptedAt()))).isTrue();
+        new com.kholodilin.repogrowth.collection.model.DispatchSendResult.Accepted(
+            claim.jobId(), claim.attemptId(), UUID.randomUUID(), Instant.now());
+    assertThat(
+            dispatch.acknowledge(
+                claim,
+                new com.kholodilin.repogrowth.collection.model.DispatchSendResult.Accepted(
+                    accepted.jobId(),
+                    accepted.attemptId(),
+                    accepted.collectorJobId(),
+                    accepted.acceptedAt())))
+        .isTrue();
     assertThat(
             jdbc.queryForObject(
                 "SELECT state FROM collection_attempt WHERE public_id=?",
@@ -369,7 +377,8 @@ class OrchestrationIT extends AbstractPostgresTest {
     assertThatThrownBy(() ->
             dispatch.acknowledge(
                 claim,
-                new com.kholodilin.repogrowth.collection.model.DispatchSendResult.Accepted(UUID.randomUUID(), claim.attemptId(), UUID.randomUUID(), Instant.now())))
+                new com.kholodilin.repogrowth.collection.model.DispatchSendResult.Accepted(
+                    UUID.randomUUID(), claim.attemptId(), UUID.randomUUID(), Instant.now())))
         .hasMessageContaining("identity mismatch");
     assertThat(dispatch.failed(claim, DispatchError.TRANSPORT, true, Duration.ofSeconds(5)))
         .isTrue();
@@ -449,7 +458,8 @@ class OrchestrationIT extends AbstractPostgresTest {
       assertThatThrownBy(() ->
               dispatch.acknowledge(
                   claim,
-                  new com.kholodilin.repogrowth.collection.model.DispatchSendResult.Accepted(claim.jobId(), claim.attemptId(), UUID.randomUUID(), Instant.now())))
+                  new com.kholodilin.repogrowth.collection.model.DispatchSendResult.Accepted(
+                      claim.jobId(), claim.attemptId(), UUID.randomUUID(), Instant.now())))
           .isInstanceOf(RuntimeException.class);
       assertThat(
               jdbc.queryForObject(
@@ -501,7 +511,8 @@ class OrchestrationIT extends AbstractPostgresTest {
     assertThat(
             dispatch.acknowledge(
                 claim,
-                new com.kholodilin.repogrowth.collection.model.DispatchSendResult.Accepted(job, original, UUID.randomUUID(), Instant.now())))
+                new com.kholodilin.repogrowth.collection.model.DispatchSendResult.Accepted(
+                    job, original, UUID.randomUUID(), Instant.now())))
         .isFalse();
     JobRequest moved =
         json.readValue(

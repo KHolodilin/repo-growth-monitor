@@ -1,13 +1,12 @@
 package com.kholodilin.repogrowth.collection.integration;
 
-
-import com.kholodilin.repogrowth.collection.util.CollectorDispatchExchange;
-import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
 import com.kholodilin.collector.contracts.CollectorHttpHeaders;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.collection.model.DispatchClaim;
 import com.kholodilin.repogrowth.collection.model.DispatchError;
+import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
+import com.kholodilin.repogrowth.collection.util.CollectorDispatchExchange;
 import java.time.Clock;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.*;
@@ -67,10 +66,7 @@ public class CollectorTransport {
               .body(request)
               .exchange((req, response) -> CollectorDispatchExchange.requireCreated(response));
       return new DispatchSendResult.Accepted(
-          accepted.jobId(),
-          accepted.attemptId(),
-          accepted.collectorJobId(),
-          accepted.acceptedAt());
+          accepted.jobId(), accepted.attemptId(), accepted.collectorJobId(), accepted.acceptedAt());
     } catch (RuntimeException error) {
       return CollectorDispatchExchange.failure(error, clock);
     }

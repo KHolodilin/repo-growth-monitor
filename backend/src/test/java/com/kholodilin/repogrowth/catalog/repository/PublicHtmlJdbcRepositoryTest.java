@@ -29,7 +29,8 @@ class PublicHtmlJdbcRepositoryTest {
             (mock, context) ->
                 when(mock.queryForList(anyString(), anyMap(), eq(Long.class)))
                     .thenReturn(List.of(13L, 14L)))) {
-      PublicHtmlJdbcRepository repo = new PublicHtmlJdbcRepository(jdbc, new NamedParameterJdbcTemplate(jdbc));
+      PublicHtmlJdbcRepository repo =
+          new PublicHtmlJdbcRepository(jdbc, new NamedParameterJdbcTemplate(jdbc));
       assertThat(repo.gateSql())
           .contains("public_dashboard_enabled")
           .contains("visibility='PUBLIC'")
@@ -60,7 +61,8 @@ class PublicHtmlJdbcRepositoryTest {
         .thenReturn(List.of(Map.of("repository_id", 13L, "definition", 55L)));
     try (MockedConstruction<NamedParameterJdbcTemplate> ignored =
         mockConstruction(NamedParameterJdbcTemplate.class)) {
-      PublicHtmlJdbcRepository repo = new PublicHtmlJdbcRepository(jdbc, new NamedParameterJdbcTemplate(jdbc));
+      PublicHtmlJdbcRepository repo =
+          new PublicHtmlJdbcRepository(jdbc, new NamedParameterJdbcTemplate(jdbc));
       assertThat(repo.parentDefinitionOrRun(false, 55L, false)).hasSize(1);
       assertThat(repo.parentDefinitionOrRun(true, 55L, false)).hasSize(1);
       assertThat(repo.parentDefinitionOrRun(false, 55L, true)).hasSize(1);
@@ -92,7 +94,8 @@ class PublicHtmlJdbcRepositoryTest {
                       org.mockito.ArgumentMatchers.contains("WITH published"), anyMap()))
                   .thenReturn(ownerRows);
             })) {
-      PublicHtmlJdbcRepository repo = new PublicHtmlJdbcRepository(jdbc, new NamedParameterJdbcTemplate(jdbc));
+      PublicHtmlJdbcRepository repo =
+          new PublicHtmlJdbcRepository(jdbc, new NamedParameterJdbcTemplate(jdbc));
       assertThat(repo.topicWatchByTopic(List.of(13L), "java")).isEqualTo(topicRows);
       assertThat(repo.ownersDirectory("login", "asc", 0, 10, 5000L, Set.of("admin")))
           .isEqualTo(ownerRows);

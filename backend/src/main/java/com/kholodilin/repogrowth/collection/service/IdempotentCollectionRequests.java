@@ -9,32 +9,24 @@ import com.kholodilin.repogrowth.common.util.ScopedIdempotency;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import java.time.LocalDate;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+@RequiredArgsConstructor
 @Service
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
 public class IdempotentCollectionRequests {
   private final CollectionRequestService service;
+
+  @Qualifier("rgmIdempotency")
   private final IdempotencyService idempotency;
+
   private final TransactionTemplate tx;
   private final UserAccountService users;
   private final CollectionRequestCommandJdbcRepository commands;
-
-  public IdempotentCollectionRequests(
-      CollectionRequestService service,
-      @Qualifier("rgmIdempotency") IdempotencyService idempotency,
-      TransactionTemplate tx,
-      UserAccountService users,
-      CollectionRequestCommandJdbcRepository commands) {
-    this.tx = tx;
-    this.service = service;
-    this.idempotency = idempotency;
-    this.users = users;
-    this.commands = commands;
-  }
 
   public CollectionRequestService.Created create(
       long actorId, String key, long repositoryId, LocalDate date) {

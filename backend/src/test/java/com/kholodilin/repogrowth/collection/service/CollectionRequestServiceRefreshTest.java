@@ -1,7 +1,5 @@
 package com.kholodilin.repogrowth.collection.service;
 
-import org.springframework.beans.factory.ObjectProvider;
-
 import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -40,9 +38,10 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 class CollectionRequestServiceRefreshTest {
@@ -70,8 +69,18 @@ class CollectionRequestServiceRefreshTest {
   void setUp() {
     requests = mock(CollectionRequestJdbcRepository.class);
     tx = mock(TransactionTemplate.class);
-    when(tx.execute(any())).thenAnswer(inv -> inv.getArgument(0, org.springframework.transaction.support.TransactionCallback.class).doInTransaction(new SimpleTransactionStatus()));
-    doAnswer(inv -> { inv.getArgument(0, java.util.function.Consumer.class).accept(new SimpleTransactionStatus()); return null; }).when(tx).executeWithoutResult(any());
+    when(tx.execute(any()))
+        .thenAnswer(inv ->
+            inv.getArgument(0, org.springframework.transaction.support.TransactionCallback.class)
+                .doInTransaction(new SimpleTransactionStatus()));
+    doAnswer(
+            inv -> {
+              inv.getArgument(0, java.util.function.Consumer.class)
+                  .accept(new SimpleTransactionStatus());
+              return null;
+            })
+        .when(tx)
+        .executeWithoutResult(any());
     catalog = mock(CatalogSnapshotApply.class);
     searchQueries = mock(SearchCollectionSupport.class);
     watchSync = mock(TopicWatchSync.class);
@@ -133,7 +142,17 @@ class CollectionRequestServiceRefreshTest {
   void nullSearchSettingsDefaultToBestMatch() {
     CollectionRequestService withDefaults =
         new CollectionRequestService(
-            requests, tx, settings, catalog, searchQueries, watchSync, growthEvents, json, null, creation, credentialGate);
+            requests,
+            tx,
+            settings,
+            catalog,
+            searchQueries,
+            watchSync,
+            growthEvents,
+            json,
+            null,
+            creation,
+            credentialGate);
     var configured = (CollectorSearchSettings) ReflectionTestUtils.getField(withDefaults, "search");
     assertThat(configured.sortModeLabel()).isEqualTo("best_match");
   }
