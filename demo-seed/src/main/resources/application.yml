@@ -6,6 +6,9 @@ spring:
   main:
     # No embedded web server — JDBC seed then exit.
     web-application-type: none
+  banner:
+    # Boot prints shared-resources banner.txt (no custom printBanner in main).
+    location: classpath:banner.txt
   datasource:
     # JDBC URL for Boot DataSource auto-config (standard spring.datasource.*).
     # PGHOST / PGPORT — Postgres host and port (Compose service defaults: postgres:5432).
