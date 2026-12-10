@@ -9,7 +9,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 
 class GitHubRateLimitObserverTest {
-  GitHubRateLimitObserver observer = new GitHubRateLimitObserver();
+  GitHubRateLimitObserver observer =
+      new GitHubRateLimitObserver(
+          java.time.Clock.fixed(
+              java.time.Instant.parse("2026-01-01T00:00:00Z"), java.time.ZoneOffset.UTC));
 
   private GitHubActivePermit permit() {
     return new GitHubActivePermit(UUID.randomUUID(), () -> {}, (id, active) -> {}, () -> {});
@@ -56,7 +59,7 @@ class GitHubRateLimitObserverTest {
     HttpHeaders numeric = new HttpHeaders();
     numeric.set(HttpHeaders.RETRY_AFTER, "30");
     observer.observe("core", seconds, 429, numeric);
-    assertThat(seconds.retry).isAfter(Instant.now().minusSeconds(1));
+    assertThat(seconds.retry).isEqualTo(Instant.parse("2026-01-01T00:00:30Z"));
 
     GitHubActivePermit dated = permit();
     HttpHeaders httpDate = new HttpHeaders();

@@ -345,7 +345,10 @@ class CredentialVaultIT extends AbstractPostgresTest {
             new org.springframework.transaction.support.TransactionTemplate(
                 new org.springframework.jdbc.datasource.DataSourceTransactionManager(
                     jdbc.getDataSource())),
-            vault);
+            vault,
+            new com.kholodilin.repogrowth.collection.model.GitHubBudgetSettings(
+                3000, 20, 10, 1, java.time.Duration.ofSeconds(60)),
+            java.time.Clock.systemUTC());
     var blocked =
         restarted.acquire(
             "node-a", new SharedGitHubBudget.Acquisition(UUID.randomUUID(), assignment, "core"));
@@ -682,6 +685,8 @@ class CredentialVaultIT extends AbstractPostgresTest {
         tx,
         recovery,
         ingestion,
+        new com.kholodilin.repogrowth.collection.service.CollectorAttemptReconciler(
+            nodeClient, nodesDb, ingestion, policy, orchestration, recovery),
         java.time.Clock.systemUTC());
   }
 
@@ -773,7 +778,10 @@ class CredentialVaultIT extends AbstractPostgresTest {
         new SharedGitHubBudget(
             new com.kholodilin.repogrowth.collection.repository.GitHubBudgetJdbcRepository(jdbc),
             new org.springframework.transaction.support.TransactionTemplate(transactionManager),
-            vault);
+            vault,
+            new com.kholodilin.repogrowth.collection.model.GitHubBudgetSettings(
+                3000, 20, 10, 1, java.time.Duration.ofSeconds(60)),
+            java.time.Clock.systemUTC());
     assertThat(
             restartedBudget
                 .acquire(

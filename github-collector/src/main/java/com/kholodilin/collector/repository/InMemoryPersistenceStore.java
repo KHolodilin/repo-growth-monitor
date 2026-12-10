@@ -22,7 +22,8 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 @ConditionalOnProperty(name = "collector.runtime.enabled", havingValue = "true")
-public final class InMemoryPersistenceStore implements PersistenceStore {
+public final class InMemoryPersistenceStore
+    implements PersistenceStore, IdempotencyAcquisitionRollback {
   private final ConcurrentHashMap<IdempotencyKey, InMemoryPersistenceSlot> slots =
       new ConcurrentHashMap<>();
   private final ConcurrentHashMap<IdempotencyKey, Object> monitors = new ConcurrentHashMap<>();

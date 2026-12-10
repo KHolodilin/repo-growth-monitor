@@ -120,8 +120,8 @@ describe("mobile analytics batch", () => {
         </Routes>
       </MemoryRouter>,
     );
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "No traffic data for selected period",
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("No traffic data for selected period"),
     );
     points = [
       { date: "2026-11-02", views: null, uniqueVisitors: 2, clones: null, uniqueCloners: null },

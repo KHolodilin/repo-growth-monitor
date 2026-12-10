@@ -52,10 +52,7 @@ class DemoSeedArchitectureTest {
             events.add(
                 SimpleConditionEvent.violated(
                     javaClass,
-                    javaClass.getDescription()
-                        + " has "
-                        + publicCtors
-                        + " public constructors"));
+                    javaClass.getDescription() + " has " + publicCtors + " public constructors"));
           }
         }
       };

@@ -71,6 +71,7 @@ class CollectorNodeMonitorTest {
             tx,
             mock(AssignmentRecovery.class),
             mock(CollectorResultIngestion.class),
+            mock(CollectorAttemptReconciler.class),
             Clock.fixed(Instant.parse("2026-06-01T12:00:00Z"), ZoneOffset.UTC));
     when(nodesDb.isEligible("node-a", 90_000L)).thenReturn(true);
     assertThat(monitor.eligible("node-a")).isTrue();

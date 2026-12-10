@@ -225,6 +225,37 @@ public class TrafficJdbcRepository {
         .list();
   }
 
+  /** Batch history for many repositories in one query. Empty ids yield an empty list. */
+  public List<TrafficDaily> historyForRepositories(
+      List<Long> repositoryIds, LocalDate fromInclusive) {
+    if (repositoryIds == null || repositoryIds.isEmpty()) {
+      return List.of();
+    }
+    if (fromInclusive == null) {
+      return jdbcClient
+          .sql(
+              """
+              SELECT * FROM traffic_daily
+              WHERE repository_id IN (:repositoryIds)
+              ORDER BY traffic_date, repository_id
+              """)
+          .param("repositoryIds", repositoryIds)
+          .query(TRAFFIC_MAPPER)
+          .list();
+    }
+    return jdbcClient
+        .sql(
+            """
+            SELECT * FROM traffic_daily
+            WHERE repository_id IN (:repositoryIds) AND traffic_date >= :fromDate
+            ORDER BY traffic_date, repository_id
+            """)
+        .param("repositoryIds", repositoryIds)
+        .param("fromDate", fromInclusive)
+        .query(TRAFFIC_MAPPER)
+        .list();
+  }
+
   public List<StoredTrafficDay> trackedTrafficDays(LocalDate fromInclusive, LocalDate toInclusive) {
     return jdbcClient
         .sql(

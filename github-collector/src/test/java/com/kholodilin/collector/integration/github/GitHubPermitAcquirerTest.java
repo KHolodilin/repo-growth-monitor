@@ -25,6 +25,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
 class GitHubPermitAcquirerTest {
+  private static final Instant NOW = Instant.parse("2026-01-01T00:00:00Z");
+  private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
+
   JobRequest job =
       new JobRequest(
           VERSION,
@@ -37,7 +40,7 @@ class GitHubPermitAcquirerTest {
           1,
           Parameters.repository(),
           "results",
-          Instant.now().plusSeconds(600),
+          NOW.plusSeconds(600),
           new AuthorizationScope("ctx", "main"));
 
   GitHubQuotaKey key = new GitHubQuotaKey("rgm", "main", "202");
@@ -59,7 +62,7 @@ class GitHubPermitAcquirerTest {
   }
 
   private GitHubPermitAcquirer acquirer(LocalGitHubPacer pacer, GitHubBudgetClient budget) {
-    return new GitHubPermitAcquirer(pacer, budget, execution());
+    return new GitHubPermitAcquirer(pacer, budget, execution(), CLOCK);
   }
 
   @Test
@@ -103,8 +106,7 @@ class GitHubPermitAcquirerTest {
     GitHubBudgetClient shortGrant = mock(GitHubBudgetClient.class);
     when(shortGrant.post(anyString(), anyString(), any(), eq(GitHubBudgetGrant.class)))
         .thenReturn(
-            new GitHubBudgetGrant(
-                UUID.randomUUID(), Instant.now().plusMillis(100), Instant.now().plusSeconds(5)));
+            new GitHubBudgetGrant(UUID.randomUUID(), NOW.plusMillis(100), NOW.plusSeconds(5)));
     assertThatThrownBy(() -> acquirer(pacer(), shortGrant).acquire("rgm", job, "core", key))
         .isInstanceOf(GitHubRequestFailureException.class)
         .satisfies(error ->
@@ -133,7 +135,7 @@ class GitHubPermitAcquirerTest {
   @Test
   void usableGrantIsActivatedAndLocalPermitSurvivesUntilClose() {
     UUID permitId = UUID.randomUUID();
-    Instant leasedUntil = Instant.now().plusSeconds(60);
+    Instant leasedUntil = NOW.plusSeconds(60);
     AtomicBoolean localClosed = new AtomicBoolean();
     GitHubBudgetClient budget = mock(GitHubBudgetClient.class);
     when(budget.post(anyString(), anyString(), any(), eq(GitHubBudgetGrant.class)))

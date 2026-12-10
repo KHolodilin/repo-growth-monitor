@@ -39,17 +39,6 @@ public class SharedGitHubBudget {
   @Autowired(required = false)
   private io.micrometer.core.instrument.MeterRegistry metrics;
 
-  /** Test convenience: default budget settings and UTC clock. */
-  public SharedGitHubBudget(
-      GitHubBudgetJdbcRepository budgets, TransactionTemplate tx, CredentialVault vault) {
-    this(
-        budgets,
-        tx,
-        vault,
-        new GitHubBudgetSettings(3000, 20, 10, 1, Duration.ofSeconds(60)),
-        Clock.systemUTC());
-  }
-
   private void decision(String resource, String decision) {
     if (metrics != null)
       metrics

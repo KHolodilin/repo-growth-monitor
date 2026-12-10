@@ -5,22 +5,19 @@ import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.badges.model.BadgePeriods;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
+import com.kholodilin.repogrowth.badges.model.SnapshotBuffers;
 import com.kholodilin.repogrowth.badges.model.config.BadgeConfig;
 import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
 import com.kholodilin.repogrowth.badges.model.config.ProfileBadgeConfig;
 import com.kholodilin.repogrowth.badges.model.config.RepositoryBadgeConfig;
 import com.kholodilin.repogrowth.badges.model.config.TopRepositoriesConfig;
 import com.kholodilin.repogrowth.badges.model.config.ViewCounterConfig;
-import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
-import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.badges.service.BadgePublicFilter;
 import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.common.model.period.Period;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -175,42 +172,4 @@ public class BadgeMetricsSnapshotService {
 
   private record Scope(
       String ownerLogin, String repoName, List<Repository> ownerRepos, List<Repository> scoped) {}
-
-  private static final class SnapshotBuffers {
-    final Map<BadgeMetric, BadgeMetricsSnapshot.MetricValue> metrics =
-        new EnumMap<>(BadgeMetric.class);
-    final Map<BadgeMetric, List<ChartPoint>> sparklines = new EnumMap<>(BadgeMetric.class);
-    List<ChartPoint> portfolioPoints = List.of();
-    Long portfolioTotal;
-    Long portfolioGained;
-    List<TopRepoItem> top = List.of();
-    int topScopeCount;
-
-    BadgeMetricsSnapshot toSnapshot(
-        BadgeType type,
-        BadgeTheme theme,
-        Period period,
-        String ownerLogin,
-        String repoName,
-        BadgeConfig config,
-        long profileViews,
-        boolean publicProjection) {
-      return new BadgeMetricsSnapshot(
-          type,
-          theme,
-          period,
-          ownerLogin,
-          repoName,
-          config,
-          metrics,
-          sparklines,
-          portfolioPoints,
-          portfolioTotal,
-          portfolioGained,
-          top,
-          topScopeCount,
-          profileViews,
-          publicProjection);
-    }
-  }
 }

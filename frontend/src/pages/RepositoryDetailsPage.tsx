@@ -865,9 +865,7 @@ export function RepositoryDetailsPage() {
           </div>
         )}
       </div>
-      {(repoError || actionError) && (
-        <p className="text-red-600">{repoError ?? actionError}</p>
-      )}
+      {(repoError || actionError) && <p className="text-red-600">{repoError ?? actionError}</p>}
       {tab === "overview" && (
         <Overview
           repo={repo}

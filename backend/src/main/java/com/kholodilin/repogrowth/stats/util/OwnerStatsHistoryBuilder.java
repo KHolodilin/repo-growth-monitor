@@ -5,7 +5,6 @@ import com.kholodilin.repogrowth.common.model.period.DateRange;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import com.kholodilin.repogrowth.common.util.PeriodParser;
 import com.kholodilin.repogrowth.stats.model.RepositoryStatDay;
-import com.kholodilin.repogrowth.stats.repository.StatsJdbcRepository;
 import com.kholodilin.repogrowth.stats.service.StatsReadService.StatsHistoryPoint;
 import com.kholodilin.repogrowth.stats.service.StatsReadService.StatsMetricTotal;
 import com.kholodilin.repogrowth.stats.service.StatsReadService.StatsTotals;
@@ -18,7 +17,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.ToIntFunction;
 
-/** Builds owner-scoped stats history aggregates. */
+/** Builds owner-scoped stats history aggregates from preloaded tip and daily rows. */
 public final class OwnerStatsHistoryBuilder {
 
   private OwnerStatsHistoryBuilder() {}
@@ -27,7 +26,10 @@ public final class OwnerStatsHistoryBuilder {
       Period period, DateRange range, StatsTotals totals, List<StatsHistoryPoint> points) {}
 
   public static History build(
-      List<Long> repositoryIds, DashboardPeriod period, StatsJdbcRepository stats) {
+      List<Long> repositoryIds,
+      DashboardPeriod period,
+      List<RepositoryStatDay> dailyRows,
+      List<RepositoryStatDay> tipRows) {
     if (repositoryIds.isEmpty()) {
       StatsMetricTotal missing = new StatsMetricTotal(null, null, null);
       return new History(
@@ -36,14 +38,13 @@ public final class OwnerStatsHistoryBuilder {
           new StatsTotals(missing, missing, missing, missing),
           List.of());
     }
-    List<StatsHistoryPoint> points = points(repositoryIds, period, stats);
-    List<RepositoryStatDay> tips = stats.latestDailyStatsOnOrBefore(repositoryIds, period.to());
-    boolean complete = tips.size() == repositoryIds.size();
-    int tipStars = sum(tips, RepositoryStatDay::stars);
-    int tipForks = sum(tips, RepositoryStatDay::forks);
-    int tipWatchers = sum(tips, RepositoryStatDay::watchers);
-    Integer tipContributors = uniqueContributorCount(tips);
-    boolean contributorsCompleteFlag = complete && contributorsComplete(tips);
+    List<StatsHistoryPoint> points = points(repositoryIds, dailyRows);
+    boolean complete = tipRows.size() == repositoryIds.size();
+    int tipStars = sum(tipRows, RepositoryStatDay::stars);
+    int tipForks = sum(tipRows, RepositoryStatDay::forks);
+    int tipWatchers = sum(tipRows, RepositoryStatDay::watchers);
+    Integer tipContributors = uniqueContributorCount(tipRows);
+    boolean contributorsCompleteFlag = complete && contributorsComplete(tipRows);
     StatsTotals totals =
         StatsTotalsMath.ownerTotals(
             complete ? tipStars : null,
@@ -64,9 +65,9 @@ public final class OwnerStatsHistoryBuilder {
   }
 
   private static List<StatsHistoryPoint> points(
-      List<Long> repositoryIds, DashboardPeriod period, StatsJdbcRepository stats) {
+      List<Long> repositoryIds, List<RepositoryStatDay> dailyRows) {
     TreeMap<LocalDate, List<RepositoryStatDay>> byDate = new TreeMap<>();
-    for (RepositoryStatDay day : stats.dailyStats(repositoryIds, period.from(), period.to())) {
+    for (RepositoryStatDay day : dailyRows) {
       byDate.computeIfAbsent(day.date(), ignored -> new ArrayList<>()).add(day);
     }
     List<StatsHistoryPoint> points = new ArrayList<>();

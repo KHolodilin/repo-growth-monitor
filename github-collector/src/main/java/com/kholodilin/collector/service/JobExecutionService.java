@@ -2,14 +2,13 @@ package com.kholodilin.collector.service;
 
 import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.repository.JobQueue;
-import java.util.concurrent.Executors;
+import java.util.Objects;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.DisposableBean;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
@@ -17,7 +16,6 @@ import org.springframework.stereotype.Service;
  * Executes one claimed assignment: heartbeat the lease, collect, and decide retry / complete / fail
  * from semantic collection errors. No HTTP status code is interpreted here.
  */
-@RequiredArgsConstructor(onConstructor_ = @Autowired)
 @Service
 @Slf4j
 @ConditionalOnProperty(
@@ -28,31 +26,22 @@ import org.springframework.stereotype.Service;
     },
     havingValue = "true")
 public final class JobExecutionService implements AutoCloseable, DisposableBean {
+  public static final String HEARTBEAT_SCHEDULER = "collectorLeaseHeartbeats";
+
   private final JobQueue queue;
   private final ExecutionSettings settings;
   private final JobPollExecutor polls;
-  private ScheduledExecutorService heartbeats = defaultHeartbeats();
+  private final ScheduledExecutorService heartbeats;
 
-  /** Package-visible for tests that drive heartbeats with a controllable scheduler. */
-  JobExecutionService(
+  public JobExecutionService(
       JobQueue queue,
       ExecutionSettings settings,
       JobPollExecutor polls,
-      ScheduledExecutorService heartbeats) {
-    this.queue = queue;
-    this.settings = settings;
-    this.polls = polls;
-    this.heartbeats = heartbeats;
-  }
-
-  private static ScheduledExecutorService defaultHeartbeats() {
-    return Executors.newScheduledThreadPool(
-        1,
-        r -> {
-          Thread t = new Thread(r, "collector-lease-heartbeat");
-          t.setDaemon(true);
-          return t;
-        });
+      @Qualifier(HEARTBEAT_SCHEDULER) ScheduledExecutorService heartbeats) {
+    this.queue = Objects.requireNonNull(queue, "queue");
+    this.settings = Objects.requireNonNull(settings, "settings");
+    this.polls = Objects.requireNonNull(polls, "polls");
+    this.heartbeats = Objects.requireNonNull(heartbeats, "heartbeats");
   }
 
   public boolean poll(String owner) {

@@ -15,7 +15,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * Routes an assigned {@link TaskType} to its collection handler. Fail-closed: every enum constant
- * must be registered before dispatch.
+ * must be registered before dispatch. Handlers are dedicated collectors — this class never calls
+ * {@link AssignedTaskCollectionService}.
  */
 @RequiredArgsConstructor(onConstructor_ = @Autowired)
 @Service
@@ -32,30 +33,38 @@ public final class TaskTypeDispatcher {
     void collect(CollectionContext context, String origin, JobRequest job, CollectionDraft draft);
   }
 
-  private final AssignedTaskCollectionService service;
+  private final StatsTaskCollector stats;
+  private final GrowthEventsTaskCollector growthEvents;
+  private final DiscoveryTaskCollector discovery;
   private final AccessCheckCollector accessChecks;
+  private final TrafficTaskCollector traffic;
+  private final PopularSourcesTaskCollector popularSources;
   private final SearchTaskCollector searches;
   private final Map<TaskType, Handler> handlers = new EnumMap<>(TaskType.class);
 
-  /** Test / manual registry construction. */
+  /** Test / manual registry construction without Spring collaborators. */
   public TaskTypeDispatcher() {
-    this.service = null;
+    this.stats = null;
+    this.growthEvents = null;
+    this.discovery = null;
     this.accessChecks = null;
+    this.traffic = null;
+    this.popularSources = null;
     this.searches = null;
   }
 
   @PostConstruct
   void registerFromCollaborators() {
-    if (service == null) {
+    if (stats == null) {
       return;
     }
-    put(TaskType.STATS, service::collectStats);
-    put(TaskType.GROWTH_EVENTS, service::collectGrowthEvents);
-    put(TaskType.DISCOVER_REPOSITORIES, service::collectDiscovery);
+    put(TaskType.STATS, stats::collect);
+    put(TaskType.GROWTH_EVENTS, growthEvents::collect);
+    put(TaskType.DISCOVER_REPOSITORIES, discovery::collect);
     put(TaskType.CHECK_GITHUB_ACCESS, accessChecks::collect);
-    put(TaskType.TRAFFIC, service::collectTraffic);
-    put(TaskType.REFERRERS, service::collectPopularSources);
-    put(TaskType.POPULAR_PATHS, service::collectPopularSources);
+    put(TaskType.TRAFFIC, traffic::collect);
+    put(TaskType.REFERRERS, popularSources::collect);
+    put(TaskType.POPULAR_PATHS, popularSources::collect);
     put(TaskType.SEARCH_QUERY, searches::collect);
     put(TaskType.TOPIC_WATCH, searches::collect);
     requireComplete();

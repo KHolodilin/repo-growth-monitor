@@ -55,7 +55,9 @@ class DemoSeedParameterInserterTest {
 
     DemoSeedSettings settings =
         DemoSeedSettings.forLoad("ui", 1L, 2, 3, 4, 30, LocalDate.of(2026, 3, 9));
-    assertThatThrownBy(() -> new DemoSeedParameterInserter(new NamedParameterJdbcTemplate(dataSource)).write(settings))
+    assertThatThrownBy(() ->
+            new DemoSeedParameterInserter(new NamedParameterJdbcTemplate(dataSource))
+                .write(settings))
         .isInstanceOf(RuntimeException.class)
         .hasRootCauseInstanceOf(SQLException.class);
   }

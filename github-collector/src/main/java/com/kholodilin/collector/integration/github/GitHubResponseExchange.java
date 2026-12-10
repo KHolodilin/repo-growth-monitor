@@ -5,6 +5,7 @@ import com.kholodilin.collector.model.GitHubRequestFailureException;
 import com.kholodilin.collector.util.GitHubHttp;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -32,6 +33,7 @@ public final class GitHubResponseExchange {
   private final JsonMapper json;
   private final GitHubJsonProjector projector;
   private final GitHubRequestLimiter limiter;
+  private final Clock clock;
 
   public JsonNode read(ConvertibleClientHttpResponse response, String key, boolean optional)
       throws IOException {
@@ -56,7 +58,7 @@ public final class GitHubResponseExchange {
           new String(response.getBody().readNBytes(4096), StandardCharsets.UTF_8)
               .toLowerCase(Locale.ROOT);
       if (retry == null && message.contains("rate limit")) {
-        retry = Instant.now().plusSeconds(60);
+        retry = clock.instant().plusSeconds(60);
       }
     }
     if (optional && status == HttpStatus.FORBIDDEN.value() && retry == null) {
@@ -99,7 +101,7 @@ public final class GitHubResponseExchange {
     try {
       String after = headers.getFirst(HttpHeaders.RETRY_AFTER);
       if (after != null) {
-        return Instant.now().plusSeconds(Long.parseLong(after));
+        return clock.instant().plusSeconds(Long.parseLong(after));
       }
     } catch (RuntimeException ignored) {
       // Fall through to rate-limit reset headers.

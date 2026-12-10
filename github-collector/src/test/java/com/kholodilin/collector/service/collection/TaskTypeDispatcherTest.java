@@ -79,6 +79,21 @@ class TaskTypeDispatcherTest {
     assertThat(called).isEmpty();
   }
 
+  @Test
+  void springCollaboratorRegistrationDoesNotDependOnAssignedTaskCollectionService()
+      throws Exception {
+    var ctor =
+        TaskTypeDispatcher.class.getDeclaredConstructor(
+            StatsTaskCollector.class,
+            GrowthEventsTaskCollector.class,
+            DiscoveryTaskCollector.class,
+            AccessCheckCollector.class,
+            TrafficTaskCollector.class,
+            PopularSourcesTaskCollector.class,
+            SearchTaskCollector.class);
+    assertThat(ctor.getParameterTypes()).doesNotContain(AssignedTaskCollectionService.class);
+  }
+
   private static JobRequest job(TaskType type) {
     return new JobRequest(
         VERSION,

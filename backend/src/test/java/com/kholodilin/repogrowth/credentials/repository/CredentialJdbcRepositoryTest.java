@@ -57,9 +57,6 @@ class CredentialJdbcRepositoryTest {
     when(jdbc.update(contains("revoked=true"), eq("ref"))).thenReturn(1);
     assertThat(repo.revokeByRef("ref")).isTrue();
 
-    when(jdbc.update(anyString(), any(Object[].class))).thenReturn(2, 3, 4);
-    assertThat(repo.cancelActiveRequestsForCredentialRef("r")).isEqualTo(2);
-
     UUID taskId = UUID.randomUUID();
     UUID attemptId = UUID.randomUUID();
     when(jdbc.queryForList(anyString(), eq(Long.class), eq(taskId))).thenReturn(List.of(1L));

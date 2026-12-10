@@ -105,11 +105,16 @@ class GitHubSourceReaderTest {
               null,
               Instant.now().plusSeconds(600));
         };
+    var ticker = com.github.benmanes.caffeine.cache.Ticker.systemTicker();
+    var clock = Clock.systemUTC();
     var store =
         new com.kholodilin.collector.integration.credentials.CredentialCacheStore(
             credentials,
-            Clock.systemUTC(),
-            com.github.benmanes.caffeine.cache.Ticker.systemTicker());
+            clock,
+            com.kholodilin.collector.integration.credentials.CredentialCacheFactory.projects(
+                credentials, clock, ticker),
+            com.kholodilin.collector.integration.credentials.CredentialCacheFactory.secrets(
+                credentials, clock, ticker));
     var fetcher =
         new com.kholodilin.collector.integration.credentials.CredentialSecretFetcher(
             store, resolver);
@@ -135,11 +140,12 @@ class GitHubSourceReaderTest {
                 credentials.connectTimeout(), credentials.readTimeout()));
     var limiter =
         new GitHubRequestLimiter(
-            new GitHubPermitAcquirer(pacer, budget, execution),
-            new GitHubRateLimitObserver(),
+            new GitHubPermitAcquirer(pacer, budget, execution, clock),
+            new GitHubRateLimitObserver(clock),
             budget);
     var projector = new GitHubJsonProjector(json);
-    var exchange = new GitHubResponseExchange(execution, json, projector, limiter);
+    var exchange =
+        new GitHubResponseExchange(execution, json, projector, limiter, Clock.systemUTC());
     var requests = new CredentialedGitHubRequest(cache, limiter);
     reader =
         new GitHubSourceReader(
@@ -148,7 +154,8 @@ class GitHubSourceReaderTest {
                 execution.requestTimeout(), execution.requestTimeout()),
             requests,
             exchange,
-            limiter);
+            limiter,
+            Clock.systemUTC());
   }
 
   void respond(HttpExchange exchange, int status, String text) throws java.io.IOException {

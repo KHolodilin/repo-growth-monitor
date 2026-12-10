@@ -1,15 +1,18 @@
 package com.kholodilin.collector.integration.github;
 
 import com.kholodilin.collector.util.GitHubHttp;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 
 /** Parses GitHub rate-limit headers into the active shared permit state. */
 @Component
+@RequiredArgsConstructor
 @ConditionalOnProperty(
     name = {
       "collector.execution.enabled",
@@ -18,6 +21,7 @@ import org.springframework.stereotype.Component;
     },
     havingValue = "true")
 public final class GitHubRateLimitObserver {
+  private final Clock clock;
 
   public void observe(String resource, GitHubActivePermit permit, int status, HttpHeaders headers) {
     permit.status = status;
@@ -56,7 +60,7 @@ public final class GitHubRateLimitObserver {
     try {
       long seconds = Long.parseLong(retry);
       if (seconds >= 0) {
-        permit.retry = Instant.now().plusSeconds(seconds);
+        permit.retry = clock.instant().plusSeconds(seconds);
       }
     } catch (RuntimeException numeric) {
       try {

@@ -2,11 +2,10 @@ package com.kholodilin.collector.service;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.logging.CollectorMdc;
-import com.kholodilin.collector.repository.InMemoryPersistenceStore;
+import com.kholodilin.collector.repository.IdempotencyAcquisitionRollback;
 import com.kholodilin.collector.util.ScopedIdempotency;
 import com.kholodilin.idempotency.*;
 import com.kholodilin.idempotency.model.IdempotencyKey;
-import com.kholodilin.idempotency.spi.PersistenceStore;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,7 +21,7 @@ public class CollectorAcceptanceService {
   private static final String OPERATION = "ACCEPT_COLLECTOR_JOB";
 
   private final @Qualifier("collectorIdempotency") IdempotencyService idempotency;
-  private final @Qualifier("collectorIdempotencyStore") PersistenceStore idempotencyStore;
+  private final IdempotencyAcquisitionRollback acquisitionRollback;
   private final CollectorAcceptanceGuard acceptanceGuard;
   private final CollectorJobAcceptor jobAcceptor;
 
@@ -64,14 +63,8 @@ public class CollectorAcceptanceService {
           request.jobId(),
           request.attemptId(),
           failure);
-      rollback(scoped);
+      acquisitionRollback.rollback(new IdempotencyKey(OPERATION, scoped));
       throw failure;
-    }
-  }
-
-  private void rollback(String scoped) {
-    if (idempotencyStore instanceof InMemoryPersistenceStore memory) {
-      memory.rollback(new IdempotencyKey(OPERATION, scoped));
     }
   }
 }

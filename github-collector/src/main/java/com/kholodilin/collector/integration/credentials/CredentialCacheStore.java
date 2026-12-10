@@ -1,9 +1,6 @@
 package com.kholodilin.collector.integration.credentials;
 
 import com.github.benmanes.caffeine.cache.Cache;
-import com.github.benmanes.caffeine.cache.Caffeine;
-import com.github.benmanes.caffeine.cache.Expiry;
-import com.github.benmanes.caffeine.cache.Ticker;
 import com.kholodilin.collector.model.CredentialContextKey;
 import com.kholodilin.collector.model.CredentialMapping;
 import com.kholodilin.collector.model.CredentialProjectKey;
@@ -18,17 +15,21 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
  * Shared mutable credential-cache state. Ops collaborators take this holder instead of a long
- * parameter list of maps and settings.
+ * parameter list of maps and settings. Caffeine cache instances are created in configuration.
  */
 @Slf4j
 @Component
 @ConditionalOnProperty(name = "collector.credentials.enabled", havingValue = "true")
 public final class CredentialCacheStore {
+  public static final String PROJECT_CACHE = "credentialProjectCache";
+  public static final String SECRET_CACHE = "credentialSecretCache";
+
   final Cache<CredentialProjectKey, CredentialMapping> projects;
   final Cache<CredentialSecretKey, CredentialSecret> secrets;
   final Set<CredentialSecretKey> rejected = ConcurrentHashMap.newKeySet();
@@ -37,54 +38,15 @@ public final class CredentialCacheStore {
   final Clock clock;
   volatile boolean quarantined;
 
-  public CredentialCacheStore(CredentialSettings settings, Clock clock, Ticker ticker) {
+  public CredentialCacheStore(
+      CredentialSettings settings,
+      Clock clock,
+      @Qualifier(PROJECT_CACHE) Cache<CredentialProjectKey, CredentialMapping> projects,
+      @Qualifier(SECRET_CACHE) Cache<CredentialSecretKey, CredentialSecret> secrets) {
     this.settings = Objects.requireNonNull(settings, "settings");
     this.clock = Objects.requireNonNull(clock, "clock");
-    Objects.requireNonNull(ticker, "ticker");
-    this.projects =
-        Caffeine.newBuilder()
-            .maximumSize(settings.maximumSize())
-            .ticker(ticker)
-            .expireAfter(
-                new Expiry<CredentialProjectKey, CredentialMapping>() {
-                  public long expireAfterCreate(
-                      CredentialProjectKey key, CredentialMapping value, long now) {
-                    return remaining(value.until());
-                  }
-
-                  public long expireAfterUpdate(
-                      CredentialProjectKey key, CredentialMapping value, long now, long current) {
-                    return remaining(value.until());
-                  }
-
-                  public long expireAfterRead(
-                      CredentialProjectKey key, CredentialMapping value, long now, long current) {
-                    return current;
-                  }
-                })
-            .build();
-    this.secrets =
-        Caffeine.newBuilder()
-            .maximumSize(settings.maximumSize())
-            .ticker(ticker)
-            .expireAfter(
-                new Expiry<CredentialSecretKey, CredentialSecret>() {
-                  public long expireAfterCreate(
-                      CredentialSecretKey key, CredentialSecret value, long now) {
-                    return remaining(value.until());
-                  }
-
-                  public long expireAfterUpdate(
-                      CredentialSecretKey key, CredentialSecret value, long now, long current) {
-                    return remaining(value.until());
-                  }
-
-                  public long expireAfterRead(
-                      CredentialSecretKey key, CredentialSecret value, long now, long current) {
-                    return current;
-                  }
-                })
-            .build();
+    this.projects = Objects.requireNonNull(projects, "projects");
+    this.secrets = Objects.requireNonNull(secrets, "secrets");
   }
 
   /** Rejects work when the cache is quarantined or the authorization context was revoked. */

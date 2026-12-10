@@ -365,9 +365,7 @@ describe("RepositoryDetailsPage load races", () => {
       screen.getByRole("button", { name: "Search Visibility" }).click();
       await Promise.resolve();
     });
-    expect(
-      await screen.findByRole("heading", { name: "Search Queries" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Search Queries" })).toBeInTheDocument();
     expect(screen.getAllByText(searchHistory.query.name).length).toBeGreaterThan(0);
     expect(screen.queryByText("topics offline")).not.toBeInTheDocument();
 
@@ -415,7 +413,12 @@ describe("RepositoryDetailsPage load races", () => {
     function GoToOther() {
       const navigate = useNavigate();
       return (
-        <button type="button" onClick={() => navigate("/admin/repositories/14")}>
+        <button
+          type="button"
+          onClick={() => {
+            void navigate("/admin/repositories/14");
+          }}
+        >
           go-14
         </button>
       );
@@ -437,9 +440,8 @@ describe("RepositoryDetailsPage load races", () => {
       }
       const trafficBundle = respondTrafficResources(url, {
         ...traffic,
-        repository: url.includes("/14/") || url.includes("/repositories/14/")
-          ? otherRepository
-          : repository,
+        repository:
+          url.includes("/14/") || url.includes("/repositories/14/") ? otherRepository : repository,
       });
       if (trafficBundle !== undefined) return Promise.resolve(trafficBundle);
       if (url.includes("search-queries")) return Promise.resolve([searchHistory]);
@@ -464,9 +466,7 @@ describe("RepositoryDetailsPage load races", () => {
       </MemoryRouter>,
     );
     await waitFor(() =>
-      expect(api.mock.calls.some(([path]) => String(path).endsWith("/repositories/13"))).toBe(
-        true,
-      ),
+      expect(api.mock.calls.some(([path]) => String(path).endsWith("/repositories/13"))).toBe(true),
     );
 
     await act(async () => {

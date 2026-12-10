@@ -7,6 +7,7 @@ import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.GitHubSourceUnavailableException;
 import com.kholodilin.collector.util.GitHubHttp;
 import java.net.URI;
+import java.time.Clock;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -34,6 +35,7 @@ public final class GitHubSourceReader {
   private final CredentialedGitHubRequest requests;
   private final GitHubResponseExchange exchange;
   private final GitHubRequestLimiter limiter;
+  private final Clock clock;
 
   public JsonNode fetch(
       String trustedOrigin,
@@ -43,7 +45,7 @@ public final class GitHubSourceReader {
       String path,
       String body,
       boolean optional) {
-    if (!job.deadlineAt().isAfter(java.time.Instant.now())) {
+    if (!job.deadlineAt().isAfter(clock.instant())) {
       throw new GitHubSourceUnavailableException();
     }
     String resource = resourceFor(path);

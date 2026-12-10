@@ -178,9 +178,8 @@ class TrafficReadServiceTest {
     assertThat(history.lastCollection()).isNull();
     assertThat(history.trafficGap()).isNull();
 
-    when(traffic.history(eq(13L), any()))
+    when(traffic.historyForRepositories(eq(List.of(13L, 14L)), any()))
         .thenReturn(List.of(day(13L, TODAY.minusDays(1), 5, 2, 1, 1)));
-    when(traffic.history(eq(14L), any())).thenReturn(List.of());
     var ownerHistory = service.ownerDailyHistory(1L, List.of(13L, 14L), "7d");
     assertThat(ownerHistory.points()).anySatisfy(point -> assertThat(point.views()).isNull());
     assertThat(ownerHistory.lastCollection()).isNull();

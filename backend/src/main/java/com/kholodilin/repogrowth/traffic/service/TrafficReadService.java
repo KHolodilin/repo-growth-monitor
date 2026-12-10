@@ -112,7 +112,12 @@ public class TrafficReadService {
       long ownerId, List<Long> readableRepositoryIds, String periodParam) {
     DashboardPeriod period = periodForTraffic(readableRepositoryIds, periodParam);
     LocalDate end = publishedEnd(period.to());
-    return OwnerDailyHistoryAggregator.build(ownerId, readableRepositoryIds, period, end, traffic);
+    return OwnerDailyHistoryAggregator.build(
+        ownerId,
+        readableRepositoryIds,
+        period,
+        end,
+        traffic.historyForRepositories(readableRepositoryIds, period.from()));
   }
 
   public SnapshotResponse latestReferrers(long repositoryId) {

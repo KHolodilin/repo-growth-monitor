@@ -40,6 +40,7 @@ public class CredentialVault {
   private final CredentialEncryption encryption;
   private final CredentialVaultSettings settings;
   private final Clock clock;
+  private final CollectionWorkCanceller collectionWork;
 
   private ApiException denied() {
     return ApiException.forbidden("Credential assignment is not authorized");
@@ -151,12 +152,8 @@ public class CredentialVault {
           if (existing.isEmpty()) return false;
           String ref = (String) existing.get().get("ref");
           long id = ((Number) existing.get().get("id")).longValue();
-          credentials.cancelActiveAttemptsForCredentialRef(ref);
-          credentials.cancelActiveTasksForCredentialRef(ref);
-          credentials.cancelActiveRequestsForCredentialRef(ref);
-          credentials.cancelActiveAttemptsForOwnerRepositories(ownerId);
-          credentials.cancelActiveTasksForOwnerRepositories(ownerId);
-          credentials.cancelActiveRequestsForOwnerRepositories(ownerId);
+          collectionWork.cancelForCredentialRef(ref);
+          collectionWork.cancelForOwnerRepositories(ownerId);
           credentials.clearBindingsForCredential(id);
           credentials.revokeByRef(ref);
           return true;
@@ -266,9 +263,7 @@ public class CredentialVault {
           var existing = credentials.lockActiveUserCredential(userId);
           if (existing.isEmpty()) return false;
           String ref = (String) existing.get().get("ref");
-          credentials.cancelActiveAttemptsForCredentialRef(ref);
-          credentials.cancelActiveTasksForCredentialRef(ref);
-          credentials.cancelActiveRequestsForCredentialRef(ref);
+          collectionWork.cancelForCredentialRef(ref);
           credentials.revokeByRef(ref);
           return true;
         }));

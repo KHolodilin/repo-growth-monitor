@@ -27,6 +27,7 @@ public class CollectorNodeMonitor {
   private final TransactionTemplate tx;
   private final AssignmentRecovery recovery;
   private final CollectorResultIngestion ingestion;
+  private final CollectorAttemptReconciler attempts;
   private final Clock clock;
   private final String owner = "monitor-" + UUID.randomUUID();
 
@@ -77,17 +78,7 @@ public class CollectorNodeMonitor {
   }
 
   private void reconcile(Map<String, Object> attempt) {
-    CollectorAttemptReconciler.reconcile(
-        attempt,
-        clock.instant(),
-        this::eligible,
-        deps.client(),
-        deps.nodesDb(),
-        ingestion,
-        deps.policy(),
-        deps.nodes(),
-        recovery,
-        this::remember);
+    attempts.reconcile(attempt, clock.instant(), this::eligible, this::remember);
   }
 
   private void remember(JobStatus status) {

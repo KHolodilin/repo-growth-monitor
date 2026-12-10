@@ -21,7 +21,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.ObjectProvider;
 import tools.jackson.databind.json.JsonMapper;
 
 class AssignedTaskCollectionServiceTest {
@@ -94,7 +93,7 @@ class AssignedTaskCollectionServiceTest {
   void stubGithub() {
     fixtures.clear();
     fetchedKeys.clear();
-    store = new InMemoryObservationStore(5 * 1024 * 1024);
+    store = new InMemoryObservationStore(5 * 1024 * 1024, java.time.Clock.systemUTC());
     checkpoint = new ObservationCheckpoint(store, json);
     collector = newCollector(checkpoint, github);
     context = new CollectionContext("rgm", 1);
@@ -191,54 +190,40 @@ class AssignedTaskCollectionServiceTest {
     }
   }
 
-  private static AssignedTaskCollectionService newCollector(
+  private AssignedTaskCollectionService newCollector(
       ObservationCheckpoint checkpoint, AssignedGithubClient github) {
+    return newCollector(checkpoint, github, properties);
+  }
+
+  private static AssignedTaskCollectionService newCollector(
+      ObservationCheckpoint checkpoint, AssignedGithubClient github, ExecutionSettings settings) {
+    RepositoryCoreCollector core = new RepositoryCoreCollector(checkpoint, github);
+    StatsTaskCollector stats = new StatsTaskCollector(checkpoint, github, core);
+    GrowthEventsTaskCollector growth = new GrowthEventsTaskCollector(checkpoint, github, core);
+    DiscoveryTaskCollector discovery = new DiscoveryTaskCollector(checkpoint, github);
     AccessCheckCollector access = new AccessCheckCollector(checkpoint, github);
+    TrafficTaskCollector traffic = new TrafficTaskCollector(checkpoint, github);
+    PopularSourcesTaskCollector popular = new PopularSourcesTaskCollector(checkpoint, github);
     SearchTaskCollector searches = new SearchTaskCollector(checkpoint, github);
     CollectionSnapshotAssembler assembler = new CollectionSnapshotAssembler(checkpoint);
-    // Placeholder dispatcher; replaced after service construction is impossible with finals.
-    // Build handlers via a two-phase approach using TaskTypeDispatcher manual API:
     TaskTypeDispatcher dispatcher = new TaskTypeDispatcher();
-    @SuppressWarnings("unchecked")
-    ObjectProvider<TaskTypeDispatcher> dispatcherProvider = mock(ObjectProvider.class);
-    when(dispatcherProvider.getObject()).thenReturn(dispatcher);
-    AssignedTaskCollectionService service =
-        new AssignedTaskCollectionService(checkpoint, github, assembler, dispatcherProvider);
     dispatcher
-        .put(
-            com.kholodilin.collector.contracts.CollectorProtocol.TaskType.STATS,
-            service::collectStats)
-        .put(
-            com.kholodilin.collector.contracts.CollectorProtocol.TaskType.GROWTH_EVENTS,
-            service::collectGrowthEvents)
-        .put(
-            com.kholodilin.collector.contracts.CollectorProtocol.TaskType.DISCOVER_REPOSITORIES,
-            service::collectDiscovery)
-        .put(
-            com.kholodilin.collector.contracts.CollectorProtocol.TaskType.CHECK_GITHUB_ACCESS,
-            access::collect)
-        .put(
-            com.kholodilin.collector.contracts.CollectorProtocol.TaskType.TRAFFIC,
-            service::collectTraffic)
-        .put(
-            com.kholodilin.collector.contracts.CollectorProtocol.TaskType.REFERRERS,
-            service::collectPopularSources)
-        .put(
-            com.kholodilin.collector.contracts.CollectorProtocol.TaskType.POPULAR_PATHS,
-            service::collectPopularSources)
-        .put(
-            com.kholodilin.collector.contracts.CollectorProtocol.TaskType.SEARCH_QUERY,
-            searches::collect)
-        .put(
-            com.kholodilin.collector.contracts.CollectorProtocol.TaskType.TOPIC_WATCH,
-            searches::collect)
+        .put(TaskType.STATS, stats::collect)
+        .put(TaskType.GROWTH_EVENTS, growth::collect)
+        .put(TaskType.DISCOVER_REPOSITORIES, discovery::collect)
+        .put(TaskType.CHECK_GITHUB_ACCESS, access::collect)
+        .put(TaskType.TRAFFIC, traffic::collect)
+        .put(TaskType.REFERRERS, popular::collect)
+        .put(TaskType.POPULAR_PATHS, popular::collect)
+        .put(TaskType.SEARCH_QUERY, searches::collect)
+        .put(TaskType.TOPIC_WATCH, searches::collect)
         .requireComplete();
-    return service;
+    return new AssignedTaskCollectionService(assembler, dispatcher, settings);
   }
 
   @Test
   void incompleteSearchNeverBecomesAFalseMissingRank() {
-    var store = new InMemoryObservationStore(5 * 1024 * 1024);
+    var store = new InMemoryObservationStore(5 * 1024 * 1024, java.time.Clock.systemUTC());
     var local = newCollector(new ObservationCheckpoint(store, json), github);
     fixtures.put("search", "{\"total_count\":50,\"incomplete_results\":true,\"items\":[]}");
     assertThatThrownBy(() -> local.collect(context, job(TaskType.SEARCH_QUERY)))
@@ -393,7 +378,9 @@ class AssignedTaskCollectionServiceTest {
             maximumPages,
             5 * 1024 * 1024);
     return newCollector(
-        checkpoint, new AssignedGithubClient(reader, settings, observationMapper(), json));
+        checkpoint,
+        new AssignedGithubClient(reader, settings, observationMapper(), json),
+        settings);
   }
 
   @Test
@@ -600,7 +587,7 @@ class AssignedTaskCollectionServiceTest {
     fixtures.put("accessible-repositories:1", "[%s]".formatted(accessibleRepoJson(1, "owner")));
     when(reader.fetch(
             anyString(), any(), eq("views"), anyString(), anyString(), any(), anyBoolean()))
-        .thenThrow(new RuntimeException("403 permission denied"));
+        .thenThrow(new com.kholodilin.collector.model.GitHubPermissionDeniedException());
     var snapshot = collector.collect(context, accessCheckJob("owner"));
     assertThat(snapshot.accessCheck().outcome()).isEqualTo("PARTIAL");
     assertThat(snapshot.accessCheck().summary()).contains("Administration");
@@ -611,7 +598,7 @@ class AssignedTaskCollectionServiceTest {
     fixtures.put("accessible-repositories:1", "[%s]".formatted(accessibleRepoJson(1, "owner")));
     when(reader.fetch(
             anyString(), any(), eq("views"), anyString(), anyString(), any(), anyBoolean()))
-        .thenThrow(new RuntimeException("401 bad credentials"));
+        .thenThrow(new com.kholodilin.collector.model.GitHubAuthenticationFailedException());
     var snapshot = collector.collect(context, accessCheckJob("owner"));
     assertThat(snapshot.accessCheck().outcome()).isEqualTo("TOKEN_REJECTED");
     assertThat(snapshot.accessCheck().authenticated()).isFalse();
@@ -622,7 +609,9 @@ class AssignedTaskCollectionServiceTest {
     fixtures.put("accessible-repositories:1", "[%s]".formatted(accessibleRepoJson(1, "owner")));
     when(reader.fetch(
             anyString(), any(), eq("views"), anyString(), anyString(), any(), anyBoolean()))
-        .thenThrow(new RuntimeException("secondary rate limit"));
+        .thenThrow(
+            new com.kholodilin.collector.model.GitHubRateLimitedException(
+                Instant.parse("2026-01-01T01:01:00Z")));
     var snapshot = collector.collect(context, accessCheckJob("owner"));
     assertThat(snapshot.accessCheck().outcome()).isEqualTo("PARTIAL");
     assertThat(snapshot.accessCheck().summary()).contains("incomplete");

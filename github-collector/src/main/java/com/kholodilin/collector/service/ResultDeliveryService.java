@@ -6,8 +6,8 @@ import com.kholodilin.collector.model.DeliveryOutcome;
 import com.kholodilin.collector.model.DeliverySettings;
 import com.kholodilin.collector.repository.JobQueue;
 import com.kholodilin.collector.util.RetryBackoff;
+import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -32,6 +32,7 @@ public final class ResultDeliveryService {
   private final JobQueue queue;
   private final DeliverySettings settings;
   private final ResultDeliveryClient client;
+  private final Clock clock;
 
   public boolean poll(String owner) {
     var candidate = queue.claimDelivery(owner, settings.lease());
@@ -101,7 +102,7 @@ public final class ResultDeliveryService {
           delivery.generation(),
           wait,
           delivery.destination());
-      queue.retryDelivery(delivery, Instant.now().plus(wait));
+      queue.retryDelivery(delivery, clock.instant().plus(wait));
     }
   }
 }

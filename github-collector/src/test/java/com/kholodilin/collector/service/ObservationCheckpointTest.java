@@ -125,7 +125,7 @@ class ObservationCheckpointTest {
 
   @Test
   void checkpointByteLimitIsPreserved() {
-    var tight = new ObservationCheckpoint(new InMemoryObservationStore(256), json);
+    var tight = new ObservationCheckpoint(new InMemoryObservationStore(256, clock), json);
     tight.get(context, "big", String.class, () -> "x".repeat(200));
 
     assertThatThrownBy(() -> tight.get(context, "more", String.class, () -> "y".repeat(100)))

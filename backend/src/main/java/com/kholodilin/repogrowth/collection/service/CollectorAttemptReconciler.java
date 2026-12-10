@@ -15,21 +15,32 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
 
 /** Reconciles one in-flight collector attempt against node status and recovery policy. */
+@RequiredArgsConstructor
+@Service
+@ConditionalOnProperty(
+    name = {
+      "rgm.orchestration.enabled",
+      "rgm.credentials.enabled",
+      "rgm.orchestration.recovery.enabled"
+    },
+    havingValue = "true")
 public final class CollectorAttemptReconciler {
-  private CollectorAttemptReconciler() {}
+  private final CollectorNodeClient client;
+  private final CollectorNodeMonitorJdbcRepository nodesDb;
+  private final CollectorResultIngestion ingestion;
+  private final RecoverySettings policy;
+  private final OrchestrationSettings nodes;
+  private final AssignmentRecovery recovery;
 
-  static void reconcile(
+  void reconcile(
       Map<String, Object> attempt,
       Instant now,
       Predicate<String> eligible,
-      CollectorNodeClient client,
-      CollectorNodeMonitorJdbcRepository nodesDb,
-      CollectorResultIngestion ingestion,
-      RecoverySettings policy,
-      OrchestrationSettings nodes,
-      AssignmentRecovery recovery,
       Consumer<JobStatus> remember) {
     UUID id = (UUID) attempt.get("public_id"), job = (UUID) attempt.get("job_id");
     String node = (String) attempt.get("node_key"), endpoint = (String) attempt.get("endpoint");
@@ -37,39 +48,16 @@ public final class CollectorAttemptReconciler {
         OrchestrationStates.TERMINAL_COLLECTOR.contains(
             Objects.toString(attempt.get("last_collector_state"), ""));
     Outcome outcome =
-        probe(
-            attempt,
-            id,
-            job,
-            node,
-            endpoint,
-            now,
-            terminalKnown,
-            eligible,
-            client,
-            nodesDb,
-            ingestion,
-            policy,
-            remember);
+        probe(attempt, id, job, node, endpoint, now, terminalKnown, eligible, remember);
     if (!outcome.failed()) {
       return;
     }
-    recover(
-        attempt,
-        id,
-        job,
-        node,
-        outcome.terminalKnown(),
-        eligible,
-        nodesDb,
-        policy,
-        nodes,
-        recovery);
+    recover(attempt, id, job, node, outcome.terminalKnown(), eligible);
   }
 
   private record Outcome(boolean failed, boolean terminalKnown) {}
 
-  private static Outcome probe(
+  private Outcome probe(
       Map<String, Object> attempt,
       UUID id,
       UUID job,
@@ -78,10 +66,6 @@ public final class CollectorAttemptReconciler {
       Instant now,
       boolean terminalKnown,
       Predicate<String> eligible,
-      CollectorNodeClient client,
-      CollectorNodeMonitorJdbcRepository nodesDb,
-      CollectorResultIngestion ingestion,
-      RecoverySettings policy,
       Consumer<JobStatus> remember) {
     if (!eligible.test(node)) {
       return new Outcome(true, terminalKnown);
@@ -94,25 +78,13 @@ public final class CollectorAttemptReconciler {
         return new Outcome(true, false);
       }
       return handlePresent(
-          attempt,
-          id,
-          job,
-          node,
-          endpoint,
-          now,
-          terminalKnown,
-          observed.get(),
-          client,
-          nodesDb,
-          ingestion,
-          policy,
-          remember);
+          attempt, id, job, node, endpoint, now, terminalKnown, observed.get(), remember);
     } catch (RuntimeException error) {
       return new Outcome(true, terminalKnown);
     }
   }
 
-  private static Outcome handlePresent(
+  private Outcome handlePresent(
       Map<String, Object> attempt,
       UUID id,
       UUID job,
@@ -121,10 +93,6 @@ public final class CollectorAttemptReconciler {
       Instant now,
       boolean terminalKnown,
       JobStatus status,
-      CollectorNodeClient client,
-      CollectorNodeMonitorJdbcRepository nodesDb,
-      CollectorResultIngestion ingestion,
-      RecoverySettings policy,
       Consumer<JobStatus> remember) {
     if (!status.jobId().equals(job) || !status.attemptId().equals(id))
       throw new IllegalStateException("Node status identity mismatch");
@@ -132,7 +100,7 @@ public final class CollectorAttemptReconciler {
     if (status.status() == JobState.SUCCEEDED || status.status() == JobState.FAILED) {
       // Persist terminalKnown before result recovery so apply/confirm failures never re-queue.
       try {
-        applyTerminal(id, job, node, endpoint, status, client, nodesDb, ingestion);
+        applyTerminal(id, job, node, endpoint, status);
         return new Outcome(false, true);
       } catch (RuntimeException error) {
         return new Outcome(true, true);
@@ -146,7 +114,7 @@ public final class CollectorAttemptReconciler {
     return new Outcome(true, terminalKnown);
   }
 
-  private static boolean stillProgressing(
+  private boolean stillProgressing(
       JobStatus status, Instant progress, Instant deadline, Instant now, RecoverySettings policy) {
     return deadline.isAfter(now)
         && (status.status() == JobState.ACCEPTED
@@ -154,15 +122,7 @@ public final class CollectorAttemptReconciler {
             || progress.plus(policy.stalledAfter()).isAfter(now));
   }
 
-  private static void applyTerminal(
-      UUID id,
-      UUID job,
-      String node,
-      String endpoint,
-      JobStatus status,
-      CollectorNodeClient client,
-      CollectorNodeMonitorJdbcRepository nodesDb,
-      CollectorResultIngestion ingestion) {
+  private void applyTerminal(UUID id, UUID job, String node, String endpoint, JobStatus status) {
     var receipt = nodesDb.resultReceipts(id);
     if (!receipt.isEmpty()) {
       client.confirm(node, endpoint, status.collectorJobId(), receipt.getFirst());
@@ -187,17 +147,13 @@ public final class CollectorAttemptReconciler {
       throw new IllegalStateException("Node result identity mismatch");
   }
 
-  private static void recover(
+  private void recover(
       Map<String, Object> attempt,
       UUID id,
       UUID job,
       String node,
       boolean terminalKnown,
-      Predicate<String> eligible,
-      CollectorNodeMonitorJdbcRepository nodesDb,
-      RecoverySettings policy,
-      OrchestrationSettings nodes,
-      AssignmentRecovery recovery) {
+      Predicate<String> eligible) {
     if (terminalKnown) {
       nodesDb.markCheckedUnavailable(id);
       return;
@@ -210,17 +166,11 @@ public final class CollectorAttemptReconciler {
             && (eligible.test(node)
                 || (!health.isEmpty() && health.getFirst() >= policy.failureThreshold()));
     if (!confirmed) return;
-    reassign(attempt, job, id, node, eligible, nodes, recovery);
+    reassign(attempt, job, id, node, eligible);
   }
 
-  private static void reassign(
-      Map<String, Object> attempt,
-      UUID job,
-      UUID id,
-      String node,
-      Predicate<String> eligible,
-      OrchestrationSettings nodes,
-      AssignmentRecovery recovery) {
+  private void reassign(
+      Map<String, Object> attempt, UUID job, UUID id, String node, Predicate<String> eligible) {
     var other =
         nodes.nodes().stream()
             .filter(n ->

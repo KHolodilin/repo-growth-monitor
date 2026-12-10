@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 class InMemoryObservationStoreTest {
   @Test
   void savesFindsAndRemovesPerJob() {
-    var store = new InMemoryObservationStore(1024);
+    var store = new InMemoryObservationStore(1024, Clock.systemUTC());
 
     store.save(1, "k", "payload");
 
@@ -46,7 +46,7 @@ class InMemoryObservationStoreTest {
 
   @Test
   void totalBytesPerJobAreBoundedAndOverwritesReplaceTheirOwnShare() {
-    var store = new InMemoryObservationStore(256);
+    var store = new InMemoryObservationStore(256, Clock.systemUTC());
 
     store.save(1, "a", "x".repeat(200));
     assertThatThrownBy(() -> store.save(1, "b", "y".repeat(100)))
@@ -59,7 +59,7 @@ class InMemoryObservationStoreTest {
 
   @Test
   void rejectsInvalidKeysAndTooSmallLimits() {
-    var store = new InMemoryObservationStore(256);
+    var store = new InMemoryObservationStore(256, Clock.systemUTC());
 
     assertThatThrownBy(() -> store.save(1, " ", "x")).isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> store.save(1, null, "x")).isInstanceOf(IllegalArgumentException.class);
@@ -68,7 +68,7 @@ class InMemoryObservationStoreTest {
     assertThatThrownBy(() -> store.save(1, "k", null)).isInstanceOf(NullPointerException.class);
     store.save(1, "k", "x");
     assertThatThrownBy(() -> store.find(1, "")).isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> new InMemoryObservationStore(255))
+    assertThatThrownBy(() -> new InMemoryObservationStore(255, Clock.systemUTC()))
         .isInstanceOf(IllegalArgumentException.class);
   }
 

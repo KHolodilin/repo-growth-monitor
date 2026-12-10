@@ -63,7 +63,12 @@ class CredentialCacheTest {
 
   static CredentialCache cache(
       CredentialResolver resolver, CredentialSettings settings, Clock clock, Ticker ticker) {
-    CredentialCacheStore store = new CredentialCacheStore(settings, clock, ticker);
+    CredentialCacheStore store =
+        new CredentialCacheStore(
+            settings,
+            clock,
+            CredentialCacheFactory.projects(settings, clock, ticker),
+            CredentialCacheFactory.secrets(settings, clock, ticker));
     CredentialSecretFetcher fetcher = new CredentialSecretFetcher(store, resolver);
     CredentialCacheReader reader = new CredentialCacheReader(store, fetcher);
     return new CredentialCache(store, reader);

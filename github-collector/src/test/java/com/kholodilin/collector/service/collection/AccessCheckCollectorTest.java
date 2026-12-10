@@ -10,6 +10,10 @@ import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.integration.github.AssignedGithubClient;
 import com.kholodilin.collector.model.CollectionContext;
 import com.kholodilin.collector.model.CollectionDraft;
+import com.kholodilin.collector.model.GitHubAuthenticationFailedException;
+import com.kholodilin.collector.model.GitHubPermissionDeniedException;
+import com.kholodilin.collector.model.GitHubRateLimitedException;
+import com.kholodilin.collector.model.GitHubSourceUnavailableException;
 import com.kholodilin.collector.model.IncompleteObservationException;
 import com.kholodilin.collector.model.github.RepositoryObservation;
 import com.kholodilin.collector.model.github.RepositoryPage;
@@ -218,7 +222,7 @@ class AccessCheckCollectorTest {
   @Test
   void rejectsBadCredentialsImmediately() {
     stubReposPage(new RepositoryPage(List.of(repo("1", "owner")), false));
-    stubViewsThrow(new RuntimeException("401 bad credentials"));
+    stubViewsThrow(new GitHubAuthenticationFailedException());
     CollectionDraft draft = new CollectionDraft();
     collector.collect(context, "rgm", accessJob("owner"), draft);
     assertThat(draft.accessCheck.outcome()).isEqualTo("TOKEN_REJECTED");
@@ -226,18 +230,19 @@ class AccessCheckCollectorTest {
   }
 
   @Test
-  void rejectsTokenWhenMessageMentionsBadCredentialsOnly() {
+  void messageTextAloneDoesNotClassifyAsTokenRejected() {
     stubReposPage(new RepositoryPage(List.of(repo("1", "owner")), false));
     stubViewsThrow(new RuntimeException("Bad Credentials from GitHub"));
     CollectionDraft draft = new CollectionDraft();
-    collector.collect(context, "rgm", accessJob("owner"), draft);
-    assertThat(draft.accessCheck.outcome()).isEqualTo("TOKEN_REJECTED");
+    assertThatThrownBy(() -> collector.collect(context, "rgm", accessJob("owner"), draft))
+        .isInstanceOf(RuntimeException.class)
+        .hasMessageContaining("Bad Credentials");
   }
 
   @Test
   void classifiesPermissionDeniedAsPartial() {
     stubReposPage(new RepositoryPage(List.of(repo("1", "owner")), false));
-    stubViewsThrow(new RuntimeException("403 permission denied"));
+    stubViewsThrow(new GitHubPermissionDeniedException());
     CollectionDraft draft = new CollectionDraft();
     collector.collect(context, "rgm", accessJob("owner"), draft);
     assertThat(draft.accessCheck.outcome()).isEqualTo("PARTIAL");
@@ -245,19 +250,28 @@ class AccessCheckCollectorTest {
   }
 
   @Test
-  void classifiesPermissionWordWithoutStatusAsPartial() {
+  void permissionMessageWithoutSemanticTypeIsRethrown() {
     stubReposPage(new RepositoryPage(List.of(repo("1", "owner")), false));
     stubViewsThrow(new RuntimeException("permission required"));
     CollectionDraft draft = new CollectionDraft();
-    collector.collect(context, "rgm", accessJob("owner"), draft);
-    assertThat(draft.accessCheck.outcome()).isEqualTo("PARTIAL");
-    assertThat(draft.accessCheck.summary()).contains("Administration");
+    assertThatThrownBy(() -> collector.collect(context, "rgm", accessJob("owner"), draft))
+        .isInstanceOf(RuntimeException.class)
+        .hasMessageContaining("permission required");
+  }
+
+  @Test
+  void rethrowsTemporaryUnavailability() {
+    stubReposPage(new RepositoryPage(List.of(repo("1", "owner")), false));
+    stubViewsThrow(new GitHubSourceUnavailableException());
+    CollectionDraft draft = new CollectionDraft();
+    assertThatThrownBy(() -> collector.collect(context, "rgm", accessJob("owner"), draft))
+        .isInstanceOf(GitHubSourceUnavailableException.class);
   }
 
   @Test
   void treatsRateLimitAsIncompletePartial() {
     stubReposPage(new RepositoryPage(List.of(repo("1", "owner")), false));
-    stubViewsThrow(new RuntimeException("secondary rate limit"));
+    stubViewsThrow(new GitHubRateLimitedException(Instant.parse("2026-01-01T01:01:00Z")));
     CollectionDraft draft = new CollectionDraft();
     collector.collect(context, "rgm", accessJob("owner"), draft);
     assertThat(draft.accessCheck.outcome()).isEqualTo("PARTIAL");

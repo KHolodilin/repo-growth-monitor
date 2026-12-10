@@ -12,6 +12,7 @@ import com.kholodilin.collector.service.collection.AssignedTaskCollectionService
 import java.net.URI;
 import java.time.*;
 import java.util.*;
+import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.*;
@@ -68,7 +69,8 @@ class JobExecutionServiceTest {
   }
 
   JobExecutionService execution() {
-    return new JobExecutionService(queue, properties, pollExecutor());
+    return new JobExecutionService(
+        queue, properties, pollExecutor(), Executors.newSingleThreadScheduledExecutor());
   }
 
   JobExecutionService execution(ScheduledExecutorService heartbeats) {
@@ -77,7 +79,10 @@ class JobExecutionServiceTest {
 
   JobExecutionService execution(ExecutionSettings settings) {
     return new JobExecutionService(
-        queue, settings, new JobPollExecutor(queue, collector, settings, RETRY, json, CLOCK));
+        queue,
+        settings,
+        new JobPollExecutor(queue, collector, settings, RETRY, json, CLOCK),
+        Executors.newSingleThreadScheduledExecutor());
   }
 
   JobExecutionService execution(ExecutionSettings settings, ScheduledExecutorService heartbeats) {
@@ -90,12 +95,18 @@ class JobExecutionServiceTest {
 
   JobExecutionService execution(Clock clock) {
     return new JobExecutionService(
-        queue, properties, new JobPollExecutor(queue, collector, properties, RETRY, json, clock));
+        queue,
+        properties,
+        new JobPollExecutor(queue, collector, properties, RETRY, json, clock),
+        Executors.newSingleThreadScheduledExecutor());
   }
 
   JobExecutionService execution(RetrySettings retry, Clock clock) {
     return new JobExecutionService(
-        queue, properties, new JobPollExecutor(queue, collector, properties, retry, json, clock));
+        queue,
+        properties,
+        new JobPollExecutor(queue, collector, properties, retry, json, clock),
+        Executors.newSingleThreadScheduledExecutor());
   }
 
   @BeforeEach

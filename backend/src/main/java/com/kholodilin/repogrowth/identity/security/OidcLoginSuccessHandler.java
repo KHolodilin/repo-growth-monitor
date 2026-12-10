@@ -35,8 +35,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class OidcLoginSuccessHandler extends SavedRequestAwareAuthenticationSuccessHandler {
 
-  public static final String GITHUB_LIVE_ISSUER = "github";
-  public static final String GITHUB_MOCK_ISSUER = "github-mock";
+  public static final String GITHUB_LIVE_ISSUER =
+      com.kholodilin.repogrowth.identity.model.GitHubIdentityIssuers.LIVE;
+  public static final String GITHUB_MOCK_ISSUER =
+      com.kholodilin.repogrowth.identity.model.GitHubIdentityIssuers.MOCK;
 
   private final UserAccountService users;
   private final AuthProvider provider;

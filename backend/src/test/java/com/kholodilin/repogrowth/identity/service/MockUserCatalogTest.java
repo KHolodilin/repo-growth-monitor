@@ -2,7 +2,6 @@ package com.kholodilin.repogrowth.identity.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -12,6 +11,7 @@ import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.model.AuthSettings;
 import com.kholodilin.repogrowth.identity.model.MockUserDefinition;
 import com.kholodilin.repogrowth.identity.model.MockUserDefinition.LegacyIdentity;
+import com.kholodilin.repogrowth.identity.repository.DemoMockLoginJdbcRepository;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
@@ -22,17 +22,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.jdbc.BadSqlGrammarException;
-import org.springframework.jdbc.core.RowMapper;
-import org.springframework.jdbc.core.simple.JdbcClient;
 
 @ExtendWith(MockitoExtension.class)
 class MockUserCatalogTest {
 
   @Mock UserAccountService users;
-  @Mock JdbcClient jdbc;
-  @Mock JdbcClient.StatementSpec statement;
-  @Mock JdbcClient.MappedQuerySpec<MockUserDefinition> query;
+  @Mock DemoMockLoginJdbcRepository mockLogins;
 
   @Test
   void loadsUsersAndSkipsSyncWhenNotMock() {
@@ -103,23 +98,16 @@ class MockUserCatalogTest {
   @Test
   void missingDemoMockLoginTableYieldsEmptyCatalog() {
     AuthSettings settings = new AuthSettings(Duration.ofHours(8), Duration.ofHours(24), null, true);
-    SQLException missing = new SQLException("relation \"demo_mock_login\" does not exist", "42P01");
-    when(jdbc.sql(any(String.class))).thenReturn(statement);
-    when(statement.query(any(RowMapper.class))).thenReturn(query);
-    when(query.list()).thenThrow(new BadSqlGrammarException("select", "sql", missing));
-
-    MockUserCatalog catalog = new MockUserCatalog(settings, users, jdbc);
+    when(mockLogins.loadCatalog()).thenReturn(Map.of());
+    MockUserCatalog catalog = new MockUserCatalog(settings, users, mockLogins);
     assertThat(catalog.all()).isEmpty();
   }
 
   @Test
   void nonMissingSqlErrorsAreRethrown() {
     AuthSettings settings = new AuthSettings(Duration.ofHours(8), Duration.ofHours(24), null, true);
-    when(jdbc.sql(any(String.class))).thenReturn(statement);
-    when(statement.query(any(RowMapper.class))).thenReturn(query);
-    when(query.list()).thenThrow(new IllegalStateException("connection refused"));
-
-    MockUserCatalog catalog = new MockUserCatalog(settings, users, jdbc);
+    when(mockLogins.loadCatalog()).thenThrow(new IllegalStateException("connection refused"));
+    MockUserCatalog catalog = new MockUserCatalog(settings, users, mockLogins);
     assertThatThrownBy(catalog::all)
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("connection refused");
@@ -128,11 +116,11 @@ class MockUserCatalogTest {
   @Test
   void detectsMissingTableBySqlStateAndMessage() {
     assertThat(
-            MockUserCatalog.isMissingDemoMockLoginTable(
+            DemoMockLoginJdbcRepository.isMissingDemoMockLoginTable(
                 new SQLException("relation \"demo_mock_login\" does not exist", "42P01")))
         .isTrue();
     assertThat(
-            MockUserCatalog.isMissingDemoMockLoginTable(
+            DemoMockLoginJdbcRepository.isMissingDemoMockLoginTable(
                 new IllegalStateException("connection refused")))
         .isFalse();
   }

@@ -9,6 +9,7 @@ import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.GitHubBudgetGrant;
 import com.kholodilin.collector.model.GitHubQuotaKey;
 import com.kholodilin.collector.model.GitHubRequestFailureException;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
@@ -34,6 +35,7 @@ public final class GitHubPermitAcquirer {
   private final LocalGitHubPacer pacer;
   private final GitHubBudgetClient budget;
   private final ExecutionSettings execution;
+  private final Clock clock;
 
   /** Local pace hold plus durable grant; caller activates the shared permit. */
   public record Acquired(GitHubBudgetGrant grant, CredentialedGitHubRequest.Permit local) {}
@@ -50,7 +52,7 @@ public final class GitHubPermitAcquirer {
                   resource,
                   key.quotaIdentity());
               return new GitHubRequestFailureException(
-                  HttpStatus.TOO_MANY_REQUESTS.value(), Instant.now().plusSeconds(3));
+                  HttpStatus.TOO_MANY_REQUESTS.value(), clock.instant().plusSeconds(3));
             });
     try {
       GitHubBudgetGrant grant = requestGrant(origin, job, resource);
@@ -68,7 +70,7 @@ public final class GitHubPermitAcquirer {
       }
       log.error("GitHub durable grant failed origin={} resource={}", origin, resource, error);
       throw new GitHubRequestFailureException(
-          HttpStatus.SERVICE_UNAVAILABLE.value(), Instant.now().plusSeconds(30));
+          HttpStatus.SERVICE_UNAVAILABLE.value(), clock.instant().plusSeconds(30));
     }
   }
 
@@ -101,13 +103,14 @@ public final class GitHubPermitAcquirer {
 
   private void requireUsable(GitHubBudgetGrant grant) {
     Duration required = execution.requestTimeout().multipliedBy(2).plusSeconds(2);
+    Instant now = clock.instant();
     if (grant == null
         || grant.permitId() == null
         || grant.leasedUntil() == null
-        || !grant.leasedUntil().isAfter(Instant.now().plus(required))) {
+        || !grant.leasedUntil().isAfter(now.plus(required))) {
       throw new GitHubRequestFailureException(
           HttpStatus.TOO_MANY_REQUESTS.value(),
-          grant == null ? Instant.now().plusSeconds(30) : grant.retryAt());
+          grant == null ? now.plusSeconds(30) : grant.retryAt());
     }
   }
 }

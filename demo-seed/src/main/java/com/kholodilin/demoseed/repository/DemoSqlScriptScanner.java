@@ -16,9 +16,10 @@ import org.springframework.util.StringUtils;
 
 /**
  * Lists classpath {@code *.sql} under a caller-supplied directory (filename order) via {@link
- * ResourcePatternResolver} / {@code classpath*:…/*.sql}. Returns full classpath locations built with
- * {@link DemoClasspathPaths}. Sole place that {@code cleanPath} / trim / {@link Path#normalize}s
- * demo-seed script dirs; {@link DemoSqlScriptExecutor} runs the returned paths as-is.
+ * ResourcePatternResolver} / {@code classpath*:…/*.sql}. Returns full classpath locations built
+ * with {@link DemoClasspathPaths}. Sole place that {@code cleanPath} / trim / {@link
+ * Path#normalize}s demo-seed script dirs; {@link DemoSqlScriptExecutor} runs the returned paths
+ * as-is.
  */
 @Slf4j
 @Repository

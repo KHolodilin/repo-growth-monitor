@@ -4,7 +4,6 @@ import com.kholodilin.repogrowth.identity.model.AppRole;
 import com.kholodilin.repogrowth.identity.model.AppUser;
 import com.kholodilin.repogrowth.identity.repository.AppUserJdbcRepository;
 import com.kholodilin.repogrowth.identity.repository.UserExternalIdentityJdbcRepository;
-import com.kholodilin.repogrowth.identity.security.OidcLoginSuccessHandler;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -120,8 +119,8 @@ public class UserAccountService {
   }
 
   private static boolean isGitHubIssuer(String issuer) {
-    return OidcLoginSuccessHandler.GITHUB_LIVE_ISSUER.equals(issuer)
-        || OidcLoginSuccessHandler.GITHUB_MOCK_ISSUER.equals(issuer);
+    return com.kholodilin.repogrowth.identity.model.GitHubIdentityIssuers.LIVE.equals(issuer)
+        || com.kholodilin.repogrowth.identity.model.GitHubIdentityIssuers.MOCK.equals(issuer);
   }
 
   private static Long parseLong(String raw) {

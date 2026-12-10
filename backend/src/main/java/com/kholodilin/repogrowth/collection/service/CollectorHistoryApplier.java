@@ -4,8 +4,6 @@ import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.administration.service.PublicationService;
 import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
 import com.kholodilin.repogrowth.collection.repository.CollectorHistoryJdbcRepository;
-import com.kholodilin.repogrowth.collection.util.CollectorSuccessApplier;
-import com.kholodilin.repogrowth.events.service.GrowthEventApply;
 import com.kholodilin.repogrowth.search.service.SearchRankApply;
 import com.kholodilin.repogrowth.stats.service.StatsSnapshotApply;
 import com.kholodilin.repogrowth.topics.service.TopicRankApply;
@@ -31,9 +29,6 @@ import org.springframework.stereotype.Service;
 public class CollectorHistoryApplier {
   @Autowired private PublicationService publication;
 
-  @Autowired(required = false)
-  private com.kholodilin.repogrowth.credentials.service.CredentialVault credentialVault;
-
   @Lazy
   @Autowired(required = false)
   private com.kholodilin.repogrowth.credentials.service.OwnerGitHubAccessService ownerGitHubAccess;
@@ -42,17 +37,14 @@ public class CollectorHistoryApplier {
   @Autowired(required = false)
   private com.kholodilin.repogrowth.credentials.service.UserGitHubAccessService userGitHubAccess;
 
-  @Autowired(required = false)
-  private com.kholodilin.repogrowth.credentials.service.UserMembershipService memberships;
-
   private final CollectorHistoryJdbcRepository history;
   private final CatalogSnapshotApply catalog;
   private final TrafficSnapshotApply traffic;
   private final StatsSnapshotApply stats;
   private final TopicWatchSync watches;
-  private final GrowthEventApply growthEvents;
   private final SearchRankApply searchRanks;
   private final TopicRankApply topicRanks;
+  private final SuccessfulCollectionDispatcher success;
 
   @org.springframework.transaction.annotation.Transactional
   public void apply(Map<String, Object> task, JobRequest job, ResultDelivery result) {
@@ -113,21 +105,16 @@ public class CollectorHistoryApplier {
 
   private void applySnapshot(
       Map<String, Object> task, long taskId, Long repositoryId, JobRequest job, Snapshot snapshot) {
-    CollectorSuccessApplier.apply(
+    success.apply(
         task,
         taskId,
         repositoryId,
         job,
         snapshot,
-        catalog,
-        publication,
-        credentialVault,
-        memberships,
         repository -> applyTraffic(repository, snapshot),
         (repository, request) -> applySources(repository, request, snapshot),
         this::stats,
-        this::rank,
-        growthEvents);
+        this::rank);
   }
 
   private void applyTraffic(long repository, Snapshot snapshot) {

@@ -3,9 +3,13 @@ package com.kholodilin.repogrowth.credentials.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -38,6 +42,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class CredentialVaultCoreTest {
 
   CredentialJdbcRepository credentials;
+  CollectionWorkCanceller collectionWork;
   CredentialVault vault;
   CredentialEncryption encryption;
   Clock clock = Clock.fixed(Instant.parse("2026-12-03T12:00:00Z"), ZoneOffset.UTC);
@@ -45,6 +50,7 @@ class CredentialVaultCoreTest {
   @BeforeEach
   void setUp() {
     credentials = mock(CredentialJdbcRepository.class);
+    collectionWork = mock(CollectionWorkCanceller.class);
     TransactionTemplate tx = mock(TransactionTemplate.class);
     when(tx.execute(any()))
         .thenAnswer(inv ->
@@ -66,7 +72,7 @@ class CredentialVaultCoreTest {
     CredentialVaultSettings settings =
         new CredentialVaultSettings(true, "k1", Map.of("k1", encoded), Duration.ofMinutes(5));
     encryption = new CredentialEncryption(settings);
-    vault = new CredentialVault(credentials, tx, encryption, settings, clock);
+    vault = new CredentialVault(credentials, tx, encryption, settings, clock, collectionWork);
   }
 
   @Test
@@ -205,6 +211,8 @@ class CredentialVaultCoreTest {
 
     when(credentials.lockActiveOwnerCredential(2L)).thenReturn(Optional.of(locked));
     assertThat(vault.revokeOwnerToken(2L)).isTrue();
+    verify(collectionWork).cancelForCredentialRef("owner-2");
+    verify(collectionWork).cancelForOwnerRepositories(2L);
     verify(credentials).clearBindingsForCredential(70L);
     when(credentials.lockActiveOwnerCredential(2L)).thenReturn(Optional.empty());
     assertThat(vault.revokeOwnerToken(2L)).isFalse();
@@ -291,6 +299,21 @@ class CredentialVaultCoreTest {
     when(credentials.activeOwnerCredential(4L)).thenReturn(Optional.of(row));
     assertThat(vault.findActiveOwnerCredential(4L).orElseThrow().expiresAt())
         .isEqualTo(Instant.parse("2027-03-01T00:00:00Z"));
+  }
+
+  @Test
+  void revokeOwnerTokenRollsBackWhenCollectionCancelFails() {
+    Map<String, Object> locked = ownerRow();
+    when(credentials.lockActiveOwnerCredential(2L)).thenReturn(Optional.of(locked));
+    doThrow(new IllegalStateException("cancel failed"))
+        .when(collectionWork)
+        .cancelForCredentialRef("owner-2");
+
+    assertThatThrownBy(() -> vault.revokeOwnerToken(2L))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("cancel failed");
+    verify(credentials, never()).revokeByRef(anyString());
+    verify(credentials, never()).clearBindingsForCredential(anyLong());
   }
 
   private static Map<String, Object> credentialRow(

@@ -39,7 +39,7 @@ class ResultDeliveryServiceTest {
             Duration.ofMillis(10),
             new RetrySettings(3, Duration.ofSeconds(1), Duration.ofSeconds(10), 2.0, 0.0),
             List.of());
-    service = new ResultDeliveryService(queue, settings, client);
+    service = new ResultDeliveryService(queue, settings, client, java.time.Clock.systemUTC());
   }
 
   private JobQueue.Delivery delivery(long generation) {

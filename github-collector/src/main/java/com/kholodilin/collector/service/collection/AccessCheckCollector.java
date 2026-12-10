@@ -6,6 +6,9 @@ import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.collector.integration.github.AssignedGithubClient;
 import com.kholodilin.collector.model.CollectionContext;
 import com.kholodilin.collector.model.CollectionDraft;
+import com.kholodilin.collector.model.GitHubAuthenticationFailedException;
+import com.kholodilin.collector.model.GitHubPermissionDeniedException;
+import com.kholodilin.collector.model.GitHubRateLimitedException;
 import com.kholodilin.collector.model.IncompleteObservationException;
 import com.kholodilin.collector.model.github.RepositoryObservation;
 import com.kholodilin.collector.model.github.RepositoryPage;
@@ -22,8 +25,7 @@ import org.springframework.stereotype.Service;
  * {@code CHECK_GITHUB_ACCESS} collector: lists owned repositories and probes traffic endpoints to
  * classify token reachability into a typed {@link CollectorProtocol.AccessCheckObservation}.
  *
- * <p>Spring {@code @Service} with constructor injection of checkpoint + GitHub client. Does not
- * parse GitHub JSON or build URLs.
+ * <p>Classifies failures by semantic exception type, never by exception message text.
  */
 @Service
 @RequiredArgsConstructor
@@ -135,9 +137,9 @@ public final class AccessCheckCollector {
         if (rejected != null) {
           return new ProbeResult(checked, trafficOk, permissionDenied, rejected);
         }
-        if (isPermissionDenied(ex)) {
+        if (ex instanceof GitHubPermissionDeniedException) {
           permissionDenied++;
-        } else if (!isRateLimited(ex)) {
+        } else if (!(ex instanceof GitHubRateLimitedException)) {
           log.error(
               "Access check probe failed owner={} repository={} checked={} trafficOk={}",
               ownerLogin,
@@ -172,22 +174,11 @@ public final class AccessCheckCollector {
   /** Maps hard token rejection into {@code TOKEN_REJECTED}; otherwise returns null. */
   private static CollectorProtocol.AccessCheckObservation classifyFailure(
       RuntimeException ex, int checked, int trafficOk) {
-    String message = ex.getMessage() == null ? "" : ex.getMessage().toLowerCase();
-    if (message.contains("401") || message.contains("bad credentials")) {
+    if (ex instanceof GitHubAuthenticationFailedException) {
       return new CollectorProtocol.AccessCheckObservation(
           "TOKEN_REJECTED", "GitHub rejected the token.", checked, trafficOk, false);
     }
     return null;
-  }
-
-  private static boolean isPermissionDenied(RuntimeException ex) {
-    String message = ex.getMessage() == null ? "" : ex.getMessage().toLowerCase();
-    return message.contains("403") || message.contains("permission");
-  }
-
-  private static boolean isRateLimited(RuntimeException ex) {
-    String message = ex.getMessage() == null ? "" : ex.getMessage().toLowerCase();
-    return message.contains("rate limit");
   }
 
   /** Classifies probe tallies into SUCCESS or PARTIAL outcomes. */

@@ -282,6 +282,7 @@ public final class CrossModuleContracts {
         "service.UserGitHubAccessService",
         "service.UserMembershipService",
         "service.AccessCheckJobScheduler",
+        "service.CollectionWorkCanceller",
         "model.AccessCheckSchedulingUnavailable");
     allow(
         out,

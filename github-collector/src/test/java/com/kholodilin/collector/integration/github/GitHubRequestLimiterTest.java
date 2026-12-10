@@ -120,8 +120,11 @@ class GitHubRequestLimiterTest {
         new GitHubBudgetClient(
             settings,
             NoRedirectRestClient.create(settings.connectTimeout(), settings.readTimeout()));
-    GitHubPermitAcquirer acquirer = new GitHubPermitAcquirer(pacer, budget, execution());
-    return new GitHubRequestLimiter(acquirer, new GitHubRateLimitObserver(), budget);
+    java.time.Clock clock =
+        java.time.Clock.fixed(
+            java.time.Instant.parse("2026-01-01T00:00:00Z"), java.time.ZoneOffset.UTC);
+    GitHubPermitAcquirer acquirer = new GitHubPermitAcquirer(pacer, budget, execution(), clock);
+    return new GitHubRequestLimiter(acquirer, new GitHubRateLimitObserver(clock), budget);
   }
 
   private <T> T scoped(

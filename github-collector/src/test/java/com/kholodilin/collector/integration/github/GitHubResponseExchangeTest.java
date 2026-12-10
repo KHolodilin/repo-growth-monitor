@@ -39,7 +39,8 @@ class GitHubResponseExchangeTest {
           5,
           1024);
   GitHubResponseExchange exchange =
-      new GitHubResponseExchange(settings, json, new GitHubJsonProjector(json), limiter);
+      new GitHubResponseExchange(
+          settings, json, new GitHubJsonProjector(json), limiter, java.time.Clock.systemUTC());
 
   @BeforeEach
   void observeOk() {

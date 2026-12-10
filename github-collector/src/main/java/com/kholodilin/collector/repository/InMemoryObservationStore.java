@@ -32,15 +32,8 @@ public final class InMemoryObservationStore implements ObservationStore {
   private final ConcurrentHashMap<Long, Instant> first = new ConcurrentHashMap<>();
   private final ConcurrentHashMap<Long, Object> locks = new ConcurrentHashMap<>();
 
-  public InMemoryObservationStore(int maximum) {
-    this(null, Clock.systemUTC());
-    if (maximum < 256)
-      throw new IllegalArgumentException("Observation maximum must be at least 256 bytes");
-    this.maximumOverride = maximum;
-  }
-
   public InMemoryObservationStore(int maximum, Clock clock) {
-    this(null, clock);
+    this(null, Objects.requireNonNull(clock, "clock"));
     if (maximum < 256)
       throw new IllegalArgumentException("Observation maximum must be at least 256 bytes");
     this.maximumOverride = maximum;

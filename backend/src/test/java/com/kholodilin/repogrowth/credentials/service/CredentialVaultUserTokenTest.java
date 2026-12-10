@@ -5,8 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -31,12 +33,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 class CredentialVaultUserTokenTest {
 
   CredentialJdbcRepository credentials;
+  CollectionWorkCanceller collectionWork;
   CredentialVault vault;
   Clock clock = Clock.fixed(Instant.parse("2026-12-03T12:00:00Z"), ZoneOffset.UTC);
 
   @BeforeEach
   void setUp() {
     credentials = mock(CredentialJdbcRepository.class);
+    collectionWork = mock(CollectionWorkCanceller.class);
     TransactionTemplate tx = mock(TransactionTemplate.class);
     when(tx.execute(any()))
         .thenAnswer(inv ->
@@ -58,7 +62,7 @@ class CredentialVaultUserTokenTest {
     CredentialVaultSettings settings =
         new CredentialVaultSettings(true, "k1", Map.of("k1", encoded), Duration.ofMinutes(5));
     CredentialEncryption encryption = new CredentialEncryption(settings);
-    vault = new CredentialVault(credentials, tx, encryption, settings, clock);
+    vault = new CredentialVault(credentials, tx, encryption, settings, clock, collectionWork);
   }
 
   @Test
@@ -111,6 +115,7 @@ class CredentialVaultUserTokenTest {
 
     when(credentials.lockActiveUserCredential(9L)).thenReturn(Optional.of(existing));
     assertThat(vault.revokeUserToken(9L)).isTrue();
+    verify(collectionWork).cancelForCredentialRef("user-9");
     verify(credentials).revokeByRef("user-9");
 
     when(credentials.lockActiveUserCredential(9L)).thenReturn(Optional.empty());
@@ -119,6 +124,23 @@ class CredentialVaultUserTokenTest {
     assertThat(vault.findActiveUserCredential(9L)).isEmpty();
     when(credentials.userIdForCredentialRef("user-9")).thenReturn(Optional.of(9L));
     assertThat(vault.userIdForCredentialRef("user-9")).contains(9L);
+  }
+
+  @Test
+  void revokeUserTokenRollsBackWhenCollectionCancelFails() {
+    Map<String, Object> existing = new LinkedHashMap<>();
+    existing.put("id", 100L);
+    existing.put("ref", "user-9");
+    existing.put("current_version", 1L);
+    when(credentials.lockActiveUserCredential(9L)).thenReturn(Optional.of(existing));
+    doThrow(new IllegalStateException("cancel failed"))
+        .when(collectionWork)
+        .cancelForCredentialRef("user-9");
+
+    assertThatThrownBy(() -> vault.revokeUserToken(9L))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("cancel failed");
+    verify(credentials, never()).revokeByRef("user-9");
   }
 
   @Test

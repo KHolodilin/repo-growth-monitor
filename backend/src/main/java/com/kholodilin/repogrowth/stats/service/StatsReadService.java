@@ -121,7 +121,11 @@ public class StatsReadService {
   private History ownerHistory(List<Long> repositoryIds, String periodParam) {
     DashboardPeriod period = periodForStats(repositoryIds, periodParam);
     OwnerStatsHistoryBuilder.History built =
-        OwnerStatsHistoryBuilder.build(repositoryIds, period, stats);
+        OwnerStatsHistoryBuilder.build(
+            repositoryIds,
+            period,
+            stats.dailyStats(repositoryIds, period.from(), period.to()),
+            stats.latestDailyStatsOnOrBefore(repositoryIds, period.to()));
     return new History(built.period(), built.range(), built.totals(), built.points());
   }
 

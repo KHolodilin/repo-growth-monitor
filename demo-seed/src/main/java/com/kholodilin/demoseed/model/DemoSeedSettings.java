@@ -12,7 +12,7 @@ import lombok.experimental.Accessors;
 @Accessors(fluent = true)
 @Builder
 @NoArgsConstructor
-public class DemoSeedSettings {
+public final class DemoSeedSettings {
 
   private String preset;
   private long seed;

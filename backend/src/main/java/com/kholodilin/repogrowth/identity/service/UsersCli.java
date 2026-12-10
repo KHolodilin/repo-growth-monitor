@@ -5,13 +5,18 @@ import com.kholodilin.repogrowth.identity.model.AppUser;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Service;
 
+@Profile("cli")
+@Service
 public final class UsersCli {
 
   private final UserAccountService users;
   private final OwnerAdminService ownerAdmins;
 
-  public UsersCli(UserAccountService users) {
+  /** Test seam when owner-admin commands are out of scope. */
+  UsersCli(UserAccountService users) {
     this(users, null);
   }
 

@@ -22,6 +22,8 @@ import com.kholodilin.collector.repository.InMemoryObservationStore;
 import com.kholodilin.collector.service.JobExecutionService;
 import com.kholodilin.collector.service.JobPollExecutor;
 import com.kholodilin.collector.service.ObservationCheckpoint;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -88,6 +90,17 @@ public class CollectorExecutionConfiguration {
   @Bean
   RetrySettings githubRetrySettings(GitHubClientProperties github) {
     return github.retrySettings();
+  }
+
+  @Bean(name = JobExecutionService.HEARTBEAT_SCHEDULER, destroyMethod = "shutdownNow")
+  ScheduledExecutorService collectorLeaseHeartbeats() {
+    return Executors.newScheduledThreadPool(
+        1,
+        r -> {
+          Thread t = new Thread(r, "collector-lease-heartbeat");
+          t.setDaemon(true);
+          return t;
+        });
   }
 
   @Bean

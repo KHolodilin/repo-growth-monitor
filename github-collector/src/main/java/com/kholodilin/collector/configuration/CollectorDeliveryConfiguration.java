@@ -4,8 +4,10 @@ import com.kholodilin.collector.integration.delivery.ResultDeliveryClient;
 import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.DeliverySettings;
 import com.kholodilin.collector.service.ResultDeliveryService;
+import java.time.Clock;
 import java.time.Duration;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.SmartLifecycle;
@@ -45,6 +47,12 @@ public class CollectorDeliveryConfiguration {
     DeliverySettings delivery = properties.toSettings();
     requireLeaseExceedsTimeouts(delivery, credentials);
     return delivery;
+  }
+
+  @Bean
+  @ConditionalOnMissingBean(Clock.class)
+  Clock deliveryClock() {
+    return Clock.systemUTC();
   }
 
   @Bean

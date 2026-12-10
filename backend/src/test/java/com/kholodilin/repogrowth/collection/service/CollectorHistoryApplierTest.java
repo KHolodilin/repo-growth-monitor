@@ -71,9 +71,13 @@ class CollectorHistoryApplierTest {
     searchRanks = mock(SearchRankApply.class);
     topicRanks = mock(TopicRankApply.class);
     ownerAccess = mock(OwnerGitHubAccessService.class);
+    DiscoveryResultApplier discovery =
+        new DiscoveryResultApplier(catalog, mock(PublicationService.class));
+    SuccessfulCollectionDispatcher success =
+        new SuccessfulCollectionDispatcher(discovery, growthEvents);
     applier =
         new CollectorHistoryApplier(
-            history, catalog, traffic, stats, watches, growthEvents, searchRanks, topicRanks);
+            history, catalog, traffic, stats, watches, searchRanks, topicRanks, success);
     ReflectionTestUtils.setField(applier, "publication", mock(PublicationService.class));
     ReflectionTestUtils.setField(applier, "ownerGitHubAccess", ownerAccess);
   }

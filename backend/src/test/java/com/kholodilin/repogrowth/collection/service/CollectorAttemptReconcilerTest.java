@@ -29,6 +29,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 class CollectorAttemptReconcilerTest {
+  private CollectorAttemptReconciler reconciler;
   private static final Instant NOW = Instant.parse("2026-06-01T12:00:00Z");
   private static final int FAILURE_THRESHOLD = 3;
 
@@ -100,6 +101,8 @@ class CollectorAttemptReconcilerTest {
     when(nodesDb.statusFailures(attemptId)).thenReturn(FAILURE_THRESHOLD - 1, FAILURE_THRESHOLD);
     when(nodesDb.consecutiveFailures("node-a")).thenReturn(List.of(FAILURE_THRESHOLD));
     when(nodesDb.resultReceipts(attemptId)).thenReturn(List.of());
+    reconciler =
+        new CollectorAttemptReconciler(client, nodesDb, ingestion, policy, nodes, recovery);
   }
 
   @ParameterizedTest
@@ -126,17 +129,7 @@ class CollectorAttemptReconcilerTest {
         .when(ingestion)
         .apply(eq("node-a"), eq(delivery));
 
-    CollectorAttemptReconciler.reconcile(
-        attempt,
-        NOW,
-        key -> true,
-        client,
-        nodesDb,
-        ingestion,
-        policy,
-        nodes,
-        recovery,
-        remembered::set);
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
 
     assertThat(remembered.get()).isEqualTo(status);
     verify(nodesDb).markCheckedUnavailable(attemptId);
@@ -164,17 +157,7 @@ class CollectorAttemptReconcilerTest {
     when(ingestion.apply(eq("node-a"), eq(delivery)))
         .thenReturn(new CollectorResultIngestion.Applied(delivery.eventId(), "APPLIED"));
 
-    CollectorAttemptReconciler.reconcile(
-        attempt,
-        NOW,
-        key -> true,
-        client,
-        nodesDb,
-        ingestion,
-        policy,
-        nodes,
-        recovery,
-        remembered::set);
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
 
     verify(ingestion).apply("node-a", delivery);
     verify(client).confirm("node-a", "http://collector-a", collectorJobId, delivery.eventId());
@@ -200,17 +183,7 @@ class CollectorAttemptReconcilerTest {
         .thenReturn(Optional.of(status));
     when(nodesDb.resultReceipts(attemptId)).thenReturn(List.of(receipt));
 
-    CollectorAttemptReconciler.reconcile(
-        attempt,
-        NOW,
-        key -> true,
-        client,
-        nodesDb,
-        ingestion,
-        policy,
-        nodes,
-        recovery,
-        remembered::set);
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
 
     verify(client).confirm("node-a", "http://collector-a", collectorJobId, receipt);
     verify(client, never()).result(anyString(), anyString(), any());
@@ -234,17 +207,7 @@ class CollectorAttemptReconcilerTest {
     when(client.result(eq("node-a"), eq("http://collector-a"), eq(collectorJobId)))
         .thenReturn(Optional.empty());
 
-    CollectorAttemptReconciler.reconcile(
-        attempt,
-        NOW,
-        key -> true,
-        client,
-        nodesDb,
-        ingestion,
-        policy,
-        nodes,
-        recovery,
-        remembered::set);
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
 
     verify(nodesDb).markResultUnavailable(attemptId);
     verify(recovery, never()).reassign(any(), any(), anyString());
@@ -269,17 +232,7 @@ class CollectorAttemptReconcilerTest {
         .thenReturn(Optional.of(status));
     when(nodesDb.statusFailures(attemptId)).thenReturn(FAILURE_THRESHOLD);
 
-    CollectorAttemptReconciler.reconcile(
-        attempt,
-        NOW,
-        key -> true,
-        client,
-        nodesDb,
-        ingestion,
-        policy,
-        nodes,
-        recovery,
-        remembered::set);
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
 
     verify(recovery).reassign(jobId, attemptId, "node-b");
   }
@@ -291,17 +244,7 @@ class CollectorAttemptReconcilerTest {
     when(client.status(eq("node-a"), eq("http://collector-a"), eq(collectorJobId), eq(attemptId)))
         .thenReturn(Optional.empty());
 
-    CollectorAttemptReconciler.reconcile(
-        attempt,
-        NOW,
-        key -> true,
-        client,
-        nodesDb,
-        ingestion,
-        policy,
-        nodes,
-        recovery,
-        remembered::set);
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
 
     verify(recovery).reassign(jobId, attemptId, "node-b");
     verify(nodesDb, never()).markCheckedUnavailable(attemptId);
@@ -324,17 +267,7 @@ class CollectorAttemptReconcilerTest {
         .thenReturn(Optional.of(status));
     when(nodesDb.resultReceipts(attemptId)).thenReturn(List.of(receipt));
 
-    CollectorAttemptReconciler.reconcile(
-        attempt,
-        NOW,
-        key -> true,
-        client,
-        nodesDb,
-        ingestion,
-        policy,
-        nodes,
-        recovery,
-        remembered::set);
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
 
     verify(client).confirm("node-a", "http://collector-a", collectorJobId, receipt);
     verify(client, never()).result(anyString(), anyString(), any());
@@ -359,17 +292,7 @@ class CollectorAttemptReconcilerTest {
     when(client.result(eq("node-a"), eq("http://collector-a"), eq(collectorJobId)))
         .thenReturn(Optional.empty());
 
-    CollectorAttemptReconciler.reconcile(
-        attempt,
-        NOW,
-        key -> true,
-        client,
-        nodesDb,
-        ingestion,
-        policy,
-        nodes,
-        recovery,
-        remembered::set);
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
 
     verify(nodesDb).markResultUnavailable(attemptId);
     verify(recovery, never()).reassign(any(), any(), anyString());
@@ -390,17 +313,7 @@ class CollectorAttemptReconcilerTest {
     when(client.status(eq("node-a"), eq("http://collector-a"), eq(collectorJobId), eq(attemptId)))
         .thenReturn(Optional.of(status));
 
-    CollectorAttemptReconciler.reconcile(
-        attempt,
-        NOW,
-        key -> true,
-        client,
-        nodesDb,
-        ingestion,
-        policy,
-        nodes,
-        recovery,
-        remembered::set);
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
 
     verify(nodesDb, never()).incrementStatusFailures(attemptId);
     verify(recovery, never()).reassign(any(), any(), anyString());
@@ -422,17 +335,7 @@ class CollectorAttemptReconcilerTest {
         .thenReturn(Optional.of(status));
     when(nodesDb.statusFailures(attemptId)).thenReturn(1);
 
-    CollectorAttemptReconciler.reconcile(
-        attempt,
-        NOW,
-        key -> true,
-        client,
-        nodesDb,
-        ingestion,
-        policy,
-        nodes,
-        recovery,
-        remembered::set);
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
 
     verify(nodesDb).incrementStatusFailures(attemptId);
     verify(recovery, never()).reassign(any(), any(), anyString());
@@ -442,17 +345,7 @@ class CollectorAttemptReconcilerTest {
   void ineligibleNodeIncrementsFailuresAndMayReassign() {
     when(nodesDb.statusFailures(attemptId)).thenReturn(FAILURE_THRESHOLD);
 
-    CollectorAttemptReconciler.reconcile(
-        attempt,
-        NOW,
-        "node-b"::equals,
-        client,
-        nodesDb,
-        ingestion,
-        policy,
-        nodes,
-        recovery,
-        remembered::set);
+    reconciler.reconcile(attempt, NOW, "node-b"::equals, remembered::set);
 
     verify(client, never()).status(anyString(), anyString(), any(), any());
     verify(nodesDb).incrementStatusFailures(attemptId);
@@ -465,17 +358,7 @@ class CollectorAttemptReconcilerTest {
         .thenThrow(new IllegalStateException("node down"));
     when(nodesDb.statusFailures(attemptId)).thenReturn(1);
 
-    CollectorAttemptReconciler.reconcile(
-        attempt,
-        NOW,
-        key -> true,
-        client,
-        nodesDb,
-        ingestion,
-        policy,
-        nodes,
-        recovery,
-        remembered::set);
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
 
     verify(nodesDb).incrementStatusFailures(attemptId);
     verify(recovery, never()).reassign(any(), any(), anyString());
@@ -511,17 +394,7 @@ class CollectorAttemptReconcilerTest {
     when(client.result(eq("node-a"), eq("http://collector-a"), eq(collectorJobId)))
         .thenReturn(Optional.of(mismatched));
 
-    CollectorAttemptReconciler.reconcile(
-        attempt,
-        NOW,
-        key -> true,
-        client,
-        nodesDb,
-        ingestion,
-        policy,
-        nodes,
-        recovery,
-        remembered::set);
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
 
     verify(nodesDb).markCheckedUnavailable(attemptId);
     verify(recovery, never()).reassign(any(), any(), anyString());
@@ -548,21 +421,13 @@ class CollectorAttemptReconcilerTest {
                     true,
                     "service-token-01234567890123456789")),
             List.of());
+    reconciler =
+        new CollectorAttemptReconciler(client, nodesDb, ingestion, policy, nodes, recovery);
     when(nodesDb.statusFailures(attemptId)).thenReturn(FAILURE_THRESHOLD);
     when(client.status(eq("node-a"), eq("http://collector-a"), eq(collectorJobId), eq(attemptId)))
         .thenReturn(Optional.empty());
 
-    CollectorAttemptReconciler.reconcile(
-        attempt,
-        NOW,
-        key -> true,
-        client,
-        nodesDb,
-        ingestion,
-        policy,
-        nodes,
-        recovery,
-        remembered::set);
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
 
     verify(recovery).reassign(jobId, attemptId, "node-a");
   }
