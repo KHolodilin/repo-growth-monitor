@@ -1,88 +1,255 @@
 ---
-description: Shared rules and constraints for Java microservice development (layers, ArchUnit, quality)
+description: General development rules for Java/Spring Boot microservices
 alwaysApply: true
 ---
 
-# Java microservice development
+# Java/Spring Boot development rules
 
-Rules for Spring Boot / Java microservices in this repository (collector and similar modules). Issue/PR/release workflows live in `issue-workflow` / `issue-execution`. Frontend belongs in separate UI/chart rules.
+Write readable, verifiable code with explicit responsibilities, dependencies, and
+contracts. Do not introduce infrastructure or abstractions without a concrete need.
+Database, HTTP, and messaging requirements apply where those technologies are used.
+Git/Issue/PR/release workflows, scratch files, and frontend follow separate rules.
 
-The agent changes **code to match the rules**, not the rules to match the code. POM, CI, ArchitectureTest, coverage/mutation thresholds, and exclusions/suppressions are changed only by the standards owner (or with their explicit approval).
+## 1. Architecture
 
-## Architecture: classic layers
+Use classic Layered Architecture within functional modules:
 
-**Layered Architecture** only. Do not switch to Hexagonal/Clean, do not introduce ports/adapters “for style”, and do not create Maven modules only to draw layer boundaries.
+- Inbound HTTP, message, or job handler -> Service.
+- Service -> its own Repository / Integration / Model.
+- Repository -> Model.
+- Integration -> Model.
+- Configuration wires components; the application entrypoint depends on configuration.
+- Security and Logging are narrow side layers where needed.
 
-Agreed dependency direction:
+Inbound handlers translate requests and call services. Service implements business
+use cases and defines transaction boundaries. Repository performs storage operations.
+Integration makes outbound calls to external systems. Model contains typed data and
+domain models.
 
-- `Controller` → `Service`
-- `Service` → `Repository` / `Integration` / `Model`
-- `Repository` → `Model`
-- `Integration` → `Model`
-- `Configuration` wires components; the entrypoint depends only on configuration
-- `Security` / `Logging` are narrow side layers per the module’s ArchUnit rules
+Do not allow:
+- inbound handlers to access storage or external clients while bypassing Service;
+- Integration -> Service / Repository, including through interfaces or callbacks;
+- cycles between layers or functional modules;
+- HTTP types, SQL, or Spring configuration binding inside business logic;
+- domain models to depend on Spring or transport APIs.
 
-Forbidden:
+A module owns its data and state-transition rules. Use agreed contracts to access
+other modules, never their repositories or SQL that changes their business state.
 
-- `Integration` → `Repository` or `Service` (including via callback/Supplier/Function into a store/queue)
-- controller → repository / cache / external client, bypassing service
-- moving classes between packages **only** to satisfy ArchUnit
-- `ignoreDependency`, frozen rules, exclude/suppression / `allowEmptyShould(true)` to hide a layer violation
-- pulling HTTP/security/`@ConfigurationProperties` into `service`
-- framework/JSON/HTTP/SQL/idempotency-wire types in `model`
+Do not switch to Hexagonal/Clean Architecture or create modules merely to draw
+package boundaries.
 
-Storage, checkpoint, lease/fencing, retry and job completion, and local queue orchestration belong in **service**.  
-Integration owns external APIs (HTTP, URL, GraphQL, headers) and response transformation, with no knowledge of local persistence.
+## 2. SOLID
 
-### Integration: client / source / mapper
+- **S:** each class owns one cohesive responsibility and has one primary reason to
+  change. Do not mix business decisions, storage, transport, presentation, and
+  infrastructure management. Extracting private methods or additional files does
+  not by itself separate responsibilities.
+- **O:** separate varying behavior from stable orchestration. Consolidate repeated
+  branching on the same business variation through suitable handlers or strategies.
+  A finite enum/sealed-type switch is acceptable for one cohesive operation. Use
+  established patterns when they reduce complexity, without universal frameworks
+  "for the future".
+- **L:** every implementation satisfies the full contract: inputs, results, errors,
+  nullability, side effects, and promised guarantees. Do not strengthen preconditions
+  or weaken results. Required operations must not become no-ops, fabricated success,
+  or UnsupportedOperationException.
+- **I:** an interface describes a narrow capability required by its consumers.
+  Separate contracts from implementations for application-owned repositories,
+  external clients, and inter-module services, even with one implementation.
+  Existing framework interfaces need no extra wrapper. Introduce interfaces for
+  other internal classes only when needed. Do not mechanically copy every method
+  of an implementation into an interface.
+- **D:** business use cases depend on contracts at storage, external-system, and
+  module boundaries. Configuration chooses implementations. Do not discover a
+  required capability through instanceof or a cast to a concrete dependency class.
 
-- Source/reader: transport, credentials, rate limiting, interpretation of HTTP headers and statuses.
-- Client: builds the request (URL/GraphQL/parameters, including page size) and calls the source; passes mapper any required context explicitly.
-- Mapper: extracts and validates external JSON → typed model observations; keeps opaque JSON where needed. No HTTP, retry, checkpoint, queue, service, or repository access.
-- Collection services consume typed observations, not `JsonNode`.
+## 3. Spring Boot and dependencies
 
-## Data and JSON
+Use the appropriate stereotype for application-owned working components:
 
-- Build dynamic JSON with Jackson (builders / object serialization). String concatenation and string formatting of JSON are forbidden.
-- Do not double-encode nested JSON (object → escaped string inside JSON).
-- Validate required fields explicitly. Do not silently replace corrupt data with `0` / `false` / `""` / `[]`.
-- Distinguish missing data, unknown values, and zero.
-- Use `enum` for fixed value sets. Do not pack unrelated fields into positional arrays such as `Long[4]`.
-- Do not keep unused fields “for later” or add fake reads only to satisfy an analyzer.
+- controller: @RestController; @Controller for HTML/MVC;
+- service: @Service;
+- repository: @Repository on the implementation;
+- integration and other inbound handlers: @Component;
+- configuration: @Configuration;
+- configuration-binding classes: @ConfigurationProperties.
 
-## HTTP, time, errors
+DTOs, records, enums, value objects, contract interfaces, and pure utilities need no
+Spring annotations. Register Spring Data interfaces through the standard mechanism.
 
-- Prefer `HttpStatus`, `HttpHeaders`, `MediaType` over magic numbers and strings.
-- Put repeated protocol-specific headers in named constants owned by that protocol.
-- Do not change status/range semantics during cosmetic refactors.
-- Deadline, lease, and retry use an injected `Clock`.
-- Do not swallow unexpected exceptions: log context and stack traces without secrets or full payloads.
+Use @Bean for infrastructure, third-party objects, and justified factory registration.
+Do not replace @Service or @Repository with a generic @Component.
 
-## Readability and scope
+Use constructor injection and declare required dependencies final.
 
-- Use the project’s shared formatter (Spotless).
-- Split large methods by scenario and responsibility.
-- Apply established design patterns when they reduce complexity or coupling and clarify responsibilities. Prefer the simplest suitable design; introduce abstractions only for a concrete need.
-- Do not invent universal frameworks, interfaces, or wrappers without a practical need.
-- Do not extract every literal into a constant mechanically.
+Constructors assign dependencies and validate arguments. They must not execute SQL,
+HTTP, business operations, or start threads.
 
-## ArchitectureTest — user only
+Do not create independent collaborators inside working components: services,
+repositories, HTTP clients, executors, infrastructure caches, or Clock instances.
+This includes field initializers and factories they invoke. Configuration owns
+their creation, settings, and shutdown.
 
-Only the **user** may edit `*ArchitectureTest*` files. The agent must not create, change, delete, or “fix” them via formatters/scripts as a way to alter the rules.
+Creating DTOs, collections, exceptions, and operation-local state is allowed.
+Per-request state must not become a singleton. Shared mutable stores must be
+thread-safe.
 
-If an architecture test fails or a rule change seems needed:
+Do not add production constructors with hidden dependencies for test convenience.
+Do not hide cycles through @Lazy, ObjectProvider, setters, service locators, or
+static registries.
 
-1. Prefer fixing code to match the **existing** rules immediately.
-2. Otherwise in chat: **cause** (which rule / dependency), **why it happened**, **trade-offs** of keeping vs changing the rule, **proposal** (exact ArchitectureTest diff/snippet and/or code change).
-3. Wait until the user updates ArchitectureTest themselves.
-4. After their edit / request — run ArchitectureTest or `verify`.
+## 4. Utilities and standard APIs
 
-## Quality and verification
+util contains only calculations and transformations of explicitly supplied data.
+Utilities do not call services, repositories, or external clients, execute SQL/HTTP,
+or manage queues, transactions, or infrastructure.
 
-- Do not weaken analyzers, coverage/mutation thresholds, suppressions, or exclusions.
-- New exclusions/suppressions must be precise (class + method + signature when needed), with a verified reason in the filter comment.
-- Before suppressing nullable warnings: check the interface/SPI contract (annotations, docs, stock implementations), not only `requireNonNull` in our code.
-- Do not change unrelated code “while here”; do not alter idempotency/lease/deadline/checkpoint contracts without an explicit task.
-- Preserve behavior and contracts unless the task says otherwise.
-- Tests must assert real behavior; do not replace them with delegation-only tests.
-- When asked to verify: run ArchUnit and affected tests, then `mvn verify` for the module with dependencies. Report the commands actually run and any environment limits; do not claim success from an old report.
+Passing such collaborators into static methods or callbacks does not turn a
+business use case into a utility.
+
+Pure utilities are not Spring components and have no shared mutable state.
+The usual form is a final class with a private constructor and static methods.
+
+Keep helpers in their owning functional module. Move only genuinely shared
+behavior into common.
+
+Before writing a replacement, check:
+1. JDK APIs.
+2. Suitable Spring/Spring Boot facilities.
+3. Libraries already used by the project.
+4. A mature library, if a new dependency is justified.
+
+Use existing facilities: Files/Path, Resource/ResourceLoader, configured HTTP clients
+and URI builders, Jackson, java.time, Spring Boot auto-configuration and lifecycle.
+
+Do not reimplement existing facilities or wrap APIs merely to rename methods.
+Do not add a library for a trivial operation already supported by the JDK.
+
+## 5. Configuration
+
+Define infrastructure addresses, ports, paths, and environment-specific parameters
+through configuration with environment overrides, not inside working classes.
+
+Group related settings into typed configuration and validate it when created.
+Default values have one authoritative definition.
+
+A missing setting differs from an explicit 0 or false. Reject invalid values
+instead of silently replacing them.
+
+Keep shared test-environment settings in a test profile. Obtain dynamic addresses
+from the running resource, such as Testcontainers, WireMock, or RANDOM_PORT, and
+supply them through the test-configuration mechanism.
+
+Scenario-specific settings, dummy URLs, and expected links may stay inside tests.
+Do not load a Spring context just to obtain ordinary test values.
+
+Configuration tests must verify binding, validation, and an override whose value
+differs from the default.
+
+## 6. Data and mapping
+
+Use typed models with named fields and enums for fixed value sets. Do not replace
+a known structure with positional arrays or Map<String, Object>.
+
+Repository maps stored rows to models. JDBC types and SQL mapping details must not
+leak into Service or Controller.
+
+Separate transport, external-request construction, and response mapping. A mapper
+receives necessary context explicitly; it does not manage HTTP, retries, queues,
+or persistence.
+
+External wire-protocol details stay in Integration. Other modules use agreed typed
+contracts.
+
+Build dynamic JSON with the configured Jackson mapper. String concatenation and
+formatting for JSON construction are forbidden; static test samples are allowed.
+Do not double-encode nested JSON as strings.
+
+Validate required fields. Distinguish missing data, unknown values, and zero.
+Do not conceal corrupt data with 0 / false / "" / [].
+
+## 7. Time, errors, and data processing
+
+- Use standard HTTP statuses, headers, and media types. Repeated protocol constants
+  belong to that protocol.
+- Classify errors by type or structured code, not by message text.
+- Do not swallow unexpected exceptions or turn failures into success. Log context
+  and stack traces without secrets or full payloads.
+- Use an injected Clock for deadlines, leases, and retries. Do not mix it with
+  system time within one scenario. Use monotonic time for elapsed durations where
+  required.
+- Release resources through try-with-resources or their owner's lifecycle.
+- Use suitable batch operations for collections of data. Check for N+1 and
+  unjustified per-item queries.
+- Load resources through the classpath or an explicit location. Do not assume a
+  particular working directory or machine-specific path.
+
+## 8. Transactions and concurrency
+
+Define atomic operation boundaries explicitly. A local transactional operation
+must not leave partial changes after failure. Account explicitly for partial
+failures in cross-service workflows.
+
+Do not hold database locks during external network calls.
+
+Provide idempotency for repeatable commands and message delivery where required by
+the contract. A stale attempt must not overwrite the result of a current one.
+
+Test critical concurrent scenarios: duplicates, races, version conflicts, lease
+loss, and late results.
+
+## 9. Testing and code quality
+
+- Unit tests verify behavior and boundaries without databases or Docker. Verify
+  SQL, locks, transactions, and real protocols with suitable integration tests.
+- Assert results, errors, and side effects. Verifying a mock invocation alone is
+  insufficient.
+- Derive expected results from requirements and reference examples, not from the
+  same production code being tested.
+- Place tests in the modules and layers of the code under test; keep shared
+  fixtures in test support.
+- Each test establishes its initial state. Do not depend on execution order or
+  incidental sequence values. Obtain internal IDs by creating records or looking
+  them up through stable keys.
+- Restore changed data, globals, mocks, and timers even if a test fails, or use
+  isolated environments.
+- Avoid real-time waits when a controlled Clock, scheduler, or synchronization can
+  verify the scenario.
+- Use the project's formatter and analyzers. Write clear names; comments explain
+  reasons and constraints. Do not retain unused code or fake reads for an analyzer.
+
+## 10. Protecting standards and completing work
+
+Change code to satisfy the rules, not the rules to accommodate the code.
+
+Only the standards owner, or an agent with explicit permission, may change build
+configuration, CI, thresholds, exclusions, or suppressions.
+Only the user may create, change, or delete *ArchitectureTest* files; the agent
+proposes an exact diff instead of editing them, including through formatters.
+
+If a rule prevents the implementation:
+1. First seek a solution within the current constraints.
+2. Explain the violation, cause, alternatives, and exact proposed change.
+3. Wait for approval or for the standards owner to make the change. For protected
+   architecture-test files, wait for the user's edit, then run the checks.
+
+Do not hide violations through package moves, ignoreDependency, frozen rules,
+allowEmptyShould, or exclusions.
+
+Approved exceptions must be minimal and justified. Before suppressing a nullable
+warning, check the interface/SPI contract, annotations, documentation, and standard
+implementations.
+
+Preserve existing behavior unless the task requires a change. Do not modify
+unrelated code along the way.
+
+Before completing work:
+- review the diff against the task requirements;
+- run affected and architecture tests;
+- run the project's standard verification build with dependencies;
+- run any required full verification without diagnostic filters;
+- report actual commands, results, and limitations.
+
+Do not present an old report, skipped check, or partial run as verification of the
+current version.
