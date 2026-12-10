@@ -312,7 +312,7 @@ describe("pages", () => {
     expect(screen.getByRole("button", { name: "Discoverability 1/2" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Community Standards 1/1" })).toBeInTheDocument();
     expect(screen.queryByText("1 / 2")).not.toBeInTheDocument();
-    expect(screen.getByText("↑ 25%")).toBeInTheDocument();
+    expect(await screen.findByText("↑ 25%")).toBeInTheDocument();
     expect(screen.getByText("↓ 50%")).toBeInTheDocument();
     expect(screen.getAllByText("vs prev 7d")).toHaveLength(3);
     await user.click(screen.getAllByLabelText("Switch repository")[0]);
@@ -562,7 +562,7 @@ describe("pages", () => {
       "href",
       `https://github.com/${repository.fullName}`,
     );
-    expect(screen.getByText("MYSTERY")).toBeInTheDocument();
+    expect(await screen.findByText("MYSTERY")).toBeInTheDocument();
     expect(screen.queryByText("Collection failed")).not.toBeInTheDocument();
   });
 

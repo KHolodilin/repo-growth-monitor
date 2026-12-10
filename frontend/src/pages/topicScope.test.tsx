@@ -100,7 +100,7 @@ describe("topics visibility scope cookie", () => {
   it("stays on All when the cookie is missing", async () => {
     renderRepo(`${repoBase}?tab=topics`);
     expect(await screen.findByRole("button", { name: "All" })).toHaveClass("bg-card");
-    expect(screen.getByRole("link", { name: "outbox" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "outbox" })).toBeInTheDocument();
     expect(readTopicScope(13)).toBeNull();
     expect(screen.getByTestId("search")).toHaveTextContent("tab=topics");
     expect(screen.getByTestId("search")).not.toHaveTextContent("scope=");
@@ -110,7 +110,7 @@ describe("topics visibility scope cookie", () => {
     writeTopicScope(13, "language");
     renderRepo(`${repoBase}?tab=topics`);
     expect(await screen.findByRole("button", { name: "Java" })).toHaveClass("bg-card");
-    expect(screen.getByRole("link", { name: "kafka" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "kafka" })).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.getByTestId("search").textContent).toContain("scope=language"),
     );
@@ -121,7 +121,7 @@ describe("topics visibility scope cookie", () => {
     renderRepo(`${repoBase}?tab=topics&scope=language`);
     expect(await screen.findByRole("button", { name: "Java" })).toHaveClass("bg-card");
     await waitFor(() => expect(readTopicScope(13)).toBe("language"));
-    expect(screen.getByRole("link", { name: "kafka" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "kafka" })).toBeInTheDocument();
   });
 
   it("saves All and opens All on the next visit without a query", async () => {
@@ -133,11 +133,12 @@ describe("topics visibility scope cookie", () => {
     await waitFor(() =>
       expect(screen.getByTestId("search").textContent ?? "").not.toContain("scope="),
     );
-    expect(screen.getByRole("link", { name: "outbox" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "outbox" })).toBeInTheDocument();
     view.unmount();
 
     renderRepo(`${repoBase}?tab=topics`);
     expect(await screen.findByRole("button", { name: "All" })).toHaveClass("bg-card");
+    expect(await screen.findByRole("link", { name: "outbox" })).toBeInTheDocument();
     expect(screen.queryByText("kafka")).not.toBeInTheDocument();
   });
 

@@ -59,7 +59,11 @@ import {
   growthClass,
 } from "../lib/utils";
 import { seriesStyle, prepareSeriesStyles } from "../lib/seriesStyle";
+import { useRepositoryCard } from "../lib/useRepositoryCard";
 import { useRepositoryGrowthEvents } from "../lib/useRepositoryGrowthEvents";
+import { useRepositorySearch } from "../lib/useRepositorySearch";
+import { useRepositoryTopics } from "../lib/useRepositoryTopics";
+import { useRepositoryTraffic } from "../lib/useRepositoryTraffic";
 import { SeriesSwatch } from "../components/SeriesSwatch";
 import { datesFromHistory, rankHistoryOption } from "../lib/rankChart";
 import type { RunAllMenuAction } from "../components/Layout";
@@ -100,7 +104,6 @@ import {
 } from "../lib/topicScope";
 import { trafficChartOption } from "../lib/trafficChart";
 import { repositoryGapText, trafficJobWarning } from "../lib/trafficGap";
-import { fetchRepositoryTrafficResources } from "../lib/repositoryTrafficBundle";
 import { useServicePaths } from "../lib/servicePathPrefs";
 import { QUERY_SORT_KEYS, compareQueryRows, sortTopicHistories } from "../lib/querySort";
 import { useTableSort } from "../lib/tableSortPrefs";
@@ -134,53 +137,6 @@ function parseTab(tabParam: string | null): Tab {
   return "traffic";
 }
 
-type RepositoryDetailsBundle = {
-  repository: Repository;
-  traffic: RepositoryTraffic | null;
-  search: SearchHistory[];
-  plainTopics: TopicHistory[];
-  languageTopics: TopicHistory[];
-};
-
-function fetchRepositoryDetailsBundle(
-  id: string,
-  period: Period,
-  showServicePaths: boolean,
-  signal: AbortSignal,
-): Promise<RepositoryDetailsBundle> {
-  return api<Repository>(`/api/v1/repositories/${id}`, { signal }).then((repository) => {
-    const modules = repositoryModules(repository);
-    return Promise.all([
-      modules.traffic
-        ? fetchRepositoryTrafficResources(id, period, showServicePaths, signal)
-        : Promise.resolve(null),
-      modules.search
-        ? api<SearchHistory[]>(`/api/v1/repositories/${id}/search-queries?include=history`, {
-            signal,
-          })
-        : Promise.resolve([]),
-      modules.topics
-        ? api<TopicHistory[]>(
-            `/api/v1/repositories/${id}/topic-watches?scope=all&include=history`,
-            { signal },
-          )
-        : Promise.resolve([]),
-      modules.topics
-        ? api<TopicHistory[]>(
-            `/api/v1/repositories/${id}/topic-watches?scope=language&include=history`,
-            { signal },
-          )
-        : Promise.resolve([]),
-    ]).then(([traffic, search, plainTopics, languageTopics]) => ({
-      repository,
-      traffic,
-      search,
-      plainTopics,
-      languageTopics,
-    }));
-  });
-}
-
 const ALL_REPOSITORY_MODULES: RepositoryModules = {
   dashboard: true,
   traffic: true,
@@ -200,30 +156,49 @@ function tabAllowed(tab: Tab, modules: RepositoryModules) {
   return modules[tab];
 }
 
-function bindDetailsBundleRequest(
-  request: Promise<RepositoryDetailsBundle>,
-  options: {
-    version: number;
-    getVersion: () => number;
-    signal: AbortSignal;
-    onSuccess: (bundle: RepositoryDetailsBundle) => void;
-    onError: (message: string) => void;
-    onSettled: () => void;
-  },
-): Promise<void> {
-  return request
-    .then((bundle) => {
-      if (options.version !== options.getVersion() || options.signal.aborted) return;
-      options.onSuccess(bundle);
-    })
-    .catch((err: unknown) => {
-      if (options.version !== options.getVersion() || options.signal.aborted) return;
-      options.onError(err instanceof Error ? err.message : String(err));
-    })
-    .finally(() => {
-      if (options.version !== options.getVersion() || options.signal.aborted) return;
-      options.onSettled();
-    });
+/** Shared loading/error chrome for isolated repository detail sections. */
+function DetailSectionStatus({
+  loading,
+  error,
+  hasData,
+  loadingLabel,
+  onRetry,
+}: {
+  loading: boolean;
+  error: string | null;
+  hasData: boolean;
+  loadingLabel: string;
+  onRetry: () => void;
+}) {
+  if (loading && !hasData && !error) {
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        {loadingLabel}
+      </p>
+    );
+  }
+  if (!error) {
+    return null;
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-3 text-sm">
+      <p role="alert" className="text-red-600">
+        {error}
+      </p>
+      <Button
+        type="button"
+        className="bg-muted text-foreground"
+        disabled={loading}
+        onClick={onRetry}
+      >
+        Try again
+      </Button>
+    </div>
+  );
+}
+
+function canShowLoadedSection(loading: boolean, error: string | null, hasData: boolean) {
+  return hasData || (!loading && !error);
 }
 
 export function RepositoryDetailsPage() {
@@ -256,8 +231,33 @@ export function RepositoryDetailsPage() {
     }
   }, [periodParam, id, period, setPeriod]);
   const { showServicePaths, setShowServicePaths } = useServicePaths(id);
-  const [repo, setRepo] = useState<Repository | null>(null);
+  const {
+    repository: repo,
+    error: repoError,
+    loading: repoLoading,
+    reload: reloadRepo,
+  } = useRepositoryCard(id);
   const modules = repositoryModules(repo);
+  const cardReady = Boolean(repo && id && String(repo.id) === id);
+  const {
+    traffic,
+    error: trafficError,
+    loading: trafficLoading,
+    reload: reloadTraffic,
+  } = useRepositoryTraffic(id, period, showServicePaths, cardReady && modules.traffic);
+  const {
+    visibility,
+    error: searchError,
+    loading: searchLoading,
+    reload: reloadSearch,
+  } = useRepositorySearch(id, cardReady && modules.search);
+  const {
+    plainTopics,
+    languageTopics,
+    error: topicsError,
+    loading: topicsLoading,
+    reload: reloadTopics,
+  } = useRepositoryTopics(id, cardReady && modules.topics);
   const repoBase = repo
     ? repoPath(repo.owner.login, repo.name)
     : owner && repositoryName
@@ -268,8 +268,6 @@ export function RepositoryDetailsPage() {
     tab === "topics"
       ? resolveVisibleScope(scopeQuery, storedScope, Boolean(repo?.language))
       : "all";
-  const [traffic, setTraffic] = useState<RepositoryTraffic | null>(null);
-  const [loading, setLoading] = useState(true);
 
   if (resolveKey !== seenResolveKey) {
     setSeenResolveKey(resolveKey);
@@ -279,8 +277,6 @@ export function RepositoryDetailsPage() {
     } else {
       setResolvedId(undefined);
       setResolveError(null);
-      setRepo(null);
-      setLoading(true);
     }
   }
 
@@ -298,16 +294,12 @@ export function RepositoryDetailsPage() {
       .catch((err: Error) => {
         if (!cancelled) {
           setResolveError(err.message);
-          setLoading(false);
         }
       });
     return () => {
       cancelled = true;
     };
   }, [idParam, owner, repositoryName]);
-  const [visibility, setVisibility] = useState<SearchHistory[]>([]);
-  const [plainTopics, setPlainTopics] = useState<TopicHistory[]>([]);
-  const [languageTopics, setLanguageTopics] = useState<TopicHistory[]>([]);
   const topicsVisibility = scope === "language" ? languageTopics : plainTopics;
   const knownTopics = [...plainTopics, ...languageTopics].filter(
     (item, index, list) =>
@@ -315,7 +307,7 @@ export function RepositoryDetailsPage() {
   );
   const [queryText, setQueryText] = useState("");
   const [queryError, setQueryError] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [tokenState, setTokenState] = useState<TokenState | null>(null);
 
   useEffect(() => {
@@ -334,8 +326,6 @@ export function RepositoryDetailsPage() {
   }, [repo?.accessible, repo?.trafficPermissionMissing]);
   const [trafficSeries, setTrafficSeries] = useState("Visitors");
   const [statsSeries, setStatsSeries] = useState("Stars");
-  const requestVersion = useRef(0);
-  const loadAbortRef = useRef<AbortController | null>(null);
   const [runningQueryId, setRunningQueryId] = useState<number | null>(null);
   const [runningAll, setRunningAll] = useState(false);
   const [healthScrollRequest, setHealthScrollRequest] = useState(0);
@@ -418,90 +408,52 @@ export function RepositoryDetailsPage() {
     }
   }, [tab, repo, id, scopeQuery, setSearchParams, scopeChoice]);
 
-  const beginDetailsLoad = useCallback(() => {
-    const version = ++requestVersion.current;
-    loadAbortRef.current?.abort();
-    const abort = new AbortController();
-    loadAbortRef.current = abort;
-    return { version, abort };
-  }, []);
-
-  const followDetailsLoad = useCallback(
-    (version: number, abort: AbortController): Promise<void> => {
-      if (!id) {
-        return Promise.resolve();
-      }
-      return bindDetailsBundleRequest(
-        fetchRepositoryDetailsBundle(id, period, showServicePaths, abort.signal),
-        {
-          version,
-          getVersion: () => requestVersion.current,
-          signal: abort.signal,
-          onSuccess: (bundle) => {
-            setError(null);
-            setRepo(bundle.repository);
-            setTraffic(bundle.traffic);
-            setVisibility(bundle.search);
-            setPlainTopics(bundle.plainTopics);
-            setLanguageTopics(bundle.languageTopics);
-          },
-          onError: (message) => setError(message),
-          onSettled: () => setLoading(false),
-        },
-      );
-    },
-    [id, period, showServicePaths, setRepo],
-  );
-
-  const load = useCallback((): Promise<void> => {
-    if (!id) {
-      return Promise.resolve();
+  const reloadAll = useCallback(() => {
+    void reloadRepo();
+    if (cardReady && modules.traffic) {
+      void reloadTraffic();
     }
-    const { version, abort } = beginDetailsLoad();
-    return followDetailsLoad(version, abort);
-  }, [id, beginDetailsLoad, followDetailsLoad]);
+    if (cardReady && modules.search) {
+      void reloadSearch();
+    }
+    if (cardReady && modules.topics) {
+      void reloadTopics();
+    }
+  }, [
+    cardReady,
+    modules.search,
+    modules.topics,
+    modules.traffic,
+    reloadRepo,
+    reloadSearch,
+    reloadTopics,
+    reloadTraffic,
+  ]);
 
   useEffect(() => {
     function onCollected() {
-      void load();
+      reloadAll();
     }
     window.addEventListener("repos-collected", onCollected);
     return () => window.removeEventListener("repos-collected", onCollected);
-  }, [load]);
+  }, [reloadAll]);
 
   useEffect(() => {
     const fromQuery = searchParams.get("focus") === "health";
     const fromClick = healthScrollRequest !== lastHandledHealthScroll.current;
-    if (loading || tab !== "overview" || (!fromQuery && !fromClick)) {
+    if (repoLoading || tab !== "overview" || (!fromQuery && !fromClick)) {
       return;
     }
     document.getElementById("repository-health")?.scrollIntoView({ block: "start" });
     lastHandledHealthScroll.current = healthScrollRequest;
-  }, [healthScrollRequest, tab, loading, searchParams]);
+  }, [healthScrollRequest, tab, repoLoading, searchParams]);
 
   const [seenLoadId, setSeenLoadId] = useState(id);
   if (id !== seenLoadId) {
     setSeenLoadId(id);
-    setLoading(true);
-    setError(null);
-    setRepo(null);
-    setTraffic(null);
-    setVisibility([]);
-    setPlainTopics([]);
-    setLanguageTopics([]);
+    setActionError(null);
+    setQueryError(null);
   }
-  useEffect(() => {
-    if (!id) {
-      return;
-    }
-    const { version, abort } = beginDetailsLoad();
-    void followDetailsLoad(version, abort);
-    return () => {
-      requestVersion.current += 1;
-      // Cancel the current in-flight request, including one started by repos-collected.
-      loadAbortRef.current?.abort();
-    };
-  }, [id, beginDetailsLoad, followDetailsLoad]);
 
   const runStatus = traffic?.lastCollection?.status;
   const runActive = runStatus === "RUNNING" || runStatus === "PLANNED";
@@ -531,10 +483,18 @@ export function RepositoryDetailsPage() {
       return;
     }
     const timer = window.setInterval(() => {
-      void load().catch(() => undefined);
+      if (runActive) {
+        void reloadTraffic().catch(() => undefined);
+      }
+      if (searchActive) {
+        void reloadSearch().catch(() => undefined);
+      }
+      if (topicsActive) {
+        void reloadTopics().catch(() => undefined);
+      }
     }, 2500);
     return () => window.clearInterval(timer);
-  }, [runActive, searchActive, topicsActive, load]);
+  }, [runActive, searchActive, topicsActive, reloadTraffic, reloadSearch, reloadTopics]);
 
   async function createQuery() {
     if (!allowMutations || !id) {
@@ -555,7 +515,7 @@ export function RepositoryDetailsPage() {
       });
       setQueryText("");
       setQueryError(null);
-      await load();
+      await reloadSearch();
     } catch (err) {
       setQueryError((err as Error).message);
     }
@@ -568,7 +528,7 @@ export function RepositoryDetailsPage() {
     setRunningQueryId(queryId);
     try {
       await api(`/api/v1/search-queries/${queryId}/run`, { method: "POST" });
-      await load();
+      await reloadSearch();
     } finally {
       setRunningQueryId(null);
     }
@@ -588,13 +548,21 @@ export function RepositoryDetailsPage() {
     setRunningAll(true);
     try {
       await api(`/api/v1/repositories/${id}/search-queries/run`, { method: "POST" });
-      await load();
+      await reloadSearch();
     } catch (err) {
       setQueryError((err as Error).message);
     } finally {
       setRunningAll(false);
     }
-  }, [allowMutations, id, runningQueryId, runningAll, searchActive, visibility.length, load]);
+  }, [
+    allowMutations,
+    id,
+    runningQueryId,
+    runningAll,
+    searchActive,
+    visibility.length,
+    reloadSearch,
+  ]);
 
   async function runTopicWatch(watchId: number) {
     if (!allowMutations || runningQueryId != null || runningAll || topicsActive) {
@@ -603,7 +571,7 @@ export function RepositoryDetailsPage() {
     setRunningQueryId(watchId);
     try {
       await api(`/api/v1/topic-watches/${watchId}/run`, { method: "POST" });
-      await load();
+      await reloadTopics();
     } finally {
       setRunningQueryId(null);
     }
@@ -621,13 +589,14 @@ export function RepositoryDetailsPage() {
       return;
     }
     setRunningAll(true);
+    setActionError(null);
     try {
       await api(`/api/v1/repositories/${id}/topic-watches/run?scope=${scope}`, {
         method: "POST",
       });
-      await load();
+      await reloadTopics();
     } catch (err) {
-      setError((err as Error).message);
+      setActionError((err as Error).message);
     } finally {
       setRunningAll(false);
     }
@@ -639,15 +608,19 @@ export function RepositoryDetailsPage() {
     topicsActive,
     topicsVisibility.length,
     scope,
-    load,
+    reloadTopics,
   ]);
 
   useEffect(() => {
     if (!setRunAll) return;
+    const sectionBlocked =
+      tab === "search"
+        ? Boolean(searchError) || searchLoading
+        : Boolean(topicsError) || topicsLoading || Boolean(actionError);
     if (
       !allowMutations ||
-      loading ||
-      error ||
+      repoLoading ||
+      sectionBlocked ||
       String(repo?.id) !== id ||
       (tab !== "search" && tab !== "topics")
     ) {
@@ -666,8 +639,12 @@ export function RepositoryDetailsPage() {
   }, [
     setRunAll,
     allowMutations,
-    loading,
-    error,
+    repoLoading,
+    searchError,
+    searchLoading,
+    topicsError,
+    topicsLoading,
+    actionError,
     repo?.id,
     id,
     tab,
@@ -692,19 +669,19 @@ export function RepositoryDetailsPage() {
         repoSearchChartId(id),
         visibility.filter((item) => item.query.id !== queryId).map((item) => String(item.query.id)),
       );
-      await load();
+      await reloadSearch();
     } catch (err) {
-      setError((err as Error).message);
+      setActionError((err as Error).message);
     }
   }
 
   if (resolveError) {
     return <p className="text-red-600">{resolveError}</p>;
   }
-  if (error) {
-    return <p className="text-red-600">{error}</p>;
-  }
-  if (loading || !repo) {
+  if (!repo) {
+    if (repoError) {
+      return <p className="text-red-600">{repoError}</p>;
+    }
     return (
       <div className="space-y-4">
         <div className="space-y-3">
@@ -888,6 +865,9 @@ export function RepositoryDetailsPage() {
           </div>
         )}
       </div>
+      {(repoError || actionError) && (
+        <p className="text-red-600">{repoError ?? actionError}</p>
+      )}
       {tab === "overview" && (
         <Overview
           repo={repo}
@@ -900,18 +880,31 @@ export function RepositoryDetailsPage() {
       {tab === "growth-events" && modules.growthEvents && (
         <GrowthEventsTab repositoryId={repo.id} period={period} />
       )}
-      {tab === "traffic" && modules.traffic && traffic && (
-        <TrafficPanel
-          selectedMobileSeries={trafficSeries}
-          onMobileSeriesChange={setTrafficSeries}
-          repositoryId={repo.id}
-          repoBase={repoBase}
-          traffic={traffic}
-          period={period}
-          showServicePaths={showServicePaths}
-          onShowServicePathsChange={setShowServicePaths}
-          showGrowthEvents={modules.growthEvents}
-        />
+      {tab === "traffic" && modules.traffic && (
+        <div className="space-y-3">
+          <DetailSectionStatus
+            loading={trafficLoading}
+            error={trafficError}
+            hasData={Boolean(traffic)}
+            loadingLabel="Loading traffic…"
+            onRetry={() => {
+              void reloadTraffic();
+            }}
+          />
+          {traffic ? (
+            <TrafficPanel
+              selectedMobileSeries={trafficSeries}
+              onMobileSeriesChange={setTrafficSeries}
+              repositoryId={repo.id}
+              repoBase={repoBase}
+              traffic={traffic}
+              period={period}
+              showServicePaths={showServicePaths}
+              onShowServicePathsChange={setShowServicePaths}
+              showGrowthEvents={modules.growthEvents}
+            />
+          ) : null}
+        </div>
       )}
       {tab === "stats" && modules.stats && (
         <RepositoryStatsPanel
@@ -922,45 +915,75 @@ export function RepositoryDetailsPage() {
         />
       )}
       {tab === "topics" && modules.topics && (
-        <TopicsPanel
-          repositoryId={repo.id}
-          repoBase={repoBase}
-          language={repo.language}
-          scope={scope}
-          period={period}
-          visibility={topicsVisibility}
-          knownTopics={knownTopics}
-          runningQueryId={runningQueryId}
-          runningAll={runningAll}
-          allowMutations={allowMutations}
-          showGrowthEvents={modules.growthEvents}
-          onRun={(watchId) => {
-            void runTopicWatch(watchId);
-          }}
-        />
+        <div className="space-y-3">
+          <DetailSectionStatus
+            loading={topicsLoading}
+            error={topicsError}
+            hasData={topicsVisibility.length > 0 || knownTopics.length > 0}
+            loadingLabel="Loading topics visibility…"
+            onRetry={() => {
+              void reloadTopics();
+            }}
+          />
+          {canShowLoadedSection(
+            topicsLoading,
+            topicsError,
+            topicsVisibility.length > 0 || knownTopics.length > 0,
+          ) ? (
+            <TopicsPanel
+              repositoryId={repo.id}
+              repoBase={repoBase}
+              language={repo.language}
+              scope={scope}
+              period={period}
+              visibility={topicsVisibility}
+              knownTopics={knownTopics}
+              runningQueryId={runningQueryId}
+              runningAll={runningAll}
+              allowMutations={allowMutations}
+              showGrowthEvents={modules.growthEvents}
+              onRun={(watchId) => {
+                void runTopicWatch(watchId);
+              }}
+            />
+          ) : null}
+        </div>
       )}
       {tab === "search" && modules.search && (
-        <SearchPanel
-          repositoryId={repo.id}
-          repoBase={repoBase}
-          period={period}
-          visibility={visibility}
-          queryText={queryText}
-          setQueryText={(value) => {
-            setQueryText(value);
-            setQueryError(null);
-          }}
-          queryError={queryError}
-          runningQueryId={runningQueryId}
-          runningAll={runningAll}
-          allowMutations={allowMutations}
-          showGrowthEvents={modules.growthEvents}
-          onCreate={() => void createQuery()}
-          onRun={(queryId) => {
-            void runQuery(queryId);
-          }}
-          onDelete={(queryId) => void deleteQuery(queryId)}
-        />
+        <div className="space-y-3">
+          <DetailSectionStatus
+            loading={searchLoading}
+            error={searchError}
+            hasData={visibility.length > 0}
+            loadingLabel="Loading search visibility…"
+            onRetry={() => {
+              void reloadSearch();
+            }}
+          />
+          {canShowLoadedSection(searchLoading, searchError, visibility.length > 0) ? (
+            <SearchPanel
+              repositoryId={repo.id}
+              repoBase={repoBase}
+              period={period}
+              visibility={visibility}
+              queryText={queryText}
+              setQueryText={(value) => {
+                setQueryText(value);
+                setQueryError(null);
+              }}
+              queryError={queryError}
+              runningQueryId={runningQueryId}
+              runningAll={runningAll}
+              allowMutations={allowMutations}
+              showGrowthEvents={modules.growthEvents}
+              onCreate={() => void createQuery()}
+              onRun={(queryId) => {
+                void runQuery(queryId);
+              }}
+              onDelete={(queryId) => void deleteQuery(queryId)}
+            />
+          ) : null}
+        </div>
       )}
     </div>
   );
