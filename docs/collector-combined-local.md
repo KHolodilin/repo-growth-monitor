@@ -12,11 +12,15 @@ PostgreSQL holds **only** the product database (`repogrowth`). There is no colle
 
 ```sh
 python deploy/prepare-combined-local.py
-docker compose up -d --build
+docker compose -f docker-compose.yml --env-file tmp/env.combined-local.secrets.env up -d --build
 python deploy/bootstrap-combined-local.py
 ```
 
-Provide collector secrets via `deploy/tmp/collector-runtime.local.yml` (see `deploy/collector-runtime.example.yml`).
+`prepare-combined-local.py` writes vault/orchestration JSON into `tmp/env.combined-local.secrets.env`
+(`RGM_SPRING_APPLICATION_JSON` / `COLLECTOR_SPRING_APPLICATION_JSON`). Compose passes those as
+`SPRING_APPLICATION_JSON` — no `docker-compose.override.yml` file mounts.
+Pretty-printed copies under `deploy/tmp/*-runtime.local.yml` remain for inspection only
+(see `deploy/collector-runtime.example.yml`).
 `stop_grace_period: 30s` matches Spring `server.shutdown=graceful` / `spring.lifecycle.timeout-per-shutdown-phase`.
 
 ## Smoke

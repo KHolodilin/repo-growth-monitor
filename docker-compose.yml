@@ -55,6 +55,8 @@ services:
       AUTH_OIDC_REDIRECT_URI: ${AUTH_OIDC_REDIRECT_URI:-}
       SPRINGDOC_API_DOCS_ENABLED: ${SPRINGDOC_API_DOCS_ENABLED:-true}
       SPRINGDOC_SWAGGER_UI_ENABLED: ${SPRINGDOC_SWAGGER_UI_ENABLED:-true}
+      # Vault + orchestration (and other Spring knobs) — pass JSON via env, not file mounts.
+      SPRING_APPLICATION_JSON: ${RGM_SPRING_APPLICATION_JSON:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -73,6 +75,7 @@ services:
       APP_TIMEZONE: ${APP_TIMEZONE:-UTC}
       COLLECTOR_RUNTIME_ENABLED: "true"
       SERVER_SHUTDOWN: graceful
+      SPRING_APPLICATION_JSON: ${COLLECTOR_SPRING_APPLICATION_JSON:-}
     depends_on:
       repo-growth-monitor:
         condition: service_started
