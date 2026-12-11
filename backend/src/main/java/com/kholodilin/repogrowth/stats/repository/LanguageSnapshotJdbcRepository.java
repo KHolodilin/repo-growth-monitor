@@ -68,11 +68,16 @@ public class LanguageSnapshotJdbcRepository implements LanguageSnapshotRepositor
                           RETURNING id
                           """,
                           new String[] {"id"});
-                  ps.setLong(1, repositoryId);
-                  ps.setString(2, observationId);
-                  ps.setTimestamp(3, Timestamp.from(observedAt));
-                  ps.setBoolean(4, empty);
-                  return ps;
+                  try {
+                    ps.setLong(1, repositoryId);
+                    ps.setString(2, observationId);
+                    ps.setTimestamp(3, Timestamp.from(observedAt));
+                    ps.setBoolean(4, empty);
+                    return ps;
+                  } catch (SQLException ex) {
+                    ps.close();
+                    throw ex;
+                  }
                 },
                 key);
     if (inserted == 0) {
