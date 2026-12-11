@@ -376,6 +376,48 @@ class CollectorProtocolTest {
   }
 
   @Test
+  void languageBytesObservationDistinguishesEmptyFromMissingAndRejectsInvalidRows() {
+    var java = new LanguageBytes("Java", 0L);
+    var python = new LanguageBytes("Python", 12L);
+    assertThat(java.language()).isEqualTo("Java");
+    assertThat(java.bytes()).isZero();
+    assertThatThrownBy(() -> new LanguageBytes(" ", 1L))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("language");
+    assertThatThrownBy(() -> new LanguageBytes("Java", -1L))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("bytes");
+
+    var empty = LanguageBytesObservation.empty();
+    assertThat(empty.isEmpty()).isTrue();
+    assertThat(empty.entries()).isEmpty();
+    assertThat(new LanguageBytesObservation(null).entries()).isEmpty();
+
+    var observed = new LanguageBytesObservation(List.of(java, python));
+    assertThat(observed.isEmpty()).isFalse();
+    assertThat(observed.entries()).containsExactly(java, python);
+    assertThatThrownBy(
+            () -> new LanguageBytesObservation(List.of(java, new LanguageBytes("Java", 9L))))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("duplicate language");
+    assertThatThrownBy(() -> new LanguageBytesObservation(Arrays.asList(java, null)))
+        .isInstanceOf(NullPointerException.class);
+
+    var withLanguages =
+        new Snapshot(
+            at, true, Map.of(), null, List.of(), List.of(), List.of(), null, null, null, List.of(),
+            null, null, null, null, false, false, false, null, List.of(), List.of(), List.of(),
+            List.of(), null, null, 0, List.of(), observed, null);
+    assertThat(withLanguages.languages()).isEqualTo(observed);
+    assertThat(
+            Snapshot.of(at, true, Map.of(), null, List.of(), List.of(), List.of(), null, null)
+                .languages())
+        .isNull();
+    assertThat(mapper.readValue(mapper.writeValueAsString(withLanguages), Snapshot.class))
+        .isEqualTo(withLanguages);
+  }
+
+  @Test
   void observationRecordsCoverValidationHelpersAndAccessCheck() {
     var owner =
         new OwnerObservation("1", "Owner", "User", "https://avatar", "https://github.com/Owner");
