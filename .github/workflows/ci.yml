@@ -38,6 +38,9 @@ jobs:
           distribution: temurin
           cache: maven
 
+      - name: Retry Maven Central HTTP 429
+        run: bash .github/scripts/ci-install-mvn-retry.sh
+
       - name: Fast checks (Spotless + Checkstyle)
         run: mvn -B -ntp -Pfull spotless:check checkstyle:check
 
@@ -140,6 +143,9 @@ jobs:
           distribution: temurin
           cache: maven
 
+      - name: Retry Maven Central HTTP 429
+        run: bash .github/scripts/ci-install-mvn-retry.sh
+
       - name: Download OWASP database snapshot
         env:
           GH_TOKEN: ${{ github.token }}
@@ -219,6 +225,9 @@ jobs:
           distribution: temurin
           cache: maven
 
+      - name: Retry Maven Central HTTP 429
+        run: bash .github/scripts/ci-install-mvn-retry.sh
+
       - name: Install Parent POM and shared-resources
         run: |
           mvn -B -ntp -N install:install-file \
@@ -297,6 +306,9 @@ jobs:
           java-version: "25"
           distribution: temurin
           cache: maven
+
+      - name: Retry Maven Central HTTP 429
+        run: bash .github/scripts/ci-install-mvn-retry.sh
 
       - name: Verify Docker is available
         run: docker info
@@ -412,6 +424,9 @@ jobs:
           java-version: "25"
           distribution: temurin
           cache: maven
+
+      - name: Retry Maven Central HTTP 429
+        run: bash .github/scripts/ci-install-mvn-retry.sh
 
       - name: Download OWASP database snapshot
         env:
@@ -548,6 +563,9 @@ jobs:
           java-version: "25"
           distribution: temurin
           cache: maven
+
+      - name: Retry Maven Central HTTP 429
+        run: bash .github/scripts/ci-install-mvn-retry.sh
 
       - name: Set up Node 26
         uses: actions/setup-node@v7
@@ -729,6 +747,9 @@ jobs:
           java-version: "25"
           distribution: temurin
           cache: maven
+
+      - name: Retry Maven Central HTTP 429
+        run: bash .github/scripts/ci-install-mvn-retry.sh
 
       - name: Build quality-metrics tool
         run: mvn -B -ntp -f tools/quality-metrics/pom.xml -q package
