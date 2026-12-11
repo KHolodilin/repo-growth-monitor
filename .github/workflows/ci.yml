@@ -210,7 +210,8 @@ jobs:
 
   demo-seed:
     runs-on: ubuntu-latest
-    needs: prepare-java
+    # Wait for collector-contracts so two Maven-heavy jobs do not hammer Central together.
+    needs: [prepare-java, collector-contracts]
     outputs:
       conclusion: ${{ steps.conclude.outputs.conclusion }}
       duration-seconds: ${{ steps.verify.outputs.duration-seconds }}

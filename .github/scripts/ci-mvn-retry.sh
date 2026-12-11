@@ -23,8 +23,8 @@ if [[ -z "${real}" ]]; then
   exit 127
 fi
 
-attempts="${MVN_429_ATTEMPTS:-8}"
-delay="${MVN_429_DELAY_SECONDS:-20}"
+attempts="${MVN_429_ATTEMPTS:-10}"
+delay="${MVN_429_DELAY_SECONDS:-30}"
 log="$(mktemp)"
 trap 'rm -f "${log}"' EXIT
 
@@ -50,7 +50,7 @@ for ((i = 1; i <= attempts; i++)); do
   echo "Maven Central 429, retry ${i}/${attempts} in ${delay}s" >&2
   sleep "${delay}"
   delay=$((delay * 2))
-  if [[ "${delay}" -gt 120 ]]; then
-    delay=120
+  if [[ "${delay}" -gt 180 ]]; then
+    delay=180
   fi
 done
