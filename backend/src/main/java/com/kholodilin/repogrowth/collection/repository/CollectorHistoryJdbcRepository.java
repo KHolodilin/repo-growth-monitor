@@ -43,7 +43,7 @@ public class CollectorHistoryJdbcRepository implements CollectorHistoryStore {
 
   public long ensureLegacyRun(long repositoryId, LocalDate businessDate) {
     return jdbc.queryForObject(
-        "INSERT INTO collection_run(repository_id,business_date,status,planned_jobs) VALUES (?,?,'RUNNING',5) ON CONFLICT(repository_id,business_date) DO UPDATE SET planned_jobs=greatest(collection_run.planned_jobs,5) RETURNING id",
+        "INSERT INTO collection_run(repository_id,business_date,status,planned_jobs) VALUES (?,?,'RUNNING',6) ON CONFLICT(repository_id,business_date) DO UPDATE SET planned_jobs=greatest(collection_run.planned_jobs,6) RETURNING id",
         Long.class,
         repositoryId,
         businessDate);

@@ -4,6 +4,7 @@ import com.kholodilin.repogrowth.badges.model.BadgeFormat;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.BadgeConfig;
+import com.kholodilin.repogrowth.badges.model.config.MostUsedLanguagesConfig;
 import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
 import com.kholodilin.repogrowth.badges.model.config.ProfileBadgeConfig;
 import com.kholodilin.repogrowth.badges.model.config.RepositoryBadgeConfig;
@@ -90,6 +91,10 @@ public final class BadgeConfigCodec {
               bool(node, "showPortfolioTotal", true),
               bool(node, "showComparisonBars", true));
       case VIEW_COUNTER -> new ViewCounterConfig(text(node, "label", "Profile views"));
+      case MOST_USED_LANGUAGES ->
+          new MostUsedLanguagesConfig(
+              intVal(node, "count", MostUsedLanguagesConfig.DEFAULT_COUNT),
+              bool(node, "showOwner", true));
     };
   }
 
@@ -100,6 +105,7 @@ public final class BadgeConfigCodec {
       case PORTFOLIO_GROWTH -> PortfolioGrowthConfig.defaults();
       case TOP_REPOSITORIES -> TopRepositoriesConfig.defaults();
       case VIEW_COUNTER -> ViewCounterConfig.defaults();
+      case MOST_USED_LANGUAGES -> MostUsedLanguagesConfig.defaults();
     };
   }
 
@@ -142,6 +148,10 @@ public final class BadgeConfigCodec {
         map.put("showComparisonBars", c.showComparisonBars());
       }
       case ViewCounterConfig c -> map.put("label", c.label());
+      case MostUsedLanguagesConfig c -> {
+        map.put("count", c.count());
+        map.put("showOwner", c.showOwner());
+      }
     }
     return map;
   }

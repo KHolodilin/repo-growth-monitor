@@ -212,6 +212,7 @@ class CollectContentProofIT extends AbstractPostgresTest {
             null,
             0,
             List.of(),
+            null,
             null);
     ResultDelivery delivery =
         new ResultDelivery(

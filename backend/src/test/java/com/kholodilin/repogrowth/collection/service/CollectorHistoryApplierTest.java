@@ -28,12 +28,15 @@ import com.kholodilin.repogrowth.credentials.service.DiscoveredRepositoryCredent
 import com.kholodilin.repogrowth.credentials.service.OwnerGitHubAccessService;
 import com.kholodilin.repogrowth.events.service.GrowthEventApply;
 import com.kholodilin.repogrowth.search.service.SearchRankApply;
+import com.kholodilin.repogrowth.stats.service.LanguageSnapshotApply;
 import com.kholodilin.repogrowth.stats.service.StatsSnapshotApply;
 import com.kholodilin.repogrowth.topics.service.TopicRankApply;
 import com.kholodilin.repogrowth.topics.service.TopicWatchSync;
 import com.kholodilin.repogrowth.traffic.service.TrafficSnapshotApply;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -53,6 +56,7 @@ class CollectorHistoryApplierTest {
   private StatsSnapshotApply stats;
   private TopicWatchSync watches;
   private GrowthEventApply growthEvents;
+  private LanguageSnapshotApply languages;
   private SearchRankApply searchRanks;
   private TopicRankApply topicRanks;
   private CollectorHistoryApplier applier;
@@ -69,6 +73,7 @@ class CollectorHistoryApplierTest {
     stats = mock(StatsSnapshotApply.class);
     watches = mock(TopicWatchSync.class);
     growthEvents = mock(GrowthEventApply.class);
+    languages = mock(LanguageSnapshotApply.class);
     searchRanks = mock(SearchRankApply.class);
     topicRanks = mock(TopicRankApply.class);
     ownerAccess = mock(OwnerGitHubAccessService.class);
@@ -78,7 +83,7 @@ class CollectorHistoryApplierTest {
     DiscoveryResultApplier discovery =
         new DiscoveryResultApplier(catalog, mock(PublicationService.class), discoveredCredentials);
     SuccessfulCollectionDispatcher success =
-        new SuccessfulCollectionDispatcher(discovery, growthEvents);
+        new SuccessfulCollectionDispatcher(discovery, growthEvents, languages);
     @SuppressWarnings("unchecked")
     ObjectProvider<OwnerGitHubAccessService> ownerProvider = mock(ObjectProvider.class);
     when(ownerProvider.getIfAvailable()).thenReturn(ownerAccess);
@@ -95,6 +100,8 @@ class CollectorHistoryApplierTest {
             catalog,
             traffic,
             stats,
+            languages,
+            Clock.fixed(NOW, ZoneOffset.UTC),
             watches,
             searchRanks,
             topicRanks,
@@ -367,6 +374,7 @@ class CollectorHistoryApplierTest {
         null,
         0,
         List.of(),
+        null,
         null);
   }
 

@@ -203,6 +203,7 @@ class AssignedTaskCollectionServiceTest {
     DiscoveryTaskCollector discovery = new DiscoveryTaskCollector(checkpoint, github);
     AccessCheckCollector access = new AccessCheckCollector(checkpoint, github);
     TrafficTaskCollector traffic = new TrafficTaskCollector(checkpoint, github);
+    LanguagesTaskCollector languages = new LanguagesTaskCollector(checkpoint, github);
     PopularSourcesTaskCollector popular = new PopularSourcesTaskCollector(checkpoint, github);
     SearchTaskCollector searches = new SearchTaskCollector(checkpoint, github);
     CollectionSnapshotAssembler assembler = new CollectionSnapshotAssembler(checkpoint);
@@ -213,6 +214,7 @@ class AssignedTaskCollectionServiceTest {
         .put(TaskType.DISCOVER_REPOSITORIES, discovery::collect)
         .put(TaskType.CHECK_GITHUB_ACCESS, access::collect)
         .put(TaskType.TRAFFIC, traffic::collect)
+        .put(TaskType.LANGUAGES, languages::collect)
         .put(TaskType.REFERRERS, popular::collect)
         .put(TaskType.POPULAR_PATHS, popular::collect)
         .put(TaskType.SEARCH_QUERY, searches::collect)

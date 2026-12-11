@@ -2,6 +2,7 @@ package com.kholodilin.repogrowth.badges.model;
 
 import com.kholodilin.repogrowth.badges.model.config.BadgeConfig;
 import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
+import com.kholodilin.repogrowth.badges.model.render.MostUsedLanguagesData;
 import com.kholodilin.repogrowth.badges.model.render.TopRepoItem;
 import com.kholodilin.repogrowth.common.model.period.Period;
 import java.util.EnumMap;
@@ -18,6 +19,7 @@ public final class SnapshotBuffers {
   public Long portfolioGained;
   public List<TopRepoItem> top = List.of();
   public int topScopeCount;
+  public MostUsedLanguagesData languages = MostUsedLanguagesData.empty();
 
   public BadgeMetricsSnapshot toSnapshot(
       BadgeType type,
@@ -43,6 +45,7 @@ public final class SnapshotBuffers {
         top,
         topScopeCount,
         profileViews,
-        publicProjection);
+        publicProjection,
+        languages);
   }
 }

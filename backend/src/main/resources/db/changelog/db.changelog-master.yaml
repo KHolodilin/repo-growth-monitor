@@ -65,3 +65,5 @@ databaseChangeLog:
       file: db/changelog/032-drop-membership-tracking.yaml
   - include:
       file: db/changelog/033-repository-publication-tabs.yaml
+  - include:
+      file: db/changelog/034-repository-language-snapshot.yaml

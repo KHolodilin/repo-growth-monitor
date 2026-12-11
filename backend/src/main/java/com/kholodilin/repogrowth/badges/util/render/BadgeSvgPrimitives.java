@@ -10,6 +10,15 @@ public final class BadgeSvgPrimitives {
 
   /** Opening {@code <svg>} root plus rounded card background/border rect. */
   public static String openCard(int width, int height, int rx, String background, String border) {
+    return openCard(width, height, rx, background, border, null, null);
+  }
+
+  /**
+   * Same as {@link #openCard(int, int, int, String, String)} with accessible {@code <title>} and
+   * {@code <desc>} as the first children of the root.
+   */
+  public static String openCard(
+      int width, int height, int rx, String background, String border, String title, String desc) {
     StringBuilder svg = new StringBuilder();
     svg.append(
             "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"")
@@ -21,6 +30,12 @@ public final class BadgeSvgPrimitives {
         .append(' ')
         .append(height)
         .append("\">");
+    if (title != null && !title.isBlank()) {
+      svg.append("<title>").append(SvgEscape.text(title)).append("</title>");
+    }
+    if (desc != null && !desc.isBlank()) {
+      svg.append("<desc>").append(SvgEscape.text(desc)).append("</desc>");
+    }
     svg.append("<rect x=\"0.5\" y=\"0.5\" width=\"")
         .append(width - 1)
         .append("\" height=\"")

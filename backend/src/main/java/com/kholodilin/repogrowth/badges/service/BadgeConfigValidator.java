@@ -5,12 +5,14 @@ import com.kholodilin.repogrowth.badges.model.BadgePeriods;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.BadgeConfig;
+import com.kholodilin.repogrowth.badges.model.config.MostUsedLanguagesConfig;
 import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
 import com.kholodilin.repogrowth.badges.model.config.ProfileBadgeConfig;
 import com.kholodilin.repogrowth.badges.model.config.RepositoryBadgeConfig;
 import com.kholodilin.repogrowth.badges.model.config.TopRepositoriesConfig;
 import com.kholodilin.repogrowth.badges.model.config.ViewCounterConfig;
 import com.kholodilin.repogrowth.badges.util.BadgeMetricsConfigValidator;
+import com.kholodilin.repogrowth.badges.util.BadgeMostUsedLanguagesConfigValidator;
 import com.kholodilin.repogrowth.badges.util.BadgeTopConfigValidator;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
@@ -102,6 +104,8 @@ public class BadgeConfigValidator {
       case TopRepositoriesConfig c ->
           BadgeTopConfigValidator.validate(c, ownerId, repositoryId, repositories);
       case ViewCounterConfig c -> validateViewCounter(repositoryId);
+      case MostUsedLanguagesConfig c ->
+          BadgeMostUsedLanguagesConfigValidator.validate(c, repositoryId);
     }
     publicationValidator.validate(type, config, ownerId, repositoryId);
   }

@@ -1,0 +1,9 @@
+databaseChangeLog:
+  - changeSet:
+      id: 034-repository-language-snapshot
+      author: rgm
+      changes:
+        - sqlFile:
+            path: 034-repository-language-snapshot.sql
+            relativeToChangelogFile: true
+            splitStatements: false

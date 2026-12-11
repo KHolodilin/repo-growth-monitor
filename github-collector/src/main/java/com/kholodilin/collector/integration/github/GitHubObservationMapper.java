@@ -5,6 +5,7 @@ import com.kholodilin.collector.model.github.CommunityFilesObservation;
 import com.kholodilin.collector.model.github.ContributorPage;
 import com.kholodilin.collector.model.github.ContributorTotal;
 import com.kholodilin.collector.model.github.IssuePage;
+import com.kholodilin.collector.model.github.LanguageBreakdown;
 import com.kholodilin.collector.model.github.PopularSources;
 import com.kholodilin.collector.model.github.PullPage;
 import com.kholodilin.collector.model.github.ReadmeObservation;
@@ -15,7 +16,9 @@ import com.kholodilin.collector.model.github.RepositoryPage;
 import com.kholodilin.collector.model.github.SearchObservation;
 import com.kholodilin.collector.model.github.SocialPreview;
 import com.kholodilin.collector.model.github.TrafficSeries;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -111,6 +114,33 @@ public final class GitHubObservationMapper {
 
   public TrafficSeries clones(JsonNode root) {
     return trafficSearch.clones(root);
+  }
+
+  /**
+   * Maps GitHub {@code GET /repos/{owner}/{repo}/languages} JSON object into a typed breakdown.
+   * Empty object → successful empty observation.
+   */
+  public LanguageBreakdown languages(JsonNode root) {
+    if (root == null || root.isNull() || !root.isObject()) {
+      throw new IllegalArgumentException("languages payload must be a JSON object");
+    }
+    if (root.isEmpty()) {
+      return LanguageBreakdown.empty();
+    }
+    Map<String, Long> bytes = new LinkedHashMap<>();
+    for (Map.Entry<String, JsonNode> field : root.properties()) {
+      JsonNode value = field.getValue();
+      if (value == null || !value.isIntegralNumber()) {
+        throw new IllegalArgumentException("language bytes must be integers: " + field.getKey());
+      }
+      long amount = value.asLong();
+      if (amount < 0) {
+        throw new IllegalArgumentException(
+            "language bytes must not be negative: " + field.getKey());
+      }
+      bytes.put(field.getKey(), amount);
+    }
+    return new LanguageBreakdown(bytes);
   }
 
   public PopularSources referrers(JsonNode data) {

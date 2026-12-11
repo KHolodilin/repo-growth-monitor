@@ -245,6 +245,7 @@ class CollectorProtocolTest {
             null,
             0,
             List.of(new EventObservation("event1", "RELEASE", at, "Release", null, null)),
+            null,
             null);
     var result =
         new ResultDelivery(
@@ -356,6 +357,7 @@ class CollectorProtocolTest {
             null,
             0,
             null,
+            null,
             null);
     assertThat(snapshot.discoveredRepositories()).isEmpty();
     assertThat(snapshot.issues()).isEmpty();
@@ -368,7 +370,7 @@ class CollectorProtocolTest {
             new Snapshot(
                 at, true, Map.of(), null, List.of(), List.of(), List.of(), null, null, null,
                 List.of(), null, null, null, null, false, false, false, null, List.of(), List.of(),
-                List.of(), List.of(), null, null, -1, List.of(), null))
+                List.of(), List.of(), null, null, -1, List.of(), null, null))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("sourceWindowPages");
   }

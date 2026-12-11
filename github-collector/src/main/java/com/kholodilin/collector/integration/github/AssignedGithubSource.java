@@ -6,6 +6,7 @@ import com.kholodilin.collector.model.github.CommunityFilesObservation;
 import com.kholodilin.collector.model.github.ContributorPage;
 import com.kholodilin.collector.model.github.ContributorTotal;
 import com.kholodilin.collector.model.github.IssuePage;
+import com.kholodilin.collector.model.github.LanguageBreakdown;
 import com.kholodilin.collector.model.github.PopularSources;
 import com.kholodilin.collector.model.github.PullPage;
 import com.kholodilin.collector.model.github.ReadmeObservation;
@@ -55,6 +56,8 @@ public interface AssignedGithubSource {
   TrafficSeries views(String origin, JobRequest job);
 
   TrafficSeries clones(String origin, JobRequest job);
+
+  LanguageBreakdown languages(String origin, JobRequest job);
 
   PopularSources referrers(String origin, JobRequest job);
 

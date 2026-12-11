@@ -169,6 +169,7 @@ class GitHubAccessCheckMappingTest {
         null,
         0,
         List.of(),
+        null,
         new AccessCheckObservation(outcome, summary, 0, 0, true));
   }
 
@@ -201,6 +202,7 @@ class GitHubAccessCheckMappingTest {
         null,
         0,
         List.of(),
+        null,
         null);
   }
 }

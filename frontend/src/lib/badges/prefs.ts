@@ -16,6 +16,7 @@ export const BADGE_UI_TYPES = [
   "PORTFOLIO_GROWTH",
   "TOP_REPOSITORIES",
   "REPOSITORY",
+  "MOST_USED_LANGUAGES",
 ] as const satisfies readonly BadgeType[];
 
 export type BadgeUiType = (typeof BADGE_UI_TYPES)[number];

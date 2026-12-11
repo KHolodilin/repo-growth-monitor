@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobState;
+import com.kholodilin.collector.contracts.CollectorProtocol.LanguageBytes;
+import com.kholodilin.collector.contracts.CollectorProtocol.LanguageBytesObservation;
 import com.kholodilin.collector.contracts.CollectorProtocol.Metric;
 import com.kholodilin.collector.contracts.CollectorProtocol.Parameters;
 import com.kholodilin.collector.contracts.CollectorProtocol.RankedRepository;
@@ -207,6 +209,23 @@ class CollectorResultValidatorTest {
   }
 
   @Test
+  void languagesRequiresObservationAndRejectsNegativeBytes() {
+    var missing = snapshotWithLanguages(null);
+    assertThatThrownBy(() ->
+            CollectorResultValidator.validate(
+                delivery(missing, TaskType.LANGUAGES), languagesJob()))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("required");
+
+    var ok =
+        snapshotWithLanguages(
+            new LanguageBytesObservation(List.of(new LanguageBytes("TypeScript", 12L))));
+    assertThatCode(() ->
+            CollectorResultValidator.validate(delivery(ok, TaskType.LANGUAGES), languagesJob()))
+        .doesNotThrowAnyException();
+  }
+
+  @Test
   void validRankingsAndZeroMetricBoundsPass() {
     var rankings =
         Snapshot.of(
@@ -254,6 +273,21 @@ class CollectorResultValidatorTest {
         JOB,
         ATTEMPT,
         TaskType.STATS,
+        new RepositoryTarget("202", "owner", "repo"),
+        LocalDate.parse("2026-06-01"),
+        1,
+        Parameters.repository(),
+        "rgm-results",
+        AT.plusSeconds(3600));
+  }
+
+  private static JobRequest languagesJob() {
+    return new JobRequest(
+        VERSION,
+        UUID.randomUUID(),
+        JOB,
+        ATTEMPT,
+        TaskType.LANGUAGES,
         new RepositoryTarget("202", "owner", "repo"),
         LocalDate.parse("2026-06-01"),
         1,
@@ -338,6 +372,13 @@ class CollectorResultValidatorTest {
         null);
   }
 
+  private static Snapshot snapshotWithLanguages(LanguageBytesObservation languages) {
+    return new Snapshot(
+        AT, true, Map.of(), null, List.of(), List.of(), List.of(), null, null, null, List.of(),
+        null, null, null, null, false, false, false, null, List.of(), List.of(), List.of(),
+        List.of(), null, null, 0, List.of(), languages, null);
+  }
+
   private static Snapshot snapshotWithRepository(
       RepositoryObservation repository, Map<Metric, Long> metrics, List<String> contributors) {
     return new Snapshot(
@@ -368,6 +409,7 @@ class CollectorResultValidatorTest {
         null,
         0,
         List.of(),
+        null,
         null);
   }
 }

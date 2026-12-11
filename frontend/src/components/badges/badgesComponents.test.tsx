@@ -31,6 +31,7 @@ describe("badges components", () => {
       "Portfolio growth",
       "Top repositories",
       "Repository",
+      "Languages",
     ]);
     expect(container.firstElementChild).toHaveClass("bg-muted");
     expect(screen.queryByRole("tab", { name: "View counter" })).not.toBeInTheDocument();

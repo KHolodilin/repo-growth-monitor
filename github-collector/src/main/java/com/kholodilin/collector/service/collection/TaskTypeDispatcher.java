@@ -38,6 +38,7 @@ public final class TaskTypeDispatcher {
   private final DiscoveryTaskCollector discovery;
   private final AccessCheckCollector accessChecks;
   private final TrafficTaskCollector traffic;
+  private final LanguagesTaskCollector languages;
   private final PopularSourcesTaskCollector popularSources;
   private final SearchTaskCollector searches;
   private final Map<TaskType, Handler> handlers = new EnumMap<>(TaskType.class);
@@ -49,6 +50,7 @@ public final class TaskTypeDispatcher {
     this.discovery = null;
     this.accessChecks = null;
     this.traffic = null;
+    this.languages = null;
     this.popularSources = null;
     this.searches = null;
   }
@@ -63,6 +65,7 @@ public final class TaskTypeDispatcher {
     put(TaskType.DISCOVER_REPOSITORIES, discovery::collect);
     put(TaskType.CHECK_GITHUB_ACCESS, accessChecks::collect);
     put(TaskType.TRAFFIC, traffic::collect);
+    put(TaskType.LANGUAGES, languages::collect);
     put(TaskType.REFERRERS, popularSources::collect);
     put(TaskType.POPULAR_PATHS, popularSources::collect);
     put(TaskType.SEARCH_QUERY, searches::collect);

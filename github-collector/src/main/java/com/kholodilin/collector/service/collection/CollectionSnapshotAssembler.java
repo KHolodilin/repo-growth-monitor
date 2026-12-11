@@ -60,6 +60,7 @@ public final class CollectionSnapshotAssembler {
         draft.publicScopeVerified,
         draft.sourceWindowPages,
         List.of(),
+        draft.languages,
         draft.accessCheck);
   }
 

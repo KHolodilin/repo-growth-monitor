@@ -1,10 +1,12 @@
 package com.kholodilin.repogrowth.collection.service;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
+import com.kholodilin.collector.contracts.CollectorProtocol.ResultDelivery;
 import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.repogrowth.collection.model.IngestionCollectionTaskRow;
 import com.kholodilin.repogrowth.events.service.GrowthEventApply;
+import com.kholodilin.repogrowth.stats.service.LanguageSnapshotApply;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -23,6 +25,7 @@ import org.springframework.stereotype.Service;
 public class SuccessfulCollectionDispatcher {
   private final DiscoveryResultApplier discovery;
   private final GrowthEventApply growthEvents;
+  private final LanguageSnapshotApply languages;
 
   public void apply(
       IngestionCollectionTaskRow task,
@@ -30,6 +33,7 @@ public class SuccessfulCollectionDispatcher {
       Long repositoryId,
       JobRequest job,
       Snapshot snapshot,
+      ResultDelivery result,
       Consumer<Long> traffic,
       BiConsumer<Long, JobRequest> sources,
       StatsHandler stats,
@@ -58,6 +62,14 @@ public class SuccessfulCollectionDispatcher {
     if (type == TaskType.GROWTH_EVENTS) {
       growthEvents.apply(
           repository, task.configurationSnapshotJson(), job.repository().owner(), snapshot);
+      return;
+    }
+    if (type == TaskType.LANGUAGES) {
+      languages.applySuccess(
+          repository,
+          result.eventId().toString(),
+          snapshot.observedAt(),
+          Objects.requireNonNull(snapshot.languages(), "languages"));
       return;
     }
     if (isRank(type)) {
