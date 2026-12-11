@@ -59,6 +59,7 @@ public class BadgeConfigFactory {
                 showPortfolioTotal,
                 showComparisonBars);
         case VIEW_COUNTER -> ViewCounterConfigBuilder.create(viewCounterLabel);
+        case MOST_USED_LANGUAGES -> MostUsedLanguagesConfigBuilder.create(topCount, showOwner);
       };
     } catch (IllegalArgumentException ex) {
       throw ApiException.validation(ex.getMessage());

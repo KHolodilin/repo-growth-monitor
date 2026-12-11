@@ -38,7 +38,7 @@ describe("setup checklist copy", () => {
     ).toContain("Europe/Berlin");
   });
 
-  it("lists the five collection jobs and shows a failure immediately", () => {
+  it("lists the six collection jobs and shows a failure immediately", () => {
     const lines = collectionJobLines(
       [
         { jobType: "TRAFFIC", status: "SUCCESS" },
@@ -46,6 +46,7 @@ describe("setup checklist copy", () => {
         { jobType: "POPULAR_PATHS", status: "FAILED", errorMessage: "   " },
         { jobType: "REPOSITORY_STATS", status: "RUNNING" },
         { jobType: "GROWTH_EVENTS", status: "RETRY" },
+        { jobType: "LANGUAGES", status: "SUCCESS" },
       ],
       false,
     );
@@ -55,6 +56,7 @@ describe("setup checklist copy", () => {
       "✕ Popular Paths",
       "… Repository Stats",
       "… Growth Events",
+      "✓ Languages",
     ]);
     expect(lines[1].detail).toBe("rate limit");
     expect(lines[2].detail).toBeNull();

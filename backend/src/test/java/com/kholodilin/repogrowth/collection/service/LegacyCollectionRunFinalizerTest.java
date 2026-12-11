@@ -14,6 +14,7 @@ class LegacyCollectionRunFinalizerTest {
         .isEqualTo("POPULAR_PATHS");
     assertThat(LegacyCollectionRunFinalizer.legacyJobType("GROWTH_EVENTS"))
         .isEqualTo("GROWTH_EVENTS");
+    assertThat(LegacyCollectionRunFinalizer.legacyJobType("LANGUAGES")).isEqualTo("LANGUAGES");
     assertThat(LegacyCollectionRunFinalizer.legacyJobType("DISCOVER_REPOSITORIES")).isNull();
     assertThat(LegacyCollectionRunFinalizer.legacyJobType("SEARCH_QUERY")).isNull();
     assertThat(LegacyCollectionRunFinalizer.legacyJobType(null)).isNull();

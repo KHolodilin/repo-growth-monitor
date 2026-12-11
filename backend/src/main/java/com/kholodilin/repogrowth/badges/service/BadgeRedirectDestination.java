@@ -24,7 +24,8 @@ public class BadgeRedirectDestination {
     }
     String period = badge.period().wire();
     return switch (badge.badgeType()) {
-      case PROFILE, VIEW_COUNTER, TOP_REPOSITORIES -> ownerPage(publicBase, owner.login());
+      case PROFILE, VIEW_COUNTER, TOP_REPOSITORIES, MOST_USED_LANGUAGES ->
+          ownerPage(publicBase, owner.login());
       case PORTFOLIO_GROWTH ->
           URI.create(
               BadgeBrandLinks.ownerPage(publicBase, owner.login()) + "?tab=stats&period=" + period);

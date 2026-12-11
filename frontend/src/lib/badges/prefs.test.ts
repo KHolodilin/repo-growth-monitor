@@ -44,7 +44,9 @@ describe("badges UI prefs", () => {
       "PORTFOLIO_GROWTH",
       "TOP_REPOSITORIES",
       "REPOSITORY",
+      "MOST_USED_LANGUAGES",
     ]);
+    expect(BADGE_UI_TYPES.at(-1)).toBe("MOST_USED_LANGUAGES");
     expect(BADGE_UI_TYPES).not.toContain("VIEW_COUNTER");
     expect(initialBadgeConfig(null).type).toBe("TOP_REPOSITORIES");
   });

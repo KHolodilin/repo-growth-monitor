@@ -5,6 +5,7 @@ import com.kholodilin.collector.service.collection.AssignedTaskCollectionService
 import com.kholodilin.collector.service.collection.CollectionSnapshotAssembler;
 import com.kholodilin.collector.service.collection.DiscoveryTaskCollector;
 import com.kholodilin.collector.service.collection.GrowthEventsTaskCollector;
+import com.kholodilin.collector.service.collection.LanguagesTaskCollector;
 import com.kholodilin.collector.service.collection.PopularSourcesTaskCollector;
 import com.kholodilin.collector.service.collection.RepositoryCoreCollector;
 import com.kholodilin.collector.service.collection.SearchTaskCollector;
@@ -42,6 +43,7 @@ import org.springframework.context.annotation.FilterType;
               DiscoveryTaskCollector.class,
               AccessCheckCollector.class,
               TrafficTaskCollector.class,
+              LanguagesTaskCollector.class,
               PopularSourcesTaskCollector.class,
               SearchTaskCollector.class,
               CollectionSnapshotAssembler.class,

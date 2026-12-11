@@ -140,6 +140,19 @@ class AssignedTaskCollectionServiceTest {
   }
 
   @Test
+  void languagesRecordsByteSharesAndTreatsAnEmptyObjectAsSuccess() {
+    fixtures.put("languages", "{\"Java\":100,\"Go\":40}");
+    var snapshot = collector.collect(context, job(TaskType.LANGUAGES));
+    assertThat(snapshot.languages().entries())
+        .containsExactlyInAnyOrder(new LanguageBytes("Java", 100L), new LanguageBytes("Go", 40L));
+    assertThat(fetchedKeys).containsExactly("languages");
+
+    fixtures.put("languages", "{}");
+    var empty = collector.collect(new CollectionContext("rgm", 2), job(TaskType.LANGUAGES));
+    assertThat(empty.languages().isEmpty()).isTrue();
+  }
+
+  @Test
   void referrersAndPathsRemainSeparateTypedSources() {
     long jobId = 10;
     for (var type : List.of(TaskType.REFERRERS, TaskType.POPULAR_PATHS)) {
@@ -203,6 +216,7 @@ class AssignedTaskCollectionServiceTest {
     DiscoveryTaskCollector discovery = new DiscoveryTaskCollector(checkpoint, github);
     AccessCheckCollector access = new AccessCheckCollector(checkpoint, github);
     TrafficTaskCollector traffic = new TrafficTaskCollector(checkpoint, github);
+    LanguagesTaskCollector languages = new LanguagesTaskCollector(checkpoint, github);
     PopularSourcesTaskCollector popular = new PopularSourcesTaskCollector(checkpoint, github);
     SearchTaskCollector searches = new SearchTaskCollector(checkpoint, github);
     CollectionSnapshotAssembler assembler = new CollectionSnapshotAssembler(checkpoint);
@@ -213,6 +227,7 @@ class AssignedTaskCollectionServiceTest {
         .put(TaskType.DISCOVER_REPOSITORIES, discovery::collect)
         .put(TaskType.CHECK_GITHUB_ACCESS, access::collect)
         .put(TaskType.TRAFFIC, traffic::collect)
+        .put(TaskType.LANGUAGES, languages::collect)
         .put(TaskType.REFERRERS, popular::collect)
         .put(TaskType.POPULAR_PATHS, popular::collect)
         .put(TaskType.SEARCH_QUERY, searches::collect)

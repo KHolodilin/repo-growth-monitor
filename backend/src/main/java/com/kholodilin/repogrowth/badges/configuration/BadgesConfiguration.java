@@ -5,6 +5,7 @@ import com.github.benmanes.caffeine.cache.LoadingCache;
 import com.kholodilin.repogrowth.badges.model.BadgeSvgCacheKey;
 import com.kholodilin.repogrowth.badges.model.BadgesSettings;
 import com.kholodilin.repogrowth.badges.model.CachedSvg;
+import com.kholodilin.repogrowth.badges.model.LanguagesBadgeSettings;
 import com.kholodilin.repogrowth.badges.util.BadgeConfigCodec;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
@@ -16,11 +17,16 @@ import org.springframework.context.annotation.Configuration;
 import tools.jackson.databind.json.JsonMapper;
 
 @Configuration
-@EnableConfigurationProperties(BadgesProperties.class)
+@EnableConfigurationProperties({BadgesProperties.class, BadgesLanguagesProperties.class})
 public class BadgesConfiguration {
 
   @Bean
   BadgesSettings badgesSettings(BadgesProperties properties) {
+    return properties.toSettings();
+  }
+
+  @Bean
+  LanguagesBadgeSettings languagesBadgeSettings(BadgesLanguagesProperties properties) {
     return properties.toSettings();
   }
 

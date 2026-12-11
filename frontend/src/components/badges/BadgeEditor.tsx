@@ -5,6 +5,7 @@ import {
   metricLimitForBadge,
   toggleMetric,
   usesDisplayOptions,
+  usesLanguagesOptions,
   usesMetrics,
   usesPeriod,
   usesPortfolioOptions,
@@ -13,6 +14,7 @@ import {
 } from "../../lib/badges/config";
 import type { BadgeConfig, BadgeMetric } from "../../lib/badges/types";
 import { DisplayOptions } from "./DisplayOptions";
+import { LanguagesOptions } from "./LanguagesOptions";
 import { MetricSelector } from "./MetricSelector";
 import { PeriodSelector } from "./PeriodSelector";
 import { PortfolioGrowthChartOptions } from "./PortfolioGrowthChartOptions";
@@ -195,6 +197,15 @@ export function BadgeEditor({
           onExcludeForks={(excludeForks) => patch({ ...config, excludeForks })}
           onShowPortfolioTotal={(showPortfolioTotal) => patch({ ...config, showPortfolioTotal })}
           onShowComparisonBars={(showComparisonBars) => patch({ ...config, showComparisonBars })}
+          onShowOwner={(showOwner) => patch({ ...config, showOwner })}
+        />
+      )}
+
+      {usesLanguagesOptions(config) && config.type === "MOST_USED_LANGUAGES" && (
+        <LanguagesOptions
+          count={config.count}
+          showOwner={config.showOwner}
+          onCount={(count) => patch({ ...config, count })}
           onShowOwner={(showOwner) => patch({ ...config, showOwner })}
         />
       )}

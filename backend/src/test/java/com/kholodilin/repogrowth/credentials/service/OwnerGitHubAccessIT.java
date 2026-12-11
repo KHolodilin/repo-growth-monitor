@@ -264,6 +264,7 @@ class OwnerGitHubAccessIT extends AbstractPostgresTest {
                 null,
                 0,
                 List.of(),
+                null,
                 new AccessCheckObservation(
                     "SUCCESS",
                     "Last check successful. GitHub accepted the token. Access checks completed.",

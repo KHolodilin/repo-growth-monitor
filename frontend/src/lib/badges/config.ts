@@ -4,6 +4,7 @@ import type {
   BadgePeriod,
   BadgeTheme,
   BadgeType,
+  MostUsedLanguagesConfig,
   PortfolioGrowthConfig,
   ProfileBadgeConfig,
   RepositoryBadgeConfig,
@@ -48,6 +49,7 @@ export const BADGE_TYPE_LABELS: Record<BadgeType, string> = {
   PORTFOLIO_GROWTH: "Portfolio growth",
   TOP_REPOSITORIES: "Top repositories",
   VIEW_COUNTER: "View counter",
+  MOST_USED_LANGUAGES: "Languages",
 };
 
 export const METRIC_LABELS: Record<BadgeMetric, string> = {
@@ -69,6 +71,7 @@ export const DEFAULT_BADGE_NAMES: Record<BadgeType, string> = {
   REPOSITORY: "Repository statistics",
   PORTFOLIO_GROWTH: "Portfolio star history",
   VIEW_COUNTER: "Profile view counter",
+  MOST_USED_LANGUAGES: "Most used languages",
 };
 
 export function defaultNameForType(type: BadgeType, ranking?: string): string {
@@ -145,6 +148,12 @@ export function defaultConfig(type: BadgeType, repositoryId: number | null = nul
         ...common,
         type: "VIEW_COUNTER",
       } satisfies ViewCounterConfig;
+    case "MOST_USED_LANGUAGES":
+      return {
+        ...common,
+        type: "MOST_USED_LANGUAGES",
+        count: 3,
+      } satisfies MostUsedLanguagesConfig;
   }
 }
 
@@ -172,12 +181,16 @@ export function usesTopOptions(config: BadgeConfig): boolean {
   return config.type === "TOP_REPOSITORIES";
 }
 
+export function usesLanguagesOptions(config: BadgeConfig): boolean {
+  return config.type === "MOST_USED_LANGUAGES";
+}
+
 export function usesPortfolioOptions(config: BadgeConfig): boolean {
   return config.type === "PORTFOLIO_GROWTH";
 }
 
 export function usesPeriod(config: BadgeConfig): boolean {
-  if (config.type === "VIEW_COUNTER") {
+  if (config.type === "VIEW_COUNTER" || config.type === "MOST_USED_LANGUAGES") {
     return false;
   }
   if (config.type === "TOP_REPOSITORIES") {

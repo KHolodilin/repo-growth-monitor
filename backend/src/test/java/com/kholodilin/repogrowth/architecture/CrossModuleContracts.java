@@ -252,8 +252,9 @@ public final class CrossModuleContracts {
         out,
         "collection",
         "stats",
-        "collection applies stats snapshots",
-        "service.StatsSnapshotApply");
+        "collection applies stats and language snapshots",
+        "service.StatsSnapshotApply",
+        "service.LanguageSnapshotApply");
     allow(
         out,
         "collection",
@@ -330,9 +331,10 @@ public final class CrossModuleContracts {
         out,
         "badges",
         "stats",
-        "badges compose stats KPIs and tip history for cards/charts",
+        "badges compose stats KPIs, tip history and language snapshots for cards/charts",
         "model..",
         "service.StatsReadService",
+        "service.LanguageSnapshotReadService",
         "model.StatsKpiResponse");
     allow(
         out,
