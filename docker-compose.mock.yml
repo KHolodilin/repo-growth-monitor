@@ -100,8 +100,9 @@ services:
       RGM_MOCK_SEED_DEMO: ${RGM_MOCK_SEED_DEMO:-true}
       RGM_MOCK_ADMIN_OWNER: ${RGM_MOCK_ADMIN_OWNER:-northstar}
       RGM_MOCK_GITHUB_TOKEN: ${RGM_MOCK_GITHUB_TOKEN:-mock-token}
-      # Vault + orchestration + WireMock pacing JSON — override via SPRING_APPLICATION_JSON env if needed.
-      SPRING_APPLICATION_JSON: ${SPRING_APPLICATION_JSON:-{"rgm":{"credentials":{"enabled":true,"active-key-id":"mock","encryption-keys":{"mock":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="},"default-ref":"mock-github"},"github-budget":{"core-hourly":5000,"search-per-minute":600,"core-reserve":10,"search-reserve":1,"permit-lease":"60s"},"orchestration":{"enabled":true,"allow-http":true,"recovery":{"enabled":true,"node-interval":"10s","stalled-after":"5m","failure-threshold":5,"minimum-age":"45s","maximum-attempts":8},"nodes":[{"key":"mock-collector","pool":"default","endpoint":"http://collector:8080","enabled":true,"service-token":"mock-collector-service-token-32chars!!","resolve-token":"mock-collector-resolve-token-32chars!!!"}]}}}
+      # Vault + orchestration + WireMock pacing JSON (literal — Compose ${VAR:-{…}} truncates at the first }).
+      # Override with a compose override file or `docker compose run -e SPRING_APPLICATION_JSON=…` if needed.
+      SPRING_APPLICATION_JSON: '{"rgm":{"credentials":{"enabled":true,"active-key-id":"mock","encryption-keys":{"mock":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="},"default-ref":"mock-github"},"github-budget":{"core-hourly":5000,"search-per-minute":600,"core-reserve":10,"search-reserve":1,"permit-lease":"60s"},"orchestration":{"enabled":true,"allow-http":true,"recovery":{"enabled":true,"node-interval":"10s","stalled-after":"5m","failure-threshold":5,"minimum-age":"45s","maximum-attempts":8},"nodes":[{"key":"mock-collector","pool":"default","endpoint":"http://collector:8080","enabled":true,"service-token":"mock-collector-service-token-32chars!!","resolve-token":"mock-collector-resolve-token-32chars!!!"}]}}}'
 
       # Management port for liveness healthcheck (see healthcheck comment).
       MANAGEMENT_PORT: "8081"

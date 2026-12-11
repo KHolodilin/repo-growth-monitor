@@ -1109,7 +1109,13 @@ jobs:
 
       - name: Start mock stack
         working-directory: .
-        run: docker compose -f docker-compose.mock.yml up -d --build
+        run: |
+          set -euo pipefail
+          if ! docker compose -f docker-compose.mock.yml up -d --build; then
+            docker compose -f docker-compose.mock.yml ps -a || true
+            docker compose -f docker-compose.mock.yml logs --tail=200 || true
+            exit 1
+          fi
 
       - name: Wait for app
         working-directory: .
@@ -1120,6 +1126,7 @@ jobs:
             fi
             sleep 5
           done
+          docker compose -f docker-compose.mock.yml ps -a || true
           docker compose -f docker-compose.mock.yml logs --tail=200
           exit 1
 
