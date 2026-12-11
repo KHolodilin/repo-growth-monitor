@@ -23,10 +23,14 @@ if [[ -z "${real}" ]]; then
   exit 127
 fi
 
-attempts="${MVN_429_ATTEMPTS:-5}"
-delay="${MVN_429_DELAY_SECONDS:-15}"
+attempts="${MVN_429_ATTEMPTS:-8}"
+delay="${MVN_429_DELAY_SECONDS:-20}"
 log="$(mktemp)"
 trap 'rm -f "${log}"' EXIT
+
+is_maven_central_429() {
+  grep -Eqi 'status code: 429|Too Many Requests \(429\)|HTTP/1\.1 429|Returned status code 429' "${log}"
+}
 
 for ((i = 1; i <= attempts; i++)); do
   set +e
@@ -36,7 +40,7 @@ for ((i = 1; i <= attempts; i++)); do
   if [[ "${code}" -eq 0 ]]; then
     exit 0
   fi
-  if ! grep -q 'status code: 429' "${log}"; then
+  if ! is_maven_central_429; then
     exit "${code}"
   fi
   if [[ "${i}" -eq "${attempts}" ]]; then
@@ -46,7 +50,7 @@ for ((i = 1; i <= attempts; i++)); do
   echo "Maven Central 429, retry ${i}/${attempts} in ${delay}s" >&2
   sleep "${delay}"
   delay=$((delay * 2))
-  if [[ "${delay}" -gt 60 ]]; then
-    delay=60
+  if [[ "${delay}" -gt 120 ]]; then
+    delay=120
   fi
 done
