@@ -7,9 +7,10 @@ import org.springframework.stereotype.Repository;
 /** Cancels in-flight collection work when credentials are revoked. */
 @RequiredArgsConstructor
 @Repository
-public class CollectionCredentialCancelJdbcRepository {
+public class CollectionCredentialCancelJdbcRepository implements CollectionCredentialCancellations {
   private final JdbcTemplate jdbc;
 
+  @Override
   public int cancelActiveRequestsForCredentialRef(String credentialRef) {
     return jdbc.update(
         """
@@ -20,6 +21,7 @@ public class CollectionCredentialCancelJdbcRepository {
         credentialRef);
   }
 
+  @Override
   public int cancelActiveTasksForCredentialRef(String credentialRef) {
     return jdbc.update(
         """
@@ -33,6 +35,7 @@ public class CollectionCredentialCancelJdbcRepository {
         credentialRef);
   }
 
+  @Override
   public int cancelActiveAttemptsForCredentialRef(String credentialRef) {
     return jdbc.update(
         """
@@ -47,6 +50,7 @@ public class CollectionCredentialCancelJdbcRepository {
         credentialRef);
   }
 
+  @Override
   public int cancelActiveRequestsForOwnerRepositories(long ownerId) {
     return jdbc.update(
         """
@@ -58,6 +62,7 @@ public class CollectionCredentialCancelJdbcRepository {
         ownerId);
   }
 
+  @Override
   public int cancelActiveTasksForOwnerRepositories(long ownerId) {
     return jdbc.update(
         """
@@ -71,6 +76,7 @@ public class CollectionCredentialCancelJdbcRepository {
         ownerId);
   }
 
+  @Override
   public int cancelActiveAttemptsForOwnerRepositories(long ownerId) {
     return jdbc.update(
         """

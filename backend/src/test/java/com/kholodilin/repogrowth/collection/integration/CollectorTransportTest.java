@@ -10,6 +10,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.Parameters;
 import com.kholodilin.collector.contracts.CollectorProtocol.RepositoryTarget;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
+import com.kholodilin.repogrowth.collection.configuration.CollectorHttpClientConfiguration;
 import com.kholodilin.repogrowth.collection.model.DispatchClaim;
 import com.kholodilin.repogrowth.collection.model.DispatchError;
 import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
@@ -54,7 +55,9 @@ class CollectorTransportTest {
                         true,
                         "service-token-01234567890123456789"))),
             json,
-            CLOCK);
+            CLOCK,
+            CollectorHttpClientConfiguration.noRedirect(
+                Duration.ofSeconds(2), Duration.ofSeconds(5)));
   }
 
   @Test
@@ -156,7 +159,9 @@ class CollectorTransportTest {
                     new OrchestrationSettings.Node(
                         "node-a", "default", URI.create(endpoint), true, " "))),
             json,
-            CLOCK);
+            CLOCK,
+            CollectorHttpClientConfiguration.noRedirect(
+                Duration.ofSeconds(2), Duration.ofSeconds(5)));
 
     var failed = (DispatchSendResult.Failed) transport.send(claim());
 

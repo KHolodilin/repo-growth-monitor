@@ -2,7 +2,7 @@ package com.kholodilin.collector.service.collection;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.TrafficDay;
-import com.kholodilin.collector.integration.github.AssignedGithubClient;
+import com.kholodilin.collector.integration.github.AssignedGithubSource;
 import com.kholodilin.collector.model.CollectionContext;
 import com.kholodilin.collector.model.CollectionDraft;
 import com.kholodilin.collector.model.TrafficDayAccumulator;
@@ -29,7 +29,7 @@ import org.springframework.stereotype.Service;
     havingValue = "true")
 public final class TrafficTaskCollector {
   private final ObservationCheckpoint checkpoint;
-  private final AssignedGithubClient github;
+  private final AssignedGithubSource github;
 
   public void collect(
       CollectionContext context, String origin, JobRequest job, CollectionDraft draft) {

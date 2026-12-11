@@ -1,11 +1,14 @@
 package com.kholodilin.repogrowth.collection.repository;
 
+import com.kholodilin.repogrowth.collection.model.ExistingCollectionRequest;
+import com.kholodilin.repogrowth.collection.model.RepositoryWithOwner;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -184,28 +187,38 @@ public class CollectionRequestJdbcRepository {
         "SELECT endpoint FROM collector_node WHERE id=?", String.class, nodeId);
   }
 
-  public List<Map<String, Object>> repositoryWithOwner(long repositoryId) {
-    return jdbc.queryForList(
-        "SELECT r.*,o.login AS owner_login FROM repository r JOIN github_owner o ON o.id=r.owner_id WHERE r.id=?",
-        repositoryId);
+  public Optional<RepositoryWithOwner> repositoryWithOwner(long repositoryId) {
+    return jdbc
+        .query(
+            "SELECT r.id,r.github_id,r.name,o.login AS owner_login FROM repository r JOIN github_owner o ON o.id=r.owner_id WHERE r.id=?",
+            (rs, rowNum) ->
+                new RepositoryWithOwner(
+                    rs.getLong("id"),
+                    rs.getLong("github_id"),
+                    rs.getString("name"),
+                    rs.getString("owner_login")),
+            repositoryId)
+        .stream()
+        .findFirst();
   }
 
-  public List<Map<String, Object>> existingRequest(long repositoryId, String triggerKey) {
-    return jdbc.query(
-        "SELECT id,public_id,business_date,state,trigger_key FROM collection_request WHERE repository_id=? AND (state='ACTIVE' OR (?::text IS NOT NULL AND trigger_key=?)) ORDER BY (trigger_key=?::text) DESC NULLS LAST,id DESC LIMIT 1",
-        (rs, rowNum) -> {
-          Map<String, Object> row = new LinkedHashMap<>();
-          row.put("id", rs.getLong("id"));
-          row.put("public_id", rs.getObject("public_id", UUID.class));
-          row.put("business_date", rs.getObject("business_date", LocalDate.class));
-          row.put("state", rs.getString("state"));
-          row.put("trigger_key", rs.getString("trigger_key"));
-          return row;
-        },
-        repositoryId,
-        triggerKey,
-        triggerKey,
-        triggerKey);
+  public Optional<ExistingCollectionRequest> existingRequest(long repositoryId, String triggerKey) {
+    return jdbc
+        .query(
+            "SELECT id,public_id,business_date,state,trigger_key FROM collection_request WHERE repository_id=? AND (state='ACTIVE' OR (?::text IS NOT NULL AND trigger_key=?)) ORDER BY (trigger_key=?::text) DESC NULLS LAST,id DESC LIMIT 1",
+            (rs, rowNum) ->
+                new ExistingCollectionRequest(
+                    rs.getLong("id"),
+                    rs.getObject("public_id", UUID.class),
+                    rs.getObject("business_date", LocalDate.class),
+                    rs.getString("state"),
+                    rs.getString("trigger_key")),
+            repositoryId,
+            triggerKey,
+            triggerKey,
+            triggerKey)
+        .stream()
+        .findFirst();
   }
 
   public String lockRequestState(long requestId) {

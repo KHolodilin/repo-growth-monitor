@@ -4,7 +4,6 @@ import com.kholodilin.repogrowth.catalog.model.ActivityStatus;
 import com.kholodilin.repogrowth.catalog.model.RepositorySignals;
 import com.kholodilin.repogrowth.catalog.service.ActivityClassifier;
 import com.kholodilin.repogrowth.catalog.service.RepositoryHealthService;
-import com.kholodilin.repogrowth.collection.model.CollectionJob;
 import com.kholodilin.repogrowth.collection.model.CollectionRun;
 import com.kholodilin.repogrowth.common.model.GrowthMath;
 import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
@@ -15,19 +14,13 @@ import com.kholodilin.repogrowth.traffic.model.TrafficCoverage;
 import com.kholodilin.repogrowth.traffic.model.TrafficNotice;
 import com.kholodilin.repogrowth.traffic.service.AdminTrafficService;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.function.Function;
 
 /** Maps period totals into portfolio repository rows. */
 public final class PortfolioRowMapper {
 
-  @FunctionalInterface
-  public interface CoverageLookup {
-    TrafficCoverage coverage(Set<Long> ids, LocalDate from, LocalDate to);
-  }
+  private static final TrafficCoverage NO_COVERAGE = new TrafficCoverage(0, 0);
 
   private PortfolioRowMapper() {}
 
@@ -38,26 +31,21 @@ public final class PortfolioRowMapper {
       boolean statsAllowed,
       Map<Long, Long> previousVisitors,
       Map<Long, CollectionRun> runByRepo,
-      Map<Long, List<CollectionJob>> jobsByRun,
+      Map<Long, List<JobStatus>> jobsByRun,
       Map<Long, RepositoryHealthService.DiscoverabilityScore> discoverability,
       Map<Long, RepositorySignals> signals,
       Map<Long, TrafficNotice> notices,
       ActivityClassifier activityClassifier,
-      CoverageLookup coverageLookup,
-      Function<DashboardPeriod, LocalDate> comparisonFrom,
-      Function<CollectionJob, JobStatus> jobStatus) {
-    TrafficCoverage coverage = currentCoverage(row, period, trafficAllowed, coverageLookup);
+      Map<Long, TrafficCoverage> currentCoverageByRepo,
+      Map<Long, TrafficCoverage> previousCoverageByRepo) {
+    TrafficCoverage coverage =
+        trafficAllowed
+            ? currentCoverageByRepo.getOrDefault(row.repositoryId(), NO_COVERAGE)
+            : NO_COVERAGE;
     Double growth =
-        growth(
-            row,
-            period,
-            trafficAllowed,
-            previousVisitors,
-            coverage,
-            coverageLookup,
-            comparisonFrom);
+        growth(row, period, trafficAllowed, previousVisitors, coverage, previousCoverageByRepo);
     CollectionRun run = runByRepo.get(row.repositoryId());
-    List<JobStatus> jobs = jobs(run, jobsByRun, jobStatus);
+    List<JobStatus> jobs = jobs(run, jobsByRun);
     Instant activityAt = row.lastCommitAt() != null ? row.lastCommitAt() : row.githubPushedAt();
     ActivityStatus activityStatus = activityClassifier.classify(row.archived(), activityAt);
     RepositoryHealthService.DiscoverabilityScore score =
@@ -83,32 +71,18 @@ public final class PortfolioRowMapper {
         notices.get(row.repositoryId()));
   }
 
-  private static TrafficCoverage currentCoverage(
-      RepositoryPeriodTotals row,
-      DashboardPeriod period,
-      boolean trafficAllowed,
-      CoverageLookup coverageLookup) {
-    return trafficAllowed
-        ? coverageLookup.coverage(Set.of(row.repositoryId()), period.from(), period.to())
-        : new TrafficCoverage(0, 0);
-  }
-
   private static Double growth(
       RepositoryPeriodTotals row,
       DashboardPeriod period,
       boolean trafficAllowed,
       Map<Long, Long> previousVisitors,
       TrafficCoverage coverage,
-      CoverageLookup coverageLookup,
-      Function<DashboardPeriod, LocalDate> comparisonFrom) {
+      Map<Long, TrafficCoverage> previousCoverageByRepo) {
     if (!trafficAllowed) {
       return null;
     }
     TrafficCoverage previousCoverage =
-        period.allTime()
-            ? null
-            : coverageLookup.coverage(
-                Set.of(row.repositoryId()), comparisonFrom.apply(period), period.previousTo());
+        period.allTime() ? null : previousCoverageByRepo.get(row.repositoryId());
     if (!AdminTrafficService.comparable(coverage, previousCoverage)) {
       return null;
     }
@@ -116,14 +90,11 @@ public final class PortfolioRowMapper {
         row.uniqueVisitors(), previousVisitors.getOrDefault(row.repositoryId(), 0L));
   }
 
-  private static List<JobStatus> jobs(
-      CollectionRun run,
-      Map<Long, List<CollectionJob>> jobsByRun,
-      Function<CollectionJob, JobStatus> jobStatus) {
+  private static List<JobStatus> jobs(CollectionRun run, Map<Long, List<JobStatus>> jobsByRun) {
     if (run == null) {
       return List.of();
     }
-    return jobsByRun.getOrDefault(run.id(), List.of()).stream().map(jobStatus).toList();
+    return jobsByRun.getOrDefault(run.id(), List.of());
   }
 
   private static Long metricOrNull(boolean trafficAllowed, TrafficCoverage coverage, long value) {

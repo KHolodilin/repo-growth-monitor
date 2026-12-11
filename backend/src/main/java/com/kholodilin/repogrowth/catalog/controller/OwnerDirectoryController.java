@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.catalog.controller;
 
+import com.kholodilin.repogrowth.catalog.model.PublishedOwnerDirectoryRow;
 import com.kholodilin.repogrowth.catalog.service.CatalogResourceAccess;
 import com.kholodilin.repogrowth.catalog.service.OwnerDirectoryService;
 import com.kholodilin.repogrowth.catalog.service.PublicationAccess;
@@ -7,7 +8,6 @@ import com.kholodilin.repogrowth.catalog.util.OwnerDirectoryPaging;
 import com.kholodilin.repogrowth.common.api.ApiSurface;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,7 +25,38 @@ public class OwnerDirectoryController {
 
   public record OwnerCard(String ownerId, String login) {}
 
-  public record DirectoryPage(List<Map<String, Object>> items, String nextCursor) {}
+  /**
+   * Published directory item; {@code ownerId} is a string so JavaScript clients keep 64-bit ids.
+   */
+  public record DirectoryItem(
+      String ownerId,
+      String login,
+      String type,
+      String canonicalPath,
+      long repositories,
+      Long stars,
+      Long forks,
+      Long watchers,
+      Boolean complete,
+      Long contributors,
+      Boolean contributorsComplete) {
+    static DirectoryItem from(PublishedOwnerDirectoryRow row) {
+      return new DirectoryItem(
+          Long.toString(row.ownerId()),
+          row.login(),
+          row.type(),
+          row.canonicalPath(),
+          row.repositories(),
+          row.stars(),
+          row.forks(),
+          row.watchers(),
+          row.complete(),
+          row.contributors(),
+          row.contributorsComplete());
+    }
+  }
+
+  public record DirectoryPage(List<DirectoryItem> items, String nextCursor) {}
 
   private final CatalogResourceAccess access;
   private final OwnerDirectoryService readModel;
@@ -40,7 +71,8 @@ public class OwnerDirectoryController {
       @RequestParam(defaultValue = "20") int limit) {
     if (sort != null && !sort.isBlank() && (login == null || login.isBlank())) {
       OwnerDirectoryService.DirectoryPage page = readModel.directory(sort, order, after, limit);
-      return new DirectoryPage(page.items(), page.nextCursor());
+      return new DirectoryPage(
+          page.items().stream().map(DirectoryItem::from).toList(), page.nextCursor());
     }
     return OwnerDirectoryPaging.page(visibleOwners(login), cursor, limit);
   }

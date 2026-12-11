@@ -15,6 +15,7 @@ import com.kholodilin.repogrowth.identity.model.MockUserDefinition;
 import com.kholodilin.repogrowth.identity.model.MockUserDefinition.LegacyIdentity;
 import com.kholodilin.repogrowth.identity.service.GitHubOAuthAccessTokenStore;
 import com.kholodilin.repogrowth.identity.service.GitHubOAuthCodeStore;
+import com.kholodilin.repogrowth.identity.service.GitHubOAuthEmulatorService;
 import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -56,10 +57,14 @@ class GitHubOAuthEmulatorControllerTest {
             "rgm-client",
             "rgm-secret",
             "http://localhost:8080/login/oauth2/code/github");
-    mockMvc =
-        standaloneSetup(
-                new GitHubOAuthEmulatorController(githubOAuth, catalog, codeStore, tokenStore))
-            .build();
+    mockMvc = standaloneSetup(controller(githubOAuth)).build();
+  }
+
+  private GitHubOAuthEmulatorController controller(GitHubOAuthRuntime runtime) {
+    return new GitHubOAuthEmulatorController(
+        runtime,
+        new GitHubOAuthEmulatorService(runtime, catalog, codeStore, tokenStore),
+        tokenStore);
   }
 
   @Test
@@ -235,9 +240,7 @@ class GitHubOAuthEmulatorControllerTest {
   @Test
   void liveModeReturnsNotFound() throws Exception {
     GitHubOAuthRuntime live = new GitHubOAuthRuntime(GitHubOAuthMode.LIVE, "c", "s", null);
-    MockMvc liveMvc =
-        standaloneSetup(new GitHubOAuthEmulatorController(live, catalog, codeStore, tokenStore))
-            .build();
+    MockMvc liveMvc = standaloneSetup(controller(live)).build();
     liveMvc.perform(get("/mock/github/user")).andExpect(status().isNotFound());
     liveMvc
         .perform(

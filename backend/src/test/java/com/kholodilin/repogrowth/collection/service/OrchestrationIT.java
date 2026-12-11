@@ -12,6 +12,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobAccepted;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobState;
+import com.kholodilin.repogrowth.collection.configuration.CollectorHttpClientConfiguration;
 import com.kholodilin.repogrowth.collection.integration.CollectorNodeClient;
 import com.kholodilin.repogrowth.collection.integration.CollectorTransport;
 import com.kholodilin.repogrowth.collection.model.DispatchClaim;
@@ -605,7 +606,12 @@ class OrchestrationIT extends AbstractPostgresTest {
 
   @Test
   void nodeStatusClientUsesConfiguredAuthenticationAndNeverFollowsRedirects() {
-    var client = new CollectorNodeClient(context.getBean(OrchestrationSettings.class), json);
+    var client =
+        CollectorNodeClient.forTests(
+            context.getBean(OrchestrationSettings.class),
+            CollectorHttpClientConfiguration.noRedirect(
+                java.time.Duration.ofSeconds(2), java.time.Duration.ofSeconds(5)),
+            json);
     server.stubFor(
         get(urlEqualTo("/internal/v1/status"))
             .willReturn(

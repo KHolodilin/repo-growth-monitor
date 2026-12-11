@@ -28,13 +28,14 @@ import org.springframework.web.client.RestClient;
       "collector.credentials.enabled"
     },
     havingValue = "true")
-public final class ResultDeliveryClient {
+public final class ResultDeliveryClient implements ResultDeliveryTransport {
   private final DeliverySettings delivery;
   private final CredentialSettings credentials;
 
   @Qualifier(CollectorRestClientConfiguration.CREDENTIAL_REST_CLIENT)
   private final RestClient client;
 
+  @Override
   public DeliveryOutcome deliver(String origin, String destinationRef, String payload) {
     var destination =
         delivery.destinations().stream()

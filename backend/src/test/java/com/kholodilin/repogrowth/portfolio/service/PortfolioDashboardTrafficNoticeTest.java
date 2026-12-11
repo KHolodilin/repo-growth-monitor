@@ -177,7 +177,9 @@ class PortfolioDashboardTrafficNoticeTest {
             highlights,
             window,
             mock(com.kholodilin.repogrowth.administration.service.PublicationService.class),
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            new PortfolioDashboardBatchReads(
+                traffic, collections, window, Clock.fixed(NOW, ZoneOffset.UTC)));
 
     var dashboard = service.dashboard("7d", null, true, Set.of(complete.ownerId())).response();
 
@@ -209,7 +211,9 @@ class PortfolioDashboardTrafficNoticeTest {
         mock(PortfolioHighlightsService.class),
         window,
         mock(com.kholodilin.repogrowth.administration.service.PublicationService.class),
-        Clock.fixed(NOW, ZoneOffset.UTC));
+        Clock.fixed(NOW, ZoneOffset.UTC),
+        new PortfolioDashboardBatchReads(
+            traffic, collections, window, Clock.fixed(NOW, ZoneOffset.UTC)));
   }
 
   private static Repository repository(long id, String fullName) {

@@ -3,7 +3,7 @@ package com.kholodilin.collector.service.collection;
 import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
-import com.kholodilin.collector.integration.github.AssignedGithubClient;
+import com.kholodilin.collector.integration.github.AssignedGithubSource;
 import com.kholodilin.collector.model.CollectionContext;
 import com.kholodilin.collector.model.CollectionDraft;
 import com.kholodilin.collector.model.GitHubAuthenticationFailedException;
@@ -39,7 +39,7 @@ import org.springframework.stereotype.Service;
     havingValue = "true")
 public final class AccessCheckCollector {
   private final ObservationCheckpoint checkpoint;
-  private final AssignedGithubClient github;
+  private final AssignedGithubSource github;
 
   /**
    * Fills {@link CollectionDraft#accessCheck} for the assigned owner login in {@code

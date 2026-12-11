@@ -10,14 +10,13 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.kholodilin.repogrowth.catalog.model.PublishedOwnerDirectoryRow;
 import com.kholodilin.repogrowth.catalog.repository.OwnerDirectoryReadModel;
 import com.kholodilin.repogrowth.catalog.repository.PublicHtmlJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.PublicationSettings;
 import java.time.Duration;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -61,23 +60,16 @@ class OwnerDirectoryServiceTest {
   }
 
   @Test
-  void directoryPagesAndStringifiesOwnerIds() {
-    Map<String, Object> first = new LinkedHashMap<>();
-    first.put("ownerId", 11L);
-    first.put("login", "acme");
-    Map<String, Object> second = new LinkedHashMap<>();
-    second.put("ownerId", 12);
-    second.put("login", "beta");
-    Map<String, Object> third = new LinkedHashMap<>();
-    third.put("login", "gamma");
+  void directoryPagesTypedRowsAndDropsTheLookaheadRow() {
+    PublishedOwnerDirectoryRow first = row(11L, "acme");
+    PublishedOwnerDirectoryRow second = row(12L, "beta");
+    PublishedOwnerDirectoryRow third = row(13L, "gamma");
     when(htmlReads.ownersDirectory(
             eq("login"), eq("asc"), eq(0L), eq(3), eq(Duration.ofHours(12).toMillis()), anySet()))
         .thenReturn(List.of(first, second, third));
 
     OwnerDirectoryService.DirectoryPage page = service.directory("owner", "asc", 0, 2);
-    assertThat(page.items()).hasSize(2);
-    assertThat(page.items().getFirst().get("ownerId")).isEqualTo("11");
-    assertThat(page.items().get(1).get("ownerId")).isEqualTo("12");
+    assertThat(page.items()).containsExactly(first, second);
     assertThat(page.nextCursor()).isEqualTo("2");
 
     when(htmlReads.ownersDirectory(
@@ -85,6 +77,11 @@ class OwnerDirectoryServiceTest {
         .thenReturn(List.of(first));
     OwnerDirectoryService.DirectoryPage last = service.directory("stars", "desc", 5, 10);
     assertThat(last.nextCursor()).isNull();
-    assertThat(last.items()).hasSize(1);
+    assertThat(last.items()).containsExactly(first);
+  }
+
+  private static PublishedOwnerDirectoryRow row(long ownerId, String login) {
+    return new PublishedOwnerDirectoryRow(
+        ownerId, login, "USER", "/" + login, 2L, 11L, null, null, true, null, null);
   }
 }

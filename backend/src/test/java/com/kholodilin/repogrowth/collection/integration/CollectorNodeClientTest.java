@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
+import com.kholodilin.repogrowth.collection.configuration.CollectorHttpClientConfiguration;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import java.net.URI;
 import java.time.Duration;
@@ -24,7 +25,7 @@ class CollectorNodeClientTest {
   void setUp(WireMockRuntimeInfo info) {
     endpoint = info.getHttpBaseUrl();
     client =
-        new CollectorNodeClient(
+        clientFor(
             settings(
                 List.of(
                     new OrchestrationSettings.Node(
@@ -32,8 +33,14 @@ class CollectorNodeClientTest {
                         "default",
                         URI.create(endpoint),
                         true,
-                        "service-token-01234567890123456789"))),
-            JsonMapper.builder().build());
+                        "service-token-01234567890123456789"))));
+  }
+
+  private static CollectorNodeClient clientFor(OrchestrationSettings settings) {
+    return CollectorNodeClient.forTests(
+        settings,
+        CollectorHttpClientConfiguration.noRedirect(Duration.ofSeconds(2), Duration.ofSeconds(5)),
+        JsonMapper.builder().build());
   }
 
   private static OrchestrationSettings settings(List<OrchestrationSettings.Node> nodes) {
@@ -74,12 +81,11 @@ class CollectorNodeClientTest {
   @Test
   void missingServiceTokenFailsClosed() {
     var insecure =
-        new CollectorNodeClient(
+        clientFor(
             settings(
                 List.of(
                     new OrchestrationSettings.Node(
-                        "node-a", "default", URI.create(endpoint), true, " "))),
-            JsonMapper.builder().build());
+                        "node-a", "default", URI.create(endpoint), true, " "))));
     assertThatThrownBy(() -> insecure.ready("node-a", endpoint))
         .isInstanceOf(IllegalStateException.class);
   }

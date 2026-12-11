@@ -10,9 +10,6 @@ import com.kholodilin.repogrowth.catalog.model.ActivityStatus;
 import com.kholodilin.repogrowth.catalog.model.RepositorySignals;
 import com.kholodilin.repogrowth.catalog.service.ActivityClassifier;
 import com.kholodilin.repogrowth.catalog.service.RepositoryHealthService;
-import com.kholodilin.repogrowth.collection.model.CollectionJob;
-import com.kholodilin.repogrowth.collection.model.CollectionJobStatus;
-import com.kholodilin.repogrowth.collection.model.CollectionJobType;
 import com.kholodilin.repogrowth.collection.model.CollectionRun;
 import com.kholodilin.repogrowth.collection.model.CollectionRunStatus;
 import com.kholodilin.repogrowth.common.model.period.DashboardPeriod;
@@ -50,9 +47,8 @@ class PortfolioRowMapperMutationTest {
             Map.of(),
             Map.of(),
             activity,
-            (ids, from, to) -> new TrafficCoverage(7, 7),
-            period -> period.from().minusDays(7),
-            job -> new JobStatus(job.jobType().name(), job.status().name(), null));
+            Map.of(13L, new TrafficCoverage(7, 7)),
+            Map.of(13L, new TrafficCoverage(7, 7)));
 
     assertThat(denied.visitors()).isNull();
     assertThat(denied.views()).isNull();
@@ -69,22 +65,6 @@ class PortfolioRowMapperMutationTest {
     RepositoryPeriodTotals row = totals(13L, "acme/demo", 40, 12, 3, 21, 4);
     CollectionRun run =
         new CollectionRun(9L, 13L, TODAY, CollectionRunStatus.SUCCESS, 2, 2, 0, NOW, NOW);
-    CollectionJob job =
-        new CollectionJob(
-            1L,
-            9L,
-            13L,
-            CollectionJobType.REFERRERS,
-            TODAY,
-            CollectionJobStatus.SUCCESS,
-            1,
-            null,
-            null,
-            null,
-            NOW,
-            NOW,
-            null,
-            null);
     ActivityClassifier activity = mock(ActivityClassifier.class);
     when(activity.classify(anyBoolean(), any())).thenReturn(ActivityStatus.ACTIVE);
     RepositorySignals signals = new RepositorySignals(true, false);
@@ -97,14 +77,13 @@ class PortfolioRowMapperMutationTest {
             true,
             Map.of(13L, 10L),
             Map.of(13L, run),
-            Map.of(9L, List.of(job)),
+            Map.of(9L, List.of(new JobStatus("REFERRERS", "SUCCESS", null))),
             Map.of(13L, new RepositoryHealthService.DiscoverabilityScore(3, 5)),
             Map.of(13L, signals),
             Map.of(),
             activity,
-            (ids, from, to) -> new TrafficCoverage(7, 7),
-            period -> period.from().minusDays(7),
-            j -> new JobStatus("REFERRERS", "SUCCESS", null));
+            Map.of(13L, new TrafficCoverage(7, 7)),
+            Map.of(13L, new TrafficCoverage(7, 7)));
 
     assertThat(mapped.visitors()).isEqualTo(12L);
     assertThat(mapped.views()).isEqualTo(40L);
@@ -139,9 +118,8 @@ class PortfolioRowMapperMutationTest {
             Map.of(),
             Map.of(),
             activity,
-            (ids, from, to) -> new TrafficCoverage(0, 0),
-            period -> period.from().minusDays(7),
-            job -> new JobStatus(job.jobType().name(), job.status().name(), null));
+            Map.of(13L, new TrafficCoverage(0, 7)),
+            Map.of(13L, new TrafficCoverage(7, 7)));
     assertThat(zeroCoverage.visitors()).isNull();
     assertThat(zeroCoverage.growthPercent()).isNull();
     assertThat(zeroCoverage.accessible()).isTrue();
@@ -160,10 +138,66 @@ class PortfolioRowMapperMutationTest {
             Map.of(),
             Map.of(),
             activity,
-            (ids, from, to) -> new TrafficCoverage(7, 7),
-            period -> period.from().minusDays(7),
-            job -> new JobStatus(job.jobType().name(), job.status().name(), null));
+            Map.of(13L, new TrafficCoverage(7, 7)),
+            Map.of(13L, new TrafficCoverage(7, 7)));
     assertThat(allTime.growthPercent()).isNull();
+  }
+
+  @Test
+  void partialOrMissingPreviousCoverageSuppressesGrowthButKeepsCurrentMetrics() {
+    RepositoryPeriodTotals row = totals(13L, "acme/demo", 40, 12, 3, 21, 4);
+    ActivityClassifier activity = mock(ActivityClassifier.class);
+    when(activity.classify(anyBoolean(), any())).thenReturn(ActivityStatus.ACTIVE);
+    DashboardPeriod week = DashboardPeriod.of("7d", TODAY, TODAY.minusDays(30));
+
+    for (Map<Long, TrafficCoverage> previous :
+        List.of(Map.<Long, TrafficCoverage>of(), Map.of(13L, new TrafficCoverage(3, 7)))) {
+      var mapped =
+          PortfolioRowMapper.toRow(
+              row,
+              week,
+              true,
+              true,
+              Map.of(13L, 10L),
+              Map.of(),
+              Map.of(),
+              Map.of(),
+              Map.of(),
+              Map.of(),
+              activity,
+              Map.of(13L, new TrafficCoverage(7, 7)),
+              previous);
+      assertThat(mapped.growthPercent()).isNull();
+      assertThat(mapped.visitors()).isEqualTo(12L);
+    }
+  }
+
+  @Test
+  void partialCurrentCoverageStillExposesObservedTotalsWithoutGrowth() {
+    RepositoryPeriodTotals row = totals(13L, "acme/demo", 0, 0, 0, 21, 4);
+    ActivityClassifier activity = mock(ActivityClassifier.class);
+    when(activity.classify(anyBoolean(), any())).thenReturn(ActivityStatus.ACTIVE);
+
+    var mapped =
+        PortfolioRowMapper.toRow(
+            row,
+            DashboardPeriod.of("7d", TODAY, TODAY.minusDays(30)),
+            true,
+            true,
+            Map.of(),
+            Map.of(),
+            Map.of(),
+            Map.of(),
+            Map.of(),
+            Map.of(),
+            activity,
+            Map.of(13L, new TrafficCoverage(2, 7)),
+            Map.of(13L, new TrafficCoverage(7, 7)));
+
+    assertThat(mapped.visitors()).isZero();
+    assertThat(mapped.views()).isZero();
+    assertThat(mapped.clones()).isZero();
+    assertThat(mapped.growthPercent()).isNull();
   }
 
   private static RepositoryPeriodTotals totals(

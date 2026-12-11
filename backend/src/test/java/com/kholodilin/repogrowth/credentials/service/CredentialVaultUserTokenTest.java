@@ -13,8 +13,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.kholodilin.repogrowth.common.api.ApiException;
+import com.kholodilin.repogrowth.credentials.model.CredentialLockHandle;
 import com.kholodilin.repogrowth.credentials.model.CredentialVaultSettings;
 import com.kholodilin.repogrowth.credentials.model.EncryptedCredential;
+import com.kholodilin.repogrowth.credentials.model.LockedCredentialRow;
 import com.kholodilin.repogrowth.credentials.model.UserCredentialMetadata;
 import com.kholodilin.repogrowth.credentials.repository.CredentialJdbcRepository;
 import java.time.Clock;
@@ -22,7 +24,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Base64;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -79,10 +80,8 @@ class CredentialVaultUserTokenTest {
         .hasMessageContaining("future");
 
     when(credentials.lockActiveUserCredential(9L)).thenReturn(Optional.empty());
-    Map<String, Object> locked = new LinkedHashMap<>();
-    locked.put("id", 100L);
-    locked.put("current_version", 0L);
-    when(credentials.lockCredentialByRef("user-9")).thenReturn(locked);
+    when(credentials.lockCredentialByRef("user-9"))
+        .thenReturn(new CredentialLockHandle(100L, 0L, null));
     when(credentials.activeUserCredential(9L)).thenReturn(Optional.of(activeRow(1L)));
 
     UserCredentialMetadata stored =
@@ -101,10 +100,7 @@ class CredentialVaultUserTokenTest {
     assertThatThrownBy(() -> vault.replaceUserToken(9L, " ", null, 1L))
         .isInstanceOf(ApiException.class);
 
-    Map<String, Object> existing = new LinkedHashMap<>();
-    existing.put("id", 100L);
-    existing.put("ref", "user-9");
-    existing.put("current_version", 1L);
+    LockedCredentialRow existing = lockedUser(1L);
     when(credentials.lockActiveUserCredential(9L)).thenReturn(Optional.of(existing));
     when(credentials.activeUserCredential(9L)).thenReturn(Optional.of(activeRow(2L)));
 
@@ -128,10 +124,7 @@ class CredentialVaultUserTokenTest {
 
   @Test
   void revokeUserTokenRollsBackWhenCollectionCancelFails() {
-    Map<String, Object> existing = new LinkedHashMap<>();
-    existing.put("id", 100L);
-    existing.put("ref", "user-9");
-    existing.put("current_version", 1L);
+    LockedCredentialRow existing = lockedUser(1L);
     when(credentials.lockActiveUserCredential(9L)).thenReturn(Optional.of(existing));
     doThrow(new IllegalStateException("cancel failed"))
         .when(collectionWork)
@@ -150,7 +143,7 @@ class CredentialVaultUserTokenTest {
         .isInstanceOf(ApiException.class)
         .hasMessageContaining("Description");
 
-    when(credentials.lockActiveUserCredential(9L)).thenReturn(Optional.of(activeRow(1L)));
+    when(credentials.lockActiveUserCredential(9L)).thenReturn(Optional.of(lockedUser(1L)));
     assertThatThrownBy(() -> vault.putUserToken(9L, "ok", "d", "ghp_ok_token", null, 9L))
         .isInstanceOf(ApiException.class)
         .hasMessageContaining("already has an active credential");
@@ -163,41 +156,24 @@ class CredentialVaultUserTokenTest {
         .isInstanceOf(ApiException.class)
         .hasMessageContaining("Active credential");
 
-    Map<String, Object> existing = new LinkedHashMap<>();
-    existing.put("id", 100L);
-    existing.put("ref", "user-9");
-    existing.put("current_version", 3L);
+    LockedCredentialRow existing = lockedUser(3L);
     when(credentials.lockActiveUserCredential(9L)).thenReturn(Optional.of(existing));
     assertThatThrownBy(() -> vault.replaceUserToken(9L, "ghp_ok_token", null, 1L))
         .isInstanceOf(ApiException.class)
         .hasMessageContaining("version conflict");
 
-    Map<String, Object> withTs = activeRow(1L);
-    withTs.put("expires_at", java.sql.Timestamp.from(Instant.parse("2027-01-01T00:00:00Z")));
-    withTs.put("created_by_user_id", null);
-    when(credentials.activeUserCredential(9L)).thenReturn(Optional.of(withTs));
-    assertThat(vault.findActiveUserCredential(9L))
-        .get()
-        .extracting(UserCredentialMetadata::expiresAt, UserCredentialMetadata::createdByUserId)
-        .containsExactly(Instant.parse("2027-01-01T00:00:00Z"), null);
-
-    Map<String, Object> withInstant = activeRow(1L);
-    withInstant.put("expires_at", Instant.parse("2027-06-01T00:00:00Z"));
-    when(credentials.activeUserCredential(9L)).thenReturn(Optional.of(withInstant));
-    assertThat(vault.findActiveUserCredential(9L).orElseThrow().expiresAt())
-        .isEqualTo(Instant.parse("2027-06-01T00:00:00Z"));
+    UserCredentialMetadata typed = activeRow(1L);
+    when(credentials.activeUserCredential(9L)).thenReturn(Optional.of(typed));
+    assertThat(vault.findActiveUserCredential(9L)).containsSame(typed);
   }
 
-  private static Map<String, Object> activeRow(long version) {
-    Map<String, Object> row = new LinkedHashMap<>();
-    row.put("ref", "user-9");
-    row.put("user_id", 9L);
-    row.put("name", "Newcomer · personal");
-    row.put("description", null);
-    row.put("current_version", version);
-    row.put("revoked", false);
-    row.put("expires_at", null);
-    row.put("created_by_user_id", 9L);
-    return row;
+  private static LockedCredentialRow lockedUser(long version) {
+    return new LockedCredentialRow(
+        100L, "user-9", null, 9L, "Newcomer · personal", null, version, false, 9L, null);
+  }
+
+  private static UserCredentialMetadata activeRow(long version) {
+    return new UserCredentialMetadata(
+        "user-9", 9L, "Newcomer · personal", null, version, false, null, 9L);
   }
 }

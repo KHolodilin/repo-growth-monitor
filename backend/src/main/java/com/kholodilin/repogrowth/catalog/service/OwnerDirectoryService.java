@@ -1,13 +1,12 @@
 package com.kholodilin.repogrowth.catalog.service;
 
+import com.kholodilin.repogrowth.catalog.model.PublishedOwnerDirectoryRow;
 import com.kholodilin.repogrowth.catalog.repository.OwnerDirectoryReadModel;
 import com.kholodilin.repogrowth.catalog.repository.PublicHtmlJdbcRepository;
 import com.kholodilin.repogrowth.catalog.util.OwnerDirectorySort;
 import com.kholodilin.repogrowth.common.model.PublicRoutes;
 import com.kholodilin.repogrowth.common.model.PublicationSettings;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -18,7 +17,7 @@ public class OwnerDirectoryService {
 
   public record OwnerRow(long ownerId, String login, List<Long> repositoryIds) {}
 
-  public record DirectoryPage(List<Map<String, Object>> items, String nextCursor) {}
+  public record DirectoryPage(List<PublishedOwnerDirectoryRow> items, String nextCursor) {}
 
   private final OwnerDirectoryReadModel readModel;
   private final PublicHtmlJdbcRepository htmlReads;
@@ -43,17 +42,7 @@ public class OwnerDirectoryService {
             settings.verificationMaxAge().toMillis(),
             PublicRoutes.RESERVED);
     boolean more = rows.size() > pageSize;
-    List<Map<String, Object>> page = more ? rows.subList(0, pageSize) : rows;
-    List<Map<String, Object>> safe = page.stream().map(this::stringifyIds).toList();
-    return new DirectoryPage(safe, more ? Long.toString(offset + pageSize) : null);
-  }
-
-  private Map<String, Object> stringifyIds(Map<String, Object> row) {
-    Map<String, Object> copy = new LinkedHashMap<>(row);
-    Object ownerId = copy.get("ownerId");
-    if (ownerId != null) {
-      copy.put("ownerId", ownerId.toString());
-    }
-    return copy;
+    List<PublishedOwnerDirectoryRow> page = more ? rows.subList(0, pageSize) : rows;
+    return new DirectoryPage(List.copyOf(page), more ? Long.toString(offset + pageSize) : null);
   }
 }

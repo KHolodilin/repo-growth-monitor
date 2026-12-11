@@ -108,6 +108,7 @@ class PersistenceCoverageIT extends AbstractPostgresTest {
     assertThat(repositoryJdbcRepository.findAccountAccessible()).hasSize(1);
     assertThat(repositoryJdbcRepository.isAccountAccessible(repository.id())).isTrue();
     assertThat(repositoryJdbcRepository.countTracked()).isEqualTo(1);
+    assertThat(ownerJdbcRepository.findMostTrackedOwnerLogin()).contains("acme");
     repositoryJdbcRepository.updateStats(
         repository.id(),
         "updated about",
@@ -157,6 +158,7 @@ class PersistenceCoverageIT extends AbstractPostgresTest {
     assertThat(repositoryJdbcRepository.isAccountAccessible(repository.id())).isTrue();
     Repository disabled = repositoryService.setTracking(repository.id(), false);
     assertThat(disabled.trackingEnabled()).isFalse();
+    assertThat(ownerJdbcRepository.findMostTrackedOwnerLogin()).isEmpty();
     assertThatThrownBy(() -> repositoryService.setTracking(repository.id(), true))
         .isInstanceOf(ApiException.class)
         .hasMessageContaining("Collector orchestration is required");

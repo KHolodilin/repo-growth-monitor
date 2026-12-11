@@ -4,6 +4,8 @@ import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.administration.service.PublicationService;
 import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
 import com.kholodilin.repogrowth.collection.repository.CollectorHistoryJdbcRepository;
+import com.kholodilin.repogrowth.credentials.service.OwnerGitHubAccessService;
+import com.kholodilin.repogrowth.credentials.service.UserGitHubAccessService;
 import com.kholodilin.repogrowth.search.service.SearchRankApply;
 import com.kholodilin.repogrowth.stats.service.StatsSnapshotApply;
 import com.kholodilin.repogrowth.topics.service.TopicRankApply;
@@ -14,9 +16,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 /**
@@ -27,16 +28,9 @@ import org.springframework.stereotype.Service;
 @Service
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
 public class CollectorHistoryApplier {
-  @Autowired private PublicationService publication;
-
-  @Lazy
-  @Autowired(required = false)
-  private com.kholodilin.repogrowth.credentials.service.OwnerGitHubAccessService ownerGitHubAccess;
-
-  @Lazy
-  @Autowired(required = false)
-  private com.kholodilin.repogrowth.credentials.service.UserGitHubAccessService userGitHubAccess;
-
+  private final PublicationService publication;
+  private final ObjectProvider<OwnerGitHubAccessService> ownerGitHubAccess;
+  private final ObjectProvider<UserGitHubAccessService> userGitHubAccess;
   private final CollectorHistoryJdbcRepository history;
   private final CatalogSnapshotApply catalog;
   private final TrafficSnapshotApply traffic;
@@ -69,11 +63,13 @@ public class CollectorHistoryApplier {
     }
     Object rawPublicId = task.get("public_id");
     UUID taskPublicId = rawPublicId instanceof UUID uuid ? uuid : job.jobId();
-    if (ownerGitHubAccess != null) {
-      ownerGitHubAccess.applyCheckResult(taskPublicId, result);
+    OwnerGitHubAccessService ownerAccess = ownerGitHubAccess.getIfAvailable();
+    if (ownerAccess != null) {
+      ownerAccess.applyCheckResult(taskPublicId, result);
     }
-    if (userGitHubAccess != null) {
-      userGitHubAccess.applyCheckResult(taskPublicId, result);
+    UserGitHubAccessService userAccess = userGitHubAccess.getIfAvailable();
+    if (userAccess != null) {
+      userAccess.applyCheckResult(taskPublicId, result);
     }
     return true;
   }

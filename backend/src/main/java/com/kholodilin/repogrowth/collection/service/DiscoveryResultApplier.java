@@ -3,12 +3,11 @@ package com.kholodilin.repogrowth.collection.service;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.RepositoryObservation;
 import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
-import com.kholodilin.repogrowth.administration.service.PublicationService;
-import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
-import com.kholodilin.repogrowth.credentials.service.CredentialVault;
-import com.kholodilin.repogrowth.credentials.service.UserMembershipService;
+import com.kholodilin.repogrowth.administration.service.RepositoryMetadataPublication;
+import com.kholodilin.repogrowth.catalog.service.DiscoveredRepositoryCatalog;
+import com.kholodilin.repogrowth.credentials.service.DiscoveredRepositoryCredentials;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
@@ -17,14 +16,9 @@ import org.springframework.stereotype.Service;
 @Service
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
 public class DiscoveryResultApplier {
-  private final CatalogSnapshotApply catalog;
-  private final PublicationService publication;
-
-  @Autowired(required = false)
-  private CredentialVault credentialVault;
-
-  @Autowired(required = false)
-  private UserMembershipService memberships;
+  private final DiscoveredRepositoryCatalog catalog;
+  private final RepositoryMetadataPublication publication;
+  private final ObjectProvider<DiscoveredRepositoryCredentials> credentials;
 
   public void discover(JobRequest job, Snapshot snapshot) {
     for (RepositoryObservation remote : snapshot.discoveredRepositories()) {
@@ -39,21 +33,16 @@ public class DiscoveryResultApplier {
       throw new IllegalArgumentException("Discovery owner identity mismatch");
     var discovered = catalog.upsertDiscovered(remote, snapshot.observedAt());
     publication.metadata(discovered.repositoryId(), discovered.remote(), snapshot.observedAt());
-    bindCredential(job, discovered.repositoryId());
+    attachCredential(job, discovered.repositoryId());
   }
 
-  private void bindCredential(JobRequest job, long repositoryId) {
-    if (credentialVault == null || job.authorization() == null) {
+  private void attachCredential(JobRequest job, long repositoryId) {
+    if (job.authorization() == null) {
       return;
     }
-    String ref = job.authorization().credentialRef();
-    var userId = credentialVault.userIdForCredentialRef(ref);
-    if (userId.isPresent()) {
-      if (memberships != null) {
-        memberships.upsertDiscovered(userId.get(), repositoryId, ref, true);
-      }
-      return;
+    DiscoveredRepositoryCredentials binding = credentials.getIfAvailable();
+    if (binding != null) {
+      binding.attachDiscovered(repositoryId, job.authorization().credentialRef());
     }
-    credentialVault.bind(repositoryId, ref);
   }
 }

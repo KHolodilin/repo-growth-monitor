@@ -15,6 +15,7 @@ import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
+import com.kholodilin.repogrowth.collection.model.RepositoryWithOwner;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequestJdbcRepository;
 import com.kholodilin.repogrowth.collection.service.CollectionRequestService.Created;
 import com.kholodilin.repogrowth.common.api.ApiException;
@@ -98,9 +99,10 @@ class CollectionRequestServiceRefreshTest {
                     REPOSITORY_ID, "RELEASE", true, Instant.EPOCH, Instant.EPOCH)));
     vaultProvider = mock(ObjectProvider.class);
     when(vaultProvider.getIfAvailable()).thenReturn(credentialVault);
-    ObjectProvider<CollectorNodeMonitor> nodeProvider = mock(ObjectProvider.class);
-    when(nodeProvider.getIfAvailable()).thenReturn(null);
-    credentialGate = new CollectionCredentialGate(vaultProvider, nodeProvider);
+    @SuppressWarnings("unchecked")
+    ObjectProvider<CollectorNodeEligibility> eligibilityProvider = mock(ObjectProvider.class);
+    when(eligibilityProvider.getIfAvailable()).thenReturn(null);
+    credentialGate = new CollectionCredentialGate(vaultProvider, eligibilityProvider);
     creation =
         new CollectionRequestCreation(
             requests,
@@ -110,7 +112,9 @@ class CollectionRequestServiceRefreshTest {
             growthEvents,
             json,
             new CollectorSearchSettings("best_match", "desc"),
-            credentialGate);
+            credentialGate,
+            java.time.Clock.fixed(
+                java.time.Instant.parse("2026-06-01T12:00:00Z"), java.time.ZoneOffset.UTC));
     service =
         new CollectionRequestService(
             requests,
@@ -123,7 +127,9 @@ class CollectionRequestServiceRefreshTest {
             json,
             new CollectorSearchSettings("best_match", "desc"),
             creation,
-            credentialGate);
+            credentialGate,
+            java.time.Clock.fixed(
+                java.time.Instant.parse("2026-06-01T12:00:00Z"), java.time.ZoneOffset.UTC));
     when(credentialVault.scope(REPOSITORY_ID)).thenReturn(AUTH);
     when(credentialVault.discoveryScope(anyString())).thenReturn(AUTH);
   }
@@ -152,7 +158,9 @@ class CollectionRequestServiceRefreshTest {
             json,
             null,
             creation,
-            credentialGate);
+            credentialGate,
+            java.time.Clock.fixed(
+                java.time.Instant.parse("2026-06-01T12:00:00Z"), java.time.ZoneOffset.UTC));
     var configured =
         (CollectorSearchSettings) ReflectionTestUtils.invokeMethod(withDefaults, "searchOrDefault");
     assertThat(configured.sortModeLabel()).isEqualTo("best_match");
@@ -434,7 +442,9 @@ class CollectionRequestServiceRefreshTest {
             json,
             new CollectorSearchSettings("stars", "desc"),
             creation,
-            credentialGate);
+            credentialGate,
+            java.time.Clock.fixed(
+                java.time.Instant.parse("2026-06-01T12:00:00Z"), java.time.ZoneOffset.UTC));
     Map<String, Object> active = new LinkedHashMap<>();
     active.put("id", 77L);
     active.put("business_date", DATE.minusDays(1));
@@ -520,12 +530,9 @@ class CollectionRequestServiceRefreshTest {
   }
 
   private void stubRepositoryCreate() {
-    Map<String, Object> repository = new LinkedHashMap<>();
-    repository.put("owner_login", "owner");
-    repository.put("github_id", 202L);
-    repository.put("name", "repo");
-    when(requests.repositoryWithOwner(REPOSITORY_ID)).thenReturn(List.of(repository));
-    when(requests.existingRequest(eq(REPOSITORY_ID), any())).thenReturn(List.of());
+    when(requests.repositoryWithOwner(REPOSITORY_ID))
+        .thenReturn(Optional.of(new RepositoryWithOwner(REPOSITORY_ID, 202L, "repo", "owner")));
+    when(requests.existingRequest(eq(REPOSITORY_ID), any())).thenReturn(Optional.empty());
     when(requests.upsertCollectorNode(anyString(), anyString(), anyString())).thenReturn(7L);
     when(requests.insertRepositoryRequest(any(), eq(REPOSITORY_ID), anyString(), any(), eq(DATE)))
         .thenReturn(99L);

@@ -28,12 +28,9 @@ public class CollectorNodeMonitor {
   private final AssignmentRecovery recovery;
   private final CollectorResultIngestion ingestion;
   private final CollectorAttemptReconciler attempts;
+  private final CollectorNodeEligibility eligibility;
   private final Clock clock;
   private final String owner = "monitor-" + UUID.randomUUID();
-
-  public boolean eligible(String node) {
-    return deps.nodesDb().isEligible(node, deps.policy().nodeInterval().multipliedBy(3).toMillis());
-  }
 
   @Scheduled(fixedDelayString = "${rgm.orchestration.recovery.tick-interval:1000}")
   public void tick() {
@@ -78,7 +75,7 @@ public class CollectorNodeMonitor {
   }
 
   private void reconcile(Map<String, Object> attempt) {
-    attempts.reconcile(attempt, clock.instant(), this::eligible, this::remember);
+    attempts.reconcile(attempt, clock.instant(), eligibility::eligible, this::remember);
   }
 
   private void remember(JobStatus status) {

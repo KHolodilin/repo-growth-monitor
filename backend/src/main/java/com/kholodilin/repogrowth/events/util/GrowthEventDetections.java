@@ -29,7 +29,7 @@ public final class GrowthEventDetections {
     if (previous.initialized()) {
       events.addAll(discoverability(previous, current, collectedAt));
       events.addAll(community(previous, current, ownerLogin, collectedAt));
-      events.addAll(releases(previous, current));
+      events.addAll(releases(previous, current, collectedAt));
     }
     events.addAll(milestones(previous, current, ownerLogin, collectedAt));
     return events;
@@ -192,7 +192,8 @@ public final class GrowthEventDetections {
     return GrowthEventCommunityDetections.detect(previous, current, ownerLogin, collectedAt);
   }
 
-  static List<CandidateEvent> releases(GrowthEventState previous, GitHubActivitySnapshot current) {
+  static List<CandidateEvent> releases(
+      GrowthEventState previous, GitHubActivitySnapshot current, Instant collectedAt) {
     Set<Long> known = new HashSet<>(previous.releaseIdsOrEmpty());
     List<CandidateEvent> events = new ArrayList<>();
     for (ActivityRelease release : current.releasesOrEmpty()) {
@@ -201,7 +202,7 @@ public final class GrowthEventDetections {
       }
       events.add(
           new CandidateEvent(
-              release.timestamp() != null ? release.timestamp() : Instant.now(),
+              release.timestamp() != null ? release.timestamp() : collectedAt,
               GrowthEventCatalog.CATEGORY_RELEASE,
               GrowthEventCatalog.RELEASE_PUBLISHED,
               "Release " + release.displayName(),

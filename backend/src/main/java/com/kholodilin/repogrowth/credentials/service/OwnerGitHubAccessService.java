@@ -17,9 +17,8 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -32,9 +31,7 @@ public class OwnerGitHubAccessService {
   private final OwnerGitHubAccessJdbcRepository checks;
   private final OwnerAdminService ownerAdmins;
 
-  @Lazy
-  @Autowired(required = false)
-  private final AccessCheckJobScheduler accessCheckJobs;
+  private final ObjectProvider<AccessCheckJobScheduler> accessCheckJobs;
 
   private final TransactionTemplate tx;
   private final Clock clock;
@@ -103,21 +100,22 @@ public class OwnerGitHubAccessService {
             .orElseThrow(
                 () -> ApiException.validation("Add a GitHub token before checking access"));
     return tx.execute(status -> {
-      if (accessCheckJobs != null) {
-        accessCheckJobs.lockOwnerAccessCheck(owner.ownerId(), credential.version());
+      AccessCheckJobScheduler scheduler = accessCheckJobs.getIfAvailable();
+      if (scheduler != null) {
+        scheduler.lockOwnerAccessCheck(owner.ownerId(), credential.version());
       }
       var inFlight = checks.findInFlightForOwnerAndVersion(owner.ownerId(), credential.version());
       if (inFlight.isPresent()) {
         return toCheckResponse(inFlight.get(), true);
       }
-      if (accessCheckJobs == null) {
+      if (scheduler == null) {
         return insertUnavailable(owner.ownerId(), credential);
       }
       AuthorizationScope authority = vault.discoveryScope(credential.ref());
       ScheduledJob scheduled;
       try {
         scheduled =
-            accessCheckJobs.scheduleOwnerAccessCheck(
+            scheduler.scheduleOwnerAccessCheck(
                 owner.ownerId(), owner.login(), credential.ref(), credential.version(), authority);
       } catch (AccessCheckSchedulingUnavailable unavailable) {
         return insertUnavailable(owner.ownerId(), credential);

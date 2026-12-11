@@ -2,22 +2,65 @@ package com.kholodilin.repogrowth.credentials.repository;
 
 import com.kholodilin.repogrowth.common.util.SqlTime;
 import com.kholodilin.repogrowth.credentials.model.CredentialLeaseRow;
+import com.kholodilin.repogrowth.credentials.model.CredentialLockHandle;
 import com.kholodilin.repogrowth.credentials.model.EncryptedCredential;
+import com.kholodilin.repogrowth.credentials.model.LockedCredentialRow;
+import com.kholodilin.repogrowth.credentials.model.OwnerCredentialMetadata;
+import com.kholodilin.repogrowth.credentials.model.RepositoryCredentialBinding;
+import com.kholodilin.repogrowth.credentials.model.UserCredentialMetadata;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 /** Persistence for credential vault rows, bindings, discovery scopes, and lease resolution. */
 @RequiredArgsConstructor
 @Repository
 public class CredentialJdbcRepository {
+
+  private static final RowMapper<LockedCredentialRow> LOCKED_ROW =
+      (rs, rowNum) ->
+          new LockedCredentialRow(
+              rs.getLong("id"),
+              rs.getString("ref"),
+              rs.getObject("owner_id", Long.class),
+              rs.getObject("user_id", Long.class),
+              rs.getString("name"),
+              rs.getString("description"),
+              rs.getLong("current_version"),
+              rs.getBoolean("revoked"),
+              rs.getObject("created_by_user_id", Long.class),
+              rs.getString("quota_identity"));
+
+  private static final RowMapper<OwnerCredentialMetadata> OWNER_METADATA =
+      (rs, rowNum) ->
+          new OwnerCredentialMetadata(
+              rs.getString("ref"),
+              rs.getLong("owner_id"),
+              rs.getString("name"),
+              rs.getString("description"),
+              rs.getLong("current_version"),
+              rs.getBoolean("revoked"),
+              SqlTime.instant(rs.getTimestamp("expires_at")),
+              rs.getObject("created_by_user_id", Long.class));
+
+  private static final RowMapper<UserCredentialMetadata> USER_METADATA =
+      (rs, rowNum) ->
+          new UserCredentialMetadata(
+              rs.getString("ref"),
+              rs.getLong("user_id"),
+              rs.getString("name"),
+              rs.getString("description"),
+              rs.getLong("current_version"),
+              rs.getBoolean("revoked"),
+              SqlTime.instant(rs.getTimestamp("expires_at")),
+              rs.getObject("created_by_user_id", Long.class));
 
   private final JdbcTemplate jdbc;
 
@@ -36,9 +79,12 @@ public class CredentialJdbcRepository {
         ref);
   }
 
-  public Map<String, Object> lockCredentialByRef(String ref) {
-    return jdbc.queryForMap(
+  public CredentialLockHandle lockCredentialByRef(String ref) {
+    return jdbc.queryForObject(
         "SELECT id,current_version,quota_identity FROM github_credential WHERE ref=? FOR UPDATE",
+        (rs, rowNum) ->
+            new CredentialLockHandle(
+                rs.getLong("id"), rs.getLong("current_version"), rs.getString("quota_identity")),
         ref);
   }
 
@@ -97,9 +143,9 @@ public class CredentialJdbcRepository {
         credentialId);
   }
 
-  public Optional<Map<String, Object>> activeOwnerCredential(long ownerId) {
+  public Optional<OwnerCredentialMetadata> activeOwnerCredential(long ownerId) {
     var rows =
-        jdbc.queryForList(
+        jdbc.query(
             """
             SELECT c.id, c.ref, c.owner_id, c.name, c.description, c.current_version, c.revoked,
                    c.created_by_user_id, v.expires_at
@@ -109,13 +155,14 @@ public class CredentialJdbcRepository {
             WHERE c.owner_id=? AND NOT c.revoked
             LIMIT 1
             """,
+            OWNER_METADATA,
             ownerId);
     return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
   }
 
-  public Optional<Map<String, Object>> activeUserCredential(long userId) {
+  public Optional<UserCredentialMetadata> activeUserCredential(long userId) {
     var rows =
-        jdbc.queryForList(
+        jdbc.query(
             """
             SELECT c.id, c.ref, c.user_id, c.name, c.description, c.current_version, c.revoked,
                    c.created_by_user_id, v.expires_at
@@ -125,6 +172,7 @@ public class CredentialJdbcRepository {
             WHERE c.user_id=? AND NOT c.revoked
             LIMIT 1
             """,
+            USER_METADATA,
             userId);
     return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
   }
@@ -142,35 +190,39 @@ public class CredentialJdbcRepository {
     return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
   }
 
-  public Optional<Map<String, Object>> lockActiveOwnerCredential(long ownerId) {
+  public Optional<LockedCredentialRow> lockActiveOwnerCredential(long ownerId) {
     var rows =
-        jdbc.queryForList(
+        jdbc.query(
             """
-            SELECT id, ref, owner_id, name, description, current_version, revoked, created_by_user_id
+            SELECT id, ref, owner_id, user_id, name, description, current_version, revoked,
+                   created_by_user_id, quota_identity
             FROM github_credential
             WHERE owner_id=? AND NOT revoked
             FOR UPDATE
             """,
+            LOCKED_ROW,
             ownerId);
     return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
   }
 
-  public Optional<Map<String, Object>> lockActiveUserCredential(long userId) {
+  public Optional<LockedCredentialRow> lockActiveUserCredential(long userId) {
     var rows =
-        jdbc.queryForList(
+        jdbc.query(
             """
-            SELECT id, ref, user_id, name, description, current_version, revoked, created_by_user_id
+            SELECT id, ref, owner_id, user_id, name, description, current_version, revoked,
+                   created_by_user_id, quota_identity
             FROM github_credential
             WHERE user_id=? AND NOT revoked
             FOR UPDATE
             """,
+            LOCKED_ROW,
             userId);
     return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
   }
 
-  public Optional<Map<String, Object>> lockCredentialRowByRef(String ref) {
+  public Optional<LockedCredentialRow> lockCredentialRowByRef(String ref) {
     var rows =
-        jdbc.queryForList(
+        jdbc.query(
             """
             SELECT id, ref, owner_id, user_id, name, description, current_version, revoked,
                    created_by_user_id, quota_identity
@@ -178,6 +230,7 @@ public class CredentialJdbcRepository {
             WHERE ref=?
             FOR UPDATE
             """,
+            LOCKED_ROW,
             ref);
     return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
   }
@@ -234,9 +287,12 @@ public class CredentialJdbcRepository {
     return count == null ? 0L : count;
   }
 
-  public List<Map<String, Object>> activeRepositoryBinding(long repositoryId) {
-    return jdbc.queryForList(
+  public List<RepositoryCredentialBinding> activeRepositoryBinding(long repositoryId) {
+    return jdbc.query(
         "SELECT b.authorization_context,c.ref FROM repository_credential b JOIN github_credential c ON c.id=b.credential_id WHERE b.repository_id=? AND NOT c.revoked",
+        (rs, rowNum) ->
+            new RepositoryCredentialBinding(
+                rs.getObject("authorization_context", UUID.class), rs.getString("ref")),
         repositoryId);
   }
 
@@ -249,9 +305,10 @@ public class CredentialJdbcRepository {
     return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
   }
 
-  public List<Map<String, Object>> discoveryScopes(long credentialId) {
-    return jdbc.queryForList(
+  public List<UUID> discoveryScopes(long credentialId) {
+    return jdbc.query(
         "SELECT authorization_context FROM credential_discovery_scope WHERE credential_id=?",
+        (rs, rowNum) -> rs.getObject("authorization_context", UUID.class),
         credentialId);
   }
 

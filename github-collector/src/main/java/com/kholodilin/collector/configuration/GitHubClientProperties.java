@@ -15,7 +15,12 @@ public record GitHubClientProperties(Pacing pacing, Retry retry) {
     pacing =
         pacing == null
             ? new Pacing(
-                1, Duration.ofMillis(1200), Duration.ofMillis(3000), Duration.ofMillis(1200))
+                1,
+                Duration.ofMillis(1200),
+                Duration.ofMillis(3000),
+                Duration.ofMillis(1200),
+                10_000L,
+                Duration.ofHours(1))
             : pacing;
     retry =
         retry == null
@@ -28,7 +33,9 @@ public record GitHubClientProperties(Pacing pacing, Retry retry) {
         pacing.concurrency(),
         pacing.coreInterval(),
         pacing.searchInterval(),
-        pacing.graphqlInterval());
+        pacing.graphqlInterval(),
+        pacing.bucketCacheMaximumSize(),
+        pacing.bucketCacheExpireAfterAccess());
   }
 
   public RetrySettings retrySettings() {
@@ -40,20 +47,39 @@ public record GitHubClientProperties(Pacing pacing, Retry retry) {
         retry.jitter());
   }
 
-  /** Bucket4j concurrency and per-resource intervals on this VPS. */
+  /** Bucket4j concurrency, per-resource intervals, and bucket-cache sizing on this VPS. */
   public record Pacing(
-      int concurrency, Duration coreInterval, Duration searchInterval, Duration graphqlInterval) {
+      Integer concurrency,
+      Duration coreInterval,
+      Duration searchInterval,
+      Duration graphqlInterval,
+      Long bucketCacheMaximumSize,
+      Duration bucketCacheExpireAfterAccess) {
     public Pacing {
-      concurrency = concurrency == 0 ? 1 : concurrency;
-      coreInterval = coreInterval == null ? Duration.ofMillis(1200) : coreInterval;
-      searchInterval = searchInterval == null ? Duration.ofMillis(3000) : searchInterval;
-      graphqlInterval = graphqlInterval == null ? Duration.ofMillis(1200) : graphqlInterval;
-      if (concurrency < 1
-          || concurrency > 32
-          || coreInterval.toMillis() < 1
-          || searchInterval.toMillis() < 1
-          || graphqlInterval.toMillis() < 1)
+      int resolvedConcurrency = concurrency == null ? 1 : concurrency.intValue();
+      Duration resolvedCore = coreInterval == null ? Duration.ofMillis(1200) : coreInterval;
+      Duration resolvedSearch = searchInterval == null ? Duration.ofMillis(3000) : searchInterval;
+      Duration resolvedGraphql =
+          graphqlInterval == null ? Duration.ofMillis(1200) : graphqlInterval;
+      long resolvedCacheSize =
+          bucketCacheMaximumSize == null ? 10_000L : bucketCacheMaximumSize.longValue();
+      Duration resolvedExpire =
+          bucketCacheExpireAfterAccess == null ? Duration.ofHours(1) : bucketCacheExpireAfterAccess;
+      if (resolvedConcurrency < 1
+          || resolvedConcurrency > 32
+          || resolvedCore.toMillis() < 1
+          || resolvedSearch.toMillis() < 1
+          || resolvedGraphql.toMillis() < 1
+          || resolvedCacheSize < 1
+          || resolvedExpire.isZero()
+          || resolvedExpire.isNegative())
         throw new IllegalArgumentException("Invalid GitHub pacing");
+      concurrency = resolvedConcurrency;
+      coreInterval = resolvedCore;
+      searchInterval = resolvedSearch;
+      graphqlInterval = resolvedGraphql;
+      bucketCacheMaximumSize = resolvedCacheSize;
+      bucketCacheExpireAfterAccess = resolvedExpire;
     }
 
     public Duration interval(String resource) {
@@ -65,22 +91,34 @@ public record GitHubClientProperties(Pacing pacing, Retry retry) {
     }
   }
 
-  /** Technical GitHub retries; quota/429 waits do not consume attempts. */
+  /**
+   * Technical GitHub retries; quota/429 waits do not consume attempts. Boxed numeric fields keep
+   * absent settings distinct from an explicit {@code 0} (jitter off).
+   */
   public record Retry(
-      int maxAttempts, Duration initialDelay, Duration maxDelay, double multiplier, double jitter) {
+      Integer maxAttempts,
+      Duration initialDelay,
+      Duration maxDelay,
+      Double multiplier,
+      Double jitter) {
     public Retry {
-      maxAttempts = maxAttempts == 0 ? 5 : maxAttempts;
-      initialDelay = initialDelay == null ? Duration.ofSeconds(5) : initialDelay;
-      maxDelay = maxDelay == null ? Duration.ofMinutes(5) : maxDelay;
-      multiplier = multiplier == 0 ? 2.0 : multiplier;
-      jitter = jitter == 0 ? 0.2 : jitter;
-      if (maxAttempts < 1
-          || maxAttempts > 20
-          || initialDelay.toMillis() < 1
-          || maxDelay.compareTo(initialDelay) < 0
-          || multiplier < 1
-          || jitter < 0
-          || jitter > 1) throw new IllegalArgumentException("Invalid GitHub retry policy");
+      int resolvedAttempts = maxAttempts == null ? 5 : maxAttempts.intValue();
+      Duration resolvedInitial = initialDelay == null ? Duration.ofSeconds(5) : initialDelay;
+      Duration resolvedMax = maxDelay == null ? Duration.ofMinutes(5) : maxDelay;
+      double resolvedMultiplier = multiplier == null ? 2.0 : multiplier.doubleValue();
+      double resolvedJitter = jitter == null ? 0.2 : jitter.doubleValue();
+      if (resolvedAttempts < 1
+          || resolvedAttempts > 20
+          || resolvedInitial.toMillis() < 1
+          || resolvedMax.compareTo(resolvedInitial) < 0
+          || resolvedMultiplier < 1
+          || resolvedJitter < 0
+          || resolvedJitter > 1) throw new IllegalArgumentException("Invalid GitHub retry policy");
+      maxAttempts = resolvedAttempts;
+      initialDelay = resolvedInitial;
+      maxDelay = resolvedMax;
+      multiplier = resolvedMultiplier;
+      jitter = resolvedJitter;
     }
   }
 }

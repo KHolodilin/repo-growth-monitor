@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import com.kholodilin.collector.integration.credentials.CredentialCache;
 import com.kholodilin.collector.integration.credentials.CredentialResolver;
 import com.kholodilin.collector.integration.delivery.ResultDeliveryClient;
+import com.kholodilin.collector.integration.delivery.ResultDeliveryTransport;
 import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.DeliverySettings;
 import com.kholodilin.collector.model.RetrySettings;
@@ -99,6 +100,8 @@ class CollectorLayerConfigurationTest {
           assertThat(context).hasNotFailed();
           assertThat(context).hasSingleBean(DeliverySettings.class);
           assertThat(context).hasSingleBean(ResultDeliveryClient.class);
+          assertThat(context.getBean(ResultDeliveryTransport.class))
+              .isSameAs(context.getBean(ResultDeliveryClient.class));
           assertThat(context).hasSingleBean(ResultDeliveryService.class);
           assertThat(context).hasSingleBean(SmartLifecycle.class);
         });

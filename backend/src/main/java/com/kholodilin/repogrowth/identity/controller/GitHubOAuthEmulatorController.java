@@ -3,12 +3,12 @@ package com.kholodilin.repogrowth.identity.controller;
 import com.kholodilin.repogrowth.identity.model.GitHubOAuthRuntime;
 import com.kholodilin.repogrowth.identity.service.GitHubOAuthAccessTokenStore;
 import com.kholodilin.repogrowth.identity.service.GitHubOAuthAccessTokenStore.GitHubEmulatorUser;
-import com.kholodilin.repogrowth.identity.service.GitHubOAuthCodeStore;
-import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
+import com.kholodilin.repogrowth.identity.service.GitHubOAuthEmulatorService;
+import com.kholodilin.repogrowth.identity.service.GitHubOAuthEmulatorService.AuthorizeOutcome;
+import com.kholodilin.repogrowth.identity.service.GitHubOAuthEmulatorService.TokenError;
+import com.kholodilin.repogrowth.identity.service.GitHubOAuthEmulatorService.TokenOutcome;
 import com.kholodilin.repogrowth.identity.util.GitHubOAuthAuthorizeRules;
-import com.kholodilin.repogrowth.identity.util.GitHubOAuthAuthorizeSubmit;
 import com.kholodilin.repogrowth.identity.util.GitHubOAuthEmulatorPages;
-import com.kholodilin.repogrowth.identity.util.GitHubOAuthTokenExchange;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -41,8 +41,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 public class GitHubOAuthEmulatorController {
 
   private final GitHubOAuthRuntime githubOAuth;
-  private final MockUserCatalog catalog;
-  private final GitHubOAuthCodeStore codeStore;
+  private final GitHubOAuthEmulatorService emulator;
   private final GitHubOAuthAccessTokenStore tokenStore;
 
   @GetMapping("/mock/github/login/oauth/authorize")
@@ -66,15 +65,7 @@ public class GitHubOAuthEmulatorController {
           .body(GitHubOAuthEmulatorPages.errorPage(validationError));
     }
     if ("access_denied".equals(error)) {
-      return ResponseEntity.status(HttpStatus.FOUND)
-          .location(
-              UriComponentsBuilder.fromUriString(redirectUri)
-                  .queryParam("error", "access_denied")
-                  .queryParam("state", state)
-                  .build()
-                  .encode()
-                  .toUri())
-          .build();
+      return redirectDenied(redirectUri, state);
     }
     return ResponseEntity.ok()
         .contentType(MediaType.TEXT_HTML)
@@ -103,20 +94,50 @@ public class GitHubOAuthEmulatorController {
       @RequestParam(value = "login", required = false) String login,
       @RequestParam(value = "password", required = false) String password,
       @RequestParam(value = "cancel", required = false) String cancel) {
-    return GitHubOAuthAuthorizeSubmit.submit(
-        githubOAuth.mockMode(),
-        githubOAuth,
-        catalog,
-        codeStore,
-        clientId,
-        redirectUri,
-        state,
-        responseType,
-        codeChallenge,
-        codeChallengeMethod,
-        login,
-        password,
-        cancel);
+    if (!githubOAuth.mockMode()) {
+      return ResponseEntity.notFound().build();
+    }
+    AuthorizeOutcome outcome =
+        emulator.submitAuthorize(
+            clientId,
+            redirectUri,
+            state,
+            responseType,
+            codeChallenge,
+            codeChallengeMethod,
+            login,
+            password,
+            cancel);
+    return switch (outcome) {
+      case AuthorizeOutcome.InvalidRequest invalid ->
+          ResponseEntity.badRequest()
+              .contentType(MediaType.TEXT_HTML)
+              .body(GitHubOAuthEmulatorPages.errorPage(invalid.message()));
+      case AuthorizeOutcome.Denied denied -> redirectDenied(redirectUri, state);
+      case AuthorizeOutcome.BadCredentials bad ->
+          ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+              .contentType(MediaType.TEXT_HTML)
+              .body(
+                  GitHubOAuthEmulatorPages.loginFormPage(
+                      clientId,
+                      redirectUri,
+                      state,
+                      responseType,
+                      codeChallenge,
+                      codeChallengeMethod,
+                      bad.username(),
+                      "Incorrect username or password."));
+      case AuthorizeOutcome.CodeIssued issued ->
+          ResponseEntity.status(HttpStatus.FOUND)
+              .location(
+                  UriComponentsBuilder.fromUriString(redirectUri)
+                      .queryParam("code", issued.code())
+                      .queryParam("state", state)
+                      .build()
+                      .encode()
+                      .toUri())
+              .build();
+    };
   }
 
   @PostMapping(
@@ -125,11 +146,7 @@ public class GitHubOAuthEmulatorController {
   @ResponseBody
   public ResponseEntity<Map<String, Object>> accessTokenForm(
       @RequestParam MultiValueMap<String, String> form) {
-    return GitHubOAuthTokenExchange.exchange(
-        githubOAuth.mockMode(),
-        githubOAuth,
-        codeStore,
-        tokenStore,
+    return exchange(
         first(form, "client_id"),
         first(form, "client_secret"),
         first(form, "code"),
@@ -144,11 +161,7 @@ public class GitHubOAuthEmulatorController {
   public ResponseEntity<Map<String, Object>> accessTokenJson(
       @RequestBody(required = false) Map<String, Object> json) {
     Map<String, Object> body = json == null ? Map.of() : json;
-    return GitHubOAuthTokenExchange.exchange(
-        githubOAuth.mockMode(),
-        githubOAuth,
-        codeStore,
-        tokenStore,
+    return exchange(
         stringVal(body.get("client_id")),
         stringVal(body.get("client_secret")),
         stringVal(body.get("code")),
@@ -175,6 +188,41 @@ public class GitHubOAuthEmulatorController {
     body.put("name", profile.name());
     body.put("type", profile.type());
     return ResponseEntity.ok(body);
+  }
+
+  private ResponseEntity<Map<String, Object>> exchange(
+      String clientId, String clientSecret, String code, String redirectUri, String codeVerifier) {
+    if (!githubOAuth.mockMode()) {
+      return ResponseEntity.notFound().build();
+    }
+    TokenOutcome outcome =
+        emulator.exchangeToken(clientId, clientSecret, code, redirectUri, codeVerifier);
+    if (outcome instanceof TokenOutcome.Rejected rejected) {
+      TokenError error = rejected.error();
+      Map<String, Object> body = new LinkedHashMap<>();
+      body.put("error", error.error());
+      body.put("error_description", error.description());
+      return ResponseEntity.status(
+              error.unauthorized() ? HttpStatus.UNAUTHORIZED : HttpStatus.BAD_REQUEST)
+          .body(body);
+    }
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("access_token", ((TokenOutcome.Issued) outcome).accessToken());
+    body.put("token_type", "bearer");
+    body.put("scope", GitHubOAuthEmulatorService.TOKEN_SCOPE);
+    return ResponseEntity.ok(body);
+  }
+
+  private static ResponseEntity<String> redirectDenied(String redirectUri, String state) {
+    return ResponseEntity.status(HttpStatus.FOUND)
+        .location(
+            UriComponentsBuilder.fromUriString(redirectUri)
+                .queryParam("error", "access_denied")
+                .queryParam("state", state)
+                .build()
+                .encode()
+                .toUri())
+        .build();
   }
 
   private static String first(MultiValueMap<String, String> form, String key) {

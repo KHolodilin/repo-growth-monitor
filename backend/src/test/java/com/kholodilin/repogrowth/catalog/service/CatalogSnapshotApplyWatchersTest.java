@@ -15,6 +15,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
 import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
 import com.kholodilin.repogrowth.catalog.model.OwnerType;
 import com.kholodilin.repogrowth.catalog.model.Repository;
+import com.kholodilin.repogrowth.catalog.model.RepositoryHealthFacts;
 import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
 import java.time.Instant;
@@ -92,7 +93,11 @@ class CatalogSnapshotApplyWatchersTest {
   @Test
   void statsKeepsPreviousWatchersWhenMetricMissing() {
     when(repositories.findById(13L)).thenReturn(Optional.of(repository(11)));
-    when(repositories.findHealth(13L)).thenReturn(Optional.empty());
+    when(repositories.findHealth(13L))
+        .thenReturn(
+            Optional.of(
+                new RepositoryHealthFacts(
+                    null, false, false, false, false, true, true, true, false, true, true)));
 
     Map<Metric, Long> metrics = new EnumMap<>(Metric.class);
     metrics.put(Metric.CONTRIBUTORS, 3L);
@@ -133,6 +138,15 @@ class CatalogSnapshotApplyWatchersTest {
         .updateStats(
             eq(13L), any(), eq(10), eq(11), eq(2), eq(0), eq(3), any(), any(), any(), any(),
             eq(false));
+    verify(repositories)
+        .upsertHealth(
+            eq(13L),
+            argThat(facts ->
+                facts.hasCodeOfConduct()
+                    && facts.hasContributing()
+                    && facts.hasSecurityPolicy()
+                    && facts.hasPullRequestTemplate()
+                    && facts.hasSocialPreview()));
   }
 
   @Test

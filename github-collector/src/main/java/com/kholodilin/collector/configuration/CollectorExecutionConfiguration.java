@@ -1,5 +1,7 @@
 package com.kholodilin.collector.configuration;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.integration.github.AssignedGithubClient;
 import com.kholodilin.collector.integration.github.ContentObservationMapping;
@@ -16,12 +18,14 @@ import com.kholodilin.collector.integration.github.LocalGitHubPacer;
 import com.kholodilin.collector.integration.github.RepositoryObservationMapping;
 import com.kholodilin.collector.integration.github.TrafficSearchObservationMapping;
 import com.kholodilin.collector.model.ExecutionSettings;
+import com.kholodilin.collector.model.LocalGitHubPacerKey;
 import com.kholodilin.collector.model.PacingSettings;
 import com.kholodilin.collector.model.RetrySettings;
 import com.kholodilin.collector.repository.InMemoryObservationStore;
 import com.kholodilin.collector.service.JobExecutionService;
 import com.kholodilin.collector.service.JobPollExecutor;
 import com.kholodilin.collector.service.ObservationCheckpoint;
+import io.github.bucket4j.Bucket;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import lombok.extern.slf4j.Slf4j;
@@ -85,6 +89,23 @@ public class CollectorExecutionConfiguration {
   @Bean
   PacingSettings pacingSettings(GitHubClientProperties github) {
     return github.pacingSettings();
+  }
+
+  public static final String LOCAL_GITHUB_PACER_BUCKETS = "localGitHubPacerBuckets";
+
+  @Bean(name = LOCAL_GITHUB_PACER_BUCKETS)
+  @ConditionalOnProperty(
+      name = {
+        "collector.execution.enabled",
+        "collector.runtime.enabled",
+        "collector.credentials.enabled"
+      },
+      havingValue = "true")
+  Cache<LocalGitHubPacerKey, Bucket> localGitHubPacerBuckets(PacingSettings pacing) {
+    return Caffeine.newBuilder()
+        .maximumSize(pacing.bucketCacheMaximumSize())
+        .expireAfterAccess(pacing.bucketCacheExpireAfterAccess())
+        .build();
   }
 
   @Bean

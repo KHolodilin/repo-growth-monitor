@@ -42,7 +42,7 @@ import tools.jackson.databind.json.JsonMapper;
       "collector.credentials.enabled"
     },
     havingValue = "true")
-public final class AssignedGithubClient {
+public final class AssignedGithubClient implements AssignedGithubSource {
   /** GitHub list page size used by assigned collection ({@code per_page}). */
   static final int PAGE_SIZE = 100;
 
@@ -51,14 +51,17 @@ public final class AssignedGithubClient {
   private final GitHubObservationMapper observations;
   private final JsonMapper json;
 
+  @Override
   public int maximumPages() {
     return settings.maximumPages();
   }
 
+  @Override
   public RepositoryObservation repository(String origin, JobRequest job) {
     return observations.repository(get(origin, job, "repository", repo(job), false));
   }
 
+  @Override
   public ContributorPage contributorsPage(String origin, JobRequest job, int page) {
     return observations.contributors(
         get(
@@ -70,6 +73,7 @@ public final class AssignedGithubClient {
         PAGE_SIZE);
   }
 
+  @Override
   public ContributorTotal contributorCount(String origin, JobRequest job) {
     return observations.contributorTotal(
         get(
@@ -80,10 +84,12 @@ public final class AssignedGithubClient {
             false));
   }
 
+  @Override
   public ReadmeObservation readme(String origin, JobRequest job) {
     return observations.readme(get(origin, job, "readme", repo(job) + "/readme", true));
   }
 
+  @Override
   public SocialPreview socialPreview(String origin, JobRequest job) {
     String body =
         json.writeValueAsString(
@@ -96,26 +102,31 @@ public final class AssignedGithubClient {
         source.fetch(origin, job, "social-preview", "POST", "/graphql", body, true));
   }
 
+  @Override
   public CommunityFilesObservation community(String origin, JobRequest job) {
     return observations.community(
         get(origin, job, "community", repo(job) + "/community/profile", true));
   }
 
+  @Override
   public CommitObservation latestCommit(String origin, JobRequest job) {
     return observations.commits(
         get(origin, job, "latest-commit", repo(job) + "/commits?per_page=1", true));
   }
 
+  @Override
   public ReleaseObservation latestRelease(String origin, JobRequest job) {
     return observations.release(
         get(origin, job, "latest-release", repo(job) + "/releases/latest", true));
   }
 
+  @Override
   public boolean contentExists(String origin, JobRequest job, String key, String relativePath) {
     return observations.contentPresent(
         get(origin, job, key, repo(job) + "/contents/" + relativePath, true));
   }
 
+  @Override
   public IssuePage issuesPage(String origin, JobRequest job, int page) {
     return observations.issuesPage(
         get(
@@ -127,6 +138,7 @@ public final class AssignedGithubClient {
         PAGE_SIZE);
   }
 
+  @Override
   public PullPage pullsPage(String origin, JobRequest job, int page) {
     return observations.pullsPage(
         get(
@@ -138,12 +150,14 @@ public final class AssignedGithubClient {
         PAGE_SIZE);
   }
 
+  @Override
   public ReleasePage releasesPage(String origin, JobRequest job, int page) {
     return observations.releasesPage(
         get(origin, job, "releases:" + page, pagePath(repo(job) + "/releases", page), false),
         PAGE_SIZE);
   }
 
+  @Override
   public CommitObservation readmeCommits(String origin, JobRequest job, String readmeName) {
     return observations.commits(
         get(
@@ -156,6 +170,7 @@ public final class AssignedGithubClient {
             true));
   }
 
+  @Override
   public RepositoryPage accessibleRepositoriesPage(String origin, JobRequest job, int page) {
     return observations.repositoriesPage(
         get(
@@ -173,24 +188,29 @@ public final class AssignedGithubClient {
     return observations.ownedRepositories(page, ownerLogin);
   }
 
+  @Override
   public TrafficSeries views(String origin, JobRequest job) {
     return observations.views(get(origin, job, "views", repo(job) + "/traffic/views", false));
   }
 
+  @Override
   public TrafficSeries clones(String origin, JobRequest job) {
     return observations.clones(get(origin, job, "clones", repo(job) + "/traffic/clones", false));
   }
 
+  @Override
   public PopularSources referrers(String origin, JobRequest job) {
     return observations.referrers(
         get(origin, job, "sources", repo(job) + "/traffic/popular/referrers", false));
   }
 
+  @Override
   public PopularSources popularPaths(String origin, JobRequest job) {
     return observations.popularPaths(
         get(origin, job, "sources", repo(job) + "/traffic/popular/paths", false));
   }
 
+  @Override
   public SearchObservation search(String origin, JobRequest job, String checkpointKey) {
     return observations.search(
         get(origin, job, checkpointKey, searchPath(job), false), job.repository().githubId());

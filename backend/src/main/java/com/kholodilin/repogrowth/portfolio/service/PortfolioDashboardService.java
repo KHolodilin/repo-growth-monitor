@@ -30,7 +30,6 @@ import com.kholodilin.repogrowth.portfolio.model.DashboardResponse.TrafficPoint;
 import com.kholodilin.repogrowth.portfolio.util.PortfolioRowMapper;
 import com.kholodilin.repogrowth.portfolio.util.PortfolioSeriesMath;
 import com.kholodilin.repogrowth.portfolio.util.PortfolioSnapshotBuilder;
-import com.kholodilin.repogrowth.portfolio.util.PortfolioTrafficNotices;
 import com.kholodilin.repogrowth.stats.model.RepositoryStatDay;
 import com.kholodilin.repogrowth.stats.service.StatsReadService;
 import com.kholodilin.repogrowth.traffic.model.MetricValue;
@@ -77,6 +76,7 @@ public class PortfolioDashboardService {
   private final PlanningWindow planningWindow;
   private final PublicationAccess publication;
   private final Clock clock;
+  private final PortfolioDashboardBatchReads batch;
 
   public ScopedDashboard dashboard(
       String periodParam, String ownerLogin, boolean includePrivate, Set<Long> administeredOwners) {
@@ -186,8 +186,13 @@ public class PortfolioDashboardService {
         allowedForModule(tracked, includePrivate, PublicationAccess.Module.TRAFFIC);
     List<Repository> statsTracked =
         allowedForModule(tracked, includePrivate, PublicationAccess.Module.STATS);
+    Set<Long> trafficIds =
+        trafficTracked.stream().map(Repository::id).collect(Collectors.toUnmodifiableSet());
     return PortfolioSnapshotBuilder.build(
-        from, tracked, trafficTracked, statsTracked, trafficReads);
+        tracked,
+        trafficTracked,
+        statsTracked,
+        trafficIds.isEmpty() ? Map.of() : trafficReads.totalsByRepository(trafficIds, from, null));
   }
 
   private List<Repository> visibleTracked(List<Repository> tracked, boolean includePrivate) {
@@ -209,22 +214,6 @@ public class PortfolioDashboardService {
     return tracked.stream()
         .filter(repository -> publication.allows(repository.id(), module))
         .toList();
-  }
-
-  private TrafficTotals sumVisibleTotals(
-      LocalDate fromInclusive, LocalDate toInclusive, Set<Long> repositoryIds) {
-    long views = 0;
-    long uniqueVisitors = 0;
-    long clones = 0;
-    long uniqueCloners = 0;
-    for (Long repositoryId : repositoryIds) {
-      TrafficTotals totals = trafficReads.totalsInRange(repositoryId, fromInclusive, toInclusive);
-      views += totals.views();
-      uniqueVisitors += totals.uniqueVisitors();
-      clones += totals.clones();
-      uniqueCloners += totals.uniqueCloners();
-    }
-    return new TrafficTotals(views, uniqueVisitors, clones, uniqueCloners);
   }
 
   private DashboardResponse ready(
@@ -251,25 +240,13 @@ public class PortfolioDashboardService {
     TrafficCoverage coverage = coverage(trafficIds, period.from(), end);
     TrafficCoverage previousCoverage =
         period.allTime() ? null : coverage(trafficIds, previousFrom, period.previousTo());
-    TrafficTotals current =
-        fullPortfolio
-            ? trafficReads.portfolioTotalsInRange(period.from(), end)
-            : sumVisibleTotals(period.from(), end, trafficIds);
-    TrafficTotals previous =
-        period.allTime()
-            ? new TrafficTotals(0, 0, 0, 0)
-            : fullPortfolio
-                ? trafficReads.portfolioTotalsInRange(previousFrom, period.previousTo())
-                : sumVisibleTotals(previousFrom, period.previousTo(), trafficIds);
-    Long starsTotal =
-        statsTracked.isEmpty() ? null : statsTracked.stream().mapToLong(Repository::stars).sum();
-    Long starsChange =
-        period.allTime() || statsIds.isEmpty()
-            ? null
-            : stats.starsChangeSince(period.from(), statsIds);
+    TrafficTotals current = batch.currentTotals(fullPortfolio, period.from(), end, trafficIds);
+    TrafficTotals previous = batch.previousTotals(period, fullPortfolio, previousFrom, trafficIds);
+    Long starsTotal = starsTotal(statsTracked);
+    Long starsChange = starsChange(period, statsIds);
     List<TrafficPoint> traffic = series(period, trafficTracked);
     Map<Long, TrafficNotice> notices =
-        trafficNotices(
+        batch.trafficNotices(
             period,
             trafficTracked.stream().filter(repo -> collectionIds.contains(repo.id())).toList());
     Map<Long, Long> previousVisitors = previousVisitorsByRepo(period);
@@ -277,12 +254,13 @@ public class PortfolioDashboardService {
         latestRuns.stream()
             .collect(
                 Collectors.toMap(CollectionRun::repositoryId, run -> run, (left, right) -> left));
-    Map<Long, List<CollectionJob>> jobsByRun =
-        collections.findByRunIds(latestRuns.stream().map(CollectionRun::id).toList()).stream()
-            .collect(Collectors.groupingBy(CollectionJob::collectionRunId));
+    Map<Long, List<JobStatus>> jobsByRun = batch.jobStatusesByRun(latestRuns);
     Map<Long, RepositoryHealthService.DiscoverabilityScore> discoverability =
         discoverabilityByRepo(tracked);
     Map<Long, RepositorySignals> signals = repositoryService.signalsFor(collectionIds);
+    Map<Long, TrafficCoverage> rowCoverage =
+        batch.coverageByRepository(trafficIds, period.from(), period.to());
+    Map<Long, TrafficCoverage> rowPreviousCoverage = rowPreviousCoverage(period, trafficIds);
     List<RepositoryRow> rows =
         trafficReads.totalsByTrackedRepository(period.from(), publishedEnd(period.to())).stream()
             .filter(row -> dashboardIds.contains(row.repositoryId()))
@@ -297,7 +275,9 @@ public class PortfolioDashboardService {
                     jobsByRun,
                     discoverability,
                     signals,
-                    notices))
+                    notices,
+                    rowCoverage,
+                    rowPreviousCoverage))
             .toList();
     int partialCount =
         (int)
@@ -347,9 +327,7 @@ public class PortfolioDashboardService {
             .collect(
                 Collectors.toMap(
                     CollectionRun::repositoryId, Function.identity(), (left, right) -> left));
-    Map<Long, List<CollectionJob>> jobsByRun =
-        collections.findByRunIds(latestRuns.stream().map(CollectionRun::id).toList()).stream()
-            .collect(Collectors.groupingBy(CollectionJob::collectionRunId));
+    Map<Long, List<JobStatus>> jobsByRun = batch.jobStatusesByRun(latestRuns);
     Set<Long> statsIds = statsTracked.stream().map(Repository::id).collect(Collectors.toSet());
     Long starsTotal =
         statsTracked.isEmpty() ? null : statsTracked.stream().mapToLong(Repository::stars).sum();
@@ -361,11 +339,7 @@ public class PortfolioDashboardService {
             .map(repository -> {
               CollectionRun run = runByRepo.get(repository.id());
               List<JobStatus> jobs =
-                  run == null
-                      ? List.of()
-                      : jobsByRun.getOrDefault(run.id(), List.of()).stream()
-                          .map(PortfolioDashboardService::jobStatus)
-                          .toList();
+                  run == null ? List.of() : jobsByRun.getOrDefault(run.id(), List.of());
               Instant activityAt = repository.activityAt();
               return new RepositoryRow(
                   repository.id(),
@@ -455,10 +429,12 @@ public class PortfolioDashboardService {
       boolean statsAllowed,
       Map<Long, Long> previousVisitors,
       Map<Long, CollectionRun> runByRepo,
-      Map<Long, List<CollectionJob>> jobsByRun,
+      Map<Long, List<JobStatus>> jobsByRun,
       Map<Long, RepositoryHealthService.DiscoverabilityScore> discoverability,
       Map<Long, RepositorySignals> signals,
-      Map<Long, TrafficNotice> notices) {
+      Map<Long, TrafficNotice> notices,
+      Map<Long, TrafficCoverage> coverage,
+      Map<Long, TrafficCoverage> previousCoverage) {
     return PortfolioRowMapper.toRow(
         row,
         period,
@@ -471,9 +447,8 @@ public class PortfolioDashboardService {
         signals,
         notices,
         activityClassifier,
-        this::coverage,
-        this::comparisonFrom,
-        PortfolioDashboardService::jobStatus);
+        coverage,
+        previousCoverage);
   }
 
   static boolean accessible(RepositorySignals signals) {
@@ -585,12 +560,6 @@ public class PortfolioDashboardService {
     return PortfolioSeriesMath.dropTrailingGaps(points, views);
   }
 
-  private Map<Long, TrafficNotice> trafficNotices(
-      DashboardPeriod period, List<Repository> tracked) {
-    return PortfolioTrafficNotices.build(
-        period, tracked, LocalDate.now(clock), planningWindow.isOpen(), trafficReads, collections);
-  }
-
   private static CollectionWarning collectionWarning(int partialCount) {
     if (partialCount <= 0) {
       return null;
@@ -628,7 +597,29 @@ public class PortfolioDashboardService {
   }
 
   private LocalDate publishedEnd(LocalDate to) {
-    return TrafficCompleteness.publishedEnd(to, LocalDate.now(clock).minusDays(1));
+    return batch.publishedEnd(to);
+  }
+
+  private static Long starsTotal(List<Repository> statsTracked) {
+    if (statsTracked.isEmpty()) {
+      return null;
+    }
+    return statsTracked.stream().mapToLong(Repository::stars).sum();
+  }
+
+  private Long starsChange(DashboardPeriod period, Set<Long> statsIds) {
+    if (period.allTime() || statsIds.isEmpty()) {
+      return null;
+    }
+    return stats.starsChangeSince(period.from(), statsIds);
+  }
+
+  private Map<Long, TrafficCoverage> rowPreviousCoverage(
+      DashboardPeriod period, Set<Long> trafficIds) {
+    if (period.allTime()) {
+      return Map.of();
+    }
+    return batch.coverageByRepository(trafficIds, comparisonFrom(period), period.previousTo());
   }
 
   private LocalDate trafficKpiEnd(Set<Long> ids, DashboardPeriod period) {

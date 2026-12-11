@@ -7,7 +7,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
-import com.kholodilin.collector.integration.github.AssignedGithubClient;
+import com.kholodilin.collector.integration.github.AssignedGithubSource;
 import com.kholodilin.collector.model.CollectionContext;
 import com.kholodilin.collector.model.CollectionDraft;
 import com.kholodilin.collector.model.GitHubAuthenticationFailedException;
@@ -31,7 +31,7 @@ import org.mockito.ArgumentMatchers;
 
 class AccessCheckCollectorTest {
   ObservationCheckpoint checkpoint = mock(ObservationCheckpoint.class);
-  AssignedGithubClient github = mock(AssignedGithubClient.class);
+  AssignedGithubSource github = mock(AssignedGithubSource.class);
   AccessCheckCollector collector = new AccessCheckCollector(checkpoint, github);
   CollectionContext context = new CollectionContext("rgm", 1);
 

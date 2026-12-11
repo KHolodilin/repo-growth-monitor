@@ -2,7 +2,7 @@ package com.kholodilin.collector.service.collection;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.RankedRepository;
-import com.kholodilin.collector.integration.github.AssignedGithubClient;
+import com.kholodilin.collector.integration.github.AssignedGithubSource;
 import com.kholodilin.collector.model.CollectionContext;
 import com.kholodilin.collector.model.CollectionDraft;
 import com.kholodilin.collector.model.IncompleteObservationException;
@@ -31,7 +31,7 @@ import org.springframework.stereotype.Service;
     havingValue = "true")
 public final class SearchTaskCollector {
   private final ObservationCheckpoint checkpoint;
-  private final AssignedGithubClient github;
+  private final AssignedGithubSource github;
 
   /**
    * Fills rankings, total results, tracked position, and public-scope flags on {@code draft} for

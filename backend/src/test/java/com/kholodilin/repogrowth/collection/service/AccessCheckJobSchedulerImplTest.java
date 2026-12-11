@@ -34,11 +34,11 @@ class AccessCheckJobSchedulerImplTest {
   JsonMapper json = JsonMapper.builder().build();
 
   @SuppressWarnings("unchecked")
-  ObjectProvider<CollectorNodeMonitor> nodeMonitor = mock(ObjectProvider.class);
+  ObjectProvider<CollectorNodeEligibility> nodeEligibility = mock(ObjectProvider.class);
 
   private AccessCheckJobSchedulerImpl scheduler(OrchestrationSettings settings) {
-    when(nodeMonitor.getIfAvailable()).thenReturn(null);
-    return new AccessCheckJobSchedulerImpl(requests, settings, json, clock, nodeMonitor);
+    when(nodeEligibility.getIfAvailable()).thenReturn(null);
+    return new AccessCheckJobSchedulerImpl(requests, settings, json, clock, nodeEligibility);
   }
 
   @Test

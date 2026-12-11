@@ -43,6 +43,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -206,6 +207,16 @@ public class TrafficReadService {
 
   public long observedDays(Set<Long> repositoryIds, LocalDate from, LocalDate to) {
     return traffic.observedDays(repositoryIds, from, to);
+  }
+
+  public Map<Long, Long> observedDaysByRepository(
+      Set<Long> repositoryIds, LocalDate from, LocalDate to) {
+    return traffic.observedDaysByRepository(repositoryIds, from, to);
+  }
+
+  public Map<Long, TrafficTotals> totalsByRepository(
+      Set<Long> repositoryIds, LocalDate fromInclusive, LocalDate toInclusive) {
+    return traffic.totalsByRepository(repositoryIds, fromInclusive, toInclusive);
   }
 
   public List<TrafficDaily> history(long repositoryId, LocalDate fromInclusive) {

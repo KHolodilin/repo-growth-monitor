@@ -5,6 +5,7 @@ import static org.mockito.Mockito.mock;
 
 import com.kholodilin.collector.integration.credentials.CredentialCache;
 import com.kholodilin.collector.integration.github.AssignedGithubClient;
+import com.kholodilin.collector.integration.github.AssignedGithubSource;
 import com.kholodilin.collector.integration.github.GitHubObservationMapper;
 import com.kholodilin.collector.integration.github.GitHubSourceReader;
 import com.kholodilin.collector.model.CredentialSettings;
@@ -64,6 +65,9 @@ class ExecutionLayerWiringTest {
       assertThat(context).hasSingleBean(GitHubSourceReader.class);
       assertThat(context).hasSingleBean(GitHubObservationMapper.class);
       assertThat(context).hasSingleBean(AssignedGithubClient.class);
+      assertThat(context).hasSingleBean(AssignedGithubSource.class);
+      assertThat(context.getBean(AssignedGithubSource.class))
+          .isSameAs(context.getBean(AssignedGithubClient.class));
       assertThat(context).hasSingleBean(ObservationStore.class);
       assertThat(context).hasSingleBean(ObservationCheckpoint.class);
       assertThat(context).hasSingleBean(AssignedTaskCollectionService.class);

@@ -24,15 +24,19 @@ import org.springframework.stereotype.Service;
 public final class RecoveryService {
   private final JobQueue queue;
   private final ObjectProvider<JobExecutionService> execution;
+  private final CollectorLifecycleGate gate;
 
   /** Whether this node executes assignments (the executor bean exists). */
   public boolean executionEnabled() {
     return execution.getIfAvailable() != null;
   }
 
-  /** Whether this node is currently willing to take work; mirrors {@link #executionEnabled()}. */
+  /**
+   * Whether this node is currently willing to take work. Requires an executor and an open lifecycle
+   * gate — a closed gate reports not accepting even when the executor bean still exists.
+   */
   public boolean accepting() {
-    return executionEnabled();
+    return executionEnabled() && gate.accepting();
   }
 
   public Map<String, Object> nodeStatus(String origin) {

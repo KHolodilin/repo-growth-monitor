@@ -6,36 +6,56 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import com.kholodilin.collector.contracts.CollectorProtocol;
+import com.kholodilin.collector.contracts.CollectorProtocol.CredentialLease;
 import com.kholodilin.collector.contracts.CollectorProtocol.CredentialRequest;
 import com.kholodilin.repogrowth.collection.model.BudgetRow;
 import com.kholodilin.repogrowth.collection.model.GitHubBudgetSettings;
 import com.kholodilin.repogrowth.collection.model.PermitRow;
 import com.kholodilin.repogrowth.collection.repository.GitHubBudgetJdbcRepository;
 import com.kholodilin.repogrowth.collection.service.SharedGitHubBudget.Acquisition;
-import com.kholodilin.repogrowth.collection.util.GitHubBudgetAcquisition;
+import com.kholodilin.repogrowth.credentials.service.CredentialVault;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
 
-class GitHubBudgetAcquisitionTest {
+class SharedGitHubBudgetAcquireTest {
 
   private static final Instant NOW = Instant.parse("2026-06-01T12:00:00Z");
   private static final UUID ATTEMPT = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
 
   private GitHubBudgetJdbcRepository budgets;
   private GitHubBudgetSettings settings;
-  private final List<String> decisions = new ArrayList<>();
+  private SimpleMeterRegistry metrics;
+  private SharedGitHubBudget service;
 
   @BeforeEach
   void setUp() {
     budgets = mock(GitHubBudgetJdbcRepository.class);
     settings = new GitHubBudgetSettings(100, 10, 5, 2, Duration.ofSeconds(30));
-    decisions.clear();
+    CredentialVault vault = mock(CredentialVault.class);
+    when(vault.resolve(eq("node-a"), any()))
+        .thenReturn(
+            new CredentialLease(
+                CollectorProtocol.VERSION, "c", "r", "1", "t", NOW, NOW, "github:main"));
+    TransactionTemplate tx = mock(TransactionTemplate.class);
+    when(tx.execute(any()))
+        .thenAnswer(inv ->
+            inv.getArgument(0, TransactionCallback.class)
+                .doInTransaction(new SimpleTransactionStatus()));
+    metrics = new SimpleMeterRegistry();
+    service =
+        new SharedGitHubBudget(budgets, tx, vault, settings, Clock.fixed(NOW, ZoneOffset.UTC));
+    ReflectionTestUtils.setField(service, "metrics", metrics);
     when(budgets.clockTimestamp()).thenReturn(NOW);
   }
 
@@ -47,20 +67,13 @@ class GitHubBudgetAcquisitionTest {
         .thenReturn(
             Optional.of(new PermitRow(request, "github:main", "node-a", ATTEMPT, "core", leased)));
 
-    var grant =
-        GitHubBudgetAcquisition.acquire(
-            budgets,
-            settings,
-            "node-a",
-            "github:main",
-            acquisition(request, "core"),
-            this::recordDecision);
+    var grant = service.acquire("node-a", acquisition(request, "core"));
 
     assertThat(grant.permitId()).isEqualTo(request);
     assertThat(grant.leasedUntil()).isEqualTo(leased);
     assertThat(grant.retryAt()).isNull();
     verify(budgets, never()).lockBudget(anyString(), anyString());
-    assertThat(decisions).isEmpty();
+    assertThat(metrics.getMeters()).isEmpty();
   }
 
   @Test
@@ -70,14 +83,7 @@ class GitHubBudgetAcquisitionTest {
         .thenReturn(
             Optional.of(new PermitRow(request, "github:main", "node-b", ATTEMPT, "core", NOW)));
 
-    assertThatThrownBy(() ->
-            GitHubBudgetAcquisition.acquire(
-                budgets,
-                settings,
-                "node-a",
-                "github:main",
-                acquisition(request, "core"),
-                this::recordDecision))
+    assertThatThrownBy(() -> service.acquire("node-a", acquisition(request, "core")))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("Permit identity conflict");
   }
@@ -92,18 +98,12 @@ class GitHubBudgetAcquisitionTest {
                 "github:main", "core", 20, NOW.plusSeconds(3600), NOW.minusSeconds(1), null));
     when(budgets.activeLeaseUntil("github:main")).thenReturn(Optional.empty());
 
-    var grant =
-        GitHubBudgetAcquisition.acquire(
-            budgets,
-            settings,
-            "node-a",
-            "github:main",
-            acquisition(request, "core"),
-            this::recordDecision);
+    var grant = service.acquire("node-a", acquisition(request, "core"));
 
     assertThat(grant.permitId()).isEqualTo(request);
     assertThat(grant.retryAt()).isNull();
-    assertThat(decisions).containsExactly("core:grant");
+    assertThat(decisions("core", "grant")).isEqualTo(1);
+    assertThat(decisions("core", "wait")).isZero();
     verify(budgets).ensureBudgetRow(eq("github:main"), eq("core"), eq(100L), any(), eq(NOW));
     verify(budgets)
         .insertPermit(eq(request), eq("github:main"), eq("node-a"), eq(ATTEMPT), eq("core"), any());
@@ -118,18 +118,12 @@ class GitHubBudgetAcquisitionTest {
         .thenReturn(new BudgetRow("github:main", "search", 8, NOW.plusSeconds(60), retry, null));
     when(budgets.activeLeaseUntil("github:main")).thenReturn(Optional.empty());
 
-    var grant =
-        GitHubBudgetAcquisition.acquire(
-            budgets,
-            settings,
-            "node-a",
-            "github:main",
-            acquisition(request, "search"),
-            this::recordDecision);
+    var grant = service.acquire("node-a", acquisition(request, "search"));
 
     assertThat(grant.permitId()).isNull();
     assertThat(grant.retryAt()).isEqualTo(retry);
-    assertThat(decisions).containsExactly("search:wait");
+    assertThat(decisions("search", "wait")).isEqualTo(1);
+    assertThat(decisions("search", "grant")).isZero();
     verify(budgets, never())
         .insertPermit(any(), anyString(), anyString(), any(), anyString(), any());
   }
@@ -144,22 +138,21 @@ class GitHubBudgetAcquisitionTest {
                 "github:main", "core", 0, NOW.minusSeconds(1), NOW.minusSeconds(5), null));
     when(budgets.activeLeaseUntil("github:main")).thenReturn(Optional.empty());
 
-    var grant =
-        GitHubBudgetAcquisition.acquire(
-            budgets,
-            settings,
-            "node-a",
-            "github:main",
-            acquisition(request, "core"),
-            this::recordDecision);
+    var grant = service.acquire("node-a", acquisition(request, "core"));
 
     assertThat(grant.permitId()).isEqualTo(request);
     verify(budgets)
         .updateBudgetAfterGrant(eq(99L), any(), any(), eq(NOW), eq("github:main"), eq("core"));
   }
 
-  private void recordDecision(String resource, String decision) {
-    decisions.add(resource + ":" + decision);
+  private double decisions(String resource, String decision) {
+    var counter =
+        metrics
+            .find("rgm.github.budget.decisions")
+            .tag("resource", resource)
+            .tag("decision", decision)
+            .counter();
+    return counter == null ? 0 : counter.count();
   }
 
   private static Acquisition acquisition(UUID requestId, String resource) {

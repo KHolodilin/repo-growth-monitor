@@ -15,9 +15,10 @@ import org.springframework.stereotype.Repository;
 /** SQL access for the mock-only {@code demo_mock_login} table. */
 @RequiredArgsConstructor(onConstructor_ = @Autowired)
 @Repository
-public class DemoMockLoginJdbcRepository {
+public class DemoMockLoginJdbcRepository implements MockUserCatalogSource {
   private final JdbcClient jdbc;
 
+  @Override
   public Map<String, MockUserDefinition> loadCatalog() {
     try {
       List<MockUserDefinition> rows =

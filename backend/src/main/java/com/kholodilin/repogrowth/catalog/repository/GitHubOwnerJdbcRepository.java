@@ -4,6 +4,7 @@ import com.kholodilin.repogrowth.catalog.model.GitHubOwner;
 import com.kholodilin.repogrowth.catalog.model.OwnerType;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -58,6 +59,22 @@ public class GitHubOwnerJdbcRepository {
         .query(MAPPER)
         .optional()
         .orElse(null);
+  }
+
+  public Optional<String> findMostTrackedOwnerLogin() {
+    return jdbcClient
+        .sql(
+            """
+            SELECT o.login
+            FROM github_owner o
+            JOIN repository r ON r.owner_id = o.id
+            WHERE r.tracking_enabled
+            GROUP BY o.login
+            ORDER BY count(*) DESC, lower(o.login)
+            LIMIT 1
+            """)
+        .query(String.class)
+        .optional();
   }
 
   private static Instant toInstant(Timestamp timestamp) {

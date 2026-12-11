@@ -54,7 +54,7 @@ public class GitHubAccessStatusService {
   private final CredentialPresence credentials;
   private final ObjectProvider<CollectionRequestService> orchestration;
   private final ObjectProvider<OrchestrationSettings> orchestrationProperties;
-  private final ObjectProvider<CollectorNodeMonitor> nodeMonitor;
+  private final ObjectProvider<CollectorNodeEligibility> nodeEligibility;
 
   public Status status() {
     return Status.from(accessStatus());
@@ -86,12 +86,12 @@ public class GitHubAccessStatusService {
     if (enabled.isEmpty()) {
       return false;
     }
-    CollectorNodeMonitor monitor = nodeMonitor.getIfAvailable();
-    if (monitor == null) {
-      // Recovery probe is optional; configured enabled nodes are enough to dispatch.
+    CollectorNodeEligibility eligibility = nodeEligibility.getIfAvailable();
+    if (eligibility == null) {
+      // Orchestration eligibility bean absent; configured enabled nodes are enough to dispatch.
       return true;
     }
-    return enabled.stream().anyMatch(node -> monitor.eligible(node.key()));
+    return enabled.stream().anyMatch(node -> eligibility.eligible(node.key()));
   }
 
   private boolean vaultCredentialConfigured() {

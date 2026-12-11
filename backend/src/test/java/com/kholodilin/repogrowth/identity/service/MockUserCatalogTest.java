@@ -12,6 +12,7 @@ import com.kholodilin.repogrowth.identity.model.AuthSettings;
 import com.kholodilin.repogrowth.identity.model.MockUserDefinition;
 import com.kholodilin.repogrowth.identity.model.MockUserDefinition.LegacyIdentity;
 import com.kholodilin.repogrowth.identity.repository.DemoMockLoginJdbcRepository;
+import com.kholodilin.repogrowth.identity.repository.MockUserCatalogSource;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
@@ -27,7 +28,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class MockUserCatalogTest {
 
   @Mock UserAccountService users;
-  @Mock DemoMockLoginJdbcRepository mockLogins;
+  @Mock MockUserCatalogSource mockLogins;
 
   @Test
   void loadsUsersAndSkipsSyncWhenNotMock() {

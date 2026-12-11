@@ -12,7 +12,7 @@ import org.springframework.stereotype.Service;
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
 public class CollectionCredentialGate {
   private final ObjectProvider<CredentialVault> credentialVault;
-  private final ObjectProvider<CollectorNodeMonitor> nodeMonitor;
+  private final ObjectProvider<CollectorNodeEligibility> nodeEligibility;
 
   public boolean vaultAvailable() {
     return credentialVault.getIfAvailable() != null;
@@ -32,7 +32,7 @@ public class CollectionCredentialGate {
   }
 
   public boolean nodeEligible(String nodeKey) {
-    CollectorNodeMonitor monitor = nodeMonitor.getIfAvailable();
-    return monitor == null || monitor.eligible(nodeKey);
+    CollectorNodeEligibility eligibility = nodeEligibility.getIfAvailable();
+    return eligibility == null || eligibility.eligible(nodeKey);
   }
 }

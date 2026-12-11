@@ -6,6 +6,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.RepositoryObservatio
 import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
 import com.kholodilin.repogrowth.catalog.model.OwnerType;
 import com.kholodilin.repogrowth.catalog.model.Repository;
+import com.kholodilin.repogrowth.catalog.model.RepositoryHealthFacts;
 import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
 import com.kholodilin.repogrowth.catalog.util.CatalogHealthFactsApply;
@@ -20,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** Catalog-owned persistence for collector discovery and stats snapshots. */
 @RequiredArgsConstructor
 @Service
-public class CatalogSnapshotApply {
+public class CatalogSnapshotApply implements DiscoveredRepositoryCatalog {
   private final RepositoryJdbcRepository repositories;
   private final GitHubOwnerJdbcRepository owners;
 
@@ -51,6 +52,7 @@ public class CatalogSnapshotApply {
     repositories.setTrafficPermissionMissing(repositoryId, missing);
   }
 
+  @Override
   @Transactional
   public DiscoveredApplyResult upsertDiscovered(RepositoryObservation remote, Instant observedAt) {
     if (remote.owner() == null
@@ -136,7 +138,10 @@ public class CatalogSnapshotApply {
         remote.archived());
     List<String> topics = remote.topicsOrEmpty();
     repositories.replaceTopics(id, topics);
-    CatalogHealthFactsApply.apply(repositories, id, current, snapshot);
+    RepositoryHealthFacts previousHealth =
+        repositories.findHealth(id).orElse(RepositoryHealthFacts.empty());
+    repositories.upsertHealth(
+        id, CatalogHealthFactsApply.compute(current, snapshot, previousHealth));
     if (snapshot.releaseFetched()) {
       ReleaseObservation release = snapshot.latestRelease();
       repositories.updateLastReleaseAt(id, release == null ? null : release.timestamp());

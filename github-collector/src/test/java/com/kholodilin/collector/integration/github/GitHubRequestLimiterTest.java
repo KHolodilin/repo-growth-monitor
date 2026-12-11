@@ -4,6 +4,7 @@ import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.github.benmanes.caffeine.cache.Caffeine;
 import com.kholodilin.collector.configuration.NoRedirectRestClient;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
@@ -19,6 +20,7 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.*;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -52,7 +54,14 @@ class GitHubRequestLimiterTest {
           new AuthorizationScope("ctx", "main"));
   LocalGitHubPacer pacer =
       new LocalGitHubPacer(
-          new PacingSettings(1, Duration.ofMillis(1), Duration.ofMillis(1), Duration.ofMillis(1)));
+          Caffeine.newBuilder().maximumSize(10_000).expireAfterAccess(Duration.ofHours(1)).build(),
+          new PacingSettings(
+              1,
+              Duration.ofMillis(1),
+              Duration.ofMillis(1),
+              Duration.ofMillis(1),
+              10_000L,
+              Duration.ofHours(1)));
 
   @BeforeEach
   void start() throws Exception {

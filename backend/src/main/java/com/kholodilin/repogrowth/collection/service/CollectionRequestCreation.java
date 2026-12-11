@@ -3,7 +3,9 @@ package com.kholodilin.repogrowth.collection.service;
 import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.collection.model.CollectionTaskSpec;
+import com.kholodilin.repogrowth.collection.model.ExistingCollectionRequest;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
+import com.kholodilin.repogrowth.collection.model.RepositoryWithOwner;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequestJdbcRepository;
 import com.kholodilin.repogrowth.collection.service.CollectionRequestService.Created;
 import com.kholodilin.repogrowth.common.api.ApiException;
@@ -46,6 +48,7 @@ public class CollectionRequestCreation {
   private final JsonMapper json;
   private final CollectorSearchSettings search;
   private final CollectionCredentialGate credentialGate;
+  private final java.time.Clock clock;
 
   public Created create(
       long repositoryId,
@@ -56,11 +59,12 @@ public class CollectionRequestCreation {
       AuthorizationScope authorityOverride) {
     requests.advisoryLock(repositoryId);
     // Serialize creation without blocking history writers under the request lock.
-    var rows = requests.repositoryWithOwner(repositoryId);
-    if (rows.isEmpty()) throw ApiException.notFound("Repository not found");
-    var repository = rows.getFirst();
+    var repository =
+        requests
+            .repositoryWithOwner(repositoryId)
+            .orElseThrow(() -> ApiException.notFound("Repository not found"));
     var existing = requests.existingRequest(repositoryId, triggerKey);
-    if (!existing.isEmpty()) {
+    if (existing.isPresent()) {
       Created coalesced =
           coalesce(
               repositoryId,
@@ -69,7 +73,7 @@ public class CollectionRequestCreation {
               refresh,
               requested,
               authorityOverride,
-              existing.getFirst());
+              existing.get());
       if (coalesced != null) {
         return coalesced;
       }
@@ -85,17 +89,17 @@ public class CollectionRequestCreation {
       boolean refresh,
       List<CollectionTaskSpec> requested,
       AuthorizationScope authorityOverride,
-      Map<String, Object> row) {
-    long request = ((Number) row.get("id")).longValue();
-    LocalDate existingDate = (LocalDate) row.get("business_date");
-    boolean triggerHit = triggerKey != null && triggerKey.equals(row.get("trigger_key"));
-    boolean active = "ACTIVE".equals(String.valueOf(row.get("state")));
+      ExistingCollectionRequest row) {
+    long request = row.id();
+    LocalDate existingDate = row.businessDate();
+    boolean triggerHit = row.matchesTrigger(triggerKey);
+    boolean active = row.isActive();
     // One ACTIVE per repository — attach cross-day search tip repairs onto it with dated target
     // keys.
     if (!triggerHit && !active) {
       return null;
     }
-    UUID publicId = (UUID) row.get("public_id");
+    UUID publicId = row.publicId();
     Created redirected =
         attachActiveWork(
             repositoryId,
@@ -242,7 +246,7 @@ public class CollectionRequestCreation {
             parent.configurationRevision(),
             Parameters.repository(),
             parent.destinationRef(),
-            Instant.now().plus(settings.jobTimeout()),
+            clock.instant().plus(settings.jobTimeout()),
             authority);
     Long nodeId = requests.nodeIdForAttempt(parent.attemptId());
     Long task =
@@ -269,9 +273,9 @@ public class CollectionRequestCreation {
       boolean refresh,
       List<CollectionTaskSpec> requested,
       AuthorizationScope authorityOverride,
-      Map<String, Object> repository) {
-    String owner = (String) repository.get("owner_login"),
-        githubId = repository.get("github_id").toString();
+      RepositoryWithOwner repository) {
+    String owner = repository.ownerLogin();
+    String githubId = Long.toString(repository.githubId());
     AuthorizationScope authorization =
         resolveAuthorization(repositoryId, refresh, authorityOverride);
     // Stable spread within a pool. Repeated sends use the persisted assignment, never re-route.
@@ -281,12 +285,15 @@ public class CollectionRequestCreation {
     Long request =
         requests.insertRepositoryRequest(
             requestId, repositoryId, triggerKey == null ? "MANUAL" : "SCHEDULED", triggerKey, date);
-    var target = new RepositoryTarget(githubId, owner, (String) repository.get("name"));
+    var target = new RepositoryTarget(githubId, owner, repository.name());
     watchSync.sync(repositoryId);
     Map<String, Boolean> growthSettings = growthSettings(repositoryId);
     List<CollectionTaskSpec> specs = resolveSpecs(repositoryId, date, refresh, requested);
     Instant deadline =
-        Instant.now().plus(settings.jobTimeout()).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        clock
+            .instant()
+            .plus(settings.jobTimeout())
+            .truncatedTo(java.time.temporal.ChronoUnit.MICROS);
     for (var spec : specs) {
       enqueueTask(
           repositoryId,
@@ -466,7 +473,7 @@ public class CollectionRequestCreation {
             revision,
             spec.parameters(),
             parent.destinationRef(),
-            Instant.now().plus(settings.jobTimeout()),
+            clock.instant().plus(settings.jobTimeout()),
             authority);
     long node = requests.nodeIdForAttempt(parent.attemptId());
     long task =

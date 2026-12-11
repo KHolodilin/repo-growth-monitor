@@ -8,7 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.kholodilin.collector.integration.delivery.ResultDeliveryClient;
+import com.kholodilin.collector.integration.delivery.ResultDeliveryTransport;
 import com.kholodilin.collector.model.DeliveryError;
 import com.kholodilin.collector.model.DeliveryOutcome;
 import com.kholodilin.collector.model.DeliverySettings;
@@ -26,13 +26,13 @@ class ResultDeliveryServiceTest {
   private static final Duration LEASE = Duration.ofSeconds(60);
 
   private JobQueue queue;
-  private ResultDeliveryClient client;
+  private ResultDeliveryTransport client;
   private ResultDeliveryService service;
 
   @BeforeEach
   void setup() {
     queue = mock(JobQueue.class);
-    client = mock(ResultDeliveryClient.class);
+    client = mock(ResultDeliveryTransport.class);
     var settings =
         new DeliverySettings(
             LEASE,

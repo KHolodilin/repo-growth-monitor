@@ -99,10 +99,10 @@ class PublicHtmlJdbcRepositoryIT extends AbstractPostgresTest {
     var page =
         repository.ownersDirectory("login", "asc", 0, 10, AGE_MS, Set.of("admin", "swagger"));
     assertThat(page).hasSize(1);
-    assertThat(page.getFirst().get("login")).isEqualTo("public-owner");
-    assertThat(page.getFirst().get("repositories")).isEqualTo(2L);
-    assertThat(page.getFirst().get("stars")).isEqualTo(11L);
-    assertThat(page.getFirst().get("contributors")).isEqualTo(1L);
+    assertThat(page.getFirst().login()).isEqualTo("public-owner");
+    assertThat(page.getFirst().repositories()).isEqualTo(2L);
+    assertThat(page.getFirst().stars()).isEqualTo(11L);
+    assertThat(page.getFirst().contributors()).isEqualTo(1L);
 
     assertThat(
             repository.ownersDirectory("login", "asc", 1, 10, AGE_MS, Set.of("admin", "swagger")))

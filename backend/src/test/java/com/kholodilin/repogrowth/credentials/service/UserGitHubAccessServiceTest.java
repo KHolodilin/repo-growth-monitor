@@ -48,6 +48,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -58,6 +59,7 @@ class UserGitHubAccessServiceTest {
   @Mock UserGitHubAccessJdbcRepository checks;
   @Mock UserAccountService users;
   @Mock AccessCheckJobScheduler accessCheckJobs;
+  ObjectProvider<AccessCheckJobScheduler> accessCheckJobsProvider;
   @Mock TransactionTemplate tx;
   Clock clock = Clock.fixed(Instant.parse("2026-12-03T12:00:00Z"), ZoneOffset.UTC);
   UserGitHubAccessService service;
@@ -100,7 +102,9 @@ class UserGitHubAccessServiceTest {
         })
         .when(tx)
         .executeWithoutResult(any());
-    service = new UserGitHubAccessService(vault, checks, users, accessCheckJobs, tx, clock);
+    accessCheckJobsProvider = mock(ObjectProvider.class);
+    lenient().when(accessCheckJobsProvider.getIfAvailable()).thenReturn(accessCheckJobs);
+    service = new UserGitHubAccessService(vault, checks, users, accessCheckJobsProvider, tx, clock);
   }
 
   @Test
@@ -370,7 +374,7 @@ class UserGitHubAccessServiceTest {
                     clock.instant(),
                     clock.instant())));
     UserGitHubAccessService withoutScheduler =
-        new UserGitHubAccessService(vault, checks, users, null, tx, clock);
+        new UserGitHubAccessService(vault, checks, users, emptyScheduler(), tx, clock);
     assertThat(withoutScheduler.startCheck(user).state()).isEqualTo("UNAVAILABLE");
 
     when(vault.discoveryScope("user-42"))
@@ -568,5 +572,12 @@ class UserGitHubAccessServiceTest {
         null,
         clock.instant(),
         clock.instant());
+  }
+
+  @SuppressWarnings("unchecked")
+  private static ObjectProvider<AccessCheckJobScheduler> emptyScheduler() {
+    ObjectProvider<AccessCheckJobScheduler> provider = mock(ObjectProvider.class);
+    lenient().when(provider.getIfAvailable()).thenReturn(null);
+    return provider;
   }
 }

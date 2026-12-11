@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.kholodilin.repogrowth.collection.model.ExistingCollectionRequest;
+import com.kholodilin.repogrowth.collection.model.RepositoryWithOwner;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -115,5 +117,61 @@ class CollectionRequestJdbcRepositoryTest {
     when(jdbc.queryForObject(contains("endpoint FROM collector_node"), eq(String.class), eq(5L)))
         .thenReturn("http://node");
     assertThat(repo.nodeEndpoint(5L)).isEqualTo("http://node");
+  }
+
+  @Test
+  void repositoryWithOwnerMapsTypedRow() throws Exception {
+    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+    when(rs.getLong("id")).thenReturn(5L);
+    when(rs.getLong("github_id")).thenReturn(202L);
+    when(rs.getString("name")).thenReturn("repo");
+    when(rs.getString("owner_login")).thenReturn("owner");
+    when(jdbc.query(contains("o.login AS owner_login"), any(RowMapper.class), eq(5L)))
+        .thenAnswer(
+            inv -> List.of(((RowMapper<RepositoryWithOwner>) inv.getArgument(1)).mapRow(rs, 0)));
+    assertThat(repo.repositoryWithOwner(5L))
+        .contains(new RepositoryWithOwner(5L, 202L, "repo", "owner"));
+
+    when(jdbc.query(contains("o.login AS owner_login"), any(RowMapper.class), eq(6L)))
+        .thenReturn(List.of());
+    assertThat(repo.repositoryWithOwner(6L)).isEmpty();
+  }
+
+  @Test
+  void existingRequestMapsTypedRowAndPreservesNullTrigger() throws Exception {
+    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+    when(rs.getLong("id")).thenReturn(9L);
+    when(rs.getObject("public_id", UUID.class)).thenReturn(PUBLIC);
+    when(rs.getObject("business_date", LocalDate.class)).thenReturn(DATE);
+    when(rs.getString("state")).thenReturn("ACTIVE");
+    when(rs.getString("trigger_key")).thenReturn(null);
+    when(jdbc.query(
+            contains("FROM collection_request WHERE repository_id=?"),
+            any(RowMapper.class),
+            eq(5L),
+            isNull(),
+            isNull(),
+            isNull()))
+        .thenAnswer(inv ->
+            List.of(((RowMapper<ExistingCollectionRequest>) inv.getArgument(1)).mapRow(rs, 0)));
+    var existing = repo.existingRequest(5L, null).orElseThrow();
+    assertThat(existing).isEqualTo(new ExistingCollectionRequest(9L, PUBLIC, DATE, "ACTIVE", null));
+    assertThat(existing.isActive()).isTrue();
+    assertThat(existing.matchesTrigger(null)).isFalse();
+    assertThat(existing.matchesTrigger("manual")).isFalse();
+    assertThat(
+            new ExistingCollectionRequest(1L, PUBLIC, DATE, "COMPLETED", "manual")
+                .matchesTrigger("manual"))
+        .isTrue();
+
+    when(jdbc.query(
+            contains("FROM collection_request WHERE repository_id=?"),
+            any(RowMapper.class),
+            eq(6L),
+            eq("x"),
+            eq("x"),
+            eq("x")))
+        .thenReturn(List.of());
+    assertThat(repo.existingRequest(6L, "x")).isEmpty();
   }
 }

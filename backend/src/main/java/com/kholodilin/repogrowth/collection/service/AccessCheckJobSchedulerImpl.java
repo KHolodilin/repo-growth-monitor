@@ -37,7 +37,7 @@ public class AccessCheckJobSchedulerImpl implements AccessCheckJobScheduler {
   private final OrchestrationSettings settings;
   private final JsonMapper json;
   private final Clock clock;
-  private final ObjectProvider<CollectorNodeMonitor> nodeMonitor;
+  private final ObjectProvider<CollectorNodeEligibility> nodeEligibility;
 
   @Override
   public void lockOwnerAccessCheck(long ownerId, long credentialVersion) {
@@ -133,13 +133,13 @@ public class AccessCheckJobSchedulerImpl implements AccessCheckJobScheduler {
   }
 
   private AssignedNode ensureCollectorNode(String pool, String routingKey) {
-    CollectorNodeMonitor monitor = nodeMonitor.getIfAvailable();
+    CollectorNodeEligibility eligibility = nodeEligibility.getIfAvailable();
     var candidates =
         settings.nodes().stream()
             .filter(n ->
                 n.enabled()
                     && n.pool().equals(pool)
-                    && (monitor == null || monitor.eligible(n.key())))
+                    && (eligibility == null || eligibility.eligible(n.key())))
             .sorted(Comparator.comparing(OrchestrationSettings.Node::key))
             .toList();
     if (candidates.isEmpty()) {

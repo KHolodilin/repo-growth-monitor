@@ -687,6 +687,8 @@ class CredentialVaultIT extends AbstractPostgresTest {
         ingestion,
         new com.kholodilin.repogrowth.collection.service.CollectorAttemptReconciler(
             nodeClient, nodesDb, ingestion, policy, orchestration, recovery),
+        new com.kholodilin.repogrowth.collection.service.CollectorNodeEligibilityService(
+            nodesDb, policy),
         java.time.Clock.systemUTC());
   }
 

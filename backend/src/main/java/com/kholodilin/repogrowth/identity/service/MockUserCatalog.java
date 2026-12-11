@@ -5,7 +5,7 @@ import com.kholodilin.repogrowth.identity.model.AuthSettings;
 import com.kholodilin.repogrowth.identity.model.GitHubIdentityIssuers;
 import com.kholodilin.repogrowth.identity.model.MockUserDefinition;
 import com.kholodilin.repogrowth.identity.model.MockUserDefinition.LegacyIdentity;
-import com.kholodilin.repogrowth.identity.repository.DemoMockLoginJdbcRepository;
+import com.kholodilin.repogrowth.identity.repository.MockUserCatalogSource;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -25,7 +25,7 @@ public final class MockUserCatalog {
 
   private final AuthSettings settings;
   private final UserAccountService users;
-  private final DemoMockLoginJdbcRepository mockLogins;
+  private final MockUserCatalogSource mockLogins;
   private Map<String, MockUserDefinition> fixed;
   private volatile Map<String, MockUserDefinition> byUsername;
 

@@ -1,6 +1,6 @@
 package com.kholodilin.collector.service;
 
-import com.kholodilin.collector.integration.delivery.ResultDeliveryClient;
+import com.kholodilin.collector.integration.delivery.ResultDeliveryTransport;
 import com.kholodilin.collector.model.DeliveryError;
 import com.kholodilin.collector.model.DeliveryOutcome;
 import com.kholodilin.collector.model.DeliverySettings;
@@ -31,7 +31,7 @@ import org.springframework.stereotype.Service;
 public final class ResultDeliveryService {
   private final JobQueue queue;
   private final DeliverySettings settings;
-  private final ResultDeliveryClient client;
+  private final ResultDeliveryTransport client;
   private final Clock clock;
 
   public boolean poll(String owner) {

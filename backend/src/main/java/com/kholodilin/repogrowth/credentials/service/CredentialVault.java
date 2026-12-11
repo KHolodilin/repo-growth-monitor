@@ -6,6 +6,7 @@ import com.kholodilin.repogrowth.common.api.*;
 import com.kholodilin.repogrowth.credentials.model.CredentialMetadata;
 import com.kholodilin.repogrowth.credentials.model.CredentialVaultSettings;
 import com.kholodilin.repogrowth.credentials.model.EncryptedCredential;
+import com.kholodilin.repogrowth.credentials.model.LockedCredentialRow;
 import com.kholodilin.repogrowth.credentials.model.OwnerCredentialMetadata;
 import com.kholodilin.repogrowth.credentials.model.UserCredentialMetadata;
 import com.kholodilin.repogrowth.credentials.repository.CredentialJdbcRepository;
@@ -60,12 +61,12 @@ public class CredentialVault {
     return tx.execute(status -> {
       credentials.ensureCredentialRow(ref);
       var row = credentials.lockCredentialByRef(ref);
-      long id = ((Number) row.get("id")).longValue(),
-          version = ((Number) row.get("current_version")).longValue() + 1;
+      long id = row.id();
+      long version = row.currentVersion() + 1;
       var encrypted = encryption.encrypt(ref, version, token);
       credentials.insertCredentialVersion(id, version, encrypted, storedExpiry);
       credentials.activateCredentialVersion(id, version);
-      String identity = quotaIdentity == null ? (String) row.get("quota_identity") : quotaIdentity;
+      String identity = quotaIdentity == null ? row.quotaIdentity() : quotaIdentity;
       credentials.updateQuotaIdentity(id, identity);
       return new Metadata(ref, version, false, storedExpiry, identity);
     });
@@ -118,8 +119,8 @@ public class CredentialVault {
       }
       credentials.ensureCredentialRow(ref);
       var row = credentials.lockCredentialByRef(ref);
-      long id = ((Number) row.get("id")).longValue();
-      long version = ((Number) row.get("current_version")).longValue() + 1;
+      long id = row.id();
+      long version = row.currentVersion() + 1;
       var encrypted = encryption.encrypt(ref, version, token);
       credentials.insertCredentialVersion(id, version, encrypted, storedExpiry);
       credentials.activateCredentialVersion(id, version);
@@ -150,8 +151,8 @@ public class CredentialVault {
         tx.execute(status -> {
           var existing = credentials.lockActiveOwnerCredential(ownerId);
           if (existing.isEmpty()) return false;
-          String ref = (String) existing.get().get("ref");
-          long id = ((Number) existing.get().get("id")).longValue();
+          String ref = existing.get().ref();
+          long id = existing.get().id();
           collectionWork.cancelForCredentialRef(ref);
           collectionWork.cancelForOwnerRepositories(ownerId);
           credentials.clearBindingsForCredential(id);
@@ -161,7 +162,7 @@ public class CredentialVault {
   }
 
   public Optional<OwnerCredentialMetadata> findActiveOwnerCredential(long ownerId) {
-    return credentials.activeOwnerCredential(ownerId).map(this::toOwnerMetadata);
+    return credentials.activeOwnerCredential(ownerId);
   }
 
   /**
@@ -176,18 +177,17 @@ public class CredentialVault {
       throw ApiException.validation("Token name is required");
     return tx.execute(status -> {
       var other = credentials.lockActiveOwnerCredential(ownerId);
-      if (other.isPresent() && !ref.equals(other.get().get("ref")))
+      if (other.isPresent() && !ref.equals(other.get().ref()))
         throw ApiException.conflict("Owner already has an active credential");
       var row =
           credentials
               .lockCredentialRowByRef(ref)
               .orElseThrow(() -> ApiException.notFound("Active credential not found"));
-      if (Boolean.TRUE.equals(row.get("revoked")))
-        throw ApiException.notFound("Active credential not found");
-      Object existingOwner = row.get("owner_id");
-      if (existingOwner != null && ((Number) existingOwner).longValue() != ownerId)
+      if (row.revoked()) throw ApiException.notFound("Active credential not found");
+      Long existingOwner = row.ownerId();
+      if (existingOwner != null && existingOwner != ownerId)
         throw ApiException.conflict("Credential already belongs to another owner");
-      long id = ((Number) row.get("id")).longValue();
+      long id = row.id();
       credentials.updateOwnerMetadata(
           id, ownerId, name.trim(), blankToNull(description), createdByUserId);
       bindAllOwnerRepositories(ownerId, ref);
@@ -232,8 +232,8 @@ public class CredentialVault {
       }
       credentials.ensureCredentialRow(ref);
       var row = credentials.lockCredentialByRef(ref);
-      long id = ((Number) row.get("id")).longValue();
-      long version = ((Number) row.get("current_version")).longValue() + 1;
+      long id = row.id();
+      long version = row.currentVersion() + 1;
       var encrypted = encryption.encrypt(ref, version, token);
       credentials.insertCredentialVersion(id, version, encrypted, storedExpiry);
       credentials.activateCredentialVersion(id, version);
@@ -262,7 +262,7 @@ public class CredentialVault {
         tx.execute(status -> {
           var existing = credentials.lockActiveUserCredential(userId);
           if (existing.isEmpty()) return false;
-          String ref = (String) existing.get().get("ref");
+          String ref = existing.get().ref();
           collectionWork.cancelForCredentialRef(ref);
           credentials.revokeByRef(ref);
           return true;
@@ -270,51 +270,11 @@ public class CredentialVault {
   }
 
   public Optional<UserCredentialMetadata> findActiveUserCredential(long userId) {
-    return credentials.activeUserCredential(userId).map(this::toUserMetadata);
+    return credentials.activeUserCredential(userId);
   }
 
   public Optional<Long> userIdForCredentialRef(String ref) {
     return credentials.userIdForCredentialRef(ref);
-  }
-
-  private UserCredentialMetadata toUserMetadata(Map<String, Object> row) {
-    Instant expiresAt = null;
-    Object rawExpiry = row.get("expires_at");
-    if (rawExpiry instanceof java.sql.Timestamp ts) expiresAt = ts.toInstant();
-    else if (rawExpiry instanceof Instant instant) expiresAt = instant;
-    Long createdBy =
-        row.get("created_by_user_id") == null
-            ? null
-            : ((Number) row.get("created_by_user_id")).longValue();
-    return new UserCredentialMetadata(
-        (String) row.get("ref"),
-        ((Number) row.get("user_id")).longValue(),
-        (String) row.get("name"),
-        (String) row.get("description"),
-        ((Number) row.get("current_version")).longValue(),
-        Boolean.TRUE.equals(row.get("revoked")),
-        expiresAt,
-        createdBy);
-  }
-
-  private OwnerCredentialMetadata toOwnerMetadata(Map<String, Object> row) {
-    Instant expiresAt = null;
-    Object rawExpiry = row.get("expires_at");
-    if (rawExpiry instanceof java.sql.Timestamp ts) expiresAt = ts.toInstant();
-    else if (rawExpiry instanceof Instant instant) expiresAt = instant;
-    Long createdBy =
-        row.get("created_by_user_id") == null
-            ? null
-            : ((Number) row.get("created_by_user_id")).longValue();
-    return new OwnerCredentialMetadata(
-        (String) row.get("ref"),
-        ((Number) row.get("owner_id")).longValue(),
-        (String) row.get("name"),
-        (String) row.get("description"),
-        ((Number) row.get("current_version")).longValue(),
-        Boolean.TRUE.equals(row.get("revoked")),
-        expiresAt,
-        createdBy);
   }
 
   /**
@@ -322,11 +282,11 @@ public class CredentialVault {
    * Returns the vault ref for callers that still need to rebinding repositories.
    */
   private String advanceLockedCredential(
-      Map<String, Object> existing, String token, Instant storedExpiry, long expectedVersion) {
-    long current = ((Number) existing.get("current_version")).longValue();
+      LockedCredentialRow existing, String token, Instant storedExpiry, long expectedVersion) {
+    long current = existing.currentVersion();
     if (current != expectedVersion) throw ApiException.conflict("Credential version conflict");
-    String ref = (String) existing.get("ref");
-    long id = ((Number) existing.get("id")).longValue();
+    String ref = existing.ref();
+    long id = existing.id();
     long version = current + 1;
     var encrypted = encryption.encrypt(ref, version, token);
     credentials.insertCredentialVersion(id, version, encrypted, storedExpiry);
@@ -373,8 +333,7 @@ public class CredentialVault {
       if (rows.isEmpty())
         throw ApiException.serviceUnavailable("Repository credential is not configured");
       return new AuthorizationScope(
-          rows.getFirst().get("authorization_context").toString(),
-          (String) rows.getFirst().get("ref"));
+          rows.getFirst().authorizationContext().toString(), rows.getFirst().ref());
     });
   }
 
@@ -394,7 +353,7 @@ public class CredentialVault {
         context = UUID.randomUUID();
         credentials.insertDiscoveryScope(credentialId, context);
       } else {
-        context = (UUID) existing.getFirst().get("authorization_context");
+        context = existing.getFirst();
       }
       return new AuthorizationScope(context.toString(), ref);
     });

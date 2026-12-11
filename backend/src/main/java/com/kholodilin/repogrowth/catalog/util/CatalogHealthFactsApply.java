@@ -7,10 +7,9 @@ import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
 import com.kholodilin.collector.contracts.CollectorProtocol.SocialPreviewObservation;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.model.RepositoryHealthFacts;
-import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
 import com.kholodilin.repogrowth.catalog.service.RepositoryHealthEvaluator;
 
-/** Derives and persists repository health facts from a stats snapshot. */
+/** Derives repository health facts from a stats snapshot (pure). */
 public final class CatalogHealthFactsApply {
   private CatalogHealthFactsApply() {}
 
@@ -36,27 +35,6 @@ public final class CatalogHealthFactsApply {
         files.hasIssueTemplate() || snapshot.issueTemplatePresent(),
         community == null ? previous.hasPullRequestTemplate() : files.hasPullRequestTemplate(),
         custom);
-  }
-
-  public static void persist(
-      RepositoryJdbcRepository repositories, long id, RepositoryHealthFacts facts) {
-    repositories.upsertHealth(id, facts);
-  }
-
-  public static void apply(
-      RepositoryJdbcRepository repositories,
-      long id,
-      Repository current,
-      Snapshot snapshot,
-      RepositoryHealthFacts previous) {
-    persist(repositories, id, compute(current, snapshot, previous));
-  }
-
-  /** Loads previous facts, computes, and persists. */
-  public static void apply(
-      RepositoryJdbcRepository repositories, long id, Repository current, Snapshot snapshot) {
-    var previous = repositories.findHealth(id).orElse(RepositoryHealthFacts.empty());
-    apply(repositories, id, current, snapshot, previous);
   }
 
   private static boolean customSocialPreview(

@@ -10,7 +10,6 @@ public interface ObservationStore {
 
   void remove(long observationJobId, String key);
 
-  default java.time.Instant firstObserved(long observationJobId) {
-    return java.time.Instant.now();
-  }
+  /** First observation time for the job; implementations must not invent wall-clock now. */
+  java.time.Instant firstObserved(long observationJobId);
 }

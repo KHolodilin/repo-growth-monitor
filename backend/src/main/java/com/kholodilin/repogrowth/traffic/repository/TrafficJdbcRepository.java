@@ -17,7 +17,9 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -55,6 +57,66 @@ public class TrafficJdbcRepository {
         .param("to", to)
         .query(Long.class)
         .single();
+  }
+
+  /** Observed day counts per repository in one query; repositories without rows are absent. */
+  public Map<Long, Long> observedDaysByRepository(
+      Set<Long> repositoryIds, LocalDate from, LocalDate to) {
+    if (repositoryIds.isEmpty() || to.isBefore(from)) return Map.of();
+    Map<Long, Long> observed = new HashMap<>();
+    jdbcClient
+        .sql(
+            """
+            SELECT repository_id, COUNT(*) AS observed_days FROM traffic_daily
+            WHERE repository_id IN (:ids) AND traffic_date BETWEEN :from AND :to
+            GROUP BY repository_id
+            """)
+        .param("ids", repositoryIds)
+        .param("from", from)
+        .param("to", to)
+        .query((rs, rowNum) -> Map.entry(rs.getLong("repository_id"), rs.getLong("observed_days")))
+        .list()
+        .forEach(entry -> observed.put(entry.getKey(), entry.getValue()));
+    return observed;
+  }
+
+  /**
+   * Per-repository traffic sums in one query. Null bounds are open; repositories without stored
+   * days are absent (callers treat them as zero totals).
+   */
+  public Map<Long, TrafficTotals> totalsByRepository(
+      Set<Long> repositoryIds, LocalDate fromInclusive, LocalDate toInclusive) {
+    if (repositoryIds.isEmpty()) return Map.of();
+    StringBuilder sql =
+        new StringBuilder(
+            """
+            SELECT repository_id,
+                   COALESCE(SUM(views), 0) AS views,
+                   COALESCE(SUM(unique_visitors), 0) AS unique_visitors,
+                   COALESCE(SUM(clones), 0) AS clones,
+                   COALESCE(SUM(unique_cloners), 0) AS unique_cloners
+            FROM traffic_daily
+            WHERE repository_id IN (:ids)
+            """);
+    if (fromInclusive != null) sql.append(" AND traffic_date >= :fromDate");
+    if (toInclusive != null) sql.append(" AND traffic_date <= :toDate");
+    sql.append(" GROUP BY repository_id");
+    var statement = jdbcClient.sql(sql.toString()).param("ids", repositoryIds);
+    if (fromInclusive != null) statement = statement.param("fromDate", fromInclusive);
+    if (toInclusive != null) statement = statement.param("toDate", toInclusive);
+    Map<Long, TrafficTotals> totals = new HashMap<>();
+    statement
+        .query((rs, rowNum) ->
+            Map.entry(
+                rs.getLong("repository_id"),
+                new TrafficTotals(
+                    rs.getLong("views"),
+                    rs.getLong("unique_visitors"),
+                    rs.getLong("clones"),
+                    rs.getLong("unique_cloners"))))
+        .list()
+        .forEach(entry -> totals.put(entry.getKey(), entry.getValue()));
+    return totals;
   }
 
   public void upsertDaily(

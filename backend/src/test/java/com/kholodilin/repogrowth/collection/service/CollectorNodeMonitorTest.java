@@ -65,6 +65,8 @@ class CollectorNodeMonitorTest {
                     true,
                     "service-token-01234567890123456789")),
             List.of());
+    CollectorNodeEligibility eligibility = mock(CollectorNodeEligibility.class);
+    when(eligibility.eligible("node-a")).thenReturn(true);
     var monitor =
         new CollectorNodeMonitor(
             new CollectorMonitorDependencies(nodesDb, nodes, policy, client),
@@ -72,9 +74,9 @@ class CollectorNodeMonitorTest {
             mock(AssignmentRecovery.class),
             mock(CollectorResultIngestion.class),
             mock(CollectorAttemptReconciler.class),
+            eligibility,
             Clock.fixed(Instant.parse("2026-06-01T12:00:00Z"), ZoneOffset.UTC));
-    when(nodesDb.isEligible("node-a", 90_000L)).thenReturn(true);
-    assertThat(monitor.eligible("node-a")).isTrue();
+    assertThat(eligibility.eligible("node-a")).isTrue();
     when(nodesDb.claimHealthCheck("node-a")).thenReturn(List.of(1L));
     when(client.ready(eq("node-a"), any())).thenReturn(true);
     when(nodesDb.attemptsDue(30_000L, 5)).thenReturn(List.of());

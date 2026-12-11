@@ -94,9 +94,11 @@ public final class CrossModuleContracts {
         out,
         "identity",
         "catalog",
-        "identity adapts catalog resource-access and publication ports",
+        "identity adapts catalog resource-access and publication ports and reads the"
+            + " most-tracked owner through the catalog lookup port",
         "service.CatalogResourceAccess",
-        "service.PublicationAccess");
+        "service.PublicationAccess",
+        "service.TrackedOwnerLookup");
 
     for (String readModule : List.of("events", "stats", "traffic")) {
       allow(
@@ -224,6 +226,7 @@ public final class CrossModuleContracts {
         "collection applies catalog snapshots and plans per repository",
         "model..",
         "service.CatalogSnapshotApply",
+        "service.DiscoveredRepositoryCatalog",
         "service.RepositoryService",
         "service.RepositoryTrackingCommands");
     allow(
@@ -268,8 +271,10 @@ public final class CrossModuleContracts {
         out,
         "collection",
         "administration",
-        "collection honours the publication gate",
-        publicationGate);
+        "collection honours the publication gate and refreshes publication metadata through"
+            + " the metadata port",
+        publicationGate,
+        "service.RepositoryMetadataPublication");
     allow(
         out,
         "collection",
@@ -283,6 +288,7 @@ public final class CrossModuleContracts {
         "service.UserMembershipService",
         "service.AccessCheckJobScheduler",
         "service.CollectionWorkCanceller",
+        "service.DiscoveredRepositoryCredentials",
         "model.AccessCheckSchedulingUnavailable");
     allow(
         out,

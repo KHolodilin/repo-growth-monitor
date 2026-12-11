@@ -23,6 +23,7 @@ import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
 import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
 import com.kholodilin.repogrowth.collection.repository.CollectorHistoryJdbcRepository;
+import com.kholodilin.repogrowth.credentials.service.DiscoveredRepositoryCredentials;
 import com.kholodilin.repogrowth.credentials.service.OwnerGitHubAccessService;
 import com.kholodilin.repogrowth.events.service.GrowthEventApply;
 import com.kholodilin.repogrowth.search.service.SearchRankApply;
@@ -39,7 +40,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.beans.factory.ObjectProvider;
 
 class CollectorHistoryApplierTest {
 
@@ -71,15 +72,33 @@ class CollectorHistoryApplierTest {
     searchRanks = mock(SearchRankApply.class);
     topicRanks = mock(TopicRankApply.class);
     ownerAccess = mock(OwnerGitHubAccessService.class);
+    @SuppressWarnings("unchecked")
+    ObjectProvider<DiscoveredRepositoryCredentials> discoveredCredentials =
+        mock(ObjectProvider.class);
     DiscoveryResultApplier discovery =
-        new DiscoveryResultApplier(catalog, mock(PublicationService.class));
+        new DiscoveryResultApplier(catalog, mock(PublicationService.class), discoveredCredentials);
     SuccessfulCollectionDispatcher success =
         new SuccessfulCollectionDispatcher(discovery, growthEvents);
+    @SuppressWarnings("unchecked")
+    ObjectProvider<OwnerGitHubAccessService> ownerProvider = mock(ObjectProvider.class);
+    when(ownerProvider.getIfAvailable()).thenReturn(ownerAccess);
+    @SuppressWarnings("unchecked")
+    ObjectProvider<com.kholodilin.repogrowth.credentials.service.UserGitHubAccessService>
+        userProvider = mock(ObjectProvider.class);
+    when(userProvider.getIfAvailable()).thenReturn(null);
     applier =
         new CollectorHistoryApplier(
-            history, catalog, traffic, stats, watches, searchRanks, topicRanks, success);
-    ReflectionTestUtils.setField(applier, "publication", mock(PublicationService.class));
-    ReflectionTestUtils.setField(applier, "ownerGitHubAccess", ownerAccess);
+            mock(PublicationService.class),
+            ownerProvider,
+            userProvider,
+            history,
+            catalog,
+            traffic,
+            stats,
+            watches,
+            searchRanks,
+            topicRanks,
+            success);
   }
 
   @Test

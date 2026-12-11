@@ -311,6 +311,38 @@ class GrowthEventDetectionsTest {
   }
 
   @Test
+  void releaseWithoutTimestampUsesCollectedAtFallback() {
+    GrowthEventState previous = initialized();
+    ActivityRelease release =
+        new ActivityRelease(
+            9L,
+            false,
+            "v9.0.0",
+            "9.0.0",
+            "https://github.com/acme/demo/releases/tag/v9.0.0",
+            null,
+            null);
+    Instant collectedAt = Instant.parse("2026-09-01T08:15:00Z");
+    List<CandidateEvent> events =
+        GrowthEventDetections.detect(
+            previous,
+            snapshot(
+                repo("demo", List.of(), null, 1, 0),
+                "readme",
+                List.of(),
+                List.of(),
+                List.of(release),
+                List.of()),
+            "acme",
+            collectedAt);
+    assertThat(events)
+        .filteredOn(event -> GrowthEventCatalog.RELEASE_PUBLISHED.equals(event.type()))
+        .singleElement()
+        .extracting(CandidateEvent::eventAt)
+        .isEqualTo(collectedAt);
+  }
+
+  @Test
   void socialPreviewIsRememberedBeforeItIsCompared() {
     GrowthEventState previous = initialized();
     GitHubActivitySnapshot current = previewSnapshot(null, null);

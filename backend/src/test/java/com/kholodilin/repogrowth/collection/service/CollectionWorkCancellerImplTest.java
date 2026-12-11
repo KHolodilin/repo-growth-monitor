@@ -4,18 +4,18 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
-import com.kholodilin.repogrowth.collection.repository.CollectionCredentialCancelJdbcRepository;
+import com.kholodilin.repogrowth.collection.repository.CollectionCredentialCancellations;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class CollectionWorkCancellerImplTest {
 
-  CollectionCredentialCancelJdbcRepository cancellations;
+  CollectionCredentialCancellations cancellations;
   CollectionWorkCancellerImpl canceller;
 
   @BeforeEach
   void setUp() {
-    cancellations = mock(CollectionCredentialCancelJdbcRepository.class);
+    cancellations = mock(CollectionCredentialCancellations.class);
     canceller = new CollectionWorkCancellerImpl(cancellations);
   }
 

@@ -1,11 +1,13 @@
 package com.kholodilin.repogrowth.catalog.repository;
 
+import com.kholodilin.repogrowth.catalog.model.PublishedOwnerDirectoryRow;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -13,6 +15,21 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 @Repository
 public class PublicHtmlJdbcRepository {
+
+  private static final RowMapper<PublishedOwnerDirectoryRow> OWNER_DIRECTORY_ROW =
+      (rs, rowNum) ->
+          new PublishedOwnerDirectoryRow(
+              rs.getLong("ownerId"),
+              rs.getString("login"),
+              rs.getString("type"),
+              rs.getString("canonicalPath"),
+              rs.getLong("repositories"),
+              rs.getObject("stars", Long.class),
+              rs.getObject("forks", Long.class),
+              rs.getObject("watchers", Long.class),
+              rs.getObject("complete", Boolean.class),
+              rs.getObject("contributors", Long.class),
+              rs.getObject("contributorsComplete", Boolean.class));
 
   private final JdbcTemplate jdbc;
   private final NamedParameterJdbcTemplate sql;
@@ -65,7 +82,7 @@ public class PublicHtmlJdbcRepository {
         Map.of("ids", ids, "topic", topic));
   }
 
-  public List<Map<String, Object>> ownersDirectory(
+  public List<PublishedOwnerDirectoryRow> ownersDirectory(
       String column,
       String order,
       long offset,
@@ -143,6 +160,6 @@ LEFT JOIN contributors c ON c.owner_id=o.id
             + " "
             + order
             + " NULLS LAST,o.id LIMIT :limit OFFSET :offset";
-    return sql.queryForList(query, p);
+    return sql.query(query, p, OWNER_DIRECTORY_ROW);
   }
 }

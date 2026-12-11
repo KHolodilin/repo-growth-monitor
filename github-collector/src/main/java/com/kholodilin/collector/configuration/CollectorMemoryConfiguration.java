@@ -4,6 +4,7 @@ import com.kholodilin.collector.model.AcceptanceSettings;
 import com.kholodilin.collector.model.InMemoryJobQueueSettings;
 import com.kholodilin.collector.repository.InMemoryJobQueue;
 import com.kholodilin.collector.repository.InMemoryPersistenceStore;
+import com.kholodilin.collector.service.CollectorLifecycleGate;
 import com.kholodilin.collector.service.RecoveryService;
 import com.kholodilin.idempotency.IdempotencyService;
 import com.kholodilin.idempotency.core.DefaultIdempotencyServiceBuilder;
@@ -31,7 +32,11 @@ import org.springframework.core.env.Environment;
   AcceptanceProperties.class
 })
 @ComponentScan(
-    basePackageClasses = {InMemoryJobQueue.class, RecoveryService.class},
+    basePackageClasses = {
+      InMemoryJobQueue.class,
+      RecoveryService.class,
+      CollectorLifecycleGate.class
+    },
     useDefaultFilters = false,
     includeFilters =
         @ComponentScan.Filter(
@@ -44,7 +49,8 @@ import org.springframework.core.env.Environment;
               com.kholodilin.collector.repository.InMemoryJobQueries.class,
               InMemoryJobQueue.class,
               InMemoryPersistenceStore.class,
-              RecoveryService.class
+              RecoveryService.class,
+              CollectorLifecycleGate.class
             }))
 public class CollectorMemoryConfiguration {
 

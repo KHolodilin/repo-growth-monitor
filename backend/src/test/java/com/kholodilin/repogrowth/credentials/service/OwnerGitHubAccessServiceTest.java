@@ -49,6 +49,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -59,6 +60,7 @@ class OwnerGitHubAccessServiceTest {
   @Mock OwnerGitHubAccessJdbcRepository checks;
   @Mock OwnerAdminService ownerAdmins;
   @Mock AccessCheckJobScheduler accessCheckJobs;
+  ObjectProvider<AccessCheckJobScheduler> accessCheckJobsProvider;
   @Mock TransactionTemplate tx;
   Clock clock = Clock.fixed(Instant.parse("2026-12-03T12:00:00Z"), ZoneOffset.UTC);
   OwnerGitHubAccessService service;
@@ -112,7 +114,11 @@ class OwnerGitHubAccessServiceTest {
         })
         .when(tx)
         .executeWithoutResult(any());
-    service = new OwnerGitHubAccessService(vault, checks, ownerAdmins, accessCheckJobs, tx, clock);
+    accessCheckJobsProvider = mock(ObjectProvider.class);
+    lenient().when(accessCheckJobsProvider.getIfAvailable()).thenReturn(accessCheckJobs);
+    service =
+        new OwnerGitHubAccessService(
+            vault, checks, ownerAdmins, accessCheckJobsProvider, tx, clock);
     lenient().when(ownerAdmins.findOwnerByLogin("orbit")).thenReturn(Optional.of(owner));
     lenient().when(ownerAdmins.isAdmin(5L, 10L)).thenReturn(true);
   }
@@ -254,7 +260,7 @@ class OwnerGitHubAccessServiceTest {
                     clock.instant())));
 
     OwnerGitHubAccessService withoutScheduler =
-        new OwnerGitHubAccessService(vault, checks, ownerAdmins, null, tx, clock);
+        new OwnerGitHubAccessService(vault, checks, ownerAdmins, emptyScheduler(), tx, clock);
     assertThat(withoutScheduler.startCheck("orbit", user).state()).isEqualTo("UNAVAILABLE");
 
     when(vault.discoveryScope("owner-10"))
@@ -551,5 +557,12 @@ class OwnerGitHubAccessServiceTest {
         0,
         List.of(),
         new AccessCheckObservation(outcome, summary, 0, 0, true));
+  }
+
+  @SuppressWarnings("unchecked")
+  private static ObjectProvider<AccessCheckJobScheduler> emptyScheduler() {
+    ObjectProvider<AccessCheckJobScheduler> provider = mock(ObjectProvider.class);
+    lenient().when(provider.getIfAvailable()).thenReturn(null);
+    return provider;
   }
 }

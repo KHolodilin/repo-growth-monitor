@@ -21,7 +21,7 @@ class GitHubAccessStatusServiceTest {
   private CredentialPresence credentials;
   private ObjectProvider<CollectionRequestService> orchestration;
   private ObjectProvider<OrchestrationSettings> orchestrationProperties;
-  private ObjectProvider<CollectorNodeMonitor> nodeMonitor;
+  private ObjectProvider<CollectorNodeEligibility> nodeEligibility;
   private GitHubAccessStatusService service;
 
   @BeforeEach
@@ -30,10 +30,10 @@ class GitHubAccessStatusServiceTest {
     credentials = mock(CredentialPresence.class);
     orchestration = mock(ObjectProvider.class);
     orchestrationProperties = mock(ObjectProvider.class);
-    nodeMonitor = mock(ObjectProvider.class);
+    nodeEligibility = mock(ObjectProvider.class);
     service =
         new GitHubAccessStatusService(
-            credentials, orchestration, orchestrationProperties, nodeMonitor);
+            credentials, orchestration, orchestrationProperties, nodeEligibility);
   }
 
   @Test
@@ -89,9 +89,9 @@ class GitHubAccessStatusServiceTest {
             new OrchestrationProperties(
                     true, null, null, null, null, null, null, null, true, List.of(node), List.of())
                 .toSettings());
-    CollectorNodeMonitor monitor = mock(CollectorNodeMonitor.class);
-    when(nodeMonitor.getIfAvailable()).thenReturn(monitor);
-    when(monitor.eligible("node-a")).thenReturn(false);
+    CollectorNodeEligibility eligibility = mock(CollectorNodeEligibility.class);
+    when(nodeEligibility.getIfAvailable()).thenReturn(eligibility);
+    when(eligibility.eligible("node-a")).thenReturn(false);
 
     assertThat(service.status())
         .isEqualTo(new GitHubAccessStatusService.Status(true, TokenState.COLLECTOR_UNAVAILABLE));
@@ -109,7 +109,7 @@ class GitHubAccessStatusServiceTest {
             new OrchestrationProperties(
                     true, null, null, null, null, null, null, null, true, List.of(node), List.of())
                 .toSettings());
-    when(nodeMonitor.getIfAvailable()).thenReturn(null);
+    when(nodeEligibility.getIfAvailable()).thenReturn(null);
 
     assertThat(service.status())
         .isEqualTo(new GitHubAccessStatusService.Status(true, TokenState.UNVERIFIED));

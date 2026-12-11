@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.github.benmanes.caffeine.cache.Caffeine;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.CredentialUnavailableException;
@@ -19,6 +20,7 @@ import com.kholodilin.collector.model.GitHubRequestFailureException;
 import com.kholodilin.collector.model.PacingSettings;
 import java.net.URI;
 import java.time.*;
+import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
@@ -58,7 +60,14 @@ class GitHubPermitAcquirerTest {
 
   private LocalGitHubPacer pacer() {
     return new LocalGitHubPacer(
-        new PacingSettings(1, Duration.ofMillis(1), Duration.ofMillis(1), Duration.ofMillis(1)));
+        Caffeine.newBuilder().maximumSize(10_000).expireAfterAccess(Duration.ofHours(1)).build(),
+        new PacingSettings(
+            1,
+            Duration.ofMillis(1),
+            Duration.ofMillis(1),
+            Duration.ofMillis(1),
+            10_000L,
+            Duration.ofHours(1)));
   }
 
   private GitHubPermitAcquirer acquirer(LocalGitHubPacer pacer, GitHubBudgetClient budget) {
@@ -81,7 +90,17 @@ class GitHubPermitAcquirerTest {
   void localPacingExhaustionSurfacesAsTooManyRequests() {
     LocalGitHubPacer slow =
         new LocalGitHubPacer(
-            new PacingSettings(1, Duration.ofHours(1), Duration.ofHours(1), Duration.ofHours(1)));
+            Caffeine.newBuilder()
+                .maximumSize(10_000)
+                .expireAfterAccess(Duration.ofHours(1))
+                .build(),
+            new PacingSettings(
+                1,
+                Duration.ofHours(1),
+                Duration.ofHours(1),
+                Duration.ofHours(1),
+                10_000L,
+                Duration.ofHours(1)));
     CredentialedGitHubRequest.Permit held = slow.tryAcquire("rgm:202", "core").orElseThrow();
     GitHubBudgetClient budget = mock(GitHubBudgetClient.class);
     GitHubPermitAcquirer blocked = acquirer(slow, budget);

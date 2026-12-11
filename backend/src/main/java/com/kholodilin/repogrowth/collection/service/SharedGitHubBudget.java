@@ -1,9 +1,9 @@
 package com.kholodilin.repogrowth.collection.service;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.CredentialRequest;
+import com.kholodilin.repogrowth.collection.model.BudgetRow;
 import com.kholodilin.repogrowth.collection.model.GitHubBudgetSettings;
 import com.kholodilin.repogrowth.collection.repository.GitHubBudgetJdbcRepository;
-import com.kholodilin.repogrowth.collection.util.GitHubBudgetAcquisition;
 import com.kholodilin.repogrowth.collection.util.GitHubBudgetCooldownPolicy;
 import com.kholodilin.repogrowth.credentials.service.CredentialVault;
 import java.time.*;
@@ -53,9 +53,95 @@ public class SharedGitHubBudget {
     return tx.execute(status -> {
       String identity = vault.resolve(node, request.assignment()).quotaIdentity();
       budgets.advisoryLock(identity);
-      return GitHubBudgetAcquisition.acquire(
-          budgets, settings, node, identity, request, this::decision);
+      return grantOrWait(node, identity, request);
     });
+  }
+
+  private Grant grantOrWait(String node, String identity, Acquisition request) {
+    Instant now = budgets.clockTimestamp();
+    Grant replay = replay(node, identity, request, now);
+    if (replay != null) {
+      return replay;
+    }
+    boolean search = request.resource().equals("search");
+    long ceiling = search ? settings.searchPerMinute() : settings.coreHourly();
+    long window = search ? 60 : 3600;
+    budgets.ensureBudgetRow(identity, request.resource(), ceiling, now.plusSeconds(window), now);
+    var budget = budgets.lockBudget(identity, request.resource());
+    Instant reset = budget.resetAt();
+    long remaining = budget.remaining();
+    if (!reset.isAfter(now)) {
+      remaining = ceiling;
+      reset = now.plusSeconds(window);
+    }
+    Instant retry = nextRetry(identity, budget, search, remaining, reset);
+    if (retry.isAfter(now)) {
+      decision(request.resource(), "wait");
+      return new Grant(null, null, retry);
+    }
+    return grant(node, identity, request, remaining, reset, window, now);
+  }
+
+  private Grant replay(String node, String identity, Acquisition request, Instant now) {
+    var previous = budgets.findPermit(request.requestId());
+    if (previous.isEmpty()) {
+      return null;
+    }
+    var row = previous.get();
+    if (!node.equals(row.nodeKey())
+        || !request.assignment().attemptId().equals(row.attemptId())
+        || !identity.equals(row.identityKey())
+        || !request.resource().equals(row.resource()))
+      throw new IllegalArgumentException("Permit identity conflict");
+    Instant until = row.leasedUntil();
+    return new Grant(request.requestId(), until, until.isAfter(now) ? null : until);
+  }
+
+  private Instant nextRetry(
+      String identity, BudgetRow budget, boolean search, long remaining, Instant reset) {
+    Instant retry = budget.nextRequestAt();
+    if (budget.cooldownUntil() != null && budget.cooldownUntil().isAfter(retry)) {
+      retry = budget.cooldownUntil();
+    }
+    var active = budgets.activeLeaseUntil(identity);
+    if (active.isPresent() && active.get().isAfter(retry)) {
+      retry = active.get();
+    }
+    long reserve = search ? settings.searchReserve() : settings.coreReserve();
+    if (remaining <= reserve && reset.isAfter(retry)) {
+      retry = reset;
+    }
+    return retry;
+  }
+
+  private Grant grant(
+      String node,
+      String identity,
+      Acquisition request,
+      long remaining,
+      Instant reset,
+      long window,
+      Instant now) {
+    long ceiling =
+        request.resource().equals("search") ? settings.searchPerMinute() : settings.coreHourly();
+    budgets.deleteExpiredPermits(identity, now);
+    Instant until = now.plus(settings.permitLease());
+    budgets.updateBudgetAfterGrant(
+        remaining - 1,
+        reset,
+        now.plusMillis((window * 1000 + ceiling - 1) / ceiling),
+        now,
+        identity,
+        request.resource());
+    budgets.insertPermit(
+        request.requestId(),
+        identity,
+        node,
+        request.assignment().attemptId(),
+        request.resource(),
+        until);
+    decision(request.resource(), "grant");
+    return new Grant(request.requestId(), until, null);
   }
 
   public boolean report(String node, Report report) {

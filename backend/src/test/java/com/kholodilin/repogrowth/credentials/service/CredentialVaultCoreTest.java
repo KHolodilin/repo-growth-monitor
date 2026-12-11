@@ -18,17 +18,19 @@ import com.kholodilin.collector.contracts.CollectorProtocol.AuthorizationScope;
 import com.kholodilin.collector.contracts.CollectorProtocol.CredentialRequest;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.credentials.model.CredentialLeaseRow;
+import com.kholodilin.repogrowth.credentials.model.CredentialLockHandle;
 import com.kholodilin.repogrowth.credentials.model.CredentialMetadata;
 import com.kholodilin.repogrowth.credentials.model.CredentialVaultSettings;
 import com.kholodilin.repogrowth.credentials.model.EncryptedCredential;
+import com.kholodilin.repogrowth.credentials.model.LockedCredentialRow;
 import com.kholodilin.repogrowth.credentials.model.OwnerCredentialMetadata;
+import com.kholodilin.repogrowth.credentials.model.RepositoryCredentialBinding;
 import com.kholodilin.repogrowth.credentials.repository.CredentialJdbcRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Base64;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -89,7 +91,7 @@ class CredentialVaultCoreTest {
 
   @Test
   void rotateActivatesNewVersionAndPreservesQuotaIdentity() {
-    Map<String, Object> locked = credentialRow("shared-ref", 10L, 2L, "quota-a");
+    CredentialLockHandle locked = lockHandle(10L, 2L, "quota-a");
     when(credentials.lockCredentialByRef("shared-ref")).thenReturn(locked);
     Instant expiry = Instant.parse("2027-06-01T00:00:00Z");
     CredentialVault.Metadata rotated =
@@ -156,8 +158,7 @@ class CredentialVaultCoreTest {
         .hasMessageContaining("already has an active credential");
 
     when(credentials.lockActiveOwnerCredential(1L)).thenReturn(Optional.empty());
-    when(credentials.lockCredentialByRef("owner-1"))
-        .thenReturn(credentialRow("owner-1", 50L, 0L, null));
+    when(credentials.lockCredentialByRef("owner-1")).thenReturn(lockHandle(50L, 0L, null));
     when(credentials.activeOwnerCredential(1L)).thenReturn(Optional.of(ownerActive(1L, 1L)));
     when(credentials.repositoryIdsForOwner(1L)).thenReturn(List.of(10L, 11L));
     when(credentials.repositoryExistsForUpdate(10L)).thenReturn(true);
@@ -175,8 +176,7 @@ class CredentialVaultCoreTest {
   @Test
   void blankOwnerDescriptionBecomesNullAndTokenBoundsAreEnforced() {
     when(credentials.lockActiveOwnerCredential(4L)).thenReturn(Optional.empty());
-    when(credentials.lockCredentialByRef("owner-4"))
-        .thenReturn(credentialRow("owner-4", 60L, 0L, null));
+    when(credentials.lockCredentialByRef("owner-4")).thenReturn(lockHandle(60L, 0L, null));
     when(credentials.activeOwnerCredential(4L)).thenReturn(Optional.of(ownerActive(4L, 1L)));
     when(credentials.repositoryIdsForOwner(4L)).thenReturn(List.of());
     when(credentials.activeCredentialIdByRef("owner-4")).thenReturn(Optional.of(60L));
@@ -201,7 +201,7 @@ class CredentialVaultCoreTest {
 
   @Test
   void replaceRevokeAndAttachOwnerCredential() {
-    Map<String, Object> locked = ownerRow();
+    LockedCredentialRow locked = ownerRow();
     when(credentials.lockActiveOwnerCredential(2L)).thenReturn(Optional.of(locked));
     when(credentials.activeOwnerCredential(2L)).thenReturn(Optional.of(ownerActive(2L, 2L)));
     when(credentials.repositoryIdsForOwner(2L)).thenReturn(List.of());
@@ -217,9 +217,7 @@ class CredentialVaultCoreTest {
     when(credentials.lockActiveOwnerCredential(2L)).thenReturn(Optional.empty());
     assertThat(vault.revokeOwnerToken(2L)).isFalse();
 
-    Map<String, Object> attachRow = credentialRow("legacy", 80L, 1L, null);
-    attachRow.put("owner_id", null);
-    attachRow.put("revoked", false);
+    LockedCredentialRow attachRow = lockedRow("legacy", 80L, 1L, null, false);
     when(credentials.lockActiveOwnerCredential(3L)).thenReturn(Optional.empty());
     when(credentials.lockCredentialRowByRef("legacy")).thenReturn(Optional.of(attachRow));
     when(credentials.activeOwnerCredential(3L)).thenReturn(Optional.of(ownerActive(3L, 2L)));
@@ -236,9 +234,8 @@ class CredentialVaultCoreTest {
     when(credentials.repositoryBindingCount(55L)).thenReturn(0L);
     when(credentials.repositoryExistsForUpdate(55L)).thenReturn(true);
     when(credentials.activeCredentialIdByRef("default-cred")).thenReturn(Optional.of(5L));
-    Map<String, Object> binding = new LinkedHashMap<>();
-    binding.put("authorization_context", UUID.randomUUID());
-    binding.put("ref", "default-cred");
+    RepositoryCredentialBinding binding =
+        new RepositoryCredentialBinding(UUID.randomUUID(), "default-cred");
     when(credentials.activeRepositoryBinding(55L)).thenReturn(List.of(binding), List.of(binding));
 
     AuthorizationScope scope = vault.scope(55L);
@@ -250,8 +247,7 @@ class CredentialVaultCoreTest {
     verify(credentials).insertDiscoveryScope(eq(88L), any(UUID.class));
 
     UUID existing = UUID.randomUUID();
-    Map<String, Object> existingScope = Map.of("authorization_context", existing);
-    when(credentials.discoveryScopes(88L)).thenReturn(List.of(existingScope));
+    when(credentials.discoveryScopes(88L)).thenReturn(List.of(existing));
     AuthorizationScope reused = vault.discoveryScope("disc-ref");
     assertThat(reused.context()).isEqualTo(existing.toString());
   }
@@ -293,17 +289,32 @@ class CredentialVaultCoreTest {
   }
 
   @Test
-  void findOwnerMetadataMapsSqlTimestamps() {
-    Map<String, Object> row = ownerActive(4L, 2L);
-    row.put("expires_at", java.sql.Timestamp.from(Instant.parse("2027-03-01T00:00:00Z")));
+  void findOwnerMetadataDelegatesToTypedRepositoryRow() {
+    OwnerCredentialMetadata row = ownerActive(4L, 2L);
     when(credentials.activeOwnerCredential(4L)).thenReturn(Optional.of(row));
-    assertThat(vault.findActiveOwnerCredential(4L).orElseThrow().expiresAt())
-        .isEqualTo(Instant.parse("2027-03-01T00:00:00Z"));
+    assertThat(vault.findActiveOwnerCredential(4L)).containsSame(row);
+  }
+
+  @Test
+  void attachOwnerRejectsRevokedAndForeignOwnedCredentials() {
+    when(credentials.lockActiveOwnerCredential(3L)).thenReturn(Optional.empty());
+    when(credentials.lockCredentialRowByRef("revoked"))
+        .thenReturn(Optional.of(lockedRow("revoked", 81L, 1L, null, true)));
+    assertThatThrownBy(() -> vault.attachOwnerToExistingRef(3L, "revoked", "Legacy", null, 1L))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("Active credential");
+
+    when(credentials.lockCredentialRowByRef("foreign"))
+        .thenReturn(Optional.of(lockedRow("foreign", 82L, 1L, 99L, false)));
+    assertThatThrownBy(() -> vault.attachOwnerToExistingRef(3L, "foreign", "Legacy", null, 1L))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("another owner");
+    verify(credentials, never()).updateOwnerMetadata(anyLong(), anyLong(), any(), any(), any());
   }
 
   @Test
   void revokeOwnerTokenRollsBackWhenCollectionCancelFails() {
-    Map<String, Object> locked = ownerRow();
+    LockedCredentialRow locked = ownerRow();
     when(credentials.lockActiveOwnerCredential(2L)).thenReturn(Optional.of(locked));
     doThrow(new IllegalStateException("cancel failed"))
         .when(collectionWork)
@@ -316,30 +327,22 @@ class CredentialVaultCoreTest {
     verify(credentials, never()).clearBindingsForCredential(anyLong());
   }
 
-  private static Map<String, Object> credentialRow(
-      String ref, long id, long version, String quotaIdentity) {
-    Map<String, Object> row = new LinkedHashMap<>();
-    row.put("id", id);
-    row.put("ref", ref);
-    row.put("current_version", version);
-    row.put("quota_identity", quotaIdentity);
-    return row;
+  private static CredentialLockHandle lockHandle(long id, long version, String quotaIdentity) {
+    return new CredentialLockHandle(id, version, quotaIdentity);
   }
 
-  private static Map<String, Object> ownerRow() {
-    return credentialRow("owner-2", 70L, 1L, null);
+  private static LockedCredentialRow lockedRow(
+      String ref, long id, long version, Long ownerId, boolean revoked) {
+    return new LockedCredentialRow(
+        id, ref, ownerId, null, "Owner", null, version, revoked, null, null);
   }
 
-  private static Map<String, Object> ownerActive(long ownerId, long version) {
-    Map<String, Object> row = new LinkedHashMap<>();
-    row.put("ref", "owner-" + ownerId);
-    row.put("owner_id", ownerId);
-    row.put("name", "Owner");
-    row.put("description", null);
-    row.put("current_version", version);
-    row.put("revoked", false);
-    row.put("expires_at", null);
-    row.put("created_by_user_id", ownerId);
-    return row;
+  private static LockedCredentialRow ownerRow() {
+    return lockedRow("owner-2", 70L, 1L, 2L, false);
+  }
+
+  private static OwnerCredentialMetadata ownerActive(long ownerId, long version) {
+    return new OwnerCredentialMetadata(
+        "owner-" + ownerId, ownerId, "Owner", null, version, false, null, ownerId);
   }
 }

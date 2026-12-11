@@ -19,6 +19,7 @@ import org.springframework.beans.factory.ObjectProvider;
 class RecoveryServiceTest {
   private JobQueue queue;
   private ObjectProvider<JobExecutionService> execution;
+  private CollectorLifecycleGate gate;
   private RecoveryService service;
 
   @SuppressWarnings("unchecked")
@@ -26,7 +27,9 @@ class RecoveryServiceTest {
   void setup() {
     queue = mock(JobQueue.class);
     execution = mock(ObjectProvider.class);
-    service = new RecoveryService(queue, execution);
+    gate = mock(CollectorLifecycleGate.class);
+    when(gate.accepting()).thenReturn(true);
+    service = new RecoveryService(queue, execution, gate);
   }
 
   private static JobQueue.Status view(LocalJobState state, UUID resultId) {
@@ -118,5 +121,18 @@ class RecoveryServiceTest {
     assertThat(service.confirmDelivery(id, "other", event)).isFalse();
     assertThat(service.requeueDelivery(id, "rgm")).isTrue();
     assertThat(service.requeueDelivery(id, "other")).isFalse();
+  }
+
+  @Test
+  void closedGateMeansNotAcceptingEvenWhenExecutorExists() {
+    when(execution.getIfAvailable()).thenReturn(mock(JobExecutionService.class));
+    when(gate.accepting()).thenReturn(false);
+
+    assertThat(service.executionEnabled()).isTrue();
+    assertThat(service.accepting()).isFalse();
+    when(queue.diagnostics("rgm")).thenReturn(Map.of());
+    assertThat(service.nodeStatus("rgm"))
+        .containsEntry("executionEnabled", true)
+        .containsEntry("accepting", false);
   }
 }

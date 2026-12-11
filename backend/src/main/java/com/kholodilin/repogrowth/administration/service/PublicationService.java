@@ -31,7 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 @RequiredArgsConstructor
 @Service
-public class PublicationService implements PublicationAccess {
+public class PublicationService implements PublicationAccess, RepositoryMetadataPublication {
 
   /**
    * @deprecated Prefer {@link PublicationPolicy}. Kept as a stable nested alias for callers.
@@ -158,6 +158,7 @@ public class PublicationService implements PublicationAccess {
         resolved.ownerId(), resolved.repositoryId(), resolved.canonicalPath(), resolved.redirect());
   }
 
+  @Override
   @Transactional
   public void metadata(long id, RepositoryObservation remote, Instant at) {
     if (!verify(id, remote.githubIdAsLong(), remote.resolvedVisibility(), at)) return;

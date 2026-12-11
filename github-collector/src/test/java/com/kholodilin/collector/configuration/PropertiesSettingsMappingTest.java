@@ -263,13 +263,13 @@ class PropertiesSettingsMappingTest {
   void gitHubClientPropertiesStillRejectInvalidPolicies() {
     assertThatThrownBy(() ->
             new GitHubClientProperties.Pacing(
-                33, Duration.ofMillis(1), Duration.ofMillis(1), Duration.ofMillis(1)))
+                33, Duration.ofMillis(1), Duration.ofMillis(1), Duration.ofMillis(1), null, null))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> new GitHubClientProperties.Retry(21, null, null, 0, 0))
+    assertThatThrownBy(() -> new GitHubClientProperties.Retry(21, null, null, 0.0, 0.0))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() ->
             new GitHubClientProperties.Retry(
-                1, Duration.ofSeconds(10), Duration.ofSeconds(1), 2, 0.2))
+                1, Duration.ofSeconds(10), Duration.ofSeconds(1), 2.0, 0.2))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
@@ -471,17 +471,23 @@ class PropertiesSettingsMappingTest {
                         "ref", "rgm", URI.create("https://user@rgm.example/results"))),
                 null))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThat(new DeliveryProperties.Retry(0, null, null, 0, 0).maxAttempts()).isEqualTo(12);
-    assertThatThrownBy(() -> new DeliveryProperties.Retry(101, null, null, 2, 0.2))
+    assertThatThrownBy(() -> new DeliveryProperties.Retry(0, null, null, 2.0, 0.2))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(new DeliveryProperties.Retry(null, null, null, null, 0.0).jitter()).isEqualTo(0.0);
+    assertThat(new DeliveryProperties.Retry(null, null, null, null, null).jitter()).isEqualTo(0.2);
+    assertThat(new DeliveryProperties.Retry(null, null, null, null, null).maxAttempts())
+        .isEqualTo(12);
+    assertThatThrownBy(() -> new DeliveryProperties.Retry(101, null, null, 2.0, 0.2))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() ->
-            new DeliveryProperties.Retry(1, Duration.ofSeconds(10), Duration.ofSeconds(1), 2, 0.2))
+            new DeliveryProperties.Retry(
+                1, Duration.ofSeconds(10), Duration.ofSeconds(1), 2.0, 0.2))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> new DeliveryProperties.Retry(1, null, null, 0.5, 0.2))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> new DeliveryProperties.Retry(1, null, null, 2, -0.1))
+    assertThatThrownBy(() -> new DeliveryProperties.Retry(1, null, null, 2.0, -0.1))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> new DeliveryProperties.Retry(1, null, null, 2, 1.1))
+    assertThatThrownBy(() -> new DeliveryProperties.Retry(1, null, null, 2.0, 1.1))
         .isInstanceOf(IllegalArgumentException.class);
     assertThat(
             new DeliveryProperties(
@@ -517,18 +523,20 @@ class PropertiesSettingsMappingTest {
 
   @Test
   void gitHubPacingDefaultsIntervalsAndRejectsInvalidBounds() {
-    var pacing = new GitHubClientProperties.Pacing(0, null, null, null);
+    var pacing = new GitHubClientProperties.Pacing(null, null, null, null, null, null);
     assertThat(pacing.concurrency()).isEqualTo(1);
+    assertThat(pacing.bucketCacheMaximumSize()).isEqualTo(10_000L);
+    assertThat(pacing.bucketCacheExpireAfterAccess()).isEqualTo(Duration.ofHours(1));
     assertThat(pacing.interval("search")).isEqualTo(Duration.ofMillis(3000));
     assertThat(pacing.interval("graphql")).isEqualTo(Duration.ofMillis(1200));
     assertThat(pacing.interval("core")).isEqualTo(Duration.ofMillis(1200));
     assertThatThrownBy(() ->
             new GitHubClientProperties.Pacing(
-                0, Duration.ZERO, Duration.ofMillis(1), Duration.ofMillis(1)))
+                0, Duration.ZERO, Duration.ofMillis(1), Duration.ofMillis(1), null, null))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() ->
             new GitHubClientProperties.Pacing(
-                33, Duration.ofMillis(1), Duration.ofMillis(1), Duration.ofMillis(1)))
+                33, Duration.ofMillis(1), Duration.ofMillis(1), Duration.ofMillis(1), null, null))
         .isInstanceOf(IllegalArgumentException.class);
   }
 

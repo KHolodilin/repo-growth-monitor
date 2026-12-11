@@ -1,6 +1,7 @@
 package com.kholodilin.collector.integration.github;
 
-import com.github.benmanes.caffeine.cache.*;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.kholodilin.collector.configuration.CollectorExecutionConfiguration;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.LocalGitHubPacerKey;
 import com.kholodilin.collector.model.PacingSettings;
@@ -9,12 +10,11 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicBoolean;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /** Local protection supplements the durable RGM grant; it does not allocate shared quota. */
-@RequiredArgsConstructor
 @Component
 @ConditionalOnProperty(
     name = {
@@ -24,10 +24,17 @@ import org.springframework.stereotype.Component;
     },
     havingValue = "true")
 public final class LocalGitHubPacer {
-  private final Cache<LocalGitHubPacerKey, Bucket> buckets =
-      Caffeine.newBuilder().maximumSize(10000).expireAfterAccess(Duration.ofHours(1)).build();
+  private final Cache<LocalGitHubPacerKey, Bucket> buckets;
   private volatile Semaphore concurrent;
   private final PacingSettings pacing;
+
+  public LocalGitHubPacer(
+      @Qualifier(CollectorExecutionConfiguration.LOCAL_GITHUB_PACER_BUCKETS)
+          Cache<LocalGitHubPacerKey, Bucket> buckets,
+      PacingSettings pacing) {
+    this.buckets = Objects.requireNonNull(buckets, "buckets");
+    this.pacing = Objects.requireNonNull(pacing, "pacing");
+  }
 
   private Semaphore concurrent() {
     Semaphore local = concurrent;

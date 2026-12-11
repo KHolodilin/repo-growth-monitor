@@ -2,9 +2,14 @@ package com.kholodilin.collector.model;
 
 import java.time.Duration;
 
-/** Local GitHub pacing: concurrency and per-resource minimum interval on this node. */
+/** Local GitHub pacing: concurrency, per-resource intervals, and bucket-cache sizing. */
 public record PacingSettings(
-    int concurrency, Duration coreInterval, Duration searchInterval, Duration graphqlInterval) {
+    int concurrency,
+    Duration coreInterval,
+    Duration searchInterval,
+    Duration graphqlInterval,
+    long bucketCacheMaximumSize,
+    Duration bucketCacheExpireAfterAccess) {
   public Duration interval(String resource) {
     return switch (resource) {
       case "search" -> searchInterval;

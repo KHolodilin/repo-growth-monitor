@@ -12,7 +12,9 @@ import com.kholodilin.collector.contracts.CollectorProtocol.Parameters;
 import com.kholodilin.collector.contracts.CollectorProtocol.RepositoryTarget;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.repogrowth.collection.model.CollectionTaskSpec;
+import com.kholodilin.repogrowth.collection.model.ExistingCollectionRequest;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
+import com.kholodilin.repogrowth.collection.model.RepositoryWithOwner;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequestJdbcRepository;
 import com.kholodilin.repogrowth.collection.service.CollectionRequestService.Created;
 import com.kholodilin.repogrowth.common.api.ApiException;
@@ -27,9 +29,8 @@ import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -96,13 +97,15 @@ class CollectionRequestCreationTest {
             growthEvents,
             json,
             new CollectorSearchSettings("best_match", "desc"),
-            credentialGate);
+            credentialGate,
+            java.time.Clock.fixed(
+                java.time.Instant.parse("2026-06-01T12:00:00Z"), java.time.ZoneOffset.UTC));
   }
 
   @Test
   void createInsertsNewRepositoryWorkWhenNoneExists() {
     stubRepository();
-    when(requests.existingRequest(REPOSITORY_ID, "manual")).thenReturn(List.of());
+    when(requests.existingRequest(REPOSITORY_ID, "manual")).thenReturn(Optional.empty());
     when(requests.upsertCollectorNode(anyString(), anyString(), anyString())).thenReturn(7L);
     when(requests.insertRepositoryRequest(
             any(), eq(REPOSITORY_ID), anyString(), anyString(), eq(DATE)))
@@ -145,8 +148,8 @@ class CollectionRequestCreationTest {
   void createCoalescesOntoAnActiveRequestAndAppendsDefaultTasks() {
     stubRepository();
     UUID publicId = UUID.randomUUID();
-    Map<String, Object> existing = existingRow(99L, publicId, DATE, "manual", "ACTIVE");
-    when(requests.existingRequest(REPOSITORY_ID, "manual")).thenReturn(List.of(existing));
+    ExistingCollectionRequest existing = existingRow(99L, publicId, DATE, "manual", "ACTIVE");
+    when(requests.existingRequest(REPOSITORY_ID, "manual")).thenReturn(Optional.of(existing));
     when(requests.lockRequestState(99L)).thenReturn("ACTIVE");
     when(requests.taskPublicIds(99L)).thenReturn(List.of(publicId));
     stubAppendChain();
@@ -172,7 +175,7 @@ class CollectionRequestCreationTest {
   @Test
   void refreshWithoutCredentialFailsClosed() {
     stubRepository();
-    when(requests.existingRequest(REPOSITORY_ID, null)).thenReturn(List.of());
+    when(requests.existingRequest(REPOSITORY_ID, null)).thenReturn(Optional.empty());
     when(credentialGate.scope(anyLong())).thenReturn(null);
     when(credentialGate.vaultAvailable()).thenReturn(false);
     creation =
@@ -184,7 +187,9 @@ class CollectionRequestCreationTest {
             growthEvents,
             json,
             new CollectorSearchSettings("best_match", "desc"),
-            credentialGate);
+            credentialGate,
+            java.time.Clock.fixed(
+                java.time.Instant.parse("2026-06-01T12:00:00Z"), java.time.ZoneOffset.UTC));
 
     assertThatThrownBy(() -> creation.create(REPOSITORY_ID, DATE, null, true, null, null))
         .isInstanceOf(ApiException.class)
@@ -193,7 +198,7 @@ class CollectionRequestCreationTest {
 
   @Test
   void missingRepositoryReturnsNotFound() {
-    when(requests.repositoryWithOwner(REPOSITORY_ID)).thenReturn(List.of());
+    when(requests.repositoryWithOwner(REPOSITORY_ID)).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> creation.create(REPOSITORY_ID, DATE, null, false, null, null))
         .isInstanceOf(ApiException.class)
@@ -222,7 +227,9 @@ class CollectionRequestCreationTest {
             growthEvents,
             json,
             new CollectorSearchSettings("best_match", "desc"),
-            credentialGate);
+            credentialGate,
+            java.time.Clock.fixed(
+                java.time.Instant.parse("2026-06-01T12:00:00Z"), java.time.ZoneOffset.UTC));
 
     assertThatThrownBy(() -> strict.ensureCollectorNode("default", "202"))
         .isInstanceOf(ApiException.class)
@@ -253,7 +260,7 @@ class CollectionRequestCreationTest {
   @Test
   void createRefreshBuildsDiscoverOnlyWork() {
     stubRepository();
-    when(requests.existingRequest(REPOSITORY_ID, null)).thenReturn(List.of());
+    when(requests.existingRequest(REPOSITORY_ID, null)).thenReturn(Optional.empty());
     when(requests.upsertCollectorNode(anyString(), anyString(), anyString())).thenReturn(7L);
     when(requests.insertRepositoryRequest(any(), eq(REPOSITORY_ID), anyString(), any(), eq(DATE)))
         .thenReturn(101L);
@@ -289,9 +296,9 @@ class CollectionRequestCreationTest {
   @Test
   void staleInactiveRequestIsIgnoredForCoalescing() {
     stubRepository();
-    Map<String, Object> stale =
+    ExistingCollectionRequest stale =
         existingRow(80L, UUID.randomUUID(), DATE.minusDays(3), "scheduled:x", "COMPLETED");
-    when(requests.existingRequest(REPOSITORY_ID, "manual")).thenReturn(List.of(stale));
+    when(requests.existingRequest(REPOSITORY_ID, "manual")).thenReturn(Optional.of(stale));
     when(requests.upsertCollectorNode(anyString(), anyString(), anyString())).thenReturn(7L);
     when(requests.insertRepositoryRequest(
             any(), eq(REPOSITORY_ID), anyString(), anyString(), eq(DATE)))
@@ -321,7 +328,7 @@ class CollectionRequestCreationTest {
     stubRepository();
     UUID publicId = UUID.randomUUID();
     when(requests.existingRequest(REPOSITORY_ID, null))
-        .thenReturn(List.of(existingRow(99L, publicId, DATE, null, "ACTIVE")));
+        .thenReturn(Optional.of(existingRow(99L, publicId, DATE, null, "ACTIVE")));
     when(requests.lockRequestState(99L)).thenReturn("ACTIVE");
     when(requests.countDiscoverTasks(99L)).thenReturn(0L);
     stubDiscoverAppendChain();
@@ -343,8 +350,8 @@ class CollectionRequestCreationTest {
     CollectionTaskSpec spec =
         new CollectionTaskSpec(TaskType.STATS, "repository", Parameters.repository(), DATE);
     when(requests.existingRequest(REPOSITORY_ID, null))
-        .thenReturn(List.of(existingRow(60L, publicId, DATE, null, "ACTIVE")))
-        .thenReturn(List.of());
+        .thenReturn(Optional.of(existingRow(60L, publicId, DATE, null, "ACTIVE")))
+        .thenReturn(Optional.empty());
     when(requests.lockRequestState(60L)).thenReturn("FAILED");
     when(requests.upsertCollectorNode(anyString(), anyString(), anyString())).thenReturn(7L);
     when(requests.insertRepositoryRequest(any(), eq(REPOSITORY_ID), anyString(), any(), eq(DATE)))
@@ -447,7 +454,9 @@ class CollectionRequestCreationTest {
             growthEvents,
             json,
             new CollectorSearchSettings("stars", "desc"),
-            credentialGate);
+            credentialGate,
+            java.time.Clock.fixed(
+                java.time.Instant.parse("2026-06-01T12:00:00Z"), java.time.ZoneOffset.UTC));
     when(requests.searchPublic(12L)).thenReturn(true);
     parameters = creation.searchParameters(query);
     assertThat(parameters.sort()).isEqualTo("stars");
@@ -458,10 +467,10 @@ class CollectionRequestCreationTest {
   void recreateInactiveRequestAfterLockShowsNonActiveState() {
     stubRepository();
     UUID publicId = UUID.randomUUID();
-    Map<String, Object> active = existingRow(70L, publicId, DATE, null, "ACTIVE");
+    ExistingCollectionRequest active = existingRow(70L, publicId, DATE, null, "ACTIVE");
     when(requests.existingRequest(REPOSITORY_ID, null))
-        .thenReturn(List.of(active))
-        .thenReturn(List.of());
+        .thenReturn(Optional.of(active))
+        .thenReturn(Optional.empty());
     when(requests.lockRequestState(70L)).thenReturn("COMPLETED");
     when(requests.upsertCollectorNode(anyString(), anyString(), anyString())).thenReturn(7L);
     when(requests.insertRepositoryRequest(any(), eq(REPOSITORY_ID), anyString(), any(), eq(DATE)))
@@ -488,7 +497,7 @@ class CollectionRequestCreationTest {
   @Test
   void requestedSpecsBypassDefaultRepositoryTasks() {
     stubRepository();
-    when(requests.existingRequest(REPOSITORY_ID, null)).thenReturn(List.of());
+    when(requests.existingRequest(REPOSITORY_ID, null)).thenReturn(Optional.empty());
     when(requests.upsertCollectorNode(anyString(), anyString(), anyString())).thenReturn(7L);
     when(requests.insertRepositoryRequest(any(), eq(REPOSITORY_ID), anyString(), any(), eq(DATE)))
         .thenReturn(90L);
@@ -544,7 +553,7 @@ class CollectionRequestCreationTest {
     when(watchSync.listByRepository(REPOSITORY_ID)).thenReturn(List.of(watch));
     when(requests.searchPublic(3L)).thenReturn(true);
     when(requests.topicsPublic(REPOSITORY_ID)).thenReturn(false);
-    when(requests.existingRequest(REPOSITORY_ID, null)).thenReturn(List.of());
+    when(requests.existingRequest(REPOSITORY_ID, null)).thenReturn(Optional.empty());
     when(requests.upsertCollectorNode(anyString(), anyString(), anyString())).thenReturn(7L);
     when(requests.insertRepositoryRequest(any(), eq(REPOSITORY_ID), anyString(), any(), eq(DATE)))
         .thenReturn(120L);
@@ -626,22 +635,13 @@ class CollectionRequestCreationTest {
   }
 
   private void stubRepository() {
-    Map<String, Object> repository = new LinkedHashMap<>();
-    repository.put("owner_login", "owner");
-    repository.put("github_id", 202L);
-    repository.put("name", "repo");
-    when(requests.repositoryWithOwner(REPOSITORY_ID)).thenReturn(List.of(repository));
+    when(requests.repositoryWithOwner(REPOSITORY_ID))
+        .thenReturn(Optional.of(new RepositoryWithOwner(REPOSITORY_ID, 202L, "repo", "owner")));
   }
 
-  private static Map<String, Object> existingRow(
+  private static ExistingCollectionRequest existingRow(
       long id, UUID publicId, LocalDate date, String triggerKey, String state) {
-    Map<String, Object> row = new LinkedHashMap<>();
-    row.put("id", id);
-    row.put("public_id", publicId);
-    row.put("business_date", date);
-    row.put("trigger_key", triggerKey);
-    row.put("state", state);
-    return row;
+    return new ExistingCollectionRequest(id, publicId, date, state, triggerKey);
   }
 
   private void stubDiscoverAppendChain() {

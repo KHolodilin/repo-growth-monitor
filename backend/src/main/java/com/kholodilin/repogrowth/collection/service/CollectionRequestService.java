@@ -50,6 +50,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
 
   private final CollectionRequestCreation creation;
   private final CollectionCredentialGate credentialGate;
+  private final Clock clock;
 
   public Created manual(long repositoryId, LocalDate date) {
     Created created = create(repositoryId, date, null);
@@ -176,7 +177,8 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
       Long request = requests.insertCredentialRequest(requestId, date, credentialRef);
       UUID taskId = UUID.randomUUID(), attemptId = UUID.randomUUID();
       Instant deadline =
-          Instant.now()
+          clock
+              .instant()
               .plus(settings.jobTimeout())
               .truncatedTo(java.time.temporal.ChronoUnit.MICROS);
       Map<String, Object> frozenConfiguration = new TreeMap<>();
@@ -246,7 +248,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
             revision,
             Parameters.repository(),
             parent.destinationRef(),
-            Instant.now().plus(settings.jobTimeout()),
+            clock.instant().plus(settings.jobTimeout()),
             authority);
     long node = requests.nodeIdForAttempt(parent.attemptId());
     long task =

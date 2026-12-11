@@ -26,7 +26,7 @@ public record DeliveryProperties(
     destinations = destinations == null ? List.of() : List.copyOf(destinations);
     retry =
         retry == null
-            ? new Retry(maximumAttempts, retryDelay, Duration.ofMinutes(5), 2.0, 0.2)
+            ? new Retry(maximumAttempts, retryDelay, Duration.ofMinutes(5), 2.0d, 0.2d)
             : retry;
     if (lease.compareTo(Duration.ofSeconds(30)) < 0
         || lease.compareTo(Duration.ofMinutes(10)) > 0
@@ -68,21 +68,35 @@ public record DeliveryProperties(
             .toList());
   }
 
+  /**
+   * Delivery retries. Boxed numeric fields keep absent settings distinct from an explicit {@code 0}
+   * (jitter off).
+   */
   public record Retry(
-      int maxAttempts, Duration initialDelay, Duration maxDelay, double multiplier, double jitter) {
+      Integer maxAttempts,
+      Duration initialDelay,
+      Duration maxDelay,
+      Double multiplier,
+      Double jitter) {
     public Retry {
-      maxAttempts = maxAttempts == 0 ? 12 : maxAttempts;
-      initialDelay = initialDelay == null ? Duration.ofSeconds(5) : initialDelay;
-      maxDelay = maxDelay == null ? Duration.ofMinutes(5) : maxDelay;
-      multiplier = multiplier == 0 ? 2.0 : multiplier;
-      jitter = jitter == 0 ? 0.2 : jitter;
-      if (maxAttempts < 1
-          || maxAttempts > 100
-          || initialDelay.toMillis() < 1
-          || maxDelay.compareTo(initialDelay) < 0
-          || multiplier < 1
-          || jitter < 0
-          || jitter > 1) throw new IllegalArgumentException("Invalid delivery retry policy");
+      int resolvedAttempts = maxAttempts == null ? 12 : maxAttempts.intValue();
+      Duration resolvedInitial = initialDelay == null ? Duration.ofSeconds(5) : initialDelay;
+      Duration resolvedMax = maxDelay == null ? Duration.ofMinutes(5) : maxDelay;
+      double resolvedMultiplier = multiplier == null ? 2.0 : multiplier.doubleValue();
+      double resolvedJitter = jitter == null ? 0.2 : jitter.doubleValue();
+      if (resolvedAttempts < 1
+          || resolvedAttempts > 100
+          || resolvedInitial.toMillis() < 1
+          || resolvedMax.compareTo(resolvedInitial) < 0
+          || resolvedMultiplier < 1
+          || resolvedJitter < 0
+          || resolvedJitter > 1)
+        throw new IllegalArgumentException("Invalid delivery retry policy");
+      maxAttempts = resolvedAttempts;
+      initialDelay = resolvedInitial;
+      maxDelay = resolvedMax;
+      multiplier = resolvedMultiplier;
+      jitter = resolvedJitter;
     }
   }
 

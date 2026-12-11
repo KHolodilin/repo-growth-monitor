@@ -70,6 +70,61 @@ class TrafficJdbcRepositoryTest {
   }
 
   @Test
+  void batchObservedDaysGuardsEmptyInputAndGroupsByRepository() throws Exception {
+    assertThat(repo.observedDaysByRepository(Set.of(), FROM, TO)).isEmpty();
+    assertThat(repo.observedDaysByRepository(Set.of(1L), TO, FROM)).isEmpty();
+    verify(jdbc, never()).sql(anyString());
+
+    ResultSet rs = mock(ResultSet.class);
+    when(rs.getLong("repository_id")).thenReturn(7L);
+    when(rs.getLong("observed_days")).thenReturn(5L);
+    JdbcClient.MappedQuerySpec<Object> mapped = mock(JdbcClient.MappedQuerySpec.class);
+    when(statement.query(ArgumentMatchers.<RowMapper<Object>>any()))
+        .thenAnswer(invocation -> {
+          Object row = invocation.getArgument(0, RowMapper.class).mapRow(rs, 0);
+          when(mapped.list()).thenReturn(List.of(row));
+          return mapped;
+        });
+
+    assertThat(repo.observedDaysByRepository(Set.of(7L, 8L), FROM, TO))
+        .containsExactly(java.util.Map.entry(7L, 5L));
+    assertThat(lastSql.get()).contains("GROUP BY repository_id");
+  }
+
+  @Test
+  void batchTotalsGuardsEmptyIdsAndAppliesOnlyPresentBounds() throws Exception {
+    assertThat(repo.totalsByRepository(Set.of(), FROM, TO)).isEmpty();
+    verify(jdbc, never()).sql(anyString());
+
+    ResultSet rs = mock(ResultSet.class);
+    when(rs.getLong("repository_id")).thenReturn(7L);
+    when(rs.getLong("views")).thenReturn(10L);
+    when(rs.getLong("unique_visitors")).thenReturn(4L);
+    when(rs.getLong("clones")).thenReturn(2L);
+    when(rs.getLong("unique_cloners")).thenReturn(1L);
+    JdbcClient.MappedQuerySpec<Object> mapped = mock(JdbcClient.MappedQuerySpec.class);
+    when(statement.query(ArgumentMatchers.<RowMapper<Object>>any()))
+        .thenAnswer(invocation -> {
+          Object row = invocation.getArgument(0, RowMapper.class).mapRow(rs, 0);
+          when(mapped.list()).thenReturn(List.of(row));
+          return mapped;
+        });
+
+    assertThat(repo.totalsByRepository(Set.of(7L), FROM, TO))
+        .containsExactly(java.util.Map.entry(7L, new TrafficTotals(10, 4, 2, 1)));
+    assertThat(lastSql.get()).contains(":fromDate").contains(":toDate");
+
+    repo.totalsByRepository(Set.of(7L), null, null);
+    assertThat(lastSql.get())
+        .doesNotContain(":fromDate")
+        .doesNotContain(":toDate")
+        .contains("GROUP BY repository_id");
+
+    repo.totalsByRepository(Set.of(7L), FROM, null);
+    assertThat(lastSql.get()).contains(":fromDate").doesNotContain(":toDate");
+  }
+
+  @Test
   void upsertMutationsInvokeUpdate() {
     when(statement.update()).thenReturn(1);
     repo.upsertDaily(9L, FROM, 10, 5, 2, 1);

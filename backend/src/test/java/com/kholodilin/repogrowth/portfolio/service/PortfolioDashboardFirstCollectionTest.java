@@ -145,7 +145,12 @@ class PortfolioDashboardFirstCollectionTest {
             mock(PortfolioHighlightsService.class),
             mock(PlanningWindow.class),
             mock(com.kholodilin.repogrowth.administration.service.PublicationService.class),
-            Clock.fixed(now, ZoneOffset.UTC));
+            Clock.fixed(now, ZoneOffset.UTC),
+            new PortfolioDashboardBatchReads(
+                traffic,
+                collections,
+                mock(PlanningWindow.class),
+                Clock.fixed(now, ZoneOffset.UTC)));
 
     var response = service.dashboard("30d", null, true, Set.of(repository.ownerId())).response();
 

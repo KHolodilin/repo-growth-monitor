@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -31,6 +30,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -338,14 +338,28 @@ class PortfolioDashboardServiceMutationTest {
 
       if (trafficReady) {
         when(traffic.hasTrackedTraffic()).thenReturn(true);
-        when(traffic.totalsInRange(anyLong(), any(), any()))
-            .thenReturn(new TrafficTotals(8, 4, 1, 1));
+        when(traffic.totalsByRepository(any(), any(), any()))
+            .thenAnswer(invocation -> {
+              Set<Long> ids = invocation.getArgument(0);
+              Map<Long, TrafficTotals> byRepository = new HashMap<>();
+              for (Long id : ids) {
+                byRepository.put(id, totalsInRange.getOrDefault(id, new TrafficTotals(8, 4, 1, 1)));
+              }
+              return byRepository;
+            });
         when(traffic.portfolioTotalsInRange(any(), any()))
             .thenReturn(new TrafficTotals(1, 1, 1, 1));
         when(traffic.dailyByRepository(any(), any())).thenReturn(List.of());
         when(traffic.trackedTrafficDays(any(), any())).thenReturn(List.of());
         when(traffic.observedDays(any(), any(), any()))
             .thenReturn((long) Math.max(1, tracked.size()));
+        when(traffic.observedDaysByRepository(any(), any(), any()))
+            .thenAnswer(invocation -> {
+              Set<Long> ids = invocation.getArgument(0);
+              Map<Long, Long> observed = new HashMap<>();
+              ids.forEach(id -> observed.put(id, (long) Math.max(1, tracked.size())));
+              return observed;
+            });
         when(traffic.totalsByTrackedRepository(any(), any()))
             .thenReturn(
                 tracked.stream()
@@ -371,10 +385,6 @@ class PortfolioDashboardServiceMutationTest {
         when(traffic.latestSavedTrafficAt(any())).thenReturn(null);
       }
 
-      for (var entry : totalsInRange.entrySet()) {
-        when(traffic.totalsInRange(eq(entry.getKey()), any(), any())).thenReturn(entry.getValue());
-      }
-
       return new PortfolioDashboardService(
           repositories,
           traffic,
@@ -385,7 +395,9 @@ class PortfolioDashboardServiceMutationTest {
           highlights,
           window,
           publicationService,
-          Clock.fixed(NOW, ZoneOffset.UTC));
+          Clock.fixed(NOW, ZoneOffset.UTC),
+          new PortfolioDashboardBatchReads(
+              traffic, collections, window, Clock.fixed(NOW, ZoneOffset.UTC)));
     }
   }
 
