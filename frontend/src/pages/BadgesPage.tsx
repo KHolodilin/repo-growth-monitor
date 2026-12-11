@@ -79,12 +79,32 @@ export function BadgesPage() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<number | null>(null);
 
   const [savedList, setSavedList] = useState<BadgeRecord[]>([]);
   const [savedListError, setSavedListError] = useState<string | null>(null);
   const [statsTarget, setStatsTarget] = useState<SavedBadgeRef | null>(null);
   const [menuBadgeId, setMenuBadgeId] = useState<number | null>(null);
   const [switchOwners, setSwitchOwners] = useState<AdminOwner[]>([]);
+
+  function scheduleToastClear(delayMs: number) {
+    if (toastTimer.current != null) {
+      window.clearTimeout(toastTimer.current);
+    }
+    toastTimer.current = window.setTimeout(() => {
+      toastTimer.current = null;
+      setToast(null);
+    }, delayMs);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (toastTimer.current != null) {
+        window.clearTimeout(toastTimer.current);
+        toastTimer.current = null;
+      }
+    };
+  }, []);
 
   const needsRepository = config.type === "REPOSITORY" && config.repositoryId == null;
   const nameOk = Boolean(config.name.trim()) && config.name.trim().length <= 80;
@@ -394,7 +414,7 @@ export function BadgesPage() {
     } finally {
       setEmbedLoading(false);
       setSaving(false);
-      window.setTimeout(() => setToast(null), 2500);
+      scheduleToastClear(2500);
     }
   }
 
@@ -424,7 +444,7 @@ export function BadgesPage() {
         : await getBadgeEmbedCode(badge.id);
       const ok = await copyText(embed.markdown);
       setToast(ok ? "Copied" : "Could not copy Markdown");
-      window.setTimeout(() => setToast(null), 2000);
+      scheduleToastClear(2000);
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : "Copy failed");
     }

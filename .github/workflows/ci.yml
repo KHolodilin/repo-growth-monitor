@@ -219,8 +219,13 @@ jobs:
           distribution: temurin
           cache: maven
 
-      - name: Install shared-resources
-        run: mvn -B -ntp -f shared-resources/pom.xml -DskipTests install
+      - name: Install Parent POM and shared-resources
+        run: |
+          mvn -B -ntp -N install:install-file \
+            -Dfile=pom.xml \
+            -DpomFile=pom.xml \
+            -DgeneratePom=false
+          mvn -B -ntp -f shared-resources/pom.xml -DskipTests install
 
       - name: Verify demo-seed (tests, analyzers, JaCoCo; no PIT)
         id: verify
