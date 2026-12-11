@@ -140,6 +140,19 @@ class AssignedTaskCollectionServiceTest {
   }
 
   @Test
+  void languagesRecordsByteSharesAndTreatsAnEmptyObjectAsSuccess() {
+    fixtures.put("languages", "{\"Java\":100,\"Go\":40}");
+    var snapshot = collector.collect(context, job(TaskType.LANGUAGES));
+    assertThat(snapshot.languages().entries())
+        .containsExactlyInAnyOrder(new LanguageBytes("Java", 100L), new LanguageBytes("Go", 40L));
+    assertThat(fetchedKeys).containsExactly("languages");
+
+    fixtures.put("languages", "{}");
+    var empty = collector.collect(new CollectionContext("rgm", 2), job(TaskType.LANGUAGES));
+    assertThat(empty.languages().isEmpty()).isTrue();
+  }
+
+  @Test
   void referrersAndPathsRemainSeparateTypedSources() {
     long jobId = 10;
     for (var type : List.of(TaskType.REFERRERS, TaskType.POPULAR_PATHS)) {

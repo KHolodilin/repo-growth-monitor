@@ -659,9 +659,8 @@ jobs:
           measure_java_if_present collector-contracts
 
           # Backend and github-collector resolve in-repo siblings from the local
-          # Maven repo (same as the dedicated CI jobs). Install them from the
-          # base tree before measuring those modules, or baseline always fails
-          # looking for unpublished com.kholodilin artifacts on Maven Central.
+          # Maven repo. Package stops before verify so JaCoCo does not fail an
+          # install that skipped tests.
           if [[ -f "${BASE_ROOT}/pom.xml" ]]; then
             echo "Installing base sibling modules for baseline dependents"
             if ! (
@@ -670,15 +669,21 @@ jobs:
                 -Dfile=pom.xml \
                 -DpomFile=pom.xml \
                 -DgeneratePom=false
-              if [[ -f shared-resources/pom.xml ]]; then
-                mvn -B -ntp -f shared-resources/pom.xml -DskipTests install
-              fi
-              if [[ -f collector-contracts/pom.xml ]]; then
-                mvn -B -ntp -f collector-contracts/pom.xml -DskipTests install
-              fi
-              if [[ -f demo-seed/pom.xml ]]; then
-                mvn -B -ntp -f demo-seed/pom.xml -DskipTests install
-              fi
+              install_packaged() {
+                local module="$1"
+                local jar
+                [[ -f "${module}/pom.xml" ]] || return 0
+                mvn -B -ntp -f "${module}/pom.xml" -DskipTests package
+                jar="$(find "${module}/target" -maxdepth 1 -type f -name "${module}-*.jar" \
+                  ! -name '*-sources.jar' ! -name '*-javadoc.jar' ! -name 'original-*' -print -quit)"
+                mvn -B -ntp -N install:install-file \
+                  -Dfile="${jar}" \
+                  -DpomFile="${module}/pom.xml" \
+                  -DgeneratePom=false
+              }
+              install_packaged shared-resources
+              install_packaged collector-contracts
+              install_packaged demo-seed
             ); then
               COMPLETE=false
             fi
