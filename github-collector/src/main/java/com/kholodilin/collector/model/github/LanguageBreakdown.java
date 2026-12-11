@@ -17,19 +17,21 @@ public final class LanguageBreakdown {
     Objects.requireNonNull(bytesByLanguage, "bytesByLanguage");
     Map<String, Long> copy = new LinkedHashMap<>();
     for (Map.Entry<String, Long> entry : bytesByLanguage.entrySet()) {
-      String language = entry.getKey();
-      Long bytes = entry.getValue();
-      if (language == null || language.isBlank()) {
-        throw new IllegalArgumentException("language must not be blank");
-      }
-      if (bytes == null || bytes < 0) {
-        throw new IllegalArgumentException("bytes must be a non-negative integer");
-      }
-      if (copy.put(language, bytes) != null) {
-        throw new IllegalArgumentException("duplicate language: " + language);
-      }
+      putValidated(copy, entry.getKey(), entry.getValue());
     }
     this.bytesByLanguage = Map.copyOf(copy);
+  }
+
+  private static void putValidated(Map<String, Long> copy, String language, Long bytes) {
+    if (language == null || language.isBlank()) {
+      throw new IllegalArgumentException("language must not be blank");
+    }
+    if (bytes == null || bytes < 0) {
+      throw new IllegalArgumentException("bytes must be a non-negative integer");
+    }
+    if (copy.put(language, bytes) != null) {
+      throw new IllegalArgumentException("duplicate language: " + language);
+    }
   }
 
   public static LanguageBreakdown empty() {

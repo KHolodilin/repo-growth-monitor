@@ -121,26 +121,33 @@ public final class GitHubObservationMapper {
    * Empty object → successful empty observation.
    */
   public LanguageBreakdown languages(JsonNode root) {
-    if (root == null || root.isNull() || !root.isObject()) {
-      throw new IllegalArgumentException("languages payload must be a JSON object");
-    }
+    requireLanguagesObject(root);
     if (root.isEmpty()) {
       return LanguageBreakdown.empty();
     }
     Map<String, Long> bytes = new LinkedHashMap<>();
     for (Map.Entry<String, JsonNode> field : root.properties()) {
-      JsonNode value = field.getValue();
-      if (value == null || !value.isIntegralNumber()) {
-        throw new IllegalArgumentException("language bytes must be integers: " + field.getKey());
-      }
-      long amount = value.asLong();
-      if (amount < 0) {
-        throw new IllegalArgumentException(
-            "language bytes must not be negative: " + field.getKey());
-      }
-      bytes.put(field.getKey(), amount);
+      bytes.put(field.getKey(), requireNonNegativeIntegralBytes(field));
     }
     return new LanguageBreakdown(bytes);
+  }
+
+  private static void requireLanguagesObject(JsonNode root) {
+    if (root == null || root.isNull() || !root.isObject()) {
+      throw new IllegalArgumentException("languages payload must be a JSON object");
+    }
+  }
+
+  private static long requireNonNegativeIntegralBytes(Map.Entry<String, JsonNode> field) {
+    JsonNode value = field.getValue();
+    if (value == null || !value.isIntegralNumber()) {
+      throw new IllegalArgumentException("language bytes must be integers: " + field.getKey());
+    }
+    long amount = value.asLong();
+    if (amount < 0) {
+      throw new IllegalArgumentException("language bytes must not be negative: " + field.getKey());
+    }
+    return amount;
   }
 
   public PopularSources referrers(JsonNode data) {

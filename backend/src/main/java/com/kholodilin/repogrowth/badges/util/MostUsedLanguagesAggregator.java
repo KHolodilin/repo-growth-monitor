@@ -41,28 +41,70 @@ public final class MostUsedLanguagesAggregator {
     if (eligibleRepositories <= 0) {
       return MostUsedLanguagesData.empty();
     }
-    Map<String, BigInteger> sums = new HashMap<>();
-    Instant oldest = null;
-    for (RepositoryLanguageSnapshot snapshot : snapshots) {
-      if (oldest == null || snapshot.observedAt().isBefore(oldest)) {
-        oldest = snapshot.observedAt();
-      }
-      for (RepositoryLanguageBytes row : snapshot.bytesByLanguage()) {
-        if (row.language() != null && !row.language().isBlank() && row.bytes() > 0) {
-          sums.merge(row.language(), BigInteger.valueOf(row.bytes()), BigInteger::add);
-        }
-      }
-    }
+    Accumulated accumulated = accumulate(snapshots);
     int covered = Math.min(snapshots.size(), eligibleRepositories);
-    boolean stale = oldest != null && Duration.between(oldest, now).compareTo(staleAfter) > 0;
-    List<Map.Entry<String, BigInteger>> ranked = rank(sums);
-    BigInteger total =
-        ranked.stream().map(Map.Entry::getValue).reduce(BigInteger.ZERO, BigInteger::add);
+    boolean stale = isStale(accumulated.oldest(), now, staleAfter);
+    List<Map.Entry<String, BigInteger>> ranked = rank(accumulated.sums());
+    BigInteger total = totalOf(ranked);
     LanguagesBadgeStatus status = status(covered, eligibleRepositories, total, stale);
     if (ranked.isEmpty()) {
       return new MostUsedLanguagesData(
-          List.of(), null, covered, eligibleRepositories, status, stale, oldest);
+          List.of(), null, covered, eligibleRepositories, status, stale, accumulated.oldest());
     }
+    return withShares(
+        ranked,
+        total,
+        topCount,
+        covered,
+        eligibleRepositories,
+        status,
+        stale,
+        accumulated.oldest());
+  }
+
+  private static Accumulated accumulate(Collection<RepositoryLanguageSnapshot> snapshots) {
+    Map<String, BigInteger> sums = new HashMap<>();
+    Instant oldest = null;
+    for (RepositoryLanguageSnapshot snapshot : snapshots) {
+      oldest = olderOf(oldest, snapshot.observedAt());
+      addPositiveBytes(sums, snapshot.bytesByLanguage());
+    }
+    return new Accumulated(sums, oldest);
+  }
+
+  private static Instant olderOf(Instant current, Instant candidate) {
+    if (current == null || candidate.isBefore(current)) {
+      return candidate;
+    }
+    return current;
+  }
+
+  private static void addPositiveBytes(
+      Map<String, BigInteger> sums, List<RepositoryLanguageBytes> rows) {
+    for (RepositoryLanguageBytes row : rows) {
+      if (row.language() != null && !row.language().isBlank() && row.bytes() > 0) {
+        sums.merge(row.language(), BigInteger.valueOf(row.bytes()), BigInteger::add);
+      }
+    }
+  }
+
+  private static boolean isStale(Instant oldest, Instant now, Duration staleAfter) {
+    return oldest != null && Duration.between(oldest, now).compareTo(staleAfter) > 0;
+  }
+
+  private static BigInteger totalOf(List<Map.Entry<String, BigInteger>> ranked) {
+    return ranked.stream().map(Map.Entry::getValue).reduce(BigInteger.ZERO, BigInteger::add);
+  }
+
+  private static MostUsedLanguagesData withShares(
+      List<Map.Entry<String, BigInteger>> ranked,
+      BigInteger total,
+      int topCount,
+      int covered,
+      int eligibleRepositories,
+      LanguagesBadgeStatus status,
+      boolean stale,
+      Instant oldest) {
     int[] hundredths =
         SharePercentages.hundredths(ranked.stream().map(Map.Entry::getValue).toList());
     int shown = Math.min(Math.max(topCount, 1), ranked.size());
@@ -70,18 +112,28 @@ public final class MostUsedLanguagesAggregator {
     for (int i = 0; i < shown; i++) {
       top.add(item(ranked.get(i).getKey(), ranked.get(i).getValue(), total, hundredths[i]));
     }
-    LanguageShareItem other = null;
-    if (shown < ranked.size()) {
-      BigInteger tailBytes = BigInteger.ZERO;
-      int tailHundredths = 0;
-      for (int i = shown; i < ranked.size(); i++) {
-        tailBytes = tailBytes.add(ranked.get(i).getValue());
-        tailHundredths += hundredths[i];
-      }
-      other = item(OTHER, tailBytes, total, tailHundredths);
-    }
     return new MostUsedLanguagesData(
-        top, other, covered, eligibleRepositories, status, stale, oldest);
+        top,
+        otherShare(ranked, hundredths, shown, total),
+        covered,
+        eligibleRepositories,
+        status,
+        stale,
+        oldest);
+  }
+
+  private static LanguageShareItem otherShare(
+      List<Map.Entry<String, BigInteger>> ranked, int[] hundredths, int shown, BigInteger total) {
+    if (shown >= ranked.size()) {
+      return null;
+    }
+    BigInteger tailBytes = BigInteger.ZERO;
+    int tailHundredths = 0;
+    for (int i = shown; i < ranked.size(); i++) {
+      tailBytes = tailBytes.add(ranked.get(i).getValue());
+      tailHundredths += hundredths[i];
+    }
+    return item(OTHER, tailBytes, total, tailHundredths);
   }
 
   private static List<Map.Entry<String, BigInteger>> rank(Map<String, BigInteger> sums) {
@@ -118,4 +170,6 @@ public final class MostUsedLanguagesAggregator {
   private static long saturate(BigInteger value) {
     return value.bitLength() > 63 ? Long.MAX_VALUE : value.longValue();
   }
+
+  private record Accumulated(Map<String, BigInteger> sums, Instant oldest) {}
 }
