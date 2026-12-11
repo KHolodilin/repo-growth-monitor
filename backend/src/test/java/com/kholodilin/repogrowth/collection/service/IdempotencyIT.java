@@ -141,7 +141,7 @@ class IdempotencyIT extends AbstractPostgresTest {
     assertThat(jdbc.queryForObject("SELECT count(*) FROM idempotency_records", Long.class))
         .isEqualTo(1);
     assertThat(jdbc.queryForObject("SELECT count(*) FROM collection_task", Long.class))
-        .isEqualTo(5);
+        .isEqualTo(6);
   }
 
   @Test
@@ -278,7 +278,7 @@ class IdempotencyIT extends AbstractPostgresTest {
       assertThat(jdbc.queryForObject("SELECT count(*) FROM " + table, Long.class)).isZero();
     jdbc.update("UPDATE search_query SET result_limit=50");
     assertThat(requests.create(adminId, "rollback", repositoryId, LocalDate.now()).taskIds())
-        .hasSize(6);
+        .hasSize(7);
   }
 
   void expire(JdbcTemplate jdbc, DataSource ds) {
