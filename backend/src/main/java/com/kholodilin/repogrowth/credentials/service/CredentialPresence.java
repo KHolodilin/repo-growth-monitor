@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.credentials.service;
 
-import com.kholodilin.repogrowth.credentials.repository.CredentialJdbcRepository;
+import com.kholodilin.repogrowth.credentials.repository.CredentialStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 @Service
 public class CredentialPresence {
-  private final CredentialJdbcRepository credentials;
+  private final CredentialStore credentials;
 
   public boolean hasActiveCredential() {
     return credentials.hasActiveCredential();

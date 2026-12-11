@@ -1,10 +1,10 @@
 package com.kholodilin.repogrowth.collection.service;
 
+import com.kholodilin.repogrowth.collection.model.LegacyTaskFailureContext;
 import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
-import com.kholodilin.repogrowth.collection.repository.CollectorHistoryJdbcRepository;
-import java.time.LocalDate;
+import com.kholodilin.repogrowth.collection.model.OrphanLegacyRunRow;
+import com.kholodilin.repogrowth.collection.repository.CollectorHistoryStore;
 import java.util.List;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -23,7 +23,7 @@ public class LegacyCollectionRunFinalizer {
   static final List<String> LEGACY_JOB_TYPES =
       List.of("REPOSITORY_STATS", "TRAFFIC", "REFERRERS", "POPULAR_PATHS", "GROWTH_EVENTS");
 
-  private final CollectorHistoryJdbcRepository history;
+  private final CollectorHistoryStore history;
   private final TransactionTemplate tx;
 
   /** Map orchestration task failure onto the matching legacy collection_job row when applicable. */
@@ -49,18 +49,17 @@ public class LegacyCollectionRunFinalizer {
     if (!(taskId instanceof Number number)) return;
     var context = history.legacyTaskContext(number.longValue());
     if (context.isEmpty()) return;
-    Map<String, Object> row = context.get();
-    if (row.get("repository_id") == null || row.get("business_date") == null) return;
-    String legacyType = legacyJobType((String) row.get("task_type"));
+    LegacyTaskFailureContext row = context.get();
+    if (row.repositoryId() == null || row.businessDate() == null) return;
+    String legacyType = legacyJobType(row.taskType());
     if (legacyType == null) return;
-    long repositoryId = ((Number) row.get("repository_id")).longValue();
-    LocalDate businessDate = (LocalDate) row.get("business_date");
-    long run = history.ensureLegacyRun(repositoryId, businessDate);
+    long repositoryId = row.repositoryId();
+    long run = history.ensureLegacyRun(repositoryId, row.businessDate());
     history.upsertLegacyJob(
         run,
         repositoryId,
         legacyType,
-        businessDate,
+        row.businessDate(),
         "FAILED",
         errorCode,
         message == null ? errorCode : message);
@@ -69,16 +68,15 @@ public class LegacyCollectionRunFinalizer {
 
   private int closeOrphans() {
     int closed = 0;
-    for (Map<String, Object> run : history.orphanRunningRuns(15_000)) {
-      long runId = ((Number) run.get("id")).longValue();
-      long repositoryId = ((Number) run.get("repository_id")).longValue();
-      LocalDate businessDate = (LocalDate) run.get("business_date");
+    for (OrphanLegacyRunRow run : history.orphanRunningRuns(15_000)) {
+      long runId = run.id();
+      long repositoryId = run.repositoryId();
       for (String jobType : LEGACY_JOB_TYPES) {
         history.insertFailedLegacyJobIfAbsent(
             runId,
             repositoryId,
             jobType,
-            businessDate,
+            run.businessDate(),
             OrchestrationStates.REASON_ATTEMPT_LIMIT,
             "No collector result before orchestration ended");
       }

@@ -2,9 +2,9 @@ package com.kholodilin.repogrowth.collection.service;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.JobStatus;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
+import com.kholodilin.repogrowth.collection.model.ReconciliationAttemptRow;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -74,7 +74,7 @@ public class CollectorNodeMonitor {
             up, deps.policy().nodeInterval().toMillis(), node.key(), owner, generation);
   }
 
-  private void reconcile(Map<String, Object> attempt) {
+  private void reconcile(ReconciliationAttemptRow attempt) {
     attempts.reconcile(attempt, clock.instant(), eligibility::eligible, this::remember);
   }
 
@@ -82,7 +82,7 @@ public class CollectorNodeMonitor {
     tx.executeWithoutResult(transaction -> {
       deps.nodesDb().lockRequestByJob(status.jobId());
       var tasks = deps.nodesDb().lockTask(status.jobId());
-      if (tasks.isEmpty() || !status.attemptId().equals(tasks.getFirst().get("current_attempt_id")))
+      if (tasks.isEmpty() || !status.attemptId().equals(tasks.getFirst().currentAttemptId()))
         return;
       var ids = deps.nodesDb().lockAttemptCollectorJob(status.attemptId());
       if (ids.isEmpty()

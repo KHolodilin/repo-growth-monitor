@@ -157,11 +157,9 @@ public class OwnerGitHubAccessService {
         // Late result for a replaced/deleted token — keep history, do not flip current card.
         return;
       }
-      GitHubAccessCheckMapping.applyDelivery(
-          result,
-          clock.instant(),
-          (state, resultCode, summary, checkedAt) ->
-              checks.updateResult(row.id(), state, resultCode, summary, checkedAt));
+      var outcome = GitHubAccessCheckMapping.mapDelivery(result, clock.instant());
+      checks.updateResult(
+          row.id(), outcome.state(), outcome.resultCode(), outcome.summary(), outcome.checkedAt());
     });
   }
 

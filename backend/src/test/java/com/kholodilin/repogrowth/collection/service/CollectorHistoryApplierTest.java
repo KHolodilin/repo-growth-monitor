@@ -22,7 +22,8 @@ import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.repository.GitHubOwnerJdbcRepository;
 import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
 import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
-import com.kholodilin.repogrowth.collection.repository.CollectorHistoryJdbcRepository;
+import com.kholodilin.repogrowth.collection.model.IngestionCollectionTaskRow;
+import com.kholodilin.repogrowth.collection.repository.CollectorHistoryStore;
 import com.kholodilin.repogrowth.credentials.service.DiscoveredRepositoryCredentials;
 import com.kholodilin.repogrowth.credentials.service.OwnerGitHubAccessService;
 import com.kholodilin.repogrowth.events.service.GrowthEventApply;
@@ -33,7 +34,6 @@ import com.kholodilin.repogrowth.topics.service.TopicWatchSync;
 import com.kholodilin.repogrowth.traffic.service.TrafficSnapshotApply;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -47,7 +47,7 @@ class CollectorHistoryApplierTest {
   private static final Instant NOW = Instant.parse("2026-06-01T12:00:00Z");
   private static final long REPOSITORY_ID = 42L;
 
-  private CollectorHistoryJdbcRepository history;
+  private CollectorHistoryStore history;
   private CatalogSnapshotApply catalog;
   private TrafficSnapshotApply traffic;
   private StatsSnapshotApply stats;
@@ -60,7 +60,7 @@ class CollectorHistoryApplierTest {
 
   @BeforeEach
   void setUp() {
-    history = mock(CollectorHistoryJdbcRepository.class);
+    history = mock(CollectorHistoryStore.class);
     catalog =
         spy(
             new CatalogSnapshotApply(
@@ -104,7 +104,7 @@ class CollectorHistoryApplierTest {
   @Test
   void accessCheckDelegatesWithoutTouchingCatalogHistory() {
     UUID taskPublic = UUID.randomUUID();
-    Map<String, Object> task = taskMap(taskPublic);
+    IngestionCollectionTaskRow task = taskMap(taskPublic);
     var job = job(TaskType.CHECK_GITHUB_ACCESS);
     var result =
         successResult(
@@ -120,7 +120,7 @@ class CollectorHistoryApplierTest {
 
   @Test
   void trafficPermissionFailureMarksCatalogAndRecordsLegacyOutcome() {
-    Map<String, Object> task = taskMap(null);
+    IngestionCollectionTaskRow task = taskMap(null);
     var job = job(TaskType.TRAFFIC);
     var result = failedResult(TaskType.TRAFFIC, ErrorCode.PERMISSION_DENIED, "denied");
 
@@ -141,7 +141,7 @@ class CollectorHistoryApplierTest {
 
   @Test
   void discoverFailureIsIgnoredWithoutLegacyRows() {
-    Map<String, Object> task = taskMap(null);
+    IngestionCollectionTaskRow task = taskMap(null);
     var job = job(TaskType.DISCOVER_REPOSITORIES);
     var result =
         failedResult(TaskType.DISCOVER_REPOSITORIES, ErrorCode.SOURCE_UNAVAILABLE, "missing");
@@ -153,7 +153,7 @@ class CollectorHistoryApplierTest {
 
   @Test
   void successfulTrafficClearsPermissionFlag() {
-    Map<String, Object> task = taskMap(null);
+    IngestionCollectionTaskRow task = taskMap(null);
     var job = job(TaskType.TRAFFIC);
     var snapshot = statsSnapshot(observation(), Map.of(), null);
     var result = successResult(TaskType.TRAFFIC, snapshot);
@@ -167,7 +167,7 @@ class CollectorHistoryApplierTest {
 
   @Test
   void searchRankFailureRoutesToSearchRankApply() {
-    Map<String, Object> task = taskMap(null);
+    IngestionCollectionTaskRow task = taskMap(null);
     var job = job(TaskType.SEARCH_QUERY);
     when(history.targetKeyForTask(7L)).thenReturn("query:11");
     var result = failedResult(TaskType.SEARCH_QUERY, ErrorCode.SOURCE_UNAVAILABLE, "rank failed");
@@ -182,7 +182,7 @@ class CollectorHistoryApplierTest {
 
   @Test
   void statsSuccessAppliesDailyMetrics() {
-    Map<String, Object> task = taskMap(null);
+    IngestionCollectionTaskRow task = taskMap(null);
     var job = job(TaskType.STATS);
     var snapshot = statsSnapshot(observation(), Map.of(Metric.CONTRIBUTORS, 3L), List.of("alice"));
     doReturn(Optional.of(repository())).when(catalog).findById(REPOSITORY_ID);
@@ -206,16 +206,9 @@ class CollectorHistoryApplierTest {
     verify(history).ensureLegacyRun(REPOSITORY_ID, job.businessDate());
   }
 
-  private Map<String, Object> taskMap(UUID publicId) {
-    Map<String, Object> task = new HashMap<>();
-    task.put("id", 7L);
-    task.put("repository_id", REPOSITORY_ID);
-    if (publicId != null) {
-      task.put("public_id", publicId);
-    }
-    task.put("target_key", "query:11");
-    task.put("configuration_snapshot", "{}");
-    return task;
+  private IngestionCollectionTaskRow taskMap(UUID publicId) {
+    return new IngestionCollectionTaskRow(
+        7L, 1L, publicId, REPOSITORY_ID, null, "RUNNING", "query:11", "{}");
   }
 
   private static JobRequest job(TaskType type) {

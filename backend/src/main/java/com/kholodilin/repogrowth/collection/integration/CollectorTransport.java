@@ -23,7 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Component
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
-public class CollectorTransport {
+public class CollectorTransport implements CollectorDispatchTransport {
   private final OrchestrationSettings settings;
   private final JsonMapper json;
   private final Clock clock;
@@ -40,6 +40,7 @@ public class CollectorTransport {
     this.client = client;
   }
 
+  @Override
   public DispatchSendResult send(DispatchClaim claim) {
     try {
       var node = settings.trusted(claim.nodeKey(), claim.endpoint());

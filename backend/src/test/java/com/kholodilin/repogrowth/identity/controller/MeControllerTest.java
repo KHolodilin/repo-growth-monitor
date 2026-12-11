@@ -13,6 +13,7 @@ import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
 import com.kholodilin.repogrowth.identity.security.AuthProvider;
 import com.kholodilin.repogrowth.identity.security.OwnerAccessPolicy;
 import com.kholodilin.repogrowth.identity.service.AdminOwnerService;
+import com.kholodilin.repogrowth.identity.service.MeService;
 import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
 import com.kholodilin.repogrowth.identity.service.PersonalCabinetSignals;
 import com.kholodilin.repogrowth.identity.service.UserAccountService;
@@ -32,6 +33,7 @@ class MeControllerTest {
   OwnerAdminService ownerAdmins;
   OwnerAccessPolicy ownerAccess;
   ObjectProvider<PersonalCabinetSignals> cabinetSignals;
+  MeService meService;
   MockMvc mockMvc;
 
   @BeforeEach
@@ -44,15 +46,9 @@ class MeControllerTest {
     ObjectProvider<PersonalCabinetSignals> provider = mock(ObjectProvider.class);
     cabinetSignals = provider;
     when(cabinetSignals.getIfAvailable()).thenReturn(null);
+    meService = new MeService(users, adminOwners, cabinetSignals);
     mockMvc =
-        standaloneSetup(
-                new MeController(
-                    users,
-                    AuthProvider.MOCK,
-                    adminOwners,
-                    ownerAdmins,
-                    ownerAccess,
-                    cabinetSignals))
+        standaloneSetup(new MeController(meService, AuthProvider.MOCK, ownerAdmins, ownerAccess))
             .build();
   }
 
@@ -138,12 +134,10 @@ class MeControllerTest {
     MockMvc githubMvc =
         standaloneSetup(
                 new MeController(
-                    users,
+                    new MeService(users, adminOwners, cabinetSignals),
                     AuthProvider.GITHUB,
-                    adminOwners,
                     ownerAdmins,
-                    ownerAccess,
-                    cabinetSignals))
+                    ownerAccess))
             .build();
 
     AppUser user =

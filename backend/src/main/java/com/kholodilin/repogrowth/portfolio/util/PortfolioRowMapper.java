@@ -2,7 +2,6 @@ package com.kholodilin.repogrowth.portfolio.util;
 
 import com.kholodilin.repogrowth.catalog.model.ActivityStatus;
 import com.kholodilin.repogrowth.catalog.model.RepositorySignals;
-import com.kholodilin.repogrowth.catalog.service.ActivityClassifier;
 import com.kholodilin.repogrowth.catalog.service.RepositoryHealthService;
 import com.kholodilin.repogrowth.collection.model.CollectionRun;
 import com.kholodilin.repogrowth.common.model.GrowthMath;
@@ -35,7 +34,7 @@ public final class PortfolioRowMapper {
       Map<Long, RepositoryHealthService.DiscoverabilityScore> discoverability,
       Map<Long, RepositorySignals> signals,
       Map<Long, TrafficNotice> notices,
-      ActivityClassifier activityClassifier,
+      ActivityStatus activityStatus,
       Map<Long, TrafficCoverage> currentCoverageByRepo,
       Map<Long, TrafficCoverage> previousCoverageByRepo) {
     TrafficCoverage coverage =
@@ -47,7 +46,6 @@ public final class PortfolioRowMapper {
     CollectionRun run = runByRepo.get(row.repositoryId());
     List<JobStatus> jobs = jobs(run, jobsByRun);
     Instant activityAt = row.lastCommitAt() != null ? row.lastCommitAt() : row.githubPushedAt();
-    ActivityStatus activityStatus = activityClassifier.classify(row.archived(), activityAt);
     RepositoryHealthService.DiscoverabilityScore score =
         score(discoverability.get(row.repositoryId()));
     return new RepositoryRow(

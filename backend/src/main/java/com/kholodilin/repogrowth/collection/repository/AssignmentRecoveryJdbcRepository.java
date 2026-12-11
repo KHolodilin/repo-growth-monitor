@@ -1,10 +1,10 @@
 package com.kholodilin.repogrowth.collection.repository;
 
+import com.kholodilin.repogrowth.collection.model.RecoveryActiveTaskRow;
+import com.kholodilin.repogrowth.collection.model.RecoveryAttemptDispatchRow;
 import com.kholodilin.repogrowth.common.util.SqlTime;
 import java.time.Instant;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -24,26 +24,17 @@ public class AssignmentRecoveryJdbcRepository {
         jobId);
   }
 
-  public List<Map<String, Object>> lockActiveTask(UUID jobId) {
-    return jdbc.queryForList(
+  public List<RecoveryActiveTaskRow> lockActiveTask(UUID jobId) {
+    return jdbc.query(
         "SELECT t.* FROM collection_task t JOIN collection_request r ON r.id=t.request_id WHERE t.public_id=? AND r.state='ACTIVE' FOR UPDATE OF t",
+        CollectionOrchestrationRowMappers.RECOVERY_ACTIVE_TASK,
         jobId);
   }
 
-  public Map<String, Object> lockAttemptDispatch(UUID attemptId) {
+  public RecoveryAttemptDispatchRow lockAttemptDispatch(UUID attemptId) {
     return jdbc.query(
             "SELECT a.*,n.node_key,n.pool,d.payload FROM collection_attempt a JOIN collector_node n ON n.id=a.node_id JOIN collector_dispatch d ON d.attempt_id=a.public_id WHERE a.public_id=? FOR UPDATE OF a,d",
-            (rs, rowNum) -> {
-              Map<String, Object> row = new LinkedHashMap<>();
-              int columns = rs.getMetaData().getColumnCount();
-              for (int i = 1; i <= columns; i++) {
-                String label = rs.getMetaData().getColumnLabel(i);
-                Object value = rs.getObject(i);
-                if ("assigned_at".equalsIgnoreCase(label)) value = SqlTime.instant(value);
-                row.put(label, value);
-              }
-              return row;
-            },
+            CollectionOrchestrationRowMappers.RECOVERY_ATTEMPT_DISPATCH,
             attemptId)
         .getFirst();
   }

@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.collection.service;
 
-import com.kholodilin.repogrowth.collection.integration.CollectorNodeClient;
+import com.kholodilin.repogrowth.collection.integration.CollectorNodeTransport;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.model.RecoverySettings;
 import com.kholodilin.repogrowth.collection.repository.CollectorNodeMonitorJdbcRepository;
@@ -21,7 +21,7 @@ public class CollectorMonitorDependencies {
   private final CollectorNodeMonitorJdbcRepository nodesDb;
   private final OrchestrationSettings nodes;
   private final RecoverySettings policy;
-  private final CollectorNodeClient client;
+  private final CollectorNodeTransport client;
 
   public CollectorNodeMonitorJdbcRepository nodesDb() {
     return nodesDb;
@@ -35,7 +35,7 @@ public class CollectorMonitorDependencies {
     return policy;
   }
 
-  public CollectorNodeClient client() {
+  public CollectorNodeTransport client() {
     return client;
   }
 }

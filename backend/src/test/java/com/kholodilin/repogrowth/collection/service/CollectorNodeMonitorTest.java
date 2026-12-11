@@ -7,7 +7,8 @@ import static org.mockito.Mockito.*;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.JobState;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobStatus;
-import com.kholodilin.repogrowth.collection.integration.CollectorNodeClient;
+import com.kholodilin.repogrowth.collection.integration.CollectorNodeTransport;
+import com.kholodilin.repogrowth.collection.model.LockedTaskAttemptRef;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.model.RecoverySettings;
 import com.kholodilin.repogrowth.collection.repository.CollectorNodeMonitorJdbcRepository;
@@ -16,9 +17,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -29,7 +28,7 @@ class CollectorNodeMonitorTest {
   @Test
   void eligibleTickAndRemember() {
     var nodesDb = mock(CollectorNodeMonitorJdbcRepository.class);
-    var client = mock(CollectorNodeClient.class);
+    var client = mock(CollectorNodeTransport.class);
     TransactionTemplate tx = mock(TransactionTemplate.class);
     when(tx.execute(any()))
         .thenAnswer(inv ->
@@ -85,9 +84,8 @@ class CollectorNodeMonitorTest {
     UUID job = UUID.randomUUID();
     UUID attempt = UUID.randomUUID();
     UUID collector = UUID.randomUUID();
-    Map<String, Object> task = new HashMap<>();
-    task.put("current_attempt_id", attempt);
-    when(nodesDb.lockTask(job)).thenReturn(List.of(task));
+    when(nodesDb.lockTask(job))
+        .thenReturn(List.of(new LockedTaskAttemptRef(1L, attempt, "RUNNING")));
     when(nodesDb.lockAttemptCollectorJob(attempt)).thenReturn(List.of(collector));
     JobStatus status =
         new JobStatus(

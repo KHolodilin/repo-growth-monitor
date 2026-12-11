@@ -2,6 +2,12 @@
 <!--
   Keep exclusions intentional and narrow. VO_VOLATILE_INCREMENT on the in-memory queue was fixed
   by AtomicLong/AtomicInteger on generation counters; do not re-add blanket skips for that bug.
+
+  LocalGitHubPacer EI_EXPOSE_REP2: probed 2026-12-11 with the class-wide Match removed;
+  SpotBugs 4.10.5 reported total_bugs=0 for github-collector (LocalGitHubPacer bugCount=0).
+  The injected Caffeine cache is an intentional shared collaborator from configuration; no
+  defensive copy is required. Do not re-add a class-wide suppression unless a fresh BugInstance
+  reappears — then Match only the constructor/field named in that finding.
 -->
 <FindBugsFilter>
   <!-- Constructor stores Spring-managed collaborators; not a mutable-rep leak. -->
@@ -15,10 +21,6 @@
   </Match>
   <Match>
     <Class name="com.kholodilin.collector.service.collection.SearchTaskCollector"/>
-    <Bug pattern="EI_EXPOSE_REP2"/>
-  </Match>
-  <Match>
-    <Class name="com.kholodilin.collector.integration.github.LocalGitHubPacer"/>
     <Bug pattern="EI_EXPOSE_REP2"/>
   </Match>
   <!-- Shared Jackson collaborator for same-package InMemoryJobQueries; not a mutable DTO leak. -->

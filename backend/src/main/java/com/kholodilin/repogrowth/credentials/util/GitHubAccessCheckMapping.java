@@ -19,31 +19,39 @@ public final class GitHubAccessCheckMapping {
 
   public record Mapped(String state, String resultCode, String summary) {}
 
-  public interface ResultWriter {
-    void write(String state, String resultCode, String summary, Instant checkedAt);
+  /** Mapped access-check outcome plus the evaluation timestamp supplied by the service. */
+  public record DeliveryOutcome(Mapped mapped, Instant checkedAt) {
+    public String state() {
+      return mapped.state();
+    }
+
+    public String resultCode() {
+      return mapped.resultCode();
+    }
+
+    public String summary() {
+      return mapped.summary();
+    }
   }
 
-  public static void applyDelivery(ResultDelivery result, Instant checkedAt, ResultWriter writer) {
+  public static DeliveryOutcome mapDelivery(ResultDelivery result, Instant checkedAt) {
     if (result.status() == JobState.FAILED) {
-      Mapped mapped = mapFailure(result.failure());
-      writer.write(mapped.state(), mapped.resultCode(), mapped.summary(), checkedAt);
-      return;
+      return new DeliveryOutcome(mapFailure(result.failure()), checkedAt);
     }
     if (result.status() != JobState.SUCCEEDED || result.snapshot() == null) {
-      writer.write("UNAVAILABLE", "UNAVAILABLE", "Check result was incomplete.", checkedAt);
-      return;
+      return new DeliveryOutcome(
+          new Mapped("UNAVAILABLE", "UNAVAILABLE", "Check result was incomplete."), checkedAt);
     }
     AccessCheckObservation observation = result.snapshot().accessCheck();
     if (observation == null) {
-      writer.write(
-          "UNAVAILABLE",
-          "UNAVAILABLE",
-          "Collector did not return an access check observation.",
+      return new DeliveryOutcome(
+          new Mapped(
+              "UNAVAILABLE",
+              "UNAVAILABLE",
+              "Collector did not return an access check observation."),
           checkedAt);
-      return;
     }
-    Mapped mapped = mapObservation(observation);
-    writer.write(mapped.state(), mapped.resultCode(), mapped.summary(), checkedAt);
+    return new DeliveryOutcome(mapObservation(observation), checkedAt);
   }
 
   public static Mapped mapObservation(AccessCheckObservation observation) {

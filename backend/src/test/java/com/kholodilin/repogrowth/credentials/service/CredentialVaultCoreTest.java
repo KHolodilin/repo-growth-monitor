@@ -25,7 +25,7 @@ import com.kholodilin.repogrowth.credentials.model.EncryptedCredential;
 import com.kholodilin.repogrowth.credentials.model.LockedCredentialRow;
 import com.kholodilin.repogrowth.credentials.model.OwnerCredentialMetadata;
 import com.kholodilin.repogrowth.credentials.model.RepositoryCredentialBinding;
-import com.kholodilin.repogrowth.credentials.repository.CredentialJdbcRepository;
+import com.kholodilin.repogrowth.credentials.repository.CredentialStore;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -43,7 +43,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 class CredentialVaultCoreTest {
 
-  CredentialJdbcRepository credentials;
+  CredentialStore credentials;
   CollectionWorkCanceller collectionWork;
   CredentialVault vault;
   CredentialEncryption encryption;
@@ -51,7 +51,7 @@ class CredentialVaultCoreTest {
 
   @BeforeEach
   void setUp() {
-    credentials = mock(CredentialJdbcRepository.class);
+    credentials = mock(CredentialStore.class);
     collectionWork = mock(CollectionWorkCanceller.class);
     TransactionTemplate tx = mock(TransactionTemplate.class);
     when(tx.execute(any()))
@@ -74,7 +74,8 @@ class CredentialVaultCoreTest {
     CredentialVaultSettings settings =
         new CredentialVaultSettings(true, "k1", Map.of("k1", encoded), Duration.ofMinutes(5));
     encryption = new CredentialEncryption(settings);
-    vault = new CredentialVault(credentials, tx, encryption, settings, clock, collectionWork);
+    vault =
+        new CredentialVaultService(credentials, tx, encryption, settings, clock, collectionWork);
   }
 
   @Test

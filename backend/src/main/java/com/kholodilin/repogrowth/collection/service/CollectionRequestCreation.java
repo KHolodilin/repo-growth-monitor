@@ -6,7 +6,7 @@ import com.kholodilin.repogrowth.collection.model.CollectionTaskSpec;
 import com.kholodilin.repogrowth.collection.model.ExistingCollectionRequest;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.model.RepositoryWithOwner;
-import com.kholodilin.repogrowth.collection.repository.CollectionRequestJdbcRepository;
+import com.kholodilin.repogrowth.collection.repository.CollectionRequests;
 import com.kholodilin.repogrowth.collection.service.CollectionRequestService.Created;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.CollectorSearchSettings;
@@ -40,7 +40,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class CollectionRequestCreation {
   public record AssignedNode(long id, OrchestrationSettings.Node node) {}
 
-  private final CollectionRequestJdbcRepository requests;
+  private final CollectionRequests requests;
   private final OrchestrationSettings settings;
   private final SearchCollectionSupport searchQueries;
   private final TopicWatchSync watchSync;

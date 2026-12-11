@@ -3,7 +3,8 @@ package com.kholodilin.repogrowth.collection.service;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.administration.service.PublicationService;
 import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
-import com.kholodilin.repogrowth.collection.repository.CollectorHistoryJdbcRepository;
+import com.kholodilin.repogrowth.collection.model.IngestionCollectionTaskRow;
+import com.kholodilin.repogrowth.collection.repository.CollectorHistoryStore;
 import com.kholodilin.repogrowth.credentials.service.OwnerGitHubAccessService;
 import com.kholodilin.repogrowth.credentials.service.UserGitHubAccessService;
 import com.kholodilin.repogrowth.search.service.SearchRankApply;
@@ -11,7 +12,6 @@ import com.kholodilin.repogrowth.stats.service.StatsSnapshotApply;
 import com.kholodilin.repogrowth.topics.service.TopicRankApply;
 import com.kholodilin.repogrowth.topics.service.TopicWatchSync;
 import com.kholodilin.repogrowth.traffic.service.TrafficSnapshotApply;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -31,7 +31,7 @@ public class CollectorHistoryApplier {
   private final PublicationService publication;
   private final ObjectProvider<OwnerGitHubAccessService> ownerGitHubAccess;
   private final ObjectProvider<UserGitHubAccessService> userGitHubAccess;
-  private final CollectorHistoryJdbcRepository history;
+  private final CollectorHistoryStore history;
   private final CatalogSnapshotApply catalog;
   private final TrafficSnapshotApply traffic;
   private final StatsSnapshotApply stats;
@@ -41,10 +41,9 @@ public class CollectorHistoryApplier {
   private final SuccessfulCollectionDispatcher success;
 
   @org.springframework.transaction.annotation.Transactional
-  public void apply(Map<String, Object> task, JobRequest job, ResultDelivery result) {
-    Long repositoryId =
-        task.get("repository_id") == null ? null : ((Number) task.get("repository_id")).longValue();
-    long taskId = ((Number) task.get("id")).longValue();
+  public void apply(IngestionCollectionTaskRow task, JobRequest job, ResultDelivery result) {
+    Long repositoryId = task.repositoryId();
+    long taskId = task.id();
     if (applyAccessCheck(task, job, result)) {
       return;
     }
@@ -57,12 +56,11 @@ public class CollectorHistoryApplier {
   }
 
   private boolean applyAccessCheck(
-      Map<String, Object> task, JobRequest job, ResultDelivery result) {
+      IngestionCollectionTaskRow task, JobRequest job, ResultDelivery result) {
     if (job.type() != TaskType.CHECK_GITHUB_ACCESS) {
       return false;
     }
-    Object rawPublicId = task.get("public_id");
-    UUID taskPublicId = rawPublicId instanceof UUID uuid ? uuid : job.jobId();
+    UUID taskPublicId = task.publicId() != null ? task.publicId() : job.jobId();
     OwnerGitHubAccessService ownerAccess = ownerGitHubAccess.getIfAvailable();
     if (ownerAccess != null) {
       ownerAccess.applyCheckResult(taskPublicId, result);
@@ -83,7 +81,7 @@ public class CollectorHistoryApplier {
   }
 
   private void applySuccess(
-      Map<String, Object> task,
+      IngestionCollectionTaskRow task,
       long taskId,
       Long repositoryId,
       JobRequest job,
@@ -100,7 +98,11 @@ public class CollectorHistoryApplier {
   }
 
   private void applySnapshot(
-      Map<String, Object> task, long taskId, Long repositoryId, JobRequest job, Snapshot snapshot) {
+      IngestionCollectionTaskRow task,
+      long taskId,
+      Long repositoryId,
+      JobRequest job,
+      Snapshot snapshot) {
     success.apply(
         task,
         taskId,

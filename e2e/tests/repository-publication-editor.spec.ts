@@ -28,6 +28,38 @@ type PublicationSnapshot = {
   configured: Policy;
 };
 
+type BadgeSnapshot = {
+  id: number;
+  published: boolean;
+};
+
+type PublicationFixtureHandle = {
+  originalPublication: PublicationSnapshot | null;
+  createdBadgeId: number | null;
+  preexistingBadge: BadgeSnapshot | null;
+  cleanupRegistered: boolean;
+};
+
+function emptyFixtureHandle(): PublicationFixtureHandle {
+  return {
+    originalPublication: null,
+    createdBadgeId: null,
+    preexistingBadge: null,
+    cleanupRegistered: false,
+  };
+}
+
+function policiesEqual(left: Policy, right: Policy): boolean {
+  return (
+    left.dashboard === right.dashboard &&
+    left.traffic === right.traffic &&
+    left.stats === right.stats &&
+    left.search === right.search &&
+    left.topics === right.topics &&
+    left.growthEvents === right.growthEvents
+  );
+}
+
 async function loginAsOwnerAdmin(page: Page) {
   // Owner-admin for northstar is mock `admin` (not newcomer personal-cabinet).
   await page.goto("/login");
@@ -118,29 +150,104 @@ async function savePublication(
   expect(saveRes.ok(), await saveRes.text()).toBeTruthy();
 }
 
+async function requireOk(res: { ok(): boolean; status(): number; text(): Promise<string> }, label: string) {
+  if (!res.ok()) {
+    throw new Error(`${label} failed: HTTP ${res.status()} ${await res.text()}`);
+  }
+}
+
+async function restorePublicationFixture(
+  page: Page,
+  ids: ResolvedIds,
+  handle: PublicationFixtureHandle,
+) {
+  const errors: unknown[] = [];
+  const headers = {
+    ...(await csrfHeaders(page)),
+    "Content-Type": "application/json",
+  };
+
+  try {
+    if (handle.originalPublication != null) {
+      const current = await readPublication(page.request, ids.repositoryId);
+      if (!policiesEqual(current.configured, handle.originalPublication.configured)) {
+        await savePublication(
+          page,
+          ids.repositoryId,
+          handle.originalPublication.configured,
+          current.revision,
+          `e2e-restore-${Date.now()}`,
+        );
+      }
+    }
+  } catch (error) {
+    errors.push(error);
+  }
+
+  try {
+    if (handle.createdBadgeId != null) {
+      const deleteRes = await page.request.delete(
+        `/api/v1/admin/badges/${handle.createdBadgeId}`,
+        { headers },
+      );
+      await requireOk(deleteRes, `delete test badge ${handle.createdBadgeId}`);
+    } else if (handle.preexistingBadge != null) {
+      const publishRes = await page.request.put(
+        `/api/v1/admin/badges/${handle.preexistingBadge.id}/publication`,
+        {
+          headers,
+          data: { published: handle.preexistingBadge.published },
+        },
+      );
+      await requireOk(
+        publishRes,
+        `restore preexisting badge ${handle.preexistingBadge.id} publication`,
+      );
+    }
+  } catch (error) {
+    errors.push(error);
+  }
+
+  if (errors.length === 1) {
+    throw errors[0];
+  }
+  if (errors.length > 1) {
+    throw new AggregateError(errors, "publication fixture cleanup failed");
+  }
+}
+
 async function ensurePublicationFixture(
   page: Page,
   ids: ResolvedIds,
-): Promise<{ baseline: PublicationSnapshot; badgeId: number | null; badgeWasPublished: boolean }> {
+  handle: PublicationFixtureHandle,
+): Promise<void> {
   const request = page.request;
   const headers = {
     ...(await csrfHeaders(page)),
     "Content-Type": "application/json",
   };
 
-  const baseline = await readPublication(request, ids.repositoryId);
+  // Immutable snapshot before any write; cleanup restores these values.
+  const originalPublication = await readPublication(request, ids.repositoryId);
+  handle.originalPublication = {
+    revision: originalPublication.revision,
+    configured: { ...originalPublication.configured },
+  };
+
+  let working = originalPublication;
   if (
-    !baseline.configured.traffic ||
-    !baseline.configured.stats ||
-    !baseline.configured.dashboard
+    !working.configured.traffic ||
+    !working.configured.stats ||
+    !working.configured.dashboard
   ) {
     await savePublication(
       page,
       ids.repositoryId,
       allOn,
-      baseline.revision,
+      working.revision,
       `e2e-reset-${Date.now()}`,
     );
+    working = await readPublication(request, ids.repositoryId);
   }
 
   const badgesRes = await request.get(`/api/v1/admin/owners/${ids.ownerId}/badges`);
@@ -153,7 +260,6 @@ async function ensurePublicationFixture(
       badge.name === "Northstar visitors" ||
       (badge.repositoryId === ids.repositoryId && badge.name === "Northstar visitors"),
   );
-  let createdBadge = false;
 
   if (!visitors) {
     const createRes = await request.post(`/api/v1/admin/owners/${ids.ownerId}/badges`, {
@@ -173,10 +279,14 @@ async function ensurePublicationFixture(
     });
     expect(createRes.ok(), await createRes.text()).toBeTruthy();
     visitors = await createRes.json();
-    createdBadge = true;
+    handle.createdBadgeId = Number(visitors.id);
+  } else {
+    handle.preexistingBadge = {
+      id: Number(visitors.id),
+      published: Boolean(visitors.published),
+    };
   }
 
-  const badgeWasPublished = Boolean(visitors?.published);
   if (visitors && visitors.published === false) {
     const publishRes = await request.put(
       `/api/v1/admin/badges/${visitors.id}/publication`,
@@ -192,52 +302,6 @@ async function ensurePublicationFixture(
     visitors = await publishRes.json();
   }
   expect(visitors?.published, "traffic impact badge must be published").toBe(true);
-
-  return {
-    baseline: await readPublication(request, ids.repositoryId),
-    badgeId: visitors ? Number(visitors.id) : null,
-    badgeWasPublished: createdBadge ? false : badgeWasPublished,
-  };
-}
-
-async function restorePublicationFixture(
-  page: Page,
-  ids: ResolvedIds,
-  baseline: PublicationSnapshot,
-  badgeId: number | null,
-  badgeWasPublished: boolean,
-) {
-  try {
-    const current = await readPublication(page.request, ids.repositoryId);
-    const same =
-      current.configured.dashboard === baseline.configured.dashboard &&
-      current.configured.traffic === baseline.configured.traffic &&
-      current.configured.stats === baseline.configured.stats &&
-      current.configured.search === baseline.configured.search &&
-      current.configured.topics === baseline.configured.topics &&
-      current.configured.growthEvents === baseline.configured.growthEvents;
-    if (!same) {
-      await savePublication(
-        page,
-        ids.repositoryId,
-        baseline.configured,
-        current.revision,
-        `e2e-restore-${Date.now()}`,
-      );
-    }
-    if (badgeId != null) {
-      const headers = {
-        ...(await csrfHeaders(page)),
-        "Content-Type": "application/json",
-      };
-      await page.request.put(`/api/v1/admin/badges/${badgeId}/publication`, {
-        headers,
-        data: { published: badgeWasPublished },
-      });
-    }
-  } catch {
-    // Best-effort restore so a failed assertion still leaves shared DB usable.
-  }
 }
 
 async function openPulseBoardPublication(page: Page, repositoryId: number) {
@@ -254,16 +318,38 @@ async function openPulseBoardPublication(page: Page, repositoryId: number) {
   return panel;
 }
 
+async function withPublicationFixture(
+  page: Page,
+  run: (ids: ResolvedIds) => Promise<void>,
+) {
+  await loginAsOwnerAdmin(page);
+  const ids = await resolveNorthstarPulseBoard(page.request);
+  const handle = emptyFixtureHandle();
+  // Register cleanup before the first mutating setup step so partial setup still restores.
+  try {
+    await ensurePublicationFixture(page, ids, handle);
+    await run(ids);
+  } catch (primaryError) {
+    try {
+      await restorePublicationFixture(page, ids, handle);
+    } catch (cleanupError) {
+      throw new AggregateError(
+        [primaryError, cleanupError],
+        "publication scenario and cleanup both failed",
+      );
+    }
+    throw primaryError;
+  }
+  await restorePublicationFixture(page, ids, handle);
+}
+
 test.describe("Repository publication editor (#257)", () => {
   test.describe.configure({ mode: "serial" });
 
   test("real stack: impact preview, cancel, save & unpublish", async ({
     page,
   }) => {
-    await loginAsOwnerAdmin(page);
-    const ids = await resolveNorthstarPulseBoard(page.request);
-    const fixture = await ensurePublicationFixture(page, ids);
-    try {
+    await withPublicationFixture(page, async (ids) => {
       // Reload after fixture writes so the editor binds the current publication revision.
       await page.goto("/admin/owners/northstar/repositories");
       await page.waitForLoadState("networkidle");
@@ -315,15 +401,7 @@ test.describe("Repository publication editor (#257)", () => {
       await page.waitForLoadState("networkidle");
       const panelAfter = await openPulseBoardPublication(page, ids.repositoryId);
       await expect(panelAfter.getByRole("checkbox", { name: "Traffic" })).not.toBeChecked();
-    } finally {
-      await restorePublicationFixture(
-        page,
-        ids,
-        fixture.baseline,
-        fixture.badgeId,
-        fixture.badgeWasPublished,
-      );
-    }
+    });
   });
 
   for (const width of [320, 390, 768, 1440] as const) {
@@ -331,10 +409,7 @@ test.describe("Repository publication editor (#257)", () => {
       page,
     }) => {
       await page.setViewportSize({ width, height: 900 });
-      await loginAsOwnerAdmin(page);
-      const ids = await resolveNorthstarPulseBoard(page.request);
-      const fixture = await ensurePublicationFixture(page, ids);
-      try {
+      await withPublicationFixture(page, async (ids) => {
         const panel = await openPulseBoardPublication(page, ids.repositoryId);
 
         await panel.getByRole("checkbox", { name: "Stats" }).uncheck();
@@ -364,15 +439,7 @@ test.describe("Repository publication editor (#257)", () => {
         await expect(panel.getByText(/Unsaved changes/i)).toBeVisible();
         await panel.getByRole("button", { name: "Cancel" }).click();
         await expect(panel.getByRole("checkbox", { name: "Stats" })).toBeChecked();
-      } finally {
-        await restorePublicationFixture(
-          page,
-          ids,
-          fixture.baseline,
-          fixture.badgeId,
-          fixture.badgeWasPublished,
-        );
-      }
+      });
     });
   }
 });

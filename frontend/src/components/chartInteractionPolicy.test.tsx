@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { PersistentECharts } from "./PersistentECharts";
 import { ChartCard } from "./ChartDownloadMenu";
 import { resetChartVisibilityStore } from "../lib/chartVisibility";
+import { captureGlobalDescriptor, restoreStubbedGlobal } from "../test/restoreStubbedGlobal";
 const { dispatchAction } = vi.hoisted(() => ({ dispatchAction: vi.fn() }));
 vi.mock("echarts-for-react", async () => {
   const { forwardRef, useImperativeHandle } = await import("react");
@@ -77,6 +78,8 @@ describe("shared legend and tooltip lifecycle", () => {
     expect(dispatchAction).not.toHaveBeenCalled();
   });
   it("keeps a single mobile series legend interactive even without a selector", async () => {
+    const previousMatchMedia = captureGlobalDescriptor("matchMedia");
+    const baselineResizeObserver = globalThis.ResizeObserver;
     vi.stubGlobal(
       "matchMedia",
       vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
@@ -104,10 +107,13 @@ describe("shared legend and tooltip lifecycle", () => {
         ).legend?.selected?.[series[0].name],
       ).toBe(false);
     } finally {
-      vi.unstubAllGlobals();
+      restoreStubbedGlobal("matchMedia", previousMatchMedia);
+      expect(globalThis.ResizeObserver).toBe(baselineResizeObserver);
     }
   });
   it("keeps History legend, snapshot checkbox and source picker in sync", async () => {
+    const previousMatchMedia = captureGlobalDescriptor("matchMedia");
+    const baselineResizeObserver = globalThis.ResizeObserver;
     vi.stubGlobal(
       "matchMedia",
       vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
@@ -130,11 +136,14 @@ describe("shared legend and tooltip lifecycle", () => {
       expect(legend).toHaveAttribute("aria-pressed", "true");
       expect(checkbox).toBeChecked();
     } finally {
-      vi.unstubAllGlobals();
+      restoreStubbedGlobal("matchMedia", previousMatchMedia);
+      expect(globalThis.ResizeObserver).toBe(baselineResizeObserver);
     }
   });
 
   it("restores a previously hidden candidate when mobile activates its one-series control", async () => {
+    const previousMatchMedia = captureGlobalDescriptor("matchMedia");
+    const baselineResizeObserver = globalThis.ResizeObserver;
     vi.stubGlobal(
       "matchMedia",
       vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
@@ -166,8 +175,29 @@ describe("shared legend and tooltip lifecycle", () => {
         ).legend?.selected?.[series[0].name],
       ).toBe(true);
     } finally {
-      vi.unstubAllGlobals();
+      restoreStubbedGlobal("matchMedia", previousMatchMedia);
+      expect(globalThis.ResizeObserver).toBe(baselineResizeObserver);
     }
+  });
+
+  it("restores matchMedia after an exception and keeps setup ResizeObserver", () => {
+    const previousMatchMedia = captureGlobalDescriptor("matchMedia");
+    const baselineResizeObserver = globalThis.ResizeObserver;
+    const stub = vi.fn(() => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    vi.stubGlobal("matchMedia", stub);
+    try {
+      expect(() => {
+        throw new Error("forced failure after stub");
+      }).toThrow("forced failure after stub");
+    } finally {
+      restoreStubbedGlobal("matchMedia", previousMatchMedia);
+    }
+    expect(globalThis.matchMedia).not.toBe(stub);
+    expect(globalThis.ResizeObserver).toBe(baselineResizeObserver);
   });
 
   it("uses parent collection dates rather than a competitor falling out of results", () => {

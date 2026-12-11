@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.kholodilin.repogrowth.collection.model.ActiveCollectionRequestRef;
 import com.kholodilin.repogrowth.collection.model.ExistingCollectionRequest;
 import com.kholodilin.repogrowth.collection.model.RepositoryWithOwner;
 import java.time.Instant;
@@ -47,14 +48,17 @@ class CollectionRequestJdbcRepositoryTest {
   void advisoryAndDiscoveryQueries() {
     when(jdbc.queryForObject(contains("pg_advisory"), eq(Object.class), eq("key"))).thenReturn(1);
     repo.advisoryLock("key");
-    Map<String, Object> row = Map.of("id", 9L);
-    when(jdbc.queryForList(contains("repository_id IS NULL"), eq("ref"))).thenReturn(List.of(row));
-    assertThat(repo.activeCredentialDiscovery("ref")).containsExactly(row);
+    when(jdbc.query(contains("repository_id IS NULL"), any(RowMapper.class), eq("ref")))
+        .thenReturn(List.of(new ActiveCollectionRequestRef(9L, PUBLIC)));
+    assertThat(repo.activeCredentialDiscovery("ref"))
+        .containsExactly(new ActiveCollectionRequestRef(9L, PUBLIC));
     when(jdbc.queryForObject(contains("DISCOVER_REPOSITORIES"), eq(Long.class), eq(9L)))
         .thenReturn(2L);
     assertThat(repo.countDiscoverTasks(9L)).isEqualTo(2L);
-    when(jdbc.queryForList(contains("CHECK_GITHUB_ACCESS"), eq("ref"))).thenReturn(List.of(row));
-    assertThat(repo.activeCredentialAccessCheck("ref")).containsExactly(row);
+    Map<String, Object> accessRow = Map.of("id", 9L);
+    when(jdbc.queryForList(contains("CHECK_GITHUB_ACCESS"), eq("ref")))
+        .thenReturn(List.of(accessRow));
+    assertThat(repo.activeCredentialAccessCheck("ref")).containsExactly(accessRow);
   }
 
   @Test

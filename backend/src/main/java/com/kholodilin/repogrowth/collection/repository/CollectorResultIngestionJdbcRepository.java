@@ -1,7 +1,9 @@
 package com.kholodilin.repogrowth.collection.repository;
 
+import com.kholodilin.repogrowth.collection.model.CollectorResultReceiptRow;
+import com.kholodilin.repogrowth.collection.model.IngestionCollectionTaskRow;
+import com.kholodilin.repogrowth.collection.model.LockedAttemptDispatch;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -21,20 +23,25 @@ public class CollectorResultIngestionJdbcRepository {
         jobId);
   }
 
-  public List<Map<String, Object>> lockTask(UUID jobId) {
-    return jdbc.queryForList("SELECT * FROM collection_task WHERE public_id=? FOR UPDATE", jobId);
+  public List<IngestionCollectionTaskRow> lockTask(UUID jobId) {
+    return jdbc.query(
+        "SELECT * FROM collection_task WHERE public_id=? FOR UPDATE",
+        CollectionOrchestrationRowMappers.INGESTION_TASK,
+        jobId);
   }
 
-  public List<Map<String, Object>> lockAttempt(UUID attemptId, Object taskId) {
-    return jdbc.queryForList(
+  public List<LockedAttemptDispatch> lockAttempt(UUID attemptId, Object taskId) {
+    return jdbc.query(
         "SELECT a.*,n.node_key,d.payload FROM collection_attempt a JOIN collector_node n ON n.id=a.node_id JOIN collector_dispatch d ON d.attempt_id=a.public_id WHERE a.public_id=? AND a.task_id=? FOR UPDATE OF a",
+        CollectionOrchestrationRowMappers.LOCKED_ATTEMPT_DISPATCH,
         attemptId,
         taskId);
   }
 
-  public List<Map<String, Object>> lockReceipts(UUID attemptId, UUID eventId, UUID resultId) {
-    return jdbc.queryForList(
+  public List<CollectorResultReceiptRow> lockReceipts(UUID attemptId, UUID eventId, UUID resultId) {
+    return jdbc.query(
         "SELECT * FROM collector_result_receipt WHERE attempt_id=? OR event_id=? OR result_id=? FOR UPDATE",
+        CollectionOrchestrationRowMappers.RESULT_RECEIPT,
         attemptId,
         eventId,
         resultId);

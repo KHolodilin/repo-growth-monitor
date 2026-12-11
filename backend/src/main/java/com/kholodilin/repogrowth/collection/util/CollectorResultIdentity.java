@@ -4,21 +4,21 @@ import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.ResultDelivery;
 import com.kholodilin.idempotency.exception.IdempotencyConflictException;
 import com.kholodilin.idempotency.model.IdempotencyKey;
+import com.kholodilin.repogrowth.collection.model.LockedAttemptDispatch;
 import com.kholodilin.repogrowth.common.api.ApiException;
-import java.util.Map;
 import java.util.Objects;
 
 /** Guards collector result identity against the locked assignment. */
 public final class CollectorResultIdentity {
   private CollectorResultIdentity() {}
 
-  public static void requireAuthorized(String node, Map<String, Object> attempt) {
-    if (attempt == null || !node.equals(attempt.get("node_key")))
+  public static void requireAuthorized(String node, LockedAttemptDispatch attempt) {
+    if (attempt == null || !node.equals(attempt.nodeKey()))
       throw ApiException.forbidden("Result is not authorized for this assignment");
   }
 
   public static void requireMatching(
-      JobRequest job, ResultDelivery result, Map<String, Object> attempt) {
+      JobRequest job, ResultDelivery result, LockedAttemptDispatch attempt) {
     requireJobMatch(job, result);
     requireRepositoryMatch(job, result);
     requireCollectorJobMatch(result, attempt);
@@ -33,9 +33,10 @@ public final class CollectorResultIdentity {
     if (!Objects.equals(expectedGithubId, result.repositoryGithubId())) throw conflict(result);
   }
 
-  private static void requireCollectorJobMatch(ResultDelivery result, Map<String, Object> attempt) {
-    if (attempt.get("collector_job_id") != null
-        && !attempt.get("collector_job_id").equals(result.collectorJobId())) throw conflict(result);
+  private static void requireCollectorJobMatch(
+      ResultDelivery result, LockedAttemptDispatch attempt) {
+    if (attempt.collectorJobId() != null
+        && !attempt.collectorJobId().equals(result.collectorJobId())) throw conflict(result);
   }
 
   public static IdempotencyConflictException conflict(ResultDelivery result) {

@@ -3,6 +3,9 @@ package com.kholodilin.repogrowth.collection.service;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.idempotency.*;
 import com.kholodilin.idempotency.jackson.CanonicalJsonFingerprintStrategy;
+import com.kholodilin.repogrowth.collection.model.CollectorResultReceiptRow;
+import com.kholodilin.repogrowth.collection.model.IngestionCollectionTaskRow;
+import com.kholodilin.repogrowth.collection.model.LockedAttemptDispatch;
 import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
 import com.kholodilin.repogrowth.collection.repository.CollectorResultIngestionJdbcRepository;
 import com.kholodilin.repogrowth.collection.util.CollectorResultIdentity;
@@ -71,12 +74,12 @@ public class CollectorResultIngestion {
     if (requests.isEmpty()) throw ApiException.notFound("Assigned task not found");
     var tasks = ingestion.lockTask(result.jobId());
     var task = tasks.getFirst();
-    var attempts = ingestion.lockAttempt(result.attemptId(), task.get("id"));
-    if (attempts.isEmpty() || !node.equals(attempts.getFirst().get("node_key"))) {
+    var attempts = ingestion.lockAttempt(result.attemptId(), task.id());
+    if (attempts.isEmpty() || !node.equals(attempts.getFirst().nodeKey())) {
       throw ApiException.forbidden("Result is not authorized for this assignment");
     }
-    Map<String, Object> attempt = attempts.getFirst();
-    JobRequest job = json.readValue(attempt.get("payload").toString(), JobRequest.class);
+    LockedAttemptDispatch attempt = attempts.getFirst();
+    JobRequest job = json.readValue(attempt.payloadJson(), JobRequest.class);
     CollectorResultIdentity.requireMatching(job, result, attempt);
     CollectorResultValidator.validate(result, job);
     String scoped = ScopedIdempotency.key("node:" + node, result.eventId().toString());
@@ -90,8 +93,8 @@ public class CollectorResultIngestion {
   }
 
   private Applied applyOnce(
-      Map<String, Object> task,
-      Map<String, Object> attempt,
+      IngestionCollectionTaskRow task,
+      LockedAttemptDispatch attempt,
       JobRequest job,
       ResultDelivery result) {
     String hash = new CanonicalJsonFingerprintStrategy().calculate(result);
@@ -100,32 +103,32 @@ public class CollectorResultIngestion {
       return replay(receipts.getFirst(), result, hash);
     }
     boolean current =
-        result.attemptId().equals(task.get("current_attempt_id"))
-            && OrchestrationStates.OPEN_TASK.contains(task.get("state"));
+        result.attemptId().equals(task.currentAttemptId())
+            && OrchestrationStates.OPEN_TASK.contains(task.state());
     String outcome = current ? "APPLIED" : "IGNORED";
     if (current) {
       history.apply(task, job, result);
       String state = result.status().name();
-      ingestion.completeTask(state, task.get("id"), result.attemptId());
+      ingestion.completeTask(state, task.id(), result.attemptId());
       ingestion.completeAttempt(state, result.collectorJobId(), result.attemptId());
     }
     ingestion.insertReceipt(
         result.eventId(),
         result.resultId(),
         result.attemptId(),
-        task.get("id"),
-        attempt.get("node_id"),
+        task.id(),
+        attempt.nodeId(),
         hash,
         outcome);
-    ingestion.completeRequestIfIdle(task.get("request_id"));
+    ingestion.completeRequestIfIdle(task.requestId());
     return new Applied(result.eventId(), outcome);
   }
 
-  private Applied replay(Map<String, Object> old, ResultDelivery result, String hash) {
-    if (!hash.equals(old.get("payload_hash"))
-        || !result.eventId().equals(old.get("event_id"))
-        || !result.attemptId().equals(old.get("attempt_id")))
+  private Applied replay(CollectorResultReceiptRow old, ResultDelivery result, String hash) {
+    if (!hash.equals(old.payloadHash())
+        || !result.eventId().equals(old.eventId())
+        || !result.attemptId().equals(old.attemptId()))
       throw CollectorResultIdentity.conflict(result);
-    return new Applied(result.eventId(), (String) old.get("outcome"));
+    return new Applied(result.eventId(), old.outcome());
   }
 }

@@ -4,14 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.kholodilin.repogrowth.credentials.repository.CredentialJdbcRepository;
+import com.kholodilin.repogrowth.credentials.repository.CredentialStore;
 import org.junit.jupiter.api.Test;
 
 class CredentialPresenceTest {
 
   @Test
   void reportsWhetherAnActiveCredentialIsStored() {
-    CredentialJdbcRepository repository = mock(CredentialJdbcRepository.class);
+    CredentialStore repository = mock(CredentialStore.class);
     CredentialPresence presence = new CredentialPresence(repository);
 
     when(repository.hasActiveCredential()).thenReturn(true, false);

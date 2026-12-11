@@ -3,6 +3,7 @@ package com.kholodilin.repogrowth.collection.service;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
+import com.kholodilin.repogrowth.collection.model.RecoveryAttemptDispatchRow;
 import com.kholodilin.repogrowth.collection.model.RecoverySettings;
 import com.kholodilin.repogrowth.collection.repository.AssignmentRecoveryJdbcRepository;
 import java.time.*;
@@ -37,29 +38,26 @@ public class AssignmentRecovery {
       if (tasks.isEmpty())
         return new Reassigned(false, jobId, expectedAttempt, OrchestrationStates.REASON_NOT_ACTIVE);
       var task = tasks.getFirst();
-      if (!expectedAttempt.equals(task.get("current_attempt_id")))
+      if (!expectedAttempt.equals(task.currentAttemptId()))
         return new Reassigned(
-            false,
-            jobId,
-            (UUID) task.get("current_attempt_id"),
-            OrchestrationStates.REASON_NOT_CURRENT);
-      if (!OrchestrationStates.OPEN_TASK.contains(task.get("state")))
+            false, jobId, task.currentAttemptId(), OrchestrationStates.REASON_NOT_CURRENT);
+      if (!OrchestrationStates.OPEN_TASK.contains(task.state()))
         return new Reassigned(false, jobId, expectedAttempt, OrchestrationStates.REASON_TERMINAL);
-      var prior = recovery.lockAttemptDispatch(expectedAttempt);
-      if (!OrchestrationStates.ACTIVE_ATTEMPT.contains(prior.get("state")))
+      RecoveryAttemptDispatchRow prior = recovery.lockAttemptDispatch(expectedAttempt);
+      if (!OrchestrationStates.ACTIVE_ATTEMPT.contains(prior.state()))
         return new Reassigned(false, jobId, expectedAttempt, OrchestrationStates.REASON_NOT_ACTIVE);
       Instant now = recovery.clockTimestamp();
-      if (((Instant) prior.get("assigned_at")).plus(recoverySettings.minimumAge()).isAfter(now))
+      if (prior.assignedAt().plus(recoverySettings.minimumAge()).isAfter(now))
         return new Reassigned(false, jobId, expectedAttempt, OrchestrationStates.REASON_TOO_RECENT);
-      int number = ((Number) prior.get("attempt_no")).intValue();
+      int number = prior.attemptNo();
       if (number >= recoverySettings.maximumAttempts()) {
         recovery.failAttempt(expectedAttempt);
-        recovery.failTask(task.get("id"));
+        recovery.failTask(task.id());
         recovery.blockDispatch(expectedAttempt, OrchestrationStates.LAST_ERROR_ATTEMPT_LIMIT);
-        recovery.failRequestIfIdle(task.get("request_id"));
+        recovery.failRequestIfIdle(task.requestId());
         // Orchestration ended without a collector result — still close the legacy banner row.
         legacyRuns.recordTaskFailure(
-            task.get("id"),
+            task.id(),
             OrchestrationStates.REASON_ATTEMPT_LIMIT,
             OrchestrationStates.LAST_ERROR_ATTEMPT_LIMIT);
         return new Reassigned(
@@ -67,8 +65,8 @@ public class AssignmentRecovery {
       }
       var target =
           settings.nodes().stream()
-              .filter(n ->
-                  n.enabled() && n.key().equals(targetNode) && n.pool().equals(prior.get("pool")))
+              .filter(
+                  n -> n.enabled() && n.key().equals(targetNode) && n.pool().equals(prior.pool()))
               .findFirst()
               .orElseThrow(() ->
                   new IllegalArgumentException(
@@ -76,7 +74,7 @@ public class AssignmentRecovery {
       Long nodeId =
           recovery.upsertCollectorNode(
               target.key(), target.pool(), OrchestrationSettings.endpoint(target));
-      JobRequest original = json.readValue(prior.get("payload").toString(), JobRequest.class);
+      JobRequest original = json.readValue(prior.payloadJson(), JobRequest.class);
       UUID next = UUID.randomUUID();
       Instant deadline =
           now.plus(settings.jobTimeout()).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
@@ -96,8 +94,8 @@ public class AssignmentRecovery {
               original.authorization());
       recovery.supersedeAttempt(expectedAttempt, now);
       recovery.blockDispatchSuperseded(expectedAttempt, OrchestrationStates.LAST_ERROR_SUPERSEDED);
-      recovery.insertAttempt(next, task.get("id"), number + 1, nodeId);
-      recovery.setCurrentAttemptReady(next, task.get("id"));
+      recovery.insertAttempt(next, task.id(), number + 1, nodeId);
+      recovery.setCurrentAttemptReady(next, task.id());
       recovery.insertDispatch(
           next,
           OrchestrationSettings.endpoint(target),

@@ -146,11 +146,9 @@ public class UserGitHubAccessService {
       if (active.isEmpty() || active.get().version() != row.credentialVersion()) {
         return;
       }
-      GitHubAccessCheckMapping.applyDelivery(
-          result,
-          clock.instant(),
-          (state, resultCode, summary, checkedAt) ->
-              checks.updateResult(row.id(), state, resultCode, summary, checkedAt));
+      var outcome = GitHubAccessCheckMapping.mapDelivery(result, clock.instant());
+      checks.updateResult(
+          row.id(), outcome.state(), outcome.resultCode(), outcome.summary(), outcome.checkedAt());
     });
   }
 

@@ -9,11 +9,12 @@ import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.idempotency.ExecutionResult;
 import com.kholodilin.idempotency.IdempotencyCall;
 import com.kholodilin.idempotency.IdempotencyService;
+import com.kholodilin.repogrowth.collection.model.IngestionCollectionTaskRow;
+import com.kholodilin.repogrowth.collection.model.LockedAttemptDispatch;
 import com.kholodilin.repogrowth.collection.repository.CollectorResultIngestionJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -71,7 +72,10 @@ class CollectorResultIngestionTest {
     assertThatThrownBy(() -> service.apply("node", delivery)).isInstanceOf(ApiException.class);
 
     when(ingestion.lockRequestByJob(JOB)).thenReturn(List.of(1L));
-    when(ingestion.lockTask(JOB)).thenReturn(List.of(Map.of("id", 9L)));
+    when(ingestion.lockTask(JOB))
+        .thenReturn(
+            List.of(
+                new IngestionCollectionTaskRow(9L, 1L, JOB, null, ATTEMPT, "RUNNING", null, null)));
     when(ingestion.lockAttempt(eq(ATTEMPT), eq(9L))).thenReturn(List.of(attempt("other")));
     assertThatThrownBy(() -> service.apply("node", delivery)).isInstanceOf(ApiException.class);
   }
@@ -91,7 +95,7 @@ class CollectorResultIngestionTest {
         null);
   }
 
-  private Map<String, Object> attempt(String node) {
+  private LockedAttemptDispatch attempt(String node) {
     JobRequest job =
         new JobRequest(
             VERSION,
@@ -105,11 +109,6 @@ class CollectorResultIngestionTest {
             Parameters.repository(),
             "d",
             NOW.plusSeconds(30));
-    Map<String, Object> m = new HashMap<>();
-    m.put("node_key", node);
-    m.put("node_id", 3L);
-    m.put("collector_job_id", COLLECTOR);
-    m.put("payload", json.writeValueAsString(job));
-    return m;
+    return new LockedAttemptDispatch(ATTEMPT, 3L, node, COLLECTOR, json.writeValueAsString(job));
   }
 }

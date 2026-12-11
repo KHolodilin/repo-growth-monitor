@@ -1,6 +1,6 @@
 package com.kholodilin.repogrowth.collection.service;
 
-import com.kholodilin.repogrowth.collection.integration.CollectorTransport;
+import com.kholodilin.repogrowth.collection.integration.CollectorDispatchTransport;
 import com.kholodilin.repogrowth.collection.model.DispatchClaim;
 import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
@@ -22,7 +22,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
 public class CollectorDispatcher {
   private final DispatchRepository repository;
-  private final CollectorTransport transport;
+  private final CollectorDispatchTransport transport;
   private final OrchestrationSettings settings;
   private final Clock clock;
   private final String owner = "dispatch-" + UUID.randomUUID();

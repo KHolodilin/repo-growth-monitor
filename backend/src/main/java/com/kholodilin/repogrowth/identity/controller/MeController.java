@@ -1,16 +1,15 @@
 package com.kholodilin.repogrowth.identity.controller;
 
 import com.kholodilin.repogrowth.identity.model.AppUser;
+import com.kholodilin.repogrowth.identity.model.MeResponse;
+import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
 import com.kholodilin.repogrowth.identity.security.AuthProvider;
 import com.kholodilin.repogrowth.identity.security.OwnerAccessPolicy;
-import com.kholodilin.repogrowth.identity.service.AdminOwnerService;
+import com.kholodilin.repogrowth.identity.service.MeService;
 import com.kholodilin.repogrowth.identity.service.OwnerAdminService;
-import com.kholodilin.repogrowth.identity.service.PersonalCabinetSignals;
-import com.kholodilin.repogrowth.identity.service.UserAccountService;
 import com.kholodilin.repogrowth.identity.util.MeResponseFactory;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,17 +20,19 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1")
 public class MeController {
 
-  private final UserAccountService users;
+  private final MeService meService;
   private final AuthProvider provider;
-  private final AdminOwnerService adminOwners;
   private final OwnerAdminService ownerAdmins;
   private final OwnerAccessPolicy ownerAccess;
-  private final ObjectProvider<PersonalCabinetSignals> cabinetSignals;
 
   @GetMapping("/me")
   public MeResponse me(Authentication authentication) {
     String loginUrl = MeResponseFactory.loginUrl(provider);
-    return MeResponseFactory.from(authentication, loginUrl, users, adminOwners, cabinetSignals);
+    Long userId = authenticatedUserId(authentication);
+    if (userId == null) {
+      return MeResponseFactory.anonymous(loginUrl);
+    }
+    return meService.forUserId(userId, loginUrl);
   }
 
   @GetMapping("/me/admin-owners")
@@ -44,21 +45,13 @@ public class MeController {
         .toList();
   }
 
-  public record MeResponse(
-      boolean authenticated,
-      String userId,
-      String displayName,
-      List<String> roles,
-      List<String> actions,
-      String loginUrl,
-      String logoutUrl,
-      String ownerLogin,
-      boolean githubAccessConfigured,
-      int trackedRepositoryCount) {
-    public static MeResponse anonymous(String loginUrl) {
-      return new MeResponse(
-          false, null, null, List.of(), List.of(), loginUrl, "/logout", null, false, 0);
+  private static Long authenticatedUserId(Authentication authentication) {
+    if (authentication == null
+        || !authentication.isAuthenticated()
+        || !(authentication.getPrincipal() instanceof AppUserPrincipal principal)) {
+      return null;
     }
+    return principal.userId();
   }
 
   public record AdminOwnerResponse(

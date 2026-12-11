@@ -10,14 +10,14 @@ import com.kholodilin.collector.contracts.CollectorProtocol.JobStatus;
 import com.kholodilin.collector.contracts.CollectorProtocol.ResultDelivery;
 import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
-import com.kholodilin.repogrowth.collection.integration.CollectorNodeClient;
+import com.kholodilin.repogrowth.collection.integration.CollectorNodeTransport;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
+import com.kholodilin.repogrowth.collection.model.ReconciliationAttemptRow;
 import com.kholodilin.repogrowth.collection.model.RecoverySettings;
 import com.kholodilin.repogrowth.collection.repository.CollectorNodeMonitorJdbcRepository;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -33,7 +33,7 @@ class CollectorAttemptReconcilerTest {
   private static final Instant NOW = Instant.parse("2026-06-01T12:00:00Z");
   private static final int FAILURE_THRESHOLD = 3;
 
-  private CollectorNodeClient client;
+  private CollectorNodeTransport client;
   private CollectorNodeMonitorJdbcRepository nodesDb;
   private CollectorResultIngestion ingestion;
   private AssignmentRecovery recovery;
@@ -42,12 +42,12 @@ class CollectorAttemptReconcilerTest {
   private UUID attemptId;
   private UUID jobId;
   private UUID collectorJobId;
-  private Map<String, Object> attempt;
+  private ReconciliationAttemptRow attempt;
   private AtomicReference<JobStatus> remembered;
 
   @BeforeEach
   void setUp() {
-    client = mock(CollectorNodeClient.class);
+    client = mock(CollectorNodeTransport.class);
     nodesDb = mock(CollectorNodeMonitorJdbcRepository.class);
     ingestion = mock(CollectorResultIngestion.class);
     recovery = mock(AssignmentRecovery.class);
@@ -88,15 +88,7 @@ class CollectorAttemptReconcilerTest {
     attemptId = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     jobId = UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
     collectorJobId = UUID.fromString("cccccccc-cccc-cccc-cccc-cccccccccccc");
-    attempt = new HashMap<>();
-    attempt.put("public_id", attemptId);
-    attempt.put("job_id", jobId);
-    attempt.put("node_key", "node-a");
-    attempt.put("endpoint", "http://collector-a");
-    attempt.put("collector_job_id", collectorJobId);
-    attempt.put("pool", "default");
-    attempt.put("deadline_at", NOW.plusSeconds(3600));
-    attempt.put("last_collector_state", "RUNNING");
+    attempt = reconciliationRow(NOW.plusSeconds(3600), "RUNNING");
     remembered = new AtomicReference<>();
     when(nodesDb.statusFailures(attemptId)).thenReturn(FAILURE_THRESHOLD - 1, FAILURE_THRESHOLD);
     when(nodesDb.consecutiveFailures("node-a")).thenReturn(List.of(FAILURE_THRESHOLD));
@@ -216,8 +208,7 @@ class CollectorAttemptReconcilerTest {
 
   @Test
   void stalledRunningJobEscalatesAfterFailureThreshold() {
-    attempt.put("deadline_at", NOW.plus(Duration.ofHours(1)));
-    attempt.put("last_collector_state", "RUNNING");
+    attempt = reconciliationRow(NOW.plus(Duration.ofHours(1)), "RUNNING");
     JobStatus status =
         new JobStatus(
             VERSION,
@@ -239,7 +230,7 @@ class CollectorAttemptReconcilerTest {
 
   @Test
   void missingJobAfterRestartClearsTerminalAndMayReassign() {
-    attempt.put("last_collector_state", "SUCCEEDED");
+    attempt = reconciliationRow(NOW.plusSeconds(3600), "SUCCEEDED");
     when(nodesDb.statusFailures(attemptId)).thenReturn(FAILURE_THRESHOLD);
     when(client.status(eq("node-a"), eq("http://collector-a"), eq(collectorJobId), eq(attemptId)))
         .thenReturn(Optional.empty());
@@ -463,5 +454,17 @@ class CollectorAttemptReconcilerTest {
         state,
         Snapshot.of(NOW, true, Map.of(), null, List.of(), List.of(), List.of(), null, null),
         null);
+  }
+
+  private ReconciliationAttemptRow reconciliationRow(Instant deadlineAt, String lastState) {
+    return new ReconciliationAttemptRow(
+        attemptId,
+        jobId,
+        collectorJobId,
+        "node-a",
+        "default",
+        "http://collector-a",
+        deadlineAt,
+        lastState);
   }
 }

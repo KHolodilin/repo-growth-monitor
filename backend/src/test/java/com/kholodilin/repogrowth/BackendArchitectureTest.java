@@ -931,6 +931,8 @@ class BackendArchitectureTest {
           .and()
           .areTopLevelClasses()
           .and()
+          .areNotInterfaces()
+          .and()
           .areNotAnnotations()
           .and()
           .doNotHaveSimpleName("package-info")
@@ -938,7 +940,9 @@ class BackendArchitectureTest {
           .bePublic()
           .andShould()
           .beAnnotatedWith(Component.class)
-          .because("backend integration adapters are public @Component stereotypes");
+          .because(
+              "backend integration adapters are public @Component stereotypes;"
+                  + " outbound transport interfaces in the same package are contracts, not beans");
 
   @ArchTest
   static final ArchRule collectorNodeClientIsPublicComponent =

@@ -25,9 +25,6 @@ public class CatalogSnapshotApply implements DiscoveredRepositoryCatalog {
   private final RepositoryJdbcRepository repositories;
   private final GitHubOwnerJdbcRepository owners;
 
-  /** Result of discovering one remote repository; collection orchestrates publication next. */
-  public record DiscoveredApplyResult(long repositoryId, RepositoryObservation remote) {}
-
   /** Result of applying stats; collection orchestrates publication and topic sync next. */
   public record StatsApplyResult(
       long repositoryId, RepositoryObservation remote, List<String> topics) {}
@@ -54,7 +51,7 @@ public class CatalogSnapshotApply implements DiscoveredRepositoryCatalog {
 
   @Override
   @Transactional
-  public DiscoveredApplyResult upsertDiscovered(RepositoryObservation remote, Instant observedAt) {
+  public long upsertDiscovered(RepositoryObservation remote, Instant observedAt) {
     if (remote.owner() == null
         || remote.owner().login() == null
         || remote.owner().login().isBlank())
@@ -112,7 +109,7 @@ public class CatalogSnapshotApply implements DiscoveredRepositoryCatalog {
                 null));
     repositories.markAccountAccessible(stored.id());
     repositories.replaceTopics(stored.id(), remote.topicsOrEmpty());
-    return new DiscoveredApplyResult(stored.id(), remote);
+    return stored.id();
   }
 
   @Transactional

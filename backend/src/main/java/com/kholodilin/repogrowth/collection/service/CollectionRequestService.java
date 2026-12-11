@@ -7,7 +7,7 @@ import com.kholodilin.repogrowth.catalog.service.RepositoryTrackingCommands;
 import com.kholodilin.repogrowth.collection.model.CollectionTaskSpec;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
-import com.kholodilin.repogrowth.collection.repository.CollectionRequestJdbcRepository;
+import com.kholodilin.repogrowth.collection.repository.CollectionRequests;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.CollectorSearchSettings;
 import com.kholodilin.repogrowth.events.service.GrowthEventApply;
@@ -34,7 +34,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
 
   public record ScheduledCounts(int repositories, int queries, int watches) {}
 
-  private final CollectionRequestJdbcRepository requests;
+  private final CollectionRequests requests;
   private final TransactionTemplate tx;
   private final OrchestrationSettings settings;
   private final CatalogSnapshotApply catalog;
@@ -165,11 +165,11 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
       var existing = requests.activeCredentialDiscovery(credentialRef);
       if (!existing.isEmpty()) {
         var row = existing.getFirst();
-        long request = ((Number) row.get("id")).longValue();
+        long request = row.id();
         if (requests.countDiscoverTasks(request) > 0)
-          return creation.response(request, (UUID) row.get("public_id"), true);
+          return creation.response(request, row.publicId(), true);
         appendCredentialDiscovery(request, authority, date);
-        return creation.response(request, (UUID) row.get("public_id"), true);
+        return creation.response(request, row.publicId(), true);
       }
       var assigned = creation.ensureCollectorNode(settings.defaultPool(), credentialRef);
       Long nodeId = assigned.id();
@@ -380,8 +380,8 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
       requests.advisoryLock(repositoryId);
       var active = requests.activeRequest(repositoryId);
       if (active.isEmpty()) return;
-      long request = ((Number) active.getFirst().get("id")).longValue();
-      LocalDate requestDate = (LocalDate) active.getFirst().get("business_date");
+      long request = active.getFirst().id();
+      LocalDate requestDate = active.getFirst().businessDate();
       List<LocalDate> tips =
           requests.incompatibleSearchTipDates(repositoryId, asOf.minusDays(14), asOf);
       for (LocalDate tip : tips) {
@@ -418,10 +418,10 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
       for (long request : requests.searchTaskRequestIds(query)) {
         requests.lockRequest(request);
         for (var task : requests.openSearchTasks(request, query)) {
-          requests.cancelTask(task.get("id"));
-          requests.cancelAttempt(task.get("current_attempt_id"));
+          requests.cancelTask(task.id());
+          requests.cancelAttempt(task.currentAttemptId());
           requests.blockDispatch(
-              task.get("current_attempt_id"), OrchestrationStates.LAST_ERROR_DEFINITION_DELETED);
+              task.currentAttemptId(), OrchestrationStates.LAST_ERROR_DEFINITION_DELETED);
         }
         requests.cancelRequestIfIdle(request);
       }

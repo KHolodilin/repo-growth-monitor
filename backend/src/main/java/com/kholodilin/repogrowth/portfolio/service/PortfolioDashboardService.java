@@ -1,5 +1,6 @@
 package com.kholodilin.repogrowth.portfolio.service;
 
+import com.kholodilin.repogrowth.catalog.model.ActivityStatus;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.model.RepositorySignals;
 import com.kholodilin.repogrowth.catalog.model.RepositoryVisibility;
@@ -435,6 +436,8 @@ public class PortfolioDashboardService {
       Map<Long, TrafficNotice> notices,
       Map<Long, TrafficCoverage> coverage,
       Map<Long, TrafficCoverage> previousCoverage) {
+    Instant activityAt = row.lastCommitAt() != null ? row.lastCommitAt() : row.githubPushedAt();
+    ActivityStatus activityStatus = activityClassifier.classify(row.archived(), activityAt);
     return PortfolioRowMapper.toRow(
         row,
         period,
@@ -446,7 +449,7 @@ public class PortfolioDashboardService {
         discoverability,
         signals,
         notices,
-        activityClassifier,
+        activityStatus,
         coverage,
         previousCoverage);
   }

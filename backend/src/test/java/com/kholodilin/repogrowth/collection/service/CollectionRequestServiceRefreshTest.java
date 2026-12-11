@@ -13,10 +13,13 @@ import com.kholodilin.collector.contracts.CollectorProtocol.RepositoryTarget;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
+import com.kholodilin.repogrowth.collection.model.ActiveCollectionRequestRef;
+import com.kholodilin.repogrowth.collection.model.ActiveRequestScheduleRow;
+import com.kholodilin.repogrowth.collection.model.CancellableSearchTaskRow;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
 import com.kholodilin.repogrowth.collection.model.RepositoryWithOwner;
-import com.kholodilin.repogrowth.collection.repository.CollectionRequestJdbcRepository;
+import com.kholodilin.repogrowth.collection.repository.CollectionRequests;
 import com.kholodilin.repogrowth.collection.service.CollectionRequestService.Created;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.CollectorSearchSettings;
@@ -31,9 +34,7 @@ import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -52,7 +53,7 @@ class CollectionRequestServiceRefreshTest {
   private static final AuthorizationScope AUTH =
       new AuthorizationScope(UUID.randomUUID().toString(), "owner-7");
 
-  private CollectionRequestJdbcRepository requests;
+  private CollectionRequests requests;
   private TransactionTemplate tx;
   private OrchestrationSettings settings;
   private CatalogSnapshotApply catalog;
@@ -68,7 +69,7 @@ class CollectionRequestServiceRefreshTest {
 
   @BeforeEach
   void setUp() {
-    requests = mock(CollectionRequestJdbcRepository.class);
+    requests = mock(CollectionRequests.class);
     tx = mock(TransactionTemplate.class);
     when(tx.execute(any()))
         .thenAnswer(inv ->
@@ -238,9 +239,7 @@ class CollectionRequestServiceRefreshTest {
   @Test
   void createCredentialDiscoveryAppendsWhenDiscoverTasksAreMissing() {
     UUID publicId = UUID.randomUUID();
-    Map<String, Object> existing = new LinkedHashMap<>();
-    existing.put("id", 88L);
-    existing.put("public_id", publicId);
+    var existing = new ActiveCollectionRequestRef(88L, publicId);
     when(requests.activeCredentialDiscovery("owner-7")).thenReturn(List.of(existing));
     when(requests.countDiscoverTasks(88L)).thenReturn(0L);
     when(requests.firstDispatchPayload(88L)).thenReturn(json.writeValueAsString(parentEnvelope()));
@@ -312,20 +311,17 @@ class CollectionRequestServiceRefreshTest {
   @Test
   void cancelSearchCancelsOpenTasksAndIdleRequests() {
     when(requests.searchTaskRequestIds(55L)).thenReturn(List.of(90L));
-    Map<String, Object> task = new LinkedHashMap<>();
-    task.put("id", 201L);
-    task.put("current_attempt_id", UUID.randomUUID());
+    UUID attemptId = UUID.randomUUID();
+    var task = new CancellableSearchTaskRow(201L, attemptId);
     when(requests.openSearchTasks(90L, 55L)).thenReturn(List.of(task));
 
     service.cancelSearch(55L);
 
     verify(requests).lockRequest(90L);
     verify(requests).cancelTask(201L);
-    verify(requests).cancelAttempt(task.get("current_attempt_id"));
+    verify(requests).cancelAttempt(attemptId);
     verify(requests)
-        .blockDispatch(
-            eq(task.get("current_attempt_id")),
-            eq(OrchestrationStates.LAST_ERROR_DEFINITION_DELETED));
+        .blockDispatch(eq(attemptId), eq(OrchestrationStates.LAST_ERROR_DEFINITION_DELETED));
     verify(requests).cancelRequestIfIdle(90L);
   }
 
@@ -445,10 +441,8 @@ class CollectionRequestServiceRefreshTest {
             credentialGate,
             java.time.Clock.fixed(
                 java.time.Instant.parse("2026-06-01T12:00:00Z"), java.time.ZoneOffset.UTC));
-    Map<String, Object> active = new LinkedHashMap<>();
-    active.put("id", 77L);
-    active.put("business_date", DATE.minusDays(1));
-    when(requests.activeRequest(REPOSITORY_ID)).thenReturn(List.of(active));
+    when(requests.activeRequest(REPOSITORY_ID))
+        .thenReturn(List.of(new ActiveRequestScheduleRow(77L, DATE.minusDays(1))));
     LocalDate tip = DATE.minusDays(2);
     when(requests.incompatibleSearchTipDates(REPOSITORY_ID, DATE.minusDays(14), DATE))
         .thenReturn(List.of(tip));
@@ -499,10 +493,8 @@ class CollectionRequestServiceRefreshTest {
   @Test
   void existingCredentialDiscoveryWithDiscoverTasksDoesNotAppend() {
     UUID publicId = UUID.randomUUID();
-    Map<String, Object> existing = new LinkedHashMap<>();
-    existing.put("id", 66L);
-    existing.put("public_id", publicId);
-    when(requests.activeCredentialDiscovery("owner-7")).thenReturn(List.of(existing));
+    when(requests.activeCredentialDiscovery("owner-7"))
+        .thenReturn(List.of(new ActiveCollectionRequestRef(66L, publicId)));
     when(requests.countDiscoverTasks(66L)).thenReturn(2L);
     when(requests.taskPublicIds(66L)).thenReturn(List.of(publicId));
 

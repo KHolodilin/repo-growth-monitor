@@ -3,8 +3,8 @@ package com.kholodilin.repogrowth.collection.service;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
+import com.kholodilin.repogrowth.collection.model.IngestionCollectionTaskRow;
 import com.kholodilin.repogrowth.events.service.GrowthEventApply;
-import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -25,7 +25,7 @@ public class SuccessfulCollectionDispatcher {
   private final GrowthEventApply growthEvents;
 
   public void apply(
-      Map<String, Object> task,
+      IngestionCollectionTaskRow task,
       long taskId,
       Long repositoryId,
       JobRequest job,
@@ -57,14 +57,11 @@ public class SuccessfulCollectionDispatcher {
     }
     if (type == TaskType.GROWTH_EVENTS) {
       growthEvents.apply(
-          repository,
-          task.get("configuration_snapshot").toString(),
-          job.repository().owner(),
-          snapshot);
+          repository, task.configurationSnapshotJson(), job.repository().owner(), snapshot);
       return;
     }
     if (isRank(type)) {
-      ranks.apply(taskId, repository, job, snapshot, (String) task.get("target_key"));
+      ranks.apply(taskId, repository, job, snapshot, task.targetKey());
     }
   }
 

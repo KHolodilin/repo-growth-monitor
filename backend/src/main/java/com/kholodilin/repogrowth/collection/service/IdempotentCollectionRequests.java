@@ -3,6 +3,7 @@ package com.kholodilin.repogrowth.collection.service;
 import com.kholodilin.idempotency.*;
 import com.kholodilin.idempotency.exception.IdempotencyConflictException;
 import com.kholodilin.idempotency.model.IdempotencyKey;
+import com.kholodilin.repogrowth.collection.model.CollectionRequestCommandBinding;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequestCommandJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.util.ScopedIdempotency;
@@ -44,18 +45,18 @@ public class IdempotentCollectionRequests {
               () -> {
                 var bindings = commands.findBinding(scoped);
                 if (!bindings.isEmpty()) {
-                  var binding = bindings.getFirst();
-                  if (((Number) binding.get("repository_id")).longValue() != repositoryId)
+                  CollectionRequestCommandBinding binding = bindings.getFirst();
+                  if (binding.repositoryId() != repositoryId)
                     throw new IdempotencyConflictException(
                         new IdempotencyKey("CREATE_COLLECTION_REQUEST", scoped),
                         "retained-target",
                         "different-target");
-                  long request = ((Number) binding.get("request_id")).longValue();
+                  long request = binding.requestId();
                   return ExecutionResult.success(
                       new CollectionRequestService.Created(
-                          (java.util.UUID) binding.get("public_id"),
+                          binding.publicId(),
                           commands.taskPublicIds(request),
-                          (Boolean) binding.get("coalesced")));
+                          binding.coalesced()));
                 }
                 var created = service.manual(repositoryId, date);
                 commands.insertBinding(

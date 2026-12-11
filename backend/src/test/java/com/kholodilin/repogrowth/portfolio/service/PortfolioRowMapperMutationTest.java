@@ -1,14 +1,9 @@
 package com.kholodilin.repogrowth.portfolio.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import com.kholodilin.repogrowth.catalog.model.ActivityStatus;
 import com.kholodilin.repogrowth.catalog.model.RepositorySignals;
-import com.kholodilin.repogrowth.catalog.service.ActivityClassifier;
 import com.kholodilin.repogrowth.catalog.service.RepositoryHealthService;
 import com.kholodilin.repogrowth.collection.model.CollectionRun;
 import com.kholodilin.repogrowth.collection.model.CollectionRunStatus;
@@ -31,8 +26,6 @@ class PortfolioRowMapperMutationTest {
   @Test
   void hidesTrafficAndStatsWhenModulesDeniedAndSkipsGrowthWithoutTraffic() {
     RepositoryPeriodTotals row = totals(13L, "acme/demo", 40, 12, 3, 21, 4);
-    ActivityClassifier activity = mock(ActivityClassifier.class);
-    when(activity.classify(anyBoolean(), any())).thenReturn(ActivityStatus.ACTIVE);
 
     var denied =
         PortfolioRowMapper.toRow(
@@ -46,7 +39,7 @@ class PortfolioRowMapperMutationTest {
             Map.of(),
             Map.of(),
             Map.of(),
-            activity,
+            ActivityStatus.ACTIVE,
             Map.of(13L, new TrafficCoverage(7, 7)),
             Map.of(13L, new TrafficCoverage(7, 7)));
 
@@ -58,6 +51,7 @@ class PortfolioRowMapperMutationTest {
     assertThat(denied.growthPercent()).isNull();
     assertThat(denied.jobs()).isEmpty();
     assertThat(denied.collectionStatus()).isNull();
+    assertThat(denied.activityStatus()).isEqualTo("ACTIVE");
   }
 
   @Test
@@ -65,8 +59,6 @@ class PortfolioRowMapperMutationTest {
     RepositoryPeriodTotals row = totals(13L, "acme/demo", 40, 12, 3, 21, 4);
     CollectionRun run =
         new CollectionRun(9L, 13L, TODAY, CollectionRunStatus.SUCCESS, 2, 2, 0, NOW, NOW);
-    ActivityClassifier activity = mock(ActivityClassifier.class);
-    when(activity.classify(anyBoolean(), any())).thenReturn(ActivityStatus.ACTIVE);
     RepositorySignals signals = new RepositorySignals(true, false);
 
     var mapped =
@@ -81,7 +73,7 @@ class PortfolioRowMapperMutationTest {
             Map.of(13L, new RepositoryHealthService.DiscoverabilityScore(3, 5)),
             Map.of(13L, signals),
             Map.of(),
-            activity,
+            ActivityStatus.ACTIVE,
             Map.of(13L, new TrafficCoverage(7, 7)),
             Map.of(13L, new TrafficCoverage(7, 7)));
 
@@ -102,8 +94,6 @@ class PortfolioRowMapperMutationTest {
   @Test
   void zeroObservedCoverageAndAllTimeSkipGrowthAndNullSignalsDefaultAccess() {
     RepositoryPeriodTotals row = totals(13L, "acme/demo", 40, 12, 3, 21, 4);
-    ActivityClassifier activity = mock(ActivityClassifier.class);
-    when(activity.classify(anyBoolean(), any())).thenReturn(ActivityStatus.ACTIVE);
 
     var zeroCoverage =
         PortfolioRowMapper.toRow(
@@ -117,13 +107,14 @@ class PortfolioRowMapperMutationTest {
             Map.of(),
             Map.of(),
             Map.of(),
-            activity,
+            ActivityStatus.LOW_ACTIVITY,
             Map.of(13L, new TrafficCoverage(0, 7)),
             Map.of(13L, new TrafficCoverage(7, 7)));
     assertThat(zeroCoverage.visitors()).isNull();
     assertThat(zeroCoverage.growthPercent()).isNull();
     assertThat(zeroCoverage.accessible()).isTrue();
     assertThat(zeroCoverage.trafficPermissionMissing()).isFalse();
+    assertThat(zeroCoverage.activityStatus()).isEqualTo("LOW_ACTIVITY");
 
     var allTime =
         PortfolioRowMapper.toRow(
@@ -137,17 +128,16 @@ class PortfolioRowMapperMutationTest {
             Map.of(),
             Map.of(),
             Map.of(),
-            activity,
+            ActivityStatus.INACTIVE,
             Map.of(13L, new TrafficCoverage(7, 7)),
             Map.of(13L, new TrafficCoverage(7, 7)));
     assertThat(allTime.growthPercent()).isNull();
+    assertThat(allTime.activityStatus()).isEqualTo("INACTIVE");
   }
 
   @Test
   void partialOrMissingPreviousCoverageSuppressesGrowthButKeepsCurrentMetrics() {
     RepositoryPeriodTotals row = totals(13L, "acme/demo", 40, 12, 3, 21, 4);
-    ActivityClassifier activity = mock(ActivityClassifier.class);
-    when(activity.classify(anyBoolean(), any())).thenReturn(ActivityStatus.ACTIVE);
     DashboardPeriod week = DashboardPeriod.of("7d", TODAY, TODAY.minusDays(30));
 
     for (Map<Long, TrafficCoverage> previous :
@@ -164,7 +154,7 @@ class PortfolioRowMapperMutationTest {
               Map.of(),
               Map.of(),
               Map.of(),
-              activity,
+              ActivityStatus.ACTIVE,
               Map.of(13L, new TrafficCoverage(7, 7)),
               previous);
       assertThat(mapped.growthPercent()).isNull();
@@ -175,8 +165,6 @@ class PortfolioRowMapperMutationTest {
   @Test
   void partialCurrentCoverageStillExposesObservedTotalsWithoutGrowth() {
     RepositoryPeriodTotals row = totals(13L, "acme/demo", 0, 0, 0, 21, 4);
-    ActivityClassifier activity = mock(ActivityClassifier.class);
-    when(activity.classify(anyBoolean(), any())).thenReturn(ActivityStatus.ACTIVE);
 
     var mapped =
         PortfolioRowMapper.toRow(
@@ -190,7 +178,7 @@ class PortfolioRowMapperMutationTest {
             Map.of(),
             Map.of(),
             Map.of(),
-            activity,
+            ActivityStatus.ACTIVE,
             Map.of(13L, new TrafficCoverage(2, 7)),
             Map.of(13L, new TrafficCoverage(7, 7)));
 
@@ -198,6 +186,30 @@ class PortfolioRowMapperMutationTest {
     assertThat(mapped.views()).isZero();
     assertThat(mapped.clones()).isZero();
     assertThat(mapped.growthPercent()).isNull();
+  }
+
+  @Test
+  void preservesArchivedActivityStatusFromCaller() {
+    RepositoryPeriodTotals row =
+        new RepositoryPeriodTotals(13L, "acme/demo", 1, 1, 0, 1, 0, true, null, null);
+    var mapped =
+        PortfolioRowMapper.toRow(
+            row,
+            DashboardPeriod.of("7d", TODAY, TODAY.minusDays(30)),
+            true,
+            true,
+            Map.of(),
+            Map.of(),
+            Map.of(),
+            Map.of(),
+            Map.of(),
+            Map.of(),
+            ActivityStatus.ARCHIVED,
+            Map.of(13L, new TrafficCoverage(7, 7)),
+            Map.of(13L, new TrafficCoverage(7, 7)));
+    assertThat(mapped.archived()).isTrue();
+    assertThat(mapped.activityStatus()).isEqualTo("ARCHIVED");
+    assertThat(mapped.activityAt()).isNull();
   }
 
   private static RepositoryPeriodTotals totals(

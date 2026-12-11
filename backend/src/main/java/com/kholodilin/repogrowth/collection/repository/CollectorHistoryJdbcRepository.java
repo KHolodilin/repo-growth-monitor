@@ -1,11 +1,11 @@
 package com.kholodilin.repogrowth.collection.repository;
 
+import com.kholodilin.repogrowth.collection.model.LegacyTaskFailureContext;
+import com.kholodilin.repogrowth.collection.model.OrphanLegacyRunRow;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -14,7 +14,7 @@ import org.springframework.stereotype.Repository;
 /** Persistence for collector snapshot headers, history mapping, and legacy run/job rows. */
 @RequiredArgsConstructor
 @Repository
-public class CollectorHistoryJdbcRepository {
+public class CollectorHistoryJdbcRepository implements CollectorHistoryStore {
 
   private final JdbcTemplate jdbc;
 
@@ -75,31 +75,26 @@ public class CollectorHistoryJdbcRepository {
   }
 
   /** Task identity used to map orchestration failures onto legacy collection_job rows. */
-  public Optional<Map<String, Object>> legacyTaskContext(long taskId) {
-    List<Map<String, Object>> rows =
-        jdbc.query(
+  public Optional<LegacyTaskFailureContext> legacyTaskContext(long taskId) {
+    return jdbc
+        .query(
             """
             SELECT t.repository_id, t.task_type, r.business_date
             FROM collection_task t
             JOIN collection_request r ON r.id = t.request_id
             WHERE t.id = ?
             """,
-            (rs, rowNum) -> {
-              Map<String, Object> row = new LinkedHashMap<>();
-              row.put("repository_id", rs.getObject("repository_id"));
-              row.put("task_type", rs.getString("task_type"));
-              row.put("business_date", rs.getObject("business_date", LocalDate.class));
-              return row;
-            },
-            taskId);
-    return rows.stream().findFirst();
+            CollectionOrchestrationRowMappers.LEGACY_TASK_FAILURE_CONTEXT,
+            taskId)
+        .stream()
+        .findFirst();
   }
 
   /**
    * RUNNING legacy runs whose repository has no open orchestration tasks left. Grace avoids racing
    * a brand-new Collect that has not yet inserted tasks in another transaction.
    */
-  public List<Map<String, Object>> orphanRunningRuns(long minimumAgeMillis) {
+  public List<OrphanLegacyRunRow> orphanRunningRuns(long minimumAgeMillis) {
     return jdbc.query(
         """
         SELECT cr.id, cr.repository_id, cr.business_date
@@ -114,13 +109,7 @@ public class CollectorHistoryJdbcRepository {
           )
         ORDER BY cr.id
         """,
-        (rs, rowNum) -> {
-          Map<String, Object> row = new LinkedHashMap<>();
-          row.put("id", rs.getLong("id"));
-          row.put("repository_id", rs.getLong("repository_id"));
-          row.put("business_date", rs.getObject("business_date", LocalDate.class));
-          return row;
-        },
+        CollectionOrchestrationRowMappers.ORPHAN_LEGACY_RUN,
         minimumAgeMillis);
   }
 

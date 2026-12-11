@@ -1,7 +1,7 @@
 package com.kholodilin.repogrowth.collection.repository;
 
+import com.kholodilin.repogrowth.collection.model.CollectionRequestCommandBinding;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -14,9 +14,10 @@ public class CollectionRequestCommandJdbcRepository {
 
   private final JdbcTemplate jdbc;
 
-  public List<Map<String, Object>> findBinding(String commandKey) {
-    return jdbc.queryForList(
+  public List<CollectionRequestCommandBinding> findBinding(String commandKey) {
+    return jdbc.query(
         "SELECT c.*,r.public_id FROM collection_request_command c JOIN collection_request r ON r.id=c.request_id WHERE c.command_key=?",
+        CollectionOrchestrationRowMappers.COMMAND_BINDING,
         commandKey);
   }
 

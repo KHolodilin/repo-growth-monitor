@@ -31,9 +31,9 @@ public class DiscoveryResultApplier {
         && (remote.owner() == null
             || !remote.owner().login().equalsIgnoreCase(job.repository().owner())))
       throw new IllegalArgumentException("Discovery owner identity mismatch");
-    var discovered = catalog.upsertDiscovered(remote, snapshot.observedAt());
-    publication.metadata(discovered.repositoryId(), discovered.remote(), snapshot.observedAt());
-    attachCredential(job, discovered.repositoryId());
+    long repositoryId = catalog.upsertDiscovered(remote, snapshot.observedAt());
+    publication.metadata(repositoryId, remote, snapshot.observedAt());
+    attachCredential(job, repositoryId);
   }
 
   private void attachCredential(JobRequest job, long repositoryId) {

@@ -285,7 +285,6 @@ public final class CrossModuleContracts {
         "service.CredentialPresence",
         "service.OwnerGitHubAccessService",
         "service.UserGitHubAccessService",
-        "service.UserMembershipService",
         "service.AccessCheckJobScheduler",
         "service.CollectionWorkCanceller",
         "service.DiscoveredRepositoryCredentials",

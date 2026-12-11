@@ -6,7 +6,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.Parameters;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
-import com.kholodilin.repogrowth.collection.repository.CollectionRequestJdbcRepository;
+import com.kholodilin.repogrowth.collection.repository.CollectionRequests;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.credentials.model.AccessCheckSchedulingUnavailable;
 import com.kholodilin.repogrowth.credentials.service.AccessCheckJobScheduler;
@@ -33,7 +33,7 @@ import tools.jackson.databind.json.JsonMapper;
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
 public class AccessCheckJobSchedulerImpl implements AccessCheckJobScheduler {
 
-  private final CollectionRequestJdbcRepository requests;
+  private final CollectionRequests requests;
   private final OrchestrationSettings settings;
   private final JsonMapper json;
   private final Clock clock;

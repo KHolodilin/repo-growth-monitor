@@ -13,15 +13,15 @@ import com.kholodilin.collector.contracts.CollectorProtocol.RepositoryTarget;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
+import com.kholodilin.repogrowth.collection.model.RecoveryActiveTaskRow;
+import com.kholodilin.repogrowth.collection.model.RecoveryAttemptDispatchRow;
 import com.kholodilin.repogrowth.collection.model.RecoverySettings;
 import com.kholodilin.repogrowth.collection.repository.AssignmentRecoveryJdbcRepository;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -188,24 +188,18 @@ class AssignmentRecoveryTest {
         .hasMessageContaining("enabled configured node");
   }
 
-  private Map<String, Object> activeTask(UUID currentAttempt) {
-    Map<String, Object> task = new LinkedHashMap<>();
-    task.put("current_attempt_id", currentAttempt);
-    task.put("state", "RUNNING");
-    task.put("id", 55L);
-    task.put("request_id", 88L);
-    return task;
+  private RecoveryActiveTaskRow activeTask(UUID currentAttempt) {
+    return new RecoveryActiveTaskRow(55L, 88L, currentAttempt, "RUNNING");
   }
 
-  private Map<String, Object> dispatchAttempt(String nodeKey, int attemptNo) {
-    Map<String, Object> prior = new LinkedHashMap<>();
-    prior.put("state", "RUNNING");
-    prior.put("assigned_at", NOW.minus(Duration.ofMinutes(5)));
-    prior.put("attempt_no", attemptNo);
-    prior.put("pool", "default");
-    prior.put("node_key", nodeKey);
-    prior.put("payload", json.writeValueAsString(jobEnvelope()));
-    return prior;
+  private RecoveryAttemptDispatchRow dispatchAttempt(String nodeKey, int attemptNo) {
+    return new RecoveryAttemptDispatchRow(
+        "RUNNING",
+        NOW.minus(Duration.ofMinutes(5)),
+        attemptNo,
+        "default",
+        nodeKey,
+        json.writeValueAsString(jobEnvelope()));
   }
 
   private JobRequest jobEnvelope() {

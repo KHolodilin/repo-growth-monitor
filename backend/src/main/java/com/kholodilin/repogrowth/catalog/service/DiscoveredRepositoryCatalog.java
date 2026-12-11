@@ -8,6 +8,9 @@ import java.time.Instant;
  * port; {@link CatalogSnapshotApply} implements it.
  */
 public interface DiscoveredRepositoryCatalog {
-  CatalogSnapshotApply.DiscoveredApplyResult upsertDiscovered(
-      RepositoryObservation remote, Instant observedAt);
+  /**
+   * Upserts the discovered repository and returns its internal repository id. Callers already hold
+   * {@code remote} and must not rely on the catalog echoing it back.
+   */
+  long upsertDiscovered(RepositoryObservation remote, Instant observedAt);
 }

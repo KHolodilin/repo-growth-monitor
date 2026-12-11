@@ -16,7 +16,7 @@ import tools.jackson.databind.json.JsonMapper;
 /** Configured node endpoints only; all calls run outside product transactions. */
 @Component
 @ConditionalOnProperty(name = "rgm.orchestration.recovery.enabled", havingValue = "true")
-public final class CollectorNodeClient {
+public final class CollectorNodeClient implements CollectorNodeTransport {
   private final OrchestrationSettings settings;
   private final JsonMapper json;
   private final RestClient client;
@@ -61,6 +61,7 @@ public final class CollectorNodeClient {
     }
   }
 
+  @Override
   public boolean ready(String node, String endpoint) {
     var status = get(node, endpoint, "/internal/v1/status", JsonNode.class);
     return status.isPresent()
@@ -70,6 +71,7 @@ public final class CollectorNodeClient {
         && status.get().path("executionEnabled").asBoolean(false);
   }
 
+  @Override
   public Optional<JobStatus> status(
       String node, String endpoint, UUID collectorJobId, UUID attemptId) {
     return get(
@@ -81,10 +83,12 @@ public final class CollectorNodeClient {
         JobStatus.class);
   }
 
+  @Override
   public Optional<ResultDelivery> result(String node, String endpoint, UUID id) {
     return get(node, endpoint, "/internal/v1/jobs/" + id + "/result", ResultDelivery.class);
   }
 
+  @Override
   public void confirm(String node, String endpoint, UUID id, UUID eventId) {
     var configured = settings.trusted(node, endpoint);
     try {

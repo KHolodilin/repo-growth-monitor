@@ -1,11 +1,13 @@
 package com.kholodilin.repogrowth.collection.repository;
 
+import com.kholodilin.repogrowth.collection.model.ActiveCollectionRequestRef;
+import com.kholodilin.repogrowth.collection.model.ActiveRequestScheduleRow;
+import com.kholodilin.repogrowth.collection.model.CancellableSearchTaskRow;
 import com.kholodilin.repogrowth.collection.model.ExistingCollectionRequest;
 import com.kholodilin.repogrowth.collection.model.RepositoryWithOwner;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -17,7 +19,7 @@ import org.springframework.stereotype.Repository;
 /** Persistence for collection requests, tasks, attempts, and dispatch envelopes. */
 @RequiredArgsConstructor
 @Repository
-public class CollectionRequestJdbcRepository {
+public class CollectionRequestJdbcRepository implements CollectionRequests {
 
   private final JdbcTemplate jdbc;
 
@@ -36,9 +38,10 @@ public class CollectionRequestJdbcRepository {
     jdbc.queryForObject("SELECT pg_advisory_xact_lock(?)", Object.class, key);
   }
 
-  public List<Map<String, Object>> activeCredentialDiscovery(String credentialRef) {
-    return jdbc.queryForList(
+  public List<ActiveCollectionRequestRef> activeCredentialDiscovery(String credentialRef) {
+    return jdbc.query(
         "SELECT id,public_id,state FROM collection_request WHERE repository_id IS NULL AND credential_ref=? AND state='ACTIVE' ORDER BY id DESC LIMIT 1 FOR UPDATE",
+        CollectionOrchestrationRowMappers.ACTIVE_CREDENTIAL_DISCOVERY,
         credentialRef);
   }
 
@@ -288,15 +291,10 @@ public class CollectionRequestJdbcRepository {
         targetKey);
   }
 
-  public List<Map<String, Object>> activeRequest(long repositoryId) {
+  public List<ActiveRequestScheduleRow> activeRequest(long repositoryId) {
     return jdbc.query(
         "SELECT id,business_date FROM collection_request WHERE repository_id=? AND state='ACTIVE' ORDER BY id DESC LIMIT 1",
-        (rs, rowNum) -> {
-          Map<String, Object> row = new LinkedHashMap<>();
-          row.put("id", rs.getLong("id"));
-          row.put("business_date", rs.getObject("business_date", LocalDate.class));
-          return row;
-        },
+        CollectionOrchestrationRowMappers.ACTIVE_REQUEST_SCHEDULE,
         repositoryId);
   }
 
@@ -355,9 +353,10 @@ public class CollectionRequestJdbcRepository {
         "SELECT id FROM collection_request WHERE id=? FOR UPDATE", Long.class, requestId);
   }
 
-  public List<Map<String, Object>> openSearchTasks(long requestId, long queryId) {
-    return jdbc.queryForList(
+  public List<CancellableSearchTaskRow> openSearchTasks(long requestId, long queryId) {
+    return jdbc.query(
         "SELECT id,current_attempt_id FROM collection_task WHERE request_id=? AND task_type='SEARCH_QUERY' AND (target_key=? OR target_key LIKE ?) AND state IN ('READY','ACCEPTED','RUNNING','RETRY') FOR UPDATE",
+        CollectionOrchestrationRowMappers.CANCELLABLE_SEARCH_TASK,
         requestId,
         "query:" + queryId,
         "query:" + queryId + "@%");

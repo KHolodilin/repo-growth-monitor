@@ -1,8 +1,9 @@
 package com.kholodilin.repogrowth.collection.repository;
 
+import com.kholodilin.repogrowth.collection.model.LockedTaskAttemptRef;
+import com.kholodilin.repogrowth.collection.model.ReconciliationAttemptRow;
 import com.kholodilin.repogrowth.common.util.SqlTime;
 import java.time.Instant;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -26,7 +27,7 @@ public class CollectorNodeMonitorJdbcRepository {
         .isEmpty();
   }
 
-  public List<Map<String, Object>> attemptsDue(long checkIntervalMillis, int batchSize) {
+  public List<ReconciliationAttemptRow> attemptsDue(long checkIntervalMillis, int batchSize) {
     return jdbc.query(
         """
         SELECT a.*,t.public_id AS job_id,t.state AS task_state,n.node_key,n.pool,d.endpoint,d.deadline_at
@@ -35,17 +36,7 @@ public class CollectorNodeMonitorJdbcRepository {
         WHERE a.state IN ('ASSIGNED','ACCEPTED','RUNNING') AND r.state='ACTIVE' AND (a.last_checked_at IS NULL OR a.last_checked_at<clock_timestamp()-(?*interval '1 millisecond'))
         ORDER BY a.last_checked_at NULLS FIRST,a.assigned_at LIMIT ?
         """,
-        (rs, rowNum) -> {
-          Map<String, Object> row = new LinkedHashMap<>();
-          int columns = rs.getMetaData().getColumnCount();
-          for (int i = 1; i <= columns; i++) {
-            String label = rs.getMetaData().getColumnLabel(i);
-            Object value = rs.getObject(i);
-            if ("deadline_at".equalsIgnoreCase(label)) value = SqlTime.instant(value);
-            row.put(label, value);
-          }
-          return row;
-        },
+        CollectionOrchestrationRowMappers.RECONCILIATION_ATTEMPT,
         checkIntervalMillis,
         batchSize);
   }
@@ -128,9 +119,10 @@ public class CollectorNodeMonitorJdbcRepository {
         jobId);
   }
 
-  public List<Map<String, Object>> lockTask(UUID jobId) {
-    return jdbc.queryForList(
+  public List<LockedTaskAttemptRef> lockTask(UUID jobId) {
+    return jdbc.query(
         "SELECT id,current_attempt_id,state FROM collection_task WHERE public_id=? FOR UPDATE",
+        CollectionOrchestrationRowMappers.LOCKED_TASK_ATTEMPT_REF,
         jobId);
   }
 

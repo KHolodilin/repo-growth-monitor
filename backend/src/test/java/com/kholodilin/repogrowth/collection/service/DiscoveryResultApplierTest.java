@@ -20,7 +20,6 @@ import com.kholodilin.collector.contracts.CollectorProtocol.RepositoryTarget;
 import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.repogrowth.administration.service.RepositoryMetadataPublication;
-import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply.DiscoveredApplyResult;
 import com.kholodilin.repogrowth.catalog.service.DiscoveredRepositoryCatalog;
 import com.kholodilin.repogrowth.credentials.service.DiscoveredRepositoryCredentials;
 import java.time.Instant;
@@ -54,8 +53,7 @@ class DiscoveryResultApplierTest {
   @Test
   void upsertsPublishesAndAttachesCredentialInOrder() {
     RepositoryObservation remote = observation("Owner");
-    when(catalog.upsertDiscovered(remote, OBSERVED))
-        .thenReturn(new DiscoveredApplyResult(41L, remote));
+    when(catalog.upsertDiscovered(remote, OBSERVED)).thenReturn(41L);
 
     applier.discover(job("owner", scope("owner-7")), snapshot(remote));
 
@@ -68,8 +66,7 @@ class DiscoveryResultApplierTest {
   @Test
   void skipsCredentialAttachmentWithoutAuthorizationOrPort() {
     RepositoryObservation remote = observation("owner");
-    when(catalog.upsertDiscovered(remote, OBSERVED))
-        .thenReturn(new DiscoveredApplyResult(41L, remote));
+    when(catalog.upsertDiscovered(remote, OBSERVED)).thenReturn(41L);
 
     applier.discover(job("owner", null), snapshot(remote));
     verifyNoInteractions(credentials);

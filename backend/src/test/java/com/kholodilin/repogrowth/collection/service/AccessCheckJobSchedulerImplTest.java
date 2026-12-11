@@ -12,7 +12,7 @@ import static org.mockito.Mockito.when;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.AuthorizationScope;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
-import com.kholodilin.repogrowth.collection.repository.CollectionRequestJdbcRepository;
+import com.kholodilin.repogrowth.collection.repository.CollectionRequests;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.credentials.model.AccessCheckSchedulingUnavailable;
 import com.kholodilin.repogrowth.credentials.service.AccessCheckJobScheduler.ScheduledJob;
@@ -30,7 +30,7 @@ import tools.jackson.databind.json.JsonMapper;
 class AccessCheckJobSchedulerImplTest {
 
   Clock clock = Clock.fixed(Instant.parse("2026-12-03T12:00:00Z"), ZoneOffset.UTC);
-  CollectionRequestJdbcRepository requests = mock(CollectionRequestJdbcRepository.class);
+  CollectionRequests requests = mock(CollectionRequests.class);
   JsonMapper json = JsonMapper.builder().build();
 
   @SuppressWarnings("unchecked")

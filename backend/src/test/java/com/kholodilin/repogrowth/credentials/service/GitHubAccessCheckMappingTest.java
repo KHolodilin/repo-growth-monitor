@@ -11,9 +11,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.ResultDelivery;
 import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.repogrowth.credentials.util.GitHubAccessCheckMapping;
-import com.kholodilin.repogrowth.credentials.util.GitHubAccessCheckMapping.Mapped;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -67,29 +65,23 @@ class GitHubAccessCheckMappingTest {
   }
 
   @Test
-  void applyDeliveryWritesMappedResults() {
-    List<Mapped> written = new ArrayList<>();
+  void mapDeliveryReturnsTypedOutcomesWithoutWriting() {
     Instant at = Instant.parse("2026-12-03T12:00:00Z");
 
-    GitHubAccessCheckMapping.applyDelivery(
-        failed(new Failure(ErrorCode.PERMISSION_DENIED, false, "no", null)),
-        at,
-        (state, code, summary, checkedAt) -> written.add(new Mapped(state, code, summary)));
-    assertThat(written).singleElement().extracting(Mapped::state).isEqualTo("TOKEN_REJECTED");
+    var rejected =
+        GitHubAccessCheckMapping.mapDelivery(
+            failed(new Failure(ErrorCode.PERMISSION_DENIED, false, "no", null)), at);
+    assertThat(rejected.state()).isEqualTo("TOKEN_REJECTED");
+    assertThat(rejected.checkedAt()).isEqualTo(at);
 
-    written.clear();
-    GitHubAccessCheckMapping.applyDelivery(
-        succeeded(snapshotWithoutAccessCheck()),
-        at,
-        (state, code, summary, checkedAt) -> written.add(new Mapped(state, code, summary)));
-    assertThat(written.getFirst().summary()).contains("did not return");
+    var incomplete =
+        GitHubAccessCheckMapping.mapDelivery(succeeded(snapshotWithoutAccessCheck()), at);
+    assertThat(incomplete.summary()).contains("did not return");
 
-    written.clear();
-    GitHubAccessCheckMapping.applyDelivery(
-        succeeded(snapshot("SUCCESS", "ok")),
-        at,
-        (state, code, summary, checkedAt) -> written.add(new Mapped(state, code, summary)));
-    assertThat(written.getFirst().state()).isEqualTo("SUCCESS");
+    var success = GitHubAccessCheckMapping.mapDelivery(succeeded(snapshot("SUCCESS", "ok")), at);
+    assertThat(success.state()).isEqualTo("SUCCESS");
+    assertThat(success.resultCode()).isEqualTo("SUCCESS");
+    assertThat(success.summary()).isEqualTo("ok");
 
     assertThat(
             GitHubAccessCheckMapping.userLastCheck(

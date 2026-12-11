@@ -3,14 +3,14 @@ package com.kholodilin.repogrowth.collection.service;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobState;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobStatus;
 import com.kholodilin.collector.contracts.CollectorProtocol.ResultDelivery;
-import com.kholodilin.repogrowth.collection.integration.CollectorNodeClient;
+import com.kholodilin.repogrowth.collection.integration.CollectorNodeTransport;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
+import com.kholodilin.repogrowth.collection.model.ReconciliationAttemptRow;
 import com.kholodilin.repogrowth.collection.model.RecoverySettings;
 import com.kholodilin.repogrowth.collection.repository.CollectorNodeMonitorJdbcRepository;
 import java.time.Instant;
 import java.util.Comparator;
-import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -30,7 +30,7 @@ import org.springframework.stereotype.Service;
     },
     havingValue = "true")
 public final class CollectorAttemptReconciler {
-  private final CollectorNodeClient client;
+  private final CollectorNodeTransport client;
   private final CollectorNodeMonitorJdbcRepository nodesDb;
   private final CollectorResultIngestion ingestion;
   private final RecoverySettings policy;
@@ -38,15 +38,15 @@ public final class CollectorAttemptReconciler {
   private final AssignmentRecovery recovery;
 
   void reconcile(
-      Map<String, Object> attempt,
+      ReconciliationAttemptRow attempt,
       Instant now,
       Predicate<String> eligible,
       Consumer<JobStatus> remember) {
-    UUID id = (UUID) attempt.get("public_id"), job = (UUID) attempt.get("job_id");
-    String node = (String) attempt.get("node_key"), endpoint = (String) attempt.get("endpoint");
+    UUID id = attempt.publicId(), job = attempt.jobId();
+    String node = attempt.nodeKey(), endpoint = attempt.endpoint();
     boolean terminalKnown =
         OrchestrationStates.TERMINAL_COLLECTOR.contains(
-            Objects.toString(attempt.get("last_collector_state"), ""));
+            Objects.toString(attempt.lastCollectorState(), ""));
     Outcome outcome =
         probe(attempt, id, job, node, endpoint, now, terminalKnown, eligible, remember);
     if (!outcome.failed()) {
@@ -58,7 +58,7 @@ public final class CollectorAttemptReconciler {
   private record Outcome(boolean failed, boolean terminalKnown) {}
 
   private Outcome probe(
-      Map<String, Object> attempt,
+      ReconciliationAttemptRow attempt,
       UUID id,
       UUID job,
       String node,
@@ -71,7 +71,7 @@ public final class CollectorAttemptReconciler {
       return new Outcome(true, terminalKnown);
     }
     try {
-      var observed = client.status(node, endpoint, (UUID) attempt.get("collector_job_id"), id);
+      var observed = client.status(node, endpoint, attempt.collectorJobId(), id);
       if (observed.isEmpty()) {
         // In-memory collectors drop jobs on restart. A remembered SUCCEEDED/FAILED/
         // RESULT_UNAVAILABLE must not block same-node reassignment once the job is gone.
@@ -85,7 +85,7 @@ public final class CollectorAttemptReconciler {
   }
 
   private Outcome handlePresent(
-      Map<String, Object> attempt,
+      ReconciliationAttemptRow attempt,
       UUID id,
       UUID job,
       String node,
@@ -107,7 +107,7 @@ public final class CollectorAttemptReconciler {
       }
     }
     Instant progress = status.updatedAt();
-    Instant deadline = (Instant) attempt.get("deadline_at");
+    Instant deadline = attempt.deadlineAt();
     if (stillProgressing(status, progress, deadline, now, policy)) {
       return new Outcome(false, terminalKnown);
     }
@@ -148,7 +148,7 @@ public final class CollectorAttemptReconciler {
   }
 
   private void recover(
-      Map<String, Object> attempt,
+      ReconciliationAttemptRow attempt,
       UUID id,
       UUID job,
       String node,
@@ -170,12 +170,16 @@ public final class CollectorAttemptReconciler {
   }
 
   private void reassign(
-      Map<String, Object> attempt, UUID job, UUID id, String node, Predicate<String> eligible) {
+      ReconciliationAttemptRow attempt,
+      UUID job,
+      UUID id,
+      String node,
+      Predicate<String> eligible) {
     var other =
         nodes.nodes().stream()
             .filter(n ->
                 n.enabled()
-                    && n.pool().equals(attempt.get("pool"))
+                    && n.pool().equals(attempt.pool())
                     && !n.key().equals(node)
                     && eligible.test(n.key()))
             .sorted(Comparator.comparing(OrchestrationSettings.Node::key))

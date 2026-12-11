@@ -22,7 +22,7 @@ import org.springframework.stereotype.Repository;
 /** Persistence for credential vault rows, bindings, discovery scopes, and lease resolution. */
 @RequiredArgsConstructor
 @Repository
-public class CredentialJdbcRepository {
+public class CredentialJdbcRepository implements CredentialStore {
 
   private static final RowMapper<LockedCredentialRow> LOCKED_ROW =
       (rs, rowNum) ->

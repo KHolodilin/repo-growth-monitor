@@ -15,7 +15,7 @@ import com.kholodilin.repogrowth.collection.model.CollectionTaskSpec;
 import com.kholodilin.repogrowth.collection.model.ExistingCollectionRequest;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.model.RepositoryWithOwner;
-import com.kholodilin.repogrowth.collection.repository.CollectionRequestJdbcRepository;
+import com.kholodilin.repogrowth.collection.repository.CollectionRequests;
 import com.kholodilin.repogrowth.collection.service.CollectionRequestService.Created;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.CollectorSearchSettings;
@@ -44,7 +44,7 @@ class CollectionRequestCreationTest {
   private static final AuthorizationScope AUTH =
       new AuthorizationScope(UUID.randomUUID().toString(), "github-main");
 
-  private CollectionRequestJdbcRepository requests;
+  private CollectionRequests requests;
   private SearchCollectionSupport searchQueries;
   private TopicWatchSync watchSync;
   private GrowthEventApply growthEvents;
@@ -53,7 +53,7 @@ class CollectionRequestCreationTest {
 
   @BeforeEach
   void setUp() {
-    requests = mock(CollectionRequestJdbcRepository.class);
+    requests = mock(CollectionRequests.class);
     searchQueries = mock(SearchCollectionSupport.class);
     watchSync = mock(TopicWatchSync.class);
     growthEvents = mock(GrowthEventApply.class);
