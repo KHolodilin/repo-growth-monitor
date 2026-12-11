@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!DOCTYPE report PUBLIC "-//JACOCO//DTD Report 1.1//EN" "report.dtd">
+<report name="demo">
+  <counter type="BRANCH" missed="1" covered="3"/>
+  <counter type="LINE" missed="2" covered="8"/>
+</report>

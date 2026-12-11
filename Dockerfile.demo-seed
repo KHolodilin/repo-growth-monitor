@@ -1,0 +1,18 @@
+# Mock-only oneshot image. Not published as the production app.
+FROM maven:3.9-eclipse-temurin-26 AS build
+WORKDIR /build
+COPY pom.xml ./
+COPY .mvn/ ./.mvn/
+COPY checkstyle.xml ./
+COPY pmd-ruleset.xml ./
+COPY shared-resources/ ./shared-resources/
+COPY demo-seed/ ./demo-seed/
+RUN mvn -q -Pdemo-seed,!full -DskipTests package
+
+FROM eclipse-temurin:25-jre-alpine
+WORKDIR /app
+RUN addgroup -S app && adduser -S app -G app
+COPY --from=build /build/demo-seed/target/demo-seed-*.jar /app/demo-seed.jar
+COPY --from=build /build/demo-seed/target/lib /app/lib
+USER app
+ENTRYPOINT ["java", "-jar", "/app/demo-seed.jar"]

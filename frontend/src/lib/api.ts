@@ -26,38 +26,109 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+function errorMessageFromBody(body: unknown, fallback: string): string {
+  if (body && typeof body === "object" && "message" in body) {
+    const { message } = body;
+    if (typeof message === "string") {
+      // Keep empty string so 401/403 can apply their status-specific defaults.
+      return message;
+    }
+  }
+  return fallback || "Request failed";
+}
+
+function isCsrfFailureMessage(message: string): boolean {
+  const lower = message.toLowerCase();
+  return lower.includes("csrf");
+}
+
+/** Ensures the SPA can read XSRF-TOKEN before the first mutating admin call. */
+async function ensureCsrfCookie(): Promise<string | undefined> {
+  const existing = readCookie("XSRF-TOKEN");
+  if (existing) {
+    return existing;
+  }
+  try {
+    await fetch("/api/v1/me", { credentials: "include" });
+  } catch {
+    // Cookie materialization is best-effort; the following request still attempts CSRF.
+  }
+  return readCookie("XSRF-TOKEN");
+}
+
+async function parseErrorBody(response: Response): Promise<string> {
+  let body: unknown;
+  try {
+    // Real Response.json() is thenable; some mocks return a plain value.
+    body = await response.json();
+  } catch {
+    body = { message: response.statusText };
+  }
+  return errorMessageFromBody(body, response.statusText);
+}
+
+async function request(path: string, init?: RequestInit, allowCsrfRetry = true): Promise<Response> {
   const headers = new Headers(init?.headers);
   if (!headers.has("Content-Type") && init?.body != null) {
     headers.set("Content-Type", "application/json");
   }
   if (isMutating(init?.method)) {
-    const csrf = readCookie("XSRF-TOKEN");
+    const csrf = await ensureCsrfCookie();
     if (csrf) {
       headers.set("X-XSRF-TOKEN", csrf);
     }
   }
-  const response = await fetch(path, {
-    ...init,
-    headers,
-    credentials: "include",
-  });
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      ...init,
+      headers,
+      credentials: "include",
+    });
+  } catch (err) {
+    const detail = err instanceof Error && err.message ? err.message : "network error";
+    throw new ApiError(0, `Failed to reach server (${detail})`);
+  }
   if (!response.ok) {
-    const body = await response.json().catch(() => ({ message: response.statusText }));
-    const message = body.message ?? "Request failed";
+    const message = await parseErrorBody(response);
+    if (
+      allowCsrfRetry &&
+      response.status === 403 &&
+      isMutating(init?.method) &&
+      isCsrfFailureMessage(message)
+    ) {
+      try {
+        await fetch("/api/v1/me", { credentials: "include" });
+      } catch {
+        // fall through to throw original CSRF error
+      }
+      return request(path, init, false);
+    }
     if (response.status === 401) {
       throw new ApiError(401, message || "Sign in required");
     }
     if (response.status === 403) {
       throw new ApiError(403, message || "Admin role required");
     }
-    throw new ApiError(response.status, message);
+    const detail = message.trim() || `Request failed (${response.status})`;
+    throw new ApiError(response.status, detail);
   }
+  return response;
+}
+
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await request(path, init);
   if (response.status === 204) {
     return undefined as T;
   }
   const text = await response.text();
   return text ? (JSON.parse(text) as T) : (undefined as T);
+}
+
+/** Non-JSON body helper for SVG previews (do not JSON.parse). */
+export async function apiSvg(path: string, init?: RequestInit): Promise<string> {
+  const response = await request(path, init);
+  return response.text();
 }
 
 export type Owner = {
@@ -67,6 +138,15 @@ export type Owner = {
   ownerType: string;
   avatarUrl?: string;
   htmlUrl?: string;
+};
+
+export type RepositoryModules = {
+  dashboard: boolean;
+  traffic: boolean;
+  stats: boolean;
+  search: boolean;
+  topics: boolean;
+  growthEvents: boolean;
 };
 
 export type Repository = {
@@ -97,6 +177,7 @@ export type Repository = {
   lastActivityAt?: string | null;
   topics?: string[];
   health?: RepositoryHealth;
+  modules?: RepositoryModules;
 };
 
 export type HealthCheckItem = {
@@ -110,7 +191,12 @@ export type RepositoryHealth = {
 };
 
 export type TrafficCoverage = { observedDays: number; expectedDays: number };
-export type TrafficMetric = { value: number | null; growthPercent: number | null; coverage?: TrafficCoverage | null; previousCoverage?: TrafficCoverage | null };
+export type TrafficMetric = {
+  value: number | null;
+  growthPercent: number | null;
+  coverage?: TrafficCoverage | null;
+  previousCoverage?: TrafficCoverage | null;
+};
 
 export type Dashboard = {
   period: string;
@@ -177,7 +263,7 @@ export type Dashboard = {
 };
 
 export type RankHighlight = {
-  repositoryId: number;
+  repositoryId: number | string;
   fullName: string;
   queryName: string;
   fromRank: number;
@@ -186,13 +272,13 @@ export type RankHighlight = {
 
 export type EventHighlight = {
   count: number;
-  repositoryId: number;
+  repositoryId: number | string;
   fullName: string;
   repositoryNames: string[];
 };
 
 export type VisitorHighlight = {
-  repositoryId: number;
+  repositoryId: number | string;
   fullName: string;
   growthPercent: number;
 };
@@ -250,7 +336,7 @@ export type SnapshotHistoryRow = {
 };
 
 export type SnapshotHistory = {
-  repositoryId: number;
+  repositoryId: number | string;
   kind: SnapshotKind;
   days: number;
   from: string;
@@ -276,6 +362,8 @@ export type StatsMetricTotal = {
   value: number | null;
   absoluteChange: number | null;
   growthPercent: number | null;
+  /** False when Unique Contributors is an observed-only union across incomplete tip login sets. */
+  complete?: boolean | null;
 };
 
 export type RepositoryStatsHistory = {
@@ -339,6 +427,8 @@ export type SearchHistory = {
   change7d: number | null;
   change30d: number | null;
   bestRank: number | null;
+  /** GitHub sort used for Current/Best Rank and chart points (`stars` or `best_match`). */
+  sortMode?: string | null;
   points: { date: string; position: number | null; searchRunId: number }[];
   lastChecked?: string | null;
   searchStatus?: string | null;
@@ -349,15 +439,15 @@ export type SearchHistory = {
 };
 
 export type GrowthEvent = {
-  id: number;
-  repositoryId: number;
+  id: number | string;
+  repositoryId: number | string;
   eventAt: string;
   category: string;
   type: string;
   title: string;
   description?: string;
   url?: string;
-  source: "GITHUB" | "MANUAL" | "SYSTEM" | string;
+  source: "GITHUB" | "MANUAL" | "SYSTEM" | (string & {});
   externalId?: string;
   createdAt?: string;
   updatedAt?: string;

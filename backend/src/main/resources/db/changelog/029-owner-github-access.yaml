@@ -1,0 +1,9 @@
+databaseChangeLog:
+  - changeSet:
+      id: 029-owner-github-access
+      author: rgm
+      changes:
+        - sqlFile:
+            path: 029-owner-github-access.sql
+            relativeToChangelogFile: true
+            splitStatements: false

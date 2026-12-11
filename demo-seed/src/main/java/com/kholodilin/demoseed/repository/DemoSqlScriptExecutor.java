@@ -1,0 +1,79 @@
+package com.kholodilin.demoseed.repository;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.Objects;
+import javax.sql.DataSource;
+import lombok.NonNull;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
+import org.springframework.jdbc.datasource.DataSourceUtils;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import org.springframework.jdbc.datasource.init.ScriptException;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StreamUtils;
+
+/**
+ * Applies one classpath SQL script at a time with {@link ResourceDatabasePopulator}. Does not
+ * discover or order scripts — that is {@link DemoSqlScriptScanner}. Caller supplies the exact full
+ * classpath path from {@link DemoSqlScriptScanner#list}; {@code execute} delegates to {@code
+ * apply}, which builds the {@link ClassPathResource}.
+ */
+@Slf4j
+@Repository
+@RequiredArgsConstructor
+public class DemoSqlScriptExecutor {
+
+  @NonNull private final DataSource dataSource;
+
+  /**
+   * Executes one classpath script at {@code fullPath}.
+   *
+   * <p>Uses {@link ScriptUtils#EOF_STATEMENT_SEPARATOR} so PostgreSQL {@code DO $$ … $$} bodies
+   * that contain {@code ;} are not split by Spring's default separator.
+   */
+  @Transactional(rollbackFor = Exception.class)
+  public void execute(String fullPath) throws SQLException {
+    apply(fullPath);
+  }
+
+  private void apply(String fullPath) throws SQLException {
+    Objects.requireNonNull(fullPath, "fullPath");
+    Resource script = new ClassPathResource(fullPath);
+    log.info("SQL script start: {}", fullPath);
+    log.debug("SQL script resource: {}", script);
+    if (log.isDebugEnabled()) {
+      log.debug("SQL script body ({}):\n{}", fullPath, readResource(script));
+    }
+    Connection connection = DataSourceUtils.getConnection(dataSource);
+    try {
+      ResourceDatabasePopulator populator = new ResourceDatabasePopulator();
+      populator.setSeparator(ScriptUtils.EOF_STATEMENT_SEPARATOR);
+      populator.addScript(script);
+      populator.populate(connection);
+      log.info("SQL script finish: {}", fullPath);
+    } catch (ScriptException ex) {
+      log.error("SQL script failed: {}", fullPath, ex);
+      throw new SQLException("Failed in " + fullPath + ": " + ex.getMessage(), ex);
+    } catch (RuntimeException ex) {
+      log.error("SQL script failed: {}", fullPath, ex);
+      throw ex;
+    } finally {
+      DataSourceUtils.releaseConnection(connection, dataSource);
+    }
+  }
+
+  private static String readResource(Resource resource) {
+    try {
+      return StreamUtils.copyToString(resource.getInputStream(), StandardCharsets.UTF_8);
+    } catch (IOException ex) {
+      throw new IllegalStateException("Could not read " + resource, ex);
+    }
+  }
+}

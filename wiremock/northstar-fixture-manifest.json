@@ -1,0 +1,123 @@
+{
+  "owner": "northstar",
+  "ownerId": 90042,
+  "repositoryCount": 12,
+  "trafficDays": 30,
+  "repositories": [
+    {
+      "id": 91001,
+      "name": "pulse-board",
+      "private": false,
+      "language": "Java",
+      "stars": 240
+    },
+    {
+      "id": 91002,
+      "name": "signal-router",
+      "private": false,
+      "language": "Java",
+      "stars": 180
+    },
+    {
+      "id": 91003,
+      "name": "lake-ingest",
+      "private": false,
+      "language": "Python",
+      "stars": 95
+    },
+    {
+      "id": 91004,
+      "name": "edge-cache",
+      "private": false,
+      "language": "Go",
+      "stars": 310
+    },
+    {
+      "id": 91005,
+      "name": "trust-vault",
+      "private": true,
+      "language": "Java",
+      "stars": 150
+    },
+    {
+      "id": 91006,
+      "name": "schema-forge",
+      "private": false,
+      "language": "TypeScript",
+      "stars": 88
+    },
+    {
+      "id": 91007,
+      "name": "fleet-agent",
+      "private": false,
+      "language": "Go",
+      "stars": 122
+    },
+    {
+      "id": 91008,
+      "name": "chart-kit",
+      "private": false,
+      "language": "TypeScript",
+      "stars": 64
+    },
+    {
+      "id": 91009,
+      "name": "rank-engine",
+      "private": false,
+      "language": "Java",
+      "stars": 205
+    },
+    {
+      "id": 91010,
+      "name": "audit-ledger",
+      "private": false,
+      "language": "Java",
+      "stars": 73
+    },
+    {
+      "id": 91011,
+      "name": "long-named-northstar-primary-leaderboard-fixture-repository-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "private": false,
+      "language": "Java",
+      "stars": 420
+    },
+    {
+      "id": 91012,
+      "name": "long-named-northstar-secondary-leaderboard-fixture-repository-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "private": false,
+      "language": "TypeScript",
+      "stars": 400
+    }
+  ],
+  "scenarios": [
+    "onboarding",
+    "collect",
+    "chart-period-switch",
+    "referrers-paths",
+    "search-topics-events",
+    "owner-directory"
+  ],
+  "determinism": "values from stable formulas; timestamps use WireMock now-relative offsets so same calendar day repeats",
+  "referrers": true,
+  "paths": true,
+  "search": true,
+  "topics": true,
+  "events": true,
+  "directoryOwners": {
+    "count": 30,
+    "loginPattern": "atlas-01..atlas-30",
+    "reposPerOwner": "1 or 2",
+    "metrics": "full (~30d traffic/stats, referrers/paths, search, topics, events)",
+    "seededBy": "NorthstarMockSeed"
+  },
+  "longLoginOwner": {
+    "login": "visual-truncation-owner-aaaaaaaaaaaaaaa",
+    "loginLength": 39,
+    "githubId": 91100,
+    "repositoryCount": 10,
+    "repositoryNameLength": 100,
+    "namePattern": "visual-truncation-repo-00..09 + pad to 100",
+    "purpose": "visual truncation of max-length GitHub login + long repo names",
+    "seededBy": "NorthstarMockSeed"
+  }
+}

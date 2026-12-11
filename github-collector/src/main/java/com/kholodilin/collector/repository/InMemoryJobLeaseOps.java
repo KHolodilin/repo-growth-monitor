@@ -1,0 +1,147 @@
+package com.kholodilin.collector.repository;
+
+import com.kholodilin.collector.model.CapacityExceededException;
+import com.kholodilin.collector.model.DeliveryState;
+import com.kholodilin.collector.model.InMemoryJobQueueSettings;
+import com.kholodilin.collector.model.InMemoryQueuedJob;
+import com.kholodilin.collector.model.LocalJobState;
+import com.kholodilin.collector.repository.JobQueue.Lease;
+import com.kholodilin.collector.util.InMemoryJobSupport;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Repository;
+
+/** Claim / renew / retry / complete for process-local jobs. */
+@Repository
+@ConditionalOnProperty(name = "collector.runtime.enabled", havingValue = "true")
+@RequiredArgsConstructor
+public final class InMemoryJobLeaseOps {
+  private final InMemoryJobQueueSettings settings;
+  private final InMemoryJobStore store;
+
+  public Optional<Lease> claim(String worker, Duration duration) {
+    InMemoryJobSupport.owner(worker);
+    long ms = InMemoryJobSupport.millis(duration);
+    Instant now = store.now();
+    return store.locked(() -> {
+      InMemoryQueuedJob job = claimable(now);
+      if (job == null) {
+        return Optional.empty();
+      }
+      job.state = LocalJobState.RUNNING;
+      long generation = job.generation.incrementAndGet();
+      job.lockedBy = worker;
+      job.lockedUntil = now.plusMillis(ms);
+      job.nextAttemptAt = now;
+      return Optional.of(
+          new Lease(
+              job.id,
+              worker,
+              generation,
+              job.payload,
+              job.deadline,
+              job.origin,
+              job.publicId,
+              job.failures.get()));
+    });
+  }
+
+  public boolean renew(Lease lease, Duration duration) {
+    long ms = InMemoryJobSupport.millis(duration);
+    Instant now = store.now();
+    return store.locked(() -> {
+      InMemoryQueuedJob job = store.findById(lease.id());
+      if (!holds(job, lease, now)) {
+        return false;
+      }
+      job.lockedUntil = now.plusMillis(ms);
+      return true;
+    });
+  }
+
+  public boolean retry(Lease lease, Instant nextAttempt, boolean countFailure) {
+    Instant now = store.now();
+    return store.locked(() -> {
+      InMemoryQueuedJob job = store.findById(lease.id());
+      if (!holds(job, lease, now)) {
+        return false;
+      }
+      job.state = LocalJobState.RETRY;
+      job.lockedBy = null;
+      job.lockedUntil = null;
+      job.nextAttemptAt = nextAttempt;
+      if (countFailure) {
+        job.failures.incrementAndGet();
+      }
+      return true;
+    });
+  }
+
+  public boolean complete(
+      Lease lease, LocalJobState terminalState, UUID resultId, UUID eventId, String payload) {
+    java.util.Objects.requireNonNull(terminalState);
+    if (!terminalState.isTerminal()) {
+      throw new IllegalArgumentException("Terminal state required");
+    }
+    java.util.Objects.requireNonNull(resultId);
+    java.util.Objects.requireNonNull(eventId);
+    java.util.Objects.requireNonNull(payload);
+    Instant now = store.now();
+    int bytes = InMemoryJobSupport.utf8(payload);
+    return store.locked(() -> {
+      InMemoryQueuedJob job = store.findById(lease.id());
+      if (!holds(job, lease, now)) {
+        return false;
+      }
+      if (store.totalBytes() + bytes > settings.maxQueueBytes()) {
+        throw new CapacityExceededException("Result exceeds maxQueueBytes");
+      }
+      job.state = terminalState;
+      job.lockedBy = null;
+      job.lockedUntil = null;
+      job.resultId = resultId;
+      job.eventId = eventId;
+      job.resultPayload = payload;
+      job.resultBytes = bytes;
+      job.deliveryId = job.id;
+      job.deliveryState = DeliveryState.READY;
+      job.deliveryGeneration.set(0);
+      job.deliveryNextAttemptAt = Instant.EPOCH;
+      job.deliveryLockedBy = null;
+      job.deliveryLockedUntil = null;
+      store.addBytes(bytes);
+      return true;
+    });
+  }
+
+  private InMemoryQueuedJob claimable(Instant now) {
+    InMemoryQueuedJob best = null;
+    for (InMemoryQueuedJob job : store.jobs()) {
+      boolean ready = job.state.isDue() && !job.nextAttemptAt.isAfter(now);
+      boolean expired =
+          job.state.isRunning() && job.lockedUntil != null && !job.lockedUntil.isAfter(now);
+      if (!ready && !expired) {
+        continue;
+      }
+      if (best == null
+          || job.nextAttemptAt.isBefore(best.nextAttemptAt)
+          || (job.nextAttemptAt.equals(best.nextAttemptAt) && job.id < best.id)) {
+        best = job;
+      }
+    }
+    return best;
+  }
+
+  private static boolean holds(InMemoryQueuedJob job, Lease lease, Instant now) {
+    return job != null
+        && job.state.isRunning()
+        && lease.owner().equals(job.lockedBy)
+        && lease.generation() == job.generation.get()
+        && job.lockedUntil != null
+        && job.lockedUntil.isAfter(now);
+  }
+}

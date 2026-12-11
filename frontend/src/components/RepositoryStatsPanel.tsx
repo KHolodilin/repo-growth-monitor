@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, type RepositoryStatsHistory } from "../lib/api";
+import { repositoryStatsKpi, type StatsKpiResponse } from "../lib/kpiApi";
 import { repoStatsChartId, STATS_SERIES } from "../lib/chartLegend";
 import { statsChartOption } from "../lib/statsChart";
-import { formatChartAxisDate, formatNumber } from "../lib/utils";
 import { type Period } from "./PeriodSelector";
 import { ChartCard } from "./ChartDownloadMenu";
 import { PersistentECharts } from "./PersistentECharts";
@@ -10,32 +10,48 @@ import { TrafficKpiCard } from "./TrafficKpiCard";
 import { Card } from "./ui";
 
 const STATS_CARDS = [
-  { key: "stars", label: "Stars" },
-  { key: "forks", label: "Forks" },
-  { key: "watchers", label: "Watchers" },
-  { key: "contributors", label: "Contributors" },
-] as const;
+  { key: "stars" as const, label: "Stars" },
+  { key: "forks" as const, label: "Forks" },
+  { key: "watchers" as const, label: "Watchers" },
+  { key: "contributors" as const, label: "Contributors" },
+];
 
 export function RepositoryStatsPanel({
   repositoryId,
   period,
-  selectedMobileSeries, onMobileSeriesChange,
+  selectedMobileSeries,
+  onMobileSeriesChange,
 }: {
   repositoryId: number;
   period: Period;
   selectedMobileSeries?: string;
   onMobileSeriesChange?: (name: string) => void;
 }) {
+  const loadKey = `${repositoryId}:${period}`;
+  const [seenKey, setSeenKey] = useState(loadKey);
   const [history, setHistory] = useState<RepositoryStatsHistory | null>(null);
+  const [kpi, setKpi] = useState<StatsKpiResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  if (loadKey !== seenKey) {
+    setSeenKey(loadKey);
+    setError(null);
+    setHistory(null);
+    setKpi(null);
+  }
 
   useEffect(() => {
     let cancelled = false;
-    setError(null);
-    api<RepositoryStatsHistory>(`/api/v1/repositories/${repositoryId}/stats-history?period=${period}`)
-      .then((data) => {
+    Promise.all([
+      repositoryStatsKpi(repositoryId, period),
+      api<RepositoryStatsHistory>(
+        `/api/v1/repositories/${repositoryId}/stats-history?period=${period}`,
+      ),
+    ])
+      .then(([kpiData, historyData]) => {
         if (!cancelled) {
-          setHistory(data);
+          setKpi(kpiData);
+          setHistory(historyData);
         }
       })
       .catch((err: Error) => {
@@ -49,12 +65,11 @@ export function RepositoryStatsPanel({
   }, [repositoryId, period]);
 
   const option = useMemo(() => statsChartOption(history?.points ?? []), [history]);
-  const rows = useMemo(() => [...(history?.points ?? [])].reverse(), [history]);
 
   if (error) {
     return <p className="text-red-600">{error}</p>;
   }
-  if (!history) {
+  if (!history || !kpi) {
     return (
       <div className="space-y-4">
         <Card>
@@ -68,17 +83,21 @@ export function RepositoryStatsPanel({
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {STATS_CARDS.map((card) => {
-          const total = history.totals[card.key];
+          const metric = kpi.metrics[card.key];
+          const value = metric.value == null ? null : Number(metric.value);
+          const absoluteChange =
+            metric.change?.absolute == null ? null : Number(metric.change.absolute);
+          const growthPercent =
+            metric.change?.percent == null ? null : Number(metric.change.percent);
           return (
             <TrafficKpiCard
               key={card.key}
               label={card.label}
-              value={total.value}
-              growthPercent={total.growthPercent}
-              absoluteChange={total.absoluteChange}
+              value={value}
+              growthPercent={growthPercent}
+              absoluteChange={absoluteChange}
               period={period}
               series={history.points.map((point) => point[card.key])}
-
             />
           );
         })}
@@ -100,7 +119,6 @@ export function RepositoryStatsPanel({
         ) : (
           <PersistentECharts
             accessibleTitle="Repository Stats"
-            dataAlternative={false}
             chartId={repoStatsChartId(repositoryId)}
             series={STATS_SERIES}
             option={option}
@@ -108,35 +126,6 @@ export function RepositoryStatsPanel({
           />
         )}
       </ChartCard>
-      {history.points.length > 0 && (
-        <Card>
-          <h2 id={`stats-daily-${repositoryId}`} className="mb-3 font-medium">Daily totals</h2>
-          <div className="overflow-x-auto">
-            <table aria-labelledby={`stats-daily-${repositoryId}`} className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-muted-foreground">
-                  <th className="py-2 pr-4 font-medium">Date</th>
-                  <th className="py-2 pl-2 text-right font-medium">Stars</th>
-                  <th className="py-2 pl-2 text-right font-medium">Forks</th>
-                  <th className="py-2 pl-2 text-right font-medium">Watchers</th>
-                  <th className="py-2 pl-2 text-right font-medium">Contributors</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.date} className="border-t">
-                    <td className="whitespace-nowrap py-2 pr-4">{formatChartAxisDate(row.date)}</td>
-                    <td className="whitespace-nowrap py-2 pl-2 text-right tabular-nums">{formatNumber(row.stars)}</td>
-                    <td className="whitespace-nowrap py-2 pl-2 text-right tabular-nums">{formatNumber(row.forks)}</td>
-                    <td className="whitespace-nowrap py-2 pl-2 text-right tabular-nums">{formatNumber(row.watchers)}</td>
-                    <td className="whitespace-nowrap py-2 pl-2 text-right tabular-nums">{formatNumber(row.contributors)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
     </div>
   );
 }
