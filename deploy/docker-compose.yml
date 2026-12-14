@@ -8,7 +8,7 @@ x-logging: &default-logging
 
 services:
   postgres:
-    image: postgres:18.6
+    image: postgres:18.7
     restart: unless-stopped
     environment:
       POSTGRES_DB: repogrowth
@@ -140,7 +140,7 @@ services:
           memory: 1G
 
   caddy:
-    image: caddy:2.11.6-alpine
+    image: caddy:2.11.9-alpine
     restart: unless-stopped
     depends_on:
       - backend
