@@ -2,6 +2,7 @@ package com.kholodilin.collector.integration.credentials;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.CredentialLease;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
+import com.kholodilin.collector.model.BindingMissingException;
 import com.kholodilin.collector.model.CredentialMapping;
 import com.kholodilin.collector.model.CredentialProjectKey;
 import com.kholodilin.collector.model.CredentialSecret;
@@ -68,6 +69,8 @@ public final class CredentialCacheReader {
     } catch (CredentialVersionChangedException changed) {
       store.projects.asMap().remove(project, mapping);
       return null;
+    } catch (BindingMissingException missing) {
+      throw missing;
     } catch (RuntimeException failed) {
       store.projects.put(
           project,

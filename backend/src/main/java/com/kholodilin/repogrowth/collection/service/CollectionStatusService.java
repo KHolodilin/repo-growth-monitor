@@ -4,7 +4,9 @@ import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.collection.model.CollectionJob;
 import com.kholodilin.repogrowth.collection.model.CollectionRun;
+import com.kholodilin.repogrowth.collection.model.CollectionRunStatus;
 import com.kholodilin.repogrowth.collection.repository.CollectionJobJdbcRepository;
+import com.kholodilin.repogrowth.collection.repository.CollectionRequests;
 import com.kholodilin.repogrowth.collection.repository.CollectionRunJdbcRepository;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -26,6 +28,7 @@ public class CollectionStatusService {
   private final RepositoryService repositories;
   private final CollectionRunJdbcRepository runs;
   private final CollectionJobJdbcRepository jobs;
+  private final CollectionRequests requests;
 
   public CollectionStatusResponse status(String ownerLogin, Set<Long> manageableOwnerIds) {
     if (manageableOwnerIds.isEmpty()) {
@@ -58,19 +61,23 @@ public class CollectionStatusService {
     List<RepositoryStatus> rows = new ArrayList<>();
     for (Repository repository : tracked) {
       CollectionRun run = runByRepo.get(repository.id());
+      boolean active = !requests.activeRequest(repository.id()).isEmpty();
+      boolean liveRun =
+          run != null
+              && (run.status() == CollectionRunStatus.RUNNING
+                  || run.status() == CollectionRunStatus.PLANNED);
       List<JobStatus> jobStatuses =
-          run == null
+          run == null || (active && !liveRun)
               ? List.of()
               : jobsByRun.getOrDefault(run.id(), List.of()).stream()
                   .map(job ->
                       new JobStatus(job.jobType().name(), job.status().name(), job.errorMessage()))
                   .toList();
+      String collectionStatus =
+          active ? CollectionRunStatus.RUNNING.name() : (run == null ? null : run.status().name());
       rows.add(
           new RepositoryStatus(
-              repository.id(),
-              repository.fullName(),
-              run == null ? null : run.status().name(),
-              jobStatuses));
+              repository.id(), repository.fullName(), collectionStatus, jobStatuses));
     }
     return new CollectionStatusResponse(lastSync, rows);
   }

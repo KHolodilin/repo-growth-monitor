@@ -1,0 +1,9 @@
+databaseChangeLog:
+  - changeSet:
+      id: 035-collection-task-open-unique
+      author: rgm
+      changes:
+        - sqlFile:
+            path: 035-collection-task-open-unique.sql
+            relativeToChangelogFile: true
+            splitStatements: true

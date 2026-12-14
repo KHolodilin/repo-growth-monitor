@@ -67,3 +67,6 @@ databaseChangeLog:
       file: db/changelog/033-repository-publication-tabs.yaml
   - include:
       file: db/changelog/034-repository-language-snapshot.yaml
+  - include:
+      file: db/changelog/035-collection-task-open-unique.yaml
+

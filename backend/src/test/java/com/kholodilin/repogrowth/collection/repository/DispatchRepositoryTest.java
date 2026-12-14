@@ -96,4 +96,24 @@ class DispatchRepositoryTest {
         .thenReturn(List.of());
     assertThat(repo.acknowledge(claim, accepted)).isFalse();
   }
+
+  @Test
+  void expiredCloseUsesLatestTaskStatePerKey() {
+    DispatchClaim claim =
+        new DispatchClaim(1, "o", 1, "n", "http://n", "{}", REQUEST, JOB, ATTEMPT, DEADLINE, 1);
+    when(jdbc.queryForList(contains("FOR UPDATE OF r"), eq(Long.class), eq(JOB)))
+        .thenReturn(List.of(1L));
+    when(jdbc.queryForList(contains("collection_task WHERE public_id"), eq(Long.class), eq(JOB)))
+        .thenReturn(List.of(1L));
+    when(jdbc.queryForList(
+            contains("collector_dispatch WHERE id"), eq(Long.class), eq(1L), eq(1L), eq("o")))
+        .thenReturn(List.of(1L));
+    assertThat(repo.expired(claim)).isTrue();
+    verify(jdbc)
+        .update(
+            argThat((String sql) ->
+                sql.contains("DISTINCT ON (t.task_type, t.target_key)")
+                    && sql.contains("latest.state='CANCELLED'")),
+            eq(REQUEST));
+  }
 }

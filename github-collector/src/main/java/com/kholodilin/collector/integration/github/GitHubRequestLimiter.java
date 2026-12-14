@@ -2,6 +2,7 @@ package com.kholodilin.collector.integration.github;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
+import com.kholodilin.collector.model.BindingMissingException;
 import com.kholodilin.collector.model.CredentialUnavailableException;
 import com.kholodilin.collector.model.GitHubBudgetGrant;
 import com.kholodilin.collector.model.GitHubQuotaKey;
@@ -74,7 +75,9 @@ public final class GitHubRequestLimiter implements CredentialedGitHubRequest.Req
       GitHubPermitAcquirer.Acquired acquired =
           acquirer.acquire(current.origin(), current.job(), current.resource(), key);
       return activate(acquired.grant(), acquired.local());
-    } catch (GitHubRequestFailureException | CredentialUnavailableException denied) {
+    } catch (GitHubRequestFailureException
+        | CredentialUnavailableException
+        | BindingMissingException denied) {
       log.warn(
           "GitHub permit acquire denied origin={} resource={} credentialRef={} reason={}",
           current.origin(),

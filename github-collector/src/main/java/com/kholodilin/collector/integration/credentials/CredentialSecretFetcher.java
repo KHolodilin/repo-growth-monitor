@@ -4,6 +4,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.CredentialLease;
 import com.kholodilin.collector.contracts.CollectorProtocol.CredentialRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
+import com.kholodilin.collector.model.BindingMissingException;
 import com.kholodilin.collector.model.CredentialMapping;
 import com.kholodilin.collector.model.CredentialProjectKey;
 import com.kholodilin.collector.model.CredentialSecret;
@@ -30,6 +31,8 @@ public final class CredentialSecretFetcher {
       CredentialSecretKey key = key(project.origin(), secret.lease());
       store.secrets.put(key, secret);
       return new CredentialMapping(key, secret.until());
+    } catch (BindingMissingException missing) {
+      throw missing;
     } catch (RuntimeException error) {
       log.warn(
           "Credential secret load failed; backing off origin={} githubId={} reason={}",
@@ -52,6 +55,12 @@ public final class CredentialSecretFetcher {
       }
       store.requireAllowed(project);
       return new CredentialSecret(lease, until);
+    } catch (BindingMissingException missing) {
+      log.warn(
+          "Credential secret fetch denied origin={} githubId={} reason=binding number is missing",
+          project.origin(),
+          project.githubId());
+      throw missing;
     } catch (RuntimeException error) {
       log.warn(
           "Credential secret fetch denied origin={} githubId={} reason={}",

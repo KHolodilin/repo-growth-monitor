@@ -85,9 +85,13 @@ public class CollectorResultIngestionJdbcRepository {
   public void completeRequestIfIdle(Object requestId) {
     jdbc.update(
         """
-        UPDATE collection_request r SET state=CASE WHEN EXISTS(SELECT 1 FROM collection_task t WHERE t.request_id=r.id AND t.state='FAILED') THEN 'FAILED' WHEN EXISTS(SELECT 1 FROM collection_task t WHERE t.request_id=r.id AND t.state='CANCELLED') THEN 'CANCELLED' ELSE 'SUCCEEDED' END,completed_at=clock_timestamp()
-        WHERE r.id=? AND r.state='ACTIVE' AND NOT EXISTS(SELECT 1 FROM collection_task t WHERE t.request_id=r.id AND t.state IN ('READY','ACCEPTED','RUNNING','RETRY'))
-        """,
+        UPDATE collection_request r SET state=
+        """
+            + CollectionRequestCloseSql.IDLE_STATE
+            + """
+            ,completed_at=clock_timestamp()
+            WHERE r.id=? AND r.state='ACTIVE' AND NOT EXISTS(SELECT 1 FROM collection_task t WHERE t.request_id=r.id AND t.state IN ('READY','ACCEPTED','RUNNING','RETRY'))
+            """,
         requestId);
   }
 }

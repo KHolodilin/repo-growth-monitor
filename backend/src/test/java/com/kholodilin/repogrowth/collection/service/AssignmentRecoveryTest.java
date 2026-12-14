@@ -85,9 +85,17 @@ class AssignmentRecoveryTest {
     RecoverySettings policy =
         new RecoverySettings(
             true, Duration.ofMinutes(1), Duration.ofSeconds(30), Duration.ofMinutes(2), 3, 10, 3);
+    CollectionCredentialGate gate = mock(CollectionCredentialGate.class);
+    when(gate.vaultAvailable()).thenReturn(false);
     recovery =
         new AssignmentRecovery(
-            recoveryRepo, tx, settings, policy, json, mock(LegacyCollectionRunFinalizer.class));
+            recoveryRepo,
+            tx,
+            settings,
+            policy,
+            json,
+            mock(LegacyCollectionRunFinalizer.class),
+            gate);
     when(recoveryRepo.clockTimestamp()).thenReturn(NOW);
   }
 
@@ -163,7 +171,8 @@ class AssignmentRecoveryTest {
                 10,
                 3),
             json,
-            legacyRuns);
+            legacyRuns,
+            mock(CollectionCredentialGate.class));
     when(recoveryRepo.clockTimestamp()).thenReturn(NOW);
     when(recoveryRepo.lockActiveTask(JOB)).thenReturn(List.of(activeTask(ATTEMPT)));
     when(recoveryRepo.lockAttemptDispatch(ATTEMPT)).thenReturn(dispatchAttempt("node-a", 3));
@@ -179,6 +188,110 @@ class AssignmentRecoveryTest {
   }
 
   @Test
+  void reassignFailsWhenTheCurrentBindingIsMissing() {
+    CollectionCredentialGate gate = mock(CollectionCredentialGate.class);
+    when(gate.vaultAvailable()).thenReturn(true);
+    when(gate.scope(42L)).thenReturn(null);
+    recovery =
+        new AssignmentRecovery(
+            recoveryRepo,
+            tx,
+            new OrchestrationSettings(
+                true,
+                "default",
+                "rgm-results",
+                Duration.ofHours(1),
+                Duration.ofSeconds(30),
+                Duration.ofSeconds(5),
+                Duration.ofSeconds(2),
+                Duration.ofSeconds(5),
+                true,
+                List.of(
+                    new OrchestrationSettings.Node(
+                        "node-b",
+                        "default",
+                        URI.create("http://collector-b"),
+                        true,
+                        "service-token-01234567890123456789")),
+                List.of()),
+            new RecoverySettings(
+                true,
+                Duration.ofMinutes(1),
+                Duration.ofSeconds(30),
+                Duration.ofMinutes(2),
+                3,
+                10,
+                3),
+            json,
+            mock(LegacyCollectionRunFinalizer.class),
+            gate);
+    when(recoveryRepo.clockTimestamp()).thenReturn(NOW);
+    when(recoveryRepo.lockActiveTask(JOB)).thenReturn(List.of(activeTask(ATTEMPT)));
+    when(recoveryRepo.lockAttemptDispatch(ATTEMPT)).thenReturn(dispatchAttempt("node-a", 1));
+
+    var result = recovery.reassign(JOB, ATTEMPT, "node-b");
+
+    assertThat(result.changed()).isFalse();
+    assertThat(result.reason()).isEqualTo("STALE_BINDING");
+    verify(recoveryRepo).failAttempt(ATTEMPT);
+    verify(recoveryRepo).failTask(55L);
+    verify(recoveryRepo).blockDispatch(ATTEMPT, "STALE_BINDING");
+    verify(recoveryRepo, never()).insertAttempt(any(), anyLong(), anyInt(), anyLong());
+  }
+
+  @Test
+  void reassignWritesTheCurrentAuthorizationWhenTheBindingChanged() {
+    CollectionCredentialGate gate = mock(CollectionCredentialGate.class);
+    when(gate.vaultAvailable()).thenReturn(true);
+    AuthorizationScope current =
+        new AuthorizationScope(UUID.randomUUID().toString(), "github-main");
+    when(gate.scope(42L)).thenReturn(current);
+    recovery =
+        new AssignmentRecovery(
+            recoveryRepo,
+            tx,
+            new OrchestrationSettings(
+                true,
+                "default",
+                "rgm-results",
+                Duration.ofHours(1),
+                Duration.ofSeconds(30),
+                Duration.ofSeconds(5),
+                Duration.ofSeconds(2),
+                Duration.ofSeconds(5),
+                true,
+                List.of(
+                    new OrchestrationSettings.Node(
+                        "node-b",
+                        "default",
+                        URI.create("http://collector-b"),
+                        true,
+                        "service-token-01234567890123456789")),
+                List.of()),
+            new RecoverySettings(
+                true,
+                Duration.ofMinutes(1),
+                Duration.ofSeconds(30),
+                Duration.ofMinutes(2),
+                3,
+                10,
+                3),
+            json,
+            mock(LegacyCollectionRunFinalizer.class),
+            gate);
+    when(recoveryRepo.clockTimestamp()).thenReturn(NOW);
+    when(recoveryRepo.lockActiveTask(JOB)).thenReturn(List.of(activeTask(ATTEMPT)));
+    when(recoveryRepo.lockAttemptDispatch(ATTEMPT)).thenReturn(dispatchAttempt("node-a", 1));
+    when(recoveryRepo.upsertCollectorNode(eq("node-b"), eq("default"), anyString())).thenReturn(9L);
+
+    var result = recovery.reassign(JOB, ATTEMPT, "node-b");
+
+    assertThat(result.changed()).isTrue();
+    verify(recoveryRepo)
+        .setTaskAuthorization(UUID.fromString(current.context()), "github-main", 55L);
+  }
+
+  @Test
   void reassignmentRequiresEnabledTargetInTheSamePool() {
     when(recoveryRepo.lockActiveTask(JOB)).thenReturn(List.of(activeTask(ATTEMPT)));
     when(recoveryRepo.lockAttemptDispatch(ATTEMPT)).thenReturn(dispatchAttempt("node-a", 1));
@@ -189,7 +302,7 @@ class AssignmentRecoveryTest {
   }
 
   private RecoveryActiveTaskRow activeTask(UUID currentAttempt) {
-    return new RecoveryActiveTaskRow(55L, 88L, currentAttempt, "RUNNING");
+    return new RecoveryActiveTaskRow(55L, 88L, currentAttempt, "RUNNING", 42L, UUID.randomUUID());
   }
 
   private RecoveryAttemptDispatchRow dispatchAttempt(String nodeKey, int attemptNo) {

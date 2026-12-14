@@ -39,12 +39,15 @@ class AssignmentRecoveryJdbcRepositoryTest {
     when(rs.getLong("request_id")).thenReturn(2L);
     when(rs.getObject("current_attempt_id", UUID.class)).thenReturn(ATTEMPT);
     when(rs.getString("state")).thenReturn("RUNNING");
+    when(rs.getObject("repository_id")).thenReturn(42L);
+    UUID context = UUID.fromString("dddddddd-dddd-dddd-dddd-dddddddddddd");
+    when(rs.getObject("authorization_context", UUID.class)).thenReturn(context);
     when(jdbc.query(contains("r.state='ACTIVE'"), any(RowMapper.class), eq(JOB)))
         .thenAnswer(
             inv -> List.of(((RowMapper<RecoveryActiveTaskRow>) inv.getArgument(1)).mapRow(rs, 0)));
 
     assertThat(repo.lockActiveTask(JOB))
-        .containsExactly(new RecoveryActiveTaskRow(9L, 2L, ATTEMPT, "RUNNING"));
+        .containsExactly(new RecoveryActiveTaskRow(9L, 2L, ATTEMPT, "RUNNING", 42L, context));
   }
 
   @Test
@@ -63,5 +66,17 @@ class AssignmentRecoveryJdbcRepositoryTest {
     assertThat(repo.lockAttemptDispatch(ATTEMPT))
         .isEqualTo(
             new RecoveryAttemptDispatchRow("ASSIGNED", ASSIGNED, 2, "default", "node-a", "{}"));
+  }
+
+  @Test
+  void failRequestIfIdleUsesLatestTaskStatePerKey() {
+    repo.failRequestIfIdle(2L);
+    verify(jdbc)
+        .update(
+            argThat((String sql) ->
+                sql.contains("DISTINCT ON (t.task_type, t.target_key)")
+                    && sql.contains("latest.state='FAILED'")
+                    && !sql.contains("SET state='FAILED'")),
+            eq(2L));
   }
 }

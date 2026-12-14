@@ -2,6 +2,7 @@ package com.kholodilin.collector.integration.credentials;
 
 import com.kholodilin.collector.configuration.CollectorRestClientConfiguration;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
+import com.kholodilin.collector.model.BindingMissingException;
 import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.CredentialUnavailableException;
 import lombok.RequiredArgsConstructor;
@@ -41,12 +42,18 @@ public final class HttpCredentialResolver implements CredentialResolver {
           .contentType(MediaType.APPLICATION_JSON)
           .body(request)
           .exchange((sent, response) -> {
-            if (response.getStatusCode().value() != HttpStatus.OK.value())
-              throw new CredentialUnavailableException();
+            int status = response.getStatusCode().value();
+            if (status == HttpStatus.FORBIDDEN.value()
+                || status == HttpStatus.UNAUTHORIZED.value()) {
+              throw new BindingMissingException();
+            }
+            if (status != HttpStatus.OK.value()) throw new CredentialUnavailableException();
             var lease = response.bodyTo(CredentialLease.class);
             if (lease == null) throw new CredentialUnavailableException();
             return lease;
           });
+    } catch (BindingMissingException missing) {
+      throw missing;
     } catch (RuntimeException error) {
       throw new CredentialUnavailableException();
     }

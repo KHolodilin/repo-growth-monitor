@@ -8,6 +8,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.JobState;
 import com.kholodilin.collector.contracts.CollectorProtocol.ResultDelivery;
 import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
 import com.kholodilin.collector.logging.CollectorMdc;
+import com.kholodilin.collector.model.BindingMissingException;
 import com.kholodilin.collector.model.CollectionContext;
 import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.GitHubAuthenticationFailedException;
@@ -163,6 +164,17 @@ public final class JobPollExecutor {
       reject(lease, job, ErrorCode.PERMISSION_DENIED, live);
       return;
     }
+    if (failure instanceof BindingMissingException) {
+      log.warn(
+          "Collect cancelled, binding number is missing type={} repository={} publicId={} jobId={} attemptId={}",
+          job.type(),
+          repositoryGithubId(job),
+          lease.publicId(),
+          job.jobId(),
+          job.attemptId());
+      cancelMissingBinding(lease, job, live);
+      return;
+    }
     if (failure instanceof PayloadTooLarge) {
       finish(
           lease,
@@ -233,6 +245,35 @@ public final class JobPollExecutor {
             githubRetry.jitter());
     log.info("Collect technical retry failures={} delay={}", failures, wait);
     queue.retry(lease, clock.instant().plus(wait), true);
+  }
+
+  private void cancelMissingBinding(JobQueue.Lease lease, JobRequest job, AtomicBoolean live) {
+    if (!live.get()) {
+      return;
+    }
+    var delivery =
+        new ResultDelivery(
+            CollectorProtocol.VERSION,
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            lease.publicId(),
+            job.jobId(),
+            job.attemptId(),
+            job.type(),
+            repositoryGithubId(job),
+            JobState.FAILED,
+            null,
+            new Failure(
+                ErrorCode.PERMISSION_DENIED,
+                false,
+                "Collection cancelled: binding number is missing",
+                null));
+    queue.complete(
+        lease,
+        LocalJobState.CANCELLED,
+        delivery.resultId(),
+        delivery.eventId(),
+        json.writeValueAsString(delivery));
   }
 
   private void finish(JobQueue.Lease lease, JobRequest job, Failure failure, AtomicBoolean live) {

@@ -4,6 +4,8 @@ import com.kholodilin.repogrowth.collection.model.ActiveCollectionRequestRef;
 import com.kholodilin.repogrowth.collection.model.ActiveRequestScheduleRow;
 import com.kholodilin.repogrowth.collection.model.CancellableSearchTaskRow;
 import com.kholodilin.repogrowth.collection.model.ExistingCollectionRequest;
+import com.kholodilin.repogrowth.collection.model.LatestCollectionTask;
+import com.kholodilin.repogrowth.collection.model.OpenCollectionTask;
 import com.kholodilin.repogrowth.collection.model.RepositoryWithOwner;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -96,6 +98,10 @@ public interface CollectionRequests {
   Long upsertCollectorNode(String key, String pool, String endpoint);
 
   long countTasks(long requestId, String taskType, String targetKey);
+
+  Optional<LatestCollectionTask> latestTask(long requestId, String taskType, String targetKey);
+
+  List<OpenCollectionTask> openTasksForRepository(long repositoryId);
 
   List<ActiveRequestScheduleRow> activeRequest(long repositoryId);
 

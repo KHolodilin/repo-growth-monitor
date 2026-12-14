@@ -13,6 +13,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.RepositoryTarget;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.repogrowth.collection.model.CollectionTaskSpec;
 import com.kholodilin.repogrowth.collection.model.ExistingCollectionRequest;
+import com.kholodilin.repogrowth.collection.model.LatestCollectionTask;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.model.RepositoryWithOwner;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequests;
@@ -88,6 +89,7 @@ class CollectionRequestCreationTest {
     when(credentialGate.vaultAvailable()).thenReturn(true);
     when(credentialGate.scope(anyLong())).thenReturn(AUTH);
     when(credentialGate.discoveryScope(anyString())).thenReturn(AUTH);
+    when(requests.latestTask(anyLong(), anyString(), anyString())).thenReturn(Optional.empty());
     creation =
         new CollectionRequestCreation(
             requests,
@@ -158,7 +160,7 @@ class CollectionRequestCreationTest {
 
     assertThat(created.coalesced()).isTrue();
     assertThat(created.requestId()).isEqualTo(publicId);
-    verify(requests, times(6)).countTasks(eq(99L), anyString(), eq("repository"));
+    verify(requests, times(6)).latestTask(eq(99L), anyString(), eq("repository"));
     verify(requests, times(6))
         .insertTask(
             any(),
@@ -237,8 +239,65 @@ class CollectionRequestCreationTest {
   }
 
   @Test
+  void appendRequeuesFailedTasksWithTheCurrentBinding() {
+    UUID stale = UUID.randomUUID();
+    when(requests.latestTask(99L, TaskType.STATS.name(), "repository"))
+        .thenReturn(Optional.of(new LatestCollectionTask(3L, "FAILED", stale, stale)));
+    stubAppendChain();
+    creation.append(
+        99L,
+        REPOSITORY_ID,
+        new CollectionTaskSpec(TaskType.STATS, "repository", Parameters.repository(), DATE),
+        DATE);
+    verify(requests)
+        .insertTask(
+            any(),
+            eq(99L),
+            eq(REPOSITORY_ID),
+            eq(TaskType.STATS.name()),
+            eq("repository"),
+            anyString(),
+            anyString(),
+            anyLong(),
+            any());
+  }
+
+  @Test
+  void appendCancelsOpenTasksWhoseBindingNoLongerMatches() {
+    UUID staleAttempt = UUID.randomUUID();
+    UUID staleContext = UUID.randomUUID();
+    when(requests.latestTask(99L, TaskType.TRAFFIC.name(), "repository"))
+        .thenReturn(
+            Optional.of(new LatestCollectionTask(4L, "ACCEPTED", staleAttempt, staleContext)));
+    stubAppendChain();
+    creation.append(
+        99L,
+        REPOSITORY_ID,
+        new CollectionTaskSpec(TaskType.TRAFFIC, "repository", Parameters.repository(), DATE),
+        DATE);
+    verify(requests).cancelAttempt(staleAttempt);
+    verify(requests).blockDispatch(staleAttempt, "STALE_BINDING");
+    verify(requests).cancelTask(4L);
+    verify(requests)
+        .insertTask(
+            any(),
+            eq(99L),
+            eq(REPOSITORY_ID),
+            eq(TaskType.TRAFFIC.name()),
+            eq("repository"),
+            anyString(),
+            anyString(),
+            anyLong(),
+            any());
+  }
+
+  @Test
   void appendSkipsDuplicateTaskKeys() {
-    when(requests.countTasks(99L, TaskType.STATS.name(), "repository")).thenReturn(1L);
+    when(requests.latestTask(99L, TaskType.STATS.name(), "repository"))
+        .thenReturn(
+            Optional.of(
+                new LatestCollectionTask(
+                    1L, "SUCCEEDED", UUID.randomUUID(), UUID.fromString(AUTH.context()))));
     creation.append(
         99L,
         REPOSITORY_ID,
@@ -377,7 +436,8 @@ class CollectionRequestCreationTest {
 
   @Test
   void appendInsertsMissingTasksAndSetsAuthorization() {
-    when(requests.countTasks(99L, TaskType.TRAFFIC.name(), "repository")).thenReturn(0L);
+    when(requests.latestTask(99L, TaskType.TRAFFIC.name(), "repository"))
+        .thenReturn(Optional.empty());
     stubAppendChain();
     when(requests.insertTask(
             any(),
@@ -402,8 +462,54 @@ class CollectionRequestCreationTest {
   }
 
   @Test
+  void requeueActiveRepositorySkipsWhenNoActiveRequest() {
+    when(requests.activeRequest(REPOSITORY_ID)).thenReturn(List.of());
+    creation.requeueActiveRepository(REPOSITORY_ID);
+    verify(requests).advisoryLock(REPOSITORY_ID);
+    verify(requests, never()).lockRequest(anyLong());
+  }
+
+  @Test
+  void requeueActiveRepositorySkipsWhenTheLockedRequestIsIdle() {
+    when(requests.activeRequest(REPOSITORY_ID))
+        .thenReturn(
+            List.of(
+                new com.kholodilin.repogrowth.collection.model.ActiveRequestScheduleRow(
+                    99L, DATE)));
+    when(requests.lockRequestState(99L)).thenReturn("SUCCEEDED");
+    creation.requeueActiveRepository(REPOSITORY_ID);
+    verify(requests).lockRequest(99L);
+    verify(watchSync, never()).sync(REPOSITORY_ID);
+  }
+
+  @Test
+  void requeueActiveRepositoryAppendsDefaultWorkOnTheActiveRequest() {
+    when(requests.activeRequest(REPOSITORY_ID))
+        .thenReturn(
+            List.of(
+                new com.kholodilin.repogrowth.collection.model.ActiveRequestScheduleRow(
+                    99L, DATE)));
+    when(requests.lockRequestState(99L)).thenReturn("ACTIVE");
+    stubAppendChain();
+    creation.requeueActiveRepository(REPOSITORY_ID);
+    verify(watchSync).sync(REPOSITORY_ID);
+    verify(requests, times(6))
+        .insertTask(
+            any(),
+            eq(99L),
+            eq(REPOSITORY_ID),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyLong(),
+            any());
+  }
+
+  @Test
   void appendEmbedsGrowthEventSettingsForGrowthEventTasks() {
-    when(requests.countTasks(99L, TaskType.GROWTH_EVENTS.name(), "repository")).thenReturn(0L);
+    when(requests.latestTask(99L, TaskType.GROWTH_EVENTS.name(), "repository"))
+        .thenReturn(Optional.empty());
     stubAppendChain();
     creation.append(
         99L,
@@ -685,7 +791,6 @@ class CollectionRequestCreationTest {
             Instant.parse("2026-06-01T14:00:00Z"),
             AUTH);
     when(requests.firstDispatchPayload(99L)).thenReturn(json.writeValueAsString(parent));
-    when(requests.countTasks(eq(99L), anyString(), anyString())).thenReturn(0L);
     when(requests.nodeIdForAttempt(attempt)).thenReturn(7L);
     when(requests.insertTask(
             any(),

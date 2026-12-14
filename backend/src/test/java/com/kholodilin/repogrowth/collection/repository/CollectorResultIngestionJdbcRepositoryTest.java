@@ -80,4 +80,17 @@ class CollectorResultIngestionJdbcRepositoryTest {
     assertThat(repo.lockReceipts(ATTEMPT, event, UUID.randomUUID()))
         .containsExactly(new CollectorResultReceiptRow(event, ATTEMPT, "hash", "APPLIED"));
   }
+
+  @Test
+  void completeRequestIfIdleUsesLatestTaskStatePerKey() {
+    repo.completeRequestIfIdle(3L);
+    verify(jdbc)
+        .update(
+            argThat((String sql) ->
+                sql.contains("DISTINCT ON (t.task_type, t.target_key)")
+                    && sql.contains("latest.state='FAILED'")
+                    && sql.contains("latest.state='CANCELLED'")
+                    && !sql.contains("t.state='FAILED') THEN")),
+            eq(3L));
+  }
 }

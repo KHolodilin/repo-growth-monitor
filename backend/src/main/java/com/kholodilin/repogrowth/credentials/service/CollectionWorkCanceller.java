@@ -17,4 +17,11 @@ public interface CollectionWorkCanceller {
    * the caller's open transaction.
    */
   void cancelForOwnerRepositories(long ownerId);
+
+  /**
+   * Closes open tasks that still carry a superseded binding and, on an ACTIVE request, creates new
+   * tasks with the current context. Must run inside the caller's open transaction after the new
+   * binding is stored.
+   */
+  void replaceStaleRepositoryWork(long repositoryId);
 }

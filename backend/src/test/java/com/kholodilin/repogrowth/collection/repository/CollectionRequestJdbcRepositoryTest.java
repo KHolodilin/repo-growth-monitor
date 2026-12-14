@@ -6,6 +6,8 @@ import static org.mockito.Mockito.*;
 
 import com.kholodilin.repogrowth.collection.model.ActiveCollectionRequestRef;
 import com.kholodilin.repogrowth.collection.model.ExistingCollectionRequest;
+import com.kholodilin.repogrowth.collection.model.LatestCollectionTask;
+import com.kholodilin.repogrowth.collection.model.OpenCollectionTask;
 import com.kholodilin.repogrowth.collection.model.RepositoryWithOwner;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -177,5 +179,46 @@ class CollectionRequestJdbcRepositoryTest {
             eq("x")))
         .thenReturn(List.of());
     assertThat(repo.existingRequest(6L, "x")).isEmpty();
+  }
+
+  @Test
+  void latestTaskPrefersOpenRowsAndMapsAuthorization() throws Exception {
+    UUID context = UUID.fromString("dddddddd-dddd-dddd-dddd-dddddddddddd");
+    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+    when(rs.getLong("id")).thenReturn(4L);
+    when(rs.getString("state")).thenReturn("ACCEPTED");
+    when(rs.getObject("current_attempt_id", UUID.class)).thenReturn(ATTEMPT);
+    when(rs.getObject("authorization_context", UUID.class)).thenReturn(context);
+    when(jdbc.query(
+            contains("ORDER BY CASE WHEN state IN"),
+            any(RowMapper.class),
+            eq(99L),
+            eq("TRAFFIC"),
+            eq("repository")))
+        .thenAnswer(
+            inv -> List.of(((RowMapper<LatestCollectionTask>) inv.getArgument(1)).mapRow(rs, 0)));
+    assertThat(repo.latestTask(99L, "TRAFFIC", "repository"))
+        .contains(new LatestCollectionTask(4L, "ACCEPTED", ATTEMPT, context));
+
+    when(jdbc.query(
+            contains("ORDER BY CASE WHEN state IN"),
+            any(RowMapper.class),
+            eq(100L),
+            eq("STATS"),
+            eq("repository")))
+        .thenReturn(List.of());
+    assertThat(repo.latestTask(100L, "STATS", "repository")).isEmpty();
+  }
+
+  @Test
+  void openTasksForRepositoryMapsAttemptIds() throws Exception {
+    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+    when(rs.getLong("id")).thenReturn(11L);
+    when(rs.getObject("current_attempt_id", UUID.class)).thenReturn(ATTEMPT);
+    when(jdbc.query(contains("FROM collection_task"), any(RowMapper.class), eq(8L)))
+        .thenAnswer(
+            inv -> List.of(((RowMapper<OpenCollectionTask>) inv.getArgument(1)).mapRow(rs, 0)));
+    assertThat(repo.openTasksForRepository(8L))
+        .containsExactly(new OpenCollectionTask(11L, ATTEMPT));
   }
 }

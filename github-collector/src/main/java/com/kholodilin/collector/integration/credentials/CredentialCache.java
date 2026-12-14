@@ -2,6 +2,7 @@ package com.kholodilin.collector.integration.credentials;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.CredentialLease;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
+import com.kholodilin.collector.model.BindingMissingException;
 import com.kholodilin.collector.model.CredentialContextKey;
 import com.kholodilin.collector.model.CredentialProjectKey;
 import com.kholodilin.collector.model.CredentialSecretKey;
@@ -52,6 +53,13 @@ public final class CredentialCache {
           job.jobId(),
           job.attemptId());
       throw denied;
+    } catch (BindingMissingException missing) {
+      log.warn(
+          "Credential get cancelled, binding number is missing origin={} jobId={} attemptId={}",
+          origin,
+          job.jobId(),
+          job.attemptId());
+      throw missing;
     } catch (RuntimeException error) {
       log.error(
           "Credential get failed origin={} jobId={} attemptId={}",

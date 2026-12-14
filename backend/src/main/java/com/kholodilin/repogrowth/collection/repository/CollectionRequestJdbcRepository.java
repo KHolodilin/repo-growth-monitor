@@ -4,6 +4,8 @@ import com.kholodilin.repogrowth.collection.model.ActiveCollectionRequestRef;
 import com.kholodilin.repogrowth.collection.model.ActiveRequestScheduleRow;
 import com.kholodilin.repogrowth.collection.model.CancellableSearchTaskRow;
 import com.kholodilin.repogrowth.collection.model.ExistingCollectionRequest;
+import com.kholodilin.repogrowth.collection.model.LatestCollectionTask;
+import com.kholodilin.repogrowth.collection.model.OpenCollectionTask;
 import com.kholodilin.repogrowth.collection.model.RepositoryWithOwner;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -289,6 +291,44 @@ public class CollectionRequestJdbcRepository implements CollectionRequests {
         requestId,
         taskType,
         targetKey);
+  }
+
+  public Optional<LatestCollectionTask> latestTask(
+      long requestId, String taskType, String targetKey) {
+    return jdbc
+        .query(
+            """
+            SELECT id, state, current_attempt_id, authorization_context
+            FROM collection_task
+            WHERE request_id=? AND task_type=? AND target_key=?
+            ORDER BY CASE WHEN state IN ('READY','ACCEPTED','RUNNING','RETRY') THEN 0 ELSE 1 END, id DESC
+            LIMIT 1
+            FOR UPDATE
+            """,
+            (rs, rowNum) ->
+                new LatestCollectionTask(
+                    rs.getLong("id"),
+                    rs.getString("state"),
+                    rs.getObject("current_attempt_id", UUID.class),
+                    rs.getObject("authorization_context", UUID.class)),
+            requestId,
+            taskType,
+            targetKey)
+        .stream()
+        .findFirst();
+  }
+
+  public List<OpenCollectionTask> openTasksForRepository(long repositoryId) {
+    return jdbc.query(
+        """
+        SELECT id, current_attempt_id FROM collection_task
+        WHERE repository_id=? AND state IN ('READY','ACCEPTED','RUNNING','RETRY')
+        FOR UPDATE
+        """,
+        (rs, rowNum) ->
+            new OpenCollectionTask(
+                rs.getLong("id"), rs.getObject("current_attempt_id", UUID.class)),
+        repositoryId);
   }
 
   public List<ActiveRequestScheduleRow> activeRequest(long repositoryId) {

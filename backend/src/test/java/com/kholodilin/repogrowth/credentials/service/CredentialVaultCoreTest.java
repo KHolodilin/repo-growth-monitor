@@ -135,9 +135,43 @@ class CredentialVaultCoreTest {
         .hasMessageContaining("Active credential");
 
     when(credentials.activeCredentialIdByRef("owner-7")).thenReturn(Optional.of(99L));
+    when(credentials.activeRepositoryBinding(42L)).thenReturn(List.of());
     AuthorizationScope bound = vault.bind(42L, "owner-7");
     assertThat(bound.credentialRef()).isEqualTo("owner-7");
     verify(credentials).upsertRepositoryBinding(eq(42L), eq(99L), any(UUID.class));
+    verify(collectionWork, never()).replaceStaleRepositoryWork(42L);
+  }
+
+  @Test
+  void bindKeepsContextWhenTheCredentialRefIsUnchanged() {
+    UUID context = UUID.fromString("11111111-1111-1111-1111-111111111111");
+    when(credentials.repositoryExistsForUpdate(42L)).thenReturn(true);
+    when(credentials.activeCredentialIdByRef("owner-7")).thenReturn(Optional.of(99L));
+    when(credentials.activeRepositoryBinding(42L))
+        .thenReturn(List.of(new RepositoryCredentialBinding(context, "owner-7")));
+
+    AuthorizationScope kept = vault.bind(42L, "owner-7");
+
+    assertThat(kept.context()).isEqualTo(context.toString());
+    assertThat(kept.credentialRef()).isEqualTo("owner-7");
+    verify(credentials, never()).upsertRepositoryBinding(eq(42L), eq(99L), any(UUID.class));
+    verify(collectionWork, never()).replaceStaleRepositoryWork(42L);
+  }
+
+  @Test
+  void bindRotatesContextAndRequeuesWhenTheCredentialRefChanges() {
+    UUID previous = UUID.fromString("11111111-1111-1111-1111-111111111111");
+    when(credentials.repositoryExistsForUpdate(42L)).thenReturn(true);
+    when(credentials.activeCredentialIdByRef("owner-8")).thenReturn(Optional.of(100L));
+    when(credentials.activeRepositoryBinding(42L))
+        .thenReturn(List.of(new RepositoryCredentialBinding(previous, "owner-7")));
+
+    AuthorizationScope rebound = vault.bind(42L, "owner-8");
+
+    assertThat(rebound.credentialRef()).isEqualTo("owner-8");
+    assertThat(rebound.context()).isNotEqualTo(previous.toString());
+    verify(credentials).upsertRepositoryBinding(eq(42L), eq(100L), any(UUID.class));
+    verify(collectionWork).replaceStaleRepositoryWork(42L);
   }
 
   @Test

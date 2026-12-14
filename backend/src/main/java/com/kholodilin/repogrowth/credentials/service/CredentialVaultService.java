@@ -67,10 +67,22 @@ public class CredentialVaultService implements CredentialVault {
           credentials
               .activeCredentialIdByRef(ref)
               .orElseThrow(() -> ApiException.notFound("Active credential not found"));
-      UUID context = UUID.randomUUID();
-      credentials.upsertRepositoryBinding(repositoryId, credentialId, context);
-      return new AuthorizationScope(context.toString(), ref);
+      return bindOrKeep(repositoryId, credentialId, ref);
     });
+  }
+
+  private AuthorizationScope bindOrKeep(long repositoryId, long credentialId, String ref) {
+    var existing = credentials.activeRepositoryBinding(repositoryId);
+    if (!existing.isEmpty() && ref.equals(existing.getFirst().ref())) {
+      return new AuthorizationScope(existing.getFirst().authorizationContext().toString(), ref);
+    }
+    boolean changed = !existing.isEmpty();
+    UUID context = UUID.randomUUID();
+    credentials.upsertRepositoryBinding(repositoryId, credentialId, context);
+    if (changed) {
+      collectionWork.replaceStaleRepositoryWork(repositoryId);
+    }
+    return new AuthorizationScope(context.toString(), ref);
   }
 
   @Override
@@ -188,8 +200,7 @@ public class CredentialVaultService implements CredentialVault {
             .orElseThrow(() -> ApiException.notFound("Active credential not found"));
     for (Long repositoryId : credentials.repositoryIdsForOwner(ownerId)) {
       if (!credentials.repositoryExistsForUpdate(repositoryId)) continue;
-      UUID context = UUID.randomUUID();
-      credentials.upsertRepositoryBinding(repositoryId, credentialId, context);
+      bindOrKeep(repositoryId, credentialId, ref);
     }
   }
 

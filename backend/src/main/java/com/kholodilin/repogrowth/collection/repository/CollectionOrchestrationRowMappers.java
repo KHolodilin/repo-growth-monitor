@@ -72,7 +72,9 @@ final class CollectionOrchestrationRowMappers {
               rs.getLong("id"),
               rs.getLong("request_id"),
               rs.getObject("current_attempt_id", UUID.class),
-              rs.getString("state"));
+              rs.getString("state"),
+              (Long) rs.getObject("repository_id"),
+              rs.getObject("authorization_context", UUID.class));
 
   static final RowMapper<RecoveryAttemptDispatchRow> RECOVERY_ATTEMPT_DISPATCH =
       (rs, rowNum) ->

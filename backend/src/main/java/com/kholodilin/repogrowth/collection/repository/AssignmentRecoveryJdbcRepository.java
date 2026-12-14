@@ -65,7 +65,13 @@ public class AssignmentRecoveryJdbcRepository {
 
   public void failRequestIfIdle(Object requestId) {
     jdbc.update(
-        "UPDATE collection_request r SET state='FAILED',completed_at=clock_timestamp() WHERE r.id=? AND NOT EXISTS(SELECT 1 FROM collection_task t WHERE t.request_id=r.id AND t.state IN ('READY','ACCEPTED','RUNNING','RETRY'))",
+        """
+        UPDATE collection_request r SET state=
+        """
+            + CollectionRequestCloseSql.IDLE_STATE
+            + """
+            ,completed_at=clock_timestamp() WHERE r.id=? AND NOT EXISTS(SELECT 1 FROM collection_task t WHERE t.request_id=r.id AND t.state IN ('READY','ACCEPTED','RUNNING','RETRY'))
+            """,
         requestId);
   }
 
@@ -105,6 +111,14 @@ public class AssignmentRecoveryJdbcRepository {
     jdbc.update(
         "UPDATE collection_task SET current_attempt_id=?,state='READY',completed_at=NULL WHERE id=?",
         attemptId,
+        taskId);
+  }
+
+  public void setTaskAuthorization(UUID context, String credentialRef, Object taskId) {
+    jdbc.update(
+        "UPDATE collection_task SET authorization_context=?::uuid,credential_ref=? WHERE id=?",
+        context,
+        credentialRef,
         taskId);
   }
 

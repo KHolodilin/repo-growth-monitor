@@ -1,8 +1,10 @@
 package com.kholodilin.repogrowth.collection.service;
 
+import com.kholodilin.collector.contracts.CollectorProtocol.AuthorizationScope;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
+import com.kholodilin.repogrowth.collection.model.RecoveryActiveTaskRow;
 import com.kholodilin.repogrowth.collection.model.RecoveryAttemptDispatchRow;
 import com.kholodilin.repogrowth.collection.model.RecoverySettings;
 import com.kholodilin.repogrowth.collection.repository.AssignmentRecoveryJdbcRepository;
@@ -30,6 +32,7 @@ public class AssignmentRecovery {
   private final RecoverySettings recoverySettings;
   private final JsonMapper json;
   private final LegacyCollectionRunFinalizer legacyRuns;
+  private final CollectionCredentialGate credentialGate;
 
   public Reassigned reassign(UUID jobId, UUID expectedAttempt, String targetNode) {
     return tx.execute(status -> {
@@ -75,6 +78,14 @@ public class AssignmentRecovery {
           recovery.upsertCollectorNode(
               target.key(), target.pool(), OrchestrationSettings.endpoint(target));
       JobRequest original = json.readValue(prior.payloadJson(), JobRequest.class);
+      AuthorizationScope authorization = currentAuthorization(task, original);
+      if (original.authorization() != null && authorization == null) {
+        recovery.failAttempt(expectedAttempt);
+        recovery.failTask(task.id());
+        recovery.blockDispatch(expectedAttempt, "STALE_BINDING");
+        recovery.failRequestIfIdle(task.requestId());
+        return new Reassigned(false, jobId, expectedAttempt, "STALE_BINDING");
+      }
       UUID next = UUID.randomUUID();
       Instant deadline =
           now.plus(settings.jobTimeout()).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
@@ -91,7 +102,13 @@ public class AssignmentRecovery {
               original.parameters(),
               original.destinationRef(),
               deadline,
-              original.authorization());
+              authorization);
+      if (authorization != null
+          && (original.authorization() == null
+              || !authorization.context().equals(original.authorization().context()))) {
+        recovery.setTaskAuthorization(
+            UUID.fromString(authorization.context()), authorization.credentialRef(), task.id());
+      }
       recovery.supersedeAttempt(expectedAttempt, now);
       recovery.blockDispatchSuperseded(expectedAttempt, OrchestrationStates.LAST_ERROR_SUPERSEDED);
       recovery.insertAttempt(next, task.id(), number + 1, nodeId);
@@ -103,5 +120,16 @@ public class AssignmentRecovery {
           deadline);
       return new Reassigned(true, jobId, next, OrchestrationStates.REASON_REASSIGNED);
     });
+  }
+
+  private AuthorizationScope currentAuthorization(RecoveryActiveTaskRow task, JobRequest original) {
+    if (task.repositoryId() == null || !credentialGate.vaultAvailable()) {
+      return original.authorization();
+    }
+    try {
+      return credentialGate.scope(task.repositoryId());
+    } catch (RuntimeException unavailable) {
+      return null;
+    }
   }
 }

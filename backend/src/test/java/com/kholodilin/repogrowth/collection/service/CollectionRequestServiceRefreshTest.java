@@ -451,7 +451,7 @@ class CollectionRequestServiceRefreshTest {
             12L, REPOSITORY_ID, "q", "stars:>1", true, 30, Instant.EPOCH, Instant.EPOCH);
     when(searchQueries.listByRepository(REPOSITORY_ID)).thenReturn(List.of(query));
     when(requests.needsStarsRepair(12L, tip)).thenReturn(true);
-    when(requests.countTasks(eq(77L), anyString(), anyString())).thenReturn(0L);
+    when(requests.latestTask(eq(77L), anyString(), anyString())).thenReturn(Optional.empty());
     when(requests.firstDispatchPayload(77L)).thenReturn(json.writeValueAsString(parentEnvelope()));
     when(requests.nodeIdForAttempt(any())).thenReturn(3L);
     when(requests.insertTask(

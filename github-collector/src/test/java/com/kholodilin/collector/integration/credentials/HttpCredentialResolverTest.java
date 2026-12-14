@@ -90,6 +90,21 @@ class HttpCredentialResolverTest {
                           properties.connectTimeout(), properties.readTimeout()))
                   .resolve("untrusted", request))
           .isInstanceOf(CredentialUnavailableException.class);
+      server.createContext(
+          "/denied/internal/v1/credentials/resolve",
+          exchange -> {
+            exchange.sendResponseHeaders(403, -1);
+            exchange.close();
+          });
+      var denied = settings(URI.create(endpoint + "/denied"), serviceToken);
+      assertThatThrownBy(() ->
+              new HttpCredentialResolver(
+                      denied,
+                      com.kholodilin.collector.configuration.NoRedirectRestClient.create(
+                          denied.connectTimeout(), denied.readTimeout()))
+                  .resolve("rgm", request))
+          .isInstanceOf(com.kholodilin.collector.model.BindingMissingException.class)
+          .hasMessageContaining("binding number is missing");
     } finally {
       server.stop(0);
     }

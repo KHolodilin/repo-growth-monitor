@@ -165,6 +165,19 @@ class JobExecutionServiceTest {
   }
 
   @Test
+  void missingBindingCancelsWithoutBoundedRetry() {
+    when(collector.collect(any(CollectionContext.class), eq(job)))
+        .thenThrow(new BindingMissingException());
+    try (var executor = execution()) {
+      executor.poll("worker");
+    }
+    var payload = ArgumentCaptor.forClass(String.class);
+    verify(queue).complete(eq(lease), eq(LocalJobState.CANCELLED), any(), any(), payload.capture());
+    verify(queue, never()).retry(any(), any(), anyBoolean());
+    assertThat(payload.getValue()).contains("binding number is missing");
+  }
+
+  @Test
   void technicalFailuresUseBoundedRetriesAndSanitizedPayloads() {
     when(collector.collect(any(CollectionContext.class), eq(job)))
         .thenThrow(new RuntimeException("secret-must-not-be-saved"));

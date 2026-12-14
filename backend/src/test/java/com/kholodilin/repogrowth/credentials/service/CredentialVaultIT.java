@@ -184,7 +184,12 @@ class CredentialVaultIT extends AbstractPostgresTest {
     vault.revoke("github-main");
     resolve(credentialRequest(job), NODE_A, 403);
     vault.rotate("github-main", "github-secret-v3", null);
-    vault.bind(repositoryId, "github-main");
+    var kept = vault.bind(repositoryId, "github-main");
+    assertThat(kept.context()).isEqualTo(job.authorization().context());
+    var restored = vault.resolve("node-a", credentialRequest(job));
+    assertThat(restored.token()).isEqualTo("github-secret-v3");
+    vault.rotate("other", "another-token", null);
+    vault.bind(repositoryId, "other");
     resolve(credentialRequest(job), NODE_A, 403);
   }
 

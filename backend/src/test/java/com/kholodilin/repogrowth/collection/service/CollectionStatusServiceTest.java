@@ -1,6 +1,7 @@
 package com.kholodilin.repogrowth.collection.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -12,6 +13,7 @@ import com.kholodilin.repogrowth.collection.model.CollectionJobType;
 import com.kholodilin.repogrowth.collection.model.CollectionRun;
 import com.kholodilin.repogrowth.collection.model.CollectionRunStatus;
 import com.kholodilin.repogrowth.collection.repository.CollectionJobJdbcRepository;
+import com.kholodilin.repogrowth.collection.repository.CollectionRequests;
 import com.kholodilin.repogrowth.collection.repository.CollectionRunJdbcRepository;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -29,6 +31,7 @@ class CollectionStatusServiceTest {
   @Mock RepositoryService repositories;
   @Mock CollectionRunJdbcRepository runs;
   @Mock CollectionJobJdbcRepository jobs;
+  @Mock CollectionRequests requests;
 
   CollectionStatusService service;
   Repository publicRepo;
@@ -36,7 +39,10 @@ class CollectionStatusServiceTest {
 
   @BeforeEach
   void setUp() {
-    service = new CollectionStatusService(repositories, runs, jobs);
+    service = new CollectionStatusService(repositories, runs, jobs, requests);
+    lenient()
+        .when(requests.activeRequest(org.mockito.ArgumentMatchers.anyLong()))
+        .thenReturn(List.of());
     Instant now = Instant.parse("2026-11-10T06:00:00Z");
     publicRepo =
         new Repository(
@@ -233,5 +239,65 @@ class CollectionStatusServiceTest {
         .containsExactly("northstar/pulse", "quasar/beacon");
     assertThat(service.status("atlas", Set.of(10L, 11L)))
         .isEqualTo(service.status("atlas", Set.of()));
+  }
+
+  @Test
+  void activeCollectionRequestSurfacesAsRunningEvenWhenTheLatestRunFinished() {
+    Instant sync = Instant.parse("2026-11-10T05:00:00Z");
+    LocalDate day = LocalDate.of(2026, 11, 10);
+    when(repositories.tracked()).thenReturn(List.of(publicRepo));
+    when(runs.latestPerTrackedRepository())
+        .thenReturn(
+            List.of(
+                new CollectionRun(9L, 13L, day, CollectionRunStatus.PARTIAL, 1, 5, 0, sync, sync)));
+    when(runs.latestCompletedAt(Set.of(13L))).thenReturn(sync);
+    when(jobs.findByRunIds(List.of(9L))).thenReturn(List.of());
+    when(requests.activeRequest(13L))
+        .thenReturn(
+            List.of(
+                new com.kholodilin.repogrowth.collection.model.ActiveRequestScheduleRow(99L, day)));
+
+    var status = service.status(null, Set.of(1L));
+    assertThat(status.repositories()).hasSize(1);
+    assertThat(status.repositories().getFirst().collectionStatus()).isEqualTo("RUNNING");
+  }
+
+  @Test
+  void activeRequestHidesFinishedRunFailuresUntilTheNewRunStarts() {
+    Instant sync = Instant.parse("2026-11-10T05:00:00Z");
+    LocalDate day = LocalDate.of(2026, 11, 10);
+    when(repositories.tracked()).thenReturn(List.of(publicRepo));
+    when(runs.latestPerTrackedRepository())
+        .thenReturn(
+            List.of(
+                new CollectionRun(9L, 13L, day, CollectionRunStatus.PARTIAL, 1, 5, 0, sync, sync)));
+    when(runs.latestCompletedAt(Set.of(13L))).thenReturn(sync);
+    when(jobs.findByRunIds(List.of(9L)))
+        .thenReturn(
+            List.of(
+                new CollectionJob(
+                    1L,
+                    9L,
+                    13L,
+                    CollectionJobType.TRAFFIC,
+                    day,
+                    CollectionJobStatus.FAILED,
+                    1,
+                    null,
+                    null,
+                    null,
+                    sync,
+                    sync,
+                    "SOURCE_UNAVAILABLE",
+                    "Collection failed after bounded retries")));
+    when(requests.activeRequest(13L))
+        .thenReturn(
+            List.of(
+                new com.kholodilin.repogrowth.collection.model.ActiveRequestScheduleRow(99L, day)));
+
+    var status = service.status(null, Set.of(1L));
+    assertThat(status.repositories()).hasSize(1);
+    assertThat(status.repositories().getFirst().collectionStatus()).isEqualTo("RUNNING");
+    assertThat(status.repositories().getFirst().jobs()).isEmpty();
   }
 }

@@ -155,9 +155,13 @@ public class DispatchRepository {
               claim.id());
           jdbc.update(
               """
-              UPDATE collection_request r SET state=CASE WHEN EXISTS(SELECT 1 FROM collection_task t WHERE t.request_id=r.id AND t.state='FAILED') THEN 'FAILED' ELSE 'SUCCEEDED' END,completed_at=clock_timestamp()
-              WHERE r.public_id=? AND r.state='ACTIVE' AND NOT EXISTS(SELECT 1 FROM collection_task t WHERE t.request_id=r.id AND t.state IN ('READY','ACCEPTED','RUNNING','RETRY'))
-              """,
+              UPDATE collection_request r SET state=
+              """
+                  + CollectionRequestCloseSql.IDLE_STATE
+                  + """
+                  ,completed_at=clock_timestamp()
+                  WHERE r.public_id=? AND r.state='ACTIVE' AND NOT EXISTS(SELECT 1 FROM collection_task t WHERE t.request_id=r.id AND t.state IN ('READY','ACCEPTED','RUNNING','RETRY'))
+                  """,
               claim.requestId());
           return true;
         }));

@@ -51,8 +51,9 @@ public class CollectorHistoryApplier {
     if (applyAccessCheck(task, job, result)) {
       return;
     }
-    if (result.status() == JobState.FAILED && job.type() == TaskType.DISCOVER_REPOSITORIES) return;
-    if (result.status() == JobState.FAILED) {
+    if ((result.status() == JobState.FAILED || result.status() == JobState.CANCELLED)
+        && job.type() == TaskType.DISCOVER_REPOSITORIES) return;
+    if (result.status() == JobState.FAILED || result.status() == JobState.CANCELLED) {
       applyFailure(taskId, repositoryId, job, result);
       return;
     }

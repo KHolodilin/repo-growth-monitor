@@ -4,7 +4,9 @@ import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.collection.model.CollectionTaskSpec;
 import com.kholodilin.repogrowth.collection.model.ExistingCollectionRequest;
+import com.kholodilin.repogrowth.collection.model.LatestCollectionTask;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
+import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
 import com.kholodilin.repogrowth.collection.model.RepositoryWithOwner;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequests;
 import com.kholodilin.repogrowth.collection.service.CollectionRequestService.Created;
@@ -446,8 +448,69 @@ public class CollectionRequestCreation {
     return new AssignedNode(id, node);
   }
 
+  public void requeueActiveRepository(long repositoryId) {
+    requests.advisoryLock(repositoryId);
+    var active = requests.activeRequest(repositoryId);
+    if (active.isEmpty()) {
+      return;
+    }
+    long request = active.getFirst().id();
+    requests.lockRequest(request);
+    if (!"ACTIVE".equals(requests.lockRequestState(request))) {
+      return;
+    }
+    LocalDate date = active.getFirst().businessDate();
+    watchSync.sync(repositoryId);
+    for (var type :
+        List.of(
+            TaskType.STATS,
+            TaskType.TRAFFIC,
+            TaskType.REFERRERS,
+            TaskType.POPULAR_PATHS,
+            TaskType.GROWTH_EVENTS,
+            TaskType.LANGUAGES))
+      append(
+          request,
+          repositoryId,
+          new CollectionTaskSpec(type, "repository", Parameters.repository(), date),
+          date);
+    for (var query : searchQueries.listByRepository(repositoryId))
+      if (query.enabled())
+        append(
+            request,
+            repositoryId,
+            datedSearchSpec(query.id(), searchParameters(query), date, date),
+            date);
+    for (var watch : watchSync.listByRepository(repositoryId))
+      if (watch.enabled())
+        append(
+            request,
+            repositoryId,
+            new CollectionTaskSpec(
+                TaskType.TOPIC_WATCH,
+                "watch:" + watch.id(),
+                new Parameters(
+                    watch.searchQuery(),
+                    watch.topic(),
+                    watch.language(),
+                    watch.resultLimit(),
+                    watch.sort(),
+                    watch.sortOrder(),
+                    topicsPublic(watch.repositoryId())),
+                date),
+            date);
+  }
+
   public void append(long request, long repository, CollectionTaskSpec spec, LocalDate date) {
-    if (requests.countTasks(request, spec.type().name(), spec.key()) > 0) return;
+    var existing = requests.latestTask(request, spec.type().name(), spec.key());
+    if (existing.isPresent() && skipExisting(existing.get(), credentialGate.scope(repository))) {
+      return;
+    }
+    if (existing.isPresent() && OrchestrationStates.OPEN_TASK.contains(existing.get().state())) {
+      requests.cancelAttempt(existing.get().currentAttemptId());
+      requests.blockDispatch(existing.get().currentAttemptId(), "STALE_BINDING");
+      requests.cancelTask(existing.get().id());
+    }
     var parent = json.readValue(requests.firstDispatchPayload(request), JobRequest.class);
     var authority = credentialGate.scope(repository);
     var taskId = UUID.randomUUID();
@@ -495,6 +558,20 @@ public class CollectionRequestCreation {
     requests.insertAttempt(attemptId, task, node);
     requests.insertDispatchForNode(
         attemptId, node, json.writeValueAsString(envelope), envelope.deadlineAt());
+  }
+
+  private static boolean skipExisting(LatestCollectionTask existing, AuthorizationScope authority) {
+    if ("SUCCEEDED".equals(existing.state())) {
+      return true;
+    }
+    if (!OrchestrationStates.OPEN_TASK.contains(existing.state())) {
+      return false;
+    }
+    if (authority == null) {
+      return existing.authorizationContext() == null;
+    }
+    return existing.authorizationContext() != null
+        && authority.context().equals(existing.authorizationContext().toString());
   }
 
   CollectionTaskSpec datedSearchSpec(
