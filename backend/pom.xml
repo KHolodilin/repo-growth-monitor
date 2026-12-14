@@ -19,7 +19,7 @@
 
     <properties>
         <java.version>25</java.version>
-        <springdoc.version>3.2.0</springdoc.version>
+        <springdoc.version>3.2.1</springdoc.version>
         <!--
           springdoc-openapi 3.2.0 still pulls org.webjars:swagger-ui:5.34.0 (bundled
           DOMPurify 3.4.16: CVE-2026-116802/803/804). 5.34.1 ships DOMPurify 3.4.17.
