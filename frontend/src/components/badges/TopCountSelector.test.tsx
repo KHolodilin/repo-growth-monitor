@@ -102,7 +102,9 @@ describe("LanguagesOptions", () => {
     await user.click(screen.getByRole("button", { name: "3" }));
     await user.click(screen.getByRole("button", { name: "5" }));
     await user.click(screen.getByRole("button", { name: "10" }));
-    expect(onCount.mock.calls.map((call) => call[0])).toEqual([3, 5, 10]);
+    expect(onCount).toHaveBeenNthCalledWith(1, 3);
+    expect(onCount).toHaveBeenNthCalledWith(2, 5);
+    expect(onCount).toHaveBeenNthCalledWith(3, 10);
     unmount();
   });
 });
