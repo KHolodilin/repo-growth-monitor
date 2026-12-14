@@ -153,8 +153,10 @@ class CredentialCacheReaderGapsTest {
   @Test
   void blankOriginAndExpiredDeadlineAreRejected() {
     JobRequest job = job("ctx");
-    assertThatThrownBy(() -> cache.get(" ", job)).isInstanceOf(CredentialUnavailableException.class);
-    assertThatThrownBy(() -> cache.get(null, job)).isInstanceOf(CredentialUnavailableException.class);
+    assertThatThrownBy(() -> cache.get(" ", job))
+        .isInstanceOf(CredentialUnavailableException.class);
+    assertThatThrownBy(() -> cache.get(null, job))
+        .isInstanceOf(CredentialUnavailableException.class);
     JobRequest expired =
         new JobRequest(
             VERSION,

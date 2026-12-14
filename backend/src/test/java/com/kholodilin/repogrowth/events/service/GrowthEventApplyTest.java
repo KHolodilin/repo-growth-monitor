@@ -66,7 +66,9 @@ class GrowthEventApplyTest {
     verify(events, org.mockito.Mockito.atLeastOnce()).insertIgnore(eq(7L), any());
     verify(events)
         .pullEventAtBack(
-            7L, GrowthEventCatalog.README_SIGNIFICANTLY_CHANGED, Instant.parse("2026-11-30T08:00:00Z"));
+            7L,
+            GrowthEventCatalog.README_SIGNIFICANTLY_CHANGED,
+            Instant.parse("2026-11-30T08:00:00Z"));
     verify(events).pullEventAtBack(7L, GrowthEventCatalog.DESCRIPTION_CHANGED, NOW);
     verify(events).pullEventAtBack(7L, GrowthEventCatalog.TOPICS_CHANGED, NOW);
     verify(events).pullEventAtBack(7L, GrowthEventCatalog.HOMEPAGE_CHANGED, NOW);
@@ -77,8 +79,7 @@ class GrowthEventApplyTest {
   void applySkipsMetadataBackfillWhenReadmeAndUpdatedAtAreAbsent() {
     Snapshot snapshot = populatedSnapshot(false);
     apply.apply(7L, "{\"growthEventSettings\":{}}", "acme", snapshot);
-    verify(events, org.mockito.Mockito.never())
-        .pullEventAtBack(anyLong(), any(), any());
+    verify(events, org.mockito.Mockito.never()).pullEventAtBack(anyLong(), any(), any());
     verify(eventState).upsert(eq(7L), any());
   }
 
@@ -132,7 +133,8 @@ class GrowthEventApplyTest {
         List.of(
             new IssueObservation(
                 1L, "Help", "open", "https://issue", NOW, "alice", "User", false, true),
-            new IssueObservation(2L, "Anon", "open", "https://issue2", NOW, null, null, false, false)),
+            new IssueObservation(
+                2L, "Anon", "open", "https://issue2", NOW, null, null, false, false)),
         List.of(
             new PullObservation(3L, "PR", "https://pr", NOW, NOW, "bob", "User", true),
             new PullObservation(4L, "PR2", "https://pr2", NOW, null, null, null, false)),

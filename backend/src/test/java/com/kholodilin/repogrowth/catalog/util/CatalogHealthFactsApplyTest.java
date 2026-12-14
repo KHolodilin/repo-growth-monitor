@@ -77,7 +77,8 @@ class CatalogHealthFactsApplyTest {
             false,
             false);
     RepositoryHealthFacts facts =
-        CatalogHealthFactsApply.compute(repository("demo"), snapshot, RepositoryHealthFacts.empty());
+        CatalogHealthFactsApply.compute(
+            repository("demo"), snapshot, RepositoryHealthFacts.empty());
     assertThat(facts.homepage()).isNull();
     assertThat(facts.hasReadme()).isTrue();
     assertThat(facts.hasLicense()).isTrue();

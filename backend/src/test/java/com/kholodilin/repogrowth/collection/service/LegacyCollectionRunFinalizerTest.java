@@ -69,7 +69,9 @@ class LegacyCollectionRunFinalizerTest {
     finalizer.recordTaskFailure(1L, "X", "msg");
 
     when(history.legacyTaskContext(2L))
-        .thenReturn(Optional.of(new LegacyTaskFailureContext(null, "STATS", LocalDate.parse("2026-06-01"))));
+        .thenReturn(
+            Optional.of(
+                new LegacyTaskFailureContext(null, "STATS", LocalDate.parse("2026-06-01"))));
     finalizer.recordTaskFailure(2, "X", "msg");
 
     when(history.legacyTaskContext(3L))
@@ -79,7 +81,8 @@ class LegacyCollectionRunFinalizerTest {
     when(history.legacyTaskContext(4L))
         .thenReturn(
             Optional.of(
-                new LegacyTaskFailureContext(7L, "DISCOVER_REPOSITORIES", LocalDate.parse("2026-06-01"))));
+                new LegacyTaskFailureContext(
+                    7L, "DISCOVER_REPOSITORIES", LocalDate.parse("2026-06-01"))));
     finalizer.recordTaskFailure(4L, "X", "msg");
     verify(history, never()).ensureLegacyRun(anyLong(), any());
 

@@ -70,8 +70,15 @@ class CollectorResultIdentityTest {
             null,
             JobState.SUCCEEDED,
             com.kholodilin.collector.contracts.CollectorProtocol.Snapshot.of(
-                NOW, true, java.util.Map.of(), null, java.util.List.of(), java.util.List.of(),
-                java.util.List.of(), null, null),
+                NOW,
+                true,
+                java.util.Map.of(),
+                null,
+                java.util.List.of(),
+                java.util.List.of(),
+                java.util.List.of(),
+                null,
+                null),
             null);
     assertThatCode(() -> CollectorResultIdentity.requireMatching(discover, discoverResult, locked))
         .doesNotThrowAnyException();
@@ -115,8 +122,15 @@ class CollectorResultIdentityTest {
         githubId,
         JobState.SUCCEEDED,
         com.kholodilin.collector.contracts.CollectorProtocol.Snapshot.of(
-            NOW, true, java.util.Map.of(), null, java.util.List.of(), java.util.List.of(),
-            java.util.List.of(), null, null),
+            NOW,
+            true,
+            java.util.Map.of(),
+            null,
+            java.util.List.of(),
+            java.util.List.of(),
+            java.util.List.of(),
+            null,
+            null),
         null);
   }
 }

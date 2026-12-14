@@ -158,10 +158,8 @@ class SearchQueryServiceUnitTest {
         run(10L, LocalDate.of(2026, 11, 21), 8, "stars", Instant.parse("2026-11-21T08:00:00Z"));
     when(runs.findById(12L)).thenReturn(Optional.of(current));
     when(queries.findById(4L)).thenReturn(Optional.of(query));
-    com.kholodilin.repogrowth.search.model.SearchResult kept =
-        result(1L, 12L, 3, 100L);
-    com.kholodilin.repogrowth.search.model.SearchResult fresh =
-        result(2L, 12L, 7, 200L);
+    com.kholodilin.repogrowth.search.model.SearchResult kept = result(1L, 12L, 3, 100L);
+    com.kholodilin.repogrowth.search.model.SearchResult fresh = result(2L, 12L, 7, 200L);
     when(results.findByRun(12L)).thenReturn(List.of(kept, fresh));
     when(runs.previousSnapshot(4L, LocalDate.of(2026, 11, 22), "stars"))
         .thenReturn(Optional.of(previous));

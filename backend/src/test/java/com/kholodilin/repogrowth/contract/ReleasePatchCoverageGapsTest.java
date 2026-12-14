@@ -15,9 +15,9 @@ import com.kholodilin.repogrowth.administration.controller.AdministrationControl
 import com.kholodilin.repogrowth.administration.controller.RepositoryController;
 import com.kholodilin.repogrowth.administration.service.OperatorAccess;
 import com.kholodilin.repogrowth.badges.model.BadgeRecord;
-import com.kholodilin.repogrowth.badges.model.BadgesSettings;
 import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
+import com.kholodilin.repogrowth.badges.model.BadgesSettings;
 import com.kholodilin.repogrowth.badges.repository.BadgeJdbcRepository;
 import com.kholodilin.repogrowth.badges.service.BadgeConfigValidator;
 import com.kholodilin.repogrowth.badges.service.BadgeImageService;
@@ -27,12 +27,10 @@ import com.kholodilin.repogrowth.badges.service.BadgeWidgetService;
 import com.kholodilin.repogrowth.badges.service.tracking.BadgeClickTracker;
 import com.kholodilin.repogrowth.badges.util.TopRepositoriesConfigBuilder;
 import com.kholodilin.repogrowth.badges.util.render.BadgePeriodLabels;
-import com.kholodilin.repogrowth.catalog.controller.PublicPageController;
 import com.kholodilin.repogrowth.catalog.model.ActivityStatus;
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.model.RepositorySignals;
 import com.kholodilin.repogrowth.catalog.service.ActivityClassifier;
-import com.kholodilin.repogrowth.catalog.service.PublicHtmlService;
 import com.kholodilin.repogrowth.catalog.service.RepositoryHealthService;
 import com.kholodilin.repogrowth.catalog.service.RepositoryService;
 import com.kholodilin.repogrowth.collection.configuration.DataSourceTransactionContext;
@@ -52,12 +50,8 @@ import java.util.Set;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ByteArrayResource;
-import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -79,97 +73,92 @@ class ReleasePatchCoverageGapsTest {
     assertThat(https.resolveToken()).isNull();
     assertThat(https.toString()).contains("REDACTED");
 
-    assertThatThrownBy(
-            () ->
-                new OrchestrationProperties(
-                    true,
-                    "default",
-                    "rgm-results",
-                    Duration.ZERO,
-                    Duration.ofSeconds(30),
-                    Duration.ofSeconds(5),
-                    Duration.ofSeconds(3),
-                    Duration.ofSeconds(10),
-                    false,
-                    List.of(),
-                    List.of()))
+    assertThatThrownBy(() ->
+            new OrchestrationProperties(
+                true,
+                "default",
+                "rgm-results",
+                Duration.ZERO,
+                Duration.ofSeconds(30),
+                Duration.ofSeconds(5),
+                Duration.ofSeconds(3),
+                Duration.ofSeconds(10),
+                false,
+                List.of(),
+                List.of()))
         .isInstanceOf(IllegalArgumentException.class);
 
-    assertThatThrownBy(
-            () ->
-                new OrchestrationProperties(
-                    true,
-                    "default",
-                    "rgm-results",
-                    Duration.ofHours(1),
-                    Duration.ofSeconds(5),
-                    Duration.ofSeconds(5),
-                    Duration.ofSeconds(3),
-                    Duration.ofSeconds(10),
-                    false,
-                    List.of(),
-                    List.of()))
+    assertThatThrownBy(() ->
+            new OrchestrationProperties(
+                true,
+                "default",
+                "rgm-results",
+                Duration.ofHours(1),
+                Duration.ofSeconds(5),
+                Duration.ofSeconds(5),
+                Duration.ofSeconds(3),
+                Duration.ofSeconds(10),
+                false,
+                List.of(),
+                List.of()))
         .hasMessageContaining("Dispatch lease");
 
     OrchestrationProperties.Node duplicate =
         new OrchestrationProperties.Node(
-            "node-a", "default", URI.create("https://collector.example"), true, "token", "a".repeat(32));
-    assertThatThrownBy(
-            () ->
-                properties(
-                    List.of(
-                        duplicate,
-                        new OrchestrationProperties.Node(
-                            "node-a",
-                            "default",
-                            URI.create("https://other.example"),
-                            true,
-                            "token"))))
+            "node-a",
+            "default",
+            URI.create("https://collector.example"),
+            true,
+            "token",
+            "a".repeat(32));
+    assertThatThrownBy(() ->
+            properties(
+                List.of(
+                    duplicate,
+                    new OrchestrationProperties.Node(
+                        "node-a", "default", URI.create("https://other.example"), true, "token"))))
         .hasMessageContaining("Duplicate");
 
-    assertThatThrownBy(
-            () ->
-                properties(
-                    List.of(
-                        new OrchestrationProperties.Node(
-                            "node-a",
-                            "default",
-                            URI.create("https://collector.example"),
-                            true,
-                            "token",
-                            "short"))))
+    assertThatThrownBy(() ->
+            properties(
+                List.of(
+                    new OrchestrationProperties.Node(
+                        "node-a",
+                        "default",
+                        URI.create("https://collector.example"),
+                        true,
+                        "token",
+                        "short"))))
         .hasMessageContaining("resolve tokens");
 
-    assertThatThrownBy(
-            () ->
-                properties(
-                    List.of(
-                        new OrchestrationProperties.Node(
-                            "node-a",
-                            "default",
-                            URI.create("https://collector.example"),
-                            true,
-                            "token",
-                            "b".repeat(32)),
-                        new OrchestrationProperties.Node(
-                            "node-b",
-                            "default",
-                            URI.create("https://other.example"),
-                            true,
-                            "token",
-                            "b".repeat(32)))))
+    assertThatThrownBy(() ->
+            properties(
+                List.of(
+                    new OrchestrationProperties.Node(
+                        "node-a",
+                        "default",
+                        URI.create("https://collector.example"),
+                        true,
+                        "token",
+                        "b".repeat(32)),
+                    new OrchestrationProperties.Node(
+                        "node-b",
+                        "default",
+                        URI.create("https://other.example"),
+                        true,
+                        "token",
+                        "b".repeat(32)))))
         .hasMessageContaining("resolve tokens");
 
-    assertThatThrownBy(
-            () ->
-                properties(
-                    List.of(
-                        new OrchestrationProperties.Node(
-                            "node-a",
-                            "default",
-                            URI.create("http://collector.example"),
-                            true,
-                            "token"))))
+    assertThatThrownBy(() ->
+            properties(
+                List.of(
+                    new OrchestrationProperties.Node(
+                        "node-a",
+                        "default",
+                        URI.create("http://collector.example"),
+                        true,
+                        "token"))))
         .hasMessageContaining("HTTPS");
 
     OrchestrationProperties httpAllowed =
@@ -189,20 +178,17 @@ class ReleasePatchCoverageGapsTest {
             List.of(new OrchestrationProperties.Route("acme", "9", "pool")));
     assertThat(httpAllowed.toSettings().allowHttp()).isTrue();
 
-    assertThatThrownBy(
-            () ->
-                new OrchestrationProperties.Node(
-                    "bad key", "default", URI.create("https://collector.example"), true, "token"))
+    assertThatThrownBy(() ->
+            new OrchestrationProperties.Node(
+                "bad key", "default", URI.create("https://collector.example"), true, "token"))
         .hasMessageContaining("Invalid collector");
-    assertThatThrownBy(
-            () ->
-                new OrchestrationProperties.Node(
-                    "node-a", " ", URI.create("https://collector.example"), true, "token"))
+    assertThatThrownBy(() ->
+            new OrchestrationProperties.Node(
+                "node-a", " ", URI.create("https://collector.example"), true, "token"))
         .hasMessageContaining("Invalid collector");
-    assertThatThrownBy(
-            () ->
-                new OrchestrationProperties.Node(
-                    "node-a", "p".repeat(65), URI.create("https://collector.example"), true, "token"))
+    assertThatThrownBy(() ->
+            new OrchestrationProperties.Node(
+                "node-a", "p".repeat(65), URI.create("https://collector.example"), true, "token"))
         .hasMessageContaining("Invalid collector");
   }
 
@@ -228,11 +214,23 @@ class ReleasePatchCoverageGapsTest {
   @Test
   void topRepositoryConfigBuilderUsesDefaultsAndExplicitFlags() {
     var defaults =
-        TopRepositoriesConfigBuilder.create(null, null, null, null, null, null, null, null, null, null, null, null);
+        TopRepositoriesConfigBuilder.create(
+            null, null, null, null, null, null, null, null, null, null, null, null);
     assertThat(defaults.showDescription()).isTrue();
     var explicit =
         TopRepositoriesConfigBuilder.create(
-            3, "manual", "stars", List.of(1L), false, false, false, false, false, false, false, false);
+            3,
+            "manual",
+            "stars",
+            List.of(1L),
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false);
     assertThat(explicit.count()).isEqualTo(3);
     assertThat(explicit.showDescription()).isFalse();
     assertThat(explicit.showLanguage()).isFalse();
@@ -266,13 +264,16 @@ class ReleasePatchCoverageGapsTest {
       boolean[] ran = {false};
       context.afterCommit(() -> ran[0] = true);
       for (var sync :
-          org.springframework.transaction.support.TransactionSynchronizationManager.getSynchronizations()) {
+          org.springframework.transaction.support.TransactionSynchronizationManager
+              .getSynchronizations()) {
         sync.afterCommit();
       }
       assertThat(ran[0]).isTrue();
     } finally {
-      org.springframework.transaction.support.TransactionSynchronizationManager.clearSynchronization();
-      org.springframework.transaction.support.TransactionSynchronizationManager.unbindResource(dataSource);
+      org.springframework.transaction.support.TransactionSynchronizationManager
+          .clearSynchronization();
+      org.springframework.transaction.support.TransactionSynchronizationManager.unbindResource(
+          dataSource);
     }
   }
 
@@ -299,15 +300,21 @@ class ReleasePatchCoverageGapsTest {
     when(repositories.owner(1L))
         .thenReturn(
             new com.kholodilin.repogrowth.catalog.model.GitHubOwner(
-                1L, 1L, "acme", com.kholodilin.repogrowth.catalog.model.OwnerType.USER, null, null, Instant.EPOCH, Instant.EPOCH));
+                1L,
+                1L,
+                "acme",
+                com.kholodilin.repogrowth.catalog.model.OwnerType.USER,
+                null,
+                null,
+                Instant.EPOCH,
+                Instant.EPOCH));
     when(repositories.topics(13L)).thenReturn(List.of());
     when(health.forRepository(any())).thenReturn(null);
     when(activity.classify(anyBoolean(), any())).thenReturn(ActivityStatus.ACTIVE);
     assertThat(controller.list(false)).hasSize(1);
 
     when(repositories.get(13L)).thenReturn(repository("PRIVATE"));
-    assertThatThrownBy(() -> controller.get(13L))
-        .isInstanceOf(ApiException.class);
+    assertThatThrownBy(() -> controller.get(13L)).isInstanceOf(ApiException.class);
     when(access.canSeePrivateRepositories()).thenReturn(true);
     when(access.assignedOwnerIds()).thenReturn(Set.of(1L));
     when(repositories.signalsFor(List.of(13L))).thenReturn(Map.of(13L, signals()));
@@ -321,7 +328,8 @@ class ReleasePatchCoverageGapsTest {
     RepositoryService repositories = mock(RepositoryService.class);
     Bucket bucket =
         Bucket.builder()
-            .addLimit(Bandwidth.builder().capacity(10).refillGreedy(10, Duration.ofMinutes(1)).build())
+            .addLimit(
+                Bandwidth.builder().capacity(10).refillGreedy(10, Duration.ofMinutes(1)).build())
             .build();
     BadgeRedirectService service =
         new BadgeRedirectService(
@@ -336,7 +344,14 @@ class ReleasePatchCoverageGapsTest {
     when(repositories.owner(1L))
         .thenReturn(
             new com.kholodilin.repogrowth.catalog.model.GitHubOwner(
-                1L, 1L, "owner", com.kholodilin.repogrowth.catalog.model.OwnerType.USER, null, null, Instant.EPOCH, Instant.EPOCH));
+                1L,
+                1L,
+                "owner",
+                com.kholodilin.repogrowth.catalog.model.OwnerType.USER,
+                null,
+                null,
+                Instant.EPOCH,
+                Instant.EPOCH));
     when(repositories.get(7L)).thenReturn(repository("PUBLIC"));
     doThrow(new IllegalStateException("analytics")).when(clicks).track(anyLong());
     assertThat(service.redirect("abc", true).toString()).contains("override.example");
@@ -372,7 +387,8 @@ class ReleasePatchCoverageGapsTest {
     assertThat(controller.image("abc", null, null, "\"other\"", "crawl").getStatusCode())
         .isEqualTo(HttpStatus.OK);
 
-    MockHttpServletRequest head = new MockHttpServletRequest("HEAD", "/api/v1/badges/abc/widget.html");
+    MockHttpServletRequest head =
+        new MockHttpServletRequest("HEAD", "/api/v1/badges/abc/widget.html");
     RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(head));
     assertThat(controller.widget("abc", null, null, "\"w\"", null).getStatusCode())
         .isEqualTo(HttpStatus.NOT_MODIFIED);
@@ -398,8 +414,31 @@ class ReleasePatchCoverageGapsTest {
   private static Repository repository(String visibility) {
     Instant now = Instant.parse("2026-11-01T00:00:00Z");
     return new Repository(
-        13L, 99L, 1L, "outbox", "acme/outbox", "desc", visibility, "main", "Java", false, false, 21, 0, 16, 1,
-        7, true, now, now, now, now, null, null, now, now);
+        13L,
+        99L,
+        1L,
+        "outbox",
+        "acme/outbox",
+        "desc",
+        visibility,
+        "main",
+        "Java",
+        false,
+        false,
+        21,
+        0,
+        16,
+        1,
+        7,
+        true,
+        now,
+        now,
+        now,
+        now,
+        null,
+        null,
+        now,
+        now);
   }
 
   private static RepositorySignals signals() {
@@ -410,7 +449,21 @@ class ReleasePatchCoverageGapsTest {
   private static BadgeRecord badge() {
     Instant now = Instant.EPOCH;
     return new BadgeRecord(
-        4L, "abc", 1L, 7L, null, BadgeType.REPOSITORY, BadgeTheme.LIGHT, Period.D7, "{}", true, 1L, 0L, 0L, now, now);
+        4L,
+        "abc",
+        1L,
+        7L,
+        null,
+        BadgeType.REPOSITORY,
+        BadgeTheme.LIGHT,
+        Period.D7,
+        "{}",
+        true,
+        1L,
+        0L,
+        0L,
+        now,
+        now);
   }
 
   private static final class MissingResource extends ByteArrayResource {

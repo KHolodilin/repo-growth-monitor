@@ -182,7 +182,12 @@ class SharedGitHubBudgetAcquireTest {
         .thenReturn(
             Optional.of(
                 new PermitRow(
-                    request, "github:main", "node-a", UUID.randomUUID(), "core", NOW.plusSeconds(5))));
+                    request,
+                    "github:main",
+                    "node-a",
+                    UUID.randomUUID(),
+                    "core",
+                    NOW.plusSeconds(5))));
     assertThatThrownBy(() -> service.acquire("node-a", acquisition(request, "core")))
         .isInstanceOf(IllegalArgumentException.class);
 
@@ -203,14 +208,10 @@ class SharedGitHubBudgetAcquireTest {
     when(budgets.lockBudget("github:main", "core"))
         .thenReturn(
             new BudgetRow(
-                "github:main",
-                "core",
-                20,
-                NOW.plusSeconds(3600),
-                NOW.minusSeconds(1),
-                cooldown));
+                "github:main", "core", 20, NOW.plusSeconds(3600), NOW.minusSeconds(1), cooldown));
     when(budgets.activeLeaseUntil("github:main")).thenReturn(Optional.empty());
-    assertThat(service.acquire("node-a", acquisition(request, "core")).retryAt()).isEqualTo(cooldown);
+    assertThat(service.acquire("node-a", acquisition(request, "core")).retryAt())
+        .isEqualTo(cooldown);
 
     Instant lease = NOW.plusSeconds(80);
     when(budgets.lockBudget("github:main", "core"))

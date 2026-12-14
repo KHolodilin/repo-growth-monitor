@@ -274,18 +274,15 @@ class PublicationServiceTest {
     assertThatThrownBy(() -> service.impact(7L, 20L, proposed, 9L))
         .isInstanceOf(ApiException.class)
         .hasMessageContaining("revision");
-    assertThatThrownBy(() -> service.impact(7L, 20L, null, 2L))
-        .isInstanceOf(ApiException.class);
+    assertThatThrownBy(() -> service.impact(7L, 20L, null, 2L)).isInstanceOf(ApiException.class);
 
     var impact = service.impact(7L, 20L, proposed, 2L);
     assertThatThrownBy(
             () -> service.apply(7L, proposed, 9L, impact.fingerprint(), List.of(), 1L, 20L, "req"))
         .isInstanceOf(ApiException.class)
         .hasMessageContaining("revision");
-    assertThatThrownBy(
-            () ->
-                service.apply(
-                    7L, proposed, 2L, impact.fingerprint(), null, 1L, 20L, "x".repeat(129)))
+    assertThatThrownBy(() ->
+            service.apply(7L, proposed, 2L, impact.fingerprint(), null, 1L, 20L, "x".repeat(129)))
         .isInstanceOf(ApiException.class)
         .hasMessageContaining("Request ID");
 
@@ -294,8 +291,7 @@ class PublicationServiceTest {
     locked.put("visibility", "PUBLIC");
     locked.put("visibility_verified_at", clock.instant().minus(Duration.ofHours(1)));
     when(publication.lockRepositoryPublicationRow(7L)).thenReturn(Optional.of(locked));
-    var applied =
-        service.apply(7L, proposed, 2L, impact.fingerprint(), null, 1L, 20L, null);
+    var applied = service.apply(7L, proposed, 2L, impact.fingerprint(), null, 1L, 20L, null);
     verify(publication).updatePublicationFlags(7L, false, false, false, false, false, false);
     assertThat(applied.publication().revision()).isEqualTo(2L);
   }
@@ -319,8 +315,9 @@ class PublicationServiceTest {
             clock.instant().plus(Duration.ofHours(1)));
     when(publication.publicationAdminRow(1L)).thenReturn(Optional.of(future));
     assertThat(service.adminPublication(1L).blockReasons())
-        .contains(com.kholodilin.repogrowth.administration.model.PublicationAdminView.BlockReason
-            .VISIBILITY_VERIFICATION_IN_FUTURE);
+        .contains(
+            com.kholodilin.repogrowth.administration.model.PublicationAdminView.BlockReason
+                .VISIBILITY_VERIFICATION_IN_FUTURE);
 
     PublicationRow expired =
         new PublicationRow(
@@ -339,8 +336,9 @@ class PublicationServiceTest {
             clock.instant().minus(Duration.ofDays(30)));
     when(publication.publicationAdminRow(1L)).thenReturn(Optional.of(expired));
     assertThat(service.adminPublication(1L).blockReasons())
-        .contains(com.kholodilin.repogrowth.administration.model.PublicationAdminView.BlockReason
-            .VISIBILITY_VERIFICATION_EXPIRED);
+        .contains(
+            com.kholodilin.repogrowth.administration.model.PublicationAdminView.BlockReason
+                .VISIBILITY_VERIFICATION_EXPIRED);
   }
 
   @Test

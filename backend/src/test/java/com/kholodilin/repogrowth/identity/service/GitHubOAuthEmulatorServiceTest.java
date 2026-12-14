@@ -13,10 +13,10 @@ import com.kholodilin.repogrowth.identity.service.GitHubOAuthEmulatorService.Tok
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
-import java.util.Base64;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Base64;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,9 +44,7 @@ class GitHubOAuthEmulatorServiceTest {
             tokens);
     when(catalog.find("admin"))
         .thenReturn(
-            Optional.of(
-                new MockUserDefinition(
-                    "admin", "admin", " ", true, 99L, " ", null)));
+            Optional.of(new MockUserDefinition("admin", "admin", " ", true, 99L, " ", null)));
     when(catalog.find("disabled"))
         .thenReturn(
             Optional.of(new MockUserDefinition("disabled", "x", "Off", false, 1L, "off", null)));
@@ -112,7 +110,8 @@ class GitHubOAuthEmulatorServiceTest {
                     "admin",
                     null))
             .code();
-    assertThat(service.exchangeToken("rgm-client", "rgm-secret", challenged, "http://other", VERIFIER))
+    assertThat(
+            service.exchangeToken("rgm-client", "rgm-secret", challenged, "http://other", VERIFIER))
         .isEqualTo(new TokenOutcome.Rejected(TokenError.REDIRECT_URI_MISMATCH));
 
     String missingVerifier =

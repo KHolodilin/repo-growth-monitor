@@ -486,11 +486,21 @@ class CollectionRequestServiceRefreshTest {
   void scheduledUsesDailySlotWhenUnsetAndCountsDisabledDefinitions() {
     when(catalog.findTracked()).thenReturn(List.of(repository(REPOSITORY_ID, 7L)));
     SearchQuery disabled =
-        new SearchQuery(5L, REPOSITORY_ID, "q", "stars:>1", false, 30, Instant.EPOCH, Instant.EPOCH);
+        new SearchQuery(
+            5L, REPOSITORY_ID, "q", "stars:>1", false, 30, Instant.EPOCH, Instant.EPOCH);
     when(searchQueries.listByRepository(REPOSITORY_ID)).thenReturn(List.of(disabled));
     TopicWatch disabledWatch =
         new TopicWatch(
-            9L, REPOSITORY_ID, "spring", null, "stars", "desc", false, 30, Instant.EPOCH, Instant.EPOCH);
+            9L,
+            REPOSITORY_ID,
+            "spring",
+            null,
+            "stars",
+            "desc",
+            false,
+            30,
+            Instant.EPOCH,
+            Instant.EPOCH);
     when(watchSync.listByRepository(REPOSITORY_ID)).thenReturn(List.of(disabledWatch));
     stubRepositoryCreate();
 

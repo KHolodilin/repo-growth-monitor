@@ -201,7 +201,8 @@ class CatalogSnapshotApplyWatchersTest {
   @Test
   void organizationDiscoveryAndFetchedReleaseUpdateLastRelease() {
     when(repositories.findByGithubId(99L)).thenReturn(Optional.empty());
-    when(repositories.upsertKeepingTracking(any())).thenAnswer(inv -> withId(inv.getArgument(0), 13L));
+    when(repositories.upsertKeepingTracking(any()))
+        .thenAnswer(inv -> withId(inv.getArgument(0), 13L));
     RepositoryObservation org =
         new RepositoryObservation(
             "99",

@@ -10,7 +10,8 @@ class BadgeBrandLinksTest {
   void ownerAndRepositoryPagesHandleBlankInputsAndTrailingSlashes() {
     assertThat(BadgeBrandLinks.ownerPage("https://rgm.example/", null))
         .isEqualTo("https://rgm.example");
-    assertThat(BadgeBrandLinks.ownerPage("https://rgm.example/", "  ")).isEqualTo("https://rgm.example");
+    assertThat(BadgeBrandLinks.ownerPage("https://rgm.example/", "  "))
+        .isEqualTo("https://rgm.example");
     assertThat(BadgeBrandLinks.ownerPage(null, "acme")).isEqualTo("/acme");
     assertThat(BadgeBrandLinks.ownerPage("  ", "acme")).isEqualTo("/acme");
     assertThat(BadgeBrandLinks.ownerPage("https://rgm.example", "acme"))

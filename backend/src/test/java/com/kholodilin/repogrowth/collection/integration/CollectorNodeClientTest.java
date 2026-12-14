@@ -101,13 +101,12 @@ class CollectorNodeClientTest {
     stubFor(
         post(urlPathEqualTo("/internal/v1/jobs/22222222-2222-2222-2222-222222222222/delivery/ack"))
             .willReturn(aResponse().withStatus(500)));
-    assertThatThrownBy(
-            () ->
-                client.confirm(
-                    "node-a",
-                    endpoint,
-                    UUID.fromString("22222222-2222-2222-2222-222222222222"),
-                    UUID.randomUUID()))
+    assertThatThrownBy(() ->
+            client.confirm(
+                "node-a",
+                endpoint,
+                UUID.fromString("22222222-2222-2222-2222-222222222222"),
+                UUID.randomUUID()))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("confirmation");
   }

@@ -163,16 +163,15 @@ class TrafficJdbcRepositoryTest {
     JdbcClient.MappedQuerySpec<TrafficTotals> mapped = mock(JdbcClient.MappedQuerySpec.class);
     when(mapped.single()).thenReturn(totals);
     when(statement.query(ArgumentMatchers.<RowMapper<TrafficTotals>>any()))
-        .thenAnswer(
-            invocation -> {
-              ResultSet rs = mock(ResultSet.class);
-              when(rs.getLong("views")).thenReturn(100L);
-              when(rs.getLong("unique_visitors")).thenReturn(50L);
-              when(rs.getLong("clones")).thenReturn(20L);
-              when(rs.getLong("unique_cloners")).thenReturn(10L);
-              invocation.getArgument(0, RowMapper.class).mapRow(rs, 0);
-              return mapped;
-            });
+        .thenAnswer(invocation -> {
+          ResultSet rs = mock(ResultSet.class);
+          when(rs.getLong("views")).thenReturn(100L);
+          when(rs.getLong("unique_visitors")).thenReturn(50L);
+          when(rs.getLong("clones")).thenReturn(20L);
+          when(rs.getLong("unique_cloners")).thenReturn(10L);
+          invocation.getArgument(0, RowMapper.class).mapRow(rs, 0);
+          return mapped;
+        });
 
     assertThat(repo.totals(9L, null)).isEqualTo(totals);
     assertThat(repo.totals(9L, FROM)).isEqualTo(totals);

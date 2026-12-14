@@ -44,8 +44,7 @@ class OwnerStatsHistoryBuilderTest {
 
   @Test
   void incompleteTipsAndMissingLoginsLeaveContributorTotalsOpen() {
-    RepositoryStatDay tip =
-        new RepositoryStatDay(1L, "a/one", DAY, 10, 2, 3, 2, null);
+    RepositoryStatDay tip = new RepositoryStatDay(1L, "a/one", DAY, 10, 2, 3, 2, null);
     RepositoryStatDay partialDay =
         new RepositoryStatDay(1L, "a/one", DAY.minusDays(1), 9, 2, 3, 2, null);
     var history =

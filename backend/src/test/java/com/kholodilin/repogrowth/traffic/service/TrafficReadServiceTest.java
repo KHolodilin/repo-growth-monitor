@@ -244,7 +244,8 @@ class TrafficReadServiceTest {
   void repositoryDelegatesForwardJdbcReads() {
     TrafficTotals totals = new TrafficTotals(1, 1, 1, 1);
     when(traffic.hasTrackedTraffic()).thenReturn(true);
-    when(traffic.latestSavedTrafficAt(Set.of(13L))).thenReturn(Instant.parse("2026-11-10T00:00:00Z"));
+    when(traffic.latestSavedTrafficAt(Set.of(13L)))
+        .thenReturn(Instant.parse("2026-11-10T00:00:00Z"));
     when(traffic.totals(13L, CURRENT_FROM)).thenReturn(totals);
     when(traffic.totalsInRange(13L, CURRENT_FROM, YESTERDAY)).thenReturn(totals);
     when(traffic.portfolioTotalsInRange(CURRENT_FROM, YESTERDAY)).thenReturn(totals);

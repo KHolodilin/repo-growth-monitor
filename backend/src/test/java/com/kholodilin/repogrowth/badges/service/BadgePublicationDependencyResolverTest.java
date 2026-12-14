@@ -123,7 +123,9 @@ class BadgePublicationDependencyResolverTest {
 
   @Test
   void remainingBadgeTypesAndForkFiltersCoverUnusedBranches() {
-    assertThat(resolver.sourceGroups(com.kholodilin.repogrowth.badges.model.config.ViewCounterConfig.defaults()))
+    assertThat(
+            resolver.sourceGroups(
+                com.kholodilin.repogrowth.badges.model.config.ViewCounterConfig.defaults()))
         .isEmpty();
     assertThat(
             resolver.includes(
@@ -151,7 +153,9 @@ class BadgePublicationDependencyResolverTest {
             resolver.includes(
                 BadgeType.PROFILE,
                 new PortfolioGrowthConfig(
-                    PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY, true, BadgeMetric.STARS_GAINED),
+                    PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY,
+                    true,
+                    BadgeMetric.STARS_GAINED),
                 null,
                 repository))
         .isFalse();

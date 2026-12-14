@@ -56,8 +56,7 @@ class BadgeKpiResolverTest {
   void fromKpiTreatsMissingNullValueAndPartialChangeFields() {
     assertThat(BadgeKpiResolver.fromKpi(null).missing()).isTrue();
     assertThat(BadgeKpiResolver.fromKpi(kpi(null, DataStatus.COMPLETE, null)).missing()).isTrue();
-    assertThat(
-            BadgeKpiResolver.fromKpi(kpi(BigDecimal.TEN, DataStatus.MISSING, null)).missing())
+    assertThat(BadgeKpiResolver.fromKpi(kpi(BigDecimal.TEN, DataStatus.MISSING, null)).missing())
         .isTrue();
     assertThat(
             BadgeKpiResolver.fromKpi(
@@ -74,10 +73,7 @@ class BadgeKpiResolverTest {
     assertThat(withPercent.changePercent()).isEqualTo(20.0);
     BadgeMetricsSnapshot.MetricValue absoluteOnly =
         BadgeKpiResolver.fromKpi(
-            kpi(
-                BigDecimal.valueOf(12),
-                DataStatus.PARTIAL,
-                new KpiChange(BigDecimal.ONE, null)));
+            kpi(BigDecimal.valueOf(12), DataStatus.PARTIAL, new KpiChange(BigDecimal.ONE, null)));
     assertThat(absoluteOnly.change()).isEqualTo(1L);
     assertThat(absoluteOnly.changePercent()).isNull();
   }
@@ -109,7 +105,8 @@ class BadgeKpiResolverTest {
 
     BadgeKpiResolver.putSparkline(sparklines, BadgeMetric.STARS, statsHistory, trafficHistory);
     BadgeKpiResolver.putSparkline(sparklines, BadgeMetric.VIEWS, statsHistory, trafficHistory);
-    BadgeKpiResolver.putSparkline(sparklines, BadgeMetric.REPOSITORIES, statsHistory, trafficHistory);
+    BadgeKpiResolver.putSparkline(
+        sparklines, BadgeMetric.REPOSITORIES, statsHistory, trafficHistory);
     BadgeKpiResolver.putSparkline(sparklines, BadgeMetric.STARS, null, trafficHistory);
     BadgeKpiResolver.putSparkline(sparklines, BadgeMetric.VIEWS, statsHistory, null);
 
@@ -129,7 +126,8 @@ class BadgeKpiResolverTest {
     assertThat(
             BadgeKpiResolver.statsSparkline(BadgeMetric.UNIQUE_CONTRIBUTORS, statsHistory.points()))
         .hasSize(2);
-    assertThat(BadgeKpiResolver.trafficSparkline(BadgeMetric.UNIQUE_CLONERS, trafficHistory.points()))
+    assertThat(
+            BadgeKpiResolver.trafficSparkline(BadgeMetric.UNIQUE_CLONERS, trafficHistory.points()))
         .hasSize(2);
   }
 

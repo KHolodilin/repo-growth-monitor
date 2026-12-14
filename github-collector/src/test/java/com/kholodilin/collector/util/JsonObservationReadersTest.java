@@ -50,15 +50,15 @@ class JsonObservationReadersTest {
         .isInstanceOf(IncompleteObservationException.class);
     assertThatThrownBy(() -> JsonObservationScalars.requiredNonNegativeLong(node, "name"))
         .isInstanceOf(IncompleteObservationException.class);
-    assertThatThrownBy(
-            () -> JsonObservationScalars.requiredNonNegativeLong(json.readTree("{\"count\":-1}"), "count"))
+    assertThatThrownBy(() ->
+            JsonObservationScalars.requiredNonNegativeLong(
+                json.readTree("{\"count\":-1}"), "count"))
         .isInstanceOf(IncompleteObservationException.class);
     assertThatThrownBy(() -> JsonObservationScalars.requiredUtcDate(node, "badWhen"))
         .isInstanceOf(IncompleteObservationException.class);
-    assertThatThrownBy(
-            () ->
-                JsonObservationScalars.optionalIncompleteResults(
-                    json.readTree("{\"incomplete_results\":null}")))
+    assertThatThrownBy(() ->
+            JsonObservationScalars.optionalIncompleteResults(
+                json.readTree("{\"incomplete_results\":null}")))
         .isInstanceOf(IncompleteObservationException.class);
   }
 
