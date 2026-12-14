@@ -121,6 +121,75 @@ class BadgePublicationDependencyResolverTest {
     assertThat(resolver.includes(BadgeType.TOP_REPOSITORIES, automatic, null, archived)).isFalse();
   }
 
+  @Test
+  void remainingBadgeTypesAndForkFiltersCoverUnusedBranches() {
+    assertThat(
+            resolver.sourceGroups(
+                com.kholodilin.repogrowth.badges.model.config.ViewCounterConfig.defaults()))
+        .isEmpty();
+    assertThat(
+            resolver.includes(
+                BadgeType.VIEW_COUNTER,
+                com.kholodilin.repogrowth.badges.model.config.ViewCounterConfig.defaults(),
+                null,
+                repository))
+        .isFalse();
+    assertThat(
+            resolver.includes(
+                BadgeType.MOST_USED_LANGUAGES,
+                com.kholodilin.repogrowth.badges.model.config.MostUsedLanguagesConfig.defaults(),
+                null,
+                repository))
+        .isTrue();
+    assertThat(
+            resolver.includes(
+                BadgeType.REPOSITORY,
+                new RepositoryBadgeConfig(
+                    BadgeFormat.COMPACT, List.of(BadgeMetric.STARS), false, false, true),
+                null,
+                repository))
+        .isFalse();
+    assertThat(
+            resolver.includes(
+                BadgeType.PROFILE,
+                new PortfolioGrowthConfig(
+                    PortfolioGrowthConfig.Mode.STARS_GAINED_PER_DAY,
+                    true,
+                    BadgeMetric.STARS_GAINED),
+                null,
+                repository))
+        .isFalse();
+
+    TopRepositoriesConfig forksHidden =
+        new TopRepositoriesConfig(
+            3,
+            TopRepositoriesConfig.SelectionMode.AUTOMATIC,
+            BadgeMetric.STARS,
+            List.of(),
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true);
+    Repository fork = repository(13L, false, true);
+    assertThat(resolver.includes(BadgeType.TOP_REPOSITORIES, forksHidden, null, fork)).isFalse();
+    assertThat(resolver.sourceGroups(forksHidden))
+        .containsExactly(Set.of(Module.DASHBOARD, Module.STATS));
+    assertThat(
+            resolver.affectedModules(
+                BadgeType.REPOSITORY,
+                new RepositoryBadgeConfig(
+                    BadgeFormat.COMPACT, List.of(BadgeMetric.STARS), false, false, true),
+                99L,
+                repository,
+                module -> true,
+                module -> false))
+        .isEmpty();
+  }
+
   private Set<Module> affected(
       BadgeType type,
       com.kholodilin.repogrowth.badges.model.config.BadgeConfig config,

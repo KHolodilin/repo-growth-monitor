@@ -98,5 +98,17 @@ class SharedGitHubBudgetTest {
             Optional.of(new PermitRow(request, "id", "n", attempt, "core", NOW.plusSeconds(5))));
     assertThat(service.report("n", new Report(request, 200, 1L, NOW.plusSeconds(60), null)))
         .isTrue();
+    assertThat(service.report("n", new Report(request, 403, null, null, NOW.plusSeconds(30))))
+        .isTrue();
+  }
+
+  @Test
+  void reportReturnsFalseWhenPermitIsMissing() {
+    UUID request = UUID.randomUUID();
+    when(budgets.permitIdentities(request, "n")).thenReturn(List.of());
+    assertThat(service.report("n", new Report(request, 200, -1L, null, null))).isFalse();
+    when(budgets.permitIdentities(request, "n")).thenReturn(List.of("id"));
+    when(budgets.lockPermit(request, "n")).thenReturn(Optional.empty());
+    assertThat(service.report("n", new Report(request, 200, 1L, null, null))).isFalse();
   }
 }

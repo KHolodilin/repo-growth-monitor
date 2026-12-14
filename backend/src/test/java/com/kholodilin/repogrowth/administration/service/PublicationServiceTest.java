@@ -250,6 +250,143 @@ class PublicationServiceTest {
     assertThat(impact.affectedBadges()).hasSize(1);
   }
 
+  @Test
+  void remainingAdminAndApplyGuardsCoverRevisionPolicyAndConfirmations() {
+    PublicationRow row =
+        new PublicationRow(
+            7L,
+            20L,
+            "/acme/demo",
+            "acme",
+            2L,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            "PUBLIC",
+            clock.instant().minus(Duration.ofHours(1)));
+    when(publication.publicationAdminRow(7L)).thenReturn(Optional.of(row));
+    PublicationPolicy proposed = new PublicationPolicy(false, false, false, false, false, false);
+    when(badges.findAffected(eq(20L), eq(7L), any(), eq(proposed), anyBoolean()))
+        .thenReturn(List.of());
+    assertThatThrownBy(() -> service.impact(7L, 20L, proposed, 9L))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("revision");
+    assertThatThrownBy(() -> service.impact(7L, 20L, null, 2L)).isInstanceOf(ApiException.class);
+
+    var impact = service.impact(7L, 20L, proposed, 2L);
+    assertThatThrownBy(
+            () -> service.apply(7L, proposed, 9L, impact.fingerprint(), List.of(), 1L, 20L, "req"))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("revision");
+    assertThatThrownBy(() ->
+            service.apply(7L, proposed, 2L, impact.fingerprint(), null, 1L, 20L, "x".repeat(129)))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("Request ID");
+
+    Map<String, Object> locked = new LinkedHashMap<>();
+    locked.put("login", "acme");
+    locked.put("visibility", "PUBLIC");
+    locked.put("visibility_verified_at", clock.instant().minus(Duration.ofHours(1)));
+    when(publication.lockRepositoryPublicationRow(7L)).thenReturn(Optional.of(locked));
+    var applied = service.apply(7L, proposed, 2L, impact.fingerprint(), null, 1L, 20L, null);
+    verify(publication).updatePublicationFlags(7L, false, false, false, false, false, false);
+    assertThat(applied.publication().revision()).isEqualTo(2L);
+  }
+
+  @Test
+  void blockReasonsCoverFutureAndExpiredVerification() {
+    PublicationRow future =
+        new PublicationRow(
+            1L,
+            2L,
+            "/acme/demo",
+            "acme",
+            3L,
+            true,
+            false,
+            false,
+            false,
+            false,
+            false,
+            "PUBLIC",
+            clock.instant().plus(Duration.ofHours(1)));
+    when(publication.publicationAdminRow(1L)).thenReturn(Optional.of(future));
+    assertThat(service.adminPublication(1L).blockReasons())
+        .contains(
+            com.kholodilin.repogrowth.administration.model.PublicationAdminView.BlockReason
+                .VISIBILITY_VERIFICATION_IN_FUTURE);
+
+    PublicationRow expired =
+        new PublicationRow(
+            1L,
+            2L,
+            "/acme/demo",
+            "acme",
+            3L,
+            true,
+            false,
+            false,
+            false,
+            false,
+            false,
+            "PUBLIC",
+            clock.instant().minus(Duration.ofDays(30)));
+    when(publication.publicationAdminRow(1L)).thenReturn(Optional.of(expired));
+    assertThat(service.adminPublication(1L).blockReasons())
+        .contains(
+            com.kholodilin.repogrowth.administration.model.PublicationAdminView.BlockReason
+                .VISIBILITY_VERIFICATION_EXPIRED);
+  }
+
+  @Test
+  void metadataSkipsOwnerUpdateWhenRemoteOwnerMissing() {
+    when(publication.updateVisibilityIfFresher(eq(5L), eq(99L), eq("PUBLIC"), eq(clock.instant())))
+        .thenReturn(true);
+    RepositoryObservation remote = observation("acme", "demo");
+    RepositoryObservation withoutOwner =
+        new RepositoryObservation(
+            remote.githubId(),
+            remote.name(),
+            remote.fullName(),
+            remote.description(),
+            remote.privateRepository(),
+            remote.visibility(),
+            remote.defaultBranch(),
+            remote.language(),
+            remote.fork(),
+            remote.archived(),
+            remote.stars(),
+            remote.watchers(),
+            remote.forks(),
+            remote.openIssues(),
+            remote.htmlUrl(),
+            remote.createdAt(),
+            remote.updatedAt(),
+            remote.pushedAt(),
+            null,
+            remote.topics(),
+            remote.homepage(),
+            remote.licenseKey());
+    service.metadata(5L, withoutOwner, clock.instant());
+    verify(catalog, never()).upsertOwnerReturningId(any());
+    assertThatThrownBy(() -> service.verify(1L, 1L, "PUBLIC", null))
+        .isInstanceOf(ApiException.class);
+    assertThat(service.filterReadable(List.of(), PublicationAccess.Module.STATS)).isEmpty();
+  }
+
+  @Test
+  void policyAndModuleAliasesRoundTrip() {
+    PublicationService.Policy policy =
+        PublicationService.Policy.from(
+            new PublicationPolicy(true, false, true, false, true, false));
+    assertThat(policy.toModel().stats()).isTrue();
+    assertThat(PublicationService.Module.GROWTH_EVENTS.toModel().name()).isEqualTo("GROWTH_EVENTS");
+    assertThat(service.allows(1L, PublicationService.Module.DASHBOARD)).isFalse();
+  }
+
   private static RepositoryObservation observation(String owner, String name) {
     return new RepositoryObservation(
         "99",

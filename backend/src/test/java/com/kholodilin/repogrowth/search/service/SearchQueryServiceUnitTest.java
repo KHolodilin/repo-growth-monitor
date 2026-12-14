@@ -142,6 +142,36 @@ class SearchQueryServiceUnitTest {
   }
 
   @Test
+  void deleteWithoutCommandsStillRemovesTheQuery() {
+    when(queries.findById(1L))
+        .thenReturn(Optional.of(new SearchQuery(1L, 9L, "name", "stars:>1", true, 50, now, now)));
+    service.delete(1L);
+    verify(queries).delete(1L);
+  }
+
+  @Test
+  void runResultsComputeRankDeltasAgainstThePreviousSnapshot() {
+    SearchQuery query = new SearchQuery(4L, 9L, "search", "language:java", true, 50, now, now);
+    SearchRun current =
+        run(12L, LocalDate.of(2026, 11, 22), 5, "stars", Instant.parse("2026-11-22T08:00:00Z"));
+    SearchRun previous =
+        run(10L, LocalDate.of(2026, 11, 21), 8, "stars", Instant.parse("2026-11-21T08:00:00Z"));
+    when(runs.findById(12L)).thenReturn(Optional.of(current));
+    when(queries.findById(4L)).thenReturn(Optional.of(query));
+    com.kholodilin.repogrowth.search.model.SearchResult kept = result(1L, 12L, 3, 100L);
+    com.kholodilin.repogrowth.search.model.SearchResult fresh = result(2L, 12L, 7, 200L);
+    when(results.findByRun(12L)).thenReturn(List.of(kept, fresh));
+    when(runs.previousSnapshot(4L, LocalDate.of(2026, 11, 22), "stars"))
+        .thenReturn(Optional.of(previous));
+    when(results.findByRun(10L)).thenReturn(List.of(result(9L, 10L, 6, 100L)));
+
+    var payload = service.results(12L);
+    assertThat(payload.rows()).hasSize(2);
+    assertThat(payload.rows().getFirst().positionDelta()).isEqualTo(3);
+    assertThat(payload.rows().get(1).positionDelta()).isNull();
+  }
+
+  @Test
   void historyBuildsChangeBestAndMissedDatesForComparableRuns() {
     SearchQuery query = new SearchQuery(4L, 9L, "search", "language:java", true, 50, now, now);
     when(queries.findById(4L)).thenReturn(Optional.of(query));
@@ -198,5 +228,32 @@ class SearchQueryServiceUnitTest {
         sortMode,
         null,
         null);
+  }
+
+  private static com.kholodilin.repogrowth.search.model.SearchResult result(
+      long id, long runId, int position, long githubId) {
+    return new com.kholodilin.repogrowth.search.model.SearchResult(
+        id,
+        runId,
+        position,
+        githubId,
+        "acme/demo",
+        "acme",
+        1,
+        1,
+        1,
+        1,
+        "Java",
+        "desc",
+        "https://github.com/acme/demo",
+        nowStatic(),
+        nowStatic(),
+        nowStatic(),
+        com.kholodilin.repogrowth.catalog.model.ActivityStatus.ACTIVE,
+        nowStatic());
+  }
+
+  private static Instant nowStatic() {
+    return Instant.parse("2026-11-22T12:00:00Z");
   }
 }

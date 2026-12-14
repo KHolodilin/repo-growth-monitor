@@ -91,6 +91,27 @@ class CollectorNodeClientTest {
   }
 
   @Test
+  void oversizedPayloadAndFailedConfirmAreUnavailable() {
+    stubFor(
+        get(urlPathEqualTo("/internal/v1/status"))
+            .willReturn(aResponse().withStatus(200).withBody(new byte[5 * 1024 * 1024 + 2])));
+    assertThatThrownBy(() -> client.ready("node-a", endpoint))
+        .isInstanceOf(IllegalStateException.class);
+
+    stubFor(
+        post(urlPathEqualTo("/internal/v1/jobs/22222222-2222-2222-2222-222222222222/delivery/ack"))
+            .willReturn(aResponse().withStatus(500)));
+    assertThatThrownBy(() ->
+            client.confirm(
+                "node-a",
+                endpoint,
+                UUID.fromString("22222222-2222-2222-2222-222222222222"),
+                UUID.randomUUID()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("confirmation");
+  }
+
+  @Test
   void nonSuccessStatusIsUnavailable() {
     stubFor(get(urlPathEqualTo("/internal/v1/status")).willReturn(aResponse().withStatus(503)));
     assertThatThrownBy(() -> client.ready("node-a", endpoint))

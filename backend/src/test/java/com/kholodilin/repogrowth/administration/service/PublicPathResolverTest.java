@@ -86,6 +86,49 @@ class PublicPathResolverTest {
   }
 
   @Test
+  void trailingSlashOwnerMissAndReservedCanonicalLoginAreRejected() {
+    assertThatThrownBy(() -> resolver.resolve(null, id -> true)).isInstanceOf(ApiException.class);
+    assertThatThrownBy(() -> resolver.resolve("/acme/demo/extra", id -> true))
+        .isInstanceOf(ApiException.class);
+    when(publication.findOwnersByLogin("ghost")).thenReturn(List.of());
+    when(publication.findOwnersByAlias("ghost")).thenReturn(List.of());
+    assertThatThrownBy(() -> resolver.resolve("/ghost", id -> true))
+        .isInstanceOf(ApiException.class);
+
+    when(publication.findOwnersByLogin("acme")).thenReturn(List.of(ownerRow(10L, "acme")));
+    when(publication.countEligibleRepositories(10L, Duration.ofDays(7))).thenReturn(0L);
+    assertThatThrownBy(() -> resolver.resolve("/acme/", id -> true))
+        .isInstanceOf(ApiException.class);
+
+    when(publication.findOwnersByLogin("acme")).thenReturn(List.of(ownerRow(10L, "api")));
+    when(publication.countEligibleRepositories(10L, Duration.ofDays(7))).thenReturn(3L);
+    assertThatThrownBy(() -> resolver.resolve("/acme", id -> true))
+        .isInstanceOf(ApiException.class);
+  }
+
+  @Test
+  void currentOwnerWithoutRepositoryDoesNotFallThroughWhenLookupEmpty() {
+    when(publication.findOwnersByLogin("acme")).thenReturn(List.of(ownerRow(10L, "acme")));
+    when(publication.findRepositoryIdsByOwnerAndName(10L, "missing")).thenReturn(List.of());
+    when(publication.findRepositoryIdsByPathAlias("acme", "missing")).thenReturn(List.of());
+    assertThatThrownBy(() -> resolver.resolve("/acme/missing", id -> true))
+        .isInstanceOf(ApiException.class);
+  }
+
+  @Test
+  void aliasOwnerFallsBackToCanonicalRepositoryName() {
+    when(publication.findOwnersByLogin("old")).thenReturn(List.of());
+    when(publication.findOwnersByAlias("old")).thenReturn(List.of(ownerRow(15L, "northstar")));
+    when(publication.findRepositoryIdsByPathAlias("old", "pulse")).thenReturn(List.of());
+    when(publication.findRepositoryIdsByOwnerAndName(15L, "pulse")).thenReturn(List.of(88L));
+    when(publication.repositoryCanonicalPathParts(88L))
+        .thenReturn(Map.of("owner_id", 15L, "login", "northstar", "name", "pulse"));
+    PublicPathResolution resolution = resolver.resolve("/old/pulse", id -> true);
+    assertThat(resolution.repositoryId()).isEqualTo(88L);
+    assertThat(resolution.redirect()).isTrue();
+  }
+
+  @Test
   void requiresSingleEligibleRepositoryMatch() {
     when(publication.findOwnersByLogin("acme")).thenReturn(List.of(ownerRow(10L, "acme")));
     when(publication.findRepositoryIdsByOwnerAndName(10L, "demo")).thenReturn(List.of(1L, 2L));

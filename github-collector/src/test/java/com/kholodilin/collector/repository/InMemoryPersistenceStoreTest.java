@@ -223,6 +223,9 @@ class InMemoryPersistenceStoreTest {
           i++) {
         Thread.sleep(5);
       }
+      assertThat(waiter.get()).isNotNull();
+      assertThat(waiter.get().getState()).isEqualTo(Thread.State.WAITING);
+      assertThat(retry.isDone()).isFalse();
       memory.clear();
       assertThat(retry.get(2, TimeUnit.SECONDS)).isTrue();
       assertThat(store.find(key)).isPresent();

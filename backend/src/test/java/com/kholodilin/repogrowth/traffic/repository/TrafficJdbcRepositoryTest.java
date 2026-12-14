@@ -148,6 +148,13 @@ class TrafficJdbcRepositoryTest {
     assertThat(lastSql.get()).doesNotContain("traffic_date >=");
     assertThat(repo.history(9L, FROM)).containsExactly(row);
     assertThat(lastSql.get()).contains("traffic_date >=");
+
+    assertThat(repo.historyForRepositories(null, FROM)).isEmpty();
+    assertThat(repo.historyForRepositories(List.of(), FROM)).isEmpty();
+    assertThat(repo.historyForRepositories(List.of(9L), null)).containsExactly(row);
+    assertThat(lastSql.get()).doesNotContain("traffic_date >=");
+    assertThat(repo.historyForRepositories(List.of(9L, 10L), FROM)).containsExactly(row);
+    assertThat(lastSql.get()).contains("traffic_date >=").contains("IN (:repositoryIds)");
   }
 
   @Test
@@ -155,7 +162,16 @@ class TrafficJdbcRepositoryTest {
     TrafficTotals totals = new TrafficTotals(100, 50, 20, 10);
     JdbcClient.MappedQuerySpec<TrafficTotals> mapped = mock(JdbcClient.MappedQuerySpec.class);
     when(mapped.single()).thenReturn(totals);
-    when(statement.query(ArgumentMatchers.<RowMapper<TrafficTotals>>any())).thenReturn(mapped);
+    when(statement.query(ArgumentMatchers.<RowMapper<TrafficTotals>>any()))
+        .thenAnswer(invocation -> {
+          ResultSet rs = mock(ResultSet.class);
+          when(rs.getLong("views")).thenReturn(100L);
+          when(rs.getLong("unique_visitors")).thenReturn(50L);
+          when(rs.getLong("clones")).thenReturn(20L);
+          when(rs.getLong("unique_cloners")).thenReturn(10L);
+          invocation.getArgument(0, RowMapper.class).mapRow(rs, 0);
+          return mapped;
+        });
 
     assertThat(repo.totals(9L, null)).isEqualTo(totals);
     assertThat(repo.totals(9L, FROM)).isEqualTo(totals);

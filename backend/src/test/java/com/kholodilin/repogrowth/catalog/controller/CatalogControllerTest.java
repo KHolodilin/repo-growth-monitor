@@ -171,6 +171,47 @@ class CatalogControllerTest {
   }
 
   @Test
+  void ownerTypeMayBeAbsentAndRepositorySignalsStayHidden() throws Exception {
+    GitHubOwner namelessType =
+        new GitHubOwner(
+            1L, 1L, "acme", null, null, "https://github.com/acme", Instant.EPOCH, Instant.EPOCH);
+    when(owners.list(null)).thenReturn(List.of(new OwnerRow(1L, "acme", List.of(13L))));
+    when(access.filterReadable(eq(List.of(13L)), eq(PublicationAccess.Module.DASHBOARD)))
+        .thenReturn(List.of(13L));
+    when(repositories.owner(1L)).thenReturn(namelessType);
+    mockMvc
+        .perform(get("/api/v1/owners/1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.ownerType").doesNotExist());
+
+    doNothing().when(access).requireReadable(13L, PublicationAccess.Module.DASHBOARD);
+    when(repositories.get(13L)).thenReturn(repository);
+    when(access.canSeeCollectionStatus(1L)).thenReturn(true);
+    when(repositories.signalsFor(List.of(13L)))
+        .thenReturn(Map.of(13L, new RepositorySignals(false, true)));
+    when(activity.classify(false, repository.activityAt())).thenReturn(ActivityStatus.ACTIVE);
+    when(publication.allows(anyLong(), any(PublicationAccess.Module.class))).thenReturn(true);
+    when(repositories.owner(1L)).thenReturn(owner);
+    when(repositories.topics(13L)).thenReturn(List.of());
+    when(health.forRepository(repository))
+        .thenReturn(new RepositoryHealthResponse(List.of(), List.of()));
+    mockMvc
+        .perform(get("/api/v1/repositories/13"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.accessible").value(false))
+        .andExpect(jsonPath("$.trafficPermissionMissing").value(true));
+    when(access.canSeeCollectionStatus(1L)).thenReturn(false);
+    mockMvc
+        .perform(get("/api/v1/repositories/13"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.accessible").value(true));
+    when(repositories.list(false)).thenReturn(List.of(repository));
+    mockMvc
+        .perform(get("/api/v1/owners/1/repositories").param("name", "  "))
+        .andExpect(status().isOk());
+  }
+
+  @Test
   void ownerRepositoriesSupportExactNameAndCursorPaging() throws Exception {
     when(owners.list(null)).thenReturn(List.of(new OwnerRow(1L, "acme", List.of(13L, 14L))));
     when(access.filterReadable(eq(List.of(13L, 14L)), eq(PublicationAccess.Module.DASHBOARD)))
