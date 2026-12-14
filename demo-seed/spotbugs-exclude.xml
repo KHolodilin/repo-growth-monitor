@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter>
+  <!-- @NonNull / fail-fast ctor for resolver. -->
+  <Match>
+    <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+    <Class name="com.kholodilin.demoseed.repository.DemoSqlScriptScanner"/>
+  </Match>
+  <Match>
+    <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+    <Class name="com.kholodilin.demoseed.repository.DemoSqlScriptExecutor"/>
+  </Match>
+
+  <!-- Collaborators are module-owned repositories, not escaped mutable state. -->
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP2"/>
+    <Class name="com.kholodilin.demoseed.service.DemoSeedService"/>
+  </Match>
+
+  <!-- Spring injects collaborators; fields hold module-owned beans, not escaped mutable state. -->
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP2"/>
+    <Class name="com.kholodilin.demoseed.DemoSeedRunner"/>
+  </Match>
+
+  <!-- requireNonNull after field assignment; fail-fast ctors. -->
+  <Match>
+    <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+    <Class name="com.kholodilin.demoseed.repository.DemoSeedSchemaWaiter"/>
+  </Match>
+  <Match>
+    <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+    <Class name="com.kholodilin.demoseed.repository.DemoSeedCountRepository"/>
+  </Match>
+  <Match>
+    <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+    <Class name="com.kholodilin.demoseed.repository.DemoSeedParameterInserter"/>
+  </Match>
+</FindBugsFilter>

@@ -1,0 +1,27 @@
+---
+description: Where local agents put scratch dumps, probes, and throwaway checkouts
+alwaysApply: true
+---
+
+# Local agent scratch
+
+Keep the real worktree root clean. Non-project agent output does not belong beside project sources.
+
+**Local checkout (this machine):** `D:\_Projects\GitHub\kholodilin\repo-growth-monitor`
+
+## 1. Junk goes under `tmp/`
+
+Write all non-project agent/CI scratch under the checkout’s `tmp/` directory (already gitignored), for example:
+
+- reports and verify notes
+- `_out` / `_err` / `_*.txt` / `_*.pid` dumps
+- cookies and login/HTTP captures
+- probe / smoke / screenshot scripts and their outputs
+
+Do not leave these at the repo root or under `frontend/` / `backend/` as loose scratch files.
+
+## 2. No nested second clone
+
+Never create a second git clone or scratch sources directory next to the real worktree root (e.g. `repo-growth-monitor/repo-growth-monitor`).
+
+If a throwaway checkout or extra source tree is needed, put it only under `tmp/` (e.g. `tmp/scratch-checkout/`).

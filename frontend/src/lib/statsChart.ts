@@ -1,7 +1,9 @@
 import { lineStyle, metricColor } from "./seriesStyle";
 import type { StatsHistoryPoint } from "./api";
+import { withoutIncompletePortfolioTipDay } from "./portfolioTipDay";
 import { partialDayTooltip } from "./trafficGap";
 import { formatChartAxisDate, formatNumber } from "./utils";
+import { repositoryLabel } from "./dashboardView";
 
 type StatsLeader = { fullName: string; value: number };
 
@@ -24,7 +26,11 @@ function leadersFor(point: StatsHistoryPoint | undefined, seriesName: string) {
   return undefined;
 }
 
-function shareLines(total: number | null | undefined, leaders: StatsLeader[] | null | undefined) {
+function shareLines(
+  total: number | null | undefined,
+  leaders: StatsLeader[] | null | undefined,
+  omitOwnerPrefix?: boolean,
+) {
   if (total == null || total <= 0 || leaders == null || leaders.length === 0) {
     return "";
   }
@@ -32,10 +38,20 @@ function shareLines(total: number | null | undefined, leaders: StatsLeader[] | n
   if (rows.length === 0) {
     return "";
   }
-  return rows.map((leader) => `<div>${leader.fullName} - ${formatNumber(leader.value)}</div>`).join("");
+  return rows
+    .map(
+      (leader) =>
+        `<div>${repositoryLabel(leader.fullName, { omitOwnerPrefix })} - ${formatNumber(leader.value)}</div>`,
+    )
+    .join("");
 }
 
-type TooltipItem = { axisValue?: string; name?: string; seriesName: string; data: number | { value?: number | null } | null };
+type TooltipItem = {
+  axisValue?: string;
+  name?: string;
+  seriesName: string;
+  data: number | { value?: number | null } | null;
+};
 
 function pointValue(data: TooltipItem["data"]) {
   if (data == null) {
@@ -59,14 +75,26 @@ function tooltipItems(raw: unknown): TooltipItem[] | null {
 
 export function statsChartOption(
   points: StatsHistoryPoint[],
-  options?: { contributorsLabel?: string },
+  options?: { contributorsLabel?: string; omitOwnerPrefix?: boolean },
 ) {
   const contributorsLabel = options?.contributorsLabel ?? "Contributors";
-  const byDate = new Map(points.map((point) => [point.date, point]));
-  const dates = points.map((point) => point.date);
+  const omitOwnerPrefix = options?.omitOwnerPrefix === true;
+  const seriesPoints = withoutIncompletePortfolioTipDay(points);
+  const byDate = new Map(seriesPoints.map((point) => [point.date, point]));
+  const dates = seriesPoints.map((point) => point.date);
   return {
-    collectionDates: points.filter(point => point.stars != null || point.forks != null || point.watchers != null || point.contributors != null).map(point => point.date),
-    partialCollectionDates: points.filter(point => (point.missingRepositories ?? 0) > 0).map(point => point.date),
+    collectionDates: seriesPoints
+      .filter(
+        (point) =>
+          point.stars != null ||
+          point.forks != null ||
+          point.watchers != null ||
+          point.contributors != null,
+      )
+      .map((point) => point.date),
+    partialCollectionDates: seriesPoints
+      .filter((point) => (point.missingRepositories ?? 0) > 0)
+      .map((point) => point.date),
     animation: false,
     tooltip: {
       trigger: "item" as const,
@@ -82,14 +110,15 @@ export function statsChartOption(
         }
         const point = byDate.get(dateKey);
         const missing = point?.missingRepositories ?? 0;
-        const partial = missing > 0 && point?.stars != null
-          ? `<div>${partialDayTooltip(missing, dateKey, "stats")}</div>`
-          : "";
+        const partial =
+          missing > 0 && point?.stars != null
+            ? `<div>${partialDayTooltip(missing, dateKey, "stats")}</div>`
+            : "";
         const rows = items
           .map((item) => {
             const value = pointValue(item.data);
             const shown = value === null || value === undefined ? "—" : formatNumber(value);
-            const share = shareLines(value, leadersFor(point, item.seriesName));
+            const share = shareLines(value, leadersFor(point, item.seriesName), omitOwnerPrefix);
             return `<div><span style="color:${metricColor(item.seriesName)}">●</span> ${item.seriesName} - ${shown}</div>${share}`;
           })
           .join("");
@@ -127,7 +156,7 @@ export function statsChartOption(
         showSymbol: true,
         symbolSize: 8,
         connectNulls: true,
-        data: points.map((point) => point.stars),
+        data: seriesPoints.map((point) => point.stars),
       },
       {
         name: "Forks",
@@ -136,7 +165,7 @@ export function statsChartOption(
         showSymbol: true,
         symbolSize: 8,
         connectNulls: true,
-        data: points.map((point) => point.forks),
+        data: seriesPoints.map((point) => point.forks),
       },
       {
         name: "Watchers",
@@ -145,7 +174,7 @@ export function statsChartOption(
         showSymbol: true,
         symbolSize: 8,
         connectNulls: true,
-        data: points.map((point) => point.watchers),
+        data: seriesPoints.map((point) => point.watchers),
       },
       {
         name: contributorsLabel,
@@ -154,7 +183,7 @@ export function statsChartOption(
         showSymbol: true,
         symbolSize: 8,
         connectNulls: true,
-        data: points.map((point) => point.contributors),
+        data: seriesPoints.map((point) => point.contributors),
       },
     ],
   };

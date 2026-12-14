@@ -28,4 +28,38 @@ if [ -z "${LIQUIBASE_PASSWORD:-}" ] && [ -n "${POSTGRES_PASSWORD:-}" ]; then
   export LIQUIBASE_PASSWORD="${POSTGRES_PASSWORD}"
 fi
 
+# Compose depends_on+healthcheck only orders `compose up`. After Docker Desktop /
+# engine restart, restart:unless-stopped brings containers up in parallel and
+# Liquibase can hit "the database system is starting up". Wait for TCP here.
+wait_for_postgres() {
+  url="${SPRING_DATASOURCE_URL:-}"
+  case "$url" in
+    jdbc:postgresql://*) ;;
+    *) return 0 ;;
+  esac
+  rest="${url#jdbc:postgresql://}"
+  hostport="${rest%%/*}"
+  host="${hostport%%:*}"
+  port="${hostport##*:}"
+  if [ "$host" = "$port" ]; then
+    port=5432
+  fi
+  i=0
+  while [ "$i" -lt 60 ]; do
+    if command -v nc >/dev/null 2>&1 && nc -z -w 1 "$host" "$port" >/dev/null 2>&1; then
+      return 0
+    fi
+    # BusyBox ash may support /dev/tcp; ignore failures when it does not.
+    if (echo >/dev/tcp/"$host"/"$port") >/dev/null 2>&1; then
+      return 0
+    fi
+    i=$((i + 1))
+    sleep 1
+  done
+  echo "Postgres at ${host}:${port} did not become reachable within 60s" >&2
+  return 1
+}
+
+wait_for_postgres
+
 exec java ${JAVA_OPTS:-} -jar /app/app.jar "$@"

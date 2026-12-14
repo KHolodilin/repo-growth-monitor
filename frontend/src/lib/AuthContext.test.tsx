@@ -1,7 +1,8 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
-import { AuthProvider, useAuth } from "./AuthContext";
+import { AuthProvider, useAuth, useSignOut } from "./AuthContext";
 import { anonymousMe } from "./auth";
 
 const { loadMe, signOut } = vi.hoisted(() => ({
@@ -80,5 +81,69 @@ describe("AuthProvider", () => {
     );
     await waitFor(() => expect(screen.getByTestId("loading")).toHaveTextContent("false"));
     expect(screen.getByTestId("auth")).toHaveTextContent("false");
+  });
+
+  it("useSignOut leaves admin shells for home and keeps public paths", async () => {
+    const user = userEvent.setup();
+    function SignOutProbe() {
+      const signOutAndLeaveAdmin = useSignOut();
+      const location = useLocation();
+      return (
+        <div>
+          <span data-testid="path">{location.pathname}</span>
+          <button type="button" onClick={() => void signOutAndLeaveAdmin()}>
+            out
+          </button>
+        </div>
+      );
+    }
+
+    loadMe.mockResolvedValue({
+      ...anonymousMe,
+      authenticated: true,
+      userId: "9",
+      displayName: "Ada",
+      roles: ["USER", "ADMIN"],
+      actions: ["MUTATE"],
+    });
+    signOut.mockResolvedValue(undefined);
+
+    const adminView = render(
+      <MemoryRouter initialEntries={["/admin/owners/northstar/badges"]}>
+        <AuthProvider>
+          <Routes>
+            <Route path="/admin/owners/:owner/badges" element={<SignOutProbe />} />
+            <Route path="/" element={<SignOutProbe />} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByTestId("path")).toHaveTextContent("/admin/owners/northstar/badges");
+    await user.click(screen.getByRole("button", { name: "out" }));
+    await waitFor(() => expect(screen.getByTestId("path")).toHaveTextContent("/"));
+    adminView.unmount();
+
+    loadMe.mockResolvedValue({
+      ...anonymousMe,
+      authenticated: true,
+      userId: "9",
+      displayName: "Ada",
+      roles: ["USER", "ADMIN"],
+      actions: ["MUTATE"],
+    });
+    render(
+      <MemoryRouter initialEntries={["/northstar"]}>
+        <AuthProvider>
+          <Routes>
+            <Route path="/:owner" element={<SignOutProbe />} />
+            <Route path="/" element={<SignOutProbe />} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByTestId("path")).toHaveTextContent("/northstar");
+    await user.click(screen.getByRole("button", { name: "out" }));
+    await waitFor(() => expect(signOut).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByTestId("path")).toHaveTextContent("/northstar"));
   });
 });

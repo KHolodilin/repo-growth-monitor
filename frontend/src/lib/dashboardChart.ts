@@ -1,6 +1,8 @@
 import { lineStyle, metricColor } from "./seriesStyle";
+import { withoutIncompletePortfolioTipDay } from "./portfolioTipDay";
 import { partialDayTooltip } from "./trafficGap";
 import { formatChartAxisDate, formatNumber } from "./utils";
+import { repositoryLabel } from "./dashboardView";
 
 type TrafficLeader = { fullName: string; value: number };
 
@@ -32,7 +34,11 @@ function leadersFor(point: DashboardTrafficPoint | undefined, seriesName: string
   return undefined;
 }
 
-function shareLines(total: number | null | undefined, leaders: TrafficLeader[] | null | undefined) {
+function shareLines(
+  total: number | null | undefined,
+  leaders: TrafficLeader[] | null | undefined,
+  omitOwnerPrefix?: boolean,
+) {
   if (total == null || total <= 0 || leaders == null || leaders.length === 0) {
     return "";
   }
@@ -40,10 +46,20 @@ function shareLines(total: number | null | undefined, leaders: TrafficLeader[] |
   if (rows.length === 0) {
     return "";
   }
-  return rows.map((leader) => `<div>${leader.fullName} - ${formatNumber(leader.value)}</div>`).join("");
+  return rows
+    .map(
+      (leader) =>
+        `<div>${repositoryLabel(leader.fullName, { omitOwnerPrefix })} - ${formatNumber(leader.value)}</div>`,
+    )
+    .join("");
 }
 
-type TooltipItem = { axisValue?: string; name?: string; seriesName: string; data: number | { value?: number | null } | null };
+type TooltipItem = {
+  axisValue?: string;
+  name?: string;
+  seriesName: string;
+  data: number | { value?: number | null } | null;
+};
 
 function pointValue(data: TooltipItem["data"]) {
   if (data == null) {
@@ -65,11 +81,20 @@ function tooltipItems(raw: unknown): TooltipItem[] | null {
   return null;
 }
 
-export function dashboardTrafficOption(traffic: DashboardTrafficPoint[]) {
-  const byDate = new Map(traffic.map((point) => [point.date, point]));
+export function dashboardTrafficOption(
+  traffic: DashboardTrafficPoint[],
+  options?: { omitOwnerPrefix?: boolean },
+) {
+  const omitOwnerPrefix = options?.omitOwnerPrefix === true;
+  const points = withoutIncompletePortfolioTipDay(traffic);
+  const byDate = new Map(points.map((point) => [point.date, point]));
   return {
-    collectionDates: traffic.filter(point => point.views != null || point.visitors != null || point.clones != null).map(point => point.date),
-    partialCollectionDates: traffic.filter(point => (point.missingRepositories ?? 0) > 0).map(point => point.date),
+    collectionDates: points
+      .filter((point) => point.views != null || point.visitors != null || point.clones != null)
+      .map((point) => point.date),
+    partialCollectionDates: points
+      .filter((point) => (point.missingRepositories ?? 0) > 0)
+      .map((point) => point.date),
     tooltip: {
       trigger: "item" as const,
       triggerOn: "click" as const,
@@ -84,14 +109,15 @@ export function dashboardTrafficOption(traffic: DashboardTrafficPoint[]) {
         }
         const point = byDate.get(dateKey);
         const missing = point?.missingRepositories ?? 0;
-        const partial = missing > 0 && point?.views != null
-          ? `<div>${partialDayTooltip(missing, dateKey)}</div>`
-          : "";
+        const partial =
+          missing > 0 && point?.views != null
+            ? `<div>${partialDayTooltip(missing, dateKey)}</div>`
+            : "";
         const rows = items
           .map((item) => {
             const value = pointValue(item.data);
             const shown = value === null || value === undefined ? "—" : formatNumber(value);
-            const share = shareLines(value, leadersFor(point, item.seriesName));
+            const share = shareLines(value, leadersFor(point, item.seriesName), omitOwnerPrefix);
             return `<div><span style="color:${metricColor(item.seriesName)}">●</span> ${item.seriesName} - ${shown}</div>${share}`;
           })
           .join("");
@@ -102,8 +128,8 @@ export function dashboardTrafficOption(traffic: DashboardTrafficPoint[]) {
     grid: { left: 48, right: 72, top: 40, bottom: 40, containLabel: false },
     xAxis: {
       type: "category" as const,
-      data: traffic.map((point) => point.date),
-      boundaryGap: traffic.length < 2,
+      data: points.map((point) => point.date),
+      boundaryGap: points.length < 2,
       axisLabel: {
         hideOverlap: true,
         showMinLabel: true,
@@ -115,24 +141,19 @@ export function dashboardTrafficOption(traffic: DashboardTrafficPoint[]) {
     },
     yAxis: { type: "value" as const },
     series: [
-      ...metricSeries(traffic, "views", "Views", metricColor("Views")!),
-      ...metricSeries(traffic, "visitors", "Visitors", metricColor("Visitors")!),
-      ...metricSeries(traffic, "clones", "Clones", metricColor("Clones")!),
-      ...metricSeries(traffic, "uniqueCloners", "Unique Cloners", metricColor("Unique Cloners")!),
+      ...metricSeries(points, "views", "Views", metricColor("Views")!),
+      ...metricSeries(points, "visitors", "Visitors", metricColor("Visitors")!),
+      ...metricSeries(points, "clones", "Clones", metricColor("Clones")!),
+      ...metricSeries(points, "uniqueCloners", "Unique Cloners", metricColor("Unique Cloners")!),
     ],
   };
 }
 
-const METRIC_KEY = {
-  views: "views",
-  visitors: "visitors",
-  clones: "clones",
-  uniqueCloners: "uniqueCloners",
-} as const;
+type TrafficMetricKey = "views" | "visitors" | "clones" | "uniqueCloners";
 
 function metricSeries(
   traffic: DashboardTrafficPoint[],
-  metric: keyof typeof METRIC_KEY,
+  metric: TrafficMetricKey,
   name: string,
   color: string,
 ) {

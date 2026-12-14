@@ -1,0 +1,107 @@
+package com.kholodilin.repogrowth.collection.service;
+
+import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
+import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
+import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
+import com.kholodilin.repogrowth.collection.model.RecoveryAttemptDispatchRow;
+import com.kholodilin.repogrowth.collection.model.RecoverySettings;
+import com.kholodilin.repogrowth.collection.repository.AssignmentRecoveryJdbcRepository;
+import java.time.*;
+import java.util.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * RGM-owned atomic reassignment. A network failure alone must never call this without policy
+ * evaluation.
+ */
+@RequiredArgsConstructor
+@Service
+@ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
+public class AssignmentRecovery {
+  public record Reassigned(boolean changed, UUID jobId, UUID attemptId, String reason) {}
+
+  private final AssignmentRecoveryJdbcRepository recovery;
+  private final TransactionTemplate tx;
+  private final OrchestrationSettings settings;
+  private final RecoverySettings recoverySettings;
+  private final JsonMapper json;
+  private final LegacyCollectionRunFinalizer legacyRuns;
+
+  public Reassigned reassign(UUID jobId, UUID expectedAttempt, String targetNode) {
+    return tx.execute(status -> {
+      recovery.lockRequestByJob(jobId);
+      var tasks = recovery.lockActiveTask(jobId);
+      if (tasks.isEmpty())
+        return new Reassigned(false, jobId, expectedAttempt, OrchestrationStates.REASON_NOT_ACTIVE);
+      var task = tasks.getFirst();
+      if (!expectedAttempt.equals(task.currentAttemptId()))
+        return new Reassigned(
+            false, jobId, task.currentAttemptId(), OrchestrationStates.REASON_NOT_CURRENT);
+      if (!OrchestrationStates.OPEN_TASK.contains(task.state()))
+        return new Reassigned(false, jobId, expectedAttempt, OrchestrationStates.REASON_TERMINAL);
+      RecoveryAttemptDispatchRow prior = recovery.lockAttemptDispatch(expectedAttempt);
+      if (!OrchestrationStates.ACTIVE_ATTEMPT.contains(prior.state()))
+        return new Reassigned(false, jobId, expectedAttempt, OrchestrationStates.REASON_NOT_ACTIVE);
+      Instant now = recovery.clockTimestamp();
+      if (prior.assignedAt().plus(recoverySettings.minimumAge()).isAfter(now))
+        return new Reassigned(false, jobId, expectedAttempt, OrchestrationStates.REASON_TOO_RECENT);
+      int number = prior.attemptNo();
+      if (number >= recoverySettings.maximumAttempts()) {
+        recovery.failAttempt(expectedAttempt);
+        recovery.failTask(task.id());
+        recovery.blockDispatch(expectedAttempt, OrchestrationStates.LAST_ERROR_ATTEMPT_LIMIT);
+        recovery.failRequestIfIdle(task.requestId());
+        // Orchestration ended without a collector result — still close the legacy banner row.
+        legacyRuns.recordTaskFailure(
+            task.id(),
+            OrchestrationStates.REASON_ATTEMPT_LIMIT,
+            OrchestrationStates.LAST_ERROR_ATTEMPT_LIMIT);
+        return new Reassigned(
+            false, jobId, expectedAttempt, OrchestrationStates.REASON_ATTEMPT_LIMIT);
+      }
+      var target =
+          settings.nodes().stream()
+              .filter(
+                  n -> n.enabled() && n.key().equals(targetNode) && n.pool().equals(prior.pool()))
+              .findFirst()
+              .orElseThrow(() ->
+                  new IllegalArgumentException(
+                      "Reassignment requires an enabled configured node in the same pool"));
+      Long nodeId =
+          recovery.upsertCollectorNode(
+              target.key(), target.pool(), OrchestrationSettings.endpoint(target));
+      JobRequest original = json.readValue(prior.payloadJson(), JobRequest.class);
+      UUID next = UUID.randomUUID();
+      Instant deadline =
+          now.plus(settings.jobTimeout()).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+      JobRequest replacement =
+          new JobRequest(
+              original.schemaVersion(),
+              original.requestId(),
+              original.jobId(),
+              next,
+              original.type(),
+              original.repository(),
+              original.businessDate(),
+              original.configurationRevision(),
+              original.parameters(),
+              original.destinationRef(),
+              deadline,
+              original.authorization());
+      recovery.supersedeAttempt(expectedAttempt, now);
+      recovery.blockDispatchSuperseded(expectedAttempt, OrchestrationStates.LAST_ERROR_SUPERSEDED);
+      recovery.insertAttempt(next, task.id(), number + 1, nodeId);
+      recovery.setCurrentAttemptReady(next, task.id());
+      recovery.insertDispatch(
+          next,
+          OrchestrationSettings.endpoint(target),
+          json.writeValueAsString(replacement),
+          deadline);
+      return new Reassigned(true, jobId, next, OrchestrationStates.REASON_REASSIGNED);
+    });
+  }
+}

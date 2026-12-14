@@ -1,0 +1,9 @@
+databaseChangeLog:
+  - changeSet:
+      id: 028-badges
+      author: rgm
+      changes:
+        - sqlFile:
+            path: 028-badges.sql
+            relativeToChangelogFile: true
+            splitStatements: false

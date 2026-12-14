@@ -1,0 +1,9 @@
+databaseChangeLog:
+  - changeSet:
+      id: 033-repository-publication-tabs
+      author: rgm
+      changes:
+        - sqlFile:
+            path: 033-repository-publication-tabs.sql
+            relativeToChangelogFile: true
+            splitStatements: false

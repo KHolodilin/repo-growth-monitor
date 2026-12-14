@@ -1,37 +1,51 @@
 package com.kholodilin.repogrowth.common.api;
 
-import org.springframework.http.HttpStatus;
-
 public class ApiException extends RuntimeException {
 
-    private final ErrorCode code;
-    private final HttpStatus status;
+  private final ErrorCode code;
+  private final ApiFailureKind kind;
 
-    public ApiException(ErrorCode code, HttpStatus status, String message) {
-        super(message);
-        this.code = code;
-        this.status = status;
-    }
+  public ApiException(ErrorCode code, ApiFailureKind kind, String message) {
+    super(message);
+    this.code = code;
+    this.kind = kind;
+  }
 
-    public ApiException(ErrorCode code, HttpStatus status, String message, Throwable cause) {
-        super(message, cause);
-        this.code = code;
-        this.status = status;
-    }
+  public ApiException(ErrorCode code, ApiFailureKind kind, String message, Throwable cause) {
+    super(message, cause);
+    this.code = code;
+    this.kind = kind;
+  }
 
-    public ErrorCode code() {
-        return code;
-    }
+  public ErrorCode code() {
+    return code;
+  }
 
-    public HttpStatus status() {
-        return status;
-    }
+  public ApiFailureKind kind() {
+    return kind;
+  }
 
-    public static ApiException notFound(String message) {
-        return new ApiException(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, message);
-    }
+  public static ApiException notFound(String message) {
+    return new ApiException(ErrorCode.NOT_FOUND, ApiFailureKind.NOT_FOUND, message);
+  }
 
-    public static ApiException validation(String message) {
-        return new ApiException(ErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST, message);
-    }
+  public static ApiException validation(String message) {
+    return new ApiException(ErrorCode.VALIDATION_ERROR, ApiFailureKind.VALIDATION, message);
+  }
+
+  public static ApiException unauthorized(String message) {
+    return new ApiException(ErrorCode.UNAUTHORIZED, ApiFailureKind.UNAUTHORIZED, message);
+  }
+
+  public static ApiException forbidden(String message) {
+    return new ApiException(ErrorCode.FORBIDDEN, ApiFailureKind.FORBIDDEN, message);
+  }
+
+  public static ApiException conflict(String message) {
+    return new ApiException(ErrorCode.CONFLICT, ApiFailureKind.CONFLICT, message);
+  }
+
+  public static ApiException serviceUnavailable(String message) {
+    return new ApiException(ErrorCode.INTERNAL_ERROR, ApiFailureKind.UNAVAILABLE, message);
+  }
 }

@@ -36,3 +36,8 @@
 body {
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
 }
+
+/* Mask PAT value without type=password so browsers do not offer Save password. */
+.pat-secret-input {
+  -webkit-text-security: disc;
+}

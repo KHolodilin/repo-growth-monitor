@@ -144,21 +144,39 @@ The image is three stages:
 ```bash
 cp .env.example .env
 # set GITHUB_TOKEN — see "Create a GitHub token" above
+python deploy/prepare-combined-local.py
 docker compose up -d --build
+# once RGM has started (local MOCK authentication only):
+python deploy/bootstrap-combined-local.py
+docker compose up -d --force-recreate repo-growth-monitor collector
 ```
 
-Open http://localhost:8080. Stop with `docker compose down`.
+Open http://localhost:8080. The stack runs separate `repo-growth-monitor` and `collector` containers
+(same image, production-like roles). See [local split runtime](docs/collector-combined-local.md).
+Stop with `docker compose down`.
 
 ### Mock stack (WireMock + test database)
 
-No GitHub token. Isolated Postgres volume `pgdata_mock_18`, database `repogrowth_mock`.
+No live GitHub token — WireMock stands in for GitHub (collector sidecar path). Isolated Postgres volume
+`pgdata_mock_18`, database `repogrowth_mock`. Product compose does not set `GITHUB_API_BASE_URL`.
+
+Fixtures include legacy `acme/*` plus deterministic owner **`northstar`** (10 repos, 30 days of
+traffic/clones for period/chart regression). Manifest: `wiremock/northstar-fixture-manifest.json`.
+WireMock serves GitHub; the `demo-seed` module JAR oneshot (plus `RGM_MOCK_SEED_DEMO=true` for vault/owner-admin) seeds Postgres so the public
+owners directory and charts are non-empty without waiting for collect. Mock enables the credential
+vault with a dummy token, sets `RGM_MOCK_ADMIN_OWNER=northstar` so Account menu Badges/Repositories
+open `/admin/owners/northstar/...`, and turns on `rgm.orchestration` plus a `collector` sidecar that
+calls WireMock (`GITHUB_API_BASE_URL=http://github-mock:8080`) so Admin **Collect now** / **Refresh**
+work on `:8082` without a live GitHub token. Auto planner stays **off**
+(`COLLECTION_PLANNER_ENABLED=false`) so the always-open mock window does not flood WireMock.
 
 ```bash
 docker compose -f docker-compose.mock.yml up -d --build
 ```
 
-- App: http://localhost:8082
+- App: http://localhost:8082 (expect **northstar** on the public owners homepage)
 - WireMock: http://localhost:8081/__admin
+- Collector: internal Compose service (RGM dispatches over HTTP on the mock network)
 - Test Postgres: `localhost:5433` (user/password `postgres`, db `repogrowth_mock`)
 
 Planner window is always open. Stop with `docker compose -f docker-compose.mock.yml down`.
@@ -187,7 +205,7 @@ Vite proxies `/api` to `http://localhost:8080`.
 
 | Variable | Description |
 |---|---|
-| `GITHUB_TOKEN` | Fine-grained PAT. See [Create a GitHub token](#2-create-a-github-token). Never stored in PostgreSQL or returned by REST. |
+| `GITHUB_TOKEN` | Fine-grained PAT for local vault bootstrap / collector credentials. See [Create a GitHub token](#2-create-a-github-token). Product has no GitHub API base URL setting; collector uses `GITHUB_API_BASE_URL` / `collector.execution.api-base-url`. |
 | `POSTGRES_PASSWORD` | Required by the downloadable Compose file. Used by Postgres and the app. |
 | `SPRING_DATASOURCE_URL` | JDBC URL (set automatically in Compose). |
 | `APP_TIMEZONE` | Timezone for `business_date` and the planner window. Default `UTC`. |
@@ -195,10 +213,16 @@ Vite proxies `/api` to `http://localhost:8080`.
 | `COLLECTION_WORKERS` | Parallel collection workers. Default `4`. |
 | `SEARCH_WORKERS` | Search worker pool. Default `1`. |
 
-The token is only accepted from environment / Docker secrets. Diagnostics expose a masked hint, never the raw value.
+Tokens enter the product only through the credential vault Admin APIs (or local bootstrap). Never returned by REST.
 
 ## API
 
 - OpenAPI UI: http://localhost:8080/swagger-ui.html
 - Health: http://localhost:8080/actuator/health
 - Prometheus (optional scrape): http://localhost:8080/actuator/prometheus
+
+## Collector module development
+
+Shared parent `pom.xml` has no hard-wired reactor: profiles select modules. Default `-Pfull` builds `collector-contracts`, `github-collector` and `backend` (`mvn -B package`). Collector-only: `mvn -B -Pcollector,!full package`. Backend-only: `mvn -B -Pbackend,!full package` (or `mvn -B -pl backend -am test` from a full checkout).
+
+The same image supports product and collector roles. Contributor Compose runs them as two containers with a shared PostgreSQL instance (product + collector databases). See [collector architecture](docs/collector-architecture.md) and [local split runtime](docs/collector-combined-local.md). The `web-only` profile remains a transitional single-process guard; prefer the split Compose topology for local work that should match production.

@@ -1,0 +1,9 @@
+databaseChangeLog:
+  - changeSet:
+      id: 032-drop-membership-tracking
+      author: rgm
+      changes:
+        - sqlFile:
+            path: 032-drop-membership-tracking.sql
+            relativeToChangelogFile: true
+            splitStatements: false

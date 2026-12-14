@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<report name="demo">
+  <package name="com/example">
+    <class name="com/example/A" sourcefilename="A.java">
+      <counter type="LINE" missed="1" covered="1"/>
+      <counter type="BRANCH" missed="1" covered="1"/>
+    </class>
+    <counter type="LINE" missed="1" covered="1"/>
+    <counter type="BRANCH" missed="1" covered="1"/>
+  </package>
+  <counter type="INSTRUCTION" missed="10" covered="90"/>
+  <counter type="BRANCH" missed="2" covered="8"/>
+  <counter type="LINE" missed="3" covered="7"/>
+  <counter type="COMPLEXITY" missed="1" covered="4"/>
+  <counter type="METHOD" missed="0" covered="2"/>
+  <counter type="CLASS" missed="0" covered="1"/>
+</report>
