@@ -198,6 +198,166 @@ class CatalogSnapshotApplyWatchersTest {
             eq(false));
   }
 
+  @Test
+  void organizationDiscoveryAndFetchedReleaseUpdateLastRelease() {
+    when(repositories.findByGithubId(99L)).thenReturn(Optional.empty());
+    when(repositories.upsertKeepingTracking(any())).thenAnswer(inv -> withId(inv.getArgument(0), 13L));
+    RepositoryObservation org =
+        new RepositoryObservation(
+            "99",
+            "demo",
+            "acme/demo",
+            "d",
+            false,
+            "PUBLIC",
+            "main",
+            "Java",
+            false,
+            false,
+            10L,
+            1L,
+            2L,
+            0L,
+            "https://github.com/acme/demo",
+            now,
+            now,
+            now,
+            new OwnerObservation("10", "acme", "Organization", null, null),
+            List.of(),
+            null,
+            null);
+    apply.upsertDiscovered(org, now);
+    verify(owners).upsert(eq(10L), eq("acme"), eq(OwnerType.ORGANIZATION), eq(null), eq(null));
+
+    when(repositories.findById(13L)).thenReturn(Optional.of(repository(11)));
+    when(repositories.findHealth(13L)).thenReturn(Optional.empty());
+    Snapshot fetched =
+        new Snapshot(
+            now,
+            true,
+            new EnumMap<>(Metric.class),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            null,
+            null,
+            observation(1L),
+            List.of(),
+            null,
+            null,
+            null,
+            null,
+            true,
+            false,
+            false,
+            null,
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            null,
+            true,
+            0,
+            List.of(),
+            null,
+            null);
+    apply.applyStats(13L, fetched);
+    verify(repositories).updateLastReleaseAt(13L, null);
+  }
+
+  @Test
+  void discoveryRejectsMissingOwnerAndStatsRejectIdentityMismatch() {
+    RepositoryObservation missingOwner =
+        new RepositoryObservation(
+            "99",
+            "demo",
+            "acme/demo",
+            "d",
+            false,
+            "PUBLIC",
+            "main",
+            "Java",
+            false,
+            false,
+            10L,
+            1L,
+            2L,
+            0L,
+            "https://github.com/acme/demo",
+            now,
+            now,
+            now,
+            null,
+            List.of(),
+            null,
+            null);
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> apply.upsertDiscovered(missingOwner, now))
+        .isInstanceOf(IllegalArgumentException.class);
+
+    apply.upsertOwnerFromObservation(observation(1L));
+    org.mockito.Mockito.verify(owners, org.mockito.Mockito.atLeastOnce())
+        .upsert(eq(10L), eq("acme"), eq(OwnerType.USER), eq(null), eq(null));
+
+    when(repositories.findById(13L)).thenReturn(Optional.of(repository(11)));
+    Snapshot mismatch =
+        new Snapshot(
+            now,
+            true,
+            new EnumMap<>(Metric.class),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            null,
+            null,
+            new RepositoryObservation(
+                "100",
+                "demo",
+                "acme/demo",
+                "d",
+                false,
+                "PUBLIC",
+                "main",
+                "Java",
+                false,
+                false,
+                10L,
+                1L,
+                2L,
+                0L,
+                "https://github.com/acme/demo",
+                now,
+                now,
+                now,
+                observation(1L).owner(),
+                List.of(),
+                null,
+                null),
+            List.of(),
+            null,
+            null,
+            null,
+            null,
+            false,
+            false,
+            false,
+            null,
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            null,
+            true,
+            0,
+            List.of(),
+            null,
+            null);
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> apply.applyStats(13L, mismatch))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
   private static Repository withId(Repository incoming, long id) {
     return new Repository(
         id,

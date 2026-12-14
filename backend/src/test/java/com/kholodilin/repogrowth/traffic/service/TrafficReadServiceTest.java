@@ -241,6 +241,52 @@ class TrafficReadServiceTest {
   }
 
   @Test
+  void repositoryDelegatesForwardJdbcReads() {
+    TrafficTotals totals = new TrafficTotals(1, 1, 1, 1);
+    when(traffic.hasTrackedTraffic()).thenReturn(true);
+    when(traffic.latestSavedTrafficAt(Set.of(13L))).thenReturn(Instant.parse("2026-11-10T00:00:00Z"));
+    when(traffic.totals(13L, CURRENT_FROM)).thenReturn(totals);
+    when(traffic.totalsInRange(13L, CURRENT_FROM, YESTERDAY)).thenReturn(totals);
+    when(traffic.portfolioTotalsInRange(CURRENT_FROM, YESTERDAY)).thenReturn(totals);
+    when(traffic.totalsByTrackedRepository(CURRENT_FROM, YESTERDAY)).thenReturn(List.of());
+    when(traffic.dailyByRepository(CURRENT_FROM, YESTERDAY)).thenReturn(List.of());
+    when(traffic.trackedTrafficDays(CURRENT_FROM, YESTERDAY)).thenReturn(List.of());
+    when(traffic.latestTrackedTrafficDates()).thenReturn(List.of());
+    when(traffic.latestDate(13L)).thenReturn(Optional.of(YESTERDAY));
+    when(traffic.observedDays(Set.of(13L), CURRENT_FROM, YESTERDAY)).thenReturn(3L);
+    when(traffic.observedDaysByRepository(Set.of(13L), CURRENT_FROM, YESTERDAY))
+        .thenReturn(java.util.Map.of(13L, 3L));
+    when(traffic.totalsByRepository(Set.of(13L), CURRENT_FROM, YESTERDAY))
+        .thenReturn(java.util.Map.of(13L, totals));
+    when(traffic.history(13L, CURRENT_FROM)).thenReturn(List.of());
+    when(traffic.earliestReferrerSnapshotDate(13L)).thenReturn(Optional.of(CURRENT_FROM));
+    when(traffic.earliestPathSnapshotDate(13L, true)).thenReturn(Optional.of(CURRENT_FROM));
+    when(traffic.referrerSnapshotsForDelta(13L, CURRENT_FROM, YESTERDAY)).thenReturn(List.of());
+    when(traffic.pathSnapshotsForDelta(13L, CURRENT_FROM, YESTERDAY, false)).thenReturn(List.of());
+
+    assertThat(service.hasTrackedTraffic()).isTrue();
+    assertThat(service.latestSavedTrafficAt(Set.of(13L))).isNotNull();
+    assertThat(service.totals(13L, CURRENT_FROM)).isEqualTo(totals);
+    assertThat(service.totalsInRange(13L, CURRENT_FROM, YESTERDAY)).isEqualTo(totals);
+    assertThat(service.portfolioTotalsInRange(CURRENT_FROM, YESTERDAY)).isEqualTo(totals);
+    assertThat(service.totalsByTrackedRepository(CURRENT_FROM, YESTERDAY)).isEmpty();
+    assertThat(service.dailyByRepository(CURRENT_FROM, YESTERDAY)).isEmpty();
+    assertThat(service.trackedTrafficDays(CURRENT_FROM, YESTERDAY)).isEmpty();
+    assertThat(service.latestTrackedTrafficDates()).isEmpty();
+    assertThat(service.latestDate(13L)).contains(YESTERDAY);
+    assertThat(service.observedDays(Set.of(13L), CURRENT_FROM, YESTERDAY)).isEqualTo(3L);
+    assertThat(service.observedDaysByRepository(Set.of(13L), CURRENT_FROM, YESTERDAY))
+        .containsEntry(13L, 3L);
+    assertThat(service.totalsByRepository(Set.of(13L), CURRENT_FROM, YESTERDAY))
+        .containsEntry(13L, totals);
+    assertThat(service.history(13L, CURRENT_FROM)).isEmpty();
+    assertThat(service.earliestReferrerSnapshotDate(13L)).contains(CURRENT_FROM);
+    assertThat(service.earliestPathSnapshotDate(13L, true)).contains(CURRENT_FROM);
+    assertThat(service.referrerSnapshotsForDelta(13L, CURRENT_FROM, YESTERDAY)).isEmpty();
+    assertThat(service.pathSnapshotsForDelta(13L, CURRENT_FROM, YESTERDAY, false)).isEmpty();
+  }
+
+  @Test
   void latestSnapshotsAndHistoriesUseDedicatedKinds() {
     Instant at = Instant.parse("2026-11-09T12:00:00Z");
     when(traffic.latestReferrerSnapshot(13L))

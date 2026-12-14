@@ -27,6 +27,27 @@ class PublicPageControllerTest {
   }
 
   @Test
+  void invalidRepositoryAndMissingIndexAreNotFound() {
+    PublicPageController controller =
+        new PublicPageController(pages, new ByteArrayResource(new byte[0]) {
+          @Override
+          public boolean exists() {
+            return false;
+          }
+        });
+    org.springframework.mock.web.MockHttpServletRequest request =
+        new org.springframework.mock.web.MockHttpServletRequest("GET", "/Alpha/bad");
+    org.assertj.core.api.Assertions.assertThat(
+            controller.page("Alpha", "bad name", null, null, null, null, request).getStatusCode().value())
+        .isEqualTo(404);
+    when(pages.resolve("/Alpha"))
+        .thenReturn(new PublicationAccess.Resolved(1, null, "/Alpha", false));
+    org.assertj.core.api.Assertions.assertThat(
+            controller.page("Alpha", null, null, null, null, null, request).getStatusCode().value())
+        .isEqualTo(404);
+  }
+
+  @Test
   void servesOnlyResolvedPagesAndKeepsDottedRepositoryNames() throws Exception {
     when(pages.resolve("/Alpha/project.js"))
         .thenReturn(new PublicationAccess.Resolved(1, 2L, "/Alpha/project.js", false));

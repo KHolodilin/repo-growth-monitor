@@ -483,6 +483,117 @@ class CollectionRequestServiceRefreshTest {
   }
 
   @Test
+  void scheduledUsesDailySlotWhenUnsetAndCountsDisabledDefinitions() {
+    when(catalog.findTracked()).thenReturn(List.of(repository(REPOSITORY_ID, 7L)));
+    SearchQuery disabled =
+        new SearchQuery(5L, REPOSITORY_ID, "q", "stars:>1", false, 30, Instant.EPOCH, Instant.EPOCH);
+    when(searchQueries.listByRepository(REPOSITORY_ID)).thenReturn(List.of(disabled));
+    TopicWatch disabledWatch =
+        new TopicWatch(
+            9L, REPOSITORY_ID, "spring", null, "stars", "desc", false, 30, Instant.EPOCH, Instant.EPOCH);
+    when(watchSync.listByRepository(REPOSITORY_ID)).thenReturn(List.of(disabledWatch));
+    stubRepositoryCreate();
+
+    var counts = service.scheduled(DATE, null);
+
+    assertThat(counts.queries()).isZero();
+    assertThat(counts.watches()).isZero();
+    verify(requests)
+        .insertRepositoryRequest(
+            any(), eq(REPOSITORY_ID), eq("SCHEDULED"), contains(":daily"), eq(DATE));
+  }
+
+  @Test
+  void refreshCredentialFiltersRejectUnknownOwnerRefs() {
+    when(requests.discoverySeedRepositoryIds()).thenReturn(List.of());
+    when(requests.activeCredentialRefs())
+        .thenReturn(java.util.Arrays.asList(null, "owner-nope", "github-app", "owner-7"));
+    stubCredentialDiscoveryInsert();
+
+    List<Created> created = service.refresh(DATE, Set.of(7L));
+
+    assertThat(created).hasSize(1);
+    verify(credentialVault).discoveryScope("owner-7");
+  }
+
+  @Test
+  void refreshOwnerFilterSkipsMissingCatalogRows() {
+    when(requests.discoverySeedRepositoryIds()).thenReturn(List.of(REPOSITORY_ID));
+    when(catalog.findById(REPOSITORY_ID)).thenReturn(Optional.empty());
+    assertThat(service.refresh(DATE, Set.of(7L))).isEmpty();
+  }
+
+  @Test
+  void refreshForCredentialAndManualRequireVaultAndNonBlankRef() {
+    when(vaultProvider.getIfAvailable()).thenReturn(null);
+    assertThatThrownBy(() -> service.refreshForCredential("owner-7", DATE))
+        .isInstanceOf(ApiException.class);
+    assertThatThrownBy(() -> service.manualForCredential(REPOSITORY_ID, DATE, "owner-7"))
+        .isInstanceOf(ApiException.class);
+
+    when(vaultProvider.getIfAvailable()).thenReturn(credentialVault);
+    assertThatThrownBy(() -> service.refreshForCredential(null, DATE))
+        .isInstanceOf(ApiException.class);
+    assertThatThrownBy(() -> service.refreshForCredential("  ", DATE))
+        .isInstanceOf(ApiException.class);
+  }
+
+  @Test
+  void topicsCommandRejectsEmptyEnabledWatchesAndLanguageScope() {
+    when(watchSync.listEnabledByRepository(REPOSITORY_ID, false)).thenReturn(List.of());
+    assertThatThrownBy(() -> service.topicsCommand(REPOSITORY_ID, "language", DATE))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("No enabled topic watches");
+  }
+
+  @Test
+  void starsRepairSkipsQueriesThatDoNotNeedRefill() {
+    CollectionRequestService starsService =
+        new CollectionRequestService(
+            requests,
+            tx,
+            settings,
+            catalog,
+            searchQueries,
+            watchSync,
+            growthEvents,
+            json,
+            new CollectorSearchSettings("stars", "desc"),
+            creation,
+            credentialGate,
+            java.time.Clock.fixed(
+                java.time.Instant.parse("2026-06-01T12:00:00Z"), java.time.ZoneOffset.UTC));
+    when(requests.activeRequest(REPOSITORY_ID))
+        .thenReturn(List.of(new ActiveRequestScheduleRow(77L, DATE)));
+    LocalDate tip = DATE.minusDays(1);
+    when(requests.incompatibleSearchTipDates(REPOSITORY_ID, DATE.minusDays(14), DATE))
+        .thenReturn(List.of(tip));
+    SearchQuery disabled =
+        new SearchQuery(
+            12L, REPOSITORY_ID, "q", "stars:>1", false, 30, Instant.EPOCH, Instant.EPOCH);
+    SearchQuery enabled =
+        new SearchQuery(
+            13L, REPOSITORY_ID, "q2", "stars:>2", true, 30, Instant.EPOCH, Instant.EPOCH);
+    when(searchQueries.listByRepository(REPOSITORY_ID)).thenReturn(List.of(disabled, enabled));
+    when(requests.needsStarsRepair(13L, tip)).thenReturn(false);
+    stubRepositoryCreate();
+
+    starsService.manual(REPOSITORY_ID, DATE);
+
+    verify(requests, never())
+        .insertTask(
+            any(),
+            eq(77L),
+            eq(REPOSITORY_ID),
+            eq(TaskType.SEARCH_QUERY.name()),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyLong(),
+            any());
+  }
+
+  @Test
   void onTrackingEnabledCreatesManualCollectionWork() {
     stubRepositoryCreate();
     service.onTrackingEnabled(REPOSITORY_ID, DATE);

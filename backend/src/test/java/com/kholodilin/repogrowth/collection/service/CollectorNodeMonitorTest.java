@@ -99,5 +99,19 @@ class CollectorNodeMonitorTest {
             null);
     ReflectionTestUtils.invokeMethod(monitor, "remember", status);
     verify(nodesDb).rememberProgress(eq(collector), any(), eq("RUNNING"), eq(attempt));
+
+    when(client.ready(eq("node-a"), any())).thenThrow(new IllegalStateException("down"));
+    monitor.tick();
+    verify(nodesDb).recordHealthResult(eq(false), eq(30_000L), eq("node-a"), anyString(), eq(2L));
+
+    when(nodesDb.lockTask(job)).thenReturn(List.of());
+    ReflectionTestUtils.invokeMethod(monitor, "remember", status);
+    when(nodesDb.lockTask(job))
+        .thenReturn(List.of(new LockedTaskAttemptRef(1L, attempt, "RUNNING")));
+    when(nodesDb.lockAttemptCollectorJob(attempt)).thenReturn(List.of());
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> ReflectionTestUtils.invokeMethod(monitor, "remember", status))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Collector job identity changed");
   }
 }

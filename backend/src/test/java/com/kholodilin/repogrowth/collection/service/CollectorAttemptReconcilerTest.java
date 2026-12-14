@@ -423,6 +423,102 @@ class CollectorAttemptReconcilerTest {
     verify(recovery).reassign(jobId, attemptId, "node-a");
   }
 
+  @Test
+  void statusIdentityMismatchIsTreatedAsProbeFailure() {
+    JobStatus status =
+        new JobStatus(
+            VERSION,
+            collectorJobId,
+            UUID.randomUUID(),
+            attemptId,
+            JobState.RUNNING,
+            NOW.minusSeconds(5),
+            UUID.randomUUID(),
+            null);
+    when(client.status(eq("node-a"), eq("http://collector-a"), eq(collectorJobId), eq(attemptId)))
+        .thenReturn(Optional.of(status));
+    when(nodesDb.statusFailures(attemptId)).thenReturn(1);
+
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
+
+    verify(nodesDb).incrementStatusFailures(attemptId);
+    verify(recovery, never()).reassign(any(), any(), anyString());
+  }
+
+  @Test
+  void retryAndFreshProgressDoNotRecoverWhileDeadlineHolds() {
+    JobStatus retry =
+        new JobStatus(
+            VERSION,
+            collectorJobId,
+            jobId,
+            attemptId,
+            JobState.RETRY,
+            NOW.minus(Duration.ofMinutes(10)),
+            UUID.randomUUID(),
+            null);
+    when(client.status(eq("node-a"), eq("http://collector-a"), eq(collectorJobId), eq(attemptId)))
+        .thenReturn(Optional.of(retry));
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
+    verify(nodesDb, never()).incrementStatusFailures(attemptId);
+
+    JobStatus fresh =
+        new JobStatus(
+            VERSION,
+            collectorJobId,
+            jobId,
+            attemptId,
+            JobState.RUNNING,
+            NOW.minusSeconds(10),
+            UUID.randomUUID(),
+            null);
+    when(client.status(eq("node-a"), eq("http://collector-a"), eq(collectorJobId), eq(attemptId)))
+        .thenReturn(Optional.of(fresh));
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
+    verify(nodesDb, never()).incrementStatusFailures(attemptId);
+  }
+
+  @Test
+  void expiredDeadlineRecoversEvenWhenProgressIsFresh() {
+    attempt = reconciliationRow(NOW.minusSeconds(1), "RUNNING");
+    JobStatus status =
+        new JobStatus(
+            VERSION,
+            collectorJobId,
+            jobId,
+            attemptId,
+            JobState.RUNNING,
+            NOW.minusSeconds(5),
+            UUID.randomUUID(),
+            null);
+    when(client.status(eq("node-a"), eq("http://collector-a"), eq(collectorJobId), eq(attemptId)))
+        .thenReturn(Optional.of(status));
+    when(nodesDb.statusFailures(attemptId)).thenReturn(1);
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
+    verify(nodesDb).incrementStatusFailures(attemptId);
+  }
+
+  @Test
+  void confirmedFailureWithoutEligibleTargetDoesNotReassign() {
+    when(nodesDb.statusFailures(attemptId)).thenReturn(FAILURE_THRESHOLD);
+    when(nodesDb.consecutiveFailures("node-a")).thenReturn(List.of());
+    when(client.status(eq("node-a"), eq("http://collector-a"), eq(collectorJobId), eq(attemptId)))
+        .thenThrow(new IllegalStateException("down"));
+
+    reconciler.reconcile(attempt, NOW, key -> false, remembered::set);
+
+    verify(nodesDb).incrementStatusFailures(attemptId);
+    verify(recovery, never()).reassign(any(), any(), anyString());
+  }
+
+  @Test
+  void healthThresholdConfirmsReassignmentWhenNodeIsIneligible() {
+    when(nodesDb.statusFailures(attemptId)).thenReturn(FAILURE_THRESHOLD);
+    when(nodesDb.consecutiveFailures("node-a")).thenReturn(List.of(FAILURE_THRESHOLD));
+    reconciler.reconcile(attempt, NOW, "node-b"::equals, remembered::set);
+    verify(recovery).reassign(jobId, attemptId, "node-b");
+  }
+
   private ResultDelivery delivery(JobState state) {
     if (state == JobState.FAILED) {
       return new ResultDelivery(

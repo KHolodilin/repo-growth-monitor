@@ -145,6 +145,90 @@ class SharedGitHubBudgetAcquireTest {
         .updateBudgetAfterGrant(eq(99L), any(), any(), eq(NOW), eq("github:main"), eq("core"));
   }
 
+  @Test
+  void rejectsUnknownQuotaResourcesAndGraphqlUsesCoreCeiling() {
+    assertThatThrownBy(() -> service.acquire("node-a", acquisition(UUID.randomUUID(), "graphql-x")))
+        .isInstanceOf(IllegalArgumentException.class);
+    UUID request = UUID.randomUUID();
+    when(budgets.findPermit(request)).thenReturn(Optional.empty());
+    when(budgets.lockBudget("github:main", "graphql"))
+        .thenReturn(
+            new BudgetRow(
+                "github:main", "graphql", 20, NOW.plusSeconds(3600), NOW.minusSeconds(1), null));
+    when(budgets.activeLeaseUntil("github:main")).thenReturn(Optional.empty());
+    assertThat(service.acquire("node-a", acquisition(request, "graphql")).permitId())
+        .isEqualTo(request);
+  }
+
+  @Test
+  void replayCoversExpiredLeaseAndRemainingIdentityMismatches() {
+    UUID request = UUID.randomUUID();
+    when(budgets.findPermit(request))
+        .thenReturn(
+            Optional.of(
+                new PermitRow(
+                    request, "github:main", "node-a", ATTEMPT, "core", NOW.minusSeconds(5))));
+    var expired = service.acquire("node-a", acquisition(request, "core"));
+    assertThat(expired.retryAt()).isEqualTo(NOW.minusSeconds(5));
+
+    when(budgets.findPermit(request))
+        .thenReturn(
+            Optional.of(
+                new PermitRow(request, "other", "node-a", ATTEMPT, "core", NOW.plusSeconds(5))));
+    assertThatThrownBy(() -> service.acquire("node-a", acquisition(request, "core")))
+        .isInstanceOf(IllegalArgumentException.class);
+
+    when(budgets.findPermit(request))
+        .thenReturn(
+            Optional.of(
+                new PermitRow(
+                    request, "github:main", "node-a", UUID.randomUUID(), "core", NOW.plusSeconds(5))));
+    assertThatThrownBy(() -> service.acquire("node-a", acquisition(request, "core")))
+        .isInstanceOf(IllegalArgumentException.class);
+
+    when(budgets.findPermit(request))
+        .thenReturn(
+            Optional.of(
+                new PermitRow(
+                    request, "github:main", "node-a", ATTEMPT, "search", NOW.plusSeconds(5))));
+    assertThatThrownBy(() -> service.acquire("node-a", acquisition(request, "core")))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void waitsOnCooldownActiveLeaseAndReserve() {
+    UUID request = UUID.randomUUID();
+    Instant cooldown = NOW.plusSeconds(40);
+    when(budgets.findPermit(request)).thenReturn(Optional.empty());
+    when(budgets.lockBudget("github:main", "core"))
+        .thenReturn(
+            new BudgetRow(
+                "github:main",
+                "core",
+                20,
+                NOW.plusSeconds(3600),
+                NOW.minusSeconds(1),
+                cooldown));
+    when(budgets.activeLeaseUntil("github:main")).thenReturn(Optional.empty());
+    assertThat(service.acquire("node-a", acquisition(request, "core")).retryAt()).isEqualTo(cooldown);
+
+    Instant lease = NOW.plusSeconds(80);
+    when(budgets.lockBudget("github:main", "core"))
+        .thenReturn(
+            new BudgetRow(
+                "github:main", "core", 20, NOW.plusSeconds(3600), NOW.minusSeconds(1), null));
+    when(budgets.activeLeaseUntil("github:main")).thenReturn(Optional.of(lease));
+    assertThat(service.acquire("node-a", acquisition(UUID.randomUUID(), "core")).retryAt())
+        .isEqualTo(lease);
+
+    Instant reset = NOW.plusSeconds(120);
+    when(budgets.activeLeaseUntil("github:main")).thenReturn(Optional.empty());
+    when(budgets.lockBudget("github:main", "core"))
+        .thenReturn(new BudgetRow("github:main", "core", 5, reset, NOW.minusSeconds(1), null));
+    assertThat(service.acquire("node-a", acquisition(UUID.randomUUID(), "core")).retryAt())
+        .isEqualTo(reset);
+  }
+
   private double decisions(String resource, String decision) {
     var counter =
         metrics
