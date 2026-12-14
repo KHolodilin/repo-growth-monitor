@@ -5,5 +5,6 @@ public enum CollectionJobType {
   REFERRERS,
   POPULAR_PATHS,
   REPOSITORY_STATS,
-  GROWTH_EVENTS
+  GROWTH_EVENTS,
+  LANGUAGES
 }

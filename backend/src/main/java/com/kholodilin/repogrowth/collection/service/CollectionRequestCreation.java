@@ -170,7 +170,8 @@ public class CollectionRequestCreation {
             TaskType.TRAFFIC,
             TaskType.REFERRERS,
             TaskType.POPULAR_PATHS,
-            TaskType.GROWTH_EVENTS))
+            TaskType.GROWTH_EVENTS,
+            TaskType.LANGUAGES))
       append(
           request,
           repositoryId,
@@ -347,7 +348,8 @@ public class CollectionRequestCreation {
             TaskType.TRAFFIC,
             TaskType.REFERRERS,
             TaskType.POPULAR_PATHS,
-            TaskType.GROWTH_EVENTS))
+            TaskType.GROWTH_EVENTS,
+            TaskType.LANGUAGES))
       specs.add(new CollectionTaskSpec(type, "repository", Parameters.repository(), date));
     for (var query : searchQueries.listByRepository(repositoryId))
       if (query.enabled())

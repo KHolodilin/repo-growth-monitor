@@ -7,6 +7,7 @@ import com.kholodilin.collector.model.github.CommunityFilesObservation;
 import com.kholodilin.collector.model.github.ContributorPage;
 import com.kholodilin.collector.model.github.ContributorTotal;
 import com.kholodilin.collector.model.github.IssuePage;
+import com.kholodilin.collector.model.github.LanguageBreakdown;
 import com.kholodilin.collector.model.github.PopularSources;
 import com.kholodilin.collector.model.github.PullPage;
 import com.kholodilin.collector.model.github.ReadmeObservation;
@@ -196,6 +197,11 @@ public final class AssignedGithubClient implements AssignedGithubSource {
   @Override
   public TrafficSeries clones(String origin, JobRequest job) {
     return observations.clones(get(origin, job, "clones", repo(job) + "/traffic/clones", false));
+  }
+
+  @Override
+  public LanguageBreakdown languages(String origin, JobRequest job) {
+    return observations.languages(get(origin, job, "languages", repo(job) + "/languages", false));
   }
 
   @Override

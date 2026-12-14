@@ -62,6 +62,9 @@ export function toBadgeUpsertBody(
       body.showPortfolioTotal = config.showPortfolioTotal;
       body.showComparisonBars = config.showComparisonBars;
       break;
+    case "MOST_USED_LANGUAGES":
+      body.topCount = config.count;
+      break;
     case "VIEW_COUNTER":
       break;
   }

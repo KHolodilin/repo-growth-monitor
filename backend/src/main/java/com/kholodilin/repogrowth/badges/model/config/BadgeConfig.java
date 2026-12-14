@@ -8,7 +8,8 @@ public sealed interface BadgeConfig
         RepositoryBadgeConfig,
         PortfolioGrowthConfig,
         TopRepositoriesConfig,
-        ViewCounterConfig {
+        ViewCounterConfig,
+        MostUsedLanguagesConfig {
 
   BadgeType type();
 }

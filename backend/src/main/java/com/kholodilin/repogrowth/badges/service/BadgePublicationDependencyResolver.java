@@ -3,6 +3,7 @@ package com.kholodilin.repogrowth.badges.service;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.config.BadgeConfig;
+import com.kholodilin.repogrowth.badges.model.config.MostUsedLanguagesConfig;
 import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
 import com.kholodilin.repogrowth.badges.model.config.ProfileBadgeConfig;
 import com.kholodilin.repogrowth.badges.model.config.RepositoryBadgeConfig;
@@ -45,6 +46,7 @@ public class BadgePublicationDependencyResolver {
         moduleFor(top.rankBy()).ifPresent(required::add);
         groups.add(Set.copyOf(required));
       }
+      case MostUsedLanguagesConfig ignored -> groups.add(Set.of(Module.DASHBOARD, Module.STATS));
       case ViewCounterConfig ignored -> {
         // A view counter measures its own loads and has no GitHub repository source.
       }
@@ -72,6 +74,8 @@ public class BadgePublicationDependencyResolver {
       case TOP_REPOSITORIES ->
           config instanceof TopRepositoriesConfig top && includedByTop(top, repository);
       case VIEW_COUNTER -> false;
+      case MOST_USED_LANGUAGES ->
+          config instanceof MostUsedLanguagesConfig && repository.trackingEnabled();
     };
   }
 

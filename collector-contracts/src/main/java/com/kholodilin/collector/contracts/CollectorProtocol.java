@@ -2,9 +2,11 @@ package com.kholodilin.collector.contracts;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -40,6 +42,10 @@ public final class CollectorProtocol {
     POPULAR_PATHS,
     /** Repository activity signals used to detect growth events. */
     GROWTH_EVENTS,
+    /**
+     * Language → byte breakdown for one repository ({@code GET /repos/{owner}/{repo}/languages}).
+     */
+    LANGUAGES,
     /** Rank the tracked repository inside a saved search query. */
     SEARCH_QUERY,
     /** Rank the tracked repository inside a topic watch. */
@@ -190,9 +196,54 @@ public final class CollectorProtocol {
         throw new IllegalArgumentException("order must be asc or desc");
     }
 
-    /** Empty parameters for STATS / TRAFFIC / REFERRERS / PATHS / GROWTH_EVENTS / DISCOVER. */
+    /**
+     * Empty parameters for STATS / TRAFFIC / REFERRERS / PATHS / GROWTH_EVENTS / LANGUAGES /
+     * DISCOVER.
+     */
     public static Parameters repository() {
       return new Parameters(null, null, null, null, null, null);
+    }
+  }
+
+  /**
+   * One language and its observed source size in bytes from GitHub {@code /languages}.
+   *
+   * @param language language name as returned by GitHub
+   * @param bytes non-negative byte count
+   */
+  public record LanguageBytes(String language, long bytes) {
+    public LanguageBytes {
+      text(language, "language");
+      if (bytes < 0) throw new IllegalArgumentException("bytes must not be negative");
+    }
+  }
+
+  /**
+   * Successful language breakdown for one attempt.
+   *
+   * <p>{@code null} on {@link Snapshot#languages()} means the observation was not collected. An
+   * empty {@link #entries()} list is a successful empty repository (no language bytes).
+   *
+   * @param entries language rows; may be empty
+   */
+  public record LanguageBytesObservation(List<LanguageBytes> entries) {
+    public LanguageBytesObservation {
+      entries = entries == null ? List.of() : List.copyOf(entries);
+      Set<String> seen = new HashSet<>();
+      for (LanguageBytes row : entries) {
+        Objects.requireNonNull(row, "language entry");
+        if (!seen.add(row.language())) {
+          throw new IllegalArgumentException("duplicate language: " + row.language());
+        }
+      }
+    }
+
+    public static LanguageBytesObservation empty() {
+      return new LanguageBytesObservation(List.of());
+    }
+
+    public boolean isEmpty() {
+      return entries.isEmpty();
     }
   }
 
@@ -624,6 +675,7 @@ public final class CollectorProtocol {
       Boolean publicScopeVerified,
       int sourceWindowPages,
       List<EventObservation> events,
+      LanguageBytesObservation languages,
       AccessCheckObservation accessCheck) {
     public Snapshot {
       Objects.requireNonNull(observedAt);
@@ -682,6 +734,7 @@ public final class CollectorProtocol {
           null,
           0,
           List.of(),
+          null,
           null);
     }
   }

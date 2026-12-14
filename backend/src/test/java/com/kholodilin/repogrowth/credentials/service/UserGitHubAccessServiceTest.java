@@ -263,6 +263,7 @@ class UserGitHubAccessServiceTest {
         null,
         0,
         List.of(),
+        null,
         new AccessCheckObservation(outcome, summary, 0, 0, true));
   }
 
@@ -509,6 +510,7 @@ class UserGitHubAccessServiceTest {
             null,
             0,
             List.of(),
+            null,
             null);
     service.applyCheckResult(taskId, succeeded(taskId, emptyAccess));
     verify(checks)

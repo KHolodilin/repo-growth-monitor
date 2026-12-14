@@ -8,10 +8,12 @@ import com.kholodilin.repogrowth.collection.repository.CollectorHistoryStore;
 import com.kholodilin.repogrowth.credentials.service.OwnerGitHubAccessService;
 import com.kholodilin.repogrowth.credentials.service.UserGitHubAccessService;
 import com.kholodilin.repogrowth.search.service.SearchRankApply;
+import com.kholodilin.repogrowth.stats.service.LanguageSnapshotApply;
 import com.kholodilin.repogrowth.stats.service.StatsSnapshotApply;
 import com.kholodilin.repogrowth.topics.service.TopicRankApply;
 import com.kholodilin.repogrowth.topics.service.TopicWatchSync;
 import com.kholodilin.repogrowth.traffic.service.TrafficSnapshotApply;
+import java.time.Clock;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -35,6 +37,8 @@ public class CollectorHistoryApplier {
   private final CatalogSnapshotApply catalog;
   private final TrafficSnapshotApply traffic;
   private final StatsSnapshotApply stats;
+  private final LanguageSnapshotApply languages;
+  private final Clock clock;
   private final TopicWatchSync watches;
   private final SearchRankApply searchRanks;
   private final TopicRankApply topicRanks;
@@ -77,6 +81,10 @@ public class CollectorHistoryApplier {
     if (result.failure().code() == ErrorCode.PERMISSION_DENIED
         && Set.of(TaskType.TRAFFIC, TaskType.REFERRERS, TaskType.POPULAR_PATHS)
             .contains(job.type())) catalog.setTrafficPermissionMissing(repository, true);
+    if (job.type() == TaskType.LANGUAGES) {
+      var failure = result.failure();
+      languages.applyFailure(repository, clock.instant(), failure.code().name(), failure.message());
+    }
     recordOutcome(taskId, repository, job, result);
   }
 
@@ -86,7 +94,7 @@ public class CollectorHistoryApplier {
       Long repositoryId,
       JobRequest job,
       ResultDelivery result) {
-    applySnapshot(task, taskId, repositoryId, job, result.snapshot());
+    applySnapshot(task, taskId, repositoryId, job, result.snapshot(), result);
     if (recordsLegacyOutcome(job.type()))
       recordOutcome(taskId, requireRepository(repositoryId), job, result);
   }
@@ -102,17 +110,23 @@ public class CollectorHistoryApplier {
       long taskId,
       Long repositoryId,
       JobRequest job,
-      Snapshot snapshot) {
+      Snapshot snapshot,
+      ResultDelivery result) {
     success.apply(
         task,
         taskId,
         repositoryId,
         job,
         snapshot,
+        result,
         repository -> applyTraffic(repository, snapshot),
         (repository, request) -> applySources(repository, request, snapshot),
         this::stats,
         this::rank);
+    if (job.type() == TaskType.LANGUAGES) {
+      history.upsertSnapshotHeader(
+          requireRepository(repositoryId), "LANGUAGES", job.businessDate(), snapshot.observedAt());
+    }
   }
 
   private void applyTraffic(long repository, Snapshot snapshot) {

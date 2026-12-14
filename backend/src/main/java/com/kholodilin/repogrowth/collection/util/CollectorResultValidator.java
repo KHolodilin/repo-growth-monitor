@@ -23,10 +23,23 @@ public final class CollectorResultValidator {
     if (job.type() == TaskType.STATS || job.type() == TaskType.GROWTH_EVENTS) {
       repositoryObservation(snapshot, job);
     }
+    if (job.type() == TaskType.LANGUAGES) {
+      languages(snapshot);
+    }
+  }
+
+  private static void languages(Snapshot snapshot) {
+    LanguageBytesObservation languages = snapshot.languages();
+    if (languages == null) throw ApiException.validation("Language observation is required");
+    for (LanguageBytes row : languages.entries()) languageBytes(row.bytes());
   }
 
   private static void bounds(Snapshot snapshot) {
     for (Long value : snapshot.metrics().values()) bounded(value);
+    LanguageBytesObservation languages = snapshot.languages();
+    if (languages != null) {
+      for (LanguageBytes row : languages.entries()) languageBytes(row.bytes());
+    }
     for (var day : snapshot.traffic()) {
       bounded(day.views());
       bounded(day.visitors());
@@ -75,5 +88,9 @@ public final class CollectorResultValidator {
   private static void bounded(Long value) {
     if (value != null && (value < 0 || value > Integer.MAX_VALUE))
       throw ApiException.validation("Observation is outside supported bounds");
+  }
+
+  private static void languageBytes(long bytes) {
+    if (bytes < 0) throw ApiException.validation("Observation is outside supported bounds");
   }
 }

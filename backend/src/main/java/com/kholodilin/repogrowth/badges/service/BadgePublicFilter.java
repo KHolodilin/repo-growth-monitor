@@ -39,6 +39,17 @@ public class BadgePublicFilter {
     return out;
   }
 
+  /** Repositories whose Dashboard and Stats modules are both published. */
+  public List<Repository> filterDashboardAndStats(List<Repository> repositories) {
+    List<Repository> out = new ArrayList<>();
+    for (Repository repo : filterDashboard(repositories)) {
+      if (publication.allows(repo.id(), PublicationService.Module.STATS)) {
+        out.add(repo);
+      }
+    }
+    return out;
+  }
+
   public List<Long> ids(List<Repository> repositories) {
     return repositories.stream().map(Repository::id).toList();
   }

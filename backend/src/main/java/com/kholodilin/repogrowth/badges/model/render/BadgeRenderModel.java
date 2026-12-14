@@ -6,4 +6,5 @@ public sealed interface BadgeRenderModel
         CompactBadgeModel,
         PortfolioGrowthModel,
         TopRepositoriesModel,
-        ViewCounterModel {}
+        ViewCounterModel,
+        MostUsedLanguagesModel {}

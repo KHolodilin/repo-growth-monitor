@@ -89,6 +89,7 @@ public class EmbedCodeExporter {
       case PORTFOLIO_GROWTH -> "Portfolio star growth";
       case TOP_REPOSITORIES -> "Top repositories";
       case VIEW_COUNTER -> "Profile views";
+      case MOST_USED_LANGUAGES -> "Most used languages";
     };
   }
 

@@ -5,6 +5,7 @@ export const JOB_LABELS: Record<string, string> = {
   REPOSITORY_STATS: "Repository Stats",
   STATS: "Repository Stats",
   GROWTH_EVENTS: "Growth Events",
+  LANGUAGES: "Languages",
   SEARCH_QUERY: "Search",
   TOPIC_WATCH: "Topics",
   DISCOVER_REPOSITORIES: "Discover",

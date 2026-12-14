@@ -23,6 +23,25 @@ class BadgeSvgPrimitivesTest {
   }
 
   @Test
+  void openCardOmitsBlankAccessibleNamesAndEscapesPresentOnes() {
+    assertThat(BadgeSvgPrimitives.openCard(10, 10, 2, "#fff", "#000", null, null))
+        .doesNotContain("<title>")
+        .doesNotContain("<desc>");
+    assertThat(BadgeSvgPrimitives.openCard(10, 10, 2, "#fff", "#000", "  ", "\t"))
+        .doesNotContain("<title>")
+        .doesNotContain("<desc>");
+    assertThat(BadgeSvgPrimitives.openCard(10, 10, 2, "#fff", "#000", "A<b>", "C&D"))
+        .contains("<title>A&lt;b&gt;</title>")
+        .contains("<desc>C&amp;D</desc>");
+    assertThat(BadgeSvgPrimitives.openCard(10, 10, 2, "#fff", "#000", "Title", null))
+        .contains("<title>Title</title>")
+        .doesNotContain("<desc>");
+    assertThat(BadgeSvgPrimitives.openCard(10, 10, 2, "#fff", "#000", null, "Desc"))
+        .doesNotContain("<title>")
+        .contains("<desc>Desc</desc>");
+  }
+
+  @Test
   void textAndEndTextExactWeightAndNullContentBranches() {
     String font = BadgeSvgPrimitives.FONT;
     assertThat(BadgeSvgPrimitives.text(16, 20, 12, "700", "#111", "Hello"))

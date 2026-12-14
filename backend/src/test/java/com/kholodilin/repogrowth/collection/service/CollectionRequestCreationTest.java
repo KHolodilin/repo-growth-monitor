@@ -158,8 +158,8 @@ class CollectionRequestCreationTest {
 
     assertThat(created.coalesced()).isTrue();
     assertThat(created.requestId()).isEqualTo(publicId);
-    verify(requests, times(5)).countTasks(eq(99L), anyString(), eq("repository"));
-    verify(requests, times(5))
+    verify(requests, times(6)).countTasks(eq(99L), anyString(), eq("repository"));
+    verify(requests, times(6))
         .insertTask(
             any(),
             eq(99L),

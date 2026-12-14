@@ -111,7 +111,7 @@ describe("BadgesPage extra flows", () => {
     document.cookie = `${BADGES_UI_COOKIE}=; path=/; max-age=0`;
   });
 
-  it("orders tabs Profile, Portfolio growth, Top repositories, Repository without Profile kit", async () => {
+  it("orders tabs Profile, Portfolio growth, Top repositories, Repository, Languages without Profile kit", async () => {
     mockOwnerReady();
     renderAt("/admin/owners/Alpha/badges");
     const tabs = await screen.findAllByRole("tab");
@@ -120,6 +120,7 @@ describe("BadgesPage extra flows", () => {
       "Portfolio growth",
       "Top repositories",
       "Repository",
+      "Languages",
     ]);
     expect(screen.queryByRole("tab", { name: "Profile kit" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete kit" })).not.toBeInTheDocument();

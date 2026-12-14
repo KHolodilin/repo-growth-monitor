@@ -14,6 +14,7 @@ export const COLLECTION_JOB_TYPES = [
   "POPULAR_PATHS",
   "REPOSITORY_STATS",
   "GROWTH_EVENTS",
+  "LANGUAGES",
 ] as const;
 
 export type JobLine = {

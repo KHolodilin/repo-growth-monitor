@@ -21,7 +21,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
 public class LegacyCollectionRunFinalizer {
   static final List<String> LEGACY_JOB_TYPES =
-      List.of("REPOSITORY_STATS", "TRAFFIC", "REFERRERS", "POPULAR_PATHS", "GROWTH_EVENTS");
+      List.of(
+          "REPOSITORY_STATS",
+          "TRAFFIC",
+          "REFERRERS",
+          "POPULAR_PATHS",
+          "GROWTH_EVENTS",
+          "LANGUAGES");
 
   private final CollectorHistoryStore history;
   private final TransactionTemplate tx;
@@ -90,7 +96,7 @@ public class LegacyCollectionRunFinalizer {
     if (taskType == null) return null;
     return switch (taskType) {
       case "STATS" -> "REPOSITORY_STATS";
-      case "TRAFFIC", "REFERRERS", "POPULAR_PATHS", "GROWTH_EVENTS" -> taskType;
+      case "TRAFFIC", "REFERRERS", "POPULAR_PATHS", "GROWTH_EVENTS", "LANGUAGES" -> taskType;
       default -> null;
     };
   }

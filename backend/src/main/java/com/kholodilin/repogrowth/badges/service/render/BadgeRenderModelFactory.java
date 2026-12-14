@@ -4,6 +4,7 @@ import com.kholodilin.repogrowth.badges.model.BadgeFormat;
 import com.kholodilin.repogrowth.badges.model.BadgeMetric;
 import com.kholodilin.repogrowth.badges.model.BadgeMetricsSnapshot;
 import com.kholodilin.repogrowth.badges.model.BadgePeriods;
+import com.kholodilin.repogrowth.badges.model.config.MostUsedLanguagesConfig;
 import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
 import com.kholodilin.repogrowth.badges.model.config.ProfileBadgeConfig;
 import com.kholodilin.repogrowth.badges.model.config.RepositoryBadgeConfig;
@@ -13,6 +14,8 @@ import com.kholodilin.repogrowth.badges.model.render.BadgeRenderModel;
 import com.kholodilin.repogrowth.badges.model.render.ChartPoint;
 import com.kholodilin.repogrowth.badges.model.render.CompactBadgeModel;
 import com.kholodilin.repogrowth.badges.model.render.MetricLine;
+import com.kholodilin.repogrowth.badges.model.render.MostUsedLanguagesData;
+import com.kholodilin.repogrowth.badges.model.render.MostUsedLanguagesModel;
 import com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthGrouping;
 import com.kholodilin.repogrowth.badges.model.render.PortfolioGrowthModel;
 import com.kholodilin.repogrowth.badges.model.render.StatisticsCardModel;
@@ -63,6 +66,7 @@ public class BadgeRenderModelFactory {
               false);
       case PortfolioGrowthConfig config -> portfolio(snapshot, config);
       case TopRepositoriesConfig config -> top(snapshot, config);
+      case MostUsedLanguagesConfig config -> languages(snapshot, config);
       case ViewCounterConfig config ->
           new ViewCounterModel(snapshot.theme(), config.label(), snapshot.profileViews());
     };
@@ -191,6 +195,29 @@ public class BadgeRenderModelFactory {
   /** Legacy helper kept for older tests that pass a metric. */
   static String portfolioTitle(BadgeMetric metric, PortfolioGrowthConfig.Mode mode) {
     return portfolioTitle(metric, PortfolioGrowthGrouping.DAILY, mode);
+  }
+
+  private MostUsedLanguagesModel languages(
+      BadgeMetricsSnapshot snapshot, MostUsedLanguagesConfig config) {
+    MostUsedLanguagesData data = snapshot.languages();
+    String ownerLogin = nullToEmpty(snapshot.ownerLogin());
+    String dataDate =
+        data.oldestObservedAt() == null
+            ? ""
+            : data.oldestObservedAt().atZone(ZoneOffset.UTC).format(DATA_DAY);
+    return new MostUsedLanguagesModel(
+        snapshot.theme(),
+        MostUsedLanguagesModel.TITLE,
+        ownerLogin,
+        config.showOwner(),
+        BadgeBrandLinks.ownerPage(embeds.baseUrl(), ownerLogin),
+        dataDate,
+        data.languages(),
+        data.other(),
+        data.coveredRepositories(),
+        data.eligibleRepositories(),
+        data.status(),
+        data.stale());
   }
 
   private TopRepositoriesModel top(BadgeMetricsSnapshot snapshot, TopRepositoriesConfig config) {

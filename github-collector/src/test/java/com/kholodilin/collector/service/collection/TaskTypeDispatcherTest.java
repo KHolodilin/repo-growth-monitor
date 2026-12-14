@@ -89,6 +89,7 @@ class TaskTypeDispatcherTest {
             DiscoveryTaskCollector.class,
             AccessCheckCollector.class,
             TrafficTaskCollector.class,
+            LanguagesTaskCollector.class,
             PopularSourcesTaskCollector.class,
             SearchTaskCollector.class);
     assertThat(ctor.getParameterTypes()).doesNotContain(AssignedTaskCollectionService.class);

@@ -11,6 +11,7 @@ export const BADGE_TYPES = [
   "PORTFOLIO_GROWTH",
   "TOP_REPOSITORIES",
   "VIEW_COUNTER",
+  "MOST_USED_LANGUAGES",
 ] as const;
 export type BadgeType = (typeof BADGE_TYPES)[number];
 
@@ -43,6 +44,9 @@ export type TopRankingMetric =
 
 /** Preferred Top counts; 4/6 remain for legacy saved configs. */
 export type TopCount = 3 | 4 | 5 | 6 | 10;
+
+/** Languages Top count: no legacy 4/6. */
+export type LanguagesTopCount = 3 | 5 | 10;
 
 export type TopSelectionMode = "AUTO" | "MANUAL";
 
@@ -96,12 +100,18 @@ export type ViewCounterConfig = CommonBadgeSettings & {
   type: "VIEW_COUNTER";
 };
 
+export type MostUsedLanguagesConfig = CommonBadgeSettings & {
+  type: "MOST_USED_LANGUAGES";
+  count: LanguagesTopCount;
+};
+
 export type BadgeConfig =
   | ProfileBadgeConfig
   | RepositoryBadgeConfig
   | PortfolioGrowthConfig
   | TopRepositoriesConfig
-  | ViewCounterConfig;
+  | ViewCounterConfig
+  | MostUsedLanguagesConfig;
 
 export type BadgeRecord = {
   id: number;

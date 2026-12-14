@@ -20,6 +20,7 @@ const JOB_LABELS: Record<string, string> = {
   POPULAR_PATHS: "Popular Paths",
   REPOSITORY_STATS: "Repository Stats",
   GROWTH_EVENTS: "Growth Events",
+  LANGUAGES: "Languages",
 };
 
 export function portfolioNoticeText(notice: TrafficNotice) {

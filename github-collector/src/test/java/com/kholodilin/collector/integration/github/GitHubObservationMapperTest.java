@@ -1,10 +1,17 @@
 package com.kholodilin.collector.integration.github;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.kholodilin.collector.model.IncompleteObservationException;
 import com.kholodilin.collector.model.github.*;
 import java.time.LocalDate;
+import java.util.AbstractMap;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -538,6 +545,59 @@ class GitHubObservationMapperTest {
     assertThat(coerced.usable()).isTrue();
     assertThat(coerced.usesCustomOpenGraphImage()).isNull();
     assertThat(coerced.openGraphImageUrl()).isNull();
+  }
+
+  @Test
+  void languagesMapsByteObjectsAndRejectsMalformedPayloads() {
+    var breakdown = mapper.languages(json.readTree("{\"TypeScript\":12,\"Java\":0}"));
+    assertThat(breakdown.bytesByLanguage())
+        .containsEntry("TypeScript", 12L)
+        .containsEntry("Java", 0L)
+        .hasSize(2);
+    assertThat(breakdown.entries()).hasSize(2);
+    assertThat(breakdown.isEmpty()).isFalse();
+    assertThat(mapper.languages(json.readTree("{}")).isEmpty()).isTrue();
+
+    assertThatThrownBy(() -> mapper.languages(null)).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> mapper.languages(json.readTree("null")))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> mapper.languages(json.readTree("[]")))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> mapper.languages(json.readTree("{\"Java\":null}")))
+        .isInstanceOf(IllegalArgumentException.class);
+    JsonNode missingValue = mock(JsonNode.class);
+    when(missingValue.isNull()).thenReturn(false);
+    when(missingValue.isObject()).thenReturn(true);
+    when(missingValue.isEmpty()).thenReturn(false);
+    Map.Entry<String, JsonNode> missingBytes = new AbstractMap.SimpleEntry<>("Java", null);
+    when(missingValue.properties()).thenReturn(Set.of(missingBytes));
+    assertThatThrownBy(() -> mapper.languages(missingValue))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("integers");
+    assertThatThrownBy(() -> mapper.languages(json.readTree("{\"Java\":1.5}")))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> mapper.languages(json.readTree("{\"Java\":-1}")))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new LanguageBreakdown(Map.of(" ", 1L)))
+        .isInstanceOf(IllegalArgumentException.class);
+    HashMap<String, Long> nullLanguage = new HashMap<>();
+    nullLanguage.put(null, 1L);
+    assertThatThrownBy(() -> new LanguageBreakdown(nullLanguage))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new LanguageBreakdown(Map.of("Java", -1L)))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new LanguageBreakdown(Collections.singletonMap("Java", null)))
+        .isInstanceOf(IllegalArgumentException.class);
+    var duplicate =
+        new AbstractMap<String, Long>() {
+          @Override
+          public Set<Map.Entry<String, Long>> entrySet() {
+            return Set.of(Map.entry("Java", 1L), Map.entry("Java", 2L));
+          }
+        };
+    assertThatThrownBy(() -> new LanguageBreakdown(duplicate))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("duplicate language");
   }
 
   private static String releaseJson() {

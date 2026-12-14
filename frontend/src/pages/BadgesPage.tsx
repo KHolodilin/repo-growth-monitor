@@ -640,7 +640,11 @@ export function BadgesPage() {
             <EmbedCodePanel
               markdown={embedMarkdown}
               loading={embedLoading}
-              caption="One SVG image. The ranking updates automatically."
+              caption={
+                config.type === "MOST_USED_LANGUAGES"
+                  ? "One SVG image. Language shares update after collection."
+                  : "One SVG image. The ranking updates automatically."
+              }
             />
           </div>
         </div>
@@ -848,6 +852,11 @@ function normalizeLoadedConfig(badge: BadgeRecord): BadgeConfig {
       showPortfolioTotal: raw.showPortfolioTotal ?? true,
       showComparisonBars: raw.showComparisonBars ?? true,
     };
+  }
+  if (merged.type === "MOST_USED_LANGUAGES") {
+    const stored = raw.count;
+    const count = stored === 5 || stored === 10 ? stored : 3;
+    return { ...merged, count };
   }
   if (merged.type === "PORTFOLIO_GROWTH") {
     const wireMetric =

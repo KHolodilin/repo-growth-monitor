@@ -6,9 +6,8 @@ import type {
 } from "../../lib/badges/types";
 import { MetricSelector } from "./MetricSelector";
 import { SegmentedGroup, SegmentedOption, ToggleRow } from "./segmented";
+import { TopCountSelector } from "./TopCountSelector";
 import type { RepoOption } from "./RepositorySelection";
-
-const PREFERRED_COUNTS: TopCount[] = [3, 5, 10];
 
 export function TopRepositoriesOptions({
   count,
@@ -51,9 +50,6 @@ export function TopRepositoriesOptions({
   onShowComparisonBars: (value: boolean) => void;
   onShowOwner: (value: boolean) => void;
 }) {
-  const countOptions: TopCount[] =
-    count === 4 || count === 6 ? [...PREFERRED_COUNTS, count] : PREFERRED_COUNTS;
-
   function toggleRepo(id: number) {
     if (repositoryIds.includes(id)) {
       onRepositoryIds(repositoryIds.filter((item) => item !== id));
@@ -93,16 +89,7 @@ export function TopRepositoriesOptions({
       />
 
       {/* 7. Top count */}
-      <div className="space-y-2">
-        <p className="text-sm font-medium text-foreground">Top count</p>
-        <SegmentedGroup label="Top count">
-          {countOptions.map((item) => (
-            <SegmentedOption key={item} selected={count === item} onClick={() => onCount(item)}>
-              {item === 4 || item === 6 ? `Legacy: Top ${item}` : String(item)}
-            </SegmentedOption>
-          ))}
-        </SegmentedGroup>
-      </div>
+      <TopCountSelector count={count} onCount={onCount} allowLegacy />
 
       {/* 8. Repositories */}
       <div className="space-y-2">

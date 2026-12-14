@@ -159,9 +159,9 @@ class OrchestrationIT extends AbstractPostgresTest {
   void invocationExpandsAndFreezesEveryConcreteTarget() {
     var created = service.manual(repositoryId, day);
     assertThat(created.taskIds())
-        .hasSize(8); // five repository, one query, two topic/language watches
-    assertThat(count("collection_attempt")).isEqualTo(8);
-    assertThat(count("collector_dispatch")).isEqualTo(8);
+        .hasSize(9); // six repository, one query, two topic/language watches
+    assertThat(count("collection_attempt")).isEqualTo(9);
+    assertThat(count("collector_dispatch")).isEqualTo(9);
     var first = dispatch.claim("sender", Duration.ofSeconds(30)).orElseThrow();
     assertThat(json.readValue(first.requestJson(), JobRequest.class).repository())
         .isEqualTo(new RepositoryTarget("202", "KHolodilin", "repo-growth-monitor"));
@@ -370,7 +370,7 @@ class OrchestrationIT extends AbstractPostgresTest {
       Set<Long> ids = new HashSet<>();
       for (var future : pool.invokeAll(work))
         future.get().ifPresent(c -> assertThat(ids.add(c.id())).isTrue());
-      assertThat(ids).hasSize(8);
+      assertThat(ids).hasSize(9);
     }
     assertThat(dispatcher.dispatchOne()).isFalse();
     jdbc.update("UPDATE collector_dispatch SET locked_until=clock_timestamp()-interval '1 second'");
@@ -417,8 +417,8 @@ class OrchestrationIT extends AbstractPostgresTest {
             post(url).header("Idempotency-Key", "manual-test").with(asUser("admin")).with(csrf()))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.requestId").isString())
-        .andExpect(jsonPath("$.taskIds.length()").value(8));
-    assertThat(count("collector_dispatch")).isEqualTo(8);
+        .andExpect(jsonPath("$.taskIds.length()").value(9));
+    assertThat(count("collector_dispatch")).isEqualTo(9);
     mvc.perform(
             post("/api/v1/admin/repositories/" + repositoryId + "/collect")
                 .with(asUser("admin"))
@@ -695,7 +695,7 @@ class OrchestrationIT extends AbstractPostgresTest {
                 "SELECT count(*) FROM collection_job WHERE collection_run_id=? AND status='FAILED'",
                 Long.class,
                 runId))
-        .isEqualTo(4L);
+        .isEqualTo(5L);
     assertThat(
             jdbc.queryForObject(
                 "SELECT status FROM collection_job WHERE collection_run_id=? AND job_type='TRAFFIC'",

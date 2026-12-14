@@ -70,7 +70,8 @@ class BadgeMetricsSnapshotServiceTest {
             new BadgeOwnerMetricsFiller(new BadgeOwnerMetricsSources(stats, traffic, filter)),
             new BadgeRepositoryMetricsFiller(stats, traffic, filter),
             new PortfolioSeriesBuilder(stats, traffic, filter, clock),
-            new TopRepositoriesAssembler(stats, traffic, filter, clock));
+            new TopRepositoriesAssembler(stats, traffic, filter, clock),
+            org.mockito.Mockito.mock(MostUsedLanguagesAssembler.class));
     when(repositories.owner(1L))
         .thenReturn(
             new GitHubOwner(

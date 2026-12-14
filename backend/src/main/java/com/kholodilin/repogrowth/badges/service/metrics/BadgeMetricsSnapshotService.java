@@ -7,6 +7,7 @@ import com.kholodilin.repogrowth.badges.model.BadgeTheme;
 import com.kholodilin.repogrowth.badges.model.BadgeType;
 import com.kholodilin.repogrowth.badges.model.SnapshotBuffers;
 import com.kholodilin.repogrowth.badges.model.config.BadgeConfig;
+import com.kholodilin.repogrowth.badges.model.config.MostUsedLanguagesConfig;
 import com.kholodilin.repogrowth.badges.model.config.PortfolioGrowthConfig;
 import com.kholodilin.repogrowth.badges.model.config.ProfileBadgeConfig;
 import com.kholodilin.repogrowth.badges.model.config.RepositoryBadgeConfig;
@@ -30,6 +31,7 @@ public class BadgeMetricsSnapshotService {
   private final BadgeRepositoryMetricsFiller repositoryMetrics;
   private final PortfolioSeriesBuilder portfolioSeries;
   private final TopRepositoriesAssembler topRepositories;
+  private final MostUsedLanguagesAssembler languages;
 
   public BadgeMetricsSnapshot build(
       BadgeType type,
@@ -89,6 +91,7 @@ public class BadgeMetricsSnapshotService {
           fillRepository(c, repositoryId, periodWire, publicProjection, buffers);
       case PortfolioGrowthConfig c -> fillPortfolio(c, period, publicProjection, scope, buffers);
       case TopRepositoriesConfig c -> fillTop(c, period, publicProjection, scope, buffers);
+      case MostUsedLanguagesConfig c -> fillLanguages(c, scope, buffers);
       case ViewCounterConfig ignored ->
           buffers.metrics.put(
               BadgeMetric.PROFILE_VIEWS, BadgeMetricsSnapshot.MetricValue.of(profileViews, null));
@@ -168,6 +171,10 @@ public class BadgeMetricsSnapshotService {
         publicProjection ? publicFilter.filterDashboard(scope.ownerRepos()) : scope.ownerRepos();
     buffers.topScopeCount = candidates.size();
     buffers.top = topRepositories.assemble(candidates, config, period, publicProjection);
+  }
+
+  private void fillLanguages(MostUsedLanguagesConfig config, Scope scope, SnapshotBuffers buffers) {
+    buffers.languages = languages.assemble(scope.ownerRepos(), config);
   }
 
   private record Scope(

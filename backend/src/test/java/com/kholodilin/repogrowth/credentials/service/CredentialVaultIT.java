@@ -388,6 +388,10 @@ class CredentialVaultIT extends AbstractPostgresTest {
                 : java.util.List.of();
     boolean rank = job.type() == TaskType.SEARCH_QUERY || job.type() == TaskType.TOPIC_WATCH;
     boolean needsRepository = job.type() == TaskType.STATS || job.type() == TaskType.GROWTH_EVENTS;
+    LanguageBytesObservation languages =
+        job.type() == TaskType.LANGUAGES
+            ? new LanguageBytesObservation(List.of(new LanguageBytes("Java", 10L)))
+            : null;
     RepositoryObservation repository =
         needsRepository
             ? new RepositoryObservation(
@@ -467,6 +471,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
             rank ? Boolean.TRUE : null,
             0,
             java.util.List.of(),
+            languages,
             null);
     return new ResultDelivery(
         CollectorProtocol.VERSION,
@@ -587,8 +592,8 @@ class CredentialVaultIT extends AbstractPostgresTest {
             .stream()
             .map(raw -> json.readValue(raw, JobRequest.class))
             .toList();
-    assertThat(jobs).hasSize(8);
-    try (var pool = java.util.concurrent.Executors.newFixedThreadPool(8)) {
+    assertThat(jobs).hasSize(9);
+    try (var pool = java.util.concurrent.Executors.newFixedThreadPool(9)) {
       java.util.List<java.util.concurrent.Callable<String>> work = new java.util.ArrayList<>();
       for (var job : jobs) work.add(() -> ingestion.apply("node-a", result(job, 7)).outcome());
       for (var future : pool.invokeAll(work)) assertThat(future.get()).isEqualTo("APPLIED");
@@ -596,7 +601,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
     assertThat(jdbc.queryForObject("SELECT state FROM collection_request", String.class))
         .isEqualTo("SUCCEEDED");
     assertThat(jdbc.queryForObject("SELECT count(*) FROM collection_history_mapping", Long.class))
-        .isEqualTo(8);
+        .isEqualTo(9);
     assertThat(jdbc.queryForObject("SELECT count(*) FROM repository_daily_stats", Long.class))
         .isEqualTo(1);
     assertThat(jdbc.queryForObject("SELECT count(*) FROM traffic_daily", Long.class)).isEqualTo(1);
@@ -1016,6 +1021,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
             null,
             0,
             List.of(),
+            null,
             null);
     ingestion.apply(
         "node-a",
@@ -1149,6 +1155,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
             true,
             snapshot.sourceWindowPages(),
             snapshot.events(),
+            null,
             null);
     ingestion.apply(
         "node-a",

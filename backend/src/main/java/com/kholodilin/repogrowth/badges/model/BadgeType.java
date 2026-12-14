@@ -8,7 +8,8 @@ public enum BadgeType {
   REPOSITORY,
   PORTFOLIO_GROWTH,
   TOP_REPOSITORIES,
-  VIEW_COUNTER;
+  VIEW_COUNTER,
+  MOST_USED_LANGUAGES;
 
   public static Optional<BadgeType> tryParse(String raw) {
     if (raw == null || raw.isBlank()) {

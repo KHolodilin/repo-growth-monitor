@@ -50,5 +50,6 @@ public final class CollectionDraft {
   public CommitObservation readmeCommit;
   public Boolean publicScopeVerified;
   public int sourceWindowPages;
+  public CollectorProtocol.LanguageBytesObservation languages;
   public CollectorProtocol.AccessCheckObservation accessCheck;
 }
