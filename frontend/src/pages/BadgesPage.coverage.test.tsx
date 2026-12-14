@@ -671,11 +671,14 @@ describe("BadgesPage coverage", () => {
     mockOwnerReady([saved]);
     createBadge.mockResolvedValue(saved);
     getBadgeEmbedCode.mockResolvedValue({ markdown: "![saved](x)" });
-    previewBadge.mockRejectedValueOnce(new Error("preview down"));
+    const unpublished =
+      "Public badge data is refreshed on a 24-hour cycle, so the badge cannot be shown until that refresh has published current data.";
+    previewBadge.mockRejectedValueOnce(new Error(unpublished));
 
     seedConstructorTab("PROFILE");
     renderAt("/admin/owners/Alpha/badges");
     await waitFor(() => expect(previewBadge).toHaveBeenCalled());
+    expect(await screen.findByRole("alert")).toHaveTextContent(unpublished);
     await user.click(await screen.findByRole("button", { name: "Retry" }));
     getBadgeEmbedCode.mockRejectedValueOnce(new Error("no markdown"));
     await user.click(screen.getByRole("button", { name: "Copy Markdown" }));

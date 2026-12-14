@@ -111,20 +111,45 @@ class RepositoryAdminWebMvcTest {
         .perform(get("/api/v1/admin/repositories"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0].id").value(13))
-        .andExpect(jsonPath("$[0].fullName").value("acme/outbox"));
+        .andExpect(jsonPath("$[0].fullName").value("acme/outbox"))
+        .andExpect(jsonPath("$[0].watchers").value(0));
     mockMvc
         .perform(get("/api/v1/admin/repositories/13"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value(13))
-        .andExpect(jsonPath("$.accessible").value(true));
+        .andExpect(jsonPath("$.accessible").value(true))
+        .andExpect(jsonPath("$.watchers").value(0));
     mockMvc
         .perform(
             post("/api/v1/admin/repositories/13/tracking")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"enabled\":true}"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.id").value(13));
+        .andExpect(jsonPath("$.id").value(13))
+        .andExpect(jsonPath("$.watchers").value(0));
     verify(repositoryService).setTracking(13L, true);
+
+    Repository unknownWatchers = withWatchers(repository, null);
+    when(repositoryService.list(false)).thenReturn(List.of(unknownWatchers));
+    when(repositoryService.get(13L)).thenReturn(unknownWatchers);
+    when(repositoryService.setTracking(13L, true)).thenReturn(unknownWatchers);
+    mockMvc
+        .perform(get("/api/v1/admin/repositories"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].id").value(13))
+        .andExpect(jsonPath("$[0].stars").value(21))
+        .andExpect(jsonPath("$[0].watchers").doesNotExist());
+    mockMvc
+        .perform(get("/api/v1/admin/repositories/13"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.watchers").doesNotExist());
+    mockMvc
+        .perform(
+            post("/api/v1/admin/repositories/13/tracking")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"enabled\":true}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.watchers").doesNotExist());
 
     when(repositoryService.signalsFor(any()))
         .thenReturn(Map.of(13L, new RepositorySignals(false, true)));
@@ -175,5 +200,34 @@ class RepositoryAdminWebMvcTest {
     mockMvc
         .perform(get("/api/v1/admin/repositories/13"))
         .andExpect(status().isInternalServerError());
+  }
+
+  private static Repository withWatchers(Repository source, Integer watchers) {
+    return new Repository(
+        source.id(),
+        source.githubId(),
+        source.ownerId(),
+        source.name(),
+        source.fullName(),
+        source.description(),
+        source.visibility(),
+        source.defaultBranch(),
+        source.language(),
+        source.fork(),
+        source.archived(),
+        source.stars(),
+        watchers,
+        source.forks(),
+        source.openIssues(),
+        source.contributors(),
+        source.trackingEnabled(),
+        source.githubCreatedAt(),
+        source.githubUpdatedAt(),
+        source.githubPushedAt(),
+        source.lastCommitAt(),
+        source.lastReleaseAt(),
+        source.enrichedAt(),
+        source.createdAt(),
+        source.updatedAt());
   }
 }

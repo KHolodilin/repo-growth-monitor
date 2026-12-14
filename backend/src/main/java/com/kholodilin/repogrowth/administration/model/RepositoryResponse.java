@@ -16,7 +16,7 @@ public record RepositoryResponse(
     boolean fork,
     boolean archived,
     int stars,
-    int watchers,
+    Integer watchers,
     int forks,
     int contributors,
     int openIssues,

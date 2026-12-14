@@ -189,7 +189,10 @@ describe("badges coverage edges", () => {
     cleanup();
 
     const onRetry = vi.fn();
-    render(<BadgePreview status="error" svg={null} message="Preview down" onRetry={onRetry} />);
+    const unpublished =
+      "Public badge data is refreshed on a 24-hour cycle, so the badge cannot be shown until that refresh has published current data.";
+    render(<BadgePreview status="error" svg={null} message={unpublished} onRetry={onRetry} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(unpublished);
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(onRetry).toHaveBeenCalled();
     cleanup();

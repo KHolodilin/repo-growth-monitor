@@ -101,8 +101,15 @@ describe("badges preview race", () => {
     await loadPreview(1, defaultConfig("PROFILE"), 2, (_g, state) => states.push(state.status));
     expect(states.at(-1)).toBe("forbidden");
 
-    previewBadge.mockRejectedValueOnce(new Error("boom"));
-    await loadPreview(1, defaultConfig("PROFILE"), 3, (_g, state) => states.push(state.status));
+    const unpublished =
+      "Public badge data is refreshed on a 24-hour cycle, so the badge cannot be shown until that refresh has published current data.";
+    previewBadge.mockRejectedValueOnce(new ApiError(422, unpublished));
+    await loadPreview(1, defaultConfig("PROFILE"), 3, (_g, state) => {
+      states.push(state.status);
+      if (state.status === "error") {
+        expect(state.message).toBe(unpublished);
+      }
+    });
     expect(states.at(-1)).toBe("error");
 
     previewBadge.mockRejectedValueOnce(new DOMException("Aborted", "AbortError"));

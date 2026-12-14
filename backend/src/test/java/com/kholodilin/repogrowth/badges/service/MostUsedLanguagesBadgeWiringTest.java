@@ -165,7 +165,8 @@ class MostUsedLanguagesBadgeWiringTest {
                 null,
                 Period.D30))
         .isInstanceOf(ApiException.class)
-        .hasMessageContaining("not published");
+        .hasMessage(
+            "Public badge data is refreshed on a 24-hour cycle, so the badge cannot be shown until that refresh has published current data.");
   }
 
   @Test

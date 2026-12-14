@@ -161,7 +161,7 @@ export type Repository = {
   fork: boolean;
   archived: boolean;
   stars: number;
-  watchers: number;
+  watchers?: number | null;
   forks: number;
   openIssues: number;
   trackingEnabled: boolean;

@@ -323,6 +323,17 @@ describe("BadgesPage extra flows", () => {
   it("shows generic save/publication errors", async () => {
     const user = userEvent.setup();
     mockOwnerReady();
+    const unpublished =
+      "Public badge data is refreshed on a 24-hour cycle, so the badge cannot be shown until that refresh has published current data.";
+    createBadge.mockRejectedValueOnce(new Error(unpublished));
+    renderAt("/admin/owners/Alpha/badges");
+    await screen.findByRole("tab", { name: "Profile" });
+    await user.click(screen.getByRole("tab", { name: "Profile" }));
+    await user.click(screen.getByRole("button", { name: "Save badge & get Markdown" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(unpublished);
+    cleanup();
+
+    mockOwnerReady();
     createBadge.mockRejectedValueOnce(new Error("save exploded"));
     renderAt("/admin/owners/Alpha/badges");
     await screen.findByRole("tab", { name: "Profile" });

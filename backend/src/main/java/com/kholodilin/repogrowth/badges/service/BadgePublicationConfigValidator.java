@@ -15,6 +15,9 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 /** Ensures required public publication modules exist for a badge config. */
 public class BadgePublicationConfigValidator {
+  static final String UNPUBLISHED_PUBLIC_DATA =
+      "Public badge data is refreshed on a 24-hour cycle, so the badge cannot be shown until that refresh has published current data.";
+
   private final PublicationService publication;
   private final BadgePublicationDependencyResolver dependencies;
 
@@ -55,7 +58,7 @@ public class BadgePublicationConfigValidator {
       List<Repository> candidates, List<Set<BadgePublicationDependencyResolver.Module>> groups) {
     for (Set<BadgePublicationDependencyResolver.Module> group : groups) {
       if (candidates.stream().noneMatch(candidate -> allowed(candidate.id(), group))) {
-        throw ApiException.validation("Required public badge data is not published");
+        throw ApiException.validation(UNPUBLISHED_PUBLIC_DATA);
       }
     }
   }
@@ -63,7 +66,7 @@ public class BadgePublicationConfigValidator {
   private void requireAllowed(
       long repositoryId, Set<BadgePublicationDependencyResolver.Module> modules) {
     if (!allowed(repositoryId, modules)) {
-      throw ApiException.validation("Required public badge data is not published");
+      throw ApiException.validation(UNPUBLISHED_PUBLIC_DATA);
     }
   }
 
