@@ -12,6 +12,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.Parameters;
 import com.kholodilin.collector.contracts.CollectorProtocol.RepositoryTarget;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
+import com.kholodilin.collector.model.BindingMissingException;
 import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.CredentialUnavailableException;
 import java.time.Clock;
@@ -173,6 +174,41 @@ class CredentialCacheReaderGapsTest {
             job.authorization());
     assertThatThrownBy(() -> cache.get("rgm", expired))
         .isInstanceOf(CredentialUnavailableException.class);
+  }
+
+  @Test
+  void missingBindingIsRethrownOnFirstLoadAndOnSecretReload() {
+    JobRequest job = job("ctx");
+    cache =
+        new CredentialCache(
+            store,
+            new CredentialCacheReader(
+                store,
+                new CredentialSecretFetcher(
+                    store,
+                    (origin, request) -> {
+                      throw new BindingMissingException();
+                    })));
+    assertThatThrownBy(() -> cache.get("rgm", job)).isInstanceOf(BindingMissingException.class);
+
+    JobRequest reload = job("reload");
+    cache =
+        new CredentialCache(
+            store,
+            new CredentialCacheReader(store, new CredentialSecretFetcher(store, this::resolve)));
+    cache.get("rgm", reload);
+    store.secrets.invalidateAll();
+    cache =
+        new CredentialCache(
+            store,
+            new CredentialCacheReader(
+                store,
+                new CredentialSecretFetcher(
+                    store,
+                    (origin, request) -> {
+                      throw new BindingMissingException();
+                    })));
+    assertThatThrownBy(() -> cache.get("rgm", reload)).isInstanceOf(BindingMissingException.class);
   }
 
   private JobRequest job(String context) {

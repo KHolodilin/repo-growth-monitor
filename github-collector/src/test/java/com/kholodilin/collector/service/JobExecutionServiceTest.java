@@ -178,6 +178,23 @@ class JobExecutionServiceTest {
   }
 
   @Test
+  void missingBindingAfterLeaseLossDoesNotCompleteTheJob() {
+    var shortLease = settings(Duration.ofMillis(90), Duration.ofMillis(20));
+    AtomicReference<Runnable> heartbeat = new AtomicReference<>();
+    ScheduledExecutorService controllable = controllableHeartbeats(heartbeat);
+    when(queue.renew(any(), any())).thenReturn(false);
+    when(collector.collect(any(CollectionContext.class), eq(job)))
+        .thenAnswer(invocation -> {
+          heartbeat.get().run();
+          throw new BindingMissingException();
+        });
+    try (var executor = execution(shortLease, controllable)) {
+      executor.poll("worker");
+    }
+    verify(queue, never()).complete(any(), any(), any(), any(), anyString());
+  }
+
+  @Test
   void technicalFailuresUseBoundedRetriesAndSanitizedPayloads() {
     when(collector.collect(any(CollectionContext.class), eq(job)))
         .thenThrow(new RuntimeException("secret-must-not-be-saved"));

@@ -32,21 +32,11 @@ public class CollectionStatusService {
 
   public CollectionStatusResponse status(String ownerLogin, Set<Long> manageableOwnerIds) {
     if (manageableOwnerIds.isEmpty()) {
-      return new CollectionStatusResponse(null, List.of());
+      return emptyStatus();
     }
-    List<Repository> tracked =
-        repositories.tracked().stream()
-            .filter(repo -> manageableOwnerIds.contains(repo.ownerId()))
-            .toList();
-    if (ownerLogin != null && !ownerLogin.isBlank()) {
-      String needle = ownerLogin.trim().toLowerCase(Locale.ROOT) + "/";
-      tracked =
-          tracked.stream()
-              .filter(repo -> repo.fullName().toLowerCase(Locale.ROOT).startsWith(needle))
-              .toList();
-    }
+    List<Repository> tracked = trackedFor(ownerLogin, manageableOwnerIds);
     if (tracked.isEmpty()) {
-      return new CollectionStatusResponse(null, List.of());
+      return emptyStatus();
     }
     Set<Long> repositoryIds = tracked.stream().map(Repository::id).collect(Collectors.toSet());
     Map<Long, CollectionRun> runByRepo =
@@ -60,26 +50,68 @@ public class CollectionStatusService {
     Instant lastSync = runs.latestCompletedAt(repositoryIds);
     List<RepositoryStatus> rows = new ArrayList<>();
     for (Repository repository : tracked) {
-      CollectionRun run = runByRepo.get(repository.id());
-      boolean active = !requests.activeRequest(repository.id()).isEmpty();
-      boolean liveRun =
-          run != null
-              && (run.status() == CollectionRunStatus.RUNNING
-                  || run.status() == CollectionRunStatus.PLANNED);
-      List<JobStatus> jobStatuses =
-          run == null || (active && !liveRun)
-              ? List.of()
-              : jobsByRun.getOrDefault(run.id(), List.of()).stream()
-                  .map(job ->
-                      new JobStatus(job.jobType().name(), job.status().name(), job.errorMessage()))
-                  .toList();
-      String collectionStatus =
-          active ? CollectionRunStatus.RUNNING.name() : (run == null ? null : run.status().name());
-      rows.add(
-          new RepositoryStatus(
-              repository.id(), repository.fullName(), collectionStatus, jobStatuses));
+      rows.add(row(repository, runByRepo, jobsByRun));
     }
     return new CollectionStatusResponse(lastSync, rows);
+  }
+
+  private List<Repository> trackedFor(String ownerLogin, Set<Long> manageableOwnerIds) {
+    List<Repository> tracked =
+        repositories.tracked().stream()
+            .filter(repo -> manageableOwnerIds.contains(repo.ownerId()))
+            .toList();
+    if (ownerLogin == null || ownerLogin.isBlank()) {
+      return tracked;
+    }
+    String needle = ownerLogin.trim().toLowerCase(Locale.ROOT) + "/";
+    return tracked.stream()
+        .filter(repo -> repo.fullName().toLowerCase(Locale.ROOT).startsWith(needle))
+        .toList();
+  }
+
+  private RepositoryStatus row(
+      Repository repository,
+      Map<Long, CollectionRun> runByRepo,
+      Map<Long, List<CollectionJob>> jobsByRun) {
+    CollectionRun run = runByRepo.get(repository.id());
+    boolean active = !requests.activeRequest(repository.id()).isEmpty();
+    return new RepositoryStatus(
+        repository.id(),
+        repository.fullName(),
+        collectionStatus(run, active),
+        jobStatuses(run, active, jobsByRun));
+  }
+
+  private static String collectionStatus(CollectionRun run, boolean active) {
+    if (active) {
+      return CollectionRunStatus.RUNNING.name();
+    }
+    if (run == null) {
+      return null;
+    }
+    return run.status().name();
+  }
+
+  private static List<JobStatus> jobStatuses(
+      CollectionRun run, boolean active, Map<Long, List<CollectionJob>> jobsByRun) {
+    if (run == null) {
+      return List.of();
+    }
+    if (active && !liveRun(run)) {
+      return List.of();
+    }
+    return jobsByRun.getOrDefault(run.id(), List.of()).stream()
+        .map(job -> new JobStatus(job.jobType().name(), job.status().name(), job.errorMessage()))
+        .toList();
+  }
+
+  private static boolean liveRun(CollectionRun run) {
+    return run.status() == CollectionRunStatus.RUNNING
+        || run.status() == CollectionRunStatus.PLANNED;
+  }
+
+  private static CollectionStatusResponse emptyStatus() {
+    return new CollectionStatusResponse(null, List.of());
   }
 
   public record CollectionStatusResponse(Instant lastSyncAt, List<RepositoryStatus> repositories) {}

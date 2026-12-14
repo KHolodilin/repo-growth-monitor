@@ -134,6 +134,7 @@ class CollectionStatusServiceTest {
     assertThat(all.repositories().getFirst().jobs()).hasSize(1);
 
     assertThat(service.status("Acme", Set.of(1L)).repositories()).hasSize(2);
+    assertThat(service.status("  ", Set.of(1L)).repositories()).hasSize(2);
     assertThat(service.status("other", Set.of(1L)).repositories()).isEmpty();
   }
 
@@ -299,5 +300,128 @@ class CollectionStatusServiceTest {
     assertThat(status.repositories()).hasSize(1);
     assertThat(status.repositories().getFirst().collectionStatus()).isEqualTo("RUNNING");
     assertThat(status.repositories().getFirst().jobs()).isEmpty();
+  }
+
+  @Test
+  void missingRunReportsNullStatusAndNoJobs() {
+    when(repositories.tracked()).thenReturn(List.of(publicRepo));
+    when(runs.latestPerTrackedRepository()).thenReturn(List.of());
+    when(runs.latestCompletedAt(Set.of(13L))).thenReturn(null);
+    when(jobs.findByRunIds(List.of())).thenReturn(List.of());
+
+    var status = service.status(null, Set.of(1L));
+    assertThat(status.repositories()).hasSize(1);
+    assertThat(status.repositories().getFirst().collectionStatus()).isNull();
+    assertThat(status.repositories().getFirst().jobs()).isEmpty();
+  }
+
+  @Test
+  void finishedRunWithoutAnActiveRequestKeepsItsStoredStatus() {
+    Instant sync = Instant.parse("2026-11-10T05:00:00Z");
+    LocalDate day = LocalDate.of(2026, 11, 10);
+    when(repositories.tracked()).thenReturn(List.of(publicRepo));
+    when(runs.latestPerTrackedRepository())
+        .thenReturn(
+            List.of(
+                new CollectionRun(9L, 13L, day, CollectionRunStatus.SUCCESS, 1, 5, 0, sync, sync)));
+    when(runs.latestCompletedAt(Set.of(13L))).thenReturn(sync);
+    when(jobs.findByRunIds(List.of(9L)))
+        .thenReturn(
+            List.of(
+                new CollectionJob(
+                    1L,
+                    9L,
+                    13L,
+                    CollectionJobType.TRAFFIC,
+                    day,
+                    CollectionJobStatus.SUCCESS,
+                    1,
+                    null,
+                    null,
+                    null,
+                    sync,
+                    sync,
+                    null,
+                    null)));
+
+    var status = service.status(null, Set.of(1L));
+    assertThat(status.repositories().getFirst().collectionStatus()).isEqualTo("SUCCESS");
+    assertThat(status.repositories().getFirst().jobs()).hasSize(1);
+  }
+
+  @Test
+  void liveRunKeepsJobRowsWhileACollectionRequestIsActive() {
+    Instant sync = Instant.parse("2026-11-10T05:00:00Z");
+    LocalDate day = LocalDate.of(2026, 11, 10);
+    when(repositories.tracked()).thenReturn(List.of(publicRepo));
+    when(runs.latestPerTrackedRepository())
+        .thenReturn(
+            List.of(
+                new CollectionRun(9L, 13L, day, CollectionRunStatus.PLANNED, 1, 0, 0, sync, null)));
+    when(runs.latestCompletedAt(Set.of(13L))).thenReturn(sync);
+    when(jobs.findByRunIds(List.of(9L)))
+        .thenReturn(
+            List.of(
+                new CollectionJob(
+                    1L,
+                    9L,
+                    13L,
+                    CollectionJobType.TRAFFIC,
+                    day,
+                    CollectionJobStatus.READY,
+                    1,
+                    null,
+                    null,
+                    null,
+                    sync,
+                    null,
+                    null,
+                    null)));
+    when(requests.activeRequest(13L))
+        .thenReturn(
+            List.of(
+                new com.kholodilin.repogrowth.collection.model.ActiveRequestScheduleRow(99L, day)));
+
+    var status = service.status(null, Set.of(1L));
+    assertThat(status.repositories().getFirst().collectionStatus()).isEqualTo("RUNNING");
+    assertThat(status.repositories().getFirst().jobs()).hasSize(1);
+  }
+
+  @Test
+  void runningRunKeepsJobRowsWhileACollectionRequestIsActive() {
+    Instant sync = Instant.parse("2026-11-10T05:00:00Z");
+    LocalDate day = LocalDate.of(2026, 11, 10);
+    when(repositories.tracked()).thenReturn(List.of(publicRepo));
+    when(runs.latestPerTrackedRepository())
+        .thenReturn(
+            List.of(
+                new CollectionRun(9L, 13L, day, CollectionRunStatus.RUNNING, 1, 0, 0, sync, null)));
+    when(runs.latestCompletedAt(Set.of(13L))).thenReturn(sync);
+    when(jobs.findByRunIds(List.of(9L)))
+        .thenReturn(
+            List.of(
+                new CollectionJob(
+                    1L,
+                    9L,
+                    13L,
+                    CollectionJobType.TRAFFIC,
+                    day,
+                    CollectionJobStatus.RUNNING,
+                    1,
+                    null,
+                    null,
+                    null,
+                    sync,
+                    null,
+                    null,
+                    null)));
+    when(requests.activeRequest(13L))
+        .thenReturn(
+            List.of(
+                new com.kholodilin.repogrowth.collection.model.ActiveRequestScheduleRow(99L, day)));
+
+    var status = service.status(null, Set.of(1L));
+    assertThat(status.repositories().getFirst().collectionStatus()).isEqualTo("RUNNING");
+    assertThat(status.repositories().getFirst().jobs()).hasSize(1);
   }
 }

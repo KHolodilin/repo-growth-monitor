@@ -105,6 +105,21 @@ class HttpCredentialResolverTest {
                   .resolve("rgm", request))
           .isInstanceOf(com.kholodilin.collector.model.BindingMissingException.class)
           .hasMessageContaining("binding number is missing");
+      server.createContext(
+          "/unauthorized/internal/v1/credentials/resolve",
+          exchange -> {
+            exchange.sendResponseHeaders(401, -1);
+            exchange.close();
+          });
+      var unauthorized = settings(URI.create(endpoint + "/unauthorized"), serviceToken);
+      assertThatThrownBy(() ->
+              new HttpCredentialResolver(
+                      unauthorized,
+                      com.kholodilin.collector.configuration.NoRedirectRestClient.create(
+                          unauthorized.connectTimeout(), unauthorized.readTimeout()))
+                  .resolve("rgm", request))
+          .isInstanceOf(com.kholodilin.collector.model.BindingMissingException.class)
+          .hasMessageContaining("binding number is missing");
     } finally {
       server.stop(0);
     }

@@ -184,6 +184,7 @@ class AssignmentRecoveryTest {
     verify(recoveryRepo).failAttempt(ATTEMPT);
     verify(recoveryRepo).failTask(55L);
     verify(legacyRuns).recordTaskFailure(eq(55L), anyString(), anyString());
+    verify(recoveryRepo).failRequestIfIdle(88L);
     verify(recoveryRepo, never()).insertAttempt(any(), anyLong(), anyInt(), anyLong());
   }
 
@@ -236,7 +237,109 @@ class AssignmentRecoveryTest {
     verify(recoveryRepo).failAttempt(ATTEMPT);
     verify(recoveryRepo).failTask(55L);
     verify(recoveryRepo).blockDispatch(ATTEMPT, "STALE_BINDING");
+    verify(recoveryRepo).failRequestIfIdle(88L);
     verify(recoveryRepo, never()).insertAttempt(any(), anyLong(), anyInt(), anyLong());
+  }
+
+  @Test
+  void reassignFailsWhenCredentialLookupThrows() {
+    CollectionCredentialGate gate = mock(CollectionCredentialGate.class);
+    when(gate.vaultAvailable()).thenReturn(true);
+    when(gate.scope(42L)).thenThrow(new IllegalStateException("vault down"));
+    recovery =
+        new AssignmentRecovery(
+            recoveryRepo,
+            tx,
+            new OrchestrationSettings(
+                true,
+                "default",
+                "rgm-results",
+                Duration.ofHours(1),
+                Duration.ofSeconds(30),
+                Duration.ofSeconds(5),
+                Duration.ofSeconds(2),
+                Duration.ofSeconds(5),
+                true,
+                List.of(
+                    new OrchestrationSettings.Node(
+                        "node-b",
+                        "default",
+                        URI.create("http://collector-b"),
+                        true,
+                        "service-token-01234567890123456789")),
+                List.of()),
+            new RecoverySettings(
+                true,
+                Duration.ofMinutes(1),
+                Duration.ofSeconds(30),
+                Duration.ofMinutes(2),
+                3,
+                10,
+                3),
+            json,
+            mock(LegacyCollectionRunFinalizer.class),
+            gate);
+    when(recoveryRepo.clockTimestamp()).thenReturn(NOW);
+    when(recoveryRepo.lockActiveTask(JOB)).thenReturn(List.of(activeTask(ATTEMPT)));
+    when(recoveryRepo.lockAttemptDispatch(ATTEMPT)).thenReturn(dispatchAttempt("node-a", 1));
+
+    var result = recovery.reassign(JOB, ATTEMPT, "node-b");
+
+    assertThat(result.reason()).isEqualTo("STALE_BINDING");
+    verify(recoveryRepo).failRequestIfIdle(88L);
+  }
+
+  @Test
+  void reassignWritesAuthorizationWhenTheOriginalEnvelopeHadNone() {
+    CollectionCredentialGate gate = mock(CollectionCredentialGate.class);
+    when(gate.vaultAvailable()).thenReturn(true);
+    AuthorizationScope current =
+        new AuthorizationScope(UUID.randomUUID().toString(), "github-main");
+    when(gate.scope(42L)).thenReturn(current);
+    recovery =
+        new AssignmentRecovery(
+            recoveryRepo,
+            tx,
+            new OrchestrationSettings(
+                true,
+                "default",
+                "rgm-results",
+                Duration.ofHours(1),
+                Duration.ofSeconds(30),
+                Duration.ofSeconds(5),
+                Duration.ofSeconds(2),
+                Duration.ofSeconds(5),
+                true,
+                List.of(
+                    new OrchestrationSettings.Node(
+                        "node-b",
+                        "default",
+                        URI.create("http://collector-b"),
+                        true,
+                        "service-token-01234567890123456789")),
+                List.of()),
+            new RecoverySettings(
+                true,
+                Duration.ofMinutes(1),
+                Duration.ofSeconds(30),
+                Duration.ofMinutes(2),
+                3,
+                10,
+                3),
+            json,
+            mock(LegacyCollectionRunFinalizer.class),
+            gate);
+    when(recoveryRepo.clockTimestamp()).thenReturn(NOW);
+    when(recoveryRepo.lockActiveTask(JOB)).thenReturn(List.of(activeTask(ATTEMPT)));
+    when(recoveryRepo.lockAttemptDispatch(ATTEMPT))
+        .thenReturn(dispatchAttemptWithoutAuthorization("node-a", 1));
+    when(recoveryRepo.upsertCollectorNode(eq("node-b"), eq("default"), anyString())).thenReturn(9L);
+
+    var result = recovery.reassign(JOB, ATTEMPT, "node-b");
+
+    assertThat(result.changed()).isTrue();
+    verify(recoveryRepo)
+        .setTaskAuthorization(UUID.fromString(current.context()), "github-main", 55L);
   }
 
   @Test
@@ -292,11 +395,155 @@ class AssignmentRecoveryTest {
   }
 
   @Test
+  void reassignKeepsAuthorizationWhenTheBindingIsUnchanged() {
+    CollectionCredentialGate gate = mock(CollectionCredentialGate.class);
+    when(gate.vaultAvailable()).thenReturn(true);
+    AuthorizationScope current =
+        new AuthorizationScope("cccccccc-cccc-cccc-cccc-cccccccccccc", "github-main");
+    when(gate.scope(42L)).thenReturn(current);
+    recovery =
+        new AssignmentRecovery(
+            recoveryRepo,
+            tx,
+            new OrchestrationSettings(
+                true,
+                "default",
+                "rgm-results",
+                Duration.ofHours(1),
+                Duration.ofSeconds(30),
+                Duration.ofSeconds(5),
+                Duration.ofSeconds(2),
+                Duration.ofSeconds(5),
+                true,
+                List.of(
+                    new OrchestrationSettings.Node(
+                        "node-b",
+                        "default",
+                        URI.create("http://collector-b"),
+                        true,
+                        "service-token-01234567890123456789")),
+                List.of()),
+            new RecoverySettings(
+                true,
+                Duration.ofMinutes(1),
+                Duration.ofSeconds(30),
+                Duration.ofMinutes(2),
+                3,
+                10,
+                3),
+            json,
+            mock(LegacyCollectionRunFinalizer.class),
+            gate);
+    when(recoveryRepo.clockTimestamp()).thenReturn(NOW);
+    when(recoveryRepo.lockActiveTask(JOB)).thenReturn(List.of(activeTask(ATTEMPT)));
+    when(recoveryRepo.lockAttemptDispatch(ATTEMPT))
+        .thenReturn(dispatchAttemptWithAuthorization("node-a", 1, current));
+    when(recoveryRepo.upsertCollectorNode(eq("node-b"), eq("default"), anyString())).thenReturn(9L);
+
+    var result = recovery.reassign(JOB, ATTEMPT, "node-b");
+
+    assertThat(result.changed()).isTrue();
+    verify(recoveryRepo, never()).setTaskAuthorization(any(), anyString(), anyLong());
+  }
+
+  @Test
+  void reassignUsesTheOriginalEnvelopeWhenTheRepositoryIsUnbound() {
+    when(recoveryRepo.lockActiveTask(JOB))
+        .thenReturn(List.of(new RecoveryActiveTaskRow(55L, 88L, ATTEMPT, "RUNNING", null, null)));
+    when(recoveryRepo.lockAttemptDispatch(ATTEMPT)).thenReturn(dispatchAttempt("node-a", 1));
+    when(recoveryRepo.upsertCollectorNode(eq("node-b"), eq("default"), anyString())).thenReturn(9L);
+
+    var result = recovery.reassign(JOB, ATTEMPT, "node-b");
+
+    assertThat(result.changed()).isTrue();
+    verify(recoveryRepo, never()).setTaskAuthorization(any(), anyString(), anyLong());
+  }
+
+  @Test
+  void reassignRejectsTerminalAndTooRecentAttempts() {
+    when(recoveryRepo.lockActiveTask(JOB))
+        .thenReturn(List.of(new RecoveryActiveTaskRow(55L, 88L, ATTEMPT, "FAILED", 42L, null)));
+    assertThat(recovery.reassign(JOB, ATTEMPT, "node-b").reason())
+        .isEqualTo(OrchestrationStates.REASON_TERMINAL);
+
+    when(recoveryRepo.lockActiveTask(JOB)).thenReturn(List.of(activeTask(ATTEMPT)));
+    when(recoveryRepo.lockAttemptDispatch(ATTEMPT))
+        .thenReturn(
+            new RecoveryAttemptDispatchRow(
+                "SUCCEEDED",
+                NOW.minus(Duration.ofMinutes(5)),
+                1,
+                "default",
+                "node-a",
+                json.writeValueAsString(jobEnvelope())));
+    assertThat(recovery.reassign(JOB, ATTEMPT, "node-b").reason())
+        .isEqualTo(OrchestrationStates.REASON_NOT_ACTIVE);
+
+    when(recoveryRepo.lockAttemptDispatch(ATTEMPT))
+        .thenReturn(
+            new RecoveryAttemptDispatchRow(
+                "RUNNING",
+                NOW.minus(Duration.ofSeconds(5)),
+                1,
+                "default",
+                "node-a",
+                json.writeValueAsString(jobEnvelope())));
+    assertThat(recovery.reassign(JOB, ATTEMPT, "node-b").reason())
+        .isEqualTo(OrchestrationStates.REASON_TOO_RECENT);
+  }
+
+  @Test
   void reassignmentRequiresEnabledTargetInTheSamePool() {
     when(recoveryRepo.lockActiveTask(JOB)).thenReturn(List.of(activeTask(ATTEMPT)));
     when(recoveryRepo.lockAttemptDispatch(ATTEMPT)).thenReturn(dispatchAttempt("node-a", 1));
 
     assertThatThrownBy(() -> recovery.reassign(JOB, ATTEMPT, "missing-node"))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("enabled configured node");
+
+    recovery =
+        new AssignmentRecovery(
+            recoveryRepo,
+            tx,
+            new OrchestrationSettings(
+                true,
+                "default",
+                "rgm-results",
+                Duration.ofHours(1),
+                Duration.ofSeconds(30),
+                Duration.ofSeconds(5),
+                Duration.ofSeconds(2),
+                Duration.ofSeconds(5),
+                true,
+                List.of(
+                    new OrchestrationSettings.Node(
+                        "node-b",
+                        "default",
+                        URI.create("http://collector-b"),
+                        false,
+                        "service-token-01234567890123456789"),
+                    new OrchestrationSettings.Node(
+                        "node-c",
+                        "other",
+                        URI.create("http://collector-c"),
+                        true,
+                        "service-token-01234567890123456789")),
+                List.of()),
+            new RecoverySettings(
+                true,
+                Duration.ofMinutes(1),
+                Duration.ofSeconds(30),
+                Duration.ofMinutes(2),
+                3,
+                10,
+                3),
+            json,
+            mock(LegacyCollectionRunFinalizer.class),
+            mock(CollectionCredentialGate.class));
+    assertThatThrownBy(() -> recovery.reassign(JOB, ATTEMPT, "node-b"))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("enabled configured node");
+    assertThatThrownBy(() -> recovery.reassign(JOB, ATTEMPT, "node-c"))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("enabled configured node");
   }
@@ -315,7 +562,33 @@ class AssignmentRecoveryTest {
         json.writeValueAsString(jobEnvelope()));
   }
 
+  private RecoveryAttemptDispatchRow dispatchAttemptWithAuthorization(
+      String nodeKey, int attemptNo, AuthorizationScope authorization) {
+    return new RecoveryAttemptDispatchRow(
+        "RUNNING",
+        NOW.minus(Duration.ofMinutes(5)),
+        attemptNo,
+        "default",
+        nodeKey,
+        json.writeValueAsString(jobEnvelope(authorization)));
+  }
+
+  private RecoveryAttemptDispatchRow dispatchAttemptWithoutAuthorization(
+      String nodeKey, int attemptNo) {
+    return new RecoveryAttemptDispatchRow(
+        "RUNNING",
+        NOW.minus(Duration.ofMinutes(5)),
+        attemptNo,
+        "default",
+        nodeKey,
+        json.writeValueAsString(jobEnvelopeWithoutAuthorization()));
+  }
+
   private JobRequest jobEnvelope() {
+    return jobEnvelope(new AuthorizationScope(UUID.randomUUID().toString(), "github-main"));
+  }
+
+  private JobRequest jobEnvelope(AuthorizationScope authorization) {
     return new JobRequest(
         VERSION,
         UUID.randomUUID(),
@@ -328,6 +601,22 @@ class AssignmentRecoveryTest {
         Parameters.repository(),
         "rgm-results",
         NOW.plusSeconds(3600),
-        new AuthorizationScope(UUID.randomUUID().toString(), "github-main"));
+        authorization);
+  }
+
+  private JobRequest jobEnvelopeWithoutAuthorization() {
+    return new JobRequest(
+        VERSION,
+        UUID.randomUUID(),
+        JOB,
+        ATTEMPT,
+        TaskType.STATS,
+        new RepositoryTarget("202", "owner", "repo"),
+        LocalDate.parse("2026-06-01"),
+        1,
+        Parameters.repository(),
+        "rgm-results",
+        NOW.plusSeconds(3600),
+        null);
   }
 }

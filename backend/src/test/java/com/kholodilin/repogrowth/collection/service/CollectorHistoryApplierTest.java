@@ -162,6 +162,29 @@ class CollectorHistoryApplierTest {
   }
 
   @Test
+  void discoverCancellationIsIgnoredWithoutLegacyRows() {
+    IngestionCollectionTaskRow task = taskMap(null);
+    var job = job(TaskType.DISCOVER_REPOSITORIES);
+    var result = cancelledResult(TaskType.DISCOVER_REPOSITORIES);
+
+    applier.apply(task, job, result);
+
+    verifyNoInteractions(history, catalog, traffic);
+  }
+
+  @Test
+  void cancelledTrafficRecordsLegacyFailureWithoutMarkingPermissionMissing() {
+    IngestionCollectionTaskRow task = taskMap(null);
+    var job = job(TaskType.TRAFFIC);
+    var result = cancelledResult(TaskType.TRAFFIC);
+
+    applier.apply(task, job, result);
+
+    verify(catalog, never()).setTrafficPermissionMissing(anyLong(), anyBoolean());
+    verify(history).ensureLegacyRun(REPOSITORY_ID, job.businessDate());
+  }
+
+  @Test
   void successfulTrafficClearsPermissionFlag() {
     IngestionCollectionTaskRow task = taskMap(null);
     var job = job(TaskType.TRAFFIC);
@@ -456,6 +479,15 @@ class CollectorHistoryApplierTest {
         JobState.FAILED,
         null,
         new Failure(code, false, message, null));
+  }
+
+  private static ResultDelivery cancelledResult(TaskType type) {
+    ResultDelivery result = mock(ResultDelivery.class);
+    when(result.status()).thenReturn(JobState.CANCELLED);
+    when(result.failure())
+        .thenReturn(new Failure(ErrorCode.SOURCE_UNAVAILABLE, false, "cancelled", null));
+    when(result.type()).thenReturn(type);
+    return result;
   }
 
   private static Repository repository() {

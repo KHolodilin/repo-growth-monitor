@@ -13,7 +13,9 @@ import com.kholodilin.repogrowth.collection.service.CollectionRequestService.Cre
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.CollectorSearchSettings;
 import com.kholodilin.repogrowth.events.service.GrowthEventApply;
+import com.kholodilin.repogrowth.search.model.SearchQuery;
 import com.kholodilin.repogrowth.search.service.SearchCollectionSupport;
+import com.kholodilin.repogrowth.topics.model.TopicWatch;
 import com.kholodilin.repogrowth.topics.service.TopicWatchSync;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -25,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +44,15 @@ import tools.jackson.databind.json.JsonMapper;
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
 public class CollectionRequestCreation {
   public record AssignedNode(long id, OrchestrationSettings.Node node) {}
+
+  private static final List<TaskType> DEFAULT_TYPES =
+      List.of(
+          TaskType.STATS,
+          TaskType.TRAFFIC,
+          TaskType.REFERRERS,
+          TaskType.POPULAR_PATHS,
+          TaskType.GROWTH_EVENTS,
+          TaskType.LANGUAGES);
 
   private final CollectionRequests requests;
   private final OrchestrationSettings settings;
@@ -129,16 +141,15 @@ public class CollectionRequestCreation {
       long request,
       UUID publicId,
       LocalDate existingDate) {
-    if (requested == null && !refresh) {
-      Created redirected =
-          attachDefaults(
-              repositoryId, date, triggerKey, request, publicId, existingDate, authorityOverride);
+    if (requested != null) {
+      Created redirected = attachRequested(repositoryId, date, request, existingDate, requested);
       if (redirected != null) {
         return redirected;
       }
-    }
-    if (requested != null) {
-      Created redirected = attachRequested(repositoryId, date, request, existingDate, requested);
+    } else if (!refresh) {
+      Created redirected =
+          attachDefaults(
+              repositoryId, date, triggerKey, request, publicId, existingDate, authorityOverride);
       if (redirected != null) {
         return redirected;
       }
@@ -166,44 +177,7 @@ public class CollectionRequestCreation {
       return recreateInactiveRequest(repositoryId, date, authorityOverride);
     }
     watchSync.sync(repositoryId);
-    for (var type :
-        List.of(
-            TaskType.STATS,
-            TaskType.TRAFFIC,
-            TaskType.REFERRERS,
-            TaskType.POPULAR_PATHS,
-            TaskType.GROWTH_EVENTS,
-            TaskType.LANGUAGES))
-      append(
-          request,
-          repositoryId,
-          new CollectionTaskSpec(type, "repository", Parameters.repository(), date),
-          date);
-    for (var query : searchQueries.listByRepository(repositoryId))
-      if (query.enabled())
-        append(
-            request,
-            repositoryId,
-            datedSearchSpec(query.id(), searchParameters(query), date, existingDate),
-            date);
-    for (var watch : watchSync.listByRepository(repositoryId))
-      if (watch.enabled())
-        append(
-            request,
-            repositoryId,
-            new CollectionTaskSpec(
-                TaskType.TOPIC_WATCH,
-                "watch:" + watch.id(),
-                new Parameters(
-                    watch.searchQuery(),
-                    watch.topic(),
-                    watch.language(),
-                    watch.resultLimit(),
-                    watch.sort(),
-                    watch.sortOrder(),
-                    topicsPublic(watch.repositoryId())),
-                date),
-            date);
+    appendDefaultWork(request, repositoryId, date, existingDate);
     return null;
   }
 
@@ -343,35 +317,38 @@ public class CollectionRequestCreation {
           new CollectionTaskSpec(
               TaskType.DISCOVER_REPOSITORIES, "repository", Parameters.repository(), date));
     }
+    return defaultSpecs(repositoryId, date, date);
+  }
+
+  private List<CollectionTaskSpec> defaultSpecs(
+      long repositoryId, LocalDate date, LocalDate requestDate) {
     List<CollectionTaskSpec> specs = new ArrayList<>();
-    for (var type :
-        List.of(
-            TaskType.STATS,
-            TaskType.TRAFFIC,
-            TaskType.REFERRERS,
-            TaskType.POPULAR_PATHS,
-            TaskType.GROWTH_EVENTS,
-            TaskType.LANGUAGES))
+    for (var type : DEFAULT_TYPES)
       specs.add(new CollectionTaskSpec(type, "repository", Parameters.repository(), date));
-    for (var query : searchQueries.listByRepository(repositoryId))
-      if (query.enabled())
-        specs.add(datedSearchSpec(query.id(), searchParameters(query), date, date));
-    for (var watch : watchSync.listByRepository(repositoryId))
-      if (watch.enabled())
-        specs.add(
-            new CollectionTaskSpec(
-                TaskType.TOPIC_WATCH,
-                "watch:" + watch.id(),
-                new Parameters(
-                    watch.searchQuery(),
-                    watch.topic(),
-                    watch.language(),
-                    watch.resultLimit(),
-                    watch.sort(),
-                    watch.sortOrder(),
-                    topicsPublic(watch.repositoryId())),
-                date));
+    searchQueries.listByRepository(repositoryId).stream()
+        .filter(SearchQuery::enabled)
+        .map(query -> datedSearchSpec(query.id(), searchParameters(query), date, requestDate))
+        .forEach(specs::add);
+    watchSync.listByRepository(repositoryId).stream()
+        .filter(TopicWatch::enabled)
+        .map(watch -> topicSpec(watch, date))
+        .forEach(specs::add);
     return specs;
+  }
+
+  private CollectionTaskSpec topicSpec(TopicWatch watch, LocalDate date) {
+    return new CollectionTaskSpec(
+        TaskType.TOPIC_WATCH,
+        "watch:" + watch.id(),
+        new Parameters(
+            watch.searchQuery(),
+            watch.topic(),
+            watch.language(),
+            watch.resultLimit(),
+            watch.sort(),
+            watch.sortOrder(),
+            topicsPublic(watch.repositoryId())),
+        date);
   }
 
   private void enqueueTask(
@@ -461,58 +438,30 @@ public class CollectionRequestCreation {
     }
     LocalDate date = active.getFirst().businessDate();
     watchSync.sync(repositoryId);
-    for (var type :
-        List.of(
-            TaskType.STATS,
-            TaskType.TRAFFIC,
-            TaskType.REFERRERS,
-            TaskType.POPULAR_PATHS,
-            TaskType.GROWTH_EVENTS,
-            TaskType.LANGUAGES))
-      append(
-          request,
-          repositoryId,
-          new CollectionTaskSpec(type, "repository", Parameters.repository(), date),
-          date);
-    for (var query : searchQueries.listByRepository(repositoryId))
-      if (query.enabled())
-        append(
-            request,
-            repositoryId,
-            datedSearchSpec(query.id(), searchParameters(query), date, date),
-            date);
-    for (var watch : watchSync.listByRepository(repositoryId))
-      if (watch.enabled())
-        append(
-            request,
-            repositoryId,
-            new CollectionTaskSpec(
-                TaskType.TOPIC_WATCH,
-                "watch:" + watch.id(),
-                new Parameters(
-                    watch.searchQuery(),
-                    watch.topic(),
-                    watch.language(),
-                    watch.resultLimit(),
-                    watch.sort(),
-                    watch.sortOrder(),
-                    topicsPublic(watch.repositoryId())),
-                date),
-            date);
+    appendDefaultWork(request, repositoryId, date, date);
+  }
+
+  private void appendDefaultWork(
+      long request, long repositoryId, LocalDate date, LocalDate requestDate) {
+    for (var spec : defaultSpecs(repositoryId, date, requestDate))
+      append(request, repositoryId, spec, spec.dateOr(date));
   }
 
   public void append(long request, long repository, CollectionTaskSpec spec, LocalDate date) {
     var existing = requests.latestTask(request, spec.type().name(), spec.key());
-    if (existing.isPresent() && skipExisting(existing.get(), credentialGate.scope(repository))) {
-      return;
-    }
-    if (existing.isPresent() && OrchestrationStates.OPEN_TASK.contains(existing.get().state())) {
-      requests.cancelAttempt(existing.get().currentAttemptId());
-      requests.blockDispatch(existing.get().currentAttemptId(), "STALE_BINDING");
-      requests.cancelTask(existing.get().id());
+    AuthorizationScope authority = credentialGate.scope(repository);
+    if (existing.isPresent()) {
+      LatestCollectionTask latest = existing.get();
+      if (skipExisting(latest, authority)) {
+        return;
+      }
+      if (OrchestrationStates.OPEN_TASK.contains(latest.state())) {
+        requests.cancelAttempt(latest.currentAttemptId());
+        requests.blockDispatch(latest.currentAttemptId(), "STALE_BINDING");
+        requests.cancelTask(latest.id());
+      }
     }
     var parent = json.readValue(requests.firstDispatchPayload(request), JobRequest.class);
-    var authority = credentialGate.scope(repository);
     var taskId = UUID.randomUUID();
     var attemptId = UUID.randomUUID();
     Map<String, Object> configuration = new TreeMap<>();
@@ -570,8 +519,7 @@ public class CollectionRequestCreation {
     if (authority == null) {
       return existing.authorizationContext() == null;
     }
-    return existing.authorizationContext() != null
-        && authority.context().equals(existing.authorizationContext().toString());
+    return authority.context().equals(Objects.toString(existing.authorizationContext(), ""));
   }
 
   CollectionTaskSpec datedSearchSpec(
@@ -607,7 +555,7 @@ public class CollectionRequestCreation {
     return requests.searchPublic(id);
   }
 
-  Parameters searchParameters(com.kholodilin.repogrowth.search.model.SearchQuery query) {
+  Parameters searchParameters(SearchQuery query) {
     return new Parameters(
         query.query(),
         null,

@@ -79,4 +79,11 @@ class AssignmentRecoveryJdbcRepositoryTest {
                     && !sql.contains("SET state='FAILED'")),
             eq(2L));
   }
+
+  @Test
+  void setTaskAuthorizationWritesTheCurrentBinding() {
+    UUID context = UUID.fromString("cccccccc-cccc-cccc-cccc-cccccccccccc");
+    repo.setTaskAuthorization(context, "github-main", 55L);
+    verify(jdbc).update(contains("authorization_context"), eq(context), eq("github-main"), eq(55L));
+  }
 }

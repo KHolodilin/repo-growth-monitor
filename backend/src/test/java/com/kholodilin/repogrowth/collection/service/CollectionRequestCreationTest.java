@@ -236,6 +236,52 @@ class CollectionRequestCreationTest {
     assertThatThrownBy(() -> strict.ensureCollectorNode("default", "202"))
         .isInstanceOf(ApiException.class)
         .hasMessageContaining("No collector is configured");
+
+    when(credentialGate.nodeEligible("node-a")).thenReturn(false);
+    var filtered =
+        new CollectionRequestCreation(
+            requests,
+            new OrchestrationSettings(
+                true,
+                "default",
+                "rgm-results",
+                Duration.ofHours(1),
+                Duration.ofSeconds(30),
+                Duration.ofSeconds(5),
+                Duration.ofSeconds(2),
+                Duration.ofSeconds(5),
+                true,
+                List.of(
+                    new OrchestrationSettings.Node(
+                        "node-off",
+                        "default",
+                        URI.create("http://collector-off"),
+                        false,
+                        "service-token-01234567890123456789"),
+                    new OrchestrationSettings.Node(
+                        "node-other",
+                        "other",
+                        URI.create("http://collector-other"),
+                        true,
+                        "service-token-01234567890123456789"),
+                    new OrchestrationSettings.Node(
+                        "node-a",
+                        "default",
+                        URI.create("http://collector-a"),
+                        true,
+                        "service-token-01234567890123456789")),
+                List.of()),
+            searchQueries,
+            watchSync,
+            growthEvents,
+            json,
+            new CollectorSearchSettings("best_match", "desc"),
+            credentialGate,
+            java.time.Clock.fixed(
+                java.time.Instant.parse("2026-06-01T12:00:00Z"), java.time.ZoneOffset.UTC));
+    assertThatThrownBy(() -> filtered.ensureCollectorNode("default", "202"))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("No collector is configured");
   }
 
   @Test
@@ -284,6 +330,115 @@ class CollectionRequestCreationTest {
             eq(99L),
             eq(REPOSITORY_ID),
             eq(TaskType.TRAFFIC.name()),
+            eq("repository"),
+            anyString(),
+            anyString(),
+            anyLong(),
+            any());
+  }
+
+  @Test
+  void appendSkipsOpenTasksWhenTheCurrentBindingStillMatches() {
+    when(requests.latestTask(99L, TaskType.STATS.name(), "repository"))
+        .thenReturn(
+            Optional.of(
+                new LatestCollectionTask(
+                    1L, "ACCEPTED", UUID.randomUUID(), UUID.fromString(AUTH.context()))));
+    creation.append(
+        99L,
+        REPOSITORY_ID,
+        new CollectionTaskSpec(TaskType.STATS, "repository", Parameters.repository(), DATE),
+        DATE);
+    verify(requests, never())
+        .insertTask(
+            any(),
+            anyLong(),
+            anyLong(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyLong(),
+            any());
+    verify(requests, never()).cancelTask(anyLong());
+  }
+
+  @Test
+  void appendCancelsOpenTasksWhoseStoredBindingIsMissing() {
+    UUID staleAttempt = UUID.randomUUID();
+    when(requests.latestTask(99L, TaskType.STATS.name(), "repository"))
+        .thenReturn(Optional.of(new LatestCollectionTask(4L, "READY", staleAttempt, null)));
+    stubAppendChain();
+    creation.append(
+        99L,
+        REPOSITORY_ID,
+        new CollectionTaskSpec(TaskType.STATS, "repository", Parameters.repository(), DATE),
+        DATE);
+    verify(requests).cancelAttempt(staleAttempt);
+    verify(requests).blockDispatch(staleAttempt, "STALE_BINDING");
+    verify(requests).cancelTask(4L);
+  }
+
+  @Test
+  void appendRequeuesOpenTasksWhenCurrentBindingIsMissing() {
+    UUID staleAttempt = UUID.randomUUID();
+    when(credentialGate.scope(REPOSITORY_ID)).thenReturn(null);
+    when(requests.latestTask(99L, TaskType.STATS.name(), "repository"))
+        .thenReturn(
+            Optional.of(
+                new LatestCollectionTask(
+                    5L, "ACCEPTED", staleAttempt, UUID.fromString(AUTH.context()))));
+    stubAppendChain();
+    creation.append(
+        99L,
+        REPOSITORY_ID,
+        new CollectionTaskSpec(TaskType.STATS, "repository", Parameters.repository(), DATE),
+        DATE);
+    verify(requests).cancelAttempt(staleAttempt);
+    verify(requests).cancelTask(5L);
+  }
+
+  @Test
+  void appendSkipsOpenTasksWhenBothSidesHaveNoBinding() {
+    when(credentialGate.scope(REPOSITORY_ID)).thenReturn(null);
+    when(requests.latestTask(99L, TaskType.STATS.name(), "repository"))
+        .thenReturn(Optional.of(new LatestCollectionTask(1L, "RUNNING", UUID.randomUUID(), null)));
+    creation.append(
+        99L,
+        REPOSITORY_ID,
+        new CollectionTaskSpec(TaskType.STATS, "repository", Parameters.repository(), DATE),
+        DATE);
+    verify(requests, never())
+        .insertTask(
+            any(),
+            anyLong(),
+            anyLong(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyLong(),
+            any());
+  }
+
+  @Test
+  void appendRequeuesCancelledTasks() {
+    when(requests.latestTask(99L, TaskType.STATS.name(), "repository"))
+        .thenReturn(
+            Optional.of(
+                new LatestCollectionTask(3L, "CANCELLED", UUID.randomUUID(), UUID.randomUUID())));
+    stubAppendChain();
+    creation.append(
+        99L,
+        REPOSITORY_ID,
+        new CollectionTaskSpec(TaskType.STATS, "repository", Parameters.repository(), DATE),
+        DATE);
+    verify(requests)
+        .insertTask(
+            any(),
+            eq(99L),
+            eq(REPOSITORY_ID),
+            eq(TaskType.STATS.name()),
             eq("repository"),
             anyString(),
             anyString(),
@@ -400,6 +555,62 @@ class CollectionRequestCreationTest {
         .insertDiscoverTaskWithRepository(
             any(), eq(99L), eq(REPOSITORY_ID), anyLong(), any(), any(), anyString());
     verify(requests).insertDispatch(any(), anyString(), anyString(), any());
+  }
+
+  @Test
+  void refreshCoalesceRecreatesWhenTheLockedRequestIsNoLongerActive() {
+    stubRepository();
+    UUID publicId = UUID.randomUUID();
+    when(requests.existingRequest(REPOSITORY_ID, null))
+        .thenReturn(Optional.of(existingRow(99L, publicId, DATE, null, "ACTIVE")))
+        .thenReturn(Optional.empty());
+    when(requests.lockRequestState(99L)).thenReturn("SUCCEEDED");
+    when(requests.upsertCollectorNode(anyString(), anyString(), anyString())).thenReturn(7L);
+    when(requests.insertRepositoryRequest(any(), eq(REPOSITORY_ID), anyString(), any(), eq(DATE)))
+        .thenReturn(81L);
+    when(requests.insertTask(
+            any(),
+            anyLong(),
+            anyLong(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyLong(),
+            any()))
+        .thenReturn(82L);
+    when(requests.taskPublicIds(81L)).thenReturn(List.of(UUID.randomUUID()));
+
+    Created created = creation.create(REPOSITORY_ID, DATE, null, true, null, null);
+
+    assertThat(created.coalesced()).isFalse();
+    verify(requests)
+        .insertTask(
+            any(),
+            eq(81L),
+            eq(REPOSITORY_ID),
+            eq(TaskType.DISCOVER_REPOSITORIES.name()),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyLong(),
+            any());
+  }
+
+  @Test
+  void refreshCoalesceFailsClosedWhenDiscoverBindingDisappears() {
+    stubRepository();
+    UUID publicId = UUID.randomUUID();
+    when(requests.existingRequest(REPOSITORY_ID, null))
+        .thenReturn(Optional.of(existingRow(99L, publicId, DATE, null, "ACTIVE")));
+    when(requests.lockRequestState(99L)).thenReturn("ACTIVE");
+    when(requests.countDiscoverTasks(99L)).thenReturn(0L);
+    stubDiscoverAppendChain();
+    when(credentialGate.scope(REPOSITORY_ID)).thenReturn(null);
+
+    assertThatThrownBy(() -> creation.create(REPOSITORY_ID, DATE, null, true, null, null))
+        .isInstanceOf(ApiException.class)
+        .hasMessage("Configure a credential before refreshing repositories");
   }
 
   @Test
@@ -696,6 +907,69 @@ class CollectionRequestCreationTest {
             eq(REPOSITORY_ID),
             eq(TaskType.TOPIC_WATCH.name()),
             eq("watch:4"),
+            anyString(),
+            anyString(),
+            anyLong(),
+            any());
+  }
+
+  @Test
+  void createSkipsDisabledSearchQueriesAndTopicWatches() {
+    stubRepository();
+    SearchQuery disabledQuery =
+        new SearchQuery(
+            8L, REPOSITORY_ID, "name", "stars:>10", false, 20, Instant.EPOCH, Instant.EPOCH);
+    when(searchQueries.listByRepository(REPOSITORY_ID)).thenReturn(List.of(disabledQuery));
+    TopicWatch disabledWatch =
+        new TopicWatch(
+            9L,
+            REPOSITORY_ID,
+            "java",
+            "en",
+            "stars",
+            "desc",
+            false,
+            15,
+            Instant.EPOCH,
+            Instant.EPOCH);
+    when(watchSync.listByRepository(REPOSITORY_ID)).thenReturn(List.of(disabledWatch));
+    when(requests.existingRequest(REPOSITORY_ID, null)).thenReturn(Optional.empty());
+    when(requests.upsertCollectorNode(anyString(), anyString(), anyString())).thenReturn(7L);
+    when(requests.insertRepositoryRequest(any(), eq(REPOSITORY_ID), anyString(), any(), eq(DATE)))
+        .thenReturn(130L);
+    when(requests.insertTask(
+            any(),
+            anyLong(),
+            anyLong(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyLong(),
+            any()))
+        .thenReturn(131L);
+    when(requests.taskPublicIds(130L)).thenReturn(List.of(UUID.randomUUID()));
+
+    creation.create(REPOSITORY_ID, DATE, null, false, null, null);
+
+    verify(requests, never())
+        .insertTask(
+            any(),
+            eq(130L),
+            eq(REPOSITORY_ID),
+            eq(TaskType.SEARCH_QUERY.name()),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyLong(),
+            any());
+    verify(requests, never())
+        .insertTask(
+            any(),
+            eq(130L),
+            eq(REPOSITORY_ID),
+            eq(TaskType.TOPIC_WATCH.name()),
+            anyString(),
             anyString(),
             anyString(),
             anyLong(),
