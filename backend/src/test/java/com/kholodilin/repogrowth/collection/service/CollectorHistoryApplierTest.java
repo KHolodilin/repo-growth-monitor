@@ -10,6 +10,8 @@ import com.kholodilin.collector.contracts.CollectorProtocol.ErrorCode;
 import com.kholodilin.collector.contracts.CollectorProtocol.Failure;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobState;
+import com.kholodilin.collector.contracts.CollectorProtocol.LanguageBytes;
+import com.kholodilin.collector.contracts.CollectorProtocol.LanguageBytesObservation;
 import com.kholodilin.collector.contracts.CollectorProtocol.Metric;
 import com.kholodilin.collector.contracts.CollectorProtocol.Parameters;
 import com.kholodilin.collector.contracts.CollectorProtocol.RepositoryObservation;
@@ -26,6 +28,7 @@ import com.kholodilin.repogrowth.collection.model.IngestionCollectionTaskRow;
 import com.kholodilin.repogrowth.collection.repository.CollectorHistoryStore;
 import com.kholodilin.repogrowth.credentials.service.DiscoveredRepositoryCredentials;
 import com.kholodilin.repogrowth.credentials.service.OwnerGitHubAccessService;
+import com.kholodilin.repogrowth.credentials.service.UserGitHubAccessService;
 import com.kholodilin.repogrowth.events.service.GrowthEventApply;
 import com.kholodilin.repogrowth.search.service.SearchRankApply;
 import com.kholodilin.repogrowth.stats.service.LanguageSnapshotApply;
@@ -188,6 +191,61 @@ class CollectorHistoryApplierTest {
   }
 
   @Test
+  void topicWatchFailureRoutesToTopicRankApply() {
+    IngestionCollectionTaskRow task = taskMap(null);
+    var job = job(TaskType.TOPIC_WATCH);
+    when(history.targetKeyForTask(7L)).thenReturn("watch:11");
+    var result = failedResult(TaskType.TOPIC_WATCH, ErrorCode.SOURCE_UNAVAILABLE, "topic failed");
+
+    applier.apply(task, job, result);
+
+    verify(topicRanks)
+        .applyFailure(
+            eq(11L), eq(REPOSITORY_ID), eq(job), eq("SOURCE_UNAVAILABLE"), eq("topic failed"));
+    verify(searchRanks, never()).applyFailure(anyLong(), anyLong(), any(), any(), any());
+  }
+
+  @Test
+  void accessCheckUsesJobIdWhenPublicIdMissingAndDelegatesToUserAccess() {
+    UserGitHubAccessService userAccess = mock(UserGitHubAccessService.class);
+    @SuppressWarnings("unchecked")
+    ObjectProvider<OwnerGitHubAccessService> ownerProvider = mock(ObjectProvider.class);
+    when(ownerProvider.getIfAvailable()).thenReturn(null);
+    @SuppressWarnings("unchecked")
+    ObjectProvider<UserGitHubAccessService> userProvider = mock(ObjectProvider.class);
+    when(userProvider.getIfAvailable()).thenReturn(userAccess);
+    CollectorHistoryApplier accessApplier =
+        new CollectorHistoryApplier(
+            mock(PublicationService.class),
+            ownerProvider,
+            userProvider,
+            history,
+            catalog,
+            traffic,
+            stats,
+            languages,
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            watches,
+            searchRanks,
+            topicRanks,
+            new SuccessfulCollectionDispatcher(
+                new DiscoveryResultApplier(
+                    catalog, mock(PublicationService.class), mock(ObjectProvider.class)),
+                growthEvents,
+                languages));
+    var job = job(TaskType.CHECK_GITHUB_ACCESS);
+    var result =
+        successResult(
+            TaskType.CHECK_GITHUB_ACCESS,
+            Snapshot.of(NOW, true, Map.of(), null, List.of(), List.of(), List.of(), null, null));
+
+    accessApplier.apply(taskMap(null), job, result);
+
+    verify(userAccess).applyCheckResult(job.jobId(), result);
+    verifyNoInteractions(ownerAccess);
+  }
+
+  @Test
   void statsSuccessAppliesDailyMetrics() {
     IngestionCollectionTaskRow task = taskMap(null);
     var job = job(TaskType.STATS);
@@ -210,6 +268,78 @@ class CollectorHistoryApplierTest {
             anyInt(),
             eq(List.of("alice")));
     verify(watches).sync(REPOSITORY_ID);
+    verify(history).ensureLegacyRun(REPOSITORY_ID, job.businessDate());
+  }
+
+  @Test
+  void languagesSuccessWritesSnapshotHeaderAndLegacyOutcome() {
+    IngestionCollectionTaskRow task = taskMap(null);
+    var job = job(TaskType.LANGUAGES);
+    var snapshot =
+        new Snapshot(
+            NOW,
+            true,
+            Map.of(),
+            null,
+            List.of(),
+            List.of(),
+            List.of(),
+            null,
+            null,
+            null,
+            List.of(),
+            null,
+            null,
+            null,
+            null,
+            false,
+            false,
+            false,
+            null,
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            null,
+            null,
+            0,
+            List.of(),
+            new LanguageBytesObservation(List.of(new LanguageBytes("Java", 12L))),
+            null);
+    var result = successResult(TaskType.LANGUAGES, snapshot);
+
+    applier.apply(task, job, result);
+
+    verify(languages)
+        .applySuccess(REPOSITORY_ID, result.eventId().toString(), NOW, snapshot.languages());
+    verify(history)
+        .upsertSnapshotHeader(
+            REPOSITORY_ID, "LANGUAGES", job.businessDate(), snapshot.observedAt());
+    verify(history).ensureLegacyRun(REPOSITORY_ID, job.businessDate());
+  }
+
+  @Test
+  void statsPermissionDeniedDoesNotMarkTrafficPermissionMissing() {
+    IngestionCollectionTaskRow task = taskMap(null);
+    var job = job(TaskType.STATS);
+    var result = failedResult(TaskType.STATS, ErrorCode.PERMISSION_DENIED, "stats denied");
+
+    applier.apply(task, job, result);
+
+    verify(catalog, never()).setTrafficPermissionMissing(anyLong(), anyBoolean());
+    verify(history).ensureLegacyRun(REPOSITORY_ID, job.businessDate());
+  }
+
+  @Test
+  void languagesFailureRecordsApplyFailureWithoutClearingTrafficFlag() {
+    IngestionCollectionTaskRow task = taskMap(null);
+    var job = job(TaskType.LANGUAGES);
+    var result = failedResult(TaskType.LANGUAGES, ErrorCode.SOURCE_UNAVAILABLE, "languages down");
+
+    applier.apply(task, job, result);
+
+    verify(languages).applyFailure(REPOSITORY_ID, NOW, "SOURCE_UNAVAILABLE", "languages down");
+    verify(catalog, never()).setTrafficPermissionMissing(anyLong(), anyBoolean());
     verify(history).ensureLegacyRun(REPOSITORY_ID, job.businessDate());
   }
 
@@ -267,6 +397,19 @@ class CollectorHistoryApplierTest {
               date,
               1,
               new Parameters("stars:>1", null, null, 50, "stars", "desc", true),
+              "rgm-results",
+              deadline);
+      case TOPIC_WATCH ->
+          new JobRequest(
+              VERSION,
+              requestId,
+              jobId,
+              attemptId,
+              type,
+              target,
+              date,
+              1,
+              new Parameters(null, "java", null, 50, "stars", "desc", true),
               "rgm-results",
               deadline);
       default ->

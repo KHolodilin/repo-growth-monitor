@@ -92,4 +92,17 @@ describe("LanguagesOptions", () => {
     await user.click(screen.getByRole("switch", { name: "Show owner" }));
     expect(onShowOwner).toHaveBeenCalledWith(false);
   });
+
+  it("forwards 3, 5 and 10 and ignores any other Top count", async () => {
+    const user = userEvent.setup();
+    const onCount = vi.fn();
+    const { unmount } = render(
+      <LanguagesOptions count={5} showOwner onCount={onCount} onShowOwner={vi.fn()} />,
+    );
+    await user.click(screen.getByRole("button", { name: "3" }));
+    await user.click(screen.getByRole("button", { name: "5" }));
+    await user.click(screen.getByRole("button", { name: "10" }));
+    expect(onCount.mock.calls.map((call) => call[0])).toEqual([3, 5, 10]);
+    unmount();
+  });
 });

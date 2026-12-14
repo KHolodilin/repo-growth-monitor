@@ -3,6 +3,8 @@ package com.kholodilin.repogrowth.collection.service;
 import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobState;
@@ -181,6 +183,26 @@ class CollectorResultValidatorTest {
             () -> CollectorResultValidator.validate(delivery(mismatch, TaskType.STATS), statsJob()))
         .isInstanceOf(ApiException.class)
         .hasMessageContaining("identity mismatch");
+
+    RepositoryObservation blankId = mock(RepositoryObservation.class);
+    when(blankId.githubId()).thenReturn(" ");
+    when(blankId.fullName()).thenReturn("owner/repo");
+    assertThatThrownBy(() ->
+            CollectorResultValidator.validate(
+                delivery(snapshotWithRepository(blankId, Map.of(), null), TaskType.STATS),
+                statsJob()))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("incomplete");
+
+    RepositoryObservation blankName = mock(RepositoryObservation.class);
+    when(blankName.githubId()).thenReturn("202");
+    when(blankName.fullName()).thenReturn(null);
+    assertThatThrownBy(() ->
+            CollectorResultValidator.validate(
+                delivery(snapshotWithRepository(blankName, Map.of(), null), TaskType.STATS),
+                statsJob()))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("incomplete");
   }
 
   @Test
@@ -223,6 +245,16 @@ class CollectorResultValidatorTest {
     assertThatCode(() ->
             CollectorResultValidator.validate(delivery(ok, TaskType.LANGUAGES), languagesJob()))
         .doesNotThrowAnyException();
+
+    LanguageBytes negative = mock(LanguageBytes.class);
+    when(negative.language()).thenReturn("Go");
+    when(negative.bytes()).thenReturn(-1L);
+    var rejected = snapshotWithLanguages(new LanguageBytesObservation(List.of(negative)));
+    assertThatThrownBy(() ->
+            CollectorResultValidator.validate(
+                delivery(rejected, TaskType.LANGUAGES), languagesJob()))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("outside supported bounds");
   }
 
   @Test

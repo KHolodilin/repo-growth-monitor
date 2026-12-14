@@ -303,6 +303,55 @@ class MostUsedLanguagesSvgRendererTest {
         .isInstanceOf(IllegalArgumentException.class);
   }
 
+  @Test
+  void skipsZeroWidthBarSegmentsAndOmitsBlankOwnerAndFooterDate() {
+    String svg =
+        renderer.render(
+            new MostUsedLanguagesModel(
+                BadgeTheme.LIGHT,
+                null,
+                "",
+                true,
+                "http://localhost:8082/octo",
+                "",
+                List.of(
+                    new LanguageShareItem("Go", LanguageColors.color("Go"), 10, 1.0, 10_000),
+                    new LanguageShareItem("Zero", LanguageColors.color("Zero"), 0, 0.0, 0)),
+                null,
+                1,
+                1,
+                LanguagesBadgeStatus.COMPLETE,
+                false));
+    assertThat(svg).contains(">Go</text>");
+    assertThat(svg).doesNotContain(">octo</text>");
+    assertThat(svg).doesNotContain("Dec ");
+    String bar = svg.substring(svg.indexOf("<g clip-path"));
+    Matcher segments =
+        Pattern.compile("<rect x=\"([0-9.]+)\" y=\"\\d+\" width=\"([0-9.]+)\" height=\"10\"")
+            .matcher(bar);
+    assertThat(segments.results().count()).isEqualTo(1);
+  }
+
+  @Test
+  void collectingDescriptionIncludesBlankOwnerFallback() {
+    String svg =
+        renderer.render(
+            new MostUsedLanguagesModel(
+                BadgeTheme.LIGHT,
+                null,
+                null,
+                true,
+                "",
+                "",
+                List.of(),
+                null,
+                0,
+                2,
+                LanguagesBadgeStatus.COLLECTING,
+                false));
+    assertThat(svg).contains("<desc>Most used languages: Collecting.</desc>");
+  }
+
   private static MostUsedLanguagesModel model(
       BadgeTheme theme,
       List<LanguageShareItem> languages,
