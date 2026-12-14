@@ -134,12 +134,12 @@ public final class InMemoryPersistenceStore
 
   /** Test/helper hook to drop all process-local records. */
   public void clear() {
+    slots.clear();
     for (Object monitor : monitors.values()) {
       synchronized (monitor) {
         monitor.notifyAll();
       }
     }
-    slots.clear();
     monitors.clear();
   }
 
