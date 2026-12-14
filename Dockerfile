@@ -6,7 +6,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # Product image: contracts + backend only (no github-collector sources).
-FROM maven:3.9-eclipse-temurin-26 AS backend
+FROM maven:3.10.0-eclipse-temurin-27 AS backend
 WORKDIR /build
 COPY pom.xml ./
 COPY .mvn/ ./.mvn/
