@@ -29,6 +29,17 @@ class SearchConfirmPolicyTest {
     assertThat(SearchTaskCollector.shouldConfirmAbsence(job(false))).isFalse();
   }
 
+  @Test
+  void confirmationRequestedOnlyForUnknownOrPriorInTop() {
+    int confirms = 0;
+    for (Boolean history : new Boolean[] {null, true, false}) {
+      if (SearchTaskCollector.shouldConfirmAbsence(job(history))) {
+        confirms++;
+      }
+    }
+    assertThat(confirms).isEqualTo(2);
+  }
+
   private static JobRequest job(Boolean previouslyInTop) {
     return new JobRequest(
         2,

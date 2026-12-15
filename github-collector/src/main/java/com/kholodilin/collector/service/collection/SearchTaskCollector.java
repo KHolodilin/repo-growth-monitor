@@ -92,7 +92,7 @@ public final class SearchTaskCollector {
    * history already showed absence or position outside the limit; {@code null} keeps the safe
    * confirmation path for old protocol jobs.
    */
-  public static boolean shouldConfirmAbsence(JobRequest job) {
+  static boolean shouldConfirmAbsence(JobRequest job) {
     Boolean previouslyInTop = job.parameters().previouslyInTop();
     return previouslyInTop == null || previouslyInTop;
   }
