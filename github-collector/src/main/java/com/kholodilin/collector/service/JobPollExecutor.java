@@ -10,6 +10,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
 import com.kholodilin.collector.logging.CollectorMdc;
 import com.kholodilin.collector.model.BindingMissingException;
 import com.kholodilin.collector.model.CollectionContext;
+import com.kholodilin.collector.model.CredentialUnavailableException;
 import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.GitHubAuthenticationFailedException;
 import com.kholodilin.collector.model.GitHubNotFoundException;
@@ -49,6 +50,7 @@ import tools.jackson.databind.json.JsonMapper;
 public final class JobPollExecutor {
   private final JobQueue queue;
   private final AssignedTaskCollectionService collector;
+  private final ObservationCheckpoint checkpoints;
   private final ExecutionSettings settings;
   private final RetrySettings githubRetry;
   private final JsonMapper json;
@@ -129,6 +131,7 @@ public final class JobPollExecutor {
     }
     queue.complete(
         lease, LocalJobState.SUCCEEDED, delivery.resultId(), delivery.eventId(), payload);
+    checkpoints.release(new CollectionContext(lease.origin(), lease.id()));
     log.info("Collect succeeded type={} repository={}", job.type(), repositoryGithubId(job));
   }
 
@@ -137,6 +140,12 @@ public final class JobPollExecutor {
     if (failure instanceof GitHubRateLimitedException limited) {
       Instant when = later(limited.retryAt());
       log.info("GitHub rate-limit/defer retryAt={}", when);
+      queue.retry(lease, when, false);
+      return;
+    }
+    if (failure instanceof CredentialUnavailableException unavailable) {
+      Instant when = clock.instant().plusSeconds(30);
+      log.info("Credential unavailable defer code={} retryAt={}", unavailable.code(), when);
       queue.retry(lease, when, false);
       return;
     }
@@ -274,6 +283,7 @@ public final class JobPollExecutor {
         delivery.resultId(),
         delivery.eventId(),
         json.writeValueAsString(delivery));
+    checkpoints.release(new CollectionContext(lease.origin(), lease.id()));
   }
 
   private void finish(JobQueue.Lease lease, JobRequest job, Failure failure, AtomicBoolean live) {
@@ -308,5 +318,6 @@ public final class JobPollExecutor {
         delivery.resultId(),
         delivery.eventId(),
         json.writeValueAsString(delivery));
+    checkpoints.release(new CollectionContext(lease.origin(), lease.id()));
   }
 }

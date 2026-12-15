@@ -25,7 +25,12 @@ export type ProgressRow = {
 };
 
 export function collectionInProgress(status: string | null | undefined): boolean {
-  return status === "RUNNING" || status === "PLANNED";
+  return status === "RUNNING" || status === "PLANNED" || status === "WAITING";
+}
+
+/** Finished success only — PARTIAL / FAILED are terminal but not "Collected". */
+export function collectionSucceeded(status: string | null | undefined): boolean {
+  return status === "SUCCESS";
 }
 
 export type CollectScope =
@@ -117,15 +122,19 @@ function portfolioLine(rows: ProgressRow[], watching: boolean): string | null {
   if (!watching && !active) {
     return null;
   }
+  // While a run is visible, count only SUCCESS as collected — never PARTIAL/FAILED.
+  // When watching after completion (no active rows), keep the counter at zero.
   const done = active
-    ? rows.filter(
-        (row) => row.collectionStatus != null && !collectionInProgress(row.collectionStatus),
-      ).length
+    ? rows.filter((row) => collectionSucceeded(row.collectionStatus)).length
+    : 0;
+  const partial = active
+    ? rows.filter((row) => row.collectionStatus === "PARTIAL").length
     : 0;
   const base = `Collected ${done} of ${rows.length}`;
   if (!active) {
     return base;
   }
+  const waiting = rows.filter((row) => row.collectionStatus === "WAITING").length;
   const failedJob = rows
     .filter((row) => collectionInProgress(row.collectionStatus))
     .flatMap((row) => row.jobs)
@@ -135,7 +144,16 @@ function portfolioLine(rows: ProgressRow[], watching: boolean): string | null {
   const reason = failedJob
     ? collectionFailureReason(failedJob.errorMessage, failedJob.jobType)
     : null;
-  return reason ? `${base}. ${reason}` : base;
+  if (reason) {
+    return `${base}. ${reason}`;
+  }
+  if (waiting > 0) {
+    return `${base}. ${waiting} waiting`;
+  }
+  if (partial > 0) {
+    return `${base}. ${partial} partial`;
+  }
+  return base;
 }
 
 /** Stored on collection jobs when any GitHub 422 was labeled as a search failure. */

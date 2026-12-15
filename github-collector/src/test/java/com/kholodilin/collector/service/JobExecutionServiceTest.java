@@ -64,8 +64,10 @@ class JobExecutionServiceTest {
           UUID.randomUUID(),
           0);
 
+  ObservationCheckpoint checkpoints = mock(ObservationCheckpoint.class);
+
   JobPollExecutor pollExecutor() {
-    return new JobPollExecutor(queue, collector, properties, RETRY, json, CLOCK);
+    return new JobPollExecutor(queue, collector, checkpoints, properties, RETRY, json, CLOCK);
   }
 
   JobExecutionService execution() {
@@ -81,7 +83,7 @@ class JobExecutionServiceTest {
     return new JobExecutionService(
         queue,
         settings,
-        new JobPollExecutor(queue, collector, settings, RETRY, json, CLOCK),
+        new JobPollExecutor(queue, collector, checkpoints, settings, RETRY, json, CLOCK),
         Executors.newSingleThreadScheduledExecutor());
   }
 
@@ -89,7 +91,7 @@ class JobExecutionServiceTest {
     return new JobExecutionService(
         queue,
         settings,
-        new JobPollExecutor(queue, collector, settings, RETRY, json, CLOCK),
+        new JobPollExecutor(queue, collector, checkpoints, settings, RETRY, json, CLOCK),
         heartbeats);
   }
 
@@ -97,7 +99,7 @@ class JobExecutionServiceTest {
     return new JobExecutionService(
         queue,
         properties,
-        new JobPollExecutor(queue, collector, properties, RETRY, json, clock),
+        new JobPollExecutor(queue, collector, checkpoints, properties, RETRY, json, clock),
         Executors.newSingleThreadScheduledExecutor());
   }
 
@@ -105,7 +107,7 @@ class JobExecutionServiceTest {
     return new JobExecutionService(
         queue,
         properties,
-        new JobPollExecutor(queue, collector, properties, retry, json, clock),
+        new JobPollExecutor(queue, collector, checkpoints, properties, retry, json, clock),
         Executors.newSingleThreadScheduledExecutor());
   }
 

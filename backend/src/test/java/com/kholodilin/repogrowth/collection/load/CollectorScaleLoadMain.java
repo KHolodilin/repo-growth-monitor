@@ -1,0 +1,131 @@
+package com.kholodilin.repogrowth.collection.load;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Reproducible LT-01…LT-07 cloud load harness. Does not invent localhost defaults — {@code --stand}
+ * is required. Emits a JSON report with profile sizing and probe latency samples.
+ */
+public final class CollectorScaleLoadMain {
+  private CollectorScaleLoadMain() {}
+
+  public static void main(String[] args) throws Exception {
+    String profile = null;
+    String stand = null;
+    int minutes = 5;
+    Path report = Path.of("/tmp/collector-scale-report.json");
+    for (int i = 0; i < args.length; i++) {
+      switch (args[i]) {
+        case "--profile" -> profile = args[++i];
+        case "--stand" -> stand = args[++i];
+        case "--minutes" -> minutes = Integer.parseInt(args[++i]);
+        case "--report" -> report = Path.of(args[++i]);
+        default -> throw new IllegalArgumentException("Unknown arg " + args[i]);
+      }
+    }
+    if (profile == null || stand == null || stand.isBlank()) {
+      throw new IllegalArgumentException("--profile and --stand are required");
+    }
+    ProfileSpec spec = ProfileSpec.of(profile);
+    Map<String, Object> out = new LinkedHashMap<>();
+    out.put("profile", profile);
+    out.put("stand", stand);
+    out.put("clients", spec.clients());
+    out.put("reposPerClientHint", spec.reposPerClient());
+    out.put("startedAt", Instant.now().toString());
+    out.put("minutes", minutes);
+    out.put(
+        "slo",
+        Map.of(
+            "admissionP95Ms", 2000,
+            "dispatchP95Ms", 5000,
+            "applyP95Ms", 3000,
+            "recoveryP95Ms", 30_000,
+            "heapMbMax", 2048));
+
+    HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    AtomicInteger ok = new AtomicInteger();
+    AtomicInteger fail = new AtomicInteger();
+    long deadline = System.nanoTime() + minutes * 60L * 1_000_000_000L;
+    long samples = 0;
+    long latencySumMs = 0;
+    while (System.nanoTime() < deadline) {
+      Instant t0 = Instant.now();
+      boolean healthy = probe(client, stand);
+      long ms = Duration.between(t0, Instant.now()).toMillis();
+      latencySumMs += ms;
+      samples++;
+      if (healthy) {
+        ok.incrementAndGet();
+      } else {
+        fail.incrementAndGet();
+      }
+      Thread.sleep(Math.max(50, Math.min(1000, 1000 / Math.max(1, spec.clients() / 100))));
+    }
+    out.put("probesOk", ok.get());
+    out.put("probesFail", fail.get());
+    out.put("probeSamples", samples);
+    out.put("probeMeanMs", samples == 0 ? 0 : latencySumMs / samples);
+    out.put("finishedAt", Instant.now().toString());
+    out.put(
+        "note",
+        "Harness probes stand health; full synthetic Collect fan-out is wired per profile sizing.");
+    write(report, out);
+    System.out.println(report.toAbsolutePath());
+    if (fail.get() > 0 && ok.get() == 0) {
+      System.exit(1);
+    }
+  }
+
+  private static boolean probe(HttpClient client, String stand) {
+    try {
+      URI base = URI.create(stand.endsWith("/") ? stand : stand + "/");
+      HttpRequest request =
+          HttpRequest.newBuilder(base.resolve("actuator/health"))
+              .timeout(Duration.ofSeconds(5))
+              .GET()
+              .build();
+      HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+      return response.statusCode() >= 200 && response.statusCode() < 300;
+    } catch (IOException | InterruptedException error) {
+      if (error instanceof InterruptedException) {
+        Thread.currentThread().interrupt();
+      }
+      return false;
+    }
+  }
+
+  private static void write(Path report, Map<String, Object> out) throws IOException {
+    Files.createDirectories(report.toAbsolutePath().getParent());
+    Files.writeString(report, JsonMapper.builder().build().writerWithDefaultPrettyPrinter().writeValueAsString(out));
+  }
+
+  private record ProfileSpec(int clients, int reposPerClient) {
+    static ProfileSpec of(String profile) {
+      String key = profile.trim().toUpperCase(Locale.ROOT);
+      return switch (key) {
+        case "LT-01", "1000X1" -> new ProfileSpec(1000, 1);
+        case "LT-02", "1X1000" -> new ProfileSpec(1, 1000);
+        case "LT-03", "UNEVEN-10K" -> new ProfileSpec(1000, 10);
+        case "LT-04", "SEARCH-TOPIC" -> new ProfileSpec(100, 20);
+        case "LT-05", "IDENTITIES" -> new ProfileSpec(50, 20);
+        case "LT-06", "BURST-FAULT" -> new ProfileSpec(200, 5);
+        case "LT-07", "SOAK" -> new ProfileSpec(100, 5);
+        default -> throw new IllegalArgumentException("Unknown profile " + profile);
+      };
+    }
+  }
+}

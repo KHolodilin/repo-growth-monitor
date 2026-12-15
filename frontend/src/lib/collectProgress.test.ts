@@ -50,8 +50,10 @@ describe("collect progress", () => {
     expect(collectionInProgress(null)).toBe(false);
     expect(collectionInProgress(undefined)).toBe(false);
     expect(collectionInProgress("SUCCESS")).toBe(false);
+    expect(collectionInProgress("PARTIAL")).toBe(false);
     expect(collectionInProgress("RUNNING")).toBe(true);
     expect(collectionInProgress("PLANNED")).toBe(true);
+    expect(collectionInProgress("WAITING")).toBe(true);
   });
 
   it("counts finished repositories and keeps zero until a run is visible", () => {
@@ -69,6 +71,16 @@ describe("collect progress", () => {
     expect(headerProgress({ repositoryId: null, rows, watching: false })).toBe(
       "Collected 1 of 4. rate limit",
     );
+    expect(
+      headerProgress({
+        repositoryId: null,
+        rows: [
+          repo({ collectionStatus: "PARTIAL" }),
+          repo({ id: 8, fullName: "KHolodilin/other", collectionStatus: "RUNNING" }),
+        ],
+        watching: false,
+      }),
+    ).toBe("Collected 0 of 2. 1 partial");
     expect(
       headerProgress({
         repositoryId: null,

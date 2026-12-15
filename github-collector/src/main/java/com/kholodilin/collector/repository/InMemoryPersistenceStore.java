@@ -4,6 +4,7 @@ import com.kholodilin.collector.model.InMemoryPersistenceSlot;
 import com.kholodilin.idempotency.model.*;
 import com.kholodilin.idempotency.spi.PersistenceStore;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -130,6 +131,37 @@ public final class InMemoryPersistenceStore
                   : existing);
       monitor.notifyAll();
     }
+  }
+
+  /**
+   * Drops expired terminal idempotency rows. Never evicts live {@code PROCESSING} acquisitions —
+   * those must finish via {@link #complete}, {@link #reject}, or {@link #rollback}.
+   *
+   * @return number of removed keys
+   */
+  public int purgeExpired(Instant now) {
+    Objects.requireNonNull(now);
+    int removed = 0;
+    for (IdempotencyKey key : List.copyOf(slots.keySet())) {
+      Object monitor = monitors.computeIfAbsent(key, ignored -> new Object());
+      synchronized (monitor) {
+        InMemoryPersistenceSlot slot = slots.get(key);
+        if (slot == null) {
+          continue;
+        }
+        IdempotencyRecord record = slot.record();
+        if (record.status() == IdempotencyStatus.PROCESSING) {
+          continue;
+        }
+        Instant expiresAt = record.expiresAt();
+        if (expiresAt != null && !expiresAt.isAfter(now)) {
+          slots.remove(key);
+          removed++;
+          monitor.notifyAll();
+        }
+      }
+    }
+    return removed;
   }
 
   /** Test/helper hook to drop all process-local records. */

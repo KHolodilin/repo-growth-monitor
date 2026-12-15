@@ -26,6 +26,20 @@ class InMemoryObservationStoreTest {
   }
 
   @Test
+  void clearJobFreesAllCheckpointsForTerminalWork() {
+    var store = new InMemoryObservationStore(1024, Clock.systemUTC());
+    store.save(1, "a", "1");
+    store.save(1, "b", "2");
+    store.save(2, "a", "keep");
+
+    store.clearJob(1);
+
+    assertThat(store.find(1, "a")).isEmpty();
+    assertThat(store.find(1, "b")).isEmpty();
+    assertThat(store.find(2, "a")).contains("keep");
+  }
+
+  @Test
   void firstObservedIsStableUntilTheLastCheckpointIsRemoved() {
     Instant t0 = Instant.parse("2026-06-01T12:00:00Z");
     MutableClock clock = new MutableClock(t0);

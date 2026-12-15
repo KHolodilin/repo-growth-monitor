@@ -11,7 +11,8 @@ class AdminCollectionJobMappingTest {
     assertThat(AdminCollectionJobMapping.jobType("STATS")).isEqualTo("REPOSITORY_STATS");
     assertThat(AdminCollectionJobMapping.jobType("TRAFFIC")).isEqualTo("TRAFFIC");
     assertThat(AdminCollectionJobMapping.status("SUCCEEDED")).isEqualTo("SUCCESS");
-    assertThat(AdminCollectionJobMapping.status("READY")).isEqualTo("PLANNED");
+    assertThat(AdminCollectionJobMapping.status("READY")).isEqualTo("WAITING");
+    assertThat(AdminCollectionJobMapping.status("ACCEPTED")).isEqualTo("PLANNED");
     assertThat(AdminCollectionJobMapping.status("FAILED")).isEqualTo("FAILED");
     assertThat(AdminCollectionJobMapping.succeeded("SUCCEEDED")).isTrue();
     assertThat(AdminCollectionJobMapping.succeeded("READY")).isFalse();

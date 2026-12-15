@@ -94,6 +94,16 @@ public final class InMemoryObservationStore implements ObservationStore {
   }
 
   @Override
+  public void clearJob(long observationJobId) {
+    Object lock = locks.computeIfAbsent(observationJobId, id -> new Object());
+    synchronized (lock) {
+      byJob.remove(observationJobId);
+      first.remove(observationJobId);
+      locks.remove(observationJobId);
+    }
+  }
+
+  @Override
   public Instant firstObserved(long observationJobId) {
     return first.getOrDefault(observationJobId, clock.instant());
   }

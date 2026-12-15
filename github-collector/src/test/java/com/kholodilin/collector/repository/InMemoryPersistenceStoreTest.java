@@ -265,6 +265,21 @@ class InMemoryPersistenceStoreTest {
     }
   }
 
+  @Test
+  void purgeExpiredRemovesTerminalRowsButKeepsProcessing() {
+    var memory = (InMemoryPersistenceStore) store;
+    IdempotencyKey live = new IdempotencyKey("ACCEPT_COLLECTOR_JOB", "live");
+    IdempotencyKey done = new IdempotencyKey("ACCEPT_COLLECTOR_JOB", "done");
+    assertThat(store.acquire(live, "hash-live", created, expires)).isTrue();
+    assertThat(store.acquire(done, "hash-done", created, expires)).isTrue();
+    store.complete(done, "JobAccepted", "{}", Instant.parse("2027-01-01T00:01:00Z"));
+
+    assertThat(memory.purgeExpired(Instant.parse("2027-01-09T00:00:00Z"))).isEqualTo(1);
+    assertThat(store.find(live)).isPresent();
+    assertThat(store.find(live).get().status()).isEqualTo(IdempotencyStatus.PROCESSING);
+    assertThat(store.find(done)).isEmpty();
+  }
+
   private static void awaitTrue(AtomicBoolean flag) throws InterruptedException {
     for (int i = 0; i < 200 && !flag.get(); i++) {
       Thread.sleep(5);

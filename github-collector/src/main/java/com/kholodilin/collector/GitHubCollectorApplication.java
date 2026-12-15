@@ -12,11 +12,13 @@ import com.kholodilin.collector.configuration.CollectorRestClientConfiguration;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Import;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /** Standalone collector node entrypoint - no product UI/planner/datasource. */
 @SpringBootApplication(
     scanBasePackages = "com.kholodilin.collector",
     excludeName = {"org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration"})
+@EnableScheduling
 @Import({
   CollectorModuleConfiguration.class,
   CollectorMemoryConfiguration.class,

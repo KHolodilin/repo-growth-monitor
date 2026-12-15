@@ -16,6 +16,9 @@ public final class AdminCollectionJobMapping {
     if ("SUCCEEDED".equals(taskState)) {
       return "SUCCESS";
     }
+    if ("READY".equals(taskState)) {
+      return "WAITING";
+    }
     if (PLANNED.contains(taskState)) {
       return "PLANNED";
     }

@@ -10,6 +10,9 @@ public interface ObservationStore {
 
   void remove(long observationJobId, String key);
 
+  /** Drop every checkpoint for a terminal observation job; RETRY callers must not invoke this. */
+  void clearJob(long observationJobId);
+
   /** First observation time for the job; implementations must not invent wall-clock now. */
   java.time.Instant firstObserved(long observationJobId);
 }

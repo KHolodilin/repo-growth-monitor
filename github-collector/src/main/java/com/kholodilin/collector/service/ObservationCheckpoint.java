@@ -42,6 +42,12 @@ public final class ObservationCheckpoint {
     observations.remove(context.observationJobId(), key);
   }
 
+  /** Free checkpoints after SUCCESS/FAILED/CANCELLED. Do not call on RETRY. */
+  public void release(CollectionContext context) {
+    Objects.requireNonNull(context);
+    observations.clearJob(context.observationJobId());
+  }
+
   public Instant observedAt(CollectionContext context) {
     return observations.firstObserved(context.observationJobId());
   }
