@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.collection.load;
+package com.kholodilin.repogrowth.collection.integration;
 
 import java.io.IOException;
 import java.net.URI;
@@ -13,7 +13,6 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Reproducible LT-01…LT-07 cloud load harness. Does not invent localhost defaults — {@code --stand}
@@ -117,9 +116,52 @@ public final class CollectorScaleLoadMain {
 
   private static void write(Path report, Map<String, Object> out) throws IOException {
     Files.createDirectories(report.toAbsolutePath().getParent());
-    Files.writeString(
-        report,
-        JsonMapper.builder().build().writerWithDefaultPrettyPrinter().writeValueAsString(out));
+    StringBuilder json = new StringBuilder();
+    json.append("{\n");
+    boolean first = true;
+    for (Map.Entry<String, Object> entry : out.entrySet()) {
+      if (!first) {
+        json.append(",\n");
+      }
+      first = false;
+      json.append("  ")
+          .append(quote(entry.getKey()))
+          .append(": ")
+          .append(jsonValue(entry.getValue()));
+    }
+    json.append("\n}\n");
+    Files.writeString(report, json.toString());
+  }
+
+  private static String jsonValue(Object value) {
+    if (value == null) {
+      return "null";
+    }
+    if (value instanceof Boolean || value instanceof Number) {
+      return value.toString();
+    }
+    if (value instanceof Map<?, ?> map) {
+      StringBuilder nested = new StringBuilder("{");
+      boolean first = true;
+      for (Map.Entry<?, ?> entry : map.entrySet()) {
+        if (!first) {
+          nested.append(", ");
+        }
+        first = false;
+        nested
+            .append(quote(String.valueOf(entry.getKey())))
+            .append(": ")
+            .append(jsonValue(entry.getValue()));
+      }
+      return nested.append('}').toString();
+    }
+    return quote(String.valueOf(value));
+  }
+
+  private static String quote(String text) {
+    return "\""
+        + text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")
+        + "\"";
   }
 
   record ProfileSpec(int clients, int reposPerClient) {

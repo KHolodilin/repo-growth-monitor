@@ -32,17 +32,16 @@ if [[ -z "${JAVA_HOME}" && -d /home/ubuntu/jdk-25 ]]; then
 fi
 export PATH="${JAVA_HOME:+$JAVA_HOME/bin:}${PATH:-/usr/bin}"
 
-mvn -B -ntp -pl backend -am -DskipTests package \
+mvn -B -ntp -pl backend -am -DskipTests package test-compile \
   -Dspotless.check.skip=true -Dspotbugs.skip=true -Dpmd.skip=true \
   -Dcheckstyle.skip=true -Ddependency-check.skip=true -Dpit.skip=true \
   -Djacoco.skip=true >/tmp/collector-scale-build.log
 
-# Compile the load main alongside tests if packaged under test-classes.
+# Load main lives under test-classes (JDK-only JSON writer; no third-party runtime deps).
 classes="backend/target/classes"
 test_classes="backend/target/test-classes"
-cp="$(mvn -B -ntp -pl backend -q -DincludeScope=runtime -DforceStdout dependency:build-classpath)"
-java -cp "$classes:$test_classes:$cp" \
-  com.kholodilin.repogrowth.collection.load.CollectorScaleLoadMain \
+java -cp "$classes:$test_classes" \
+  com.kholodilin.repogrowth.collection.integration.CollectorScaleLoadMain \
   --profile "$profile" --stand "$stand" --minutes "$minutes" --report "$report"
 
 echo "Wrote $report"

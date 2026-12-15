@@ -58,7 +58,7 @@ class AdminCollectionProgressTest {
         .containsExactly("REPOSITORY_STATS", "TRAFFIC");
     assertThat(out.jobsByRepository().get(1L))
         .extracting(CollectionProgressOverlay.JobView::status)
-        .containsExactly("SUCCESS", "PLANNED");
+        .containsExactly("SUCCESS", "WAITING");
     assertThat(out.jobsByRepository().get(2L))
         .extracting(CollectionProgressOverlay.JobView::status)
         .containsExactly("FAILED", "PLANNED", "PLANNED");

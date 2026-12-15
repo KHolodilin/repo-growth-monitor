@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.collection.load;
+package com.kholodilin.repogrowth.collection.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
