@@ -1,7 +1,10 @@
 package com.kholodilin.collector.service;
 
 import com.kholodilin.collector.contracts.CollectorProtocol;
+import com.kholodilin.collector.contracts.CollectorProtocol.ErrorCode;
+import com.kholodilin.collector.contracts.CollectorProtocol.Failure;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobStatus;
+import com.kholodilin.collector.model.LocalJobState;
 import com.kholodilin.collector.repository.JobQueue;
 import com.kholodilin.collector.util.JobStateMapper;
 import java.util.LinkedHashMap;
@@ -70,6 +73,14 @@ public final class RecoveryService {
   }
 
   private static JobStatus wire(JobQueue.Status view) {
+    Failure wait =
+        view.state() == LocalJobState.RETRY && view.nextAttemptAt() != null
+            ? new Failure(
+                ErrorCode.SOURCE_UNAVAILABLE,
+                true,
+                "Waiting before next attempt",
+                view.nextAttemptAt())
+            : null;
     return new JobStatus(
         CollectorProtocol.VERSION,
         view.publicId(),
@@ -78,6 +89,6 @@ public final class RecoveryService {
         JobStateMapper.toWire(view.state()),
         view.updatedAt(),
         view.resultId(),
-        null);
+        wait);
   }
 }

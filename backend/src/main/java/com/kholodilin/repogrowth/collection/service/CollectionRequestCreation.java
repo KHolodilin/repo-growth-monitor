@@ -10,6 +10,7 @@ import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
 import com.kholodilin.repogrowth.collection.model.RepositoryWithOwner;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequests;
 import com.kholodilin.repogrowth.collection.service.CollectionRequestService.Created;
+import com.kholodilin.repogrowth.collection.util.CollectJoinCompatibility;
 import com.kholodilin.repogrowth.collection.util.PreviouslyInTopPolicy;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.CollectorSearchSettings;
@@ -131,6 +132,14 @@ public class CollectionRequestCreation {
             existingDate);
     if (redirected != null) {
       return redirected;
+    }
+    // Pure join requires the same business date (TZ U28 / IT10). Idle mismatched shells are
+    // superseded so insertNew can create a fresh ACTIVE; live work keeps its request id.
+    if (!CollectJoinCompatibility.mayJoinRequest(existingDate, date)) {
+      if (new CollectionRequestGuards(requests).supersedeIfExpired(request, active)) {
+        return null;
+      }
+      return response(request, publicId, true);
     }
     return response(request, publicId, true);
   }
@@ -269,7 +278,8 @@ public class CollectionRequestCreation {
     var target = new RepositoryTarget(githubId, owner, repository.name());
     watchSync.sync(repositoryId);
     Map<String, Boolean> growthSettings = growthSettings(repositoryId);
-    List<CollectionTaskSpec> specs = resolveSpecs(repositoryId, date, refresh, requested);
+    List<CollectionTaskSpec> specs =
+        resolveSpecs(repositoryId, date, refresh, requested, repository.knownPublic());
     Instant deadline =
         clock
             .instant()
@@ -310,7 +320,11 @@ public class CollectionRequestCreation {
   }
 
   private List<CollectionTaskSpec> resolveSpecs(
-      long repositoryId, LocalDate date, boolean refresh, List<CollectionTaskSpec> requested) {
+      long repositoryId,
+      LocalDate date,
+      boolean refresh,
+      List<CollectionTaskSpec> requested,
+      boolean knownPublic) {
     if (requested != null) {
       List<CollectionTaskSpec> specs = new ArrayList<>();
       for (var spec : requested) specs.add(datedSpec(spec, spec.dateOr(date), date));
@@ -321,14 +335,15 @@ public class CollectionRequestCreation {
           new CollectionTaskSpec(
               TaskType.DISCOVER_REPOSITORIES, "repository", Parameters.repository(), date));
     }
-    return defaultSpecs(repositoryId, date, date);
+    return defaultSpecs(repositoryId, date, date, knownPublic);
   }
 
   private List<CollectionTaskSpec> defaultSpecs(
-      long repositoryId, LocalDate date, LocalDate requestDate) {
+      long repositoryId, LocalDate date, LocalDate requestDate, boolean knownPublic) {
     List<CollectionTaskSpec> specs = new ArrayList<>();
+    Parameters repositoryParams = Parameters.repository(knownPublic);
     for (var type : DEFAULT_TYPES)
-      specs.add(new CollectionTaskSpec(type, "repository", Parameters.repository(), date));
+      specs.add(new CollectionTaskSpec(type, "repository", repositoryParams, date));
     searchQueries.listByRepository(repositoryId).stream()
         .filter(SearchQuery::enabled)
         .map(query -> datedSearchSpec(query.id(), searchParameters(query), date, requestDate))
@@ -454,7 +469,9 @@ public class CollectionRequestCreation {
 
   private void appendDefaultWork(
       long request, long repositoryId, LocalDate date, LocalDate requestDate) {
-    for (var spec : defaultSpecs(repositoryId, date, requestDate))
+    boolean knownPublic =
+        requests.repositoryWithOwner(repositoryId).map(RepositoryWithOwner::knownPublic).orElse(false);
+    for (var spec : defaultSpecs(repositoryId, date, requestDate, knownPublic))
       append(request, repositoryId, spec, spec.dateOr(date));
   }
 

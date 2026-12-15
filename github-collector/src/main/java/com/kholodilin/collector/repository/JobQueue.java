@@ -65,7 +65,18 @@ public interface JobQueue {
       UUID attemptId,
       LocalJobState state,
       Instant updatedAt,
-      UUID resultId) {}
+      UUID resultId,
+      Instant nextAttemptAt) {
+    public Status(
+        UUID publicId,
+        UUID jobId,
+        UUID attemptId,
+        LocalJobState state,
+        Instant updatedAt,
+        UUID resultId) {
+      this(publicId, jobId, attemptId, state, updatedAt, resultId, null);
+    }
+  }
 
   record Stored(Accepted identity, Instant archivedAt, String snapshot) {}
 

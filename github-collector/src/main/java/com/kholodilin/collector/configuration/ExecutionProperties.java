@@ -1,6 +1,7 @@
 package com.kholodilin.collector.configuration;
 
 import com.kholodilin.collector.model.ExecutionSettings;
+import com.kholodilin.collector.model.PublicAccessSettings;
 import com.kholodilin.collector.model.WorkerPoolSettings;
 import java.net.URI;
 import java.time.Duration;
@@ -17,9 +18,17 @@ public record ExecutionProperties(
     int maximumFailures,
     int maximumPages,
     int maximumPayloadBytes,
-    Workers workers) {
+    Workers workers,
+    PublicSources publicSources) {
   public record Workers(
       Integer metrics, Integer traffic, Integer search, Integer heavy, Integer service) {}
+
+  public record PublicSources(
+      boolean enabled,
+      String botToken,
+      String botQuotaIdentity,
+      boolean anonymousEnabled,
+      String anonymousEgressGroup) {}
 
   public ExecutionProperties {
     apiBaseUrl = apiBaseUrl == null ? URI.create("https://api.github.com") : apiBaseUrl;
@@ -30,6 +39,10 @@ public record ExecutionProperties(
     maximumPages = maximumPages == 0 ? 5 : maximumPages;
     maximumPayloadBytes = maximumPayloadBytes == 0 ? 5 * 1024 * 1024 : maximumPayloadBytes;
     workers = workers == null ? new Workers(null, null, null, null, null) : workers;
+    publicSources =
+        publicSources == null
+            ? new PublicSources(false, null, null, false, "default")
+            : publicSources;
     if (apiBaseUrl.getHost() == null
         || apiBaseUrl.getUserInfo() != null
         || apiBaseUrl.getQuery() != null
@@ -60,6 +73,13 @@ public record ExecutionProperties(
             workers.search() == null ? defaults.search() : workers.search(),
             workers.heavy() == null ? defaults.heavy() : workers.heavy(),
             workers.service() == null ? defaults.service() : workers.service());
+    PublicAccessSettings publicAccess =
+        new PublicAccessSettings(
+            publicSources.enabled(),
+            publicSources.botToken(),
+            publicSources.botQuotaIdentity(),
+            publicSources.anonymousEnabled(),
+            publicSources.anonymousEgressGroup());
     return new ExecutionSettings(
         apiBaseUrl,
         lease,
@@ -68,6 +88,7 @@ public record ExecutionProperties(
         maximumFailures,
         maximumPages,
         maximumPayloadBytes,
-        pools);
+        pools,
+        publicAccess);
   }
 }

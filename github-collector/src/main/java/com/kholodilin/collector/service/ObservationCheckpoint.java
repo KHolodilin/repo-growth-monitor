@@ -35,6 +35,8 @@ public final class ObservationCheckpoint {
     if (stored.isPresent()) return json.readValue(stored.get(), type);
     T value = Objects.requireNonNull(load.get(), "observation");
     observations.save(context.observationJobId(), key, json.writeValueAsString(value));
+    // Real collect step (new checkpoint), never renew/heartbeat (TZ §8 / A07).
+    context.markProgress();
     return value;
   }
 

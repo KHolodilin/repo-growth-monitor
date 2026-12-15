@@ -49,7 +49,7 @@ class SharedRepositoryLoadITTest {
     GraphQLRepositoryBatchClient batch = mock(GraphQLRepositoryBatchClient.class);
     AssignedGithubClient rest = mock(AssignedGithubClient.class);
     AtomicInteger fetches = new AtomicInteger();
-    when(batch.fetch(eq("rgm"), any(JobRequest.class), anyList()))
+    when(batch.fetchOutcome(eq("rgm"), any(JobRequest.class), anyList()))
         .thenAnswer(
             inv -> {
               fetches.incrementAndGet();
@@ -59,7 +59,7 @@ class SharedRepositoryLoadITTest {
               for (Target t : targets) {
                 out.put(t.alias(), observation(t.owner() + "/" + t.name()));
               }
-              return Map.copyOf(out);
+              return new GraphQLRepositoryBatchClient.BatchOutcome(Map.copyOf(out), Map.of());
             });
     coordinator = new GraphQLRepositoryBatchCoordinator(batch, rest, Duration.ofMillis(40), true);
     GitHubSimulatorJournal journal = new GitHubSimulatorJournal();
@@ -82,7 +82,7 @@ class SharedRepositoryLoadITTest {
     assertThat(b.fullName()).isEqualTo("acme/app");
     assertThat(fetches.get()).isEqualTo(1);
     assertThat(journal.countPathPrefix("/graphql")).isEqualTo(1);
-    verify(batch, times(1)).fetch(eq("rgm"), any(JobRequest.class), anyList());
+    verify(batch, times(1)).fetchOutcome(eq("rgm"), any(JobRequest.class), anyList());
     pool.shutdownNow();
   }
 

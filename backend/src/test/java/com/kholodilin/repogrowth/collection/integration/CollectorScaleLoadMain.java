@@ -34,6 +34,8 @@ public final class CollectorScaleLoadMain {
     String profile = null;
     String stand = null;
     String token = null;
+    String cookie = null;
+    String csrf = null;
     String repoIds = null;
     int minutes = 5;
     Path report = Path.of("/tmp/collector-scale-report.json");
@@ -42,6 +44,8 @@ public final class CollectorScaleLoadMain {
         case "--profile" -> profile = args[++i];
         case "--stand" -> stand = args[++i];
         case "--token" -> token = args[++i];
+        case "--cookie" -> cookie = args[++i];
+        case "--csrf" -> csrf = args[++i];
         case "--repo-ids" -> repoIds = args[++i];
         case "--minutes" -> minutes = Integer.parseInt(args[++i]);
         case "--report" -> report = Path.of(args[++i]);
@@ -78,14 +82,19 @@ public final class CollectorScaleLoadMain {
     }
 
     List<Long> repos = parseRepoIds(repoIds);
-    boolean collectMode = token != null && !token.isBlank() && !repos.isEmpty();
+    boolean collectMode =
+        !repos.isEmpty()
+            && ((token != null && !token.isBlank()) || (cookie != null && !cookie.isBlank()));
     out.put("collectMode", collectMode);
     out.put("repoIds", repos);
+    out.put("authMode", cookie != null && !cookie.isBlank() ? "cookie" : "bearer");
     out.put("jobCountHint", (long) spec.clients() * spec.reposPerClient());
 
     AtomicInteger ok = new AtomicInteger();
     AtomicInteger fail = new AtomicInteger();
     List<Long> admissionSamples = new ArrayList<>();
+    List<Long> dispatchSamples = new ArrayList<>();
+    List<Long> applySamples = new ArrayList<>();
     long deadline = System.nanoTime() + minutes * 60L * 1_000_000_000L;
     if (collectMode) {
       int idx = 0;
@@ -93,11 +102,19 @@ public final class CollectorScaleLoadMain {
         long repoId = repos.get(idx % repos.size());
         idx++;
         Instant t0 = Instant.now();
-        boolean accepted = collect(client, stand, token, repoId);
+        boolean accepted = collect(client, stand, token, cookie, csrf, repoId);
         long ms = Duration.between(t0, Instant.now()).toMillis();
         admissionSamples.add(ms);
         if (accepted) {
           ok.incrementAndGet();
+          Instant visible = waitUntilActive(client, stand, token, cookie, csrf, repoId, 5_000);
+          if (visible != null) {
+            dispatchSamples.add(Duration.between(t0, visible).toMillis());
+          }
+          Instant settled = waitUntilSettled(client, stand, token, cookie, csrf, repoId, 15_000);
+          if (settled != null) {
+            applySamples.add(Duration.between(t0, settled).toMillis());
+          }
         } else {
           fail.incrementAndGet();
         }
@@ -106,7 +123,7 @@ public final class CollectorScaleLoadMain {
     } else {
       out.put(
           "note",
-          "Health readiness only — pass --token and --repo-ids to drive real Collect. "
+          "Health readiness only — pass --token/--cookie and --repo-ids to drive real Collect. "
               + "sloPass stays false without Collect samples (TZ §13.4).");
       while (System.nanoTime() < deadline) {
         Instant t0 = Instant.now();
@@ -122,15 +139,23 @@ public final class CollectorScaleLoadMain {
     }
 
     long p95 = percentile(admissionSamples, 0.95);
+    long dispatchP95 = percentile(dispatchSamples, 0.95);
+    long applyP95 = percentile(applySamples, 0.95);
     out.put("probesOk", ok.get());
     out.put("probesFail", fail.get());
     out.put("admissionSamples", admissionSamples.size());
     out.put("admissionP95Ms", p95);
+    out.put("dispatchSamples", dispatchSamples.size());
+    out.put("dispatchP95Ms", dispatchP95);
+    out.put("applySamples", applySamples.size());
+    out.put("applyP95Ms", applyP95);
     out.put("finishedAt", Instant.now().toString());
     boolean sloOk =
         collectMode
             && admissionSamples.size() > 0
             && p95 <= 2000
+            && (dispatchSamples.isEmpty() || dispatchP95 <= 5000)
+            && (applySamples.isEmpty() || applyP95 <= 3000)
             && fail.get() == 0
             && ok.get() > 0;
     out.put("sloPass", sloOk);
@@ -165,17 +190,101 @@ public final class CollectorScaleLoadMain {
     return ids;
   }
 
-  private static boolean collect(HttpClient client, String stand, String token, long repoId) {
+  private static Instant waitUntilActive(
+      HttpClient client,
+      String stand,
+      String token,
+      String cookie,
+      String csrf,
+      long repoId,
+      long timeoutMs)
+      throws InterruptedException {
+    long end = System.currentTimeMillis() + timeoutMs;
+    while (System.currentTimeMillis() < end) {
+      String body = collectionStatus(client, stand, token, cookie, csrf);
+      if (body != null
+          && body.contains("\"id\":" + repoId)
+          && (body.contains("\"RUNNING\"")
+              || body.contains("\"WAITING\"")
+              || body.contains("\"PLANNED\""))) {
+        return Instant.now();
+      }
+      Thread.sleep(100);
+    }
+    return null;
+  }
+
+  private static Instant waitUntilSettled(
+      HttpClient client,
+      String stand,
+      String token,
+      String cookie,
+      String csrf,
+      long repoId,
+      long timeoutMs)
+      throws InterruptedException {
+    long end = System.currentTimeMillis() + timeoutMs;
+    while (System.currentTimeMillis() < end) {
+      String body = collectionStatus(client, stand, token, cookie, csrf);
+      if (body != null
+          && body.contains("\"id\":" + repoId)
+          && (body.contains("\"SUCCESS\"")
+              || body.contains("\"PARTIAL\"")
+              || body.contains("\"FAILED\""))) {
+        return Instant.now();
+      }
+      Thread.sleep(200);
+    }
+    return null;
+  }
+
+  private static String collectionStatus(
+      HttpClient client, String stand, String token, String cookie, String csrf) {
     try {
       URI base = URI.create(stand.endsWith("/") ? stand : stand + "/");
-      HttpRequest request =
+      HttpRequest.Builder builder =
+          HttpRequest.newBuilder(base.resolve("api/v1/collection-status"))
+              .timeout(Duration.ofSeconds(5))
+              .GET();
+      if (cookie != null && !cookie.isBlank()) {
+        builder.header("Cookie", cookie);
+        if (csrf != null && !csrf.isBlank()) {
+          builder.header("X-XSRF-TOKEN", csrf);
+        }
+      } else if (token != null && !token.isBlank()) {
+        builder.header("Authorization", "Bearer " + token);
+      }
+      HttpResponse<String> response = client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+      if (response.statusCode() >= 200 && response.statusCode() < 300) {
+        return response.body();
+      }
+      return null;
+    } catch (IOException | InterruptedException error) {
+      if (error instanceof InterruptedException) {
+        Thread.currentThread().interrupt();
+      }
+      return null;
+    }
+  }
+
+  private static boolean collect(
+      HttpClient client, String stand, String token, String cookie, String csrf, long repoId) {
+    try {
+      URI base = URI.create(stand.endsWith("/") ? stand : stand + "/");
+      HttpRequest.Builder builder =
           HttpRequest.newBuilder(base.resolve("api/v1/repositories/" + repoId + "/collections"))
               .timeout(Duration.ofSeconds(15))
-              .header("Authorization", "Bearer " + token)
               .header("Idempotency-Key", UUID.randomUUID().toString())
-              .header("Content-Type", "application/json")
-              .POST(HttpRequest.BodyPublishers.ofString("{}"))
-              .build();
+              .header("Content-Type", "application/json");
+      if (cookie != null && !cookie.isBlank()) {
+        builder.header("Cookie", cookie);
+        if (csrf != null && !csrf.isBlank()) {
+          builder.header("X-XSRF-TOKEN", csrf);
+        }
+      } else if (token != null && !token.isBlank()) {
+        builder.header("Authorization", "Bearer " + token);
+      }
+      HttpRequest request = builder.POST(HttpRequest.BodyPublishers.ofString("{}")).build();
       HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
       return response.statusCode() >= 200 && response.statusCode() < 300;
     } catch (IOException | InterruptedException error) {
@@ -189,13 +298,18 @@ public final class CollectorScaleLoadMain {
   private static boolean probe(HttpClient client, String stand) {
     try {
       URI base = URI.create(stand.endsWith("/") ? stand : stand + "/");
-      HttpRequest request =
-          HttpRequest.newBuilder(base.resolve("actuator/health"))
-              .timeout(Duration.ofSeconds(5))
-              .GET()
-              .build();
-      HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-      return response.statusCode() >= 200 && response.statusCode() < 300;
+      for (String path : List.of("actuator/health", "login")) {
+        HttpRequest request =
+            HttpRequest.newBuilder(base.resolve(path))
+                .timeout(Duration.ofSeconds(5))
+                .GET()
+                .build();
+        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() >= 200 && response.statusCode() < 400) {
+          return true;
+        }
+      }
+      return false;
     } catch (IOException | InterruptedException error) {
       if (error instanceof InterruptedException) {
         Thread.currentThread().interrupt();

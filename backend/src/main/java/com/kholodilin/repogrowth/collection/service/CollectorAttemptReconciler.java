@@ -9,6 +9,8 @@ import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
 import com.kholodilin.repogrowth.collection.model.ReconciliationAttemptRow;
 import com.kholodilin.repogrowth.collection.model.RecoverySettings;
 import com.kholodilin.repogrowth.collection.repository.CollectorNodeMonitorJdbcRepository;
+import com.kholodilin.repogrowth.collection.util.WaitVsStallPolicy;
+import com.kholodilin.repogrowth.collection.util.WaitVsStallPolicy.Verdict;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.Objects;
@@ -108,16 +110,22 @@ public final class CollectorAttemptReconciler {
     }
     Instant progress = status.updatedAt();
     Instant deadline = attempt.deadlineAt();
-    // ACCEPTED/RETRY no longer bypass stalledAfter — all open states need fresh progress.
-    if (stillProgressing(progress, deadline, now, policy)) {
+    if (!deadline.isAfter(now)) {
+      return new Outcome(true, terminalKnown);
+    }
+    // Prefer WaitVsStallPolicy: future nextEligible (when present on wire) is HEALTHY_WAIT;
+    // lease held with fresh progress is HEALTHY_RUNNING; otherwise STALLED (TZ §8 / IT08).
+    Instant nextEligible =
+        status.status() == JobState.RETRY && status.failure() != null && status.failure().retryAt() != null
+            ? status.failure().retryAt()
+            : null;
+    Verdict verdict =
+        WaitVsStallPolicy.classify(
+            now, progress, nextEligible, deadline, policy.stalledAfter());
+    if (verdict == Verdict.HEALTHY_WAIT || verdict == Verdict.HEALTHY_RUNNING) {
       return new Outcome(false, terminalKnown);
     }
     return new Outcome(true, terminalKnown);
-  }
-
-  private boolean stillProgressing(
-      Instant progress, Instant deadline, Instant now, RecoverySettings policy) {
-    return deadline.isAfter(now) && progress.plus(policy.stalledAfter()).isAfter(now);
   }
 
   private void applyTerminal(UUID id, UUID job, String node, String endpoint, JobStatus status) {

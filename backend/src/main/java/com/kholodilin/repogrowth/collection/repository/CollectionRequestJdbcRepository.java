@@ -195,13 +195,14 @@ public class CollectionRequestJdbcRepository implements CollectionRequests {
   public Optional<RepositoryWithOwner> repositoryWithOwner(long repositoryId) {
     return jdbc
         .query(
-            "SELECT r.id,r.github_id,r.name,o.login AS owner_login FROM repository r JOIN github_owner o ON o.id=r.owner_id WHERE r.id=?",
+            "SELECT r.id,r.github_id,r.name,r.visibility,o.login AS owner_login FROM repository r JOIN github_owner o ON o.id=r.owner_id WHERE r.id=?",
             (rs, rowNum) ->
                 new RepositoryWithOwner(
                     rs.getLong("id"),
                     rs.getLong("github_id"),
                     rs.getString("name"),
-                    rs.getString("owner_login")),
+                    rs.getString("owner_login"),
+                    rs.getString("visibility")),
             repositoryId)
         .stream()
         .findFirst();

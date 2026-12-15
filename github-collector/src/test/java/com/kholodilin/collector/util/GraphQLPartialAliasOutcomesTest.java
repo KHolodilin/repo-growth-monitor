@@ -24,6 +24,20 @@ class GraphQLPartialAliasOutcomesTest {
         .isEqualTo(GraphQLPartialAliasOutcomes.Outcome.RETRYABLE_ALIAS_FAILURE);
     assertThat(GraphQLPartialAliasOutcomes.classifyAliasError("timeout while resolving field"))
         .isEqualTo(GraphQLPartialAliasOutcomes.Outcome.RETRYABLE_ALIAS_FAILURE);
+    assertThat(GraphQLPartialAliasOutcomes.classifyAliasError("Something INTERNAL ERROR happened"))
+        .isEqualTo(GraphQLPartialAliasOutcomes.Outcome.RETRYABLE_ALIAS_FAILURE);
+    assertThat(GraphQLPartialAliasOutcomes.classifyAliasError("temporarily unavailable"))
+        .isEqualTo(GraphQLPartialAliasOutcomes.Outcome.RETRYABLE_ALIAS_FAILURE);
+    assertThat(GraphQLPartialAliasOutcomes.classifyAliasError("Service Unavailable"))
+        .isEqualTo(GraphQLPartialAliasOutcomes.Outcome.RETRYABLE_ALIAS_FAILURE);
+  }
+
+  @Test
+  void nullAndUnknownMessagesAreTerminal() {
+    assertThat(GraphQLPartialAliasOutcomes.classifyAliasError(null))
+        .isEqualTo(GraphQLPartialAliasOutcomes.Outcome.TERMINAL_ALIAS_FAILURE);
+    assertThat(GraphQLPartialAliasOutcomes.classifyAliasError("weird graphql fault"))
+        .isEqualTo(GraphQLPartialAliasOutcomes.Outcome.TERMINAL_ALIAS_FAILURE);
   }
 
   @Test

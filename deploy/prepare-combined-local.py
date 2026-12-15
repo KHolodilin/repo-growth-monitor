@@ -71,6 +71,7 @@ rgm_settings = {
         },
         "orchestration": {
             "enabled": True,
+            "recovery": {"enabled": True},
             "allow-http": True,
             "nodes": [
                 {

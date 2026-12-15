@@ -67,9 +67,11 @@ public final class GitHubRequestLimiter implements CredentialedGitHubRequest.Req
       throw new IllegalStateException("Nested GitHub request scopes are forbidden");
     }
     scope.set(new GitHubRequestScope(origin, job, resource));
+    acquirer.beginScope();
     try {
       return work.get();
     } finally {
+      acquirer.endScope();
       scope.remove();
     }
   }
@@ -132,6 +134,16 @@ public final class GitHubRequestLimiter implements CredentialedGitHubRequest.Req
       log.error("GitHub permit acquire denied: nested permit while another is active");
       throw new IllegalStateException("Nested GitHub permits are forbidden");
     }
+  }
+
+  /**
+   * Activates a public-bot / anonymous grant already acquired outside {@link #acquire} (TZ §5).
+   * Must run inside {@link #withRequest}.
+   */
+  public CredentialedGitHubRequest.Permit activatePublicPermit(GitHubPermitAcquirer.Acquired acquired) {
+    Objects.requireNonNull(acquired, "acquired");
+    assertIdle();
+    return activate(acquired.grant(), acquired.local());
   }
 
   private CredentialedGitHubRequest.Permit activate(

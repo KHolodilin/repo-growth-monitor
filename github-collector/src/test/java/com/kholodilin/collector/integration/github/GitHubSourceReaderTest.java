@@ -109,7 +109,8 @@ class GitHubSourceReaderTest {
               Integer.toString(version),
               "github-token-" + version,
               null,
-              Instant.now().plusSeconds(600));
+              Instant.now().plusSeconds(600),
+              "github:user:1");
         };
     var ticker = com.github.benmanes.caffeine.cache.Ticker.systemTicker();
     var clock = Clock.systemUTC();
@@ -144,11 +145,9 @@ class GitHubSourceReaderTest {
             credentials,
             com.kholodilin.collector.configuration.NoRedirectRestClient.create(
                 credentials.connectTimeout(), credentials.readTimeout()));
+    var acquirer = new GitHubPermitAcquirer(pacer, budget, execution, clock);
     var limiter =
-        new GitHubRequestLimiter(
-            new GitHubPermitAcquirer(pacer, budget, execution, clock),
-            new GitHubRateLimitObserver(clock),
-            budget);
+        new GitHubRequestLimiter(acquirer, new GitHubRateLimitObserver(clock), budget);
     var projector = new GitHubJsonProjector(json);
     var exchange =
         new GitHubResponseExchange(execution, json, projector, limiter, Clock.systemUTC());
@@ -163,6 +162,7 @@ class GitHubSourceReaderTest {
             requests,
             conditional,
             limiter,
+            acquirer,
             Clock.systemUTC());
   }
 

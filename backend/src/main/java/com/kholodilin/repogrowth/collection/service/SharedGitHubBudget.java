@@ -20,7 +20,16 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 @ConditionalOnProperty(name = "rgm.credentials.enabled", havingValue = "true")
 public class SharedGitHubBudget {
-  public record Acquisition(UUID requestId, CredentialRequest assignment, String resource) {}
+  /**
+   * @param quotaIdentity optional verified public/anonymous principal override (TZ §5 / §6.1). When
+   *     null, identity comes from the vault for the assignment credential.
+   */
+  public record Acquisition(
+      UUID requestId, CredentialRequest assignment, String resource, String quotaIdentity) {
+    public Acquisition(UUID requestId, CredentialRequest assignment, String resource) {
+      this(requestId, assignment, resource, null);
+    }
+  }
 
   public record Grant(UUID permitId, Instant leasedUntil, Instant retryAt) {}
 
@@ -52,7 +61,7 @@ public class SharedGitHubBudget {
         || !Set.of("core", "search", "graphql").contains(request.resource()))
       throw new IllegalArgumentException("Invalid quota request");
     return tx.execute(status -> {
-      String identity = vault.resolve(node, request.assignment()).quotaIdentity();
+      String identity = resolveIdentity(node, request);
       if (!QuotaIdentityPolicy.allowsIndependentBudget(identity)) {
         decision(request.resource(), "denied_unclassified");
         throw new IllegalStateException(
@@ -61,6 +70,26 @@ public class SharedGitHubBudget {
       budgets.advisoryLock(identity);
       return grantOrWait(node, identity, request);
     });
+  }
+
+  private String resolveIdentity(String node, Acquisition request) {
+    String override = request.quotaIdentity();
+    if (override == null || override.isBlank()) {
+      return vault.resolve(node, request.assignment()).quotaIdentity();
+    }
+    // Never trust an arbitrary collector-supplied identity — allowlist only (TZ §6.1).
+    if (!settings.allowsPublicIdentity(override)) {
+      decision(request.resource(), "denied_public_identity");
+      throw new IllegalArgumentException("Public/anonymous quota identity is not allowlisted");
+    }
+    if (!QuotaIdentityPolicy.allowsIndependentBudget(override)) {
+      decision(request.resource(), "denied_unclassified");
+      throw new IllegalStateException(
+          "Unclassified GitHub quota identity cannot mint an independent budget");
+    }
+    // Still resolve the assignment so revoked bindings cannot mint public permits.
+    vault.resolve(node, request.assignment());
+    return override;
   }
 
   private Grant grantOrWait(String node, String identity, Acquisition request) {
@@ -159,6 +188,11 @@ public class SharedGitHubBudget {
           var row = budgets.lockPermit(report.permitId(), node);
           if (row.isEmpty()) return false;
           String identity = row.get().identityKey(), resource = row.get().resource();
+          // First reporter wins the receipt; conflict means a peer already applied mutations.
+          if (!budgets.insertReceipt(report.permitId())) {
+            budgets.deletePermit(report.permitId());
+            return true;
+          }
           // Out-of-order responses may only lower remaining or extend protective waits.
           if (report.remaining() != null && report.remaining() >= 0)
             budgets.lowerRemaining(report.remaining(), identity, resource);
@@ -167,7 +201,6 @@ public class SharedGitHubBudget {
               GitHubBudgetCooldownPolicy.cooldownFor(
                   report.status(), report.resetAt(), report.retryAt(), clock);
           if (cooldown != null) budgets.extendCooldown(cooldown, identity);
-          budgets.insertReceipt(report.permitId());
           budgets.deletePermit(report.permitId());
           return true;
         }));

@@ -91,9 +91,8 @@ public class GitHubBudgetJdbcRepository {
   public Optional<Instant> activeLeaseUntil(String identity) {
     var rows =
         jdbc.query(
-            "SELECT max(leased_until) AS leased_until FROM github_request_permit WHERE (identity_key=? OR ?='github:unclassified') HAVING count(*)>0",
+            "SELECT max(leased_until) AS leased_until FROM github_request_permit WHERE identity_key=? HAVING count(*)>0",
             (r, n) -> SqlTime.instant(r.getTimestamp("leased_until")),
-            identity,
             identity);
     return rows.isEmpty() || rows.getFirst() == null
         ? Optional.empty()
@@ -235,9 +234,12 @@ public class GitHubBudgetJdbcRepository {
         identity);
   }
 
-  public void insertReceipt(UUID permitId) {
-    jdbc.update(
-        "INSERT INTO github_budget_receipt(permit_id) VALUES (?) ON CONFLICT DO NOTHING", permitId);
+  /** @return {@code true} when this call inserted the receipt (first reporter). */
+  public boolean insertReceipt(UUID permitId) {
+    return jdbc.update(
+            "INSERT INTO github_budget_receipt(permit_id) VALUES (?) ON CONFLICT DO NOTHING",
+            permitId)
+        == 1;
   }
 
   public void deletePermit(UUID permitId) {

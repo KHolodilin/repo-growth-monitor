@@ -68,7 +68,8 @@ public final class InMemoryJobQueries {
             job.externalAttemptId,
             job.state,
             job.progressAt,
-            job.resultId));
+            job.resultId,
+            job.nextAttemptAt));
   }
 
   public Optional<String> result(UUID publicId, String origin) {

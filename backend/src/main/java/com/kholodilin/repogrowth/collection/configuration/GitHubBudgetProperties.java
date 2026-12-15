@@ -2,6 +2,7 @@ package com.kholodilin.repogrowth.collection.configuration;
 
 import com.kholodilin.repogrowth.collection.model.GitHubBudgetSettings;
 import java.time.Duration;
+import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("rgm.github-budget")
@@ -10,13 +11,16 @@ public record GitHubBudgetProperties(
     long searchPerMinute,
     long coreReserve,
     long searchReserve,
-    Duration permitLease) {
+    Duration permitLease,
+    List<String> allowedPublicIdentities) {
   public GitHubBudgetProperties {
     coreHourly = coreHourly == 0 ? 3000 : coreHourly;
     searchPerMinute = searchPerMinute == 0 ? 20 : searchPerMinute;
     coreReserve = coreReserve == 0 ? 10 : coreReserve;
     searchReserve = searchReserve == 0 ? 1 : searchReserve;
     permitLease = permitLease == null ? Duration.ofSeconds(60) : permitLease;
+    allowedPublicIdentities =
+        allowedPublicIdentities == null ? List.of() : List.copyOf(allowedPublicIdentities);
     if (coreHourly <= coreReserve
         || searchPerMinute <= searchReserve
         || coreReserve < 0
@@ -28,6 +32,11 @@ public record GitHubBudgetProperties(
 
   public GitHubBudgetSettings toSettings() {
     return new GitHubBudgetSettings(
-        coreHourly, searchPerMinute, coreReserve, searchReserve, permitLease);
+        coreHourly,
+        searchPerMinute,
+        coreReserve,
+        searchReserve,
+        permitLease,
+        allowedPublicIdentities);
   }
 }

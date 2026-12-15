@@ -1,12 +1,17 @@
 package com.kholodilin.collector.integration.github;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
+import com.kholodilin.collector.integration.github.GraphQLRepositoryBatchClient.BatchOutcome;
 import com.kholodilin.collector.integration.github.GraphQLRepositoryBatchQuery.Target;
+import com.kholodilin.collector.model.GitHubNotFoundException;
+import com.kholodilin.collector.model.GitHubPermissionDeniedException;
 import com.kholodilin.collector.model.github.RepositoryObservation;
+import com.kholodilin.collector.util.GraphQLPartialAliasOutcomes;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
@@ -23,7 +28,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Accumulates compatible repository metric reads and flushes one GraphQL POST (TZ §7.2). Scope key
- * is origin + credential context; private scopes never mix clients.
+ * is origin + credential context; private scopes never mix clients. Partial alias outcomes keep
+ * successful siblings, fail terminal aliases without REST fallback, and retry only transient
+ * aliases once (IT30).
  */
 @Component
 @Slf4j
@@ -78,7 +85,7 @@ public final class GraphQLRepositoryBatchCoordinator implements DisposableBean {
     Bucket bucket =
         buckets.computeIfAbsent(scope, key -> new Bucket(origin, job, new ArrayList<>()));
     synchronized (bucket) {
-      bucket.pending.add(new Waiter(target, future));
+      bucket.pending.add(new Waiter(target, job, future));
       if (bucket.pending.size() >= GraphQLRepositoryBatchQuery.DEFAULT_MAX_TARGETS) {
         flushLocked(scope, bucket);
       } else if (bucket.scheduled.compareAndSet(false, true)) {
@@ -88,6 +95,16 @@ public final class GraphQLRepositoryBatchCoordinator implements DisposableBean {
     try {
       return future.get(Math.max(window.toMillis() + 5_000L, 10_000L), TimeUnit.MILLISECONDS);
     } catch (Exception failure) {
+      Throwable cause = failure.getCause() == null ? failure : failure.getCause();
+      if (cause instanceof GitHubPermissionDeniedException denied) {
+        throw denied;
+      }
+      if (cause instanceof GitHubNotFoundException missing) {
+        throw missing;
+      }
+      if (cause instanceof RuntimeException runtime) {
+        throw runtime;
+      }
       log.warn("GraphQL repository batch join failed; falling back to REST origin={}", origin);
       return rest.repository(origin, job);
     }
@@ -118,23 +135,71 @@ public final class GraphQLRepositoryBatchCoordinator implements DisposableBean {
       byAlias.put(waiter.target().alias(), waiter);
     }
     try {
-      Map<String, RepositoryObservation> loaded =
-          batch.fetch(bucket.origin(), bucket.permitJob(), targets);
-      for (Map.Entry<String, Waiter> e : byAlias.entrySet()) {
-        RepositoryObservation value = loaded.get(e.getKey());
-        if (value != null) {
-          e.getValue().future().complete(value);
-        } else {
-          e.getValue().future().complete(rest.repository(bucket.origin(), bucket.permitJob()));
+      BatchOutcome first = batch.fetchOutcome(bucket.origin(), bucket.permitJob(), targets);
+      completeSuccesses(byAlias, first.observations());
+      Map<String, String> errors = first.errorsByAlias();
+      failTerminal(byAlias, errors);
+      List<String> retryAliases = GraphQLPartialAliasOutcomes.aliasesToRetry(errors);
+      if (!retryAliases.isEmpty()) {
+        List<Target> retryTargets =
+            targets.stream().filter(t -> retryAliases.contains(t.alias())).toList();
+        BatchOutcome second =
+            batch.fetchOutcome(bucket.origin(), bucket.permitJob(), retryTargets);
+        completeSuccesses(byAlias, second.observations());
+        failTerminal(byAlias, second.errorsByAlias());
+        for (String alias : retryAliases) {
+          Waiter waiter = byAlias.get(alias);
+          if (waiter != null && !waiter.future().isDone()) {
+            // Transient alias still missing after one isolated retry — REST for that job only.
+            waiter
+                .future()
+                .complete(rest.repository(bucket.origin(), waiter.job()));
+          }
+        }
+      }
+      for (Waiter waiter : waiters) {
+        if (!waiter.future().isDone()) {
+          waiter.future().complete(rest.repository(bucket.origin(), waiter.job()));
         }
       }
     } catch (RuntimeException error) {
       for (Waiter waiter : waiters) {
-        waiter.future().completeExceptionally(error);
+        if (!waiter.future().isDone()) {
+          waiter.future().completeExceptionally(error);
+        }
       }
     } finally {
       buckets.remove(scope, bucket);
     }
+  }
+
+  private static void completeSuccesses(
+      Map<String, Waiter> byAlias, Map<String, RepositoryObservation> loaded) {
+    for (Map.Entry<String, RepositoryObservation> e : loaded.entrySet()) {
+      Waiter waiter = byAlias.get(e.getKey());
+      if (waiter != null && !waiter.future().isDone()) {
+        waiter.future().complete(e.getValue());
+      }
+    }
+  }
+
+  private static void failTerminal(Map<String, Waiter> byAlias, Map<String, String> errors) {
+    for (String alias : GraphQLPartialAliasOutcomes.terminalAliases(errors)) {
+      Waiter waiter = byAlias.get(alias);
+      if (waiter == null || waiter.future().isDone()) {
+        continue;
+      }
+      String message = errors.get(alias);
+      waiter.future().completeExceptionally(terminalFailure(message));
+    }
+  }
+
+  static RuntimeException terminalFailure(String message) {
+    String m = message == null ? "" : message.toLowerCase(Locale.ROOT);
+    if (m.contains("could not resolve") || m.contains("not found")) {
+      return new GitHubNotFoundException();
+    }
+    return new GitHubPermissionDeniedException();
   }
 
   static String scopeKey(String origin, JobRequest job) {
@@ -154,7 +219,7 @@ public final class GraphQLRepositoryBatchCoordinator implements DisposableBean {
     scheduler.shutdownNow();
   }
 
-  record Waiter(Target target, CompletableFuture<RepositoryObservation> future) {}
+  record Waiter(Target target, JobRequest job, CompletableFuture<RepositoryObservation> future) {}
 
   static final class Bucket {
     private final String origin;

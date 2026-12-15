@@ -12,8 +12,11 @@ import com.kholodilin.collector.model.github.ReadmeObservation;
 import com.kholodilin.collector.model.github.RepositoryObservation;
 import com.kholodilin.collector.model.github.SocialPreview;
 import com.kholodilin.collector.service.ObservationCheckpoint;
+import com.kholodilin.collector.service.SharedObservationRegistry;
+import com.kholodilin.collector.service.SharedObservationRegistry.Key;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
@@ -30,14 +33,17 @@ public final class RepositoryCoreCollector {
   private final ObservationCheckpoint checkpoint;
   private final AssignedGithubSource github;
   private final GraphQLRepositoryBatchCoordinator repositoryBatch;
+  private final SharedObservationRegistry sharedObservations;
 
   public RepositoryCoreCollector(
       ObservationCheckpoint checkpoint,
       AssignedGithubSource github,
-      GraphQLRepositoryBatchCoordinator repositoryBatch) {
+      GraphQLRepositoryBatchCoordinator repositoryBatch,
+      SharedObservationRegistry sharedObservations) {
     this.checkpoint = checkpoint;
     this.github = github;
     this.repositoryBatch = repositoryBatch;
+    this.sharedObservations = sharedObservations;
   }
 
   public ReadmeObservation collect(
@@ -47,10 +53,7 @@ public final class RepositoryCoreCollector {
             context,
             "repository",
             RepositoryObservation.class,
-            () ->
-                repositoryBatch == null
-                    ? github.repository(origin, job)
-                    : repositoryBatch.repository(origin, job));
+            () -> loadRepository(origin, job));
     draft.repository = remote;
     draft.metrics.put(Metric.STARS, remote.stars());
     draft.metrics.put(Metric.FORKS, remote.forks());
@@ -102,6 +105,38 @@ public final class RepositoryCoreCollector {
             SocialPreview.class,
             () -> github.socialPreview(origin, job));
     return readme;
+  }
+
+  /**
+   * Loads repository metadata once per access scope so concurrent STATS + GROWTH on one node share
+   * a physical GraphQL/REST load (TZ §7.1 / IT28).
+   */
+  private RepositoryObservation loadRepository(String origin, JobRequest job) {
+    if (sharedObservations == null) {
+      return fetchRepository(origin, job);
+    }
+    String access =
+        job.authorization() == null
+            ? "legacy"
+            : job.authorization().context() + "/" + job.authorization().credentialRef();
+    String githubId =
+        job.repository() == null ? "unknown" : Objects.toString(job.repository().githubId(), "unknown");
+    Key key =
+        new Key(
+            "repository",
+            "api.github.com",
+            githubId,
+            "repository-v1",
+            access,
+            "rv1",
+            "vg1");
+    return sharedObservations.joinOrLoad(key, RepositoryObservation.class, () -> fetchRepository(origin, job));
+  }
+
+  private RepositoryObservation fetchRepository(String origin, JobRequest job) {
+    return repositoryBatch == null
+        ? github.repository(origin, job)
+        : repositoryBatch.repository(origin, job);
   }
 
   public boolean contentExistsAny(

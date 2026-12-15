@@ -113,7 +113,8 @@ class CredentialCacheTest {
         "" + version.get(),
         origin + "-secret-" + version.get(),
         null,
-        time.instant().plus(Duration.ofHours(12)));
+        time.instant().plus(Duration.ofHours(12)),
+        "github:user:1");
   }
 
   CredentialedGitHubRequest client() {
@@ -192,7 +193,8 @@ class CredentialCacheTest {
                     "1",
                     "secret",
                     expiryFirst ? until : null,
-                    until);
+                    until,
+                    "github:user:1");
               },
               properties(100, 1000),
               time,
@@ -406,7 +408,8 @@ class CredentialCacheTest {
                     "1",
                     "secret",
                     null,
-                    time.instant().plusSeconds(60)),
+                    time.instant().plusSeconds(60),
+                    "github:user:1"),
             properties(100, 1000),
             time,
             time);
@@ -458,7 +461,8 @@ class CredentialCacheTest {
                   "" + v,
                   "secret-" + v,
                   null,
-                  time.instant().plus(Duration.ofHours(12)));
+                  time.instant().plus(Duration.ofHours(12)),
+                  "github:user:1");
             },
             properties(1, 1000),
             time,

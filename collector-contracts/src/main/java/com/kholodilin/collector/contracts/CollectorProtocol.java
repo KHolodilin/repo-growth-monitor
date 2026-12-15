@@ -215,10 +215,18 @@ public final class CollectorProtocol {
 
     /**
      * Empty parameters for STATS / TRAFFIC / REFERRERS / PATHS / GROWTH_EVENTS / LANGUAGES /
-     * DISCOVER.
+     * DISCOVER. {@code knownPublic=false} leaves visibility UNKNOWN for source selection.
      */
     public static Parameters repository() {
-      return new Parameters(null, null, null, null, null, null);
+      return repository(false);
+    }
+
+    /**
+     * Repository-task parameters. When {@code knownPublic} is true, Collector may use public bot /
+     * anonymous REST for eligible operations (TZ §5).
+     */
+    public static Parameters repository(boolean knownPublic) {
+      return new Parameters(null, null, null, null, null, null, knownPublic, null);
     }
   }
 
@@ -798,10 +806,11 @@ public final class CollectorProtocol {
       if (status == JobState.SUCCEEDED) {
         Objects.requireNonNull(snapshot);
         if (failure != null) throw new IllegalArgumentException("successful result has no failure");
-      } else if (status == JobState.FAILED) {
+      } else if (status == JobState.FAILED || status == JobState.CANCELLED) {
         Objects.requireNonNull(failure);
         if (snapshot != null) throw new IllegalArgumentException("failed result has no snapshot");
-      } else throw new IllegalArgumentException("result must be terminal SUCCEEDED or FAILED");
+      } else
+        throw new IllegalArgumentException("result must be terminal SUCCEEDED, FAILED or CANCELLED");
     }
   }
 

@@ -28,16 +28,29 @@ import tools.jackson.databind.json.JsonMapper;
     },
     havingValue = "true")
 public final class GraphQLRepositoryBatchClient {
+  /** Successful observations plus per-alias GraphQL error messages from one physical POST. */
+  public record BatchOutcome(
+      Map<String, RepositoryObservation> observations, Map<String, String> errorsByAlias) {
+    public BatchOutcome {
+      observations = Map.copyOf(Objects.requireNonNull(observations, "observations"));
+      errorsByAlias = Map.copyOf(Objects.requireNonNull(errorsByAlias, "errorsByAlias"));
+    }
+  }
+
   private final GitHubSourceReader source;
   private final JsonMapper json;
 
   public Map<String, RepositoryObservation> fetch(
       String origin, JobRequest permitJob, List<Target> targets) {
+    return fetchOutcome(origin, permitJob, targets).observations();
+  }
+
+  public BatchOutcome fetchOutcome(String origin, JobRequest permitJob, List<Target> targets) {
     Objects.requireNonNull(origin, "origin");
     Objects.requireNonNull(permitJob, "permitJob");
     Objects.requireNonNull(targets, "targets");
     if (targets.isEmpty()) {
-      return Map.of();
+      return new BatchOutcome(Map.of(), Map.of());
     }
     if (targets.size() > GraphQLRepositoryBatchQuery.DEFAULT_MAX_TARGETS) {
       throw new IllegalArgumentException("batch exceeds max targets");
@@ -61,7 +74,7 @@ public final class GraphQLRepositoryBatchClient {
       // Keep successful siblings; failed aliases simply absent for caller retry/terminal.
       out.remove(alias);
     }
-    return Map.copyOf(out);
+    return new BatchOutcome(Map.copyOf(out), errors);
   }
 
   /** Splits oversized candidate lists into physical batches of at most max targets. */

@@ -32,11 +32,11 @@ class AccessSourceGuardTest {
   }
 
   @Test
-  void rejectsAnonymousForSearch() {
-    assertThatThrownBy(() ->
+  void allowsAnonymousForPublicSearch() {
+    assertThatCode(() ->
             AccessSourceGuard.assertAllowed(
                 job(TaskType.SEARCH_QUERY), Visibility.PUBLIC, SourceKind.ANONYMOUS_REST, true))
-        .isInstanceOf(IllegalStateException.class);
+        .doesNotThrowAnyException();
   }
 
   private static JobRequest job(TaskType type) {

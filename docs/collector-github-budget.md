@@ -3,8 +3,11 @@
 Bucket4j 8.14.0 provides local bounded pacing; PostgreSQL-backed RGM control grants one shared in-flight
 request per GitHub principal. Core, Search and GraphQL counters/cooldowns survive node/backend restarts,
 token rotation and assignment changes. Every source call, including a single 401 credential-refresh retry,
-requires a grant. Missing authority or unavailable RGM fails closed. No anonymous GitHub transport is
-supported; a configured project credential is required, so no hidden unauthenticated/IP fallback exists.
+requires a grant. Missing authority or unavailable RGM fails closed. Assigned-client credentials remain the default.
+Public bot and anonymous REST activate only under an explicit Collector
+`collector.execution.public-sources` policy plus an RGM
+`rgm.github-budget.allowed-public-identities` allowlist — never as a silent fallback after
+401/403/404.
 
 ```yaml
 rgm:

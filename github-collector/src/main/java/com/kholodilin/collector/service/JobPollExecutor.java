@@ -99,7 +99,10 @@ public final class JobPollExecutor {
             live);
         return true;
       }
-      Snapshot snapshot = collector.collect(new CollectionContext(lease.origin(), lease.id()), job);
+      Snapshot snapshot =
+          collector.collect(
+              new CollectionContext(lease.origin(), lease.id(), () -> queue.markProgress(lease)),
+              job);
       if (!live.get()) {
         log.info("Collect aborted after lease loss type={}", job.type());
         return true;
@@ -270,7 +273,7 @@ public final class JobPollExecutor {
             job.attemptId(),
             job.type(),
             repositoryGithubId(job),
-            JobState.FAILED,
+            JobState.CANCELLED,
             null,
             new Failure(
                 ErrorCode.PERMISSION_DENIED,

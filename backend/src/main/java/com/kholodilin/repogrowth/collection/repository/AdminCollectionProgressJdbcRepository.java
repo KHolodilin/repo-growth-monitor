@@ -15,8 +15,17 @@ public class AdminCollectionProgressJdbcRepository {
   private final NamedParameterJdbcTemplate jdbc;
 
   public List<AdminCollectionTask> activeTasks(List<Long> repositoryIds) {
+    // Latest task per (task_type, target_key) so replaced FAILED/CANCELLED rows do not double-count
+    // (TZ §8.3 / IT39).
     return jdbc.query(
-        "SELECT r.repository_id,t.task_type,t.state FROM collection_request r JOIN collection_task t ON t.request_id=r.id WHERE r.state='ACTIVE' AND r.repository_id IN (:ids) ORDER BY t.id",
+        """
+        SELECT DISTINCT ON (r.repository_id, t.task_type, t.target_key)
+          r.repository_id, t.task_type, t.state
+        FROM collection_request r
+        JOIN collection_task t ON t.request_id = r.id
+        WHERE r.state = 'ACTIVE' AND r.repository_id IN (:ids)
+        ORDER BY r.repository_id, t.task_type, t.target_key, t.id DESC
+        """,
         Map.of("ids", repositoryIds),
         (rs, rowNum) ->
             new AdminCollectionTask(

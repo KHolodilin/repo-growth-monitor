@@ -21,36 +21,66 @@ public final class AccessSourcePolicy {
     UNKNOWN
   }
 
+  /** Runtime capabilities used when choosing between bot and anonymous. */
+  public record Options(boolean publicSourcesEnabled, boolean botConfigured, boolean anonymousEnabled) {
+    public Options {
+      // compact
+    }
+
+    public static Options disabled() {
+      return new Options(false, false, false);
+    }
+  }
+
   private AccessSourcePolicy() {}
 
   /**
-   * @param publicSourcesEnabled when false, only the assigned client context is allowed
+   * Preferred source for the operation. When public sources are off or visibility is not confirmed
+   * PUBLIC, always returns the assigned client. Prefers a configured public bot over anonymous.
    */
-  public static SourceKind resolve(
-      TaskType type, Visibility visibility, boolean publicSourcesEnabled) {
+  public static SourceKind select(TaskType type, Visibility visibility, Options options) {
     Objects.requireNonNull(type, "type");
     Objects.requireNonNull(visibility, "visibility");
+    Objects.requireNonNull(options, "options");
+    if (!options.publicSourcesEnabled() || visibility != Visibility.PUBLIC) {
+      return SourceKind.ASSIGNED_CLIENT;
+    }
     return switch (type) {
       case TRAFFIC, REFERRERS, POPULAR_PATHS, DISCOVER_REPOSITORIES, CHECK_GITHUB_ACCESS ->
           SourceKind.ASSIGNED_CLIENT;
-      case SEARCH_QUERY, TOPIC_WATCH ->
-          publicSourcesEnabled && visibility == Visibility.PUBLIC
-              ? SourceKind.PUBLIC_BOT
-              : SourceKind.ASSIGNED_CLIENT;
-      case STATS, LANGUAGES, GROWTH_EVENTS -> {
-        if (!publicSourcesEnabled || visibility != Visibility.PUBLIC) {
-          yield SourceKind.ASSIGNED_CLIENT;
+      case SEARCH_QUERY, TOPIC_WATCH, STATS, LANGUAGES, GROWTH_EVENTS -> {
+        if (options.botConfigured()) {
+          yield SourceKind.PUBLIC_BOT;
         }
-        yield SourceKind.PUBLIC_BOT;
+        if (options.anonymousEnabled() && allowsAnonymous(type, visibility)) {
+          yield SourceKind.ANONYMOUS_REST;
+        }
+        yield SourceKind.ASSIGNED_CLIENT;
       }
     };
   }
 
-  /** Anonymous REST is never allowed for GraphQL, traffic, discovery or access checks. */
+  /**
+   * @param publicSourcesEnabled when false, only the assigned client context is allowed
+   * @deprecated prefer {@link #select(TaskType, Visibility, Options)}
+   */
+  public static SourceKind resolve(
+      TaskType type, Visibility visibility, boolean publicSourcesEnabled) {
+    return select(type, visibility, new Options(publicSourcesEnabled, publicSourcesEnabled, false));
+  }
+
+  /**
+   * Anonymous REST is allowed for confirmed-public stats/languages/search/topics. Never for
+   * GraphQL, traffic, discovery or access checks.
+   */
   public static boolean allowsAnonymous(TaskType type, Visibility visibility) {
     if (visibility != Visibility.PUBLIC) {
       return false;
     }
-    return type == TaskType.STATS || type == TaskType.LANGUAGES;
+    return type == TaskType.STATS
+        || type == TaskType.LANGUAGES
+        || type == TaskType.SEARCH_QUERY
+        || type == TaskType.TOPIC_WATCH
+        || type == TaskType.GROWTH_EVENTS;
   }
 }

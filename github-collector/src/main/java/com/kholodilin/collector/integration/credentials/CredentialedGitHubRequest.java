@@ -2,6 +2,7 @@ package com.kholodilin.collector.integration.credentials;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.model.*;
+import com.kholodilin.collector.util.QuotaIdentityPolicy;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -66,6 +67,10 @@ public final class CredentialedGitHubRequest {
   }
 
   private <T> T invoke(String origin, CredentialLease lease, Call<T> call) {
+    // Fail closed: never mint permits on github:unclassified (TZ §6.1 / U10).
+    if (!QuotaIdentityPolicy.allowsIndependentBudget(lease.quotaIdentity())) {
+      throw new CredentialUnavailableException();
+    }
     try (Permit _ =
         gate.acquire(new GitHubQuotaKey(origin, lease.credentialRef(), lease.quotaIdentity()))) {
       return call.execute(lease.token());

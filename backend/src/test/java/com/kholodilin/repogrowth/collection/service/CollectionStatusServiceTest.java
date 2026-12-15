@@ -12,6 +12,7 @@ import com.kholodilin.repogrowth.collection.model.CollectionJobStatus;
 import com.kholodilin.repogrowth.collection.model.CollectionJobType;
 import com.kholodilin.repogrowth.collection.model.CollectionRun;
 import com.kholodilin.repogrowth.collection.model.CollectionRunStatus;
+import com.kholodilin.repogrowth.collection.repository.AdminCollectionProgressJdbcRepository;
 import com.kholodilin.repogrowth.collection.repository.CollectionJobJdbcRepository;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequests;
 import com.kholodilin.repogrowth.collection.repository.CollectionRunJdbcRepository;
@@ -32,6 +33,7 @@ class CollectionStatusServiceTest {
   @Mock CollectionRunJdbcRepository runs;
   @Mock CollectionJobJdbcRepository jobs;
   @Mock CollectionRequests requests;
+  @Mock AdminCollectionProgressJdbcRepository progress;
 
   CollectionStatusService service;
   Repository publicRepo;
@@ -39,9 +41,12 @@ class CollectionStatusServiceTest {
 
   @BeforeEach
   void setUp() {
-    service = new CollectionStatusService(repositories, runs, jobs, requests);
+    service = new CollectionStatusService(repositories, runs, jobs, requests, progress);
     lenient()
         .when(requests.activeRequest(org.mockito.ArgumentMatchers.anyLong()))
+        .thenReturn(List.of());
+    lenient()
+        .when(progress.activeTasks(org.mockito.ArgumentMatchers.anyList()))
         .thenReturn(List.of());
     Instant now = Instant.parse("2026-11-10T06:00:00Z");
     publicRepo =

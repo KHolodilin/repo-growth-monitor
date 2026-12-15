@@ -56,6 +56,7 @@ class SharedGitHubBudgetReportTest {
             new GitHubBudgetSettings(100, 10, 5, 2, Duration.ofSeconds(30)),
             Clock.fixed(NOW, ZoneOffset.UTC));
     when(budgets.clockTimestamp()).thenReturn(NOW);
+    when(budgets.insertReceipt(any())).thenReturn(true);
   }
 
   @Test

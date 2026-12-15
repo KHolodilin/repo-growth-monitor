@@ -29,6 +29,10 @@ public final class GitHubRateLimitObserver {
     permit.status = status;
     applyResourceLimits(resource, permit, headers);
     applyRetryAfter(permit, headers);
+    // Conditional GET hit is not primary exhaustion; keep remaining from headers only (TZ §7.4).
+    if (status == 304) {
+      return;
+    }
     // Primary exhaustion: earliest send is max(reset+margin, retryAfter) (TZ §6.3 / U13).
     if (permit.remaining != null && permit.remaining == 0 && (status == 403 || status == 429)) {
       Duration retryAfter =

@@ -32,9 +32,27 @@ class AccessSourcePolicyTest {
   }
 
   @Test
-  void anonymousOnlyForPublicStatsOrLanguages() {
+  void anonymousOnlyForPublicStatsLanguagesSearchTopics() {
     assertThat(AccessSourcePolicy.allowsAnonymous(TaskType.STATS, Visibility.PUBLIC)).isTrue();
+    assertThat(AccessSourcePolicy.allowsAnonymous(TaskType.SEARCH_QUERY, Visibility.PUBLIC))
+        .isTrue();
     assertThat(AccessSourcePolicy.allowsAnonymous(TaskType.TRAFFIC, Visibility.PUBLIC)).isFalse();
     assertThat(AccessSourcePolicy.allowsAnonymous(TaskType.STATS, Visibility.PRIVATE)).isFalse();
+  }
+
+  @Test
+  void selectPrefersBotThenAnonymous() {
+    var bot =
+        new AccessSourcePolicy.Options(true, true, true);
+    var anonOnly =
+        new AccessSourcePolicy.Options(true, false, true);
+    assertThat(AccessSourcePolicy.select(TaskType.STATS, Visibility.PUBLIC, bot))
+        .isEqualTo(SourceKind.PUBLIC_BOT);
+    assertThat(AccessSourcePolicy.select(TaskType.STATS, Visibility.PUBLIC, anonOnly))
+        .isEqualTo(SourceKind.ANONYMOUS_REST);
+    assertThat(
+            AccessSourcePolicy.select(
+                TaskType.TRAFFIC, Visibility.PUBLIC, bot))
+        .isEqualTo(SourceKind.ASSIGNED_CLIENT);
   }
 }
