@@ -1,0 +1,49 @@
+package com.kholodilin.collector.util;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.kholodilin.collector.model.InMemoryQueuedJob;
+import com.kholodilin.collector.model.WorkQueue;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+/** U03 — noisy client does not monopolize a lane. */
+class FairClientClaimTest {
+  @Test
+  void rotatesAmongReadyClients() {
+    FairClientClaim fair = new FairClientClaim();
+    List<InMemoryQueuedJob> ready = new ArrayList<>();
+    for (int i = 0; i < 5; i++) {
+      ready.add(job(i, "noisy"));
+    }
+    ready.add(job(10, "small-a"));
+    ready.add(job(11, "small-b"));
+    List<String> served = new ArrayList<>();
+    for (int i = 0; i < 6; i++) {
+      InMemoryQueuedJob pick = fair.select("METRICS", List.copyOf(ready));
+      served.add(pick.destination);
+      ready.remove(pick);
+    }
+    assertThat(served).contains("small-a", "small-b");
+    assertThat(served.stream().filter(d -> d.equals("noisy")).count()).isLessThanOrEqualTo(4);
+  }
+
+  private static InMemoryQueuedJob job(long id, String destination) {
+    return new InMemoryQueuedJob(
+        id,
+        UUID.randomUUID(),
+        "rgm",
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        "hash",
+        "{}",
+        destination,
+        Instant.parse("2027-01-01T00:00:00Z"),
+        Instant.parse("2026-06-01T12:00:00Z"),
+        2,
+        WorkQueue.METRICS);
+  }
+}

@@ -3,6 +3,7 @@ package com.kholodilin.collector.service;
 import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.WorkQueue;
 import com.kholodilin.collector.repository.JobQueue;
+import com.kholodilin.collector.util.WorkQueueContext;
 import java.util.Objects;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -81,7 +82,12 @@ public final class JobExecutionService implements AutoCloseable, DisposableBean 
             settings.lease().toMillis() / 3,
             settings.lease().toMillis() / 3,
             TimeUnit.MILLISECONDS);
-    return polls.execute(lease, live, heartbeat);
+    WorkQueueContext.set(lane);
+    try {
+      return polls.execute(lease, live, heartbeat);
+    } finally {
+      WorkQueueContext.clear();
+    }
   }
 
   @Override

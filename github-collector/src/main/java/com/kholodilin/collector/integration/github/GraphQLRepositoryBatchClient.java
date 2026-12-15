@@ -1,0 +1,80 @@
+package com.kholodilin.collector.integration.github;
+
+import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
+import com.kholodilin.collector.integration.github.GraphQLRepositoryBatchQuery.Target;
+import com.kholodilin.collector.model.github.RepositoryObservation;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * One physical GraphQL POST for up to {@link GraphQLRepositoryBatchQuery#DEFAULT_MAX_TARGETS}
+ * compatible repositories (TZ §7.2). Callers must ensure a single access context per batch.
+ */
+@Component
+@RequiredArgsConstructor
+@ConditionalOnProperty(
+    name = {
+      "collector.execution.enabled",
+      "collector.runtime.enabled",
+      "collector.credentials.enabled"
+    },
+    havingValue = "true")
+public final class GraphQLRepositoryBatchClient {
+  private final GitHubSourceReader source;
+  private final JsonMapper json;
+
+  public Map<String, RepositoryObservation> fetch(
+      String origin, JobRequest permitJob, List<Target> targets) {
+    Objects.requireNonNull(origin, "origin");
+    Objects.requireNonNull(permitJob, "permitJob");
+    Objects.requireNonNull(targets, "targets");
+    if (targets.isEmpty()) {
+      return Map.of();
+    }
+    if (targets.size() > GraphQLRepositoryBatchQuery.DEFAULT_MAX_TARGETS) {
+      throw new IllegalArgumentException("batch exceeds max targets");
+    }
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("query", GraphQLRepositoryBatchQuery.document(targets));
+    body.put("variables", GraphQLRepositoryBatchQuery.variables(targets));
+    JsonNode response =
+        source.fetch(
+            origin,
+            permitJob,
+            "repository-metrics-batch",
+            "POST",
+            "/graphql",
+            json.writeValueAsString(body),
+            false);
+    Map<String, RepositoryObservation> mapped =
+        GraphQLRepositoryBatchMapper.map(response, targets);
+    Map<String, String> errors = GraphQLRepositoryBatchMapper.errorsByAlias(response);
+    Map<String, RepositoryObservation> out = new LinkedHashMap<>(mapped);
+    for (String alias : errors.keySet()) {
+      // Keep successful siblings; failed aliases simply absent for caller retry/terminal.
+      out.remove(alias);
+    }
+    return Map.copyOf(out);
+  }
+
+  /** Splits oversized candidate lists into physical batches of at most max targets. */
+  public List<List<Target>> partition(List<Target> targets) {
+    Objects.requireNonNull(targets, "targets");
+    List<List<Target>> parts = new ArrayList<>();
+    for (int i = 0; i < targets.size(); i += GraphQLRepositoryBatchQuery.DEFAULT_MAX_TARGETS) {
+      parts.add(
+          List.copyOf(
+              targets.subList(
+                  i, Math.min(i + GraphQLRepositoryBatchQuery.DEFAULT_MAX_TARGETS, targets.size()))));
+    }
+    return List.copyOf(parts);
+  }
+}

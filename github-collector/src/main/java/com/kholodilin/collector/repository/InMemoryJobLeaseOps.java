@@ -7,9 +7,12 @@ import com.kholodilin.collector.model.InMemoryQueuedJob;
 import com.kholodilin.collector.model.LocalJobState;
 import com.kholodilin.collector.model.WorkQueue;
 import com.kholodilin.collector.repository.JobQueue.Lease;
+import com.kholodilin.collector.util.FairClientClaim;
 import com.kholodilin.collector.util.InMemoryJobSupport;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +26,8 @@ import org.springframework.stereotype.Repository;
 public final class InMemoryJobLeaseOps {
   private final InMemoryJobQueueSettings settings;
   private final InMemoryJobStore store;
+  /** Fairness helper is process-local state, not a Spring bean. */
+  private final FairClientClaim fairClients = new FairClientClaim();
 
   public Optional<Lease> claim(String worker, Duration duration) {
     return claim(worker, duration, null);
@@ -128,24 +133,23 @@ public final class InMemoryJobLeaseOps {
   }
 
   private InMemoryQueuedJob claimable(Instant now, WorkQueue queue) {
-    InMemoryQueuedJob best = null;
+    List<InMemoryQueuedJob> ready = new ArrayList<>();
     for (InMemoryQueuedJob job : store.jobs()) {
       if (queue != null && job.queue != queue) {
         continue;
       }
-      boolean ready = job.state.isDue() && !job.nextAttemptAt.isAfter(now);
+      boolean due = job.state.isDue() && !job.nextAttemptAt.isAfter(now);
       boolean expired =
           job.state.isRunning() && job.lockedUntil != null && !job.lockedUntil.isAfter(now);
-      if (!ready && !expired) {
-        continue;
-      }
-      if (best == null
-          || job.nextAttemptAt.isBefore(best.nextAttemptAt)
-          || (job.nextAttemptAt.equals(best.nextAttemptAt) && job.id < best.id)) {
-        best = job;
+      if (due || expired) {
+        ready.add(job);
       }
     }
-    return best;
+    if (ready.isEmpty()) {
+      return null;
+    }
+    String laneKey = queue == null ? "ANY" : queue.name();
+    return fairClients.select(laneKey, ready);
   }
 
   private static boolean holds(InMemoryQueuedJob job, Lease lease, Instant now) {

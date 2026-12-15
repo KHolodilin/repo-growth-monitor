@@ -3,6 +3,7 @@ package com.kholodilin.collector.service.collection;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.Metric;
 import com.kholodilin.collector.integration.github.AssignedGithubSource;
+import com.kholodilin.collector.integration.github.GraphQLRepositoryBatchCoordinator;
 import com.kholodilin.collector.model.CollectionContext;
 import com.kholodilin.collector.model.CollectionDraft;
 import com.kholodilin.collector.model.github.ContributorPage;
@@ -13,13 +14,11 @@ import com.kholodilin.collector.model.github.SocialPreview;
 import com.kholodilin.collector.service.ObservationCheckpoint;
 import java.util.ArrayList;
 import java.util.List;
-import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 /** Shared repository core observations used by stats and growth-event collectors. */
 @Service
-@RequiredArgsConstructor
 @ConditionalOnProperty(
     name = {
       "collector.execution.enabled",
@@ -30,6 +29,16 @@ import org.springframework.stereotype.Service;
 public final class RepositoryCoreCollector {
   private final ObservationCheckpoint checkpoint;
   private final AssignedGithubSource github;
+  private final GraphQLRepositoryBatchCoordinator repositoryBatch;
+
+  public RepositoryCoreCollector(
+      ObservationCheckpoint checkpoint,
+      AssignedGithubSource github,
+      GraphQLRepositoryBatchCoordinator repositoryBatch) {
+    this.checkpoint = checkpoint;
+    this.github = github;
+    this.repositoryBatch = repositoryBatch;
+  }
 
   public ReadmeObservation collect(
       CollectionContext context, String origin, JobRequest job, CollectionDraft draft) {
@@ -38,7 +47,10 @@ public final class RepositoryCoreCollector {
             context,
             "repository",
             RepositoryObservation.class,
-            () -> github.repository(origin, job));
+            () ->
+                repositoryBatch == null
+                    ? github.repository(origin, job)
+                    : repositoryBatch.repository(origin, job));
     draft.repository = remote;
     draft.metrics.put(Metric.STARS, remote.stars());
     draft.metrics.put(Metric.FORKS, remote.forks());

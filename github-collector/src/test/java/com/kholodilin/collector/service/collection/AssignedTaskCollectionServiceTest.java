@@ -210,7 +210,7 @@ class AssignedTaskCollectionServiceTest {
 
   private static AssignedTaskCollectionService newCollector(
       ObservationCheckpoint checkpoint, AssignedGithubClient github, ExecutionSettings settings) {
-    RepositoryCoreCollector core = new RepositoryCoreCollector(checkpoint, github);
+    RepositoryCoreCollector core = new RepositoryCoreCollector(checkpoint, github, null);
     StatsTaskCollector stats = new StatsTaskCollector(checkpoint, github, core);
     GrowthEventsTaskCollector growth = new GrowthEventsTaskCollector(checkpoint, github, core);
     DiscoveryTaskCollector discovery = new DiscoveryTaskCollector(checkpoint, github);

@@ -8,6 +8,9 @@ import com.kholodilin.collector.model.GitHubBudgetGrant;
 import com.kholodilin.collector.model.GitHubQuotaKey;
 import com.kholodilin.collector.model.GitHubRequestFailureException;
 import com.kholodilin.collector.model.GitHubRequestScope;
+import com.kholodilin.collector.model.WorkQueue;
+import com.kholodilin.collector.util.HttpSlotFairScheduler;
+import com.kholodilin.collector.util.WorkQueueContext;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -36,6 +39,8 @@ public final class GitHubRequestLimiter implements CredentialedGitHubRequest.Req
   private final GitHubPermitAcquirer acquirer;
   private final GitHubRateLimitObserver observer;
   private final GitHubBudgetClient budget;
+  /** Process-local fair HTTP slot rotation; not a Spring bean. */
+  private final HttpSlotFairScheduler httpSlots = new HttpSlotFairScheduler();
   private final ThreadLocal<GitHubRequestScope> scope = new ThreadLocal<>();
   private final ThreadLocal<GitHubActivePermit> active = new ThreadLocal<>();
 
@@ -71,6 +76,16 @@ public final class GitHubRequestLimiter implements CredentialedGitHubRequest.Req
   public CredentialedGitHubRequest.Permit acquire(GitHubQuotaKey key) {
     GitHubRequestScope current = requireScope();
     assertIdle();
+    WorkQueue lane = WorkQueueContext.get();
+    if (lane != null) {
+      try {
+        httpSlots.acquire(lane);
+      } catch (InterruptedException interrupted) {
+        Thread.currentThread().interrupt();
+        throw new GitHubRequestFailureException(
+            org.springframework.http.HttpStatus.TOO_MANY_REQUESTS.value());
+      }
+    }
     try {
       GitHubPermitAcquirer.Acquired acquired =
           acquirer.acquire(current.origin(), current.job(), current.resource(), key);
