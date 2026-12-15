@@ -25,11 +25,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
       "rgm.orchestration.enabled=true",
       "rgm.orchestration.allow-http=true",
       "rgm.orchestration.retry-delay=1ms",
-      "rgm.orchestration.nodes[0].key=node-a",
-      "rgm.orchestration.nodes[0].pool=default",
-      "rgm.orchestration.nodes[0].endpoint=https://node-a.example",
-      "rgm.orchestration.nodes[0].enabled=true",
-      "rgm.orchestration.nodes[0].service-token=service-test-secret-012345678901234567"
+      "collector.search.rank-sort=stars"
     })
 class DispatchExpiryMixedIT extends AbstractPostgresTest {
 

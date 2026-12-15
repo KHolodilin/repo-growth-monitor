@@ -19,10 +19,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
       "rgm.credentials.enabled=true",
       "rgm.credentials.active-key-id=test",
       "rgm.credentials.encryption-keys.test=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-      "rgm.orchestration.nodes[0].key=node-nat",
+      "rgm.orchestration.nodes[0].key=collector-it-1",
       "rgm.orchestration.nodes[0].pool=default",
-      "rgm.orchestration.nodes[0].endpoint=https://node-nat.example",
-      "rgm.orchestration.nodes[0].enabled=true"
+      "rgm.orchestration.nodes[0].endpoint=https://collector-it-1.example",
+      "rgm.orchestration.nodes[0].enabled=true",
+      "rgm.orchestration.nodes[0].resolve-token=test-resolve-token-0123456789abcdef"
     })
 class NatAnonymousBudgetIT extends AbstractPostgresTest {
 

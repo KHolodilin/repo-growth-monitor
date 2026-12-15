@@ -15,7 +15,9 @@ public abstract class AbstractPostgresTest {
       new PostgreSQLContainer("postgres:18.6")
           .withDatabaseName("repogrowth")
           .withUsername("postgres")
-          .withPassword("postgres");
+          .withPassword("postgres")
+          // Many SpringBootTest property sets each open a Hikari pool against one shared container.
+          .withCommand("postgres", "-c", "max_connections=300");
 
   static {
     POSTGRES.start();
@@ -28,6 +30,8 @@ public abstract class AbstractPostgresTest {
     registry.add("spring.datasource.password", POSTGRES::getPassword);
     // Keep CURRENT_DATE aligned with the app Clock (UTC), not the host JVM zone.
     registry.add("spring.datasource.hikari.connection-init-sql", () -> "SET TIME ZONE 'UTC'");
+    registry.add("spring.datasource.hikari.maximum-pool-size", () -> "3");
+    registry.add("spring.datasource.hikari.minimum-idle", () -> "0");
     registry.add("collection.planner.from", () -> "00:00");
     registry.add("collection.planner.to", () -> "23:59");
     registry.add("collection.workers", () -> "0");
