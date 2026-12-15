@@ -36,8 +36,7 @@ class SearchBacklogIsolationITTest {
         new com.kholodilin.collector.model.InMemoryJobQueueSettings(400, 1 << 22, 1 << 16);
     var store =
         new InMemoryJobStore(
-            java.time.Clock.fixed(
-                Instant.parse("2026-06-01T12:00:00Z"), java.time.ZoneOffset.UTC),
+            java.time.Clock.fixed(Instant.parse("2026-06-01T12:00:00Z"), java.time.ZoneOffset.UTC),
             JsonMapper.builder().build());
     queue =
         new InMemoryJobQueue(
@@ -76,33 +75,30 @@ class SearchBacklogIsolationITTest {
     for (int w = 0; w < 3; w++) {
       final int worker = w;
       futures.add(
-          pool.submit(
-              () -> {
-                start.await();
-                for (int n = 0; n < 4; n++) {
-                  queue
-                      .claim("metrics-" + worker, LEASE, WorkQueue.METRICS)
-                      .ifPresent(
-                          lease -> {
-                            metricsClaimed.incrementAndGet();
-                            if (slots.tryAcquire(WorkQueue.METRICS)) {
-                              coreHttp.incrementAndGet();
-                              journal.record(now, "client-b", "core", "/repos/o/r", null, 1, 200);
-                            }
-                          });
-                }
-                return null;
-              }));
+          pool.submit(() -> {
+            start.await();
+            for (int n = 0; n < 4; n++) {
+              queue
+                  .claim("metrics-" + worker, LEASE, WorkQueue.METRICS)
+                  .ifPresent(lease -> {
+                    metricsClaimed.incrementAndGet();
+                    if (slots.tryAcquire(WorkQueue.METRICS)) {
+                      coreHttp.incrementAndGet();
+                      journal.record(now, "client-b", "core", "/repos/o/r", null, 1, 200);
+                    }
+                  });
+            }
+            return null;
+          }));
     }
     futures.add(
-        pool.submit(
-            () -> {
-              start.await();
-              for (int n = 0; n < 30; n++) {
-                queue.claim("search-worker", LEASE, WorkQueue.SEARCH);
-              }
-              return null;
-            }));
+        pool.submit(() -> {
+          start.await();
+          for (int n = 0; n < 30; n++) {
+            queue.claim("search-worker", LEASE, WorkQueue.SEARCH);
+          }
+          return null;
+        }));
     start.countDown();
     for (Future<?> f : futures) {
       f.get(8, TimeUnit.SECONDS);

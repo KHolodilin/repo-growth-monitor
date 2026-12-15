@@ -140,7 +140,8 @@ public final class GitHubRequestLimiter implements CredentialedGitHubRequest.Req
    * Activates a public-bot / anonymous grant already acquired outside {@link #acquire} (TZ §5).
    * Must run inside {@link #withRequest}.
    */
-  public CredentialedGitHubRequest.Permit activatePublicPermit(GitHubPermitAcquirer.Acquired acquired) {
+  public CredentialedGitHubRequest.Permit activatePublicPermit(
+      GitHubPermitAcquirer.Acquired acquired) {
     Objects.requireNonNull(acquired, "acquired");
     assertIdle();
     return activate(acquired.grant(), acquired.local());

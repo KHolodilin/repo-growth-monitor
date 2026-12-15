@@ -234,7 +234,9 @@ public class GitHubBudgetJdbcRepository {
         identity);
   }
 
-  /** @return {@code true} when this call inserted the receipt (first reporter). */
+  /**
+   * @return {@code true} when this call inserted the receipt (first reporter).
+   */
   public boolean insertReceipt(UUID permitId) {
     return jdbc.update(
             "INSERT INTO github_budget_receipt(permit_id) VALUES (?) ON CONFLICT DO NOTHING",

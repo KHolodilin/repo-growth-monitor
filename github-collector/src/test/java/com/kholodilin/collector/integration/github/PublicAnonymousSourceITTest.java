@@ -39,7 +39,8 @@ class PublicAnonymousSourceITTest {
 
   @Test
   void guardAllowsAnonymousForPublicStats() {
-    AccessSourceGuard.assertAllowed(job(TaskType.STATS), Visibility.PUBLIC, SourceKind.ANONYMOUS_REST, true);
+    AccessSourceGuard.assertAllowed(
+        job(TaskType.STATS), Visibility.PUBLIC, SourceKind.ANONYMOUS_REST, true);
   }
 
   @Test

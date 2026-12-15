@@ -137,8 +137,7 @@ class RecoveryDisabledIT extends AbstractPostgresTest {
         payload,
         Timestamp.from(deadline));
     dispatcher.dispatchOne();
-    assertThat(
-            jdbc.queryForObject("SELECT state FROM collector_dispatch LIMIT 1", String.class))
+    assertThat(jdbc.queryForObject("SELECT state FROM collector_dispatch LIMIT 1", String.class))
         .isEqualTo("EXPIRED");
   }
 }

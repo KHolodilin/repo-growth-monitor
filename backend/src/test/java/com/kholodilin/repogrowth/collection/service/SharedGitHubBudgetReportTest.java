@@ -44,10 +44,9 @@ class SharedGitHubBudgetReportTest {
                 CollectorProtocol.VERSION, "c", "r", "1", "t", NOW, NOW, "github:main"));
     TransactionTemplate tx = mock(TransactionTemplate.class);
     when(tx.execute(any()))
-        .thenAnswer(
-            inv ->
-                inv.getArgument(0, org.springframework.transaction.support.TransactionCallback.class)
-                    .doInTransaction(new SimpleTransactionStatus()));
+        .thenAnswer(inv ->
+            inv.getArgument(0, org.springframework.transaction.support.TransactionCallback.class)
+                .doInTransaction(new SimpleTransactionStatus()));
     service =
         new SharedGitHubBudget(
             budgets,
@@ -66,7 +65,8 @@ class SharedGitHubBudgetReportTest {
     when(budgets.lockPermit(permit, "node-a"))
         .thenReturn(
             Optional.of(
-                new PermitRow(permit, "github:main", "node-a", ATTEMPT, "core", NOW.plusSeconds(30))));
+                new PermitRow(
+                    permit, "github:main", "node-a", ATTEMPT, "core", NOW.plusSeconds(30))));
 
     assertThat(service.report("node-a", new Report(permit, 200, 40L, NOW.plusSeconds(3600), null)))
         .isTrue();
@@ -140,7 +140,8 @@ class SharedGitHubBudgetReportTest {
                 new CredentialRequest(CollectorProtocol.VERSION, UUID.randomUUID(), ATTEMPT),
                 "core"));
     assertThat(grant.permitId()).isEqualTo(request);
-    verify(budgets, never()).insertPermit(any(), anyString(), anyString(), any(), anyString(), any());
+    verify(budgets, never())
+        .insertPermit(any(), anyString(), anyString(), any(), anyString(), any());
   }
 
   @Test
@@ -150,7 +151,8 @@ class SharedGitHubBudgetReportTest {
     when(budgets.lockPermit(permit, "node-a"))
         .thenReturn(
             Optional.of(
-                new PermitRow(permit, "github:main", "node-a", ATTEMPT, "core", NOW.plusSeconds(30))));
+                new PermitRow(
+                    permit, "github:main", "node-a", ATTEMPT, "core", NOW.plusSeconds(30))));
     when(budgets.lockBudget("github:main", "core"))
         .thenReturn(new BudgetRow("github:main", "core", 50, NOW.plusSeconds(3600), null, null));
 

@@ -11,7 +11,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 /**
- * IT32-shaped: cancel one shared-read consumer; late owner completion cannot overwrite fresher data.
+ * IT32-shaped: cancel one shared-read consumer; late owner completion cannot overwrite fresher
+ * data.
  */
 class SharedObservationCancelITTest {
 

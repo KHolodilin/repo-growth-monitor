@@ -116,12 +116,13 @@ public final class CollectorAttemptReconciler {
     // Prefer WaitVsStallPolicy: future nextEligible (when present on wire) is HEALTHY_WAIT;
     // lease held with fresh progress is HEALTHY_RUNNING; otherwise STALLED (TZ §8 / IT08).
     Instant nextEligible =
-        status.status() == JobState.RETRY && status.failure() != null && status.failure().retryAt() != null
+        status.status() == JobState.RETRY
+                && status.failure() != null
+                && status.failure().retryAt() != null
             ? status.failure().retryAt()
             : null;
     Verdict verdict =
-        WaitVsStallPolicy.classify(
-            now, progress, nextEligible, deadline, policy.stalledAfter());
+        WaitVsStallPolicy.classify(now, progress, nextEligible, deadline, policy.stalledAfter());
     if (verdict == Verdict.HEALTHY_WAIT || verdict == Verdict.HEALTHY_RUNNING) {
       return new Outcome(false, terminalKnown);
     }

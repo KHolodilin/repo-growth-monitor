@@ -51,7 +51,9 @@ class SharedGitHubBudgetReportIT extends AbstractPostgresTest {
     UUID attempt = UUID.randomUUID();
     Instant leased = Instant.now().plusSeconds(60);
     budgets.insertPermit(permit, IDENTITY, NODE, attempt, "core", leased);
-    assertThat(budget.report(NODE, new Report(permit, 200, 40L, Instant.now().plusSeconds(3600), null)))
+    assertThat(
+            budget.report(
+                NODE, new Report(permit, 200, 40L, Instant.now().plusSeconds(3600), null)))
         .isTrue();
     Long remaining =
         jdbc.queryForObject(

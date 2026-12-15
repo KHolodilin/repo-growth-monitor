@@ -75,8 +75,7 @@ public final class GitHubSourceReader {
     SourceKind chosen = AccessSourcePolicy.select(job.type(), visibility, options);
     // GraphQL forbids anonymous — upgrade to bot when configured, else assigned client.
     if ("/graphql".equals(path) && chosen == SourceKind.ANONYMOUS_REST) {
-      chosen =
-          publicAccess.botConfigured() ? SourceKind.PUBLIC_BOT : SourceKind.ASSIGNED_CLIENT;
+      chosen = publicAccess.botConfigured() ? SourceKind.PUBLIC_BOT : SourceKind.ASSIGNED_CLIENT;
     }
     AccessSourceGuard.assertAllowed(job, visibility, chosen, publicAccess.enabled());
     String resource = resourceFor(path);
@@ -86,13 +85,40 @@ public final class GitHubSourceReader {
     return switch (chosen) {
       case ASSIGNED_CLIENT ->
           assignedFetch(
-              trustedOrigin, job, key, method, path, body, optional, resource, pageKey, conditionalGet);
+              trustedOrigin,
+              job,
+              key,
+              method,
+              path,
+              body,
+              optional,
+              resource,
+              pageKey,
+              conditionalGet);
       case PUBLIC_BOT ->
           publicBotFetch(
-              trustedOrigin, job, key, method, path, body, optional, resource, pageKey, conditionalGet);
+              trustedOrigin,
+              job,
+              key,
+              method,
+              path,
+              body,
+              optional,
+              resource,
+              pageKey,
+              conditionalGet);
       case ANONYMOUS_REST ->
           anonymousFetch(
-              trustedOrigin, job, key, method, path, body, optional, resource, pageKey, conditionalGet);
+              trustedOrigin,
+              job,
+              key,
+              method,
+              path,
+              body,
+              optional,
+              resource,
+              pageKey,
+              conditionalGet);
     };
   }
 
@@ -116,8 +142,7 @@ public final class GitHubSourceReader {
                 origin,
                 job,
                 token ->
-                    exchange(
-                        token, method, path, body, key, optional, pageKey, conditionalGet)));
+                    exchange(token, method, path, body, key, optional, pageKey, conditionalGet)));
   }
 
   private JsonNode publicBotFetch(
@@ -167,8 +192,7 @@ public final class GitHubSourceReader {
       throw new GitHubSourceUnavailableException();
     }
     String identity = QuotaIdentityPolicy.forAnonymousEgress(publicAccess.anonymousEgressGroup());
-    GitHubQuotaKey quota =
-        new GitHubQuotaKey(origin, GitHubPermitAcquirer.ANONYMOUS_REF, identity);
+    GitHubQuotaKey quota = new GitHubQuotaKey(origin, GitHubPermitAcquirer.ANONYMOUS_REF, identity);
     return limiter.withRequest(
         origin,
         job,
@@ -221,32 +245,31 @@ public final class GitHubSourceReader {
         client
             .method(HttpMethod.valueOf(method))
             .uri(URI.create(properties.apiBaseUrl().toString().replaceAll("/+$", "") + path))
-            .headers(
-                h -> {
-                  if (token != null && !token.isBlank()) {
-                    h.setBearerAuth(token);
-                  }
-                  h.set(HttpHeaders.ACCEPT, GitHubHttp.ACCEPT_JSON);
-                  h.set(GitHubHttp.API_VERSION_HEADER, GitHubHttp.API_VERSION);
-                  validators.ifPresent(
-                      v -> {
-                        if (v.etag() != null) {
-                          h.set(HttpHeaders.IF_NONE_MATCH, v.etag());
-                        }
-                        if (v.lastModified() != null) {
-                          h.set(HttpHeaders.IF_MODIFIED_SINCE, v.lastModified());
-                        }
-                      });
-                })
+            .headers(h -> {
+              if (token != null && !token.isBlank()) {
+                h.setBearerAuth(token);
+              }
+              h.set(HttpHeaders.ACCEPT, GitHubHttp.ACCEPT_JSON);
+              h.set(GitHubHttp.API_VERSION_HEADER, GitHubHttp.API_VERSION);
+              validators.ifPresent(v -> {
+                if (v.etag() != null) {
+                  h.set(HttpHeaders.IF_NONE_MATCH, v.etag());
+                }
+                if (v.lastModified() != null) {
+                  h.set(HttpHeaders.IF_MODIFIED_SINCE, v.lastModified());
+                }
+              });
+            })
             .contentType(MediaType.APPLICATION_JSON);
     if (body != null) {
       request.body(body);
     }
-    return request.exchange(
-        (sent, response) -> conditional.read(pageKey, response, key, optional));
+    return request.exchange((sent, response) -> conditional.read(pageKey, response, key, optional));
   }
 
-  /** Confirmed public scope when Collect parameters mark publicOnly (search/topics/public repos). */
+  /**
+   * Confirmed public scope when Collect parameters mark publicOnly (search/topics/public repos).
+   */
   static Visibility visibilityOf(JobRequest job) {
     if (job.parameters() != null && job.parameters().publicOnly()) {
       return Visibility.PUBLIC;
@@ -256,9 +279,7 @@ public final class GitHubSourceReader {
 
   private static String scopePrefix(String origin, JobRequest job, SourceKind source) {
     String context =
-        job.authorization() == null
-            ? "legacy"
-            : String.valueOf(job.authorization().context());
+        job.authorization() == null ? "legacy" : String.valueOf(job.authorization().context());
     String credential =
         switch (source) {
           case PUBLIC_BOT -> GitHubPermitAcquirer.PUBLIC_BOT_REF;
@@ -268,8 +289,7 @@ public final class GitHubSourceReader {
                   ? "legacy"
                   : String.valueOf(job.authorization().credentialRef());
         };
-    String target =
-        job.repository() == null ? "none" : String.valueOf(job.repository().githubId());
+    String target = job.repository() == null ? "none" : String.valueOf(job.repository().githubId());
     String generation =
         job.authorization() == null || job.authorization().context() == null
             ? "0"

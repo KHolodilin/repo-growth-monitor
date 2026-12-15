@@ -18,8 +18,8 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * IT06-shaped: status by attempt is 404-equivalent before acceptance; after accept the assignment is
- * visible and replay does not create a second collector job.
+ * IT06-shaped: status by attempt is 404-equivalent before acceptance; after accept the assignment
+ * is visible and replay does not create a second collector job.
  */
 class CollectorRecovery404ITTest {
   private final ApplicationContextRunner runner =

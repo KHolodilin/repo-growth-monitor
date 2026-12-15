@@ -1,20 +1,20 @@
 package com.kholodilin.collector.service.collection;
 
 import static org.assertj.core.api.Assertions.assertThat;
+
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.Parameters;
 import com.kholodilin.collector.contracts.CollectorProtocol.RepositoryTarget;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
+import com.kholodilin.collector.integration.github.ContentObservationMapping;
 import com.kholodilin.collector.integration.github.GitHubObservationMapper;
 import com.kholodilin.collector.integration.github.IssuePullObservationMapping;
-import com.kholodilin.collector.integration.github.ContentObservationMapping;
 import com.kholodilin.collector.integration.github.RepositoryObservationMapping;
 import com.kholodilin.collector.integration.github.TrafficSearchObservationMapping;
 import com.kholodilin.collector.model.github.SearchObservation;
 import com.kholodilin.collector.util.SearchCompleteness;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;

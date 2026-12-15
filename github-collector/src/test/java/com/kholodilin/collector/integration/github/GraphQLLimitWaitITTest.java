@@ -32,10 +32,7 @@ class GraphQLLimitWaitITTest {
     assertThat(permit.remaining).isZero();
     Instant earliest =
         com.kholodilin.collector.util.GitHubBanWindow.earliestSend(
-            clock.instant(),
-            permit.reset,
-            Duration.ofSeconds(90),
-            Duration.ofSeconds(2));
+            clock.instant(), permit.reset, Duration.ofSeconds(90), Duration.ofSeconds(2));
     assertThat(permit.retry).isEqualTo(earliest);
     GitHubSimulatorJournal journal = new GitHubSimulatorJournal();
     journal.record(clock.instant(), "node-a", "graphql", "/graphql", null, 0, 200);

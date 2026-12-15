@@ -98,8 +98,7 @@ public class CollectionStatusService {
       Map<Long, List<AdminCollectionTask>> activeByRepo) {
     CollectionRun run = runByRepo.get(repository.id());
     boolean active = !requests.activeRequest(repository.id()).isEmpty();
-    List<AdminCollectionTask> activeTasks =
-        activeByRepo.getOrDefault(repository.id(), List.of());
+    List<AdminCollectionTask> activeTasks = activeByRepo.getOrDefault(repository.id(), List.of());
     List<JobStatus> jobStatuses =
         active && !activeTasks.isEmpty()
             ? mapActiveTasks(activeTasks)
@@ -114,12 +113,11 @@ public class CollectionStatusService {
 
   private static List<JobStatus> mapActiveTasks(List<AdminCollectionTask> activeTasks) {
     return activeTasks.stream()
-        .map(
-            task ->
-                new JobStatus(
-                    AdminCollectionJobMapping.jobType(task.taskType()),
-                    AdminCollectionJobMapping.status(task.state()),
-                    null))
+        .map(task ->
+            new JobStatus(
+                AdminCollectionJobMapping.jobType(task.taskType()),
+                AdminCollectionJobMapping.status(task.state()),
+                null))
         .toList();
   }
 
@@ -175,11 +173,10 @@ public class CollectionStatusService {
             .anyMatch(j -> "FAILED".equals(j.status()) || "CANCELLED".equals(j.status()));
     boolean anyOpen =
         jobStatuses.stream()
-            .anyMatch(
-                j ->
-                    !"SUCCESS".equals(j.status())
-                        && !"FAILED".equals(j.status())
-                        && !"CANCELLED".equals(j.status()));
+            .anyMatch(j ->
+                !"SUCCESS".equals(j.status())
+                    && !"FAILED".equals(j.status())
+                    && !"CANCELLED".equals(j.status()));
     return anySuccess && (anyFailed || anyOpen) && !activeTasks.isEmpty();
   }
 
@@ -196,7 +193,8 @@ public class CollectionStatusService {
         if (done) {
           baseDone++;
         }
-      } else if (SEARCH_TOPIC_TYPES.contains(mapped) || SEARCH_TOPIC_TYPES.contains(task.taskType())) {
+      } else if (SEARCH_TOPIC_TYPES.contains(mapped)
+          || SEARCH_TOPIC_TYPES.contains(task.taskType())) {
         searchTotal++;
         if (done) {
           searchDone++;
@@ -236,7 +234,8 @@ public class CollectionStatusService {
       String collectionStatus,
       List<JobStatus> jobs,
       ProgressSplit progress) {
-    public RepositoryStatus(long id, String fullName, String collectionStatus, List<JobStatus> jobs) {
+    public RepositoryStatus(
+        long id, String fullName, String collectionStatus, List<JobStatus> jobs) {
       this(id, fullName, collectionStatus, jobs, new ProgressSplit(0, 0, 0, 0));
     }
   }

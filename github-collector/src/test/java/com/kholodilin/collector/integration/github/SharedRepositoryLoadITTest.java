@@ -31,8 +31,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * IT28-shaped: parallel STATS-shaped collectors on two nodes coalesce into one GraphQL batch for the
- * same repository scope and yield independent correct observations.
+ * IT28-shaped: parallel STATS-shaped collectors on two nodes coalesce into one GraphQL batch for
+ * the same repository scope and yield independent correct observations.
  */
 class SharedRepositoryLoadITTest {
   private GraphQLRepositoryBatchCoordinator coordinator;
@@ -50,17 +50,17 @@ class SharedRepositoryLoadITTest {
     AssignedGithubClient rest = mock(AssignedGithubClient.class);
     AtomicInteger fetches = new AtomicInteger();
     when(batch.fetchOutcome(eq("rgm"), any(JobRequest.class), anyList()))
-        .thenAnswer(
-            inv -> {
-              fetches.incrementAndGet();
-              @SuppressWarnings("unchecked")
-              List<Target> targets = inv.getArgument(2);
-              java.util.LinkedHashMap<String, RepositoryObservation> out = new java.util.LinkedHashMap<>();
-              for (Target t : targets) {
-                out.put(t.alias(), observation(t.owner() + "/" + t.name()));
-              }
-              return new GraphQLRepositoryBatchClient.BatchOutcome(Map.copyOf(out), Map.of());
-            });
+        .thenAnswer(inv -> {
+          fetches.incrementAndGet();
+          @SuppressWarnings("unchecked")
+          List<Target> targets = inv.getArgument(2);
+          java.util.LinkedHashMap<String, RepositoryObservation> out =
+              new java.util.LinkedHashMap<>();
+          for (Target t : targets) {
+            out.put(t.alias(), observation(t.owner() + "/" + t.name()));
+          }
+          return new GraphQLRepositoryBatchClient.BatchOutcome(Map.copyOf(out), Map.of());
+        });
     coordinator = new GraphQLRepositoryBatchCoordinator(batch, rest, Duration.ofMillis(40), true);
     GitHubSimulatorJournal journal = new GitHubSimulatorJournal();
     Instant t0 = Instant.parse("2026-06-01T12:00:00Z");

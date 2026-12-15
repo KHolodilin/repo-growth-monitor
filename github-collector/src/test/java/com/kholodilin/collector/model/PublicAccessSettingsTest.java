@@ -36,8 +36,7 @@ class PublicAccessSettingsTest {
 
   @Test
   void requireBotFieldsWhenConfigured() {
-    PublicAccessSettings s =
-        new PublicAccessSettings(true, "tok", "github:user:7", false, null);
+    PublicAccessSettings s = new PublicAccessSettings(true, "tok", "github:user:7", false, null);
     assertThat(s.requireBotToken()).isEqualTo("tok");
     assertThat(s.requireBotQuotaIdentity()).isEqualTo("github:user:7");
     assertThat(s.anonymousEgressGroup()).isEqualTo("default");

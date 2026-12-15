@@ -146,8 +146,7 @@ class GitHubSourceReaderTest {
             com.kholodilin.collector.configuration.NoRedirectRestClient.create(
                 credentials.connectTimeout(), credentials.readTimeout()));
     var acquirer = new GitHubPermitAcquirer(pacer, budget, execution, clock);
-    var limiter =
-        new GitHubRequestLimiter(acquirer, new GitHubRateLimitObserver(clock), budget);
+    var limiter = new GitHubRequestLimiter(acquirer, new GitHubRateLimitObserver(clock), budget);
     var projector = new GitHubJsonProjector(json);
     var exchange =
         new GitHubResponseExchange(execution, json, projector, limiter, Clock.systemUTC());
@@ -315,7 +314,8 @@ class GitHubSourceReaderTest {
           assertThat(exchange.getRequestHeaders().getFirst("If-None-Match")).isNull();
           respond(exchange, 200, "{\"data\":{}}");
         };
-    reader.fetch("rgm", job, "repository-metrics-batch", "POST", "/graphql", "{\"query\":\"q\"}", false);
+    reader.fetch(
+        "rgm", job, "repository-metrics-batch", "POST", "/graphql", "{\"query\":\"q\"}", false);
     assertThat(calls.get()).isEqualTo(1);
     assertThat(resources).containsExactly("graphql");
   }

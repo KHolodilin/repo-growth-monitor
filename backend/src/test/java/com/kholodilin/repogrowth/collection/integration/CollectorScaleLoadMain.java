@@ -254,7 +254,8 @@ public final class CollectorScaleLoadMain {
       } else if (token != null && !token.isBlank()) {
         builder.header("Authorization", "Bearer " + token);
       }
-      HttpResponse<String> response = client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+      HttpResponse<String> response =
+          client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
       if (response.statusCode() >= 200 && response.statusCode() < 300) {
         return response.body();
       }
@@ -300,10 +301,7 @@ public final class CollectorScaleLoadMain {
       URI base = URI.create(stand.endsWith("/") ? stand : stand + "/");
       for (String path : List.of("actuator/health", "login")) {
         HttpRequest request =
-            HttpRequest.newBuilder(base.resolve(path))
-                .timeout(Duration.ofSeconds(5))
-                .GET()
-                .build();
+            HttpRequest.newBuilder(base.resolve(path)).timeout(Duration.ofSeconds(5)).GET().build();
         HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() >= 200 && response.statusCode() < 400) {
           return true;

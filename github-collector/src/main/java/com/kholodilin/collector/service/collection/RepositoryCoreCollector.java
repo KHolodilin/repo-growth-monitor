@@ -51,10 +51,7 @@ public final class RepositoryCoreCollector {
       CollectionContext context, String origin, JobRequest job, CollectionDraft draft) {
     RepositoryObservation remote =
         checkpoint.get(
-            context,
-            "repository",
-            RepositoryObservation.class,
-            () -> loadRepository(origin, job));
+            context, "repository", RepositoryObservation.class, () -> loadRepository(origin, job));
     draft.repository = remote;
     draft.metrics.put(Metric.STARS, remote.stars());
     draft.metrics.put(Metric.FORKS, remote.forks());
@@ -121,17 +118,13 @@ public final class RepositoryCoreCollector {
             ? "legacy"
             : job.authorization().context() + "/" + job.authorization().credentialRef();
     String githubId =
-        job.repository() == null ? "unknown" : Objects.toString(job.repository().githubId(), "unknown");
+        job.repository() == null
+            ? "unknown"
+            : Objects.toString(job.repository().githubId(), "unknown");
     Key key =
-        new Key(
-            "repository",
-            "api.github.com",
-            githubId,
-            "repository-v1",
-            access,
-            "rv1",
-            "vg1");
-    return sharedObservations.joinOrLoad(key, RepositoryObservation.class, () -> fetchRepository(origin, job));
+        new Key("repository", "api.github.com", githubId, "repository-v1", access, "rv1", "vg1");
+    return sharedObservations.joinOrLoad(
+        key, RepositoryObservation.class, () -> fetchRepository(origin, job));
   }
 
   private RepositoryObservation fetchRepository(String origin, JobRequest job) {

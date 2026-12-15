@@ -18,7 +18,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * IT09-shaped: overdue READY/RETRY dispatches expire while a future-deadline READY neighbor remains.
+ * IT09-shaped: overdue READY/RETRY dispatches expire while a future-deadline READY neighbor
+ * remains.
  */
 @SpringBootTest(
     properties = {
@@ -82,8 +83,7 @@ class DispatchExpiryMixedIT extends AbstractPostgresTest {
           attemptId,
           taskPk,
           nodeId);
-      Instant deadline =
-          i == 7 ? Instant.now().plusSeconds(3600) : Instant.now().minusSeconds(60);
+      Instant deadline = i == 7 ? Instant.now().plusSeconds(3600) : Instant.now().minusSeconds(60);
       String payload =
           json.writeValueAsString(
               new JobRequest(
@@ -119,8 +119,7 @@ class DispatchExpiryMixedIT extends AbstractPostgresTest {
     long expired =
         jdbc.queryForObject(
             "SELECT count(*) FROM collector_dispatch WHERE state='EXPIRED'", Long.class);
-    long total =
-        jdbc.queryForObject("SELECT count(*) FROM collector_dispatch", Long.class);
+    long total = jdbc.queryForObject("SELECT count(*) FROM collector_dispatch", Long.class);
     assertThat(expired).isGreaterThanOrEqualTo(7);
     assertThat(expired).isLessThan(total);
   }

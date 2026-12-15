@@ -22,7 +22,8 @@ public final class AccessSourcePolicy {
   }
 
   /** Runtime capabilities used when choosing between bot and anonymous. */
-  public record Options(boolean publicSourcesEnabled, boolean botConfigured, boolean anonymousEnabled) {
+  public record Options(
+      boolean publicSourcesEnabled, boolean botConfigured, boolean anonymousEnabled) {
     public Options {
       // compact
     }

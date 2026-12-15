@@ -27,24 +27,20 @@ class WaitVsStallITTest {
     CountDownLatch start = new CountDownLatch(1);
     List<Verdict> verdicts = new ArrayList<>();
 
-    pool.submit(
-        () -> {
-          start.await();
-          Verdict v =
-              WaitVsStallPolicy.classify(
-                  NOW, NOW.minusSeconds(120), NOW.plusSeconds(90), null, STALL);
-          verdicts.add(v);
-          return null;
-        });
-    pool.submit(
-        () -> {
-          start.await();
-          Verdict v =
-              WaitVsStallPolicy.classify(
-                  NOW, NOW.minusSeconds(60), null, NOW.plusSeconds(20), STALL);
-          verdicts.add(v);
-          return null;
-        });
+    pool.submit(() -> {
+      start.await();
+      Verdict v =
+          WaitVsStallPolicy.classify(NOW, NOW.minusSeconds(120), NOW.plusSeconds(90), null, STALL);
+      verdicts.add(v);
+      return null;
+    });
+    pool.submit(() -> {
+      start.await();
+      Verdict v =
+          WaitVsStallPolicy.classify(NOW, NOW.minusSeconds(60), null, NOW.plusSeconds(20), STALL);
+      verdicts.add(v);
+      return null;
+    });
 
     start.countDown();
     pool.shutdown();

@@ -48,7 +48,8 @@ class ConditionalGetITTest {
     cache.invalidate(ConditionalGetPolicy.pageKey("/repos/o/r/contributors", 2));
     assertThat(cache.find(ConditionalGetPolicy.pageKey("/repos/o/r/contributors", 1))).isPresent();
     assertThat(cache.find(ConditionalGetPolicy.pageKey("/repos/o/r/contributors", 2))).isEmpty();
-    assertThat(conditional.validatorsFor(ConditionalGetPolicy.pageKey("/repos/o/r/contributors", 1)))
+    assertThat(
+            conditional.validatorsFor(ConditionalGetPolicy.pageKey("/repos/o/r/contributors", 1)))
         .isPresent();
   }
 }

@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.kholodilin.collector.configuration.CollectorMemoryConfiguration;
 import com.kholodilin.collector.configuration.CollectorModuleConfiguration;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobAccepted;
-import com.kholodilin.collector.contracts.CollectorProtocol.JobState;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.Parameters;
 import com.kholodilin.collector.contracts.CollectorProtocol.RepositoryTarget;
@@ -62,9 +61,7 @@ class DispatchAcceptIdempotencyITTest {
       try {
         List<Future<JobAccepted>> tasks =
             java.util.stream.IntStream.range(0, 8)
-                .mapToObj(
-                    i ->
-                        pool.submit(() -> service.accept("rgm", attempt.toString(), body)))
+                .mapToObj(i -> pool.submit(() -> service.accept("rgm", attempt.toString(), body)))
                 .toList();
         UUID first = tasks.getFirst().get(5, TimeUnit.SECONDS).collectorJobId();
         for (Future<JobAccepted> future : tasks) {

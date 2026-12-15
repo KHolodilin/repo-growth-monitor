@@ -53,7 +53,8 @@ class GraphQLRepositoryBatchCoordinatorTest {
           fetches.incrementAndGet();
           @SuppressWarnings("unchecked")
           List<GraphQLRepositoryBatchQuery.Target> targets = inv.getArgument(2);
-          java.util.LinkedHashMap<String, RepositoryObservation> out = new java.util.LinkedHashMap<>();
+          java.util.LinkedHashMap<String, RepositoryObservation> out =
+              new java.util.LinkedHashMap<>();
           for (int i = 0; i < targets.size(); i++) {
             GraphQLRepositoryBatchQuery.Target t = targets.get(i);
             out.put(t.alias(), observation(t.owner() + "/" + t.name(), i + 1L));
@@ -90,7 +91,8 @@ class GraphQLRepositoryBatchCoordinatorTest {
   void terminalFailureClassifierMapsMessages() {
     assertThat(GraphQLRepositoryBatchCoordinator.terminalFailure("FORBIDDEN"))
         .isInstanceOf(com.kholodilin.collector.model.GitHubPermissionDeniedException.class);
-    assertThat(GraphQLRepositoryBatchCoordinator.terminalFailure("could not resolve to a Repository"))
+    assertThat(
+            GraphQLRepositoryBatchCoordinator.terminalFailure("could not resolve to a Repository"))
         .isInstanceOf(com.kholodilin.collector.model.GitHubNotFoundException.class);
     assertThat(GraphQLRepositoryBatchCoordinator.terminalFailure("NOT FOUND"))
         .isInstanceOf(com.kholodilin.collector.model.GitHubNotFoundException.class);
@@ -104,51 +106,46 @@ class GraphQLRepositoryBatchCoordinatorTest {
     AssignedGithubClient rest = mock(AssignedGithubClient.class);
     AtomicInteger fetches = new AtomicInteger();
     when(batch.fetchOutcome(eq("rgm"), any(JobRequest.class), anyList()))
-        .thenAnswer(
-            inv -> {
-              int n = fetches.incrementAndGet();
-              @SuppressWarnings("unchecked")
-              List<GraphQLRepositoryBatchQuery.Target> targets = inv.getArgument(2);
-              java.util.LinkedHashMap<String, RepositoryObservation> obs =
-                  new java.util.LinkedHashMap<>();
-              java.util.LinkedHashMap<String, String> errors = new java.util.LinkedHashMap<>();
-              for (GraphQLRepositoryBatchQuery.Target t : targets) {
-                if ("two".equals(t.name())) {
-                  errors.put(t.alias(), "FORBIDDEN");
-                } else if ("three".equals(t.name())) {
-                  if (n == 1) {
-                    errors.put(t.alias(), "rate limit exceeded");
-                  } else {
-                    obs.put(t.alias(), observation(t.owner() + "/" + t.name(), 3L));
-                  }
-                } else {
-                  obs.put(t.alias(), observation(t.owner() + "/" + t.name(), 1L));
-                }
+        .thenAnswer(inv -> {
+          int n = fetches.incrementAndGet();
+          @SuppressWarnings("unchecked")
+          List<GraphQLRepositoryBatchQuery.Target> targets = inv.getArgument(2);
+          java.util.LinkedHashMap<String, RepositoryObservation> obs =
+              new java.util.LinkedHashMap<>();
+          java.util.LinkedHashMap<String, String> errors = new java.util.LinkedHashMap<>();
+          for (GraphQLRepositoryBatchQuery.Target t : targets) {
+            if ("two".equals(t.name())) {
+              errors.put(t.alias(), "FORBIDDEN");
+            } else if ("three".equals(t.name())) {
+              if (n == 1) {
+                errors.put(t.alias(), "rate limit exceeded");
+              } else {
+                obs.put(t.alias(), observation(t.owner() + "/" + t.name(), 3L));
               }
-              return new GraphQLRepositoryBatchClient.BatchOutcome(
-                  Map.copyOf(obs), Map.copyOf(errors));
-            });
+            } else {
+              obs.put(t.alias(), observation(t.owner() + "/" + t.name(), 1L));
+            }
+          }
+          return new GraphQLRepositoryBatchClient.BatchOutcome(Map.copyOf(obs), Map.copyOf(errors));
+        });
     coordinator = new GraphQLRepositoryBatchCoordinator(batch, rest, Duration.ofMillis(40), true);
     ExecutorService pool = Executors.newFixedThreadPool(3);
     CountDownLatch start = new CountDownLatch(1);
     Future<RepositoryObservation> ok =
-        pool.submit(
-            () -> {
-              start.await();
-              return coordinator.repository("rgm", job("a", "one"));
-            });
+        pool.submit(() -> {
+          start.await();
+          return coordinator.repository("rgm", job("a", "one"));
+        });
     Future<RepositoryObservation> denied =
-        pool.submit(
-            () -> {
-              start.await();
-              return coordinator.repository("rgm", job("b", "two"));
-            });
+        pool.submit(() -> {
+          start.await();
+          return coordinator.repository("rgm", job("b", "two"));
+        });
     Future<RepositoryObservation> slow =
-        pool.submit(
-            () -> {
-              start.await();
-              return coordinator.repository("rgm", job("c", "three"));
-            });
+        pool.submit(() -> {
+          start.await();
+          return coordinator.repository("rgm", job("c", "three"));
+        });
     start.countDown();
     assertThat(ok.get(5, TimeUnit.SECONDS).fullName()).isEqualTo("a/one");
     assertThat(slow.get(5, TimeUnit.SECONDS).fullName()).isEqualTo("c/three");
@@ -166,16 +163,15 @@ class GraphQLRepositoryBatchCoordinatorTest {
     RepositoryObservation fromRest = observation("a/one", 99L);
     when(rest.repository(eq("rgm"), any(JobRequest.class))).thenReturn(fromRest);
     when(batch.fetchOutcome(eq("rgm"), any(JobRequest.class), anyList()))
-        .thenAnswer(
-            inv -> {
-              @SuppressWarnings("unchecked")
-              List<GraphQLRepositoryBatchQuery.Target> targets = inv.getArgument(2);
-              java.util.LinkedHashMap<String, String> errors = new java.util.LinkedHashMap<>();
-              for (GraphQLRepositoryBatchQuery.Target t : targets) {
-                errors.put(t.alias(), "rate limit exceeded");
-              }
-              return new GraphQLRepositoryBatchClient.BatchOutcome(Map.of(), Map.copyOf(errors));
-            })
+        .thenAnswer(inv -> {
+          @SuppressWarnings("unchecked")
+          List<GraphQLRepositoryBatchQuery.Target> targets = inv.getArgument(2);
+          java.util.LinkedHashMap<String, String> errors = new java.util.LinkedHashMap<>();
+          for (GraphQLRepositoryBatchQuery.Target t : targets) {
+            errors.put(t.alias(), "rate limit exceeded");
+          }
+          return new GraphQLRepositoryBatchClient.BatchOutcome(Map.of(), Map.copyOf(errors));
+        })
         .thenAnswer(inv -> new GraphQLRepositoryBatchClient.BatchOutcome(Map.of(), Map.of()));
     coordinator = new GraphQLRepositoryBatchCoordinator(batch, rest, Duration.ofMillis(20), true);
     assertThat(coordinator.repository("rgm", job("a", "one"))).isSameAs(fromRest);
@@ -200,14 +196,12 @@ class GraphQLRepositoryBatchCoordinatorTest {
     GraphQLRepositoryBatchClient batch = mock(GraphQLRepositoryBatchClient.class);
     AssignedGithubClient rest = mock(AssignedGithubClient.class);
     when(batch.fetchOutcome(eq("rgm"), any(JobRequest.class), anyList()))
-        .thenAnswer(
-            inv -> {
-              @SuppressWarnings("unchecked")
-              List<GraphQLRepositoryBatchQuery.Target> targets = inv.getArgument(2);
-              return new GraphQLRepositoryBatchClient.BatchOutcome(
-                  Map.of(),
-                  Map.of(targets.getFirst().alias(), "could not resolve to a Repository"));
-            });
+        .thenAnswer(inv -> {
+          @SuppressWarnings("unchecked")
+          List<GraphQLRepositoryBatchQuery.Target> targets = inv.getArgument(2);
+          return new GraphQLRepositoryBatchClient.BatchOutcome(
+              Map.of(), Map.of(targets.getFirst().alias(), "could not resolve to a Repository"));
+        });
     coordinator = new GraphQLRepositoryBatchCoordinator(batch, rest, Duration.ofMillis(20), true);
     assertThatThrownBy(() -> coordinator.repository("rgm", job("a", "one")))
         .isInstanceOf(com.kholodilin.collector.model.GitHubNotFoundException.class);

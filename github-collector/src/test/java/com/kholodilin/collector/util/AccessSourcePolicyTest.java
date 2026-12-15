@@ -42,17 +42,13 @@ class AccessSourcePolicyTest {
 
   @Test
   void selectPrefersBotThenAnonymous() {
-    var bot =
-        new AccessSourcePolicy.Options(true, true, true);
-    var anonOnly =
-        new AccessSourcePolicy.Options(true, false, true);
+    var bot = new AccessSourcePolicy.Options(true, true, true);
+    var anonOnly = new AccessSourcePolicy.Options(true, false, true);
     assertThat(AccessSourcePolicy.select(TaskType.STATS, Visibility.PUBLIC, bot))
         .isEqualTo(SourceKind.PUBLIC_BOT);
     assertThat(AccessSourcePolicy.select(TaskType.STATS, Visibility.PUBLIC, anonOnly))
         .isEqualTo(SourceKind.ANONYMOUS_REST);
-    assertThat(
-            AccessSourcePolicy.select(
-                TaskType.TRAFFIC, Visibility.PUBLIC, bot))
+    assertThat(AccessSourcePolicy.select(TaskType.TRAFFIC, Visibility.PUBLIC, bot))
         .isEqualTo(SourceKind.ASSIGNED_CLIENT);
   }
 }

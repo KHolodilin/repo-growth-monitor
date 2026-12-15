@@ -470,7 +470,10 @@ public class CollectionRequestCreation {
   private void appendDefaultWork(
       long request, long repositoryId, LocalDate date, LocalDate requestDate) {
     boolean knownPublic =
-        requests.repositoryWithOwner(repositoryId).map(RepositoryWithOwner::knownPublic).orElse(false);
+        requests
+            .repositoryWithOwner(repositoryId)
+            .map(RepositoryWithOwner::knownPublic)
+            .orElse(false);
     for (var spec : defaultSpecs(repositoryId, date, requestDate, knownPublic))
       append(request, repositoryId, spec, spec.dateOr(date));
   }

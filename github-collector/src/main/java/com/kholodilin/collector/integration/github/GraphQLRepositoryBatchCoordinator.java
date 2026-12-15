@@ -145,17 +145,14 @@ public final class GraphQLRepositoryBatchCoordinator implements DisposableBean {
       if (!retryAliases.isEmpty()) {
         List<Target> retryTargets =
             targets.stream().filter(t -> retryAliases.contains(t.alias())).toList();
-        BatchOutcome second =
-            batch.fetchOutcome(bucket.origin(), bucket.permitJob(), retryTargets);
+        BatchOutcome second = batch.fetchOutcome(bucket.origin(), bucket.permitJob(), retryTargets);
         completeSuccesses(byAlias, second.observations());
         failTerminal(byAlias, second.errorsByAlias());
         for (String alias : retryAliases) {
           Waiter waiter = byAlias.get(alias);
           if (waiter != null && !waiter.future().isDone()) {
             // Transient alias still missing after one isolated retry — REST for that job only.
-            waiter
-                .future()
-                .complete(rest.repository(bucket.origin(), waiter.job()));
+            waiter.future().complete(rest.repository(bucket.origin(), waiter.job()));
           }
         }
       }

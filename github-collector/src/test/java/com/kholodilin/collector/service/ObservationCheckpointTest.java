@@ -194,8 +194,7 @@ class ObservationCheckpointTest {
     checkpoint.get(context, "repository", RepositoryObservation.class, () -> observation(2));
     now.set(now.get().plus(Duration.ofMinutes(5)));
     RepositoryObservation reused =
-        checkpoint.get(
-            context, "repository", RepositoryObservation.class, () -> observation(99));
+        checkpoint.get(context, "repository", RepositoryObservation.class, () -> observation(99));
     assertThat(reused.stars()).isEqualTo(2);
     assertThat(store.find(7, "repository")).isPresent();
   }

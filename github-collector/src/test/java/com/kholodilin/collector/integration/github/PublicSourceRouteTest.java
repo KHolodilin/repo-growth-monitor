@@ -4,10 +4,8 @@ import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -35,8 +33,6 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 /** Exercises PUBLIC_BOT and ANONYMOUS_REST HTTP routes in {@link GitHubSourceReader} (TZ §5). */
 class PublicSourceRouteTest {
@@ -54,12 +50,11 @@ class PublicSourceRouteTest {
     requests = mock(CredentialedGitHubRequest.class);
     clock = Clock.fixed(Instant.parse("2026-06-01T12:00:00Z"), ZoneOffset.UTC);
     when(limiter.withRequest(anyString(), any(), anyString(), any()))
-        .thenAnswer(
-            inv -> {
-              @SuppressWarnings("unchecked")
-              Supplier<Object> work = inv.getArgument(3);
-              return work.get();
-            });
+        .thenAnswer(inv -> {
+          @SuppressWarnings("unchecked")
+          Supplier<Object> work = inv.getArgument(3);
+          return work.get();
+        });
   }
 
   @Test
@@ -116,22 +111,14 @@ class PublicSourceRouteTest {
 
   @Test
   void graphqlAnonymousUpgradesToAssignedWhenBotMissing() {
-    PublicAccessSettings publicAccess =
-        new PublicAccessSettings(true, null, null, true, "default");
+    PublicAccessSettings publicAccess = new PublicAccessSettings(true, null, null, true, "default");
     GitHubSourceReader reader = reader(publicAccess);
     when(requests.execute(anyString(), any(), any()))
         .thenThrow(new GitHubSourceUnavailableException());
 
-    assertThatThrownBy(
-            () ->
-                reader.fetch(
-                    "rgm",
-                    publicJob(TaskType.STATS),
-                    "batch",
-                    "POST",
-                    "/graphql",
-                    "{}",
-                    false))
+    assertThatThrownBy(() ->
+            reader.fetch(
+                "rgm", publicJob(TaskType.STATS), "batch", "POST", "/graphql", "{}", false))
         .isInstanceOf(GitHubSourceUnavailableException.class);
 
     verify(requests).execute(eq("rgm"), any(), any());
@@ -145,16 +132,8 @@ class PublicSourceRouteTest {
     when(requests.execute(anyString(), any(), any()))
         .thenThrow(new GitHubSourceUnavailableException());
 
-    assertThatThrownBy(
-            () ->
-                reader.fetch(
-                    "rgm",
-                    privateJob(TaskType.STATS),
-                    "k",
-                    "GET",
-                    "/repos/o/r",
-                    null,
-                    false))
+    assertThatThrownBy(() ->
+            reader.fetch("rgm", privateJob(TaskType.STATS), "k", "GET", "/repos/o/r", null, false))
         .isInstanceOf(GitHubSourceUnavailableException.class);
 
     verify(requests).execute(eq("rgm"), any(), any());
@@ -162,7 +141,8 @@ class PublicSourceRouteTest {
 
   @Test
   void visibilityOfUsesPublicOnlyFlag() {
-    assertThat(GitHubSourceReader.visibilityOf(publicJob(TaskType.STATS)).name()).isEqualTo("PUBLIC");
+    assertThat(GitHubSourceReader.visibilityOf(publicJob(TaskType.STATS)).name())
+        .isEqualTo("PUBLIC");
     assertThat(GitHubSourceReader.visibilityOf(privateJob(TaskType.STATS)).name())
         .isEqualTo("UNKNOWN");
   }
@@ -185,8 +165,7 @@ class PublicSourceRouteTest {
             "rgm-results",
             Instant.parse("2020-01-01T00:00:00Z"),
             new AuthorizationScope("ctx", "main"));
-    assertThatThrownBy(
-            () -> reader.fetch("rgm", expired, "k", "GET", "/repos/o/r", null, false))
+    assertThatThrownBy(() -> reader.fetch("rgm", expired, "k", "GET", "/repos/o/r", null, false))
         .isInstanceOf(GitHubSourceUnavailableException.class);
   }
 
@@ -196,14 +175,13 @@ class PublicSourceRouteTest {
         reader(new PublicAccessSettings(true, null, null, false, "default"));
     // Policy selects PUBLIC_BOT when enabled+botConfigured; without bot, select may pick assigned.
     // Force via enabled + botConfigured false + publicOnly + anonymous off → assigned or fail.
-    // Cover require path: enable anonymous off, bot token missing but identity set is invalid at ctor.
+    // Cover require path: enable anonymous off, bot token missing but identity set is invalid at
+    // ctor.
     // Direct: enabled with only anonymous false stays assigned when bot not configured.
     when(requests.execute(anyString(), any(), any()))
         .thenThrow(new GitHubSourceUnavailableException());
-    assertThatThrownBy(
-            () ->
-                reader.fetch(
-                    "rgm", publicJob(TaskType.STATS), "k", "GET", "/repos/o/r", null, false))
+    assertThatThrownBy(() ->
+            reader.fetch("rgm", publicJob(TaskType.STATS), "k", "GET", "/repos/o/r", null, false))
         .isInstanceOf(GitHubSourceUnavailableException.class);
   }
 
@@ -226,8 +204,7 @@ class PublicSourceRouteTest {
       // Transport optional; route + acquire is the assertion.
     }
 
-    verify(acquirer)
-        .acquirePublic(eq("rgm"), any(), eq("graphql"), any(), eq("github:user:99"));
+    verify(acquirer).acquirePublic(eq("rgm"), any(), eq("graphql"), any(), eq("github:user:99"));
   }
 
   private GitHubSourceReader reader(PublicAccessSettings publicAccess) {
@@ -242,7 +219,8 @@ class PublicSourceRouteTest {
             5 * 1024 * 1024,
             null,
             publicAccess);
-    // Real RestClient will fail to contact GitHub; that is enough to cover route selection + acquire.
+    // Real RestClient will fail to contact GitHub; that is enough to cover route selection +
+    // acquire.
     return new GitHubSourceReader(
         execution,
         org.springframework.web.client.RestClient.create(),

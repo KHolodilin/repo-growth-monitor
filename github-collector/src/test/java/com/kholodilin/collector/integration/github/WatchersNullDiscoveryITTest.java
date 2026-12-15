@@ -124,9 +124,7 @@ class WatchersNullDiscoveryITTest {
             }
             """);
     RepositoryObservation gql =
-        GraphQLRepositoryBatchMapper.map(
-                root, List.of(new Target("r0", "o", "repo")))
-            .get("r0");
+        GraphQLRepositoryBatchMapper.map(root, List.of(new Target("r0", "o", "repo"))).get("r0");
     assertThat(gql.watchers()).isNull();
     assertThat(gql.stars()).isEqualTo(10);
   }

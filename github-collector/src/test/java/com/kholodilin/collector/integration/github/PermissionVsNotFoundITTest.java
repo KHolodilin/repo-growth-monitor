@@ -28,39 +28,36 @@ class PermissionVsNotFoundITTest {
     ExecutorService pool = Executors.newFixedThreadPool(3);
     CountDownLatch start = new CountDownLatch(1);
 
-    pool.submit(
-        () -> {
-          start.await();
-          var d =
-              GitHubFailureKind.classify(
-                  403, "Resource not accessible by integration", null, null, NOW);
-          assertThat(d.kind()).isEqualTo(Kind.PERMISSION);
-          if (d.subjectCooldown()) {
-            subjectCooldown.set(true);
-          }
-          journal.record(NOW, "pat-a", "core", "/repos/private/r", null, 1, 403);
-          return null;
-        });
-    pool.submit(
-        () -> {
-          start.await();
-          var d = GitHubFailureKind.classify(404, "Not Found", null, null, NOW);
-          assertThat(d.kind()).isEqualTo(Kind.NOT_FOUND);
-          if (d.subjectCooldown()) {
-            subjectCooldown.set(true);
-          }
-          journal.record(NOW, "pat-a", "core", "/repos/hidden/r", null, 1, 404);
-          return null;
-        });
-    pool.submit(
-        () -> {
-          start.await();
-          if (!subjectCooldown.get()) {
-            allowed.incrementAndGet();
-            journal.record(NOW, "pat-a", "core", "/repos/public/r", null, 1, 200);
-          }
-          return null;
-        });
+    pool.submit(() -> {
+      start.await();
+      var d =
+          GitHubFailureKind.classify(
+              403, "Resource not accessible by integration", null, null, NOW);
+      assertThat(d.kind()).isEqualTo(Kind.PERMISSION);
+      if (d.subjectCooldown()) {
+        subjectCooldown.set(true);
+      }
+      journal.record(NOW, "pat-a", "core", "/repos/private/r", null, 1, 403);
+      return null;
+    });
+    pool.submit(() -> {
+      start.await();
+      var d = GitHubFailureKind.classify(404, "Not Found", null, null, NOW);
+      assertThat(d.kind()).isEqualTo(Kind.NOT_FOUND);
+      if (d.subjectCooldown()) {
+        subjectCooldown.set(true);
+      }
+      journal.record(NOW, "pat-a", "core", "/repos/hidden/r", null, 1, 404);
+      return null;
+    });
+    pool.submit(() -> {
+      start.await();
+      if (!subjectCooldown.get()) {
+        allowed.incrementAndGet();
+        journal.record(NOW, "pat-a", "core", "/repos/public/r", null, 1, 200);
+      }
+      return null;
+    });
 
     start.countDown();
     pool.shutdown();

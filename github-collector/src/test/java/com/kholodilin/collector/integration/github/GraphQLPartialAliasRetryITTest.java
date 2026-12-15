@@ -38,15 +38,20 @@ class GraphQLPartialAliasRetryITTest {
     GitHubSourceReader source = mock(GitHubSourceReader.class);
     AtomicInteger posts = new AtomicInteger();
     when(source.fetch(
-            any(), any(), eq("repository-metrics-batch"), eq("POST"), eq("/graphql"), any(), anyBoolean()))
-        .thenAnswer(
-            inv -> {
-              int n = posts.incrementAndGet();
-              if (n == 1) {
-                return firstBatch();
-              }
-              return retryBatch();
-            });
+            any(),
+            any(),
+            eq("repository-metrics-batch"),
+            eq("POST"),
+            eq("/graphql"),
+            any(),
+            anyBoolean()))
+        .thenAnswer(inv -> {
+          int n = posts.incrementAndGet();
+          if (n == 1) {
+            return firstBatch();
+          }
+          return retryBatch();
+        });
     GraphQLRepositoryBatchClient client = new GraphQLRepositoryBatchClient(source, json);
     GitHubSimulatorJournal journal = new GitHubSimulatorJournal();
     Instant t0 = Instant.parse("2026-06-01T12:00:00Z");
@@ -77,7 +82,13 @@ class GraphQLPartialAliasRetryITTest {
     assertThat(journal.countResource("graphql")).isEqualTo(2);
     verify(source, times(2))
         .fetch(
-            any(), any(), eq("repository-metrics-batch"), eq("POST"), eq("/graphql"), any(), anyBoolean());
+            any(),
+            any(),
+            eq("repository-metrics-batch"),
+            eq("POST"),
+            eq("/graphql"),
+            any(),
+            anyBoolean());
   }
 
   private JsonNode firstBatch() {

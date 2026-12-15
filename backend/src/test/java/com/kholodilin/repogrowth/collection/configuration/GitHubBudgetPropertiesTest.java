@@ -32,8 +32,7 @@ class GitHubBudgetPropertiesTest {
   @Test
   void copiesAllowlist() {
     var props =
-        new GitHubBudgetProperties(
-            100, 50, 5, 1, Duration.ofSeconds(60), List.of("github:user:1"));
+        new GitHubBudgetProperties(100, 50, 5, 1, Duration.ofSeconds(60), List.of("github:user:1"));
     assertThat(props.allowedPublicIdentities()).containsExactly("github:user:1");
     assertThat(props.toSettings().allowsPublicIdentity("github:user:1")).isTrue();
   }
@@ -55,10 +54,9 @@ class GitHubBudgetPropertiesTest {
     assertThatThrownBy(
             () -> new GitHubBudgetProperties(100, 50, 5, 1, Duration.ofSeconds(14), List.of()))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(
-            () ->
-                new GitHubBudgetProperties(
-                    100, 50, 5, 1, Duration.ofMinutes(2).plusSeconds(1), List.of()))
+    assertThatThrownBy(() ->
+            new GitHubBudgetProperties(
+                100, 50, 5, 1, Duration.ofMinutes(2).plusSeconds(1), List.of()))
         .isInstanceOf(IllegalArgumentException.class);
   }
 }

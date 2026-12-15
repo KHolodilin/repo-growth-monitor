@@ -41,10 +41,9 @@ class SharedGitHubBudgetPublicIdentityTest {
     vault = mock(CredentialVault.class);
     TransactionTemplate tx = mock(TransactionTemplate.class);
     when(tx.execute(any()))
-        .thenAnswer(
-            inv ->
-                inv.getArgument(0, org.springframework.transaction.support.TransactionCallback.class)
-                    .doInTransaction(new SimpleTransactionStatus()));
+        .thenAnswer(inv ->
+            inv.getArgument(0, org.springframework.transaction.support.TransactionCallback.class)
+                .doInTransaction(new SimpleTransactionStatus()));
     service =
         new SharedGitHubBudget(
             budgets,
@@ -68,7 +67,12 @@ class SharedGitHubBudgetPublicIdentityTest {
     when(budgets.lockBudget("github:anonymous:default", "core"))
         .thenReturn(
             new BudgetRow(
-                "github:anonymous:default", "core", 50, NOW.plusSeconds(3600), NOW.minusSeconds(1), null));
+                "github:anonymous:default",
+                "core",
+                50,
+                NOW.plusSeconds(3600),
+                NOW.minusSeconds(1),
+                null));
     when(budgets.activeLeaseUntil("github:anonymous:default")).thenReturn(Optional.empty());
 
     var grant =
@@ -84,16 +88,15 @@ class SharedGitHubBudgetPublicIdentityTest {
 
   @Test
   void unknownPublicIdentityIsRejected() {
-    assertThatThrownBy(
-            () ->
-                service.acquire(
-                    "node-a",
-                    new Acquisition(
-                        UUID.randomUUID(),
-                        new CredentialRequest(
-                            CollectorProtocol.VERSION, UUID.randomUUID(), UUID.randomUUID()),
-                        "core",
-                        "github:anonymous:other")))
+    assertThatThrownBy(() ->
+            service.acquire(
+                "node-a",
+                new Acquisition(
+                    UUID.randomUUID(),
+                    new CredentialRequest(
+                        CollectorProtocol.VERSION, UUID.randomUUID(), UUID.randomUUID()),
+                    "core",
+                    "github:anonymous:other")))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("allowlisted");
   }

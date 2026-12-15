@@ -1,7 +1,6 @@
 package com.kholodilin.repogrowth.collection.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import com.kholodilin.repogrowth.collection.service.CollectionStatusService.CollectionStatusResponse;
 import com.kholodilin.repogrowth.identity.service.MockUserCatalog;
@@ -14,7 +13,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
 /** IT39-shaped: collection status API reflects a partial run for manageable owners. */
 @SpringBootTest
@@ -74,13 +72,11 @@ class CollectionStatusIT extends AbstractPostgresTest {
 
   @Test
   void statusServiceReportsPartialRunForManageableOwner() {
-    CollectionStatusResponse response =
-        statusService.status(ownerLogin, java.util.Set.of(ownerId));
+    CollectionStatusResponse response = statusService.status(ownerLogin, java.util.Set.of(ownerId));
     assertThat(response.repositories())
-        .anyMatch(
-            row ->
-                row.id() == repositoryId
-                    && "PARTIAL".equals(row.collectionStatus())
-                    && row.jobs().size() == 2);
+        .anyMatch(row ->
+            row.id() == repositoryId
+                && "PARTIAL".equals(row.collectionStatus())
+                && row.jobs().size() == 2);
   }
 }

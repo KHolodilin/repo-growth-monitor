@@ -23,8 +23,7 @@ class PostgresDbReadinessIT extends AbstractPostgresTest {
   void datasourceAnswersAndMigrationsApplied() {
     assertThat(dataSource).isNotNull();
     assertThat(jdbc.queryForObject("SELECT 1", Integer.class)).isEqualTo(1);
-    Long changes =
-        jdbc.queryForObject("SELECT count(*) FROM databasechangelog", Long.class);
+    Long changes = jdbc.queryForObject("SELECT count(*) FROM databasechangelog", Long.class);
     assertThat(changes).isPositive();
     assertThat(
             jdbc.queryForList(

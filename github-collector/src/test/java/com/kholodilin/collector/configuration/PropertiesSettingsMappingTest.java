@@ -129,7 +129,8 @@ class PropertiesSettingsMappingTest {
   @Test
   void executionPropertiesMapDefaultsToSettings() {
     var settings =
-        new ExecutionProperties(true, null, false, null, null, null, 0, 0, 0, null, null).toSettings();
+        new ExecutionProperties(true, null, false, null, null, null, 0, 0, 0, null, null)
+            .toSettings();
 
     assertThat(settings.apiBaseUrl()).isEqualTo(URI.create("https://api.github.com"));
     assertThat(settings.lease()).isEqualTo(Duration.ofMinutes(1));
@@ -145,7 +146,17 @@ class PropertiesSettingsMappingTest {
   void executionPropertiesRejectUntrustedApiBasesAndShortLeases() {
     assertThatThrownBy(() ->
             new ExecutionProperties(
-                true, URI.create("http://api.example"), false, null, null, null, 0, 0, 0, null, null))
+                true,
+                URI.create("http://api.example"),
+                false,
+                null,
+                null,
+                null,
+                0,
+                0,
+                0,
+                null,
+                null))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() ->
             new ExecutionProperties(
@@ -158,11 +169,22 @@ class PropertiesSettingsMappingTest {
                 0,
                 0,
                 0,
-                null, null))
+                null,
+                null))
         .isInstanceOf(IllegalArgumentException.class);
     assertThat(
             new ExecutionProperties(
-                    true, URI.create("http://api.example"), true, null, null, null, 0, 0, 0, null, null)
+                    true,
+                    URI.create("http://api.example"),
+                    true,
+                    null,
+                    null,
+                    null,
+                    0,
+                    0,
+                    0,
+                    null,
+                    null)
                 .apiBaseUrl())
         .isEqualTo(URI.create("http://api.example"));
   }
@@ -188,7 +210,8 @@ class PropertiesSettingsMappingTest {
                     1,
                     1,
                     1024,
-                    null, null)
+                    null,
+                    null)
                 .maximumPayloadBytes())
         .isEqualTo(1024);
     assertThatThrownBy(() ->
@@ -202,7 +225,8 @@ class PropertiesSettingsMappingTest {
                 -1,
                 1,
                 1024,
-                null, null))
+                null,
+                null))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() ->
             new ExecutionProperties(
@@ -215,7 +239,8 @@ class PropertiesSettingsMappingTest {
                 21,
                 1,
                 1024,
-                null, null))
+                null,
+                null))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() ->
             new ExecutionProperties(
@@ -228,7 +253,8 @@ class PropertiesSettingsMappingTest {
                 1,
                 101,
                 1024,
-                null, null))
+                null,
+                null))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() ->
             new ExecutionProperties(
@@ -241,7 +267,8 @@ class PropertiesSettingsMappingTest {
                 1,
                 1,
                 1023,
-                null, null))
+                null,
+                null))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() ->
             new ExecutionProperties(
@@ -254,7 +281,8 @@ class PropertiesSettingsMappingTest {
                 1,
                 1,
                 1024,
-                null, null))
+                null,
+                null))
         .isInstanceOf(IllegalArgumentException.class);
   }
 

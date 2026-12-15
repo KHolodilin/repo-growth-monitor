@@ -87,20 +87,16 @@ class ConditionalGetExchangeTest {
     HttpHeaders page1 = new HttpHeaders();
     page1.set(HttpHeaders.ETAG, "\"p1\"");
     conditional.read(
-        "/repos/o/r?page=1",
-        response(200, "{\"stargazers_count\":1}", page1),
-        "repository",
-        false);
+        "/repos/o/r?page=1", response(200, "{\"stargazers_count\":1}", page1), "repository", false);
     HttpHeaders page2 = new HttpHeaders();
     page2.set(HttpHeaders.ETAG, "\"p2\"");
     conditional.read(
-        "/repos/o/r?page=2",
-        response(200, "{\"stargazers_count\":2}", page2),
-        "repository",
-        false);
+        "/repos/o/r?page=2", response(200, "{\"stargazers_count\":2}", page2), "repository", false);
 
-    assertThat(cache.find("/repos/o/r?page=1").orElseThrow().validators().etag()).isEqualTo("\"p1\"");
-    assertThat(cache.find("/repos/o/r?page=2").orElseThrow().validators().etag()).isEqualTo("\"p2\"");
+    assertThat(cache.find("/repos/o/r?page=1").orElseThrow().validators().etag())
+        .isEqualTo("\"p1\"");
+    assertThat(cache.find("/repos/o/r?page=2").orElseThrow().validators().etag())
+        .isEqualTo("\"p2\"");
   }
 
   @Test

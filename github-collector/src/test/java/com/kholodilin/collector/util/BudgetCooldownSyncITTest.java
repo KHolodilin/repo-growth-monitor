@@ -24,8 +24,7 @@ class BudgetCooldownSyncITTest {
     Instant local =
         GitHubBanWindow.earliestSend(
             clock.instant(), retryHint, Duration.ofSeconds(90), Duration.ofSeconds(2));
-    sharedCooldown.merge(
-        identity, local, (a, b) -> a.isAfter(b) ? a : b);
+    sharedCooldown.merge(identity, local, (a, b) -> a.isAfter(b) ? a : b);
 
     Instant peerNow = clock.instant();
     Instant peerCooldown = sharedCooldown.get(identity);
@@ -36,8 +35,7 @@ class BudgetCooldownSyncITTest {
         GitHubBanWindow.earliestSend(
             clock.instant(), clock.instant().plusSeconds(60), null, Duration.ofSeconds(2));
     assertThat(withoutHint).isEqualTo(Instant.parse("2026-01-15T12:01:02Z"));
-    sharedCooldown.merge(
-        identity, withoutHint, (a, b) -> a.isAfter(b) ? a : b);
+    sharedCooldown.merge(identity, withoutHint, (a, b) -> a.isAfter(b) ? a : b);
     assertThat(sharedCooldown.get(identity)).isAfter(peerNow.plusSeconds(59));
   }
 }

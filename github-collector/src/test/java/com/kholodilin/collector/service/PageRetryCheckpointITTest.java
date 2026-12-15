@@ -15,8 +15,8 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * IT23-shaped: checkpoints keep finished pages across a retry; terminal release clears bytes for the
- * job.
+ * IT23-shaped: checkpoints keep finished pages across a retry; terminal release clears bytes for
+ * the job.
  */
 class PageRetryCheckpointITTest {
   private final JsonMapper json = JsonMapper.builder().build();
