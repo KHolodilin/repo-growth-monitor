@@ -1,7 +1,9 @@
 package com.kholodilin.collector.integration.github;
 
+import com.kholodilin.collector.util.GitHubBanWindow;
 import com.kholodilin.collector.util.GitHubHttp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -27,11 +29,20 @@ public final class GitHubRateLimitObserver {
     permit.status = status;
     applyResourceLimits(resource, permit, headers);
     applyRetryAfter(permit, headers);
-    if (permit.remaining != null
+    // Primary exhaustion: earliest send is max(reset+margin, retryAfter) (TZ §6.3 / U13).
+    if (permit.remaining != null && permit.remaining == 0 && (status == 403 || status == 429)) {
+      Duration retryAfter =
+          permit.retry == null || !permit.retry.isAfter(clock.instant())
+              ? null
+              : Duration.between(clock.instant(), permit.retry);
+      permit.retry =
+          GitHubBanWindow.earliestSend(
+              clock.instant(), permit.reset, retryAfter, Duration.ofSeconds(2));
+    } else if (permit.remaining != null
         && permit.remaining == 0
         && permit.reset != null
         && (permit.retry == null || permit.reset.isAfter(permit.retry))) {
-      permit.retry = permit.reset;
+      permit.retry = permit.reset.plusSeconds(2);
     }
   }
 

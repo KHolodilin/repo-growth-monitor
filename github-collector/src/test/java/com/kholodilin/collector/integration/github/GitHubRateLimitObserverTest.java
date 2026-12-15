@@ -50,7 +50,20 @@ class GitHubRateLimitObserverTest {
     headers.set(GitHubHttp.RATE_LIMIT_REMAINING, "0");
     headers.set(GitHubHttp.RATE_LIMIT_RESET, "2000000000");
     observer.observe("core", permit, 403, headers);
-    assertThat(permit.retry).isEqualTo(Instant.ofEpochSecond(2000000000L));
+    // TZ §6.3 — reset + 2s margin.
+    assertThat(permit.retry).isEqualTo(Instant.ofEpochSecond(2000000000L).plusSeconds(2));
+  }
+
+  @Test
+  void primaryLimitHonoursLaterRetryAfter() {
+    GitHubActivePermit permit = permit();
+    HttpHeaders headers = new HttpHeaders();
+    headers.set(GitHubHttp.RATE_LIMIT_REMAINING, "0");
+    // reset = 2026-01-01T00:01:00Z
+    headers.set(GitHubHttp.RATE_LIMIT_RESET, "1767225660");
+    headers.set(HttpHeaders.RETRY_AFTER, "90");
+    observer.observe("core", permit, 429, headers);
+    assertThat(permit.retry).isEqualTo(Instant.parse("2026-01-01T00:01:30Z"));
   }
 
   @Test
