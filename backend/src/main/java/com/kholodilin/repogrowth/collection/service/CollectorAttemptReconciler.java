@@ -108,18 +108,16 @@ public final class CollectorAttemptReconciler {
     }
     Instant progress = status.updatedAt();
     Instant deadline = attempt.deadlineAt();
-    if (stillProgressing(status, progress, deadline, now, policy)) {
+    // ACCEPTED/RETRY no longer bypass stalledAfter — all open states need fresh progress.
+    if (stillProgressing(progress, deadline, now, policy)) {
       return new Outcome(false, terminalKnown);
     }
     return new Outcome(true, terminalKnown);
   }
 
   private boolean stillProgressing(
-      JobStatus status, Instant progress, Instant deadline, Instant now, RecoverySettings policy) {
-    return deadline.isAfter(now)
-        && (status.status() == JobState.ACCEPTED
-            || status.status() == JobState.RETRY
-            || progress.plus(policy.stalledAfter()).isAfter(now));
+      Instant progress, Instant deadline, Instant now, RecoverySettings policy) {
+    return deadline.isAfter(now) && progress.plus(policy.stalledAfter()).isAfter(now);
   }
 
   private void applyTerminal(UUID id, UUID job, String node, String endpoint, JobStatus status) {

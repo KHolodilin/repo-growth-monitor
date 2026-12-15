@@ -2,6 +2,7 @@ package com.kholodilin.repogrowth.collection.service;
 
 import com.kholodilin.repogrowth.collection.integration.CollectorDispatchTransport;
 import com.kholodilin.repogrowth.collection.model.DispatchClaim;
+import com.kholodilin.repogrowth.collection.model.DispatchError;
 import com.kholodilin.repogrowth.collection.model.DispatchSendResult;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.repository.DispatchRepository;
@@ -63,20 +64,31 @@ public class CollectorDispatcher {
             claim.jobId(),
             failed.error());
       }
+      boolean preserveSendBudget =
+          failed.error() == DispatchError.HTTP_RETRY && failed.retryAfter() != null;
       repository.failed(
-          claim, failed.error(), failed.retry(), retryDelay(claim, failed.retryAfter()));
+          claim,
+          failed.error(),
+          failed.retry(),
+          retryDelay(claim, failed.retryAfter()),
+          preserveSendBudget);
     }
     return true;
   }
 
-  /** Exponential backoff capped at 5 minutes; optional Retry-After may only raise the delay. */
+  /**
+   * Capacity / rate-limit Retry-After dominates and must not inflate from {@code send_count}.
+   * Without Retry-After, keep exponential backoff capped at 5 minutes.
+   */
   Duration retryDelay(DispatchClaim claim, Duration retryAfter) {
+    if (retryAfter != null) {
+      return Duration.ofMillis(Math.min(300_000L, Math.max(0L, retryAfter.toMillis())));
+    }
     long backoff =
         Math.min(
             300_000L,
-            settings.retryDelay().toMillis() * (1L << Math.min(claim.sendCount() - 1, 6)));
-    long delay =
-        retryAfter == null ? backoff : Math.min(300_000L, Math.max(backoff, retryAfter.toMillis()));
-    return Duration.ofMillis(delay);
+            settings.retryDelay().toMillis()
+                * (1L << Math.min(Math.max(claim.sendCount() - 1, 0), 6)));
+    return Duration.ofMillis(backoff);
   }
 }

@@ -54,7 +54,7 @@ class RecoveryServiceTest {
         .containsEntry("schemaVersion", 2)
         .containsEntry("executionEnabled", true)
         .containsEntry("accepting", true)
-        .containsEntry("capabilities", List.of("durable-jobs", "status", "result-recovery"));
+        .containsEntry("capabilities", List.of("in-memory-jobs", "status", "result-recovery"));
   }
 
   @Test
@@ -82,6 +82,25 @@ class RecoveryServiceTest {
     assertThat(status.attemptId()).isEqualTo(view.attemptId());
     assertThat(status.updatedAt()).isEqualTo(view.updatedAt());
     assertThat(status.failure()).isNull();
+  }
+
+  @Test
+  void statusUpdatedAtFollowsQueueProgressTimestamp() {
+    Instant progress = Instant.parse("2030-01-01T00:05:00Z");
+    var view =
+        new JobQueue.Status(
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            LocalJobState.RUNNING,
+            progress,
+            null);
+    when(queue.status(view.publicId(), "rgm")).thenReturn(Optional.of(view));
+
+    var status = service.status(view.publicId(), "rgm").orElseThrow();
+
+    assertThat(status.status()).isEqualTo(JobState.RUNNING);
+    assertThat(status.updatedAt()).isEqualTo(progress);
   }
 
   @Test

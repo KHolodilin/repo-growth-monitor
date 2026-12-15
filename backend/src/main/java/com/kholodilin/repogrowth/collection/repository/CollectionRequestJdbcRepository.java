@@ -226,6 +226,24 @@ public class CollectionRequestJdbcRepository implements CollectionRequests {
         .findFirst();
   }
 
+  public boolean hasLiveInFlightWork(long requestId) {
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            """
+            SELECT EXISTS(
+              SELECT 1
+              FROM collection_task t
+              JOIN collection_attempt a ON a.public_id=t.current_attempt_id
+              JOIN collector_dispatch d ON d.attempt_id=a.public_id
+              WHERE t.request_id=?
+                AND a.state IN ('ASSIGNED','ACCEPTED','RUNNING')
+                AND d.deadline_at>clock_timestamp()
+            )
+            """,
+            Boolean.class,
+            requestId));
+  }
+
   public String lockRequestState(long requestId) {
     return jdbc.queryForObject(
         "SELECT state FROM collection_request WHERE id=? FOR UPDATE", String.class, requestId);
@@ -329,6 +347,25 @@ public class CollectionRequestJdbcRepository implements CollectionRequests {
             new OpenCollectionTask(
                 rs.getLong("id"), rs.getObject("current_attempt_id", UUID.class)),
         repositoryId);
+  }
+
+  public List<OpenCollectionTask> openTasksForRequest(long requestId) {
+    return jdbc.query(
+        """
+        SELECT id, current_attempt_id FROM collection_task
+        WHERE request_id=? AND state IN ('READY','ACCEPTED','RUNNING','RETRY')
+        ORDER BY id
+        """,
+        (rs, rowNum) ->
+            new OpenCollectionTask(
+                rs.getLong("id"), rs.getObject("current_attempt_id", UUID.class)),
+        requestId);
+  }
+
+  public void forceCancelRequest(long requestId) {
+    jdbc.update(
+        "UPDATE collection_request SET state='CANCELLED',completed_at=clock_timestamp() WHERE id=? AND state='ACTIVE'",
+        requestId);
   }
 
   public List<ActiveRequestScheduleRow> activeRequest(long repositoryId) {

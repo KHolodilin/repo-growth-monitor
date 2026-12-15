@@ -191,6 +191,23 @@ class InMemoryJobQueueTest {
   }
 
   @Test
+  void renewMovesStatusUpdatedAt() {
+    Accepted accepted = queue.accept(submission());
+    Instant acceptedAt = queue.status(accepted.publicId(), ORIGIN).orElseThrow().updatedAt();
+    assertThat(acceptedAt).isEqualTo(clock.instant());
+
+    clock.set(clock.instant().plusSeconds(30));
+    Lease lease = queue.claim("worker-a", LEASE).orElseThrow();
+    Instant afterClaim = queue.status(accepted.publicId(), ORIGIN).orElseThrow().updatedAt();
+    assertThat(afterClaim).isEqualTo(clock.instant()).isAfter(acceptedAt);
+
+    clock.set(clock.instant().plusSeconds(45));
+    assertThat(queue.renew(lease, LEASE)).isTrue();
+    Instant afterRenew = queue.status(accepted.publicId(), ORIGIN).orElseThrow().updatedAt();
+    assertThat(afterRenew).isEqualTo(clock.instant()).isAfter(afterClaim);
+  }
+
+  @Test
   void claimCompleteAndDeliveryLifecycle() {
     Submission s = submission();
     Accepted accepted = queue.accept(s);

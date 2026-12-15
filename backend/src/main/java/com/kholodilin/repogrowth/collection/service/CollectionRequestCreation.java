@@ -5,6 +5,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.collection.model.CollectionTaskSpec;
 import com.kholodilin.repogrowth.collection.model.ExistingCollectionRequest;
 import com.kholodilin.repogrowth.collection.model.LatestCollectionTask;
+import com.kholodilin.repogrowth.collection.model.OpenCollectionTask;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
 import com.kholodilin.repogrowth.collection.model.RepositoryWithOwner;
@@ -111,6 +112,11 @@ public class CollectionRequestCreation {
     // One ACTIVE per repository — attach cross-day search tip repairs onto it with dated target
     // keys.
     if (!triggerHit && !active) {
+      return null;
+    }
+    // Lost/expired ACTIVE shells must not absorb Collect — supersede and recreate.
+    if (active && !requests.hasLiveInFlightWork(request)) {
+      supersedeExpiredActive(request);
       return null;
     }
     UUID publicId = row.publicId();
@@ -439,6 +445,17 @@ public class CollectionRequestCreation {
     LocalDate date = active.getFirst().businessDate();
     watchSync.sync(repositoryId);
     appendDefaultWork(request, repositoryId, date, date);
+  }
+
+  private void supersedeExpiredActive(long requestId) {
+    for (OpenCollectionTask task : requests.openTasksForRequest(requestId)) {
+      if (task.currentAttemptId() != null) {
+        requests.cancelAttempt(task.currentAttemptId());
+        requests.blockDispatch(task.currentAttemptId(), OrchestrationStates.LAST_ERROR_DEADLINE);
+      }
+      requests.cancelTask(task.id());
+    }
+    requests.forceCancelRequest(requestId);
   }
 
   private void appendDefaultWork(

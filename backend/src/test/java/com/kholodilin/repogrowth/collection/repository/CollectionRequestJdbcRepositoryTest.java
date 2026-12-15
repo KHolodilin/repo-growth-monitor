@@ -182,6 +182,25 @@ class CollectionRequestJdbcRepositoryTest {
   }
 
   @Test
+  void hasLiveInFlightWorkUsesDispatchDeadline() {
+    when(jdbc.queryForObject(
+            contains("d.deadline_at>clock_timestamp()"), eq(Boolean.class), eq(9L)))
+        .thenReturn(Boolean.TRUE);
+    assertThat(repo.hasLiveInFlightWork(9L)).isTrue();
+    when(jdbc.queryForObject(
+            contains("d.deadline_at>clock_timestamp()"), eq(Boolean.class), eq(9L)))
+        .thenReturn(Boolean.FALSE);
+    assertThat(repo.hasLiveInFlightWork(9L)).isFalse();
+  }
+
+  @Test
+  void forceCancelRequestUpdatesActiveRow() {
+    when(jdbc.update(contains("state='CANCELLED'"), eq(9L))).thenReturn(1);
+    repo.forceCancelRequest(9L);
+    verify(jdbc).update(contains("state='CANCELLED'"), eq(9L));
+  }
+
+  @Test
   void latestTaskPrefersOpenRowsAndMapsAuthorization() throws Exception {
     UUID context = UUID.fromString("dddddddd-dddd-dddd-dddd-dddddddddddd");
     java.sql.ResultSet rs = mock(java.sql.ResultSet.class);

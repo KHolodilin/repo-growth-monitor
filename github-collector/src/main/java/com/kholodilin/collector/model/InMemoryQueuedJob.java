@@ -17,6 +17,10 @@ public final class InMemoryQueuedJob {
   public final String destination;
   public final Instant deadline;
   public final Instant acceptedAt;
+
+  /** Last progress / lease activity; exposed as status {@code updatedAt}. */
+  public volatile Instant progressAt;
+
   public volatile LocalJobState state;
 
   /** Claim generation; AtomicLong avoids VO_VOLATILE_INCREMENT under concurrent readers. */
@@ -66,6 +70,7 @@ public final class InMemoryQueuedJob {
     this.destination = destination;
     this.deadline = deadline;
     this.acceptedAt = acceptedAt;
+    this.progressAt = acceptedAt;
     this.state = LocalJobState.READY;
     this.nextAttemptAt = Instant.EPOCH;
     this.payloadBytes = payloadBytes;

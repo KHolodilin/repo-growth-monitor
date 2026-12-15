@@ -37,6 +37,7 @@ public final class InMemoryJobLeaseOps {
       job.lockedBy = worker;
       job.lockedUntil = now.plusMillis(ms);
       job.nextAttemptAt = now;
+      job.progressAt = now;
       return Optional.of(
           new Lease(
               job.id,
@@ -59,6 +60,7 @@ public final class InMemoryJobLeaseOps {
         return false;
       }
       job.lockedUntil = now.plusMillis(ms);
+      job.progressAt = now;
       return true;
     });
   }
@@ -74,6 +76,7 @@ public final class InMemoryJobLeaseOps {
       job.lockedBy = null;
       job.lockedUntil = null;
       job.nextAttemptAt = nextAttempt;
+      job.progressAt = now;
       if (countFailure) {
         job.failures.incrementAndGet();
       }
@@ -103,6 +106,7 @@ public final class InMemoryJobLeaseOps {
       job.state = terminalState;
       job.lockedBy = null;
       job.lockedUntil = null;
+      job.progressAt = now;
       job.resultId = resultId;
       job.eventId = eventId;
       job.resultPayload = payload;

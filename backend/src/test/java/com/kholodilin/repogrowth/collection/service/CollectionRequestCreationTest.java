@@ -14,7 +14,9 @@ import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.repogrowth.collection.model.CollectionTaskSpec;
 import com.kholodilin.repogrowth.collection.model.ExistingCollectionRequest;
 import com.kholodilin.repogrowth.collection.model.LatestCollectionTask;
+import com.kholodilin.repogrowth.collection.model.OpenCollectionTask;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
+import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
 import com.kholodilin.repogrowth.collection.model.RepositoryWithOwner;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequests;
 import com.kholodilin.repogrowth.collection.service.CollectionRequestService.Created;
@@ -90,6 +92,7 @@ class CollectionRequestCreationTest {
     when(credentialGate.scope(anyLong())).thenReturn(AUTH);
     when(credentialGate.discoveryScope(anyString())).thenReturn(AUTH);
     when(requests.latestTask(anyLong(), anyString(), anyString())).thenReturn(Optional.empty());
+    when(requests.hasLiveInFlightWork(anyLong())).thenReturn(true);
     creation =
         new CollectionRequestCreation(
             requests,
@@ -147,6 +150,62 @@ class CollectionRequestCreationTest {
   }
 
   @Test
+  void expiredActiveDoesNotAbsorbCollect() {
+    stubRepository();
+    UUID publicId = UUID.randomUUID();
+    UUID staleAttempt = UUID.randomUUID();
+    ExistingCollectionRequest existing = existingRow(99L, publicId, DATE, "manual", "ACTIVE");
+    when(requests.existingRequest(REPOSITORY_ID, "manual")).thenReturn(Optional.of(existing));
+    when(requests.hasLiveInFlightWork(99L)).thenReturn(false);
+    when(requests.openTasksForRequest(99L))
+        .thenReturn(List.of(new OpenCollectionTask(5L, staleAttempt)));
+    when(requests.upsertCollectorNode(anyString(), anyString(), anyString())).thenReturn(7L);
+    when(requests.insertRepositoryRequest(
+            any(), eq(REPOSITORY_ID), anyString(), anyString(), eq(DATE)))
+        .thenReturn(100L);
+    when(requests.insertTask(
+            any(),
+            eq(100L),
+            eq(REPOSITORY_ID),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyLong(),
+            any()))
+        .thenReturn(101L);
+    when(requests.taskPublicIds(100L)).thenReturn(List.of(UUID.randomUUID()));
+
+    Created created = creation.create(REPOSITORY_ID, DATE, "manual", false, null, null);
+
+    assertThat(created.coalesced()).isFalse();
+    verify(requests).cancelAttempt(staleAttempt);
+    verify(requests).blockDispatch(staleAttempt, OrchestrationStates.LAST_ERROR_DEADLINE);
+    verify(requests).cancelTask(5L);
+    verify(requests).forceCancelRequest(99L);
+    verify(requests)
+        .insertRepositoryRequest(any(), eq(REPOSITORY_ID), anyString(), eq("manual"), eq(DATE));
+  }
+
+  @Test
+  void healthyActiveStillCoalescesCollect() {
+    stubRepository();
+    UUID publicId = UUID.randomUUID();
+    ExistingCollectionRequest existing = existingRow(99L, publicId, DATE, "manual", "ACTIVE");
+    when(requests.existingRequest(REPOSITORY_ID, "manual")).thenReturn(Optional.of(existing));
+    when(requests.hasLiveInFlightWork(99L)).thenReturn(true);
+    when(requests.lockRequestState(99L)).thenReturn("ACTIVE");
+    when(requests.taskPublicIds(99L)).thenReturn(List.of(publicId));
+    stubAppendChain();
+
+    Created created = creation.create(REPOSITORY_ID, DATE, "manual", false, null, null);
+
+    assertThat(created.coalesced()).isTrue();
+    verify(requests, never()).forceCancelRequest(anyLong());
+    verify(requests, never()).insertRepositoryRequest(any(), anyLong(), anyString(), any(), any());
+  }
+
+  @Test
   void createCoalescesOntoAnActiveRequestAndAppendsDefaultTasks() {
     stubRepository();
     UUID publicId = UUID.randomUUID();
@@ -172,6 +231,42 @@ class CollectionRequestCreationTest {
             anyString(),
             anyLong(),
             any());
+  }
+
+  @Test
+  void createDoesNotCoalesceOntoExpiredActiveShell() {
+    stubRepository();
+    UUID stalePublicId = UUID.randomUUID();
+    ExistingCollectionRequest expired = existingRow(99L, stalePublicId, DATE, "manual", "ACTIVE");
+    when(requests.existingRequest(REPOSITORY_ID, "manual"))
+        .thenReturn(Optional.of(expired))
+        .thenReturn(Optional.empty());
+    when(requests.hasLiveInFlightWork(99L)).thenReturn(false);
+    when(requests.openTasksForRequest(99L))
+        .thenReturn(List.of(new OpenCollectionTask(11L, UUID.randomUUID())));
+    when(requests.upsertCollectorNode(anyString(), anyString(), anyString())).thenReturn(7L);
+    when(requests.insertRepositoryRequest(any(), eq(REPOSITORY_ID), anyString(), any(), eq(DATE)))
+        .thenReturn(81L);
+    when(requests.insertTask(
+            any(),
+            eq(81L),
+            eq(REPOSITORY_ID),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyLong(),
+            any()))
+        .thenReturn(1L);
+    when(requests.taskPublicIds(81L)).thenReturn(List.of(UUID.randomUUID()));
+    stubAppendChain();
+
+    Created created = creation.create(REPOSITORY_ID, DATE, "manual", false, null, null);
+
+    assertThat(created.coalesced()).isFalse();
+    verify(requests).forceCancelRequest(99L);
+    verify(requests)
+        .insertRepositoryRequest(any(), eq(REPOSITORY_ID), anyString(), any(), eq(DATE));
   }
 
   @Test

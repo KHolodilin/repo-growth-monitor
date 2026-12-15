@@ -80,10 +80,28 @@ class DispatchRepositoryTest {
         .thenAnswer(i -> cap.getValue().mapRow(rs, 0));
     assertThat(repo.claim("o", Duration.ofSeconds(5))).isPresent();
 
+    ArgumentCaptor<String> claimSql = ArgumentCaptor.forClass(String.class);
+    verify(jdbc, atLeastOnce()).queryForList(claimSql.capture(), eq(Long.class));
+    assertThat(claimSql.getAllValues())
+        .anySatisfy(sql ->
+            assertThat(sql)
+                .contains("collection_attempt")
+                .contains("a.state<>'CANCELLED'")
+                .contains("t.state<>'CANCELLED'")
+                .contains("r.state<>'CANCELLED'")
+                .contains("FOR UPDATE OF d SKIP LOCKED"));
+
     DispatchClaim claim =
         new DispatchClaim(1, "o", 1, "n", "http://n", "{}", REQUEST, JOB, ATTEMPT, DEADLINE, 1);
     when(jdbc.update(contains("RETRY"), any(Object[].class))).thenReturn(1);
     assertThat(repo.failed(claim, DispatchError.TRANSPORT, true, Duration.ofSeconds(1))).isTrue();
+    when(jdbc.update(contains("send_count=GREATEST"), any(Object[].class))).thenReturn(1);
+    assertThat(repo.failed(claim, DispatchError.HTTP_RETRY, true, Duration.ofSeconds(30), true))
+        .isTrue();
+    ArgumentCaptor<String> failedSql = ArgumentCaptor.forClass(String.class);
+    verify(jdbc, atLeastOnce()).update(failedSql.capture(), any(Object[].class));
+    assertThat(failedSql.getAllValues())
+        .anySatisfy(sql -> assertThat(sql).contains("send_count=GREATEST(send_count-1,0)"));
 
     DispatchSendResult.Accepted accepted =
         new DispatchSendResult.Accepted(JOB, ATTEMPT, UUID.randomUUID(), Instant.EPOCH);

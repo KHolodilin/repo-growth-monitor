@@ -77,6 +77,13 @@ public interface CollectionRequests {
 
   Optional<ExistingCollectionRequest> existingRequest(long repositoryId, String triggerKey);
 
+  /**
+   * True when the request still has an in-flight attempt ({@code ASSIGNED}/{@code ACCEPTED}/{@code
+   * RUNNING}) whose dispatch deadline is in the future. Stale ACTIVE shells without live work must
+   * not absorb Collect coalesce.
+   */
+  boolean hasLiveInFlightWork(long requestId);
+
   String lockRequestState(long requestId);
 
   Long insertRepositoryRequest(
@@ -103,7 +110,12 @@ public interface CollectionRequests {
 
   List<OpenCollectionTask> openTasksForRepository(long repositoryId);
 
+  List<OpenCollectionTask> openTasksForRequest(long requestId);
+
   List<ActiveRequestScheduleRow> activeRequest(long repositoryId);
+
+  /** Force-close an ACTIVE request after its open tasks were cancelled (zombie ACTIVE). */
+  void forceCancelRequest(long requestId);
 
   List<LocalDate> incompatibleSearchTipDates(long repositoryId, LocalDate from, LocalDate to);
 

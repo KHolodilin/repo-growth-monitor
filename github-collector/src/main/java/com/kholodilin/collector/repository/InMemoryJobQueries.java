@@ -67,7 +67,7 @@ public final class InMemoryJobQueries {
             job.externalJobId,
             job.externalAttemptId,
             job.state,
-            job.acceptedAt,
+            job.progressAt,
             job.resultId));
   }
 

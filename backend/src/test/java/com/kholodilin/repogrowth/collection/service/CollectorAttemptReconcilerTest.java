@@ -311,6 +311,28 @@ class CollectorAttemptReconcilerTest {
   }
 
   @Test
+  void stalledAcceptedBeyondStalledAfterEscalates() {
+    JobStatus status =
+        new JobStatus(
+            VERSION,
+            collectorJobId,
+            jobId,
+            attemptId,
+            JobState.ACCEPTED,
+            NOW.minus(Duration.ofMinutes(5)),
+            null,
+            null);
+    when(client.status(eq("node-a"), eq("http://collector-a"), eq(collectorJobId), eq(attemptId)))
+        .thenReturn(Optional.of(status));
+    when(nodesDb.statusFailures(attemptId)).thenReturn(FAILURE_THRESHOLD);
+
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
+
+    verify(nodesDb).incrementStatusFailures(attemptId);
+    verify(recovery).reassign(jobId, attemptId, "node-b");
+  }
+
+  @Test
   void stalledRunningAttemptIncrementsFailuresWithoutImmediateReassign() {
     JobStatus status =
         new JobStatus(
@@ -446,8 +468,30 @@ class CollectorAttemptReconcilerTest {
   }
 
   @Test
-  void retryAndFreshProgressDoNotRecoverWhileDeadlineHolds() {
-    JobStatus retry =
+  void acceptedBeyondStalledAfterEscalates() {
+    JobStatus status =
+        new JobStatus(
+            VERSION,
+            collectorJobId,
+            jobId,
+            attemptId,
+            JobState.ACCEPTED,
+            NOW.minus(Duration.ofMinutes(5)),
+            null,
+            null);
+    when(client.status(eq("node-a"), eq("http://collector-a"), eq(collectorJobId), eq(attemptId)))
+        .thenReturn(Optional.of(status));
+    when(nodesDb.statusFailures(attemptId)).thenReturn(1);
+
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
+
+    verify(nodesDb).incrementStatusFailures(attemptId);
+    verify(recovery, never()).reassign(any(), any(), anyString());
+  }
+
+  @Test
+  void retryBeyondStalledAfterEscalates() {
+    JobStatus status =
         new JobStatus(
             VERSION,
             collectorJobId,
@@ -458,10 +502,16 @@ class CollectorAttemptReconcilerTest {
             UUID.randomUUID(),
             null);
     when(client.status(eq("node-a"), eq("http://collector-a"), eq(collectorJobId), eq(attemptId)))
-        .thenReturn(Optional.of(retry));
-    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
-    verify(nodesDb, never()).incrementStatusFailures(attemptId);
+        .thenReturn(Optional.of(status));
+    when(nodesDb.statusFailures(attemptId)).thenReturn(1);
 
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
+
+    verify(nodesDb).incrementStatusFailures(attemptId);
+  }
+
+  @Test
+  void freshProgressDoesNotRecoverWhileDeadlineHolds() {
     JobStatus fresh =
         new JobStatus(
             VERSION,
@@ -476,6 +526,27 @@ class CollectorAttemptReconcilerTest {
         .thenReturn(Optional.of(fresh));
     reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
     verify(nodesDb, never()).incrementStatusFailures(attemptId);
+  }
+
+  @Test
+  void acceptedWithFreshProgressDoesNotRecover() {
+    JobStatus status =
+        new JobStatus(
+            VERSION,
+            collectorJobId,
+            jobId,
+            attemptId,
+            JobState.ACCEPTED,
+            NOW.minusSeconds(30),
+            null,
+            null);
+    when(client.status(eq("node-a"), eq("http://collector-a"), eq(collectorJobId), eq(attemptId)))
+        .thenReturn(Optional.of(status));
+
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
+
+    verify(nodesDb, never()).incrementStatusFailures(attemptId);
+    verify(recovery, never()).reassign(any(), any(), anyString());
   }
 
   @Test

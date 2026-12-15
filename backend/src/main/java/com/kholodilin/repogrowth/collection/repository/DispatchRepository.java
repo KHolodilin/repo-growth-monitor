@@ -33,9 +33,16 @@ public class DispatchRepository {
       var ids =
           jdbc.queryForList(
               """
-              SELECT id FROM collector_dispatch WHERE (state IN ('READY','RETRY') AND next_attempt_at<=clock_timestamp())
-                OR (state='SENDING' AND locked_until<=clock_timestamp())
-              ORDER BY next_attempt_at,id LIMIT 1 FOR UPDATE SKIP LOCKED
+              SELECT d.id FROM collector_dispatch d
+              JOIN collection_attempt a ON a.public_id=d.attempt_id
+              JOIN collection_task t ON t.id=a.task_id
+              JOIN collection_request r ON r.id=t.request_id
+              WHERE a.state<>'CANCELLED'
+                AND t.state<>'CANCELLED'
+                AND r.state<>'CANCELLED'
+                AND ((d.state IN ('READY','RETRY') AND d.next_attempt_at<=clock_timestamp())
+                  OR (d.state='SENDING' AND d.locked_until<=clock_timestamp()))
+              ORDER BY d.next_attempt_at,d.id LIMIT 1 FOR UPDATE OF d SKIP LOCKED
               """,
               Long.class);
       if (ids.isEmpty()) return Optional.empty();
@@ -122,11 +129,27 @@ public class DispatchRepository {
    */
   public boolean failed(
       DispatchClaim claim, DispatchError error, boolean retryable, Duration delay) {
+    return failed(claim, error, retryable, delay, false);
+  }
+
+  /**
+   * @param preserveSendBudget when true (capacity HTTP_RETRY with Retry-After), undo the claim-time
+   *     {@code send_count} bump so soft capacity does not burn execution-attempt accounting
+   */
+  public boolean failed(
+      DispatchClaim claim,
+      DispatchError error,
+      boolean retryable,
+      Duration delay,
+      boolean preserveSendBudget) {
     Objects.requireNonNull(error, "error");
     Objects.requireNonNull(delay, "delay");
     if (delay.isNegative()) throw new IllegalArgumentException("Retry delay must not be negative");
+    String sendAdjust = preserveSendBudget ? ",send_count=GREATEST(send_count-1,0)" : "";
     return jdbc.update(
-            "UPDATE collector_dispatch SET state=?,last_error=?,next_attempt_at=clock_timestamp()+(? * interval '1 millisecond'),locked_by=NULL,locked_until=NULL WHERE id=? AND state='SENDING' AND generation=? AND locked_by=? AND locked_until>clock_timestamp()",
+            "UPDATE collector_dispatch SET state=?,last_error=?,next_attempt_at=clock_timestamp()+(? * interval '1 millisecond'),locked_by=NULL,locked_until=NULL"
+                + sendAdjust
+                + " WHERE id=? AND state='SENDING' AND generation=? AND locked_by=? AND locked_until>clock_timestamp()",
             retryable ? "RETRY" : "BLOCKED",
             error.name(),
             delay.toMillis(),
@@ -140,8 +163,9 @@ public class DispatchRepository {
     return Boolean.TRUE.equals(
         tx.execute(status -> {
           if (!lock(claim)) return false;
-          // A callback receipt wins even if the dispatch response was lost. Only pending work
-          // expires.
+          // Pending ASSIGNED/ACCEPTED only: ACKED+RUNNING is no longer claimable here. Stagnation
+          // and deadline for RUNNING are recovered by CollectorAttemptReconciler (F03) using status
+          // progress timestamps — extending this UPDATE to RUNNING would race ACK/result apply.
           jdbc.update(
               "UPDATE collection_attempt SET state='FAILED',completed_at=clock_timestamp() WHERE public_id=? AND state IN ('ASSIGNED','ACCEPTED')",
               claim.attemptId());
