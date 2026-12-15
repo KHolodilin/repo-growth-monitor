@@ -10,6 +10,7 @@ import com.kholodilin.collector.model.github.SearchObservation;
 import com.kholodilin.collector.service.ObservationCheckpoint;
 import com.kholodilin.collector.service.SharedObservationRegistry;
 import com.kholodilin.collector.service.SharedObservationRegistry.Key;
+import com.kholodilin.collector.util.SearchCompleteness;
 import com.kholodilin.collector.util.SearchObservationKey;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -110,7 +111,7 @@ public final class SearchTaskCollector {
       CollectionDraft draft,
       SearchObservation data,
       int limit) {
-    if (data.incompleteResults() || data.items().size() < Math.min(limit, draft.totalResults)) {
+    if (!SearchCompleteness.mayRecordAbsence(data, limit)) {
       checkpoint.invalidate(context, "search");
       IncompleteObservationException incomplete = new IncompleteObservationException();
       log.error(
@@ -130,9 +131,7 @@ public final class SearchTaskCollector {
             () -> loadSearch(origin, job, "search-confirmation"));
     draft.totalResults = confirmed.totalCount();
     draft.trackedPosition = confirmed.trackedPosition();
-    if (draft.trackedPosition == null
-        && (confirmed.incompleteResults()
-            || confirmed.items().size() < Math.min(limit, draft.totalResults))) {
+    if (draft.trackedPosition == null && !SearchCompleteness.mayRecordAbsence(confirmed, limit)) {
       checkpoint.invalidate(context, "search-confirmation");
       IncompleteObservationException incomplete = new IncompleteObservationException();
       log.error(
