@@ -5,8 +5,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Configuration;
 
 class RecoveryPropertiesTest {
+  private final ApplicationContextRunner runner =
+      new ApplicationContextRunner().withUserConfiguration(RecoveryBinding.class);
+
+  @Configuration
+  @EnableConfigurationProperties(RecoveryProperties.class)
+  static class RecoveryBinding {}
+
   @Test
   void defaultsAndValidation() {
     var props = new RecoveryProperties(true, null, null, null, 0, 0, 0);
@@ -18,6 +28,35 @@ class RecoveryPropertiesTest {
     assertThat(props.maximumAttempts()).isEqualTo(3);
     assertThat(props.toSettings().batchSize()).isEqualTo(20);
     assertThat(props.toSettings().enabled()).isTrue();
+  }
+
+  /** UT-01: enabled=true binds recovery settings; unset enabled defaults false (fail-closed). */
+  @Test
+  void bindsWhenEnabledAndDefaultsFailClosedWhenUnset() {
+    runner
+        .withPropertyValues(
+            "rgm.orchestration.enabled=true",
+            "rgm.credentials.enabled=true",
+            "rgm.orchestration.recovery.enabled=true",
+            "rgm.orchestration.recovery.stalled-after=25m",
+            "rgm.orchestration.recovery.node-interval=30s",
+            "rgm.orchestration.recovery.failure-threshold=3")
+        .run(context -> {
+          assertThat(context).hasNotFailed();
+          var props = context.getBean(RecoveryProperties.class);
+          assertThat(props.enabled()).isTrue();
+          assertThat(props.stalledAfter()).isEqualTo(Duration.ofMinutes(25));
+          assertThat(props.nodeInterval()).isEqualTo(Duration.ofSeconds(30));
+          assertThat(props.failureThreshold()).isEqualTo(3);
+          assertThat(props.toSettings().enabled()).isTrue();
+        });
+
+    runner.run(context -> {
+      assertThat(context).hasNotFailed();
+      var props = context.getBean(RecoveryProperties.class);
+      assertThat(props.enabled()).isFalse();
+      assertThat(props.toSettings().enabled()).isFalse();
+    });
   }
 
   @Test

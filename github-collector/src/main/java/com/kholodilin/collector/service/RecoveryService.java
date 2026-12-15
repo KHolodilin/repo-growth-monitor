@@ -44,7 +44,7 @@ public final class RecoveryService {
     values.put("schemaVersion", CollectorProtocol.VERSION);
     values.put("executionEnabled", executionEnabled());
     values.put("accepting", accepting());
-    values.put("capabilities", List.of("durable-jobs", "status", "result-recovery"));
+    values.put("capabilities", List.of("in-memory-jobs", "status", "result-recovery"));
     return values;
   }
 

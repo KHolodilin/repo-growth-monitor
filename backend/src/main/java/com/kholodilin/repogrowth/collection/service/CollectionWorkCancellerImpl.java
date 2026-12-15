@@ -21,6 +21,7 @@ public class CollectionWorkCancellerImpl implements CollectionWorkCanceller {
   @Override
   public void cancelForCredentialRef(String credentialRef) {
     cancellations.cancelActiveAttemptsForCredentialRef(credentialRef);
+    cancellations.blockDispatchForCredentialRef(credentialRef);
     cancellations.cancelActiveTasksForCredentialRef(credentialRef);
     cancellations.cancelActiveRequestsForCredentialRef(credentialRef);
   }
@@ -28,6 +29,7 @@ public class CollectionWorkCancellerImpl implements CollectionWorkCanceller {
   @Override
   public void cancelForOwnerRepositories(long ownerId) {
     cancellations.cancelActiveAttemptsForOwnerRepositories(ownerId);
+    cancellations.blockDispatchForOwnerRepositories(ownerId);
     cancellations.cancelActiveTasksForOwnerRepositories(ownerId);
     cancellations.cancelActiveRequestsForOwnerRepositories(ownerId);
   }

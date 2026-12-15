@@ -51,6 +51,22 @@ public class CollectionCredentialCancelJdbcRepository implements CollectionCrede
   }
 
   @Override
+  public int blockDispatchForCredentialRef(String credentialRef) {
+    return jdbc.update(
+        """
+        UPDATE collector_dispatch d
+        SET state='BLOCKED', last_error='CREDENTIAL_CANCELLED', locked_by=NULL, locked_until=NULL
+        FROM collection_attempt a
+        JOIN collection_task t ON t.id=a.task_id
+        JOIN collection_request r ON r.id=t.request_id
+        WHERE d.attempt_id=a.public_id
+          AND a.state='CANCELLED'
+          AND r.credential_ref=?
+        """,
+        credentialRef);
+  }
+
+  @Override
   public int cancelActiveRequestsForOwnerRepositories(long ownerId) {
     return jdbc.update(
         """
@@ -87,6 +103,22 @@ public class CollectionCredentialCancelJdbcRepository implements CollectionCrede
         WHERE a.task_id=t.id
           AND r.repository_id IN (SELECT id FROM repository WHERE owner_id=?)
           AND a.state IN ('ASSIGNED','ACCEPTED','RUNNING')
+        """,
+        ownerId);
+  }
+
+  @Override
+  public int blockDispatchForOwnerRepositories(long ownerId) {
+    return jdbc.update(
+        """
+        UPDATE collector_dispatch d
+        SET state='BLOCKED', last_error='CREDENTIAL_CANCELLED', locked_by=NULL, locked_until=NULL
+        FROM collection_attempt a
+        JOIN collection_task t ON t.id=a.task_id
+        JOIN collection_request r ON r.id=t.request_id
+        WHERE d.attempt_id=a.public_id
+          AND a.state='CANCELLED'
+          AND r.repository_id IN (SELECT id FROM repository WHERE owner_id=?)
         """,
         ownerId);
   }

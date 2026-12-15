@@ -14,6 +14,22 @@ work. Nodes are stateless across restarts (in-memory queue).
 
 Dispatch `HTTP_RETRY` honors collector `Retry-After` (capacity 503) when scheduling the next attempt.
 
+Authenticated recovery/backlog diagnostics live on the collector node:
+`GET /internal/v1/status` (origin-scoped queue diagnostics and capabilities), plus job/result lookup and
+delivery ack/retry under `/internal/v1/jobs/...`. RGM drives recovery against those endpoints when
+`rgm.orchestration.recovery.enabled=true`.
+
+Admin RGM diagnostics: `GET /api/v1/admin/collectors` (node health + active attempt summaries). Hang
+repair for expired ACTIVE fixtures: `POST /api/v1/admin/collectors/hang-repair?dryRun=true` (default
+dry-run; pass `requestIds` for fixtures; `dryRun=false` applies idempotent cancel/block).
+
+## Fail-closed default
+
+Recovery is **fail-closed**: when `rgm.orchestration.recovery.enabled` is unset or `false`, monitor /
+reconcile / eligibility beans are absent and no recovery tick runs. Production and sample deploy configs
+**must** set `enabled: true` (see `deploy/rgm-runtime.example.yml`). Explicit `enabled: false` remains
+supported for tests and local stacks that intentionally omit recovery.
+
 ## Configuration
 
 ```yaml

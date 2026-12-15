@@ -58,9 +58,9 @@ At the user's request the local Compose application was rebuilt and restarted wi
 
 There is no separate general Admin dashboard and no dashboard-to-user/repository assignment configuration. Dashboards live at owner/repository public URLs. The existing repository-management list remains the management entry point; Admin sign-in opens that list. Existing repository/query/topic/event management functionality is retained. Public publication policy is a separate unresolved local rollout step, not a new user-facing board configuration screen.
 
-The initial local runtime audit exposed that only legacy workers were running. This was resolved in the collector runtime follow-up: contributor Compose runs separate RGM and Collector containers with independent Collector PostgreSQL, with actual end-to-end jobs verified.
+The initial local runtime audit exposed that only legacy workers were running. This was resolved in the collector runtime follow-up: contributor Compose runs separate RGM and Collector containers against the product Postgres only (collector work is in-memory / process-local), with actual end-to-end jobs verified.
 
 
 ## Combined runtime follow-up
 
-The earlier runtime-audit gaps are resolved for the local contributor stack. RGM and Collector now execute in one JVM with a separate Collector database. Real Search and Discovery jobs completed, callbacks were applied and results archived. The local `/KHolodilin` preview contains its 9 selected verified PUBLIC repositories; publication used audited APIs after genuine metadata collection. See [combined runtime setup](collector-combined-local.md). No additional dashboard configuration screen or user/board mapping was introduced.
+The earlier runtime-audit gaps are resolved for the local contributor stack. RGM and Collector run as separate containers; only the product Postgres (`repogrowth`) is durable — the collector queue is in-memory. Real Search and Discovery jobs completed, callbacks were applied and results archived. The local `/KHolodilin` preview contains its 9 selected verified PUBLIC repositories; publication used audited APIs after genuine metadata collection. See [combined runtime setup](collector-combined-local.md). No additional dashboard configuration screen or user/board mapping was introduced.

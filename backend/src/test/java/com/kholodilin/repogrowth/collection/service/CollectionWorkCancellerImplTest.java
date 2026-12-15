@@ -29,21 +29,24 @@ class CollectionWorkCancellerImplTest {
   }
 
   @Test
-  void cancelForCredentialRefCancelsAttemptsTasksAndRequestsInOrder() {
+  void cancelForCredentialRefCancelsAttemptsBlocksDispatchThenTasksAndRequests() {
     canceller.cancelForCredentialRef("owner-2");
     var inOrder = org.mockito.Mockito.inOrder(cancellations);
     inOrder.verify(cancellations).cancelActiveAttemptsForCredentialRef("owner-2");
+    inOrder.verify(cancellations).blockDispatchForCredentialRef("owner-2");
     inOrder.verify(cancellations).cancelActiveTasksForCredentialRef("owner-2");
     inOrder.verify(cancellations).cancelActiveRequestsForCredentialRef("owner-2");
     verifyNoMoreInteractions(cancellations);
   }
 
   @Test
-  void cancelForOwnerRepositoriesLeavesUnrelatedCredentialRefsUntouched() {
+  void cancelForOwnerRepositoriesBlocksDispatchAfterAttempts() {
     canceller.cancelForOwnerRepositories(9L);
-    verify(cancellations).cancelActiveAttemptsForOwnerRepositories(9L);
-    verify(cancellations).cancelActiveTasksForOwnerRepositories(9L);
-    verify(cancellations).cancelActiveRequestsForOwnerRepositories(9L);
+    var inOrder = org.mockito.Mockito.inOrder(cancellations);
+    inOrder.verify(cancellations).cancelActiveAttemptsForOwnerRepositories(9L);
+    inOrder.verify(cancellations).blockDispatchForOwnerRepositories(9L);
+    inOrder.verify(cancellations).cancelActiveTasksForOwnerRepositories(9L);
+    inOrder.verify(cancellations).cancelActiveRequestsForOwnerRepositories(9L);
     verifyNoMoreInteractions(cancellations);
   }
 

@@ -56,6 +56,8 @@ services:
       SPRINGDOC_API_DOCS_ENABLED: ${SPRINGDOC_API_DOCS_ENABLED:-true}
       SPRINGDOC_SWAGGER_UI_ENABLED: ${SPRINGDOC_SWAGGER_UI_ENABLED:-true}
       # Vault + orchestration (and other Spring knobs) — pass JSON via env, not file mounts.
+      # Like-prod stacks must set rgm.orchestration.recovery.enabled=true in RGM_SPRING_APPLICATION_JSON
+      # (see deploy/rgm-runtime.example.yml); recovery is fail-closed when unset.
       SPRING_APPLICATION_JSON: ${RGM_SPRING_APPLICATION_JSON:-}
     depends_on:
       postgres:

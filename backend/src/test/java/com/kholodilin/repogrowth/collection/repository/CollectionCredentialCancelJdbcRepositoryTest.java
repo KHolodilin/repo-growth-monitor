@@ -26,13 +26,15 @@ class CollectionCredentialCancelJdbcRepositoryTest {
 
   @Test
   void cancelsActiveWorkForCredentialAndOwner() {
-    when(jdbc.update(anyString(), any(Object[].class))).thenReturn(2, 3, 4, 5, 6, 7);
+    when(jdbc.update(anyString(), any(Object[].class))).thenReturn(2, 3, 4, 5, 6, 7, 8, 9);
     assertThat(repo.cancelActiveRequestsForCredentialRef("r")).isEqualTo(2);
     assertThat(repo.cancelActiveTasksForCredentialRef("r")).isEqualTo(3);
     assertThat(repo.cancelActiveAttemptsForCredentialRef("r")).isEqualTo(4);
-    assertThat(repo.cancelActiveRequestsForOwnerRepositories(9L)).isEqualTo(5);
-    assertThat(repo.cancelActiveTasksForOwnerRepositories(9L)).isEqualTo(6);
-    assertThat(repo.cancelActiveAttemptsForOwnerRepositories(9L)).isEqualTo(7);
+    assertThat(repo.blockDispatchForCredentialRef("r")).isEqualTo(5);
+    assertThat(repo.cancelActiveRequestsForOwnerRepositories(9L)).isEqualTo(6);
+    assertThat(repo.cancelActiveTasksForOwnerRepositories(9L)).isEqualTo(7);
+    assertThat(repo.cancelActiveAttemptsForOwnerRepositories(9L)).isEqualTo(8);
+    assertThat(repo.blockDispatchForOwnerRepositories(9L)).isEqualTo(9);
   }
 
   @Test
@@ -62,6 +64,14 @@ class CollectionCredentialCancelJdbcRepositoryTest {
         .contains("ACCEPTED")
         .contains("RUNNING")
         .doesNotContain("DELIVERED");
+
+    repo.blockDispatchForCredentialRef("ref-a");
+    assertThat(sql.getValue())
+        .contains("collector_dispatch")
+        .contains("state='BLOCKED'")
+        .contains("CREDENTIAL_CANCELLED")
+        .contains("a.state='CANCELLED'")
+        .contains("r.credential_ref=?");
   }
 
   @Test
@@ -81,6 +91,13 @@ class CollectionCredentialCancelJdbcRepositoryTest {
     repo.cancelActiveAttemptsForOwnerRepositories(42L);
     assertThat(sql.getValue()).contains("repository WHERE owner_id=?").contains("ASSIGNED");
 
-    verify(jdbc, times(3)).update(anyString(), eq(42L));
+    repo.blockDispatchForOwnerRepositories(42L);
+    assertThat(sql.getValue())
+        .contains("collector_dispatch")
+        .contains("CREDENTIAL_CANCELLED")
+        .contains("a.state='CANCELLED'")
+        .contains("repository WHERE owner_id=?");
+
+    verify(jdbc, times(4)).update(anyString(), eq(42L));
   }
 }

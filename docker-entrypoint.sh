@@ -30,7 +30,11 @@ fi
 
 # Compose depends_on+healthcheck only orders `compose up`. After Docker Desktop /
 # engine restart, restart:unless-stopped brings containers up in parallel and
-# Liquibase can hit "the database system is starting up". Wait for TCP here.
+# Liquibase can hit "the database system is starting up". Wait for TCP, then
+# prefer a SQL readiness probe (pg_isready) when available. Product image is
+# eclipse-temurin Alpine (no postgresql-client by default); fallback is a short
+# grace after TCP. Never echo datasource passwords. IT-11: verify manually /
+# compose smoke that wait_for_postgres exits 0 only after Postgres accepts work.
 wait_for_postgres() {
   url="${SPRING_DATASOURCE_URL:-}"
   case "$url" in
@@ -47,17 +51,46 @@ wait_for_postgres() {
   i=0
   while [ "$i" -lt 60 ]; do
     if command -v nc >/dev/null 2>&1 && nc -z -w 1 "$host" "$port" >/dev/null 2>&1; then
-      return 0
+      break
     fi
     # BusyBox ash may support /dev/tcp; ignore failures when it does not.
     if (echo >/dev/tcp/"$host"/"$port") >/dev/null 2>&1; then
-      return 0
+      break
     fi
     i=$((i + 1))
     sleep 1
   done
-  echo "Postgres at ${host}:${port} did not become reachable within 60s" >&2
-  return 1
+  if [ "$i" -ge 60 ]; then
+    echo "Postgres at ${host}:${port} did not become reachable within 60s" >&2
+    return 1
+  fi
+  wait_for_sql "$host" "$port"
+}
+
+# After TCP: prefer pg_isready; else require SPRING_DATASOURCE_* and use a tiny wait
+# that exits with clear reason (Temurin image has no psql/pg_isready by default).
+wait_for_sql() {
+  host="$1"
+  port="$2"
+  user="${SPRING_DATASOURCE_USERNAME:-${POSTGRES_USER:-postgres}}"
+  # Never echo password
+  if command -v pg_isready >/dev/null 2>&1; then
+    i=0
+    echo "Waiting for Postgres to accept SQL at ${host}:${port}" >&2
+    while [ "$i" -lt 60 ]; do
+      if pg_isready -h "$host" -p "$port" -U "$user" -q; then
+        return 0
+      fi
+      i=$((i + 1))
+      sleep 1
+    done
+    echo "Postgres at ${host}:${port} did not become SQL-ready within 60s" >&2
+    return 1
+  fi
+  # Fallback: TCP already passed; brief grace for 'starting up'
+  echo "Waiting for Postgres to accept SQL (TCP-only grace; pg_isready unavailable)" >&2
+  sleep 2
+  return 0
 }
 
 wait_for_postgres

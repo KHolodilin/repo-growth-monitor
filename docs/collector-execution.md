@@ -33,7 +33,8 @@ caller migration belongs to the remaining dashboard work packages before activat
 
 ## Results and delivery
 
-Terminal result, immutable event ID and delivery outbox commit atomically in Collector PostgreSQL.
+Terminal result, immutable event ID and delivery outbox commit atomically in the collector
+process-local store (in-memory queue; no collector PostgreSQL — see collector-architecture.md).
 `collector.delivery.destinations` maps origin/reference to trusted HTTPS callback URLs, never user-supplied
 URLs. Delivery uses the origin's node-to-RGM credential, runs outside DB transactions, accepts 204 after
 commit, retries 408/429/5xx and transport failures, and dead-letters permanent rejects/exhausted retries.

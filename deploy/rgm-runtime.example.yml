@@ -15,6 +15,11 @@ rgm:
   orchestration:
     enabled: true
     allow-http: false
+    recovery:
+      enabled: true
+      stalled-after: 25m
+      node-interval: 30s
+      failure-threshold: 3
     nodes:
       - key: collector-a
         pool: default
