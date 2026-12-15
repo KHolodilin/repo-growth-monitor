@@ -56,7 +56,13 @@ public final class CredentialedGitHubRequest {
       return invoke(origin, lease, call);
     } catch (GitHubRequestFailureException error) {
       if (error.status() != 401) throw error;
-      lease = cache.refreshRejected(origin, job, lease);
+      // Same-version 401 (no newer lease) must surface as authentication failure, not an
+      // indefinite CREDENTIAL_UNAVAILABLE defer — access checks need TOKEN_REJECTED.
+      try {
+        lease = cache.refreshRejected(origin, job, lease);
+      } catch (CredentialUnavailableException denied) {
+        throw error;
+      }
       try {
         return invoke(origin, lease, call);
       } catch (GitHubRequestFailureException second) {

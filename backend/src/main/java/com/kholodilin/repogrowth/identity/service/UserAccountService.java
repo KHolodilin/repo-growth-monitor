@@ -67,8 +67,9 @@ public class UserAccountService {
         .orElseGet(() -> {
           AppUser created = users.insertUser(issuer, sub, blankToSub(displayName, sub));
           users.ensureRole(created.id(), AppRole.USER);
-          // First insert only: mock username "admin" starts as ADMIN. Later CLI revoke/grant wins.
-          if ("admin".equals(sub)) {
+          // First insert only: mock system admins start with ADMIN. Later CLI revoke/grant wins.
+          // admin2 is the second mock operator (orbit owner-admin) and needs ADMIN for mutation APIs.
+          if ("admin".equals(sub) || "admin2".equals(sub)) {
             users.ensureRole(created.id(), AppRole.ADMIN);
           }
           return users.findById(created.id()).orElseThrow();

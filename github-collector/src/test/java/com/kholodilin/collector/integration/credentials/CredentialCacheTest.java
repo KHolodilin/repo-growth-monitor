@@ -339,6 +339,25 @@ class CredentialCacheTest {
   }
 
   @Test
+  void sameVersion401SurfacesAuthenticationFailureNotUnavailableDefer() {
+    var job = job("ctx");
+    AtomicInteger requests = new AtomicInteger();
+    assertThatThrownBy(() ->
+            client()
+                .execute(
+                    "rgm",
+                    job,
+                    token -> {
+                      requests.incrementAndGet();
+                      throw new GitHubRequestFailureException(401);
+                    }))
+        .isInstanceOf(GitHubAuthenticationFailedException.class);
+    assertThat(requests).hasValue(1);
+    assertThatThrownBy(() -> cache.get("rgm", job))
+        .isInstanceOf(CredentialUnavailableException.class);
+  }
+
+  @Test
   void unavailableRgmDoesNotReuseAnExpiredSecretOrLeakExceptions() {
     var job = job("ctx");
     AtomicBoolean down = new AtomicBoolean();

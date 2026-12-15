@@ -38,9 +38,11 @@ import org.springframework.stereotype.Component;
     name = {
       "collector.execution.enabled",
       "collector.runtime.enabled",
-      "collector.credentials.enabled"
+      "collector.credentials.enabled",
+      "collector.execution.graphql-batch.enabled"
     },
-    havingValue = "true")
+    havingValue = "true",
+    matchIfMissing = true)
 public final class GraphQLRepositoryBatchCoordinator implements DisposableBean {
   private final GraphQLRepositoryBatchClient batch;
   private final AssignedGithubClient rest;

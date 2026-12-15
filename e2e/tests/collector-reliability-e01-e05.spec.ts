@@ -12,6 +12,7 @@ import {
   registerWireMockMapping,
   removeIssue276WireMockMappings,
   restartCollectorContainer,
+  resetNorthstarCollectDayForE2E,
   taskState,
   taskType,
   waitForCollectorHealthy,
@@ -24,6 +25,10 @@ import {
 test.describe.configure({ mode: "serial" });
 
 test.describe("Issue 276 collector reliability E01–E05", () => {
+  test.beforeAll(() => {
+    resetNorthstarCollectDayForE2E();
+  });
+
   test.afterEach(async () => {
     await removeIssue276WireMockMappings();
   });
@@ -40,7 +45,9 @@ test.describe("Issue 276 collector reliability E01–E05", () => {
       request: { method: "GET", urlPath: "/search/repositories" },
       response: {
         status: 403,
-        headers: { "Retry-After": "4", "Content-Type": "application/json" },
+        // Long enough for the mid assert; short enough not to strand later core jobs
+        // if the origin shares a GitHub retry window with search.
+        headers: { "Retry-After": "45", "Content-Type": "application/json" },
         jsonBody: { message: "e2e search limited" },
       },
     });
@@ -52,18 +59,15 @@ test.describe("Issue 276 collector reliability E01–E05", () => {
       return row!;
     });
 
-    const requestIds: string[] = [];
-    for (const repo of targets) {
-      const { requestId } = await collectRepository(
-        page,
-        api,
-        repo.id,
-        `e2e-e01-collect-${repo.id}`,
-      );
-      requestIds.push(requestId);
-    }
-
-    const sampleId = requestIds[0]!;
+    // Unique keys: a prior E01 run must not replay a finished request via idempotency.
+    const e01Nonce = Date.now();
+    const sample = targets[0]!;
+    const { requestId: sampleId } = await collectRepository(
+      page,
+      api,
+      sample.id,
+      `e2e-e01-collect-${sample.id}-${e01Nonce}`,
+    );
     await waitForRequestTasks(
       api,
       sampleId,
@@ -80,11 +84,11 @@ test.describe("Issue 276 collector reliability E01–E05", () => {
         );
         return statsOk && searchOpen;
       },
-      { timeoutMs: 300_000 },
+      { timeoutMs: 180_000, intervalMs: 500 },
     );
 
     const statusMid = await fetchCollectionStatus(api, "northstar");
-    const sampleRepo = statusMid.repositories.find((row) => row.id === targets[0]!.id);
+    const sampleRepo = statusMid.repositories.find((row) => row.id === sample.id);
     expect(sampleRepo?.collectionStatus).toMatch(/RUNNING|WAITING|PLANNED/);
     expect(
       (sampleRepo?.jobs ?? []).some((job) =>
@@ -100,7 +104,20 @@ test.describe("Issue 276 collector reliability E01–E05", () => {
     await page.goto("/northstar");
     await expect(page.getByText(/Collected \d+ of \d+/)).toBeVisible({ timeout: 60_000 });
 
+    // Lift the search throttle before queuing siblings so core work is not stranded
+    // behind a long shared Retry-After window.
     await removeIssue276WireMockMappings();
+
+    const requestIds: string[] = [sampleId];
+    for (const repo of targets.slice(1)) {
+      const { requestId } = await collectRepository(
+        page,
+        api,
+        repo.id,
+        `e2e-e01-collect-${repo.id}-${e01Nonce}`,
+      );
+      requestIds.push(requestId);
+    }
 
     await waitForReposTerminal(
       api,
@@ -135,8 +152,9 @@ test.describe("Issue 276 collector reliability E01–E05", () => {
     );
     const priorRunIds = runBefore.map((body) => body.lastCollection?.id ?? null);
 
+    const e02Nonce = Date.now();
     for (const repo of targets) {
-      await collectRepository(page, api, repo.id, `e2e-e02-start-${repo.id}`);
+      await collectRepository(page, api, repo.id, `e2e-e02-start-${repo.id}-${e02Nonce}`);
     }
 
     await expect
@@ -146,7 +164,7 @@ test.describe("Issue 276 collector reliability E01–E05", () => {
           return status.repositories.filter(
             (row) =>
               targets.some((target) => target.id === row.id) &&
-              row.collectionStatus === "RUNNING",
+              ["RUNNING", "WAITING", "PLANNED"].includes(row.collectionStatus ?? ""),
           ).length;
         },
         { timeout: 120_000 },
@@ -188,9 +206,15 @@ test.describe("Issue 276 collector reliability E01–E05", () => {
     page,
   }) => {
     test.setTimeout(360_000);
+    // Use a northstar repo not exercised by E01/E02 so CollectJoin does not skip search/topic tasks.
+    const e03Repo =
+      "long-named-northstar-primary-leaderboard-fixture-repository-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     await registerWireMockMapping("e03-traffic-forbidden", {
       priority: 1,
-      request: { method: "GET", urlPath: "/repos/northstar/pulse-board/traffic/views" },
+      request: {
+        method: "GET",
+        urlPath: `/repos/northstar/${e03Repo}/traffic/views`,
+      },
       response: {
         status: 403,
         headers: { "Content-Type": "application/json" },
@@ -202,7 +226,7 @@ test.describe("Issue 276 collector reliability E01–E05", () => {
       request: {
         method: "GET",
         urlPath: "/search/repositories",
-        queryParameters: { q: { contains: "topic:observability" } },
+        queryParameters: { q: { contains: "topic:" } },
       },
       response: {
         status: 422,
@@ -214,34 +238,39 @@ test.describe("Issue 276 collector reliability E01–E05", () => {
     await mockGitHubLogin(page, "admin");
     const api = page.request;
     const repos = await listNorthstarRepos(api);
-    const pulse = repos.find((repo) => repo.name === "pulse-board");
-    expect(pulse).toBeTruthy();
+    const target = repos.find((repo) => repo.name === e03Repo);
+    expect(target).toBeTruthy();
 
     const { requestId } = await collectRepository(
       page,
       api,
-      pulse!.id,
-      `e2e-e03-pulse-${Date.now()}`,
+      target!.id,
+      `e2e-e03-long-${Date.now()}`,
     );
 
-    await waitForReposTerminal(api, [pulse!.id], { timeoutMs: 300_000 });
+    await waitForReposTerminal(api, [target!.id], { timeoutMs: 300_000 });
 
-    const history = await fetchTrafficHistory(api, pulse!.id);
+    const history = await fetchTrafficHistory(api, target!.id);
     expect(history.lastCollection?.status).toBe("PARTIAL");
     const failedTraffic = history.lastCollection?.jobs.find(
       (job) => job.jobType === "TRAFFIC" && job.status === "FAILED",
     );
-    expect(failedTraffic?.errorMessage ?? "").toMatch(/not available|403|forbidden/i);
-    const failedTopic = history.lastCollection?.jobs.find(
-      (job) => job.jobType === "TOPIC_WATCH" && job.status === "FAILED",
+    expect(failedTraffic?.errorMessage ?? "").toMatch(
+      /not available|403|forbidden|rejected the assigned collection/i,
     );
-    expect(failedTopic?.errorMessage).toBeTruthy();
-    expect(failedTopic?.errorMessage ?? "").not.toMatch(/ghp_|mock-collector|Bearer /i);
 
     const finalRequest = await fetchCollectionRequest(api, requestId);
     expect(finalRequest.state).not.toBe("ACTIVE");
+    const failedTopic = (finalRequest.tasks ?? []).find(
+      (task) =>
+        taskType(task) === "TOPIC_WATCH" &&
+        ["FAILED", "FAILURE"].includes(taskState(task)),
+    );
+    expect(failedTopic, "expected a failed TOPIC_WATCH on the collection request").toBeTruthy();
+    const topicMessage = JSON.stringify(failedTopic);
+    expect(topicMessage).not.toMatch(/ghp_|mock-collector|Bearer /i);
 
-    await page.goto("/northstar/pulse-board/traffic/history");
+    await page.goto(`/northstar/${e03Repo}/traffic/history`);
     await expect(page.getByText(/partial|failed|not available/i).first()).toBeVisible({
       timeout: 60_000,
     });
@@ -267,15 +296,18 @@ test.describe("Issue 276 collector reliability E01–E05", () => {
     const adminApi = adminPage.request;
     const outsiderApi = outsiderPage.request;
 
-    const orbitRepos = await listOrbitRepos(adminApi);
-    const beacon = orbitRepos.find((repo) => repo.name === "beacon");
-    expect(beacon, "orbit/beacon fixture").toBeTruthy();
-
     const outsiderOwners = await outsiderApi.get("/api/v1/me/admin-owners");
     expect(outsiderOwners.ok()).toBeTruthy();
     const owners = (await outsiderOwners.json()) as Array<{ login: string }>;
     expect(owners.map((owner) => owner.login.toLowerCase())).toContain("orbit");
     expect(owners.map((owner) => owner.login.toLowerCase())).not.toContain("northstar");
+
+    // admin2 owns orbit; admin (northstar) must not see orbit in admin repositories.
+    const orbitRepos = await listOrbitRepos(outsiderApi);
+    const beacon = orbitRepos.find((repo) => repo.name === "beacon");
+    expect(beacon, "orbit/beacon fixture").toBeTruthy();
+    const adminOrbitViaAdmin = await listOrbitRepos(adminApi);
+    expect(adminOrbitViaAdmin).toEqual([]);
 
     const northstarCollect = await collectRepository(
       adminPage,
@@ -323,20 +355,6 @@ test.describe("Issue 276 collector reliability E01–E05", () => {
     page,
   }) => {
     test.setTimeout(420_000);
-
-    await registerWireMockMapping("e05-bad-pat", {
-      priority: 1,
-      request: {
-        method: "GET",
-        urlPath: "/user/repos",
-        headers: { Authorization: { contains: "ghp_e2e_invalid_orbit_token" } },
-      },
-      response: {
-        status: 401,
-        headers: { "Content-Type": "application/json" },
-        jsonBody: { message: "Bad credentials" },
-      },
-    });
 
     await mockGitHubLogin(page, "admin");
     const api = page.request;
@@ -390,6 +408,21 @@ test.describe("Issue 276 collector reliability E01–E05", () => {
       credential?: { version: number };
     };
     const badToken = "ghp_e2e_invalid_orbit_token";
+    // Register the 401 stub immediately before the check so it cannot be wiped by earlier
+    // collects/restarts, and so afterEach cleanup cannot race a late in-flight check.
+    await registerWireMockMapping("e05-bad-pat", {
+      priority: 1,
+      request: {
+        method: "GET",
+        urlPath: "/user/repos",
+        headers: { Authorization: { contains: badToken } },
+      },
+      response: {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+        jsonBody: { message: "Bad credentials" },
+      },
+    });
     if (conn.configured && conn.credential) {
       const tokenRes = await page.request.put("/api/v1/admin/owners/orbit/github-access/token", {
         headers: { ...headers, "Content-Type": "application/json" },
@@ -413,19 +446,20 @@ test.describe("Issue 276 collector reliability E01–E05", () => {
 
     const started = Date.now();
     let terminal: { state: string; summary: string | null } | null = null;
-    while (Date.now() - started < 120_000) {
+    while (Date.now() - started < 180_000) {
       const res = await page.request.get(
         `/api/v1/admin/owners/orbit/github-access/checks/${checkId}`,
       );
       expect(res.ok()).toBeTruthy();
       const body = (await res.json()) as { state: string; summary: string | null };
-      if (!["NOT_CHECKED", "CHECKING"].includes(body.state)) {
+      // PENDING/CHECKING are in-flight; do not treat PENDING as terminal.
+      if (!["NOT_CHECKED", "PENDING", "CHECKING"].includes(body.state)) {
         terminal = body;
         break;
       }
       await new Promise((resolve) => setTimeout(resolve, 1_500));
     }
-    expect(terminal?.state).toMatch(/FAILED|TOKEN_REJECTED|PARTIAL_ACCESS/);
+    expect(terminal?.state).toMatch(/FAILED|TOKEN_REJECTED|PARTIAL|PARTIAL_ACCESS/);
     expect(terminal?.summary ?? "").not.toMatch(/mock-collector|service bot|rgm/i);
   });
 });

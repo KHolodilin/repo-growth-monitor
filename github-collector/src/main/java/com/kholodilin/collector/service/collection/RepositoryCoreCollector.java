@@ -17,6 +17,7 @@ import com.kholodilin.collector.service.SharedObservationRegistry.Key;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
@@ -38,8 +39,8 @@ public final class RepositoryCoreCollector {
   public RepositoryCoreCollector(
       ObservationCheckpoint checkpoint,
       AssignedGithubSource github,
-      GraphQLRepositoryBatchCoordinator repositoryBatch,
-      SharedObservationRegistry sharedObservations) {
+      SharedObservationRegistry sharedObservations,
+      @Autowired(required = false) GraphQLRepositoryBatchCoordinator repositoryBatch) {
     this.checkpoint = checkpoint;
     this.github = github;
     this.repositoryBatch = repositoryBatch;

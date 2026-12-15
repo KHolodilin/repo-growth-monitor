@@ -24,9 +24,11 @@ import tools.jackson.databind.json.JsonMapper;
     name = {
       "collector.execution.enabled",
       "collector.runtime.enabled",
-      "collector.credentials.enabled"
+      "collector.credentials.enabled",
+      "collector.execution.graphql-batch.enabled"
     },
-    havingValue = "true")
+    havingValue = "true",
+    matchIfMissing = true)
 public final class GraphQLRepositoryBatchClient {
   /** Successful observations plus per-alias GraphQL error messages from one physical POST. */
   public record BatchOutcome(

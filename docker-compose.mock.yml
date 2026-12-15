@@ -59,7 +59,7 @@ services:
       COLLECTOR_EXECUTION_ALLOW_HTTP: "true"
       # Fast local pacing: production defaults (concurrency 1, search 3s) thrash WireMock Collect into
       # rate-limit defer → same-node reassign → ATTEMPT_LIMIT before N/14 can finish.
-      SPRING_APPLICATION_JSON: '{"collector":{"http":{"enabled":true,"clients":[{"origin":"rgm","token":"mock-collector-service-token-32chars!!"}]},"credentials":{"enabled":true,"allow-http":true,"origins":[{"origin":"rgm","endpoint":"http://repo-growth-monitor:8080","service-token":"mock-collector-resolve-token-32chars!!!"}]},"github":{"pacing":{"concurrency":16,"core-interval":"50ms","search-interval":"50ms","graphql-interval":"50ms"}},"execution":{"enabled":true,"allow-http":true,"api-base-url":"http://github-mock:8080"},"delivery":{"enabled":true,"allow-http":true,"destinations":[{"ref":"rgm-results","origin":"rgm","endpoint":"http://repo-growth-monitor:8080/internal/v1/collector-results"}]}}}'
+      SPRING_APPLICATION_JSON: '{"collector":{"http":{"enabled":true,"clients":[{"origin":"rgm","token":"mock-collector-service-token-32chars!!"}]},"credentials":{"enabled":true,"allow-http":true,"origins":[{"origin":"rgm","endpoint":"http://repo-growth-monitor:8080","service-token":"mock-collector-resolve-token-32chars!!!"}]},"github":{"pacing":{"concurrency":16,"core-interval":"50ms","search-interval":"50ms","graphql-interval":"50ms"}},"execution":{"enabled":true,"allow-http":true,"api-base-url":"http://github-mock:8080","graphql-batch":{"enabled":false}},"delivery":{"enabled":true,"allow-http":true,"destinations":[{"ref":"rgm-results","origin":"rgm","endpoint":"http://repo-growth-monitor:8080/internal/v1/collector-results"}]}}}'
     depends_on:
       github-mock:
         condition: service_started

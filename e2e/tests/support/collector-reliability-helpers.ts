@@ -1,5 +1,6 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { execSync } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 
 const repoRoot = path.resolve(__dirname, "../../..");
@@ -211,8 +212,9 @@ export async function registerWireMockMapping(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  expect(res.ok, `wiremock mapping ${name}: ${res.status} ${await res.text()}`).toBeTruthy();
-  const created = (await res.json()) as { id?: string; uuid?: string };
+  const raw = await res.text();
+  expect(res.ok, `wiremock mapping ${name}: ${res.status} ${raw}`).toBeTruthy();
+  const created = (raw ? JSON.parse(raw) : {}) as { id?: string; uuid?: string };
   return created.id ?? created.uuid ?? "";
 }
 
@@ -259,8 +261,35 @@ export function dockerAvailable(): boolean {
   }
 }
 
+/**
+ * Stand helper: clear in-flight work and shift today's northstar request dates so a new
+ * Collect creates a fresh ACTIVE shell (CollectJoin will not coalesce onto a finished
+ * same-day request). Safe no-op when Docker is unavailable.
+ */
+export function resetNorthstarCollectDayForE2E(): void {
+  if (!dockerAvailable()) {
+    return;
+  }
+  const sql = [
+    "UPDATE collection_request SET state='CANCELLED', completed_at=COALESCE(completed_at, clock_timestamp()) WHERE state='ACTIVE';",
+    "UPDATE collection_task SET state='CANCELLED', completed_at=COALESCE(completed_at, clock_timestamp()) WHERE state IN ('READY','ACCEPTED','RUNNING','RETRY');",
+    "UPDATE collection_request SET business_date = business_date - INTERVAL '1 day' WHERE business_date = CURRENT_DATE AND repository_id IN (SELECT r.id FROM repository r JOIN github_owner o ON o.id=r.owner_id WHERE lower(o.login)='northstar');",
+    // E01 search 403s can ban the shared mock-github identity; clear so later suites are not stranded.
+    "TRUNCATE github_request_permit, github_budget_receipt, github_budget RESTART IDENTITY CASCADE;",
+  ].join(" ");
+  execSync(
+    `docker exec -i repo-growth-mock-postgres-1 psql -U postgres -d repogrowth_mock -v ON_ERROR_STOP=1`,
+    { stdio: ["pipe", "pipe", "pipe"], cwd: repoRoot, input: sql },
+  );
+}
+
 export function restartCollectorContainer(): void {
-  execSync(`docker compose -f "${composeFile}" restart collector`, {
+  // Prefer the stand override file when present so the same image/network is reused.
+  const standOverride = path.join(repoRoot, "tmp/docker-compose.mock.stand-images.yml");
+  const files = fs.existsSync(standOverride)
+    ? `-f "${composeFile}" -f "${standOverride}"`
+    : `-f "${composeFile}"`;
+  execSync(`docker compose ${files} restart collector`, {
     stdio: "pipe",
     cwd: repoRoot,
   });

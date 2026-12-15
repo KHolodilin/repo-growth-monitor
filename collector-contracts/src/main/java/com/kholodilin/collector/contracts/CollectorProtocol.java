@@ -810,7 +810,8 @@ public final class CollectorProtocol {
         Objects.requireNonNull(failure);
         if (snapshot != null) throw new IllegalArgumentException("failed result has no snapshot");
       } else
-        throw new IllegalArgumentException("result must be terminal SUCCEEDED, FAILED or CANCELLED");
+        throw new IllegalArgumentException(
+            "result must be terminal SUCCEEDED, FAILED or CANCELLED");
     }
   }
 
