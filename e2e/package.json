@@ -4,6 +4,7 @@
   "version": "0.4.1",
   "scripts": {
     "test": "playwright test",
+    "test:collector-reliability": "playwright test tests/collector-reliability-e01-e05.spec.ts",
     "test:headed": "playwright test --headed",
     "install:browsers": "playwright install --with-deps chromium"
   },
