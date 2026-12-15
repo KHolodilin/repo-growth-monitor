@@ -274,6 +274,7 @@ class OrchestrationIT extends AbstractPostgresTest {
     assertThatThrownBy(() -> service.manual(-1, day)).hasMessageContaining("Repository not found");
   }
 
+  /** IT05-shaped: lost acceptance is reconciled by attempt id and identical payload re-dispatch. */
   @Test
   void lostAcceptanceIsResentWithIdenticalAttemptAndPayload() {
     service.manual(repositoryId, day);
