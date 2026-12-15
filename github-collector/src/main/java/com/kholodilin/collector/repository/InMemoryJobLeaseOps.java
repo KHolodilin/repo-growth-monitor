@@ -70,7 +70,20 @@ public final class InMemoryJobLeaseOps {
       if (!holds(job, lease, now)) {
         return false;
       }
+      // Heartbeat extends the lease only — it must not look like real progress (TZ §8 / U30).
       job.lockedUntil = now.plusMillis(ms);
+      return true;
+    });
+  }
+
+  /** Records genuine work progress (checkpoint / page / result), not a lease heartbeat. */
+  public boolean markProgress(Lease lease) {
+    Instant now = store.now();
+    return store.locked(() -> {
+      InMemoryQueuedJob job = store.findById(lease.id());
+      if (!holds(job, lease, now)) {
+        return false;
+      }
       job.progressAt = now;
       return true;
     });

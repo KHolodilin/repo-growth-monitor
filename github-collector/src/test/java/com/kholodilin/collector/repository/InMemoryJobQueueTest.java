@@ -191,7 +191,7 @@ class InMemoryJobQueueTest {
   }
 
   @Test
-  void renewMovesStatusUpdatedAt() {
+  void renewDoesNotMoveStatusUpdatedAt() {
     Accepted accepted = queue.accept(submission());
     Instant acceptedAt = queue.status(accepted.publicId(), ORIGIN).orElseThrow().updatedAt();
     assertThat(acceptedAt).isEqualTo(clock.instant());
@@ -203,8 +203,9 @@ class InMemoryJobQueueTest {
 
     clock.set(clock.instant().plusSeconds(45));
     assertThat(queue.renew(lease, LEASE)).isTrue();
+    // Heartbeat must not look like progress (TZ §8 / U30).
     Instant afterRenew = queue.status(accepted.publicId(), ORIGIN).orElseThrow().updatedAt();
-    assertThat(afterRenew).isEqualTo(clock.instant()).isAfter(afterClaim);
+    assertThat(afterRenew).isEqualTo(afterClaim);
   }
 
   @Test
