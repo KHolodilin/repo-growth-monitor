@@ -1,0 +1,39 @@
+package com.kholodilin.repogrowth.collection.load;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class CollectorScaleLoadMainTest {
+  @ParameterizedTest
+  @CsvSource({
+    "LT-01,1000,1",
+    "LT-02,1,1000",
+    "LT-03,1000,10",
+    "LT-04,100,20",
+    "LT-05,50,20",
+    "LT-06,200,5",
+    "LT-07,100,5"
+  })
+  void profilesMatchStageASizing(String profile, int clients, int repos) {
+    CollectorScaleLoadMain.ProfileSpec spec = CollectorScaleLoadMain.ProfileSpec.of(profile);
+    assertThat(spec.clients()).isEqualTo(clients);
+    assertThat(spec.reposPerClient()).isEqualTo(repos);
+  }
+
+  @Test
+  void unknownProfileFails() {
+    assertThatThrownBy(() -> CollectorScaleLoadMain.ProfileSpec.of("LT-99"))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void requiresStandAndProfile() {
+    assertThatThrownBy(() -> CollectorScaleLoadMain.main(new String[] {"--profile", "LT-01"}))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("--stand");
+  }
+}

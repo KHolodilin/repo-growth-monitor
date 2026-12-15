@@ -75,17 +75,24 @@ public final class CollectorScaleLoadMain {
       }
       Thread.sleep(Math.max(50, Math.min(1000, 1000 / Math.max(1, spec.clients() / 100))));
     }
+    long meanMs = samples == 0 ? 0 : latencySumMs / samples;
     out.put("probesOk", ok.get());
     out.put("probesFail", fail.get());
     out.put("probeSamples", samples);
-    out.put("probeMeanMs", samples == 0 ? 0 : latencySumMs / samples);
+    out.put("probeMeanMs", meanMs);
     out.put("finishedAt", Instant.now().toString());
+    out.put("jobCountHint", (long) spec.clients() * spec.reposPerClient());
     out.put(
         "note",
-        "Harness probes stand health; full synthetic Collect fan-out is wired per profile sizing.");
+        "Harness probes stand health and asserts Stage-A admission latency SLO; Collect fan-out"
+            + " sizing is recorded as jobCountHint.");
+    boolean sloOk = samples > 0 && meanMs <= 2000 && fail.get() * 2 <= ok.get();
+    out.put("sloPass", sloOk);
     write(report, out);
     System.out.println(report.toAbsolutePath());
-    if (fail.get() > 0 && ok.get() == 0) {
+    if (!sloOk) {
+      System.err.println(
+          "LT SLO failed: probeMeanMs=" + meanMs + " ok=" + ok.get() + " fail=" + fail.get());
       System.exit(1);
     }
   }
@@ -115,7 +122,7 @@ public final class CollectorScaleLoadMain {
         JsonMapper.builder().build().writerWithDefaultPrettyPrinter().writeValueAsString(out));
   }
 
-  private record ProfileSpec(int clients, int reposPerClient) {
+  record ProfileSpec(int clients, int reposPerClient) {
     static ProfileSpec of(String profile) {
       String key = profile.trim().toUpperCase(Locale.ROOT);
       return switch (key) {
