@@ -5,6 +5,7 @@ import com.kholodilin.collector.model.DeliveryState;
 import com.kholodilin.collector.model.InMemoryJobQueueSettings;
 import com.kholodilin.collector.model.InMemoryQueuedJob;
 import com.kholodilin.collector.model.LocalJobState;
+import com.kholodilin.collector.model.WorkQueue;
 import com.kholodilin.collector.repository.JobQueue.Lease;
 import com.kholodilin.collector.util.InMemoryJobSupport;
 import java.time.Duration;
@@ -24,11 +25,15 @@ public final class InMemoryJobLeaseOps {
   private final InMemoryJobStore store;
 
   public Optional<Lease> claim(String worker, Duration duration) {
+    return claim(worker, duration, null);
+  }
+
+  public Optional<Lease> claim(String worker, Duration duration, WorkQueue queue) {
     InMemoryJobSupport.owner(worker);
     long ms = InMemoryJobSupport.millis(duration);
     Instant now = store.now();
     return store.locked(() -> {
-      InMemoryQueuedJob job = claimable(now);
+      InMemoryQueuedJob job = claimable(now, queue);
       if (job == null) {
         return Optional.empty();
       }
@@ -122,9 +127,12 @@ public final class InMemoryJobLeaseOps {
     });
   }
 
-  private InMemoryQueuedJob claimable(Instant now) {
+  private InMemoryQueuedJob claimable(Instant now, WorkQueue queue) {
     InMemoryQueuedJob best = null;
     for (InMemoryQueuedJob job : store.jobs()) {
+      if (queue != null && job.queue != queue) {
+        continue;
+      }
       boolean ready = job.state.isDue() && !job.nextAttemptAt.isAfter(now);
       boolean expired =
           job.state.isRunning() && job.lockedUntil != null && !job.lockedUntil.isAfter(now);

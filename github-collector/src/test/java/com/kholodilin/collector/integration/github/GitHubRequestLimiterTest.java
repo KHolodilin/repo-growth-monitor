@@ -36,6 +36,7 @@ class GitHubRequestLimiterTest {
   HttpServer server;
   URI endpoint;
   AtomicInteger acquires = new AtomicInteger();
+  AtomicInteger beginSends = new AtomicInteger();
   AtomicInteger reports = new AtomicInteger();
   JsonMapper json = JsonMapper.builder().build();
   JobRequest job =
@@ -82,6 +83,14 @@ class GitHubRequestLimiterTest {
           exchange.getResponseHeaders().add("Content-Type", "application/json");
           exchange.sendResponseHeaders(200, body.length);
           exchange.getResponseBody().write(body);
+          exchange.close();
+        });
+    server.createContext(
+        "/internal/v1/github-budget/begin-send",
+        exchange -> {
+          beginSends.incrementAndGet();
+          exchange.getRequestBody().readAllBytes();
+          exchange.sendResponseHeaders(204, -1);
           exchange.close();
         });
     server.createContext(
@@ -235,6 +244,13 @@ class GitHubRequestLimiterTest {
           exchange.getResponseHeaders().add("Content-Type", "application/json");
           exchange.sendResponseHeaders(200, body.length);
           exchange.getResponseBody().write(body);
+          exchange.close();
+        });
+    server.createContext(
+        "/internal/v1/github-budget/begin-send",
+        exchange -> {
+          exchange.getRequestBody().readAllBytes();
+          exchange.sendResponseHeaders(204, -1);
           exchange.close();
         });
     server.createContext(

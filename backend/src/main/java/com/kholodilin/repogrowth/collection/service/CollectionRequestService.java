@@ -309,16 +309,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
         false,
         List.of(
             new CollectionTaskSpec(
-                TaskType.TOPIC_WATCH,
-                "watch:" + id,
-                new Parameters(
-                    watch.searchQuery(),
-                    watch.topic(),
-                    watch.language(),
-                    watch.resultLimit(),
-                    watch.sort(),
-                    watch.sortOrder(),
-                    creation.topicsPublic(watch.repositoryId())))));
+                TaskType.TOPIC_WATCH, "watch:" + id, creation.topicParameters(watch))));
   }
 
   public Created topicsCommand(long id, String scope, LocalDate date) {
@@ -329,16 +320,7 @@ public class CollectionRequestService implements RepositoryTrackingCommands, Sea
         watchSync.listEnabledByRepository(id, scope.equals("all")).stream()
             .map(w ->
                 new CollectionTaskSpec(
-                    TaskType.TOPIC_WATCH,
-                    "watch:" + w.id(),
-                    new Parameters(
-                        w.searchQuery(),
-                        w.topic(),
-                        w.language(),
-                        w.resultLimit(),
-                        w.sort(),
-                        w.sortOrder(),
-                        creation.topicsPublic(w.repositoryId()))))
+                    TaskType.TOPIC_WATCH, "watch:" + w.id(), creation.topicParameters(w)))
             .toList();
     if (specs.isEmpty()) throw ApiException.validation("No enabled topic watches");
     return create(id, date, null, false, specs);

@@ -23,6 +23,7 @@ import com.kholodilin.repogrowth.collection.repository.CollectionRequests;
 import com.kholodilin.repogrowth.collection.service.CollectionRequestService.Created;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.CollectorSearchSettings;
+import com.kholodilin.repogrowth.common.model.PriorTrackedRank;
 import com.kholodilin.repogrowth.credentials.service.CredentialVault;
 import com.kholodilin.repogrowth.events.model.GrowthEventSetting;
 import com.kholodilin.repogrowth.events.service.GrowthEventApply;
@@ -91,6 +92,9 @@ class CollectionRequestServiceRefreshTest {
     credentialVault = mock(CredentialVault.class);
     settings = orchestrationSettings();
     when(searchQueries.listByRepository(anyLong())).thenReturn(List.of());
+    when(searchQueries.priorSuccessfulRank(anyLong(), anyLong()))
+        .thenReturn(PriorTrackedRank.none());
+    when(watchSync.priorSuccessfulRank(anyLong())).thenReturn(PriorTrackedRank.none());
     when(watchSync.listByRepository(anyLong())).thenReturn(List.of());
     when(watchSync.listEnabledByRepository(anyLong(), anyBoolean())).thenReturn(List.of());
     when(growthEvents.ensureDefaults(anyLong()))

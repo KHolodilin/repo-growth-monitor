@@ -2,6 +2,7 @@ package com.kholodilin.collector.repository;
 
 import com.kholodilin.collector.model.DeliveryError;
 import com.kholodilin.collector.model.LocalJobState;
+import com.kholodilin.collector.model.WorkQueue;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
@@ -30,6 +31,11 @@ public final class InMemoryJobQueue implements JobQueue {
   @Override
   public Optional<Lease> claim(String worker, Duration duration) {
     return leases.claim(worker, duration);
+  }
+
+  @Override
+  public Optional<Lease> claim(String worker, Duration duration, WorkQueue queue) {
+    return leases.claim(worker, duration, queue);
   }
 
   @Override

@@ -165,4 +165,24 @@ public class SharedGitHubBudget {
           return true;
         }));
   }
+
+  /**
+   * B2 / TZ §6.2 — register transport start under the shared ban generation. A grant held after a
+   * newer ban does not authorize HTTP.
+   */
+  public boolean beginSend(String node, UUID permitId) {
+    return Boolean.TRUE.equals(
+        tx.execute(status -> {
+          var identities = budgets.permitIdentities(permitId, node);
+          if (identities.isEmpty()) {
+            decision("unknown", "begin_send_denied");
+            return false;
+          }
+          budgets.advisoryLock(identities.getFirst());
+          Instant now = budgets.clockTimestamp();
+          int updated = budgets.beginSend(permitId, node, now);
+          decision("unknown", updated == 1 ? "begin_send" : "begin_send_denied");
+          return updated == 1;
+        }));
+  }
 }

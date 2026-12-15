@@ -34,7 +34,7 @@ public class GitHubBudgetJdbcRepository {
   public Optional<PermitRow> findPermit(UUID permitId) {
     var rows =
         jdbc.query(
-            "SELECT permit_id,identity_key,node_key,attempt_id,resource,leased_until FROM github_request_permit WHERE permit_id=?",
+            "SELECT permit_id,identity_key,node_key,attempt_id,resource,leased_until,ban_generation,send_started_at FROM github_request_permit WHERE permit_id=?",
             (r, n) ->
                 new PermitRow(
                     r.getObject("permit_id", UUID.class),
@@ -42,9 +42,24 @@ public class GitHubBudgetJdbcRepository {
                     r.getString("node_key"),
                     UUID.fromString(r.getString("attempt_id")),
                     r.getString("resource"),
-                    SqlTime.instant(r.getTimestamp("leased_until"))),
+                    SqlTime.instant(r.getTimestamp("leased_until")),
+                    r.getLong("ban_generation"),
+                    SqlTime.instant(r.getTimestamp("send_started_at"))),
             permitId);
     return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
+  }
+
+  public long currentBanGeneration(String identity) {
+    Long value =
+        jdbc
+            .query(
+                "SELECT max(ban_generation) FROM github_budget WHERE identity_key=?",
+                (r, n) -> r.getObject(1, Long.class),
+                identity)
+            .stream()
+            .findFirst()
+            .orElse(null);
+    return value == null ? 0L : value;
   }
 
   public void ensureBudgetRow(
@@ -116,14 +131,27 @@ public class GitHubBudgetJdbcRepository {
       UUID attemptId,
       String resource,
       Instant leasedUntil) {
+    insertPermit(
+        permitId, identity, node, attemptId, resource, leasedUntil, currentBanGeneration(identity));
+  }
+
+  public void insertPermit(
+      UUID permitId,
+      String identity,
+      String node,
+      UUID attemptId,
+      String resource,
+      Instant leasedUntil,
+      long banGeneration) {
     jdbc.update(
-        "INSERT INTO github_request_permit(permit_id,identity_key,node_key,attempt_id,resource,generation,leased_until) VALUES (?,?,?,?,?,1,?)",
+        "INSERT INTO github_request_permit(permit_id,identity_key,node_key,attempt_id,resource,generation,leased_until,ban_generation) VALUES (?,?,?,?,?,1,?,?)",
         permitId,
         identity,
         node,
         attemptId,
         resource,
-        SqlTime.ts(leasedUntil));
+        SqlTime.ts(leasedUntil),
+        banGeneration);
   }
 
   public List<String> permitIdentities(UUID permitId, String node) {
@@ -137,7 +165,7 @@ public class GitHubBudgetJdbcRepository {
   public Optional<PermitRow> lockPermit(UUID permitId, String node) {
     var rows =
         jdbc.query(
-            "SELECT permit_id,identity_key,node_key,attempt_id,resource,leased_until FROM github_request_permit WHERE permit_id=? AND node_key=? FOR UPDATE",
+            "SELECT permit_id,identity_key,node_key,attempt_id,resource,leased_until,ban_generation,send_started_at FROM github_request_permit WHERE permit_id=? AND node_key=? FOR UPDATE",
             (r, n) ->
                 new PermitRow(
                     r.getObject("permit_id", UUID.class),
@@ -145,10 +173,38 @@ public class GitHubBudgetJdbcRepository {
                     r.getString("node_key"),
                     UUID.fromString(r.getString("attempt_id")),
                     r.getString("resource"),
-                    SqlTime.instant(r.getTimestamp("leased_until"))),
+                    SqlTime.instant(r.getTimestamp("leased_until")),
+                    r.getLong("ban_generation"),
+                    SqlTime.instant(r.getTimestamp("send_started_at"))),
             permitId,
             node);
     return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
+  }
+
+  /**
+   * Atomically marks send start when the permit is still valid and no newer ban has been recorded.
+   *
+   * @return rows updated (1 = granted send, 0 = refused)
+   */
+  public int beginSend(UUID permitId, String node, Instant now) {
+    return jdbc.update(
+        """
+        UPDATE github_request_permit p
+           SET send_started_at = ?
+         WHERE p.permit_id = ?
+           AND p.node_key = ?
+           AND p.leased_until > ?
+           AND p.send_started_at IS NULL
+           AND p.ban_generation = (
+                 SELECT COALESCE(max(b.ban_generation), 0)
+                   FROM github_budget b
+                  WHERE b.identity_key = p.identity_key
+               )
+        """,
+        SqlTime.ts(now),
+        permitId,
+        node,
+        SqlTime.ts(now));
   }
 
   public void lowerRemaining(long remaining, String identity, String resource) {
@@ -169,7 +225,12 @@ public class GitHubBudgetJdbcRepository {
 
   public void extendCooldown(Instant cooldown, String identity) {
     jdbc.update(
-        "UPDATE github_budget SET cooldown_until=greatest(cooldown_until,?) WHERE identity_key=?",
+        """
+        UPDATE github_budget
+           SET cooldown_until = greatest(cooldown_until, ?),
+               ban_generation = ban_generation + 1
+         WHERE identity_key = ?
+        """,
         SqlTime.ts(cooldown),
         identity);
   }

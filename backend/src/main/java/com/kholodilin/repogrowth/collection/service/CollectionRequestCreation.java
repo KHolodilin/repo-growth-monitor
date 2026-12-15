@@ -10,6 +10,7 @@ import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
 import com.kholodilin.repogrowth.collection.model.RepositoryWithOwner;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequests;
 import com.kholodilin.repogrowth.collection.service.CollectionRequestService.Created;
+import com.kholodilin.repogrowth.collection.util.PreviouslyInTopPolicy;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.CollectorSearchSettings;
 import com.kholodilin.repogrowth.events.service.GrowthEventApply;
@@ -341,17 +342,24 @@ public class CollectionRequestCreation {
 
   private CollectionTaskSpec topicSpec(TopicWatch watch, LocalDate date) {
     return new CollectionTaskSpec(
-        TaskType.TOPIC_WATCH,
-        "watch:" + watch.id(),
-        new Parameters(
-            watch.searchQuery(),
-            watch.topic(),
-            watch.language(),
-            watch.resultLimit(),
-            watch.sort(),
-            watch.sortOrder(),
-            topicsPublic(watch.repositoryId())),
-        date);
+        TaskType.TOPIC_WATCH, "watch:" + watch.id(), topicParameters(watch), date);
+  }
+
+  /** B1 — freeze previous-in-top for topic watches from the last SUCCESS run. */
+  public Parameters topicParameters(TopicWatch watch) {
+    int limit = watch.resultLimit() > 0 ? watch.resultLimit() : 50;
+    var prior = watchSync.priorSuccessfulRank(watch.id());
+    boolean previouslyInTop =
+        PreviouslyInTopPolicy.freeze(prior.hadSuccessfulRun(), prior.position(), limit);
+    return new Parameters(
+        watch.searchQuery(),
+        watch.topic(),
+        watch.language(),
+        watch.resultLimit(),
+        watch.sort(),
+        watch.sortOrder(),
+        topicsPublic(watch.repositoryId()),
+        previouslyInTop);
   }
 
   private void enqueueTask(
@@ -545,7 +553,12 @@ public class CollectionRequestCreation {
     return requests.searchPublic(id);
   }
 
+  /** B1 — freeze previous-in-top for search queries from the last SUCCESS run. */
   Parameters searchParameters(SearchQuery query) {
+    int limit = query.resultLimit() > 0 ? query.resultLimit() : 50;
+    var prior = searchQueries.priorSuccessfulRank(query.id(), query.repositoryId());
+    boolean previouslyInTop =
+        PreviouslyInTopPolicy.freeze(prior.hadSuccessfulRun(), prior.position(), limit);
     return new Parameters(
         query.query(),
         null,
@@ -553,7 +566,8 @@ public class CollectionRequestCreation {
         query.resultLimit(),
         search.githubSort(),
         search.githubOrder(),
-        searchPublic(query.id()));
+        searchPublic(query.id()),
+        previouslyInTop);
   }
 
   public static ApiException discoveryCredentialRequired() {

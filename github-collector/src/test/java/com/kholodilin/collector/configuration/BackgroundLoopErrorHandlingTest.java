@@ -148,7 +148,7 @@ class BackgroundLoopErrorHandlingTest {
     SmartLifecycle deliveryLoop =
         new CollectorDeliveryConfiguration().collectorDeliveryLoop(delivery, deliverySettings);
 
-    assertThat(execution).isInstanceOf(CollectorBackgroundLoop.class);
+    assertThat(execution).isInstanceOf(SmartLifecycle.class);
     assertThat(deliveryLoop).isInstanceOf(CollectorBackgroundLoop.class);
     assertThat(execution.isRunning()).isFalse();
     assertThat(deliveryLoop.isRunning()).isFalse();

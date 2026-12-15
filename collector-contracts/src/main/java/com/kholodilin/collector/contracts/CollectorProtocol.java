@@ -169,6 +169,10 @@ public final class CollectorProtocol {
    * @param order {@code asc} or {@code desc} when sort is set
    * @param publicOnly when {@code true}, treat the result as public-scope verified only if all rows
    *     are public
+   * @param previouslyInTop when {@code true}, the last comparable success placed the tracked repo
+   *     inside the requested top; when {@code false}, history shows it was absent or outside the
+   *     limit; when {@code null}, history is unknown (old protocol) and confirmation stays
+   *     conservative
    */
   public record Parameters(
       String query,
@@ -177,8 +181,9 @@ public final class CollectorProtocol {
       Integer resultLimit,
       String sort,
       String order,
-      boolean publicOnly) {
-    /** Same as the full constructor with {@code publicOnly=false}. */
+      boolean publicOnly,
+      Boolean previouslyInTop) {
+    /** Same as the full constructor with {@code publicOnly=false} and unknown history. */
     public Parameters(
         String query,
         String topic,
@@ -186,7 +191,19 @@ public final class CollectorProtocol {
         Integer resultLimit,
         String sort,
         String order) {
-      this(query, topic, language, resultLimit, sort, order, false);
+      this(query, topic, language, resultLimit, sort, order, false, null);
+    }
+
+    /** Same as the full constructor with unknown previous-in-top history. */
+    public Parameters(
+        String query,
+        String topic,
+        String language,
+        Integer resultLimit,
+        String sort,
+        String order,
+        boolean publicOnly) {
+      this(query, topic, language, resultLimit, sort, order, publicOnly, null);
     }
 
     public Parameters {

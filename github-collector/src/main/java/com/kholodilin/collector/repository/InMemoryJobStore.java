@@ -150,7 +150,8 @@ public final class InMemoryJobStore {
             s.destination(),
             s.deadline(),
             acceptedAt,
-            requestBytes);
+            requestBytes,
+            s.queue());
     jobs.put(id, job);
     byAttempt.put(key, id);
     byPublicId.put(publicId, id);

@@ -408,6 +408,33 @@ public class SearchRunJdbcRepository {
         .list();
   }
 
+  /**
+   * Last successful tracked-position observation. Empty means no prior SUCCESS row; a present value
+   * with {@code null} position means known absence from the top.
+   */
+  public Optional<LastTrackedPosition> latestSuccessfulTrackedPosition(
+      long searchQueryId, long repositoryId) {
+    return jdbcClient
+        .sql(
+            """
+            SELECT tracked_repository_position
+            FROM search_run
+            WHERE search_query_id = :searchQueryId
+              AND repository_id = :repositoryId
+              AND status = 'SUCCESS'
+            ORDER BY business_date DESC, id DESC
+            LIMIT 1
+            """)
+        .param("searchQueryId", searchQueryId)
+        .param("repositoryId", repositoryId)
+        .query((rs, rowNum) ->
+            new LastTrackedPosition((Integer) rs.getObject("tracked_repository_position")))
+        .optional();
+  }
+
+  /** Nullable tracked position from a prior SUCCESS search run. */
+  public record LastTrackedPosition(Integer position) {}
+
   public List<SuccessfulRank> successfulPositions(LocalDate to) {
     return jdbcClient
         .sql(

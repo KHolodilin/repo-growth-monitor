@@ -32,8 +32,18 @@ class CollectorScaleLoadMainTest {
 
   @Test
   void requiresStandAndProfile() {
-    assertThatThrownBy(() -> CollectorScaleLoadMain.main(new String[] {"--profile", "LT-01"}))
+    assertThatThrownBy(() -> CollectorScaleLoadMain.run(new String[] {"--profile", "LT-01"}))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("--stand");
+  }
+
+  @Test
+  void healthOnlyWithoutCollectCredentialsFailsSlo() throws Exception {
+    // Negative tool check (TZ §13.4): unreachable stand / no Collect → non-zero exit, sloPass
+    // false.
+    int code =
+        CollectorScaleLoadMain.run(
+            new String[] {"--profile", "LT-01", "--stand", "http://127.0.0.1:9", "--minutes", "0"});
+    assertThat(code).isNotZero();
   }
 }

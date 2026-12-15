@@ -22,6 +22,7 @@ import com.kholodilin.repogrowth.collection.repository.CollectionRequests;
 import com.kholodilin.repogrowth.collection.service.CollectionRequestService.Created;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.CollectorSearchSettings;
+import com.kholodilin.repogrowth.common.model.PriorTrackedRank;
 import com.kholodilin.repogrowth.events.model.GrowthEventSetting;
 import com.kholodilin.repogrowth.events.service.GrowthEventApply;
 import com.kholodilin.repogrowth.search.model.SearchQuery;
@@ -59,6 +60,9 @@ class CollectionRequestCreationTest {
     requests = mock(CollectionRequests.class);
     searchQueries = mock(SearchCollectionSupport.class);
     watchSync = mock(TopicWatchSync.class);
+    when(searchQueries.priorSuccessfulRank(anyLong(), anyLong()))
+        .thenReturn(PriorTrackedRank.none());
+    when(watchSync.priorSuccessfulRank(anyLong())).thenReturn(PriorTrackedRank.none());
     growthEvents = mock(GrowthEventApply.class);
     json = JsonMapper.builder().build();
     OrchestrationSettings settings =

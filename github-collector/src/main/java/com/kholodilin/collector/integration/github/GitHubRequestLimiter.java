@@ -120,6 +120,12 @@ public final class GitHubRequestLimiter implements CredentialedGitHubRequest.Req
   private CredentialedGitHubRequest.Permit activate(
       GitHubBudgetGrant grant, CredentialedGitHubRequest.Permit local) {
     String origin = requireScope().origin();
+    // TZ §6.2 — atomic beginSend immediately before transport; a newer ban voids the grant.
+    if (!budget.beginSend(origin, grant.permitId())) {
+      local.close();
+      throw new GitHubRequestFailureException(
+          org.springframework.http.HttpStatus.TOO_MANY_REQUESTS.value());
+    }
     GitHubActivePermit permit =
         new GitHubActivePermit(
             grant.permitId(),

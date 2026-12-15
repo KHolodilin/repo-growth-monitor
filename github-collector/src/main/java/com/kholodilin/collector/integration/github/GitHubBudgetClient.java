@@ -81,4 +81,22 @@ public final class GitHubBudgetClient {
           unavailable);
     }
   }
+
+  /**
+   * Registers transport start under the shared ban generation. Returns {@code false} when a newer
+   * ban voids the held permit (TZ §6.2 beginSend).
+   */
+  public boolean beginSend(String origin, UUID permitId) {
+    try {
+      post(origin, "begin-send", Map.of("permitId", permitId), Void.class);
+      return true;
+    } catch (RuntimeException denied) {
+      log.warn(
+          "GitHub budget begin-send denied origin={} permitId={} reason={}",
+          origin,
+          permitId,
+          denied.toString());
+      return false;
+    }
+  }
 }

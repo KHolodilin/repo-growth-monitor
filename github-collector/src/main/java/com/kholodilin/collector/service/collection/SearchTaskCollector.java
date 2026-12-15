@@ -14,8 +14,12 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 /**
- * {@code SEARCH_QUERY} / {@code TOPIC_WATCH} collector: loads ranked search hits into a draft,
- * confirming incomplete result sets when the tracked repository is missing.
+ * {@code SEARCH_QUERY} / {@code TOPIC_WATCH} collector: loads ranked search hits into a draft.
+ *
+ * <p>A second confirmation read runs only when the tracked repository is missing and either prior
+ * history showed it inside the requested top ({@code previouslyInTop=true}) or history is unknown
+ * ({@code previouslyInTop=null}). First collect and known prior absence skip the extra request (TZ
+ * §7.3).
  *
  * <p>Spring {@code @Service} with constructor injection. Does not parse GitHub JSON or build URLs.
  */
@@ -47,7 +51,7 @@ public final class SearchTaskCollector {
             context, "search", SearchObservation.class, () -> github.search(origin, job, "search"));
     draft.totalResults = data.totalCount();
     draft.trackedPosition = data.trackedPosition();
-    if (draft.trackedPosition == null) {
+    if (draft.trackedPosition == null && shouldConfirmAbsence(job)) {
       data = confirm(context, origin, job, draft, data, limit);
     }
     int rank = 1;
@@ -75,6 +79,16 @@ public final class SearchTaskCollector {
         draft.totalResults,
         draft.rankings.size(),
         draft.trackedPosition);
+  }
+
+  /**
+   * Whether a missing tracked position warrants a fresh confirmation read. {@code false} means
+   * history already showed absence or position outside the limit; {@code null} keeps the safe
+   * confirmation path for old protocol jobs.
+   */
+  static boolean shouldConfirmAbsence(JobRequest job) {
+    Boolean previouslyInTop = job.parameters().previouslyInTop();
+    return previouslyInTop == null || previouslyInTop;
   }
 
   /**

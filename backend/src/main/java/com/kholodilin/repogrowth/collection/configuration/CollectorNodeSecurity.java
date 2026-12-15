@@ -36,6 +36,7 @@ public class CollectorNodeSecurity {
     return http.securityMatcher(
             "/internal/v1/credentials/resolve",
             "/internal/v1/github-budget/acquire",
+            "/internal/v1/github-budget/begin-send",
             "/internal/v1/github-budget/report",
             "/internal/v1/collector-results")
         .csrf(c -> c.disable())

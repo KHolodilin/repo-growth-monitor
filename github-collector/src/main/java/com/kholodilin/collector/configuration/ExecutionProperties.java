@@ -1,6 +1,7 @@
 package com.kholodilin.collector.configuration;
 
 import com.kholodilin.collector.model.ExecutionSettings;
+import com.kholodilin.collector.model.WorkerPoolSettings;
 import java.net.URI;
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -15,7 +16,11 @@ public record ExecutionProperties(
     Duration requestTimeout,
     int maximumFailures,
     int maximumPages,
-    int maximumPayloadBytes) {
+    int maximumPayloadBytes,
+    Workers workers) {
+  public record Workers(
+      Integer metrics, Integer traffic, Integer search, Integer heavy, Integer service) {}
+
   public ExecutionProperties {
     apiBaseUrl = apiBaseUrl == null ? URI.create("https://api.github.com") : apiBaseUrl;
     lease = lease == null ? Duration.ofMinutes(1) : lease;
@@ -24,6 +29,7 @@ public record ExecutionProperties(
     maximumFailures = maximumFailures == 0 ? 5 : maximumFailures;
     maximumPages = maximumPages == 0 ? 5 : maximumPages;
     maximumPayloadBytes = maximumPayloadBytes == 0 ? 5 * 1024 * 1024 : maximumPayloadBytes;
+    workers = workers == null ? new Workers(null, null, null, null, null) : workers;
     if (apiBaseUrl.getHost() == null
         || apiBaseUrl.getUserInfo() != null
         || apiBaseUrl.getQuery() != null
@@ -46,6 +52,14 @@ public record ExecutionProperties(
   }
 
   public ExecutionSettings toSettings() {
+    WorkerPoolSettings defaults = WorkerPoolSettings.defaults();
+    WorkerPoolSettings pools =
+        new WorkerPoolSettings(
+            workers.metrics() == null ? defaults.metrics() : workers.metrics(),
+            workers.traffic() == null ? defaults.traffic() : workers.traffic(),
+            workers.search() == null ? defaults.search() : workers.search(),
+            workers.heavy() == null ? defaults.heavy() : workers.heavy(),
+            workers.service() == null ? defaults.service() : workers.service());
     return new ExecutionSettings(
         apiBaseUrl,
         lease,
@@ -53,6 +67,7 @@ public record ExecutionProperties(
         requestTimeout,
         maximumFailures,
         maximumPages,
-        maximumPayloadBytes);
+        maximumPayloadBytes,
+        pools);
   }
 }

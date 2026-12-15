@@ -352,6 +352,30 @@ public class TopicRunJdbcRepository {
         .list();
   }
 
+  /**
+   * Last successful tracked-position observation. Empty means no prior SUCCESS row; a present value
+   * with {@code null} position means known absence from the top.
+   */
+  public Optional<LastTrackedPosition> latestSuccessfulTrackedPosition(long topicWatchId) {
+    return jdbcClient
+        .sql(
+            """
+            SELECT tracked_repository_position
+            FROM topic_run
+            WHERE topic_watch_id = :topicWatchId
+              AND status = 'SUCCESS'
+            ORDER BY business_date DESC, id DESC
+            LIMIT 1
+            """)
+        .param("topicWatchId", topicWatchId)
+        .query((rs, rowNum) ->
+            new LastTrackedPosition((Integer) rs.getObject("tracked_repository_position")))
+        .optional();
+  }
+
+  /** Nullable tracked position from a prior SUCCESS topic run. */
+  public record LastTrackedPosition(Integer position) {}
+
   public Optional<TopicRun> latestSnapshot(long topicWatchId) {
     return jdbcClient
         .sql(

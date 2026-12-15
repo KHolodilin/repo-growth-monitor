@@ -25,16 +25,24 @@ export JAVA_HOME=… # JDK 25
 mvn -B -ntp -pl backend -am -DskipTests package \
   -Dspotless.check.skip=true -Dspotbugs.skip=true -Dpmd.skip=true \
   -Dcheckstyle.skip=true -Ddependency-check.skip=true -Dpit.skip=true
-java -cp backend/target/classes:… \
-  com.kholodilin.repogrowth.collection.load.CollectorScaleLoadMain \
-  --profile LT-01 --stand http://backend:8080 --report /tmp/lt-01.json
+java -cp "backend/target/test-classes:backend/target/classes:…" \
+  com.kholodilin.repogrowth.collection.integration.CollectorScaleLoadMain \
+  --profile LT-01 \
+  --stand http://backend:8080 \
+  --token "$ADMIN_BEARER" \
+  --repo-ids 1,2,3 \
+  --report /tmp/lt-01.json
 ```
+
+`--token` + `--repo-ids` drive real `POST /api/v1/repositories/{id}/collections`.
+Health-only runs (no token/repos) never set `sloPass=true` (TZ §13.4).
 
 Convenience wrapper:
 
 ```bash
-./scripts/collector-scale/run-profile.sh LT-01 --stand "$STAND_URL"
+./scripts/collector-scale/run-profile.sh LT-01 --stand "$STAND_URL" \
+  --token "$ADMIN_BEARER" --repo-ids 1,2,3
 ```
 
-Reports include admission/dispatch/apply/recovery timing placeholders and heap
-samples. Fail the profile if Stage-A SLOs regress without agreement.
+Reports include admission p95 samples and Collect success/fail counts. Fail the
+profile if Stage-A SLOs regress without agreement.

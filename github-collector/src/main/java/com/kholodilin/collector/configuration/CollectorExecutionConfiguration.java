@@ -124,13 +124,17 @@ public class CollectorExecutionConfiguration {
         });
   }
 
+  /**
+   * Starts one poll loop per worker slot across METRICS/TRAFFIC/SEARCH/HEAVY/SERVICE so Search
+   * backlog cannot monopolize core work (TZ §4 / A01).
+   */
   @Bean
+  SmartLifecycle collectorExecutionLoops(JobExecutionService executor, ExecutionSettings settings) {
+    return new LaneWorkerLifecycle(executor, settings, log);
+  }
+
+  /** Test/helper alias for {@link #collectorExecutionLoops}. */
   SmartLifecycle collectorExecutionLoop(JobExecutionService executor, ExecutionSettings settings) {
-    return new CollectorBackgroundLoop(
-        "collector-assigned-execution",
-        settings.pollInterval(),
-        () -> executor.poll("collector-executor"),
-        log,
-        "Collector execution loop failed; continuing");
+    return collectorExecutionLoops(executor, settings);
   }
 }

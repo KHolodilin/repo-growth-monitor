@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 036-budget-begin-send
+      author: issue-276
+      comment: beginSend barrier — ban generation on budget + send_started_at on permits (B2 / TZ §6.2)
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE github_budget
+                ADD COLUMN IF NOT EXISTS ban_generation BIGINT NOT NULL DEFAULT 0;
+              ALTER TABLE github_request_permit
+                ADD COLUMN IF NOT EXISTS ban_generation BIGINT NOT NULL DEFAULT 0;
+              ALTER TABLE github_request_permit
+                ADD COLUMN IF NOT EXISTS send_started_at TIMESTAMPTZ;

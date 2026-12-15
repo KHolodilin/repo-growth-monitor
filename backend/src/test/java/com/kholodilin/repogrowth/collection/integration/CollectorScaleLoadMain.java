@@ -9,27 +9,40 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Reproducible LT-01…LT-07 cloud load harness. Does not invent localhost defaults — {@code --stand}
- * is required. Emits a JSON report with profile sizing and probe latency samples.
+ * Reproducible LT-01…LT-07 cloud load harness. Requires {@code --stand}. Probes readiness, then
+ * drives real Collect HTTP when {@code --token} and {@code --repo-ids} are provided. Health-only
+ * runs never set {@code sloPass=true} (TZ §13.2 / §13.4).
  */
 public final class CollectorScaleLoadMain {
   private CollectorScaleLoadMain() {}
 
   public static void main(String[] args) throws Exception {
+    System.exit(run(args));
+  }
+
+  /** Testable entry that never calls {@link System#exit}. Returns process exit code. */
+  public static int run(String[] args) throws Exception {
     String profile = null;
     String stand = null;
+    String token = null;
+    String repoIds = null;
     int minutes = 5;
     Path report = Path.of("/tmp/collector-scale-report.json");
     for (int i = 0; i < args.length; i++) {
       switch (args[i]) {
         case "--profile" -> profile = args[++i];
         case "--stand" -> stand = args[++i];
+        case "--token" -> token = args[++i];
+        case "--repo-ids" -> repoIds = args[++i];
         case "--minutes" -> minutes = Integer.parseInt(args[++i]);
         case "--report" -> report = Path.of(args[++i]);
         default -> throw new IllegalArgumentException("Unknown arg " + args[i]);
@@ -56,43 +69,120 @@ public final class CollectorScaleLoadMain {
             "heapMbMax", 2048));
 
     HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    if (!probe(client, stand)) {
+      out.put("sloPass", false);
+      out.put("error", "stand health probe failed");
+      write(report, out);
+      System.err.println("Stand unhealthy: " + stand);
+      return 1;
+    }
+
+    List<Long> repos = parseRepoIds(repoIds);
+    boolean collectMode = token != null && !token.isBlank() && !repos.isEmpty();
+    out.put("collectMode", collectMode);
+    out.put("repoIds", repos);
+    out.put("jobCountHint", (long) spec.clients() * spec.reposPerClient());
+
     AtomicInteger ok = new AtomicInteger();
     AtomicInteger fail = new AtomicInteger();
+    List<Long> admissionSamples = new ArrayList<>();
     long deadline = System.nanoTime() + minutes * 60L * 1_000_000_000L;
-    long samples = 0;
-    long latencySumMs = 0;
-    while (System.nanoTime() < deadline) {
-      Instant t0 = Instant.now();
-      boolean healthy = probe(client, stand);
-      long ms = Duration.between(t0, Instant.now()).toMillis();
-      latencySumMs += ms;
-      samples++;
-      if (healthy) {
-        ok.incrementAndGet();
-      } else {
-        fail.incrementAndGet();
+    if (collectMode) {
+      int idx = 0;
+      while (System.nanoTime() < deadline) {
+        long repoId = repos.get(idx % repos.size());
+        idx++;
+        Instant t0 = Instant.now();
+        boolean accepted = collect(client, stand, token, repoId);
+        long ms = Duration.between(t0, Instant.now()).toMillis();
+        admissionSamples.add(ms);
+        if (accepted) {
+          ok.incrementAndGet();
+        } else {
+          fail.incrementAndGet();
+        }
+        Thread.sleep(Math.max(50, Math.min(1000, 1000 / Math.max(1, spec.clients() / 100))));
       }
-      Thread.sleep(Math.max(50, Math.min(1000, 1000 / Math.max(1, spec.clients() / 100))));
+    } else {
+      out.put(
+          "note",
+          "Health readiness only — pass --token and --repo-ids to drive real Collect. "
+              + "sloPass stays false without Collect samples (TZ §13.4).");
+      while (System.nanoTime() < deadline) {
+        Instant t0 = Instant.now();
+        boolean healthy = probe(client, stand);
+        admissionSamples.add(Duration.between(t0, Instant.now()).toMillis());
+        if (healthy) {
+          ok.incrementAndGet();
+        } else {
+          fail.incrementAndGet();
+        }
+        Thread.sleep(250);
+      }
     }
-    long meanMs = samples == 0 ? 0 : latencySumMs / samples;
+
+    long p95 = percentile(admissionSamples, 0.95);
     out.put("probesOk", ok.get());
     out.put("probesFail", fail.get());
-    out.put("probeSamples", samples);
-    out.put("probeMeanMs", meanMs);
+    out.put("admissionSamples", admissionSamples.size());
+    out.put("admissionP95Ms", p95);
     out.put("finishedAt", Instant.now().toString());
-    out.put("jobCountHint", (long) spec.clients() * spec.reposPerClient());
-    out.put(
-        "note",
-        "Harness probes stand health and asserts Stage-A admission latency SLO; Collect fan-out"
-            + " sizing is recorded as jobCountHint.");
-    boolean sloOk = samples > 0 && meanMs <= 2000 && fail.get() * 2 <= ok.get();
+    boolean sloOk =
+        collectMode
+            && admissionSamples.size() > 0
+            && p95 <= 2000
+            && fail.get() == 0
+            && ok.get() > 0;
     out.put("sloPass", sloOk);
     write(report, out);
     System.out.println(report.toAbsolutePath());
     if (!sloOk) {
       System.err.println(
-          "LT SLO failed: probeMeanMs=" + meanMs + " ok=" + ok.get() + " fail=" + fail.get());
-      System.exit(1);
+          "LT SLO failed: collectMode="
+              + collectMode
+              + " admissionP95Ms="
+              + p95
+              + " ok="
+              + ok.get()
+              + " fail="
+              + fail.get());
+      return 1;
+    }
+    return 0;
+  }
+
+  private static List<Long> parseRepoIds(String raw) {
+    List<Long> ids = new ArrayList<>();
+    if (raw == null || raw.isBlank()) {
+      return ids;
+    }
+    for (String part : raw.split(",")) {
+      String trimmed = part.trim();
+      if (!trimmed.isEmpty()) {
+        ids.add(Long.parseLong(trimmed));
+      }
+    }
+    return ids;
+  }
+
+  private static boolean collect(HttpClient client, String stand, String token, long repoId) {
+    try {
+      URI base = URI.create(stand.endsWith("/") ? stand : stand + "/");
+      HttpRequest request =
+          HttpRequest.newBuilder(base.resolve("api/v1/repositories/" + repoId + "/collections"))
+              .timeout(Duration.ofSeconds(15))
+              .header("Authorization", "Bearer " + token)
+              .header("Idempotency-Key", UUID.randomUUID().toString())
+              .header("Content-Type", "application/json")
+              .POST(HttpRequest.BodyPublishers.ofString("{}"))
+              .build();
+      HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+      return response.statusCode() >= 200 && response.statusCode() < 300;
+    } catch (IOException | InterruptedException error) {
+      if (error instanceof InterruptedException) {
+        Thread.currentThread().interrupt();
+      }
+      return false;
     }
   }
 
@@ -112,6 +202,16 @@ public final class CollectorScaleLoadMain {
       }
       return false;
     }
+  }
+
+  private static long percentile(List<Long> samples, double p) {
+    if (samples.isEmpty()) {
+      return 0;
+    }
+    List<Long> sorted = new ArrayList<>(samples);
+    sorted.sort(Long::compareTo);
+    int index = Math.min(sorted.size() - 1, (int) Math.ceil(p * sorted.size()) - 1);
+    return sorted.get(Math.max(0, index));
   }
 
   private static void write(Path report, Map<String, Object> out) throws IOException {
@@ -139,6 +239,18 @@ public final class CollectorScaleLoadMain {
     }
     if (value instanceof Boolean || value instanceof Number) {
       return value.toString();
+    }
+    if (value instanceof List<?> list) {
+      StringBuilder nested = new StringBuilder("[");
+      boolean first = true;
+      for (Object item : list) {
+        if (!first) {
+          nested.append(", ");
+        }
+        first = false;
+        nested.append(jsonValue(item));
+      }
+      return nested.append(']').toString();
     }
     if (value instanceof Map<?, ?> map) {
       StringBuilder nested = new StringBuilder("{");

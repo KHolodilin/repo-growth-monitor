@@ -5,6 +5,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.JobAccepted;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobState;
 import com.kholodilin.collector.repository.JobQueue;
+import com.kholodilin.collector.util.WorkQueueRouter;
 import com.kholodilin.idempotency.ExecutionResult;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -31,7 +32,8 @@ public final class CollectorJobAcceptor {
                 request.attemptId(),
                 json.writeValueAsString(request),
                 request.destinationRef(),
-                request.deadlineAt()));
+                request.deadlineAt(),
+                WorkQueueRouter.of(request.type())));
     return ExecutionResult.success(
         new JobAccepted(
             CollectorProtocol.VERSION,

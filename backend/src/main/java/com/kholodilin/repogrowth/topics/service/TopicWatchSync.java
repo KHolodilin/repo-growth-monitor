@@ -2,8 +2,10 @@ package com.kholodilin.repogrowth.topics.service;
 
 import com.kholodilin.repogrowth.catalog.model.Repository;
 import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
+import com.kholodilin.repogrowth.common.model.PriorTrackedRank;
 import com.kholodilin.repogrowth.topics.model.TopicWatch;
 import com.kholodilin.repogrowth.topics.model.TopicWatchSettings;
+import com.kholodilin.repogrowth.topics.repository.TopicRunJdbcRepository;
 import com.kholodilin.repogrowth.topics.repository.TopicWatchJdbcRepository;
 import java.util.HashSet;
 import java.util.List;
@@ -18,6 +20,7 @@ public class TopicWatchSync {
 
   private final CatalogSnapshotApply catalog;
   private final TopicWatchJdbcRepository watchRepository;
+  private final TopicRunJdbcRepository topicRuns;
   private final TopicWatchSettings topicWatchSettings;
 
   public void syncTracked() {
@@ -43,6 +46,14 @@ public class TopicWatchSync {
         .findById(id)
         .orElseThrow(() ->
             com.kholodilin.repogrowth.common.api.ApiException.notFound("Topic watch not found"));
+  }
+
+  /** Prior SUCCESS observation for B1 previous-in-top freeze. */
+  public PriorTrackedRank priorSuccessfulRank(long topicWatchId) {
+    return topicRuns
+        .latestSuccessfulTrackedPosition(topicWatchId)
+        .map(last -> PriorTrackedRank.of(last.position()))
+        .orElseGet(PriorTrackedRank::none);
   }
 
   public List<TopicWatch> sync(Repository repository) {

@@ -1,6 +1,7 @@
 package com.kholodilin.collector.service;
 
 import com.kholodilin.collector.model.ExecutionSettings;
+import com.kholodilin.collector.model.WorkQueue;
 import com.kholodilin.collector.repository.JobQueue;
 import java.util.Objects;
 import java.util.concurrent.ScheduledExecutorService;
@@ -44,8 +45,17 @@ public final class JobExecutionService implements AutoCloseable, DisposableBean 
     this.heartbeats = Objects.requireNonNull(heartbeats, "heartbeats");
   }
 
+  /** Legacy any-lane poll used by single-loop tests. */
   public boolean poll(String owner) {
-    var pending = queue.claim(owner, settings.lease());
+    return poll(owner, null);
+  }
+
+  /** Claims and executes one job from {@code lane}; {@code null} lane claims any due job. */
+  public boolean poll(String owner, WorkQueue lane) {
+    var pending =
+        lane == null
+            ? queue.claim(owner, settings.lease())
+            : queue.claim(owner, settings.lease(), lane);
     if (pending.isEmpty()) {
       return false;
     }

@@ -90,6 +90,13 @@ collector:
     allow-http: ${COLLECTOR_EXECUTION_ALLOW_HTTP:false}
     maximum-payload-bytes: 5242880
     maximum-pages: 5
+    # Independent lane pools (TZ §4). Search backlog must not starve METRICS/TRAFFIC.
+    workers:
+      metrics: 4
+      traffic: 2
+      search: 1
+      heavy: 1
+      service: 1
   delivery:
     enabled: true
     allow-http: false

@@ -18,6 +18,9 @@ public final class InMemoryQueuedJob {
   public final Instant deadline;
   public final Instant acceptedAt;
 
+  /** Execution lane assigned at accept time. */
+  public final WorkQueue queue;
+
   /** Last progress / lease activity; exposed as status {@code updatedAt}. */
   public volatile Instant progressAt;
 
@@ -60,6 +63,34 @@ public final class InMemoryQueuedJob {
       Instant deadline,
       Instant acceptedAt,
       int payloadBytes) {
+    this(
+        id,
+        publicId,
+        origin,
+        jobId,
+        attemptId,
+        hash,
+        payload,
+        destination,
+        deadline,
+        acceptedAt,
+        payloadBytes,
+        WorkQueue.METRICS);
+  }
+
+  public InMemoryQueuedJob(
+      long id,
+      UUID publicId,
+      String origin,
+      UUID jobId,
+      UUID attemptId,
+      String hash,
+      String payload,
+      String destination,
+      Instant deadline,
+      Instant acceptedAt,
+      int payloadBytes,
+      WorkQueue queue) {
     this.id = id;
     this.publicId = publicId;
     this.origin = origin;
@@ -70,6 +101,7 @@ public final class InMemoryQueuedJob {
     this.destination = destination;
     this.deadline = deadline;
     this.acceptedAt = acceptedAt;
+    this.queue = queue == null ? WorkQueue.METRICS : queue;
     this.progressAt = acceptedAt;
     this.state = LocalJobState.READY;
     this.nextAttemptAt = Instant.EPOCH;

@@ -69,6 +69,12 @@ class GitHubSourceReaderTest {
                       Instant.now().plusSeconds(60))));
         });
     server.createContext(
+        "/internal/v1/github-budget/begin-send",
+        exchange -> {
+          exchange.getRequestBody().readAllBytes();
+          respond(exchange, 204, "");
+        });
+    server.createContext(
         "/internal/v1/github-budget/report",
         exchange -> {
           reports.incrementAndGet();

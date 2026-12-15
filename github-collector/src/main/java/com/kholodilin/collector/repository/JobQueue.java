@@ -2,8 +2,13 @@ package com.kholodilin.collector.repository;
 
 import com.kholodilin.collector.model.DeliveryError;
 import com.kholodilin.collector.model.LocalJobState;
-import java.time.*;
-import java.util.*;
+import com.kholodilin.collector.model.WorkQueue;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
 
 /** Local execution/outbox port. No GitHub or HTTP work runs in these mutations. */
 public interface JobQueue {
@@ -13,7 +18,23 @@ public interface JobQueue {
       UUID attemptId,
       String payload,
       String destination,
-      Instant deadline) {}
+      Instant deadline,
+      WorkQueue queue) {
+    /** Backward-compatible constructor; unclassified work lands on {@link WorkQueue#METRICS}. */
+    public Submission(
+        String origin,
+        UUID jobId,
+        UUID attemptId,
+        String payload,
+        String destination,
+        Instant deadline) {
+      this(origin, jobId, attemptId, payload, destination, deadline, WorkQueue.METRICS);
+    }
+
+    public Submission {
+      Objects.requireNonNull(queue, "queue");
+    }
+  }
 
   record Accepted(long id, UUID publicId, String state, boolean replay, Instant acceptedAt) {}
 
@@ -50,7 +71,14 @@ public interface JobQueue {
 
   Accepted accept(Submission submission);
 
+  /**
+   * Claims any due job (legacy / tests). Prefer {@link #claim(String, Duration, WorkQueue)} so
+   * workers stay in their lane.
+   */
   Optional<Lease> claim(String owner, Duration duration);
+
+  /** Claims the next due job that belongs to {@code queue}. */
+  Optional<Lease> claim(String owner, Duration duration, WorkQueue queue);
 
   boolean renew(Lease lease, Duration duration);
 

@@ -27,4 +27,13 @@ public class GitHubBudgetController {
         ? ResponseEntity.noContent().build()
         : ResponseEntity.notFound().build();
   }
+
+  @PostMapping("/begin-send")
+  public ResponseEntity<Void> beginSend(@RequestBody BeginSend body, Authentication auth) {
+    return budget.beginSend(auth.getName(), body.permitId())
+        ? ResponseEntity.noContent().build()
+        : ResponseEntity.status(409).build();
+  }
+
+  public record BeginSend(java.util.UUID permitId) {}
 }
