@@ -5,7 +5,6 @@ import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.collection.model.CollectionTaskSpec;
 import com.kholodilin.repogrowth.collection.model.ExistingCollectionRequest;
 import com.kholodilin.repogrowth.collection.model.LatestCollectionTask;
-import com.kholodilin.repogrowth.collection.model.OpenCollectionTask;
 import com.kholodilin.repogrowth.collection.model.OrchestrationSettings;
 import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
 import com.kholodilin.repogrowth.collection.model.RepositoryWithOwner;
@@ -28,7 +27,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.TreeMap;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -115,8 +113,7 @@ public class CollectionRequestCreation {
       return null;
     }
     // Lost/expired ACTIVE shells must not absorb Collect — supersede and recreate.
-    if (active && !requests.hasLiveInFlightWork(request)) {
-      supersedeExpiredActive(request);
+    if (new CollectionRequestGuards(requests).supersedeIfExpired(request, active)) {
       return null;
     }
     UUID publicId = row.publicId();
@@ -447,17 +444,6 @@ public class CollectionRequestCreation {
     appendDefaultWork(request, repositoryId, date, date);
   }
 
-  private void supersedeExpiredActive(long requestId) {
-    for (OpenCollectionTask task : requests.openTasksForRequest(requestId)) {
-      if (task.currentAttemptId() != null) {
-        requests.cancelAttempt(task.currentAttemptId());
-        requests.blockDispatch(task.currentAttemptId(), OrchestrationStates.LAST_ERROR_DEADLINE);
-      }
-      requests.cancelTask(task.id());
-    }
-    requests.forceCancelRequest(requestId);
-  }
-
   private void appendDefaultWork(
       long request, long repositoryId, LocalDate date, LocalDate requestDate) {
     for (var spec : defaultSpecs(repositoryId, date, requestDate))
@@ -469,7 +455,7 @@ public class CollectionRequestCreation {
     AuthorizationScope authority = credentialGate.scope(repository);
     if (existing.isPresent()) {
       LatestCollectionTask latest = existing.get();
-      if (skipExisting(latest, authority)) {
+      if (CollectionRequestGuards.skipExisting(latest, authority)) {
         return;
       }
       if (OrchestrationStates.OPEN_TASK.contains(latest.state())) {
@@ -524,19 +510,6 @@ public class CollectionRequestCreation {
     requests.insertAttempt(attemptId, task, node);
     requests.insertDispatchForNode(
         attemptId, node, json.writeValueAsString(envelope), envelope.deadlineAt());
-  }
-
-  private static boolean skipExisting(LatestCollectionTask existing, AuthorizationScope authority) {
-    if ("SUCCEEDED".equals(existing.state())) {
-      return true;
-    }
-    if (!OrchestrationStates.OPEN_TASK.contains(existing.state())) {
-      return false;
-    }
-    if (authority == null) {
-      return existing.authorizationContext() == null;
-    }
-    return authority.context().equals(Objects.toString(existing.authorizationContext(), ""));
   }
 
   CollectionTaskSpec datedSearchSpec(
