@@ -21,20 +21,9 @@ public final class GitHubBanWindow {
       throw new IllegalArgumentException("margin must not be negative");
     }
     Instant fromReset = resetAt == null ? null : resetAt.plus(margin);
-    Instant fromRetry =
-        retryAfter == null || retryAfter.isNegative() || retryAfter.isZero()
-            ? null
-            : observedAt.plus(retryAfter);
-    if (fromReset == null && fromRetry == null) {
-      return observedAt.plus(Duration.ofSeconds(60)).plus(margin);
-    }
-    if (fromReset == null) {
-      return fromRetry;
-    }
-    if (fromRetry == null) {
-      return fromReset;
-    }
-    return fromReset.isAfter(fromRetry) ? fromReset : fromRetry;
+    Instant fromRetry = retryDeadline(observedAt, retryAfter);
+    return laterOrDefault(
+        fromReset, fromRetry, observedAt.plus(Duration.ofSeconds(60)).plus(margin));
   }
 
   /** Combines reset + Retry-After into the cooldown instant applied on the shared budget. */
@@ -45,5 +34,25 @@ public final class GitHubBanWindow {
             ? null
             : Duration.between(observedAt, retryAt);
     return earliestSend(observedAt, resetAt, retryAfter, margin);
+  }
+
+  private static Instant retryDeadline(Instant observedAt, Duration retryAfter) {
+    if (retryAfter == null || retryAfter.isNegative() || retryAfter.isZero()) {
+      return null;
+    }
+    return observedAt.plus(retryAfter);
+  }
+
+  private static Instant laterOrDefault(Instant left, Instant right, Instant fallback) {
+    if (left == null && right == null) {
+      return fallback;
+    }
+    if (left == null) {
+      return right;
+    }
+    if (right == null) {
+      return left;
+    }
+    return left.isAfter(right) ? left : right;
   }
 }

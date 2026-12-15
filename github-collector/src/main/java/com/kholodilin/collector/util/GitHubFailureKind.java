@@ -36,34 +36,15 @@ public final class GitHubFailureKind {
       int status, String bodySnippet, Instant retryAt, Instant resetAt, Instant observedAt) {
     Objects.requireNonNull(observedAt, "observedAt");
     String body = bodySnippet == null ? "" : bodySnippet.toLowerCase(Locale.ROOT);
-    if (status == 401) {
-      return new Decision(Kind.AUTH, false, Duration.ofSeconds(30));
-    }
-    if (status == 404) {
-      return new Decision(Kind.NOT_FOUND, false, Duration.ofSeconds(30));
+    Decision early = classifyIdentity(status);
+    if (early != null) {
+      return early;
     }
     if (status == 403 && looksLikeSecondary(body, retryAt)) {
-      Duration wait =
-          retryAt != null && retryAt.isAfter(observedAt)
-              ? Duration.between(observedAt, retryAt)
-              : Duration.ofSeconds(60);
-      return new Decision(Kind.SECONDARY_LIMIT, true, wait);
+      return new Decision(Kind.SECONDARY_LIMIT, true, waitUntil(observedAt, retryAt, 60));
     }
     if (status == 429 || looksLikePrimaryLimit(status, body, resetAt)) {
-      Duration wait =
-          Duration.between(
-              observedAt,
-              GitHubBanWindow.earliestSend(
-                  observedAt,
-                  resetAt,
-                  retryAt == null || !retryAt.isAfter(observedAt)
-                      ? null
-                      : Duration.between(observedAt, retryAt),
-                  Duration.ofSeconds(2)));
-      if (wait.isNegative()) {
-        wait = Duration.ZERO;
-      }
-      return new Decision(Kind.PRIMARY_LIMIT, true, wait);
+      return new Decision(Kind.PRIMARY_LIMIT, true, primaryWait(observedAt, retryAt, resetAt));
     }
     if (status == 403) {
       return new Decision(Kind.PERMISSION, false, Duration.ofSeconds(30));
@@ -72,6 +53,35 @@ public final class GitHubFailureKind {
       return new Decision(Kind.TRANSIENT, false, Duration.ofSeconds(5));
     }
     return new Decision(Kind.OTHER, false, Duration.ZERO);
+  }
+
+  private static Decision classifyIdentity(int status) {
+    if (status == 401) {
+      return new Decision(Kind.AUTH, false, Duration.ofSeconds(30));
+    }
+    if (status == 404) {
+      return new Decision(Kind.NOT_FOUND, false, Duration.ofSeconds(30));
+    }
+    return null;
+  }
+
+  private static Duration primaryWait(Instant observedAt, Instant retryAt, Instant resetAt) {
+    Duration retryAfter =
+        retryAt == null || !retryAt.isAfter(observedAt)
+            ? null
+            : Duration.between(observedAt, retryAt);
+    Duration wait =
+        Duration.between(
+            observedAt,
+            GitHubBanWindow.earliestSend(observedAt, resetAt, retryAfter, Duration.ofSeconds(2)));
+    return wait.isNegative() ? Duration.ZERO : wait;
+  }
+
+  private static Duration waitUntil(Instant observedAt, Instant retryAt, long defaultSeconds) {
+    if (retryAt != null && retryAt.isAfter(observedAt)) {
+      return Duration.between(observedAt, retryAt);
+    }
+    return Duration.ofSeconds(defaultSeconds);
   }
 
   private static boolean looksLikePrimaryLimit(int status, String body, Instant resetAt) {

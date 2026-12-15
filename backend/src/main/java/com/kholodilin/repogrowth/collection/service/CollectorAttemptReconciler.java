@@ -100,33 +100,44 @@ public final class CollectorAttemptReconciler {
       throw new IllegalStateException("Node status identity mismatch");
     remember.accept(status);
     if (status.status() == JobState.SUCCEEDED || status.status() == JobState.FAILED) {
-      // Persist terminalKnown before result recovery so apply/confirm failures never re-queue.
-      try {
-        applyTerminal(id, job, node, endpoint, status);
-        return new Outcome(false, true);
-      } catch (RuntimeException error) {
-        return new Outcome(true, true);
-      }
+      return applyTerminalOutcome(id, job, node, endpoint, status);
     }
-    Instant progress = status.updatedAt();
-    Instant deadline = attempt.deadlineAt();
-    if (!deadline.isAfter(now)) {
+    if (!attempt.deadlineAt().isAfter(now)) {
       return new Outcome(true, terminalKnown);
     }
+    return classifyLive(attempt, status, now, terminalKnown);
+  }
+
+  private Outcome applyTerminalOutcome(
+      UUID id, UUID job, String node, String endpoint, JobStatus status) {
+    // Persist terminalKnown before result recovery so apply/confirm failures never re-queue.
+    try {
+      applyTerminal(id, job, node, endpoint, status);
+      return new Outcome(false, true);
+    } catch (RuntimeException error) {
+      return new Outcome(true, true);
+    }
+  }
+
+  private Outcome classifyLive(
+      ReconciliationAttemptRow attempt, JobStatus status, Instant now, boolean terminalKnown) {
     // Prefer WaitVsStallPolicy: future nextEligible (when present on wire) is HEALTHY_WAIT;
     // lease held with fresh progress is HEALTHY_RUNNING; otherwise STALLED (TZ §8 / IT08).
-    Instant nextEligible =
-        status.status() == JobState.RETRY
-                && status.failure() != null
-                && status.failure().retryAt() != null
-            ? status.failure().retryAt()
-            : null;
+    Instant nextEligible = retryEligibleAt(status);
     Verdict verdict =
-        WaitVsStallPolicy.classify(now, progress, nextEligible, deadline, policy.stalledAfter());
+        WaitVsStallPolicy.classify(
+            now, status.updatedAt(), nextEligible, attempt.deadlineAt(), policy.stalledAfter());
     if (verdict == Verdict.HEALTHY_WAIT || verdict == Verdict.HEALTHY_RUNNING) {
       return new Outcome(false, terminalKnown);
     }
     return new Outcome(true, terminalKnown);
+  }
+
+  private static Instant retryEligibleAt(JobStatus status) {
+    if (status.status() != JobState.RETRY || status.failure() == null) {
+      return null;
+    }
+    return status.failure().retryAt();
   }
 
   private void applyTerminal(UUID id, UUID job, String node, String endpoint, JobStatus status) {

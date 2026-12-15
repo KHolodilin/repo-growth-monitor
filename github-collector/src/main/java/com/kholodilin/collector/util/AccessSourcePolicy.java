@@ -46,19 +46,28 @@ public final class AccessSourcePolicy {
     if (!options.publicSourcesEnabled() || visibility != Visibility.PUBLIC) {
       return SourceKind.ASSIGNED_CLIENT;
     }
-    return switch (type) {
-      case TRAFFIC, REFERRERS, POPULAR_PATHS, DISCOVER_REPOSITORIES, CHECK_GITHUB_ACCESS ->
-          SourceKind.ASSIGNED_CLIENT;
-      case SEARCH_QUERY, TOPIC_WATCH, STATS, LANGUAGES, GROWTH_EVENTS -> {
-        if (options.botConfigured()) {
-          yield SourceKind.PUBLIC_BOT;
-        }
-        if (options.anonymousEnabled() && allowsAnonymous(type, visibility)) {
-          yield SourceKind.ANONYMOUS_REST;
-        }
-        yield SourceKind.ASSIGNED_CLIENT;
-      }
-    };
+    return selectForPublic(type, visibility, options);
+  }
+
+  private static SourceKind selectForPublic(TaskType type, Visibility visibility, Options options) {
+    if (requiresAssignedClient(type)) {
+      return SourceKind.ASSIGNED_CLIENT;
+    }
+    if (options.botConfigured()) {
+      return SourceKind.PUBLIC_BOT;
+    }
+    if (options.anonymousEnabled() && allowsAnonymous(type, visibility)) {
+      return SourceKind.ANONYMOUS_REST;
+    }
+    return SourceKind.ASSIGNED_CLIENT;
+  }
+
+  private static boolean requiresAssignedClient(TaskType type) {
+    return type == TaskType.TRAFFIC
+        || type == TaskType.REFERRERS
+        || type == TaskType.POPULAR_PATHS
+        || type == TaskType.DISCOVER_REPOSITORIES
+        || type == TaskType.CHECK_GITHUB_ACCESS;
   }
 
   /**

@@ -148,18 +148,26 @@ public class CollectionStatusService {
     }
     boolean anyUnfinished = false;
     for (JobStatus job : jobStatuses) {
-      if ("SUCCESS".equals(job.status()) || "SUCCEEDED".equals(job.status())) {
-        continue;
-      }
-      if ("FAILED".equals(job.status()) || "CANCELLED".equals(job.status())) {
+      if (isTerminalJob(job.status())) {
         continue;
       }
       anyUnfinished = true;
-      if (!"WAITING".equals(job.status()) && !"PLANNED".equals(job.status())) {
+      if (!isWaitingOrPlanned(job.status())) {
         return false;
       }
     }
     return anyUnfinished;
+  }
+
+  private static boolean isTerminalJob(String status) {
+    return "SUCCESS".equals(status)
+        || "SUCCEEDED".equals(status)
+        || "FAILED".equals(status)
+        || "CANCELLED".equals(status);
+  }
+
+  private static boolean isWaitingOrPlanned(String status) {
+    return "WAITING".equals(status) || "PLANNED".equals(status);
   }
 
   private static boolean isPartial(

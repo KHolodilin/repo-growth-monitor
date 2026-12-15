@@ -19,10 +19,6 @@ import com.kholodilin.repogrowth.search.model.SearchQuery;
 import com.kholodilin.repogrowth.search.service.SearchCollectionSupport;
 import com.kholodilin.repogrowth.topics.model.TopicWatch;
 import com.kholodilin.repogrowth.topics.service.TopicWatchSync;
-import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -595,14 +591,6 @@ public class CollectionRequestCreation {
   }
 
   static long revision(String snapshot) {
-    try {
-      return ByteBuffer.wrap(
-                  MessageDigest.getInstance("SHA-256")
-                      .digest(snapshot.getBytes(StandardCharsets.UTF_8)))
-              .getLong()
-          & Long.MAX_VALUE;
-    } catch (NoSuchAlgorithmException impossible) {
-      throw new IllegalStateException(impossible);
-    }
+    return CollectionRequestRevisions.sha256PositiveLong(snapshot);
   }
 }

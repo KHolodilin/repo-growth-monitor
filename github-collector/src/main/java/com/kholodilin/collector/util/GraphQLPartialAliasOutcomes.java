@@ -17,22 +17,20 @@ public final class GraphQLPartialAliasOutcomes {
     RETRYABLE_ALIAS_FAILURE
   }
 
+  private static final List<String> TERMINAL_MARKERS =
+      List.of("forbidden", "resource not accessible", "could not resolve", "not found", "denied");
+
+  private static final List<String> RETRYABLE_MARKERS =
+      List.of("rate limit", "timeout", "internal error", "temporarily", "service unavailable");
+
   private GraphQLPartialAliasOutcomes() {}
 
   public static Outcome classifyAliasError(String message) {
     String m = message == null ? "" : message.toLowerCase(Locale.ROOT);
-    if (m.contains("forbidden")
-        || m.contains("resource not accessible")
-        || m.contains("could not resolve")
-        || m.contains("not found")
-        || m.contains("denied")) {
+    if (containsAny(m, TERMINAL_MARKERS)) {
       return Outcome.TERMINAL_ALIAS_FAILURE;
     }
-    if (m.contains("rate limit")
-        || m.contains("timeout")
-        || m.contains("internal error")
-        || m.contains("temporarily")
-        || m.contains("service unavailable")) {
+    if (containsAny(m, RETRYABLE_MARKERS)) {
       return Outcome.RETRYABLE_ALIAS_FAILURE;
     }
     return Outcome.TERMINAL_ALIAS_FAILURE;
@@ -59,5 +57,14 @@ public final class GraphQLPartialAliasOutcomes {
         .filter(e -> e.getValue() == Outcome.TERMINAL_ALIAS_FAILURE)
         .map(Map.Entry::getKey)
         .toList();
+  }
+
+  private static boolean containsAny(String haystack, List<String> markers) {
+    for (String marker : markers) {
+      if (haystack.contains(marker)) {
+        return true;
+      }
+    }
+    return false;
   }
 }

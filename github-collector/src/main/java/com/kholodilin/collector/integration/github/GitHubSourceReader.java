@@ -169,7 +169,7 @@ public final class GitHubSourceReader {
         job,
         resource,
         () -> {
-          try (CredentialedGitHubRequest.Permit permit =
+          try (CredentialedGitHubRequest.Permit _ =
               activatePublic(origin, job, resource, quota, identity)) {
             return exchange(token, method, path, body, key, optional, pageKey, conditionalGet);
           }
@@ -198,7 +198,7 @@ public final class GitHubSourceReader {
         job,
         resource,
         () -> {
-          try (CredentialedGitHubRequest.Permit permit =
+          try (CredentialedGitHubRequest.Permit _ =
               activatePublic(origin, job, resource, quota, identity)) {
             // IT25 — anonymous REST must not send Authorization.
             return exchange(null, method, path, body, key, optional, pageKey, conditionalGet);

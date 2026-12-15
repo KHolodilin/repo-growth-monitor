@@ -29,25 +29,43 @@ public final class GitHubRateLimitObserver {
     permit.status = status;
     applyResourceLimits(resource, permit, headers);
     applyRetryAfter(permit, headers);
+    applyExhaustion(permit, status);
+  }
+
+  private void applyExhaustion(GitHubActivePermit permit, int status) {
     // Conditional GET hit is not primary exhaustion; keep remaining from headers only (TZ §7.4).
     if (status == 304) {
       return;
     }
-    // Primary exhaustion: earliest send is max(reset+margin, retryAfter) (TZ §6.3 / U13).
-    if (permit.remaining != null && permit.remaining == 0 && (status == 403 || status == 429)) {
-      Duration retryAfter =
-          permit.retry == null || !permit.retry.isAfter(clock.instant())
-              ? null
-              : Duration.between(clock.instant(), permit.retry);
-      permit.retry =
-          GitHubBanWindow.earliestSend(
-              clock.instant(), permit.reset, retryAfter, Duration.ofSeconds(2));
-    } else if (permit.remaining != null
-        && permit.remaining == 0
-        && permit.reset != null
-        && (permit.retry == null || permit.reset.isAfter(permit.retry))) {
+    if (primaryExhausted(permit, status)) {
+      applyPrimaryBan(permit);
+      return;
+    }
+    if (softExhausted(permit)) {
       permit.retry = permit.reset.plusSeconds(2);
     }
+  }
+
+  private static boolean primaryExhausted(GitHubActivePermit permit, int status) {
+    return permit.remaining != null && permit.remaining == 0 && (status == 403 || status == 429);
+  }
+
+  private static boolean softExhausted(GitHubActivePermit permit) {
+    return permit.remaining != null
+        && permit.remaining == 0
+        && permit.reset != null
+        && (permit.retry == null || permit.reset.isAfter(permit.retry));
+  }
+
+  private void applyPrimaryBan(GitHubActivePermit permit) {
+    // Primary exhaustion: earliest send is max(reset+margin, retryAfter) (TZ §6.3 / U13).
+    Duration retryAfter =
+        permit.retry == null || !permit.retry.isAfter(clock.instant())
+            ? null
+            : Duration.between(clock.instant(), permit.retry);
+    permit.retry =
+        GitHubBanWindow.earliestSend(
+            clock.instant(), permit.reset, retryAfter, Duration.ofSeconds(2));
   }
 
   private void applyResourceLimits(

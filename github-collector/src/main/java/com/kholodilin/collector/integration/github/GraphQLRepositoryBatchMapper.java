@@ -43,62 +43,23 @@ public final class GraphQLRepositoryBatchMapper {
       return Map.copyOf(out);
     }
     for (JsonNode error : errors) {
-      if (error == null || !error.isObject()) {
-        continue;
-      }
-      String message =
-          error.hasNonNull("message") ? error.get("message").asText() : "graphql_error";
-      JsonNode path = error.get("path");
-      if (path != null && path.isArray() && path.size() > 0 && path.get(0).isString()) {
-        out.put(path.get(0).asText(), message);
-      }
+      putAliasError(out, error);
     }
     return Map.copyOf(out);
   }
 
+  private static void putAliasError(Map<String, String> out, JsonNode error) {
+    if (error == null || !error.isObject()) {
+      return;
+    }
+    String message = error.hasNonNull("message") ? error.get("message").asText() : "graphql_error";
+    JsonNode path = error.get("path");
+    if (path != null && path.isArray() && path.size() > 0 && path.get(0).isString()) {
+      out.put(path.get(0).asText(), message);
+    }
+  }
+
   static RepositoryObservation toObservation(JsonNode node) {
-    Long watchers = null;
-    JsonNode watchersNode = node.get("watchers");
-    if (watchersNode != null
-        && watchersNode.isObject()
-        && watchersNode.hasNonNull("totalCount")
-        && watchersNode.get("totalCount").isNumber()) {
-      watchers = watchersNode.get("totalCount").asLong();
-      if (watchers < 0) {
-        watchers = null;
-      }
-    }
-    JsonNode ownerNode = node.get("owner");
-    RepositoryObservation.OwnerObservation owner = null;
-    if (ownerNode != null && ownerNode.isObject()) {
-      owner =
-          new RepositoryObservation.OwnerObservation(
-              textOrNull(ownerNode, "databaseId"),
-              text(ownerNode, "login"),
-              textOrNull(ownerNode, "__typename"),
-              textOrNull(ownerNode, "avatarUrl"),
-              textOrNull(ownerNode, "url"));
-    }
-    String defaultBranch = null;
-    JsonNode branch = node.get("defaultBranchRef");
-    if (branch != null && branch.isObject() && branch.hasNonNull("name")) {
-      defaultBranch = branch.get("name").asText();
-    }
-    String language = null;
-    JsonNode lang = node.get("primaryLanguage");
-    if (lang != null && lang.isObject() && lang.hasNonNull("name")) {
-      language = lang.get("name").asText();
-    }
-    String license = null;
-    JsonNode licenseNode = node.get("licenseInfo");
-    if (licenseNode != null && licenseNode.isObject() && licenseNode.hasNonNull("key")) {
-      license = licenseNode.get("key").asText();
-    }
-    long openIssues = 0L;
-    JsonNode issues = node.get("issues");
-    if (issues != null && issues.isObject() && issues.hasNonNull("totalCount")) {
-      openIssues = Math.max(0L, issues.get("totalCount").asLong());
-    }
     return new RepositoryObservation(
         text(node, "databaseId"),
         text(node, "name"),
@@ -106,22 +67,67 @@ public final class GraphQLRepositoryBatchMapper {
         textOrNull(node, "description"),
         bool(node, "isPrivate"),
         textOrNull(node, "visibility"),
-        defaultBranch,
-        language,
+        nestedName(node, "defaultBranchRef"),
+        nestedName(node, "primaryLanguage"),
         bool(node, "isFork"),
         bool(node, "isArchived"),
         Math.max(0L, number(node, "stargazerCount")),
-        watchers,
+        nestedTotalCount(node, "watchers"),
         Math.max(0L, number(node, "forkCount")),
-        openIssues,
+        Math.max(0L, nestedTotalCountOrZero(node, "issues")),
         textOrNull(node, "url"),
         instantOrNull(node, "createdAt"),
         instantOrNull(node, "updatedAt"),
         instantOrNull(node, "pushedAt"),
-        owner,
+        owner(node.get("owner")),
         List.of(),
         textOrNull(node, "homepageUrl"),
-        license);
+        nestedKey(node, "licenseInfo"));
+  }
+
+  private static RepositoryObservation.OwnerObservation owner(JsonNode ownerNode) {
+    if (ownerNode == null || !ownerNode.isObject()) {
+      return null;
+    }
+    return new RepositoryObservation.OwnerObservation(
+        textOrNull(ownerNode, "databaseId"),
+        text(ownerNode, "login"),
+        textOrNull(ownerNode, "__typename"),
+        textOrNull(ownerNode, "avatarUrl"),
+        textOrNull(ownerNode, "url"));
+  }
+
+  private static Long nestedTotalCount(JsonNode node, String field) {
+    JsonNode nested = node.get(field);
+    if (nested == null
+        || !nested.isObject()
+        || !nested.hasNonNull("totalCount")
+        || !nested.get("totalCount").isNumber()) {
+      return null;
+    }
+    long value = nested.get("totalCount").asLong();
+    return value < 0 ? null : value;
+  }
+
+  private static long nestedTotalCountOrZero(JsonNode node, String field) {
+    Long value = nestedTotalCount(node, field);
+    return value == null ? 0L : value;
+  }
+
+  private static String nestedName(JsonNode node, String field) {
+    JsonNode nested = node.get(field);
+    if (nested != null && nested.isObject() && nested.hasNonNull("name")) {
+      return nested.get("name").asText();
+    }
+    return null;
+  }
+
+  private static String nestedKey(JsonNode node, String field) {
+    JsonNode nested = node.get(field);
+    if (nested != null && nested.isObject() && nested.hasNonNull("key")) {
+      return nested.get("key").asText();
+    }
+    return null;
   }
 
   private static String text(JsonNode node, String field) {
