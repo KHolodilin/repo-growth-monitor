@@ -124,12 +124,8 @@ function portfolioLine(rows: ProgressRow[], watching: boolean): string | null {
   }
   // While a run is visible, count only SUCCESS as collected — never PARTIAL/FAILED.
   // When watching after completion (no active rows), keep the counter at zero.
-  const done = active
-    ? rows.filter((row) => collectionSucceeded(row.collectionStatus)).length
-    : 0;
-  const partial = active
-    ? rows.filter((row) => row.collectionStatus === "PARTIAL").length
-    : 0;
+  const done = active ? rows.filter((row) => collectionSucceeded(row.collectionStatus)).length : 0;
+  const partial = active ? rows.filter((row) => row.collectionStatus === "PARTIAL").length : 0;
   const base = `Collected ${done} of ${rows.length}`;
   if (!active) {
     return base;

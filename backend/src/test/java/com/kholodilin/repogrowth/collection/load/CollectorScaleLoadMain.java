@@ -110,7 +110,9 @@ public final class CollectorScaleLoadMain {
 
   private static void write(Path report, Map<String, Object> out) throws IOException {
     Files.createDirectories(report.toAbsolutePath().getParent());
-    Files.writeString(report, JsonMapper.builder().build().writerWithDefaultPrettyPrinter().writeValueAsString(out));
+    Files.writeString(
+        report,
+        JsonMapper.builder().build().writerWithDefaultPrettyPrinter().writeValueAsString(out));
   }
 
   private record ProfileSpec(int clients, int reposPerClient) {
