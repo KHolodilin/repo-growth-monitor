@@ -27,7 +27,10 @@ import com.kholodilin.collector.repository.InMemoryObservationStore;
 import com.kholodilin.collector.service.JobExecutionService;
 import com.kholodilin.collector.service.JobPollExecutor;
 import com.kholodilin.collector.service.ObservationCheckpoint;
+import com.kholodilin.collector.service.SharedObservationRegistry;
 import io.github.bucket4j.Bucket;
+import java.time.Clock;
+import java.time.Duration;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import lombok.extern.slf4j.Slf4j;
@@ -115,6 +118,12 @@ public class CollectorExecutionConfiguration {
   @Bean
   RetrySettings githubRetrySettings(GitHubClientProperties github) {
     return github.retrySettings();
+  }
+
+  /** Process-local shared observation leases for compatible concurrent reads (TZ §7.1). */
+  @Bean
+  SharedObservationRegistry sharedObservationRegistry(Clock clock) {
+    return new SharedObservationRegistry(clock, Duration.ofSeconds(30));
   }
 
   @Bean(name = JobExecutionService.HEARTBEAT_SCHEDULER, destroyMethod = "shutdownNow")

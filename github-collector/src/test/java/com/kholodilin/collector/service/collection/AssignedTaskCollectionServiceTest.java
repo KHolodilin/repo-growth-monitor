@@ -218,7 +218,7 @@ class AssignedTaskCollectionServiceTest {
     TrafficTaskCollector traffic = new TrafficTaskCollector(checkpoint, github);
     LanguagesTaskCollector languages = new LanguagesTaskCollector(checkpoint, github);
     PopularSourcesTaskCollector popular = new PopularSourcesTaskCollector(checkpoint, github);
-    SearchTaskCollector searches = new SearchTaskCollector(checkpoint, github);
+    SearchTaskCollector searches = new SearchTaskCollector(checkpoint, github, null);
     CollectionSnapshotAssembler assembler = new CollectionSnapshotAssembler(checkpoint);
     TaskTypeDispatcher dispatcher = new TaskTypeDispatcher();
     dispatcher

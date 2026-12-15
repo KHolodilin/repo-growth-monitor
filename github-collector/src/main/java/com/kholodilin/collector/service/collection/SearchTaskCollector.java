@@ -8,6 +8,9 @@ import com.kholodilin.collector.model.CollectionDraft;
 import com.kholodilin.collector.model.IncompleteObservationException;
 import com.kholodilin.collector.model.github.SearchObservation;
 import com.kholodilin.collector.service.ObservationCheckpoint;
+import com.kholodilin.collector.service.SharedObservationRegistry;
+import com.kholodilin.collector.service.SharedObservationRegistry.Key;
+import com.kholodilin.collector.util.SearchObservationKey;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -36,6 +39,7 @@ import org.springframework.stereotype.Service;
 public final class SearchTaskCollector {
   private final ObservationCheckpoint checkpoint;
   private final AssignedGithubSource github;
+  private final SharedObservationRegistry sharedObservations;
 
   /**
    * Fills rankings, total results, tracked position, and public-scope flags on {@code draft} for
@@ -48,7 +52,11 @@ public final class SearchTaskCollector {
     int limit = job.parameters().resultLimit() == null ? 50 : job.parameters().resultLimit();
     SearchObservation data =
         checkpoint.get(
-            context, "search", SearchObservation.class, () -> github.search(origin, job, "search"));
+            context,
+            "search",
+            SearchObservation.class,
+            () -> loadSearch(origin, job, "search"));
+    // Per-consumer position — shared page must not copy another repo's trackedPosition.
     draft.totalResults = data.totalCount();
     draft.trackedPosition = data.trackedPosition();
     if (draft.trackedPosition == null && shouldConfirmAbsence(job)) {
@@ -119,7 +127,7 @@ public final class SearchTaskCollector {
             context,
             "search-confirmation",
             SearchObservation.class,
-            () -> github.search(origin, job, "search-confirmation"));
+            () -> loadSearch(origin, job, "search-confirmation"));
     draft.totalResults = confirmed.totalCount();
     draft.trackedPosition = confirmed.trackedPosition();
     if (draft.trackedPosition == null
@@ -137,5 +145,55 @@ public final class SearchTaskCollector {
       throw incomplete;
     }
     return confirmed;
+  }
+
+  /**
+   * Loads a search page, coalescing identical query keys across jobs in the same access scope.
+   * Confirmation keys stay distinct so the second read is never served from the primary cache.
+   * Tracked position is always recomputed for the current repository (TZ §7.3).
+   */
+  private SearchObservation loadSearch(String origin, JobRequest job, String checkpointKey) {
+    if (sharedObservations == null) {
+      return github.search(origin, job, checkpointKey);
+    }
+    String access =
+        job.authorization() == null
+            ? "legacy"
+            : job.authorization().context() + "/" + job.authorization().credentialRef();
+    String identity = SearchObservationKey.of("api.github.com", access, job);
+    if ("search-confirmation".equals(checkpointKey)) {
+      identity = identity + "|confirm";
+    }
+    Key key =
+        new Key(
+            checkpointKey.equals("search-confirmation") ? "search-confirmation" : "search",
+            "api.github.com",
+            identity,
+            "search-v1",
+            access,
+            "rv1",
+            "vg1");
+    SearchObservation shared =
+        sharedObservations.joinOrLoad(
+            key, SearchObservation.class, () -> github.search(origin, job, checkpointKey));
+    return withTrackedPosition(shared, job.repository().githubId());
+  }
+
+  static SearchObservation withTrackedPosition(SearchObservation shared, String trackedGithubId) {
+    Integer position = null;
+    int rank = 1;
+    for (SearchObservation.Hit hit : shared.items()) {
+      if (trackedGithubId != null && trackedGithubId.equals(hit.id())) {
+        position = rank;
+        break;
+      }
+      rank++;
+    }
+    return new SearchObservation(
+        shared.totalCount(),
+        shared.incompleteResults(),
+        shared.items(),
+        position,
+        shared.allPublic());
   }
 }
