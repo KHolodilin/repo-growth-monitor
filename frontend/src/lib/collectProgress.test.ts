@@ -84,6 +84,28 @@ describe("collect progress", () => {
     expect(
       headerProgress({
         repositoryId: null,
+        rows: [
+          repo({ collectionStatus: "WAITING" }),
+          repo({ id: 8, fullName: "KHolodilin/other", collectionStatus: "RUNNING" }),
+          repo({ id: 9, fullName: "KHolodilin/third", collectionStatus: "PARTIAL" }),
+        ],
+        watching: false,
+      }),
+    ).toBe("Collected 0 of 3. 1 waiting");
+    expect(
+      headerProgress({
+        repositoryId: null,
+        rows: [
+          repo({ collectionStatus: "WAITING" }),
+          repo({ id: 8, fullName: "KHolodilin/other", collectionStatus: "WAITING" }),
+          repo({ id: 9, fullName: "KHolodilin/third", collectionStatus: "SUCCESS" }),
+        ],
+        watching: false,
+      }),
+    ).toBe("Collected 1 of 3. 2 waiting");
+    expect(
+      headerProgress({
+        repositoryId: null,
         rows: rows.map((row) => ({ ...row, collectionStatus: "SUCCESS" })),
         watching: true,
       }),
