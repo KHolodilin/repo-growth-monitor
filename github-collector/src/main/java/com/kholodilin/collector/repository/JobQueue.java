@@ -82,6 +82,12 @@ public interface JobQueue {
 
   boolean renew(Lease lease, Duration duration);
 
+  /**
+   * Records genuine work progress. Must not be called from lease heartbeats — renew extends the
+   * lease without updating progress (TZ §8 / U30).
+   */
+  boolean markProgress(Lease lease);
+
   boolean retry(Lease lease, Instant nextAttempt);
 
   boolean retry(Lease lease, Instant nextAttempt, boolean countFailure);

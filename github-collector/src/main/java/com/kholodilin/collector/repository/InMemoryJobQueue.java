@@ -44,6 +44,11 @@ public final class InMemoryJobQueue implements JobQueue {
   }
 
   @Override
+  public boolean markProgress(Lease lease) {
+    return leases.markProgress(lease);
+  }
+
+  @Override
   public boolean retry(Lease lease, Instant nextAttempt) {
     return leases.retry(lease, nextAttempt, true);
   }
