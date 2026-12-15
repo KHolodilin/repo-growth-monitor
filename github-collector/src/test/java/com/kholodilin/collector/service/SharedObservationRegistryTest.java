@@ -15,17 +15,26 @@ class SharedObservationRegistryTest {
   @Test
   void coalescesIdenticalKeysOnce() {
     Clock clock = Clock.fixed(Instant.parse("2026-06-01T12:00:00Z"), ZoneOffset.UTC);
-    SharedObservationRegistry registry = new SharedObservationRegistry(clock, Duration.ofSeconds(30));
+    SharedObservationRegistry registry =
+        new SharedObservationRegistry(clock, Duration.ofSeconds(30));
     AtomicInteger loads = new AtomicInteger();
     Key key = new Key("repository", "api.github.com", "1", "v1", "public", "rv1", "vg1");
-    String a = registry.joinOrLoad(key, String.class, () -> {
-      loads.incrementAndGet();
-      return "payload";
-    });
-    String b = registry.joinOrLoad(key, String.class, () -> {
-      loads.incrementAndGet();
-      return "other";
-    });
+    String a =
+        registry.joinOrLoad(
+            key,
+            String.class,
+            () -> {
+              loads.incrementAndGet();
+              return "payload";
+            });
+    String b =
+        registry.joinOrLoad(
+            key,
+            String.class,
+            () -> {
+              loads.incrementAndGet();
+              return "other";
+            });
     assertThat(a).isEqualTo("payload");
     assertThat(b).isEqualTo("payload");
     assertThat(loads.get()).isEqualTo(1);
@@ -34,7 +43,8 @@ class SharedObservationRegistryTest {
   @Test
   void privateScopesDoNotShare() {
     Clock clock = Clock.fixed(Instant.parse("2026-06-01T12:00:00Z"), ZoneOffset.UTC);
-    SharedObservationRegistry registry = new SharedObservationRegistry(clock, Duration.ofSeconds(30));
+    SharedObservationRegistry registry =
+        new SharedObservationRegistry(clock, Duration.ofSeconds(30));
     Key a = new Key("repository", "api.github.com", "1", "v1", "client-a", "rv1", "vg1");
     Key b = new Key("repository", "api.github.com", "1", "v1", "client-b", "rv1", "vg1");
     assertThat(registry.joinOrLoad(a, String.class, () -> "A")).isEqualTo("A");
@@ -44,10 +54,27 @@ class SharedObservationRegistryTest {
   @Test
   void lateOwnerCannotOverwriteNewerGeneration() {
     Clock clock = Clock.fixed(Instant.parse("2026-06-01T12:00:00Z"), ZoneOffset.UTC);
-    SharedObservationRegistry registry = new SharedObservationRegistry(clock, Duration.ofSeconds(30));
+    SharedObservationRegistry registry =
+        new SharedObservationRegistry(clock, Duration.ofSeconds(30));
     Key key = new Key("repository", "api.github.com", "1", "v1", "public", "rv1", "vg1");
     registry.joinOrLoad(key, String.class, () -> "fresh");
     assertThat(registry.complete(key, 0L, "stale")).isFalse();
     assertThat(registry.find(key)).contains("fresh");
+  }
+
+  @Test
+  void invalidateAndCompleteRefresh() {
+    Clock clock = Clock.fixed(Instant.parse("2026-06-01T12:00:00Z"), ZoneOffset.UTC);
+    SharedObservationRegistry registry =
+        new SharedObservationRegistry(clock, Duration.ofSeconds(30));
+    Key key = new Key("repository", "api.github.com", "2", "v1", "public", "rv1", "vg1");
+    registry.joinOrLoad(key, String.class, () -> "a");
+    assertThat(registry.complete(key, 5L, "b")).isTrue();
+    assertThat(registry.find(key)).contains("b");
+    registry.invalidate(key);
+    assertThat(registry.find(key)).isEmpty();
+    registry.joinOrLoad(key, String.class, () -> "c");
+    registry.clear();
+    assertThat(registry.find(key)).isEmpty();
   }
 }

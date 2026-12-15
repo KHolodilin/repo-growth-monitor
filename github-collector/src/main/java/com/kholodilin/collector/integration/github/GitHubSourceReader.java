@@ -5,6 +5,9 @@ import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.GitHubSourceUnavailableException;
+import com.kholodilin.collector.util.AccessSourceGuard;
+import com.kholodilin.collector.util.AccessSourcePolicy.SourceKind;
+import com.kholodilin.collector.util.AccessSourcePolicy.Visibility;
 import com.kholodilin.collector.util.GitHubHttp;
 import java.net.URI;
 import java.time.Clock;
@@ -48,6 +51,9 @@ public final class GitHubSourceReader {
     if (!job.deadlineAt().isAfter(clock.instant())) {
       throw new GitHubSourceUnavailableException();
     }
+    // Default production path uses the assigned client token only (TZ §5). Public bot / anonymous
+    // routes must pass an explicit SourceKind after capability negotiation.
+    AccessSourceGuard.assertAllowed(job, Visibility.UNKNOWN, SourceKind.ASSIGNED_CLIENT, false);
     String resource = resourceFor(path);
     return limiter.withRequest(
         trustedOrigin,

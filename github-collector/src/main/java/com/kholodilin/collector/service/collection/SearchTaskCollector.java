@@ -53,10 +53,7 @@ public final class SearchTaskCollector {
     int limit = job.parameters().resultLimit() == null ? 50 : job.parameters().resultLimit();
     SearchObservation data =
         checkpoint.get(
-            context,
-            "search",
-            SearchObservation.class,
-            () -> loadSearch(origin, job, "search"));
+            context, "search", SearchObservation.class, () -> loadSearch(origin, job, "search"));
     // Per-consumer position — shared page must not copy another repo's trackedPosition.
     draft.totalResults = data.totalCount();
     draft.trackedPosition = data.trackedPosition();

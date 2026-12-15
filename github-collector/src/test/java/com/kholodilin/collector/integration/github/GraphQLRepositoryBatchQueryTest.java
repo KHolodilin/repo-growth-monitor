@@ -39,8 +39,7 @@ class GraphQLRepositoryBatchQueryTest {
 
   @Test
   void keepsSuccessfulAliasesWhenSiblingErrors() {
-    List<Target> targets =
-        List.of(new Target("ok", "a", "one"), new Target("bad", "b", "two"));
+    List<Target> targets = List.of(new Target("ok", "a", "one"), new Target("bad", "b", "two"));
     JsonNode root =
         json.readTree(
             """
@@ -66,8 +65,7 @@ class GraphQLRepositoryBatchQueryTest {
               ]
             }
             """);
-    Map<String, RepositoryObservation> mapped =
-        GraphQLRepositoryBatchMapper.map(root, targets);
+    Map<String, RepositoryObservation> mapped = GraphQLRepositoryBatchMapper.map(root, targets);
     Map<String, String> errors = GraphQLRepositoryBatchMapper.errorsByAlias(root);
     assertThat(mapped).containsOnlyKeys("ok");
     assertThat(mapped.get("ok").stars()).isEqualTo(3L);

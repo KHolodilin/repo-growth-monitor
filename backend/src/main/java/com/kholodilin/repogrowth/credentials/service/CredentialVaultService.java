@@ -53,9 +53,22 @@ public class CredentialVaultService implements CredentialVault {
       credentials.insertCredentialVersion(id, version, encrypted, storedExpiry);
       credentials.activateCredentialVersion(id, version);
       String identity = quotaIdentity == null ? row.quotaIdentity() : quotaIdentity;
+      identity = classifyQuotaIdentity(ref, identity);
       credentials.updateQuotaIdentity(id, identity);
       return new Metadata(ref, version, false, storedExpiry, identity);
     });
+  }
+
+  /**
+   * B2 / TZ §6.1 — never leave credentials on {@code github:unclassified}. Until the real GitHub
+   * principal is known, use a vault-ref-scoped key so budgets stay accountable. Kept inside
+   * credentials (no dependency on collection) to preserve the module DAG.
+   */
+  static String classifyQuotaIdentity(String ref, String identity) {
+    if (identity != null && !identity.isBlank() && !"github:unclassified".equals(identity)) {
+      return identity;
+    }
+    return "github:credential:" + ref;
   }
 
   @Override
@@ -119,6 +132,7 @@ public class CredentialVaultService implements CredentialVault {
       credentials.activateCredentialVersion(id, version);
       credentials.updateOwnerMetadata(
           id, ownerId, name.trim(), blankToNull(description), createdByUserId);
+      credentials.updateQuotaIdentity(id, classifyQuotaIdentity(ref, row.quotaIdentity()));
       bindAllOwnerRepositories(ownerId, ref);
       return findActiveOwnerCredential(ownerId).orElseThrow();
     });
@@ -237,6 +251,7 @@ public class CredentialVaultService implements CredentialVault {
       credentials.activateCredentialVersion(id, version);
       credentials.updateUserMetadata(
           id, userId, name.trim(), blankToNull(description), createdByUserId);
+      credentials.updateQuotaIdentity(id, classifyQuotaIdentity(ref, row.quotaIdentity()));
       return findActiveUserCredential(userId).orElseThrow();
     });
   }
@@ -383,6 +398,7 @@ public class CredentialVaultService implements CredentialVault {
               row.ref(),
               row.currentVersion(),
               new EncryptedCredential(row.keyId(), row.nonce(), row.ciphertext()));
+      String identity = classifyQuotaIdentity(row.ref(), row.quotaIdentity());
       return new CredentialLease(
           CollectorProtocol.VERSION,
           row.authorizationContext().toString(),
@@ -391,7 +407,7 @@ public class CredentialVaultService implements CredentialVault {
           token,
           expiry,
           until,
-          row.quotaIdentity());
+          identity);
     });
   }
 }

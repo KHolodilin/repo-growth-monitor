@@ -26,6 +26,7 @@ import org.springframework.stereotype.Repository;
 public final class InMemoryJobLeaseOps {
   private final InMemoryJobQueueSettings settings;
   private final InMemoryJobStore store;
+
   /** Fairness helper is process-local state, not a Spring bean. */
   private final FairClientClaim fairClients = new FairClientClaim();
 

@@ -20,8 +20,7 @@ class HttpSlotFairSchedulerTest {
   @Test
   void blockedLaneIsSkipped() {
     HttpSlotFairScheduler scheduler = new HttpSlotFairScheduler();
-    List<WorkQueue> grants =
-        scheduler.nextGrants(3, List.of(WorkQueue.METRICS, WorkQueue.TRAFFIC));
+    List<WorkQueue> grants = scheduler.nextGrants(3, List.of(WorkQueue.METRICS, WorkQueue.TRAFFIC));
     assertThat(grants).doesNotContain(WorkQueue.SEARCH);
     assertThat(grants).contains(WorkQueue.METRICS, WorkQueue.TRAFFIC);
   }

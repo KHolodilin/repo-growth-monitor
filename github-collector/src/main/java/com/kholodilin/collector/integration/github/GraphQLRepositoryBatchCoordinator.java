@@ -125,9 +125,7 @@ public final class GraphQLRepositoryBatchCoordinator implements DisposableBean {
         if (value != null) {
           e.getValue().future().complete(value);
         } else {
-          e.getValue()
-              .future()
-              .complete(rest.repository(bucket.origin(), bucket.permitJob()));
+          e.getValue().future().complete(rest.repository(bucket.origin(), bucket.permitJob()));
         }
       }
     } catch (RuntimeException error) {
@@ -141,7 +139,9 @@ public final class GraphQLRepositoryBatchCoordinator implements DisposableBean {
 
   static String scopeKey(String origin, JobRequest job) {
     String context =
-        job.authorization() == null ? "legacy" : Objects.toString(job.authorization().context(), "");
+        job.authorization() == null
+            ? "legacy"
+            : Objects.toString(job.authorization().context(), "");
     String credential =
         job.authorization() == null
             ? "legacy"

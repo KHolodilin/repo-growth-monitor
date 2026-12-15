@@ -11,12 +11,7 @@ class SearchTrackedPositionTest {
   @Test
   void recomputesPositionPerTrackedId() {
     SearchObservation page =
-        new SearchObservation(
-            3,
-            false,
-            List.of(hit("10"), hit("20"), hit("30")),
-            2,
-            true);
+        new SearchObservation(3, false, List.of(hit("10"), hit("20"), hit("30")), 2, true);
     assertThat(SearchTaskCollector.withTrackedPosition(page, "10").trackedPosition()).isEqualTo(1);
     assertThat(SearchTaskCollector.withTrackedPosition(page, "30").trackedPosition()).isEqualTo(3);
     assertThat(SearchTaskCollector.withTrackedPosition(page, "999").trackedPosition()).isNull();

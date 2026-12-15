@@ -18,7 +18,8 @@ public final class SearchObservationKey {
     Objects.requireNonNull(job, "job");
     Parameters p = job.parameters();
     TaskType type = job.type();
-    String query = type == TaskType.TOPIC_WATCH ? "topic:" + nullToEmpty(p.topic()) : nullToEmpty(p.query());
+    String query =
+        type == TaskType.TOPIC_WATCH ? "topic:" + nullToEmpty(p.topic()) : nullToEmpty(p.query());
     return String.join(
         "|",
         host,

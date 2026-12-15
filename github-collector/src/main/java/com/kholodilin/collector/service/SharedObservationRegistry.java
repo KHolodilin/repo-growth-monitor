@@ -61,7 +61,9 @@ public final class SharedObservationRegistry {
     Object gate = locks.computeIfAbsent(key, ignored -> new Object());
     synchronized (gate) {
       Entry again = values.get(key);
-      if (again != null && again.expiresAt().isAfter(clock.instant()) && type.isInstance(again.value())) {
+      if (again != null
+          && again.expiresAt().isAfter(clock.instant())
+          && type.isInstance(again.value())) {
         return type.cast(again.value());
       }
       T value = Objects.requireNonNull(load.get(), "observation");

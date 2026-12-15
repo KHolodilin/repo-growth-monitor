@@ -5,6 +5,7 @@ import com.kholodilin.repogrowth.collection.model.BudgetRow;
 import com.kholodilin.repogrowth.collection.model.GitHubBudgetSettings;
 import com.kholodilin.repogrowth.collection.repository.GitHubBudgetJdbcRepository;
 import com.kholodilin.repogrowth.collection.util.GitHubBudgetCooldownPolicy;
+import com.kholodilin.repogrowth.collection.util.QuotaIdentityPolicy;
 import com.kholodilin.repogrowth.credentials.service.CredentialVault;
 import java.time.*;
 import java.util.*;
@@ -52,6 +53,11 @@ public class SharedGitHubBudget {
       throw new IllegalArgumentException("Invalid quota request");
     return tx.execute(status -> {
       String identity = vault.resolve(node, request.assignment()).quotaIdentity();
+      if (!QuotaIdentityPolicy.allowsIndependentBudget(identity)) {
+        decision(request.resource(), "denied_unclassified");
+        throw new IllegalStateException(
+            "Unclassified GitHub quota identity cannot mint an independent budget");
+      }
       budgets.advisoryLock(identity);
       return grantOrWait(node, identity, request);
     });
@@ -158,7 +164,8 @@ public class SharedGitHubBudget {
             budgets.lowerRemaining(report.remaining(), identity, resource);
           if (report.resetAt() != null) budgets.extendResetAt(report.resetAt(), identity, resource);
           Instant cooldown =
-              GitHubBudgetCooldownPolicy.cooldownFor(report.status(), report.retryAt(), clock);
+              GitHubBudgetCooldownPolicy.cooldownFor(
+                  report.status(), report.resetAt(), report.retryAt(), clock);
           if (cooldown != null) budgets.extendCooldown(cooldown, identity);
           budgets.insertReceipt(report.permitId());
           budgets.deletePermit(report.permitId());

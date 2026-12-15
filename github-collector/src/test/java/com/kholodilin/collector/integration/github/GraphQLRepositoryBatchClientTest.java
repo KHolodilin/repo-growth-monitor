@@ -82,7 +82,8 @@ class GraphQLRepositoryBatchClientTest {
   @Test
   void fetchDropsAliasesNamedInErrors() {
     GitHubSourceReader source = mock(GitHubSourceReader.class);
-    when(source.fetch(anyString(), any(), anyString(), anyString(), anyString(), any(), anyBoolean()))
+    when(source.fetch(
+            anyString(), any(), anyString(), anyString(), anyString(), any(), anyBoolean()))
         .thenReturn(
             json.readTree(
                 """
@@ -108,9 +109,7 @@ class GraphQLRepositoryBatchClientTest {
     GraphQLRepositoryBatchClient client = new GraphQLRepositoryBatchClient(source, json);
     Map<String, RepositoryObservation> out =
         client.fetch(
-            "rgm",
-            job(),
-            List.of(new Target("ok", "a", "one"), new Target("bad", "b", "two")));
+            "rgm", job(), List.of(new Target("ok", "a", "one"), new Target("bad", "b", "two")));
     assertThat(out).containsOnlyKeys("ok");
   }
 

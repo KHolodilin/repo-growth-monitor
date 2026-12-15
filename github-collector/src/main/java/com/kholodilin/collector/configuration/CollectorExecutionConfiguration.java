@@ -6,8 +6,6 @@ import com.kholodilin.collector.integration.credentials.CredentialedGitHubReques
 import com.kholodilin.collector.integration.github.AssignedGithubClient;
 import com.kholodilin.collector.integration.github.ContentObservationMapping;
 import com.kholodilin.collector.integration.github.GitHubBudgetClient;
-import com.kholodilin.collector.integration.github.GraphQLRepositoryBatchClient;
-import com.kholodilin.collector.integration.github.GraphQLRepositoryBatchCoordinator;
 import com.kholodilin.collector.integration.github.GitHubJsonProjector;
 import com.kholodilin.collector.integration.github.GitHubObservationMapper;
 import com.kholodilin.collector.integration.github.GitHubPermitAcquirer;
@@ -15,6 +13,8 @@ import com.kholodilin.collector.integration.github.GitHubRateLimitObserver;
 import com.kholodilin.collector.integration.github.GitHubRequestLimiter;
 import com.kholodilin.collector.integration.github.GitHubResponseExchange;
 import com.kholodilin.collector.integration.github.GitHubSourceReader;
+import com.kholodilin.collector.integration.github.GraphQLRepositoryBatchClient;
+import com.kholodilin.collector.integration.github.GraphQLRepositoryBatchCoordinator;
 import com.kholodilin.collector.integration.github.IssuePullObservationMapping;
 import com.kholodilin.collector.integration.github.LocalGitHubPacer;
 import com.kholodilin.collector.integration.github.RepositoryObservationMapping;

@@ -41,14 +41,8 @@ public final class GraphQLRepositoryBatchQuery {
       if (i > 0) {
         query.append(',');
       }
-      query
-          .append("$o")
-          .append(i)
-          .append(":String!,$n")
-          .append(i)
-          .append(":String!");
-      body
-          .append(t.alias())
+      query.append("$o").append(i).append(":String!,$n").append(i).append(":String!");
+      body.append(t.alias())
           .append(":repository(owner:$o")
           .append(i)
           .append(",name:$n")
@@ -58,8 +52,7 @@ public final class GraphQLRepositoryBatchQuery {
               "databaseId name nameWithOwner description isPrivate visibility defaultBranchRef{name} ")
           .append(
               "primaryLanguage{name} isFork isArchived stargazerCount watchers(first:1){totalCount} ")
-          .append(
-              "forkCount issues(states:OPEN){totalCount} url createdAt updatedAt pushedAt ")
+          .append("forkCount issues(states:OPEN){totalCount} url createdAt updatedAt pushedAt ")
           .append("owner{databaseId login __typename avatarUrl url} homepageUrl licenseInfo{key}}");
     }
     body.append('}');

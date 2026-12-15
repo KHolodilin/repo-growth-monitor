@@ -10,7 +10,8 @@ import org.junit.jupiter.api.Test;
 class SearchCompletenessTest {
   @Test
   void incompleteFlagBlocksAbsence() {
-    SearchObservation data = new SearchObservation(100, true, List.of(hit("1"), hit("2")), null, true);
+    SearchObservation data =
+        new SearchObservation(100, true, List.of(hit("1"), hit("2")), null, true);
     assertThat(SearchCompleteness.mayRecordAbsence(data, 50)).isFalse();
   }
 
@@ -24,8 +25,7 @@ class SearchCompletenessTest {
   @Test
   void fullPageAllowsAbsence() {
     SearchObservation data =
-        new SearchObservation(
-            3, false, List.of(hit("1"), hit("2"), hit("3")), null, true);
+        new SearchObservation(3, false, List.of(hit("1"), hit("2"), hit("3")), null, true);
     assertThat(SearchCompleteness.mayRecordAbsence(data, 50)).isTrue();
   }
 

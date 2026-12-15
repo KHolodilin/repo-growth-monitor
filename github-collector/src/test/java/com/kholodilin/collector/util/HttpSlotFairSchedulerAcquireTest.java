@@ -37,19 +37,18 @@ class HttpSlotFairSchedulerAcquireTest {
     List<Future<?>> futures = new ArrayList<>();
     for (WorkQueue lane : lanes) {
       futures.add(
-          pool.submit(
-              () -> {
-                try {
-                  barrier.await(2, TimeUnit.SECONDS);
-                  scheduler.acquire(lane);
-                  synchronized (order) {
-                    order.add(lane);
-                  }
-                } finally {
-                  done.countDown();
-                }
-                return null;
-              }));
+          pool.submit(() -> {
+            try {
+              barrier.await(2, TimeUnit.SECONDS);
+              scheduler.acquire(lane);
+              synchronized (order) {
+                order.add(lane);
+              }
+            } finally {
+              done.countDown();
+            }
+            return null;
+          }));
     }
     assertThat(done.await(5, TimeUnit.SECONDS)).isTrue();
     for (Future<?> f : futures) {

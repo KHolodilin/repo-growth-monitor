@@ -11,8 +11,7 @@ import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Cross-lane fairness for a single HTTP slot of one quota subject (TZ §4.1 / U03). Each ready lane
- * has weight 1 by default; among continuously ready lanes each gets a turn within {@code N}
- * grants.
+ * has weight 1 by default; among continuously ready lanes each gets a turn within {@code N} grants.
  */
 public final class HttpSlotFairScheduler {
   private final ReentrantLock lock = new ReentrantLock();

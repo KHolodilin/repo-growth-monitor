@@ -46,41 +46,34 @@ class GraphQLRepositoryBatchCoordinatorTest {
     AssignedGithubClient rest = mock(AssignedGithubClient.class);
     AtomicInteger fetches = new AtomicInteger();
     when(batch.fetch(eq("rgm"), any(JobRequest.class), anyList()))
-        .thenAnswer(
-            inv -> {
-              fetches.incrementAndGet();
-              @SuppressWarnings("unchecked")
-              List<GraphQLRepositoryBatchQuery.Target> targets = inv.getArgument(2);
-              Map.Entry<String, RepositoryObservation>[] entries =
-                  new Map.Entry[targets.size()];
-              for (int i = 0; i < targets.size(); i++) {
-                GraphQLRepositoryBatchQuery.Target t = targets.get(i);
-                entries[i] =
-                    Map.entry(t.alias(), observation(t.owner() + "/" + t.name(), i + 1L));
-              }
-              return Map.ofEntries(entries);
-            });
-    coordinator =
-        new GraphQLRepositoryBatchCoordinator(batch, rest, Duration.ofMillis(30), true);
+        .thenAnswer(inv -> {
+          fetches.incrementAndGet();
+          @SuppressWarnings("unchecked")
+          List<GraphQLRepositoryBatchQuery.Target> targets = inv.getArgument(2);
+          Map.Entry<String, RepositoryObservation>[] entries = new Map.Entry[targets.size()];
+          for (int i = 0; i < targets.size(); i++) {
+            GraphQLRepositoryBatchQuery.Target t = targets.get(i);
+            entries[i] = Map.entry(t.alias(), observation(t.owner() + "/" + t.name(), i + 1L));
+          }
+          return Map.ofEntries(entries);
+        });
+    coordinator = new GraphQLRepositoryBatchCoordinator(batch, rest, Duration.ofMillis(30), true);
     ExecutorService pool = Executors.newFixedThreadPool(3);
     CountDownLatch start = new CountDownLatch(1);
     List<Future<RepositoryObservation>> futures =
         List.of(
-            pool.submit(
-                () -> {
-                  start.await();
-                  return coordinator.repository("rgm", job("a", "one"));
-                }),
-            pool.submit(
-                () -> {
-                  start.await();
-                  return coordinator.repository("rgm", job("b", "two"));
-                }),
-            pool.submit(
-                () -> {
-                  start.await();
-                  return coordinator.repository("rgm", job("c", "three"));
-                }));
+            pool.submit(() -> {
+              start.await();
+              return coordinator.repository("rgm", job("a", "one"));
+            }),
+            pool.submit(() -> {
+              start.await();
+              return coordinator.repository("rgm", job("b", "two"));
+            }),
+            pool.submit(() -> {
+              start.await();
+              return coordinator.repository("rgm", job("c", "three"));
+            }));
     start.countDown();
     assertThat(futures.get(0).get(5, TimeUnit.SECONDS).fullName()).isEqualTo("a/one");
     assertThat(futures.get(1).get(5, TimeUnit.SECONDS).fullName()).isEqualTo("b/two");
@@ -96,23 +89,14 @@ class GraphQLRepositoryBatchCoordinatorTest {
     AssignedGithubClient rest = mock(AssignedGithubClient.class);
     RepositoryObservation expected = observation("acme/one", 9L);
     when(rest.repository(eq("rgm"), any(JobRequest.class))).thenReturn(expected);
-    coordinator =
-        new GraphQLRepositoryBatchCoordinator(batch, rest, Duration.ofMillis(10), false);
+    coordinator = new GraphQLRepositoryBatchCoordinator(batch, rest, Duration.ofMillis(10), false);
     assertThat(coordinator.repository("rgm", job("acme", "one"))).isSameAs(expected);
   }
 
   @Test
   void scopeKeyIsolatesAuthorizationContexts() {
-    JobRequest a =
-        job(
-            "acme",
-            "one",
-            new AuthorizationScope("tenant-a", "cred-a"));
-    JobRequest b =
-        job(
-            "acme",
-            "one",
-            new AuthorizationScope("tenant-b", "cred-b"));
+    JobRequest a = job("acme", "one", new AuthorizationScope("tenant-a", "cred-a"));
+    JobRequest b = job("acme", "one", new AuthorizationScope("tenant-b", "cred-b"));
     assertThat(GraphQLRepositoryBatchCoordinator.scopeKey("rgm", a))
         .isNotEqualTo(GraphQLRepositoryBatchCoordinator.scopeKey("rgm", b));
   }

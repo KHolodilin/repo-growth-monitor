@@ -11,19 +11,13 @@ import org.junit.jupiter.api.Test;
 class AccessSourcePolicyTest {
   @Test
   void trafficAlwaysAssignedClient() {
-    assertThat(
-            AccessSourcePolicy.resolve(TaskType.TRAFFIC, Visibility.PUBLIC, true))
+    assertThat(AccessSourcePolicy.resolve(TaskType.TRAFFIC, Visibility.PUBLIC, true))
         .isEqualTo(SourceKind.ASSIGNED_CLIENT);
-    assertThat(
-            AccessSourcePolicy.resolve(TaskType.REFERRERS, Visibility.PUBLIC, true))
+    assertThat(AccessSourcePolicy.resolve(TaskType.REFERRERS, Visibility.PUBLIC, true))
         .isEqualTo(SourceKind.ASSIGNED_CLIENT);
-    assertThat(
-            AccessSourcePolicy.resolve(
-                TaskType.DISCOVER_REPOSITORIES, Visibility.PUBLIC, true))
+    assertThat(AccessSourcePolicy.resolve(TaskType.DISCOVER_REPOSITORIES, Visibility.PUBLIC, true))
         .isEqualTo(SourceKind.ASSIGNED_CLIENT);
-    assertThat(
-            AccessSourcePolicy.resolve(
-                TaskType.CHECK_GITHUB_ACCESS, Visibility.UNKNOWN, true))
+    assertThat(AccessSourcePolicy.resolve(TaskType.CHECK_GITHUB_ACCESS, Visibility.UNKNOWN, true))
         .isEqualTo(SourceKind.ASSIGNED_CLIENT);
   }
 

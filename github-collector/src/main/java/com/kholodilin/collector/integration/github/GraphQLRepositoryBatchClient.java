@@ -54,8 +54,7 @@ public final class GraphQLRepositoryBatchClient {
             "/graphql",
             json.writeValueAsString(body),
             false);
-    Map<String, RepositoryObservation> mapped =
-        GraphQLRepositoryBatchMapper.map(response, targets);
+    Map<String, RepositoryObservation> mapped = GraphQLRepositoryBatchMapper.map(response, targets);
     Map<String, String> errors = GraphQLRepositoryBatchMapper.errorsByAlias(response);
     Map<String, RepositoryObservation> out = new LinkedHashMap<>(mapped);
     for (String alias : errors.keySet()) {
@@ -73,7 +72,8 @@ public final class GraphQLRepositoryBatchClient {
       parts.add(
           List.copyOf(
               targets.subList(
-                  i, Math.min(i + GraphQLRepositoryBatchQuery.DEFAULT_MAX_TARGETS, targets.size()))));
+                  i,
+                  Math.min(i + GraphQLRepositoryBatchQuery.DEFAULT_MAX_TARGETS, targets.size()))));
     }
     return List.copyOf(parts);
   }

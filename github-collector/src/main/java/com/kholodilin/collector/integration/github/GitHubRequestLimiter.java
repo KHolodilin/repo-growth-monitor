@@ -39,8 +39,10 @@ public final class GitHubRequestLimiter implements CredentialedGitHubRequest.Req
   private final GitHubPermitAcquirer acquirer;
   private final GitHubRateLimitObserver observer;
   private final GitHubBudgetClient budget;
+
   /** Process-local fair HTTP slot rotation; not a Spring bean. */
   private final HttpSlotFairScheduler httpSlots = new HttpSlotFairScheduler();
+
   private final ThreadLocal<GitHubRequestScope> scope = new ThreadLocal<>();
   private final ThreadLocal<GitHubActivePermit> active = new ThreadLocal<>();
 

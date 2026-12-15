@@ -4,8 +4,8 @@ import com.kholodilin.collector.model.github.SearchObservation;
 import java.util.Objects;
 
 /**
- * Search/topic completeness before recording absence (TZ §7.3 / U26). Incomplete or truncated
- * pages must not become a false "not in top" result.
+ * Search/topic completeness before recording absence (TZ §7.3 / U26). Incomplete or truncated pages
+ * must not become a false "not in top" result.
  */
 public final class SearchCompleteness {
   private SearchCompleteness() {}

@@ -62,30 +62,27 @@ class LaneIsolationITTest {
     for (int i = 0; i < 4; i++) {
       int worker = i;
       futures.add(
-          pool.submit(
-              () -> {
-                start.await();
-                for (int n = 0; n < 4; n++) {
-                  queue
-                      .claim("metrics-" + worker, LEASE, WorkQueue.METRICS)
-                      .ifPresent(
-                          lease -> {
-                            metricsClaimed.incrementAndGet();
-                            assertThat(lease.payload()).contains("STATS");
-                          });
-                }
-                return null;
-              }));
+          pool.submit(() -> {
+            start.await();
+            for (int n = 0; n < 4; n++) {
+              queue
+                  .claim("metrics-" + worker, LEASE, WorkQueue.METRICS)
+                  .ifPresent(lease -> {
+                    metricsClaimed.incrementAndGet();
+                    assertThat(lease.payload()).contains("STATS");
+                  });
+            }
+            return null;
+          }));
     }
     futures.add(
-        pool.submit(
-            () -> {
-              start.await();
-              for (int n = 0; n < 20; n++) {
-                queue.claim("search-1", LEASE, WorkQueue.SEARCH);
-              }
-              return null;
-            }));
+        pool.submit(() -> {
+          start.await();
+          for (int n = 0; n < 20; n++) {
+            queue.claim("search-1", LEASE, WorkQueue.SEARCH);
+          }
+          return null;
+        }));
     start.countDown();
     for (Future<?> f : futures) {
       f.get(5, TimeUnit.SECONDS);

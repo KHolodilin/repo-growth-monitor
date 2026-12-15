@@ -89,6 +89,25 @@ class SharedGitHubBudgetAcquireTest {
   }
 
   @Test
+  void deniesUnclassifiedQuotaIdentity() {
+    CredentialVault vault = mock(CredentialVault.class);
+    when(vault.resolve(eq("node-a"), any()))
+        .thenReturn(
+            new CredentialLease(
+                CollectorProtocol.VERSION, "c", "r", "1", "t", NOW, NOW, "github:unclassified"));
+    TransactionTemplate tx = mock(TransactionTemplate.class);
+    when(tx.execute(any()))
+        .thenAnswer(inv ->
+            inv.getArgument(0, TransactionCallback.class)
+                .doInTransaction(new SimpleTransactionStatus()));
+    SharedGitHubBudget denied =
+        new SharedGitHubBudget(budgets, tx, vault, settings, Clock.fixed(NOW, ZoneOffset.UTC));
+    assertThatThrownBy(() -> denied.acquire("node-a", acquisition(UUID.randomUUID(), "core")))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("Unclassified");
+  }
+
+  @Test
   void grantsCoreQuotaWhenRetryWindowHasPassed() {
     UUID request = UUID.randomUUID();
     when(budgets.findPermit(request)).thenReturn(Optional.empty());

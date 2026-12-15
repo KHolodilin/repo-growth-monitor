@@ -17,34 +17,25 @@ import org.junit.jupiter.api.Test;
 class AccessSourceGuardTest {
   @Test
   void rejectsPublicBotForTraffic() {
-    assertThatThrownBy(
-            () ->
-                AccessSourceGuard.assertAllowed(
-                    job(TaskType.TRAFFIC), Visibility.PUBLIC, SourceKind.PUBLIC_BOT, true))
+    assertThatThrownBy(() ->
+            AccessSourceGuard.assertAllowed(
+                job(TaskType.TRAFFIC), Visibility.PUBLIC, SourceKind.PUBLIC_BOT, true))
         .isInstanceOf(IllegalStateException.class);
   }
 
   @Test
   void allowsAssignedClientForTraffic() {
-    assertThatCode(
-            () ->
-                AccessSourceGuard.assertAllowed(
-                    job(TaskType.TRAFFIC),
-                    Visibility.PUBLIC,
-                    SourceKind.ASSIGNED_CLIENT,
-                    true))
+    assertThatCode(() ->
+            AccessSourceGuard.assertAllowed(
+                job(TaskType.TRAFFIC), Visibility.PUBLIC, SourceKind.ASSIGNED_CLIENT, true))
         .doesNotThrowAnyException();
   }
 
   @Test
   void rejectsAnonymousForSearch() {
-    assertThatThrownBy(
-            () ->
-                AccessSourceGuard.assertAllowed(
-                    job(TaskType.SEARCH_QUERY),
-                    Visibility.PUBLIC,
-                    SourceKind.ANONYMOUS_REST,
-                    true))
+    assertThatThrownBy(() ->
+            AccessSourceGuard.assertAllowed(
+                job(TaskType.SEARCH_QUERY), Visibility.PUBLIC, SourceKind.ANONYMOUS_REST, true))
         .isInstanceOf(IllegalStateException.class);
   }
 
