@@ -152,6 +152,8 @@ class GitHubSourceReaderTest {
     var projector = new GitHubJsonProjector(json);
     var exchange =
         new GitHubResponseExchange(execution, json, projector, limiter, Clock.systemUTC());
+    var conditionalCache = new ConditionalGetCache();
+    var conditional = new ConditionalGetExchange(conditionalCache, exchange);
     var requests = new CredentialedGitHubRequest(cache, limiter);
     reader =
         new GitHubSourceReader(
@@ -159,7 +161,7 @@ class GitHubSourceReaderTest {
             com.kholodilin.collector.configuration.NoRedirectRestClient.create(
                 execution.requestTimeout(), execution.requestTimeout()),
             requests,
-            exchange,
+            conditional,
             limiter,
             Clock.systemUTC());
   }
@@ -267,5 +269,54 @@ class GitHubSourceReaderTest {
             () -> reader.fetch("rgm", job, "repository", "GET", "/repos/owner/repo", null, false))
         .isInstanceOf(GitHubSourceUnavailableException.class);
     assertThat(calls.get()).isEqualTo(1);
+  }
+
+  @Test
+  void conditionalGetReusesCachedBodyOn304AndRefetchesWithoutValidatorsWhenMissing() {
+    AtomicInteger phase = new AtomicInteger();
+    source =
+        exchange -> {
+          int n = phase.incrementAndGet();
+          if (n == 1) {
+            exchange.getResponseHeaders().set("ETag", "\"v1\"");
+            exchange.getResponseHeaders().set("Last-Modified", "Mon, 01 Jun 2026 12:00:00 GMT");
+            respond(exchange, 200, "{\"stargazers_count\":7}");
+            return;
+          }
+          if (n == 2) {
+            assertThat(exchange.getRequestHeaders().getFirst("If-None-Match")).isEqualTo("\"v1\"");
+            assertThat(exchange.getRequestHeaders().getFirst("If-Modified-Since"))
+                .isEqualTo("Mon, 01 Jun 2026 12:00:00 GMT");
+            respond(exchange, 304, "");
+            return;
+          }
+          respond(exchange, 200, "{\"stargazers_count\":7}");
+        };
+    assertThat(
+            reader
+                .fetch("rgm", job, "repository", "GET", "/repos/owner/repo", null, false)
+                .path("stargazers_count")
+                .asInt())
+        .isEqualTo(7);
+    assertThat(
+            reader
+                .fetch("rgm", job, "repository", "GET", "/repos/owner/repo", null, false)
+                .path("stargazers_count")
+                .asInt())
+        .isEqualTo(7);
+    assertThat(calls.get()).isEqualTo(2);
+    assertThat(permits.get()).isEqualTo(2);
+  }
+
+  @Test
+  void graphqlPostSkipsConditionalValidators() {
+    source =
+        exchange -> {
+          assertThat(exchange.getRequestHeaders().getFirst("If-None-Match")).isNull();
+          respond(exchange, 200, "{\"data\":{}}");
+        };
+    reader.fetch("rgm", job, "repository-metrics-batch", "POST", "/graphql", "{\"query\":\"q\"}", false);
+    assertThat(calls.get()).isEqualTo(1);
+    assertThat(resources).containsExactly("graphql");
   }
 }

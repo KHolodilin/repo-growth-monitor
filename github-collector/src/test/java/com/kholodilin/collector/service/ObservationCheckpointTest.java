@@ -178,4 +178,25 @@ class ObservationCheckpointTest {
     assertThat(repositoryLoads.get()).isEqualTo(1);
     assertThat(readmeLoads.get()).isEqualTo(2);
   }
+
+  @Test
+  void releaseClearsCheckpointsOnceAfterTerminalSuccess() {
+    checkpoint.get(context, "repository", RepositoryObservation.class, () -> observation(1));
+    assertThat(store.find(7, "repository")).isPresent();
+    checkpoint.release(context);
+    assertThat(store.find(7, "repository")).isEmpty();
+    checkpoint.release(context);
+    assertThat(store.find(7, "repository")).isEmpty();
+  }
+
+  @Test
+  void progressSurvivesWaitWithoutRelease() {
+    checkpoint.get(context, "repository", RepositoryObservation.class, () -> observation(2));
+    now.set(now.get().plus(Duration.ofMinutes(5)));
+    RepositoryObservation reused =
+        checkpoint.get(
+            context, "repository", RepositoryObservation.class, () -> observation(99));
+    assertThat(reused.stars()).isEqualTo(2);
+    assertThat(store.find(7, "repository")).isPresent();
+  }
 }

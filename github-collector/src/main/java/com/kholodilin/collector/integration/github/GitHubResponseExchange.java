@@ -38,7 +38,7 @@ public final class GitHubResponseExchange {
   public JsonNode read(ConvertibleClientHttpResponse response, String key, boolean optional)
       throws IOException {
     int status = response.getStatusCode().value();
-    limiter.observe(
+    observeOnly(
         optional && status == HttpStatus.NOT_FOUND.value() ? HttpStatus.OK.value() : status,
         response.getHeaders());
     if (optional && status == HttpStatus.NOT_FOUND.value()) {
@@ -48,6 +48,11 @@ public final class GitHubResponseExchange {
       return failureOrOptionalNull(response, status, optional);
     }
     return successBody(response, key);
+  }
+
+  /** Records rate-limit headers without consuming the body (used for Conditional GET 304). */
+  public void observeOnly(int status, HttpHeaders headers) {
+    limiter.observe(status, headers);
   }
 
   private JsonNode failureOrOptionalNull(

@@ -1,5 +1,6 @@
 package com.kholodilin.collector.service;
 
+import com.kholodilin.collector.util.CollectJoinCompatibility;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -71,6 +72,24 @@ public final class SharedObservationRegistry {
       values.put(key, new Entry(generation, clock.instant().plus(ttl), value));
       return value;
     }
+  }
+
+  /**
+   * Joins only when Collect business date + configuration revision + observation key match (U28).
+   * Incompatible Collect work invalidates the live entry and loads fresh.
+   */
+  public <T> T joinOrLoad(
+      Key key,
+      CollectJoinCompatibility.Key live,
+      CollectJoinCompatibility.Key incoming,
+      Class<T> type,
+      Supplier<T> load) {
+    Objects.requireNonNull(live);
+    Objects.requireNonNull(incoming);
+    if (!CollectJoinCompatibility.mayJoin(live, incoming)) {
+      invalidate(key);
+    }
+    return joinOrLoad(key, type, load);
   }
 
   public Optional<Object> find(Key key) {

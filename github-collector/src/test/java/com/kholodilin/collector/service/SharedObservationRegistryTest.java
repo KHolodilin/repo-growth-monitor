@@ -3,9 +3,11 @@ package com.kholodilin.collector.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.kholodilin.collector.service.SharedObservationRegistry.Key;
+import com.kholodilin.collector.util.CollectJoinCompatibility;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
@@ -76,5 +78,39 @@ class SharedObservationRegistryTest {
     registry.joinOrLoad(key, String.class, () -> "c");
     registry.clear();
     assertThat(registry.find(key)).isEmpty();
+  }
+
+  @Test
+  void incompatibleCollectDateForcesFreshLoad() {
+    Clock clock = Clock.fixed(Instant.parse("2026-06-01T12:00:00Z"), ZoneOffset.UTC);
+    SharedObservationRegistry registry =
+        new SharedObservationRegistry(clock, Duration.ofSeconds(30));
+    Key key = new Key("search", "api.github.com", "q", "v1", "public", "rv1", "vg1");
+    AtomicInteger loads = new AtomicInteger();
+    CollectJoinCompatibility.Key live =
+        new CollectJoinCompatibility.Key(LocalDate.parse("2026-12-15"), 1L, "search|q");
+    CollectJoinCompatibility.Key nextDay =
+        new CollectJoinCompatibility.Key(LocalDate.parse("2026-12-16"), 1L, "search|q");
+    registry.joinOrLoad(
+        key,
+        live,
+        live,
+        String.class,
+        () -> {
+          loads.incrementAndGet();
+          return "day-1";
+        });
+    String fresh =
+        registry.joinOrLoad(
+            key,
+            live,
+            nextDay,
+            String.class,
+            () -> {
+              loads.incrementAndGet();
+              return "day-2";
+            });
+    assertThat(fresh).isEqualTo("day-2");
+    assertThat(loads.get()).isEqualTo(2);
   }
 }

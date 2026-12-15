@@ -29,4 +29,11 @@ class CollectJoinCompatibilityTest {
     Key next = new Key(LocalDate.parse("2026-12-15"), 4L, "search|q");
     assertThat(CollectJoinCompatibility.mayJoin(live, next)).isFalse();
   }
+
+  @Test
+  void differentObservationKeyDoesNotJoin() {
+    Key live = new Key(LocalDate.parse("2026-12-15"), 3L, "search|q1");
+    Key next = new Key(LocalDate.parse("2026-12-15"), 3L, "search|q2");
+    assertThat(CollectJoinCompatibility.mayJoin(live, next)).isFalse();
+  }
 }
