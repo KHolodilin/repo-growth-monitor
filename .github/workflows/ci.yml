@@ -1200,7 +1200,8 @@ jobs:
         working-directory: .
         run: |
           set -euo pipefail
-          if ! docker compose -f docker-compose.mock.yml up -d --build; then
+          chmod +x .github/scripts/ci-compose-retry.sh
+          if ! .github/scripts/ci-compose-retry.sh -f docker-compose.mock.yml up -d --build; then
             docker compose -f docker-compose.mock.yml ps -a || true
             docker compose -f docker-compose.mock.yml logs --tail=200 || true
             exit 1
