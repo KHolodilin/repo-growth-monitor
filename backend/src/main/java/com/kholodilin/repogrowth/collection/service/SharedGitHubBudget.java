@@ -197,21 +197,24 @@ public class SharedGitHubBudget {
           if (report.remaining() != null && report.remaining() >= 0)
             budgets.lowerRemaining(report.remaining(), identity, resource);
           if (report.resetAt() != null) budgets.extendResetAt(report.resetAt(), identity, resource);
-          Instant cooldown =
+          applyReportedCooldown(
               GitHubBudgetCooldownPolicy.cooldownFor(
-                  report.status(), report.resetAt(), report.retryAt(), clock);
-          if (cooldown != null) {
-            // A search 403/429 is that resource's quota window (E01 / IT16). Core and GraphQL keep
-            // moving. Subject-wide bans stay on core and GraphQL reports.
-            if ("search".equals(resource)) {
-              budgets.extendResourceCooldown(cooldown, identity, resource);
-            } else {
-              budgets.extendCooldown(cooldown, identity);
-            }
-          }
+                  report.status(), report.resetAt(), report.retryAt(), clock),
+              identity,
+              resource);
           budgets.deletePermit(report.permitId());
           return true;
         }));
+  }
+
+  /**
+   * A search 403/429 is that resource's quota window (E01 / IT16). Core and GraphQL keep moving.
+   * Subject-wide bans stay on core and GraphQL reports.
+   */
+  private void applyReportedCooldown(Instant cooldown, String identity, String resource) {
+    if (cooldown == null) return;
+    if ("search".equals(resource)) budgets.extendResourceCooldown(cooldown, identity, resource);
+    else budgets.extendCooldown(cooldown, identity);
   }
 
   /**
