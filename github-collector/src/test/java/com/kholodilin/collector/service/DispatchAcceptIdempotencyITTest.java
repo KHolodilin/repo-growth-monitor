@@ -10,6 +10,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.Parameters;
 import com.kholodilin.collector.contracts.CollectorProtocol.RepositoryTarget;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
+import com.kholodilin.collector.logging.CollectorMdc;
 import com.kholodilin.idempotency.exception.IdempotencyConflictException;
 import java.time.Duration;
 import java.time.Instant;
@@ -20,6 +21,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import tools.jackson.databind.json.JsonMapper;
@@ -34,6 +36,11 @@ class DispatchAcceptIdempotencyITTest {
           .withUserConfiguration(
               CollectorModuleConfiguration.class, CollectorMemoryConfiguration.class)
           .withPropertyValues("collector.runtime.enabled=true");
+
+  @AfterEach
+  void clearRequestMdc() {
+    CollectorMdc.clear();
+  }
 
   private static JobRequest request(UUID attempt, String owner) {
     return new JobRequest(

@@ -3,10 +3,16 @@ package com.kholodilin.collector.logging;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 
 class CollectorMdcTest {
+  @BeforeEach
+  void isolate() {
+    CollectorMdc.clear();
+  }
+
   @AfterEach
   void clear() {
     CollectorMdc.clear();
