@@ -210,7 +210,8 @@ jobs:
 
   demo-seed:
     runs-on: ubuntu-latest
-    # Wait for collector-contracts so two Maven-heavy jobs do not hammer Central together.
+    # Wait for collector-contracts. github-collector waits for this job so the two
+    # Maven resolves do not start together.
     needs: [prepare-java, collector-contracts]
     outputs:
       conclusion: ${{ steps.conclude.outputs.conclusion }}
@@ -411,7 +412,9 @@ jobs:
 
   github-collector:
     runs-on: ubuntu-latest
-    needs: collector-contracts
+    # demo-seed also resolves from Central. Starting both together left demo-seed
+    # on HTTP 429 for the whole collector verify (run 49726763408).
+    needs: [collector-contracts, demo-seed]
     outputs:
       conclusion: ${{ steps.conclude.outputs.conclusion }}
       duration-seconds: ${{ steps.verify.outputs.duration-seconds }}
