@@ -329,6 +329,25 @@ jobs:
       - name: Verify Docker is available
         run: docker info
 
+      - name: Restore Postgres 18.6 image cache
+        id: postgres-image-cache
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/postgres-18.6.tar
+          key: docker-postgres-18.6-v1
+
+      - name: Ensure Postgres 18.6 for Testcontainers
+        run: |
+          set -euo pipefail
+          tar="${RUNNER_TEMP}/postgres-18.6.tar"
+          if [[ -s "${tar}" ]]; then
+            docker load -i "${tar}"
+          fi
+          if ! docker image inspect postgres:18.6 >/dev/null 2>&1; then
+            bash .github/scripts/ci-docker-pull-retry.sh postgres:18.6
+            docker save postgres:18.6 -o "${tar}"
+          fi
+
       - name: Download OWASP database snapshot
         env:
           GH_TOKEN: ${{ github.token }}
