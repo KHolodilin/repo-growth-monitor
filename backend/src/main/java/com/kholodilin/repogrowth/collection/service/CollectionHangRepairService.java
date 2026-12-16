@@ -42,7 +42,7 @@ public class CollectionHangRepairService {
     for (Map<String, Object> row : candidates) {
       Object id = row.get("requestId");
       if (id instanceof Number number) {
-        repaired += repair.cancelExpiredActive(number.longValue());
+        repaired += repair.cancelExpiredActive(number.longValue(), stalledAfter);
       }
     }
     Map<String, Object> report = new LinkedHashMap<>();

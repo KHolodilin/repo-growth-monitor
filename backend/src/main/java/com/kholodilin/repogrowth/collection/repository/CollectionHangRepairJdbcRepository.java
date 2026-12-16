@@ -19,59 +19,68 @@ import org.springframework.stereotype.Repository;
 public class CollectionHangRepairJdbcRepository {
   private final JdbcTemplate jdbc;
 
+  /**
+   * Overdue only when the current attempt's {@code collector_dispatch.deadline_at} has passed.
+   * {@code collection_attempt} has no deadline column. A missing dispatch row is not treated as
+   * overdue (TZ §8.2 / IT12).
+   */
+  private static final String HANG_PREDICATE =
+      """
+      r.state='ACTIVE'
+        AND EXISTS (
+          SELECT 1 FROM collection_task t
+          JOIN collection_attempt a ON a.public_id=t.current_attempt_id
+          JOIN collector_dispatch d ON d.attempt_id=a.public_id
+          WHERE t.request_id=r.id AND d.deadline_at <= clock_timestamp()
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM collection_task t
+          JOIN collection_attempt a ON a.public_id=t.current_attempt_id
+          JOIN collector_dispatch d ON d.attempt_id=a.public_id
+          WHERE t.request_id=r.id
+            AND t.state IN ('READY','ACCEPTED','RUNNING','RETRY')
+            AND a.state IN ('ASSIGNED','ACCEPTED','RUNNING')
+            AND d.deadline_at > clock_timestamp()
+            AND (a.last_progress_at IS NULL
+                 OR a.last_progress_at > clock_timestamp()-(? * interval '1 millisecond'))
+        )
+      """;
+
+  private static final String SELECT_CANDIDATES =
+      """
+      SELECT r.id AS "requestId", r.public_id AS "requestPublicId", r.repository_id AS "repositoryId",
+             r.state, r.created_at AS "createdAt"
+      FROM collection_request r
+      WHERE
+      """
+          + HANG_PREDICATE;
+
   public List<Map<String, Object>> findExpiredActive(
       List<UUID> requestPublicIds, Duration stalledAfter, int limit) {
     int capped = Math.max(1, Math.min(limit <= 0 ? 100 : limit, 500));
-    long stalledMs =
-        stalledAfter == null ? Duration.ofMinutes(25).toMillis() : stalledAfter.toMillis();
+    long stalledMs = stalledMillis(stalledAfter);
     if (requestPublicIds != null && !requestPublicIds.isEmpty()) {
       List<Map<String, Object>> rows = new ArrayList<>();
       for (UUID publicId : requestPublicIds) {
         rows.addAll(
-            jdbc.queryForList(
-                """
-                SELECT r.id AS "requestId", r.public_id AS "requestPublicId", r.repository_id AS "repositoryId",
-                       r.state, r.created_at AS "createdAt"
-                FROM collection_request r
-                WHERE r.public_id=? AND r.state='ACTIVE'
-                  AND NOT EXISTS (
-                    SELECT 1 FROM collection_task t
-                    JOIN collection_attempt a ON a.public_id=t.current_attempt_id
-                    WHERE t.request_id=r.id
-                      AND t.state IN ('READY','ACCEPTED','RUNNING','RETRY')
-                      AND a.state IN ('ASSIGNED','ACCEPTED','RUNNING')
-                      AND a.deadline_at > clock_timestamp()
-                      AND (a.last_progress_at IS NULL OR a.last_progress_at > clock_timestamp()-(? * interval '1 millisecond'))
-                  )
-                """,
-                publicId,
-                stalledMs));
+            jdbc.queryForList(SELECT_CANDIDATES + " AND r.public_id=?", stalledMs, publicId));
       }
       return rows.stream().limit(capped).toList();
     }
-    return jdbc.queryForList(
-        """
-        SELECT r.id AS "requestId", r.public_id AS "requestPublicId", r.repository_id AS "repositoryId",
-               r.state, r.created_at AS "createdAt"
-        FROM collection_request r
-        WHERE r.state='ACTIVE'
-          AND NOT EXISTS (
-            SELECT 1 FROM collection_task t
-            JOIN collection_attempt a ON a.public_id=t.current_attempt_id
-            WHERE t.request_id=r.id
-              AND t.state IN ('READY','ACCEPTED','RUNNING','RETRY')
-              AND a.state IN ('ASSIGNED','ACCEPTED','RUNNING')
-              AND a.deadline_at > clock_timestamp()
-              AND (a.last_progress_at IS NULL OR a.last_progress_at > clock_timestamp()-(? * interval '1 millisecond'))
-          )
-        ORDER BY r.id
-        LIMIT ?
-        """,
-        stalledMs,
-        capped);
+    return jdbc.queryForList(SELECT_CANDIDATES + " ORDER BY r.id LIMIT ?", stalledMs, capped);
   }
 
-  public int cancelExpiredActive(long requestId) {
+  public int cancelExpiredActive(long requestId, Duration stalledAfter) {
+    long stalledMs = stalledMillis(stalledAfter);
+    Long still =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM collection_request r WHERE r.id=? AND " + HANG_PREDICATE,
+            Long.class,
+            requestId,
+            stalledMs);
+    if (still == null || still == 0L) {
+      return 0;
+    }
     jdbc.update(
         """
         UPDATE collection_attempt a
@@ -103,5 +112,9 @@ public class CollectionHangRepairJdbcRepository {
         WHERE id=? AND state='ACTIVE'
         """,
         requestId);
+  }
+
+  private static long stalledMillis(Duration stalledAfter) {
+    return stalledAfter == null ? Duration.ofMinutes(25).toMillis() : stalledAfter.toMillis();
   }
 }

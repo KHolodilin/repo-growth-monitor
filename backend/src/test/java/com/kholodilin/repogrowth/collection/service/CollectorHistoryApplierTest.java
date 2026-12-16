@@ -198,6 +198,27 @@ class CollectorHistoryApplierTest {
     verify(history).ensureLegacyRun(REPOSITORY_ID, job.businessDate());
   }
 
+  /** U31 — CANCELLED and FAILED share one terminal history state for the same task. */
+  @Test
+  void cancelledAndFailedStatsRecordTheSameTerminalHistoryState() {
+    when(history.ensureLegacyRun(anyLong(), any())).thenReturn(9L);
+    IngestionCollectionTaskRow task = taskMap(null);
+    var job = job(TaskType.STATS);
+
+    applier.apply(task, job, failedResult(TaskType.STATS, ErrorCode.SOURCE_UNAVAILABLE, "down"));
+    applier.apply(task, job, cancelledResult(TaskType.STATS));
+
+    verify(history, times(2))
+        .upsertLegacyJob(
+            eq(9L),
+            eq(REPOSITORY_ID),
+            eq("REPOSITORY_STATS"),
+            eq(job.businessDate()),
+            eq("FAILED"),
+            any(),
+            any());
+  }
+
   @Test
   void searchRankFailureRoutesToSearchRankApply() {
     IngestionCollectionTaskRow task = taskMap(null);

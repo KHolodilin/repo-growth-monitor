@@ -128,6 +128,54 @@ class SharedGitHubBudgetAcquireTest {
         .insertPermit(eq(request), eq("github:main"), eq("node-a"), eq(ATTEMPT), eq("core"), any());
   }
 
+  /** U11 — remaining equal to the reserve waits; one unit above the reserve can be granted. */
+  @Test
+  void reserveBoundaryWaitsAndOneAboveReserveGrants() {
+    UUID blocked = UUID.randomUUID();
+    when(budgets.findPermit(blocked)).thenReturn(Optional.empty());
+    when(budgets.lockBudget("github:main", "core"))
+        .thenReturn(
+            new BudgetRow(
+                "github:main", "core", 5, NOW.plusSeconds(3600), NOW.minusSeconds(1), null));
+    when(budgets.activeLeaseUntil("github:main")).thenReturn(Optional.empty());
+
+    var wait = service.acquire("node-a", acquisition(blocked, "core"));
+    assertThat(wait.permitId()).isNull();
+    assertThat(wait.retryAt()).isEqualTo(NOW.plusSeconds(3600));
+    verify(budgets, never())
+        .insertPermit(any(), anyString(), anyString(), any(), anyString(), any());
+
+    UUID allowed = UUID.randomUUID();
+    when(budgets.findPermit(allowed)).thenReturn(Optional.empty());
+    when(budgets.lockBudget("github:main", "core"))
+        .thenReturn(
+            new BudgetRow(
+                "github:main", "core", 6, NOW.plusSeconds(3600), NOW.minusSeconds(1), null));
+
+    var grant = service.acquire("node-a", acquisition(allowed, "core"));
+    assertThat(grant.permitId()).isEqualTo(allowed);
+    verify(budgets)
+        .updateBudgetAfterGrant(eq(5L), any(), any(), eq(NOW), eq("github:main"), eq("core"));
+  }
+
+  /** U12 — a future reset does not add to pacing when remaining is above the reserve. */
+  @Test
+  void futureResetDoesNotStackOntoPacing() {
+    UUID request = UUID.randomUUID();
+    Instant pacing = NOW.plusSeconds(10);
+    when(budgets.findPermit(request)).thenReturn(Optional.empty());
+    when(budgets.lockBudget("github:main", "core"))
+        .thenReturn(new BudgetRow("github:main", "core", 40, NOW.plusSeconds(3600), pacing, null));
+    when(budgets.activeLeaseUntil("github:main")).thenReturn(Optional.empty());
+
+    var grant = service.acquire("node-a", acquisition(request, "core"));
+
+    assertThat(grant.permitId()).isNull();
+    assertThat(grant.retryAt()).isEqualTo(pacing);
+    verify(budgets, never())
+        .insertPermit(any(), anyString(), anyString(), any(), anyString(), any());
+  }
+
   @Test
   void waitsWhenTheNextRetryIsStillInTheFuture() {
     UUID request = UUID.randomUUID();

@@ -672,4 +672,16 @@ class CollectorProtocolTest {
                 new Failure(ErrorCode.SOURCE_UNAVAILABLE, false, "x", null)))
         .isInstanceOf(IllegalArgumentException.class);
   }
+
+  /** U32 — a current assignment round-trips, and a credential lease never prints its secret. */
+  @Test
+  void legacyAssignmentRoundTripsWithoutPrintingSecrets() {
+    var value = request(VERSION, TaskType.STATS, Parameters.repository());
+    String json = mapper.writeValueAsString(value);
+    assertThat(json).doesNotContain("ghp_").doesNotContain("Authorization");
+    assertThat(mapper.readValue(json, JobRequest.class)).isEqualTo(value);
+    String secret = "ghp_u32SecretMustNotLeak";
+    var lease = new CredentialLease(VERSION, "scope", "ref", "3", secret, null, at, null);
+    assertThat(lease.toString()).doesNotContain(secret).isEqualTo("CredentialLease[REDACTED]");
+  }
 }

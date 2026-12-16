@@ -3,10 +3,11 @@ package com.kholodilin.collector.util;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.kholodilin.collector.util.GitHubFailureKind.Kind;
+import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
-/** U17 — primary/secondary vs permission/404/auth outcomes. */
+/** U17 / U19 — limit class, bounded technical backoff, and permission isolation. */
 class GitHubFailureKindTest {
   private static final Instant NOW = Instant.parse("2026-01-15T12:00:00Z");
 
@@ -26,6 +27,21 @@ class GitHubFailureKindTest {
         GitHubFailureKind.classify(403, "Resource not accessible by integration", null, null, NOW);
     assertThat(d.kind()).isEqualTo(Kind.PERMISSION);
     assertThat(d.subjectCooldown()).isFalse();
+  }
+
+  @Test
+  void serverErrorIsTransientAndRepeatedSecondaryBackoffIsCapped() {
+    var transientFailure = GitHubFailureKind.classify(503, "bad gateway", null, null, NOW);
+    assertThat(transientFailure.kind()).isEqualTo(Kind.TRANSIENT);
+    assertThat(transientFailure.subjectCooldown()).isFalse();
+    assertThat(transientFailure.minimumWait()).isEqualTo(Duration.ofSeconds(5));
+
+    assertThat(RetryBackoff.delay(0, Duration.ofSeconds(60), Duration.ofMinutes(5), 2.0, 0))
+        .isEqualTo(Duration.ofSeconds(60));
+    assertThat(RetryBackoff.delay(1, Duration.ofSeconds(60), Duration.ofMinutes(5), 2.0, 0))
+        .isEqualTo(Duration.ofSeconds(120));
+    assertThat(RetryBackoff.delay(8, Duration.ofSeconds(60), Duration.ofMinutes(5), 2.0, 0))
+        .isEqualTo(Duration.ofMinutes(5));
   }
 
   @Test
