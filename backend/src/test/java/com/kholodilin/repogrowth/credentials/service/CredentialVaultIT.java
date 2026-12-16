@@ -1051,6 +1051,237 @@ class CredentialVaultIT extends AbstractPostgresTest {
   }
 
   @Test
+  void it11SupersedeBetweenClaimAndSendIgnoresLateCallback() {
+    JobRequest job = typedTask(TaskType.STATS);
+    jdbc.update(
+        "UPDATE collector_dispatch SET next_attempt_at=clock_timestamp()+interval '1 day' WHERE attempt_id<>?",
+        job.attemptId());
+    var claim = dispatch.claim("it11-sender", Duration.ofSeconds(30)).orElseThrow();
+    assertThat(claim.attemptId()).isEqualTo(job.attemptId());
+    Integer starsBefore =
+        jdbc.queryForObject("SELECT stars FROM repository WHERE id=?", Integer.class, repositoryId);
+    jdbc.update(
+        "UPDATE collection_attempt SET assigned_at=clock_timestamp()-interval '10 minutes' WHERE public_id=?",
+        job.attemptId());
+    var moved = recovery.reassign(job.jobId(), job.attemptId(), "node-b");
+    assertThat(moved.changed()).isTrue();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT state FROM collector_dispatch WHERE attempt_id=?",
+                String.class,
+                job.attemptId()))
+        .isEqualTo("BLOCKED");
+    assertThat(
+            dispatch.acknowledge(
+                claim,
+                new com.kholodilin.repogrowth.collection.model.DispatchSendResult.Accepted(
+                    claim.jobId(), claim.attemptId(), UUID.randomUUID(), Instant.now())))
+        .isFalse();
+    assertThat(ingestion.apply("node-a", result(job, 77)).outcome()).isEqualTo("IGNORED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT state FROM collection_attempt WHERE public_id=?",
+                String.class,
+                moved.attemptId()))
+        .isEqualTo("ASSIGNED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT state FROM collection_task WHERE public_id=?", String.class, job.jobId()))
+        .isEqualTo("READY");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT stars FROM repository WHERE id=?", Integer.class, repositoryId))
+        .isEqualTo(starsBefore);
+  }
+
+  @Test
+  void it37CallbackBeforeAckLostResponseAndRecoveryApplyHistoryOnce() throws Exception {
+    JobRequest job = typedTask(TaskType.STATS);
+    jdbc.update(
+        "UPDATE collector_dispatch SET next_attempt_at=clock_timestamp()+interval '1 day' WHERE attempt_id<>?",
+        job.attemptId());
+    var claim = dispatch.claim("it37-sender", Duration.ofSeconds(30)).orElseThrow();
+    assertThat(claim.attemptId()).isEqualTo(job.attemptId());
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT state FROM collector_dispatch WHERE id=?", String.class, claim.id()))
+        .isEqualTo("SENDING");
+    ResultDelivery delivered = result(job, 91);
+    callback(delivered, NODE_A, 204);
+    callback(delivered, NODE_A, 204);
+    var monitor = monitor();
+    org.mockito.Mockito.when(
+            nodeClient.status("node-a", "https://node-a.example", null, job.attemptId()))
+        .thenReturn(
+            Optional.of(
+                new JobStatus(
+                    CollectorProtocol.VERSION,
+                    delivered.collectorJobId(),
+                    job.jobId(),
+                    job.attemptId(),
+                    JobState.SUCCEEDED,
+                    Instant.now(),
+                    delivered.resultId(),
+                    null)));
+    org.mockito.Mockito.when(
+            nodeClient.result("node-a", "https://node-a.example", delivered.collectorJobId()))
+        .thenReturn(Optional.of(delivered));
+    due();
+    monitor.tick();
+    assertThat(
+            dispatch.acknowledge(
+                claim,
+                new com.kholodilin.repogrowth.collection.model.DispatchSendResult.Accepted(
+                    claim.jobId(), claim.attemptId(), delivered.collectorJobId(), Instant.now())))
+        .isTrue();
+    assertThat(historyCount(job)).isEqualTo(1);
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM repository_daily_stats", Long.class))
+        .isEqualTo(1);
+    assertThat(attemptCount(job)).isEqualTo(1);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT stars FROM repository WHERE id=?", Integer.class, repositoryId))
+        .isEqualTo(91);
+    assertThat(taskState(job)).isEqualTo("SUCCEEDED");
+  }
+
+  @Test
+  void it38CancelledFailedUnavailableRetentionAndLateLease() throws Exception {
+    JobRequest traffic = typedTask(TaskType.TRAFFIC);
+    JobRequest languages = typedTask(TaskType.LANGUAGES);
+    JobRequest stats = typedTask(TaskType.STATS);
+    JobRequest referrers = typedTask(TaskType.REFERRERS);
+    JobRequest growth = typedTask(TaskType.GROWTH_EVENTS);
+    callback(terminal(traffic, JobState.CANCELLED), NODE_A, 204);
+    callback(terminal(languages, JobState.FAILED), NODE_A, 204);
+    assertThat(taskState(traffic)).isEqualTo("CANCELLED");
+    assertThat(taskState(languages)).isEqualTo("FAILED");
+    assertThat(attemptCount(traffic)).isEqualTo(1);
+    assertThat(attemptCount(languages)).isEqualTo(1);
+
+    var monitor = monitor();
+    UUID collector = UUID.randomUUID();
+    jdbc.update(
+        "UPDATE collection_attempt SET assigned_at=clock_timestamp()-interval '3 minutes' WHERE public_id=?",
+        stats.attemptId());
+    org.mockito.Mockito.when(
+            nodeClient.status("node-a", "https://node-a.example", null, stats.attemptId()))
+        .thenReturn(
+            Optional.of(
+                new JobStatus(
+                    CollectorProtocol.VERSION,
+                    collector,
+                    stats.jobId(),
+                    stats.attemptId(),
+                    JobState.SUCCEEDED,
+                    Instant.now(),
+                    UUID.randomUUID(),
+                    null)));
+    org.mockito.Mockito.when(nodeClient.result("node-a", "https://node-a.example", collector))
+        .thenThrow(new IllegalStateException("network partition"));
+    monitor.tick();
+    due();
+    org.mockito.Mockito.when(nodeClient.ready("node-a", "https://node-a.example"))
+        .thenReturn(false);
+    monitor.tick();
+    due();
+    monitor.tick();
+    assertThat(currentAttempt(stats)).isEqualTo(stats.attemptId());
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT last_collector_state FROM collection_attempt WHERE public_id=?",
+                String.class,
+                stats.attemptId()))
+        .isEqualTo("RESULT_UNAVAILABLE");
+
+    ResultDelivery referrerResult = result(referrers, 4);
+    callback(referrerResult, NODE_A, 204);
+    long receipts =
+        jdbc.queryForObject("SELECT count(*) FROM collector_result_receipt", Long.class);
+    jdbc.update("UPDATE idempotency_records SET expires_at=clock_timestamp()-interval '1 second'");
+    new com.kholodilin.idempotency.jdbc.JdbcIdempotencyPersistenceCleanup(jdbc.getDataSource())
+        .deleteExpired(Instant.now(), 100);
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM idempotency_records", Long.class))
+        .isZero();
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM collector_result_receipt", Long.class))
+        .isEqualTo(receipts);
+    callback(referrerResult, NODE_A, 204);
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM collector_result_receipt", Long.class))
+        .isEqualTo(receipts);
+    assertThat(historyCount(referrers)).isEqualTo(1);
+
+    jdbc.update(
+        "UPDATE collection_attempt SET assigned_at=clock_timestamp()-interval '10 minutes' WHERE public_id=?",
+        growth.attemptId());
+    var moved = recovery.reassign(growth.jobId(), growth.attemptId(), "node-b");
+    assertThat(moved.changed()).isTrue();
+    ResultDelivery late = result(growth, 77);
+    callback(late, NODE_A, 204);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT outcome FROM collector_result_receipt WHERE event_id=?",
+                String.class,
+                late.eventId()))
+        .isEqualTo("IGNORED");
+    assertThat(currentAttempt(growth)).isEqualTo(moved.attemptId());
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT state FROM collection_attempt WHERE public_id=?",
+                String.class,
+                moved.attemptId()))
+        .isEqualTo("ASSIGNED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT stars FROM repository WHERE id=?", Integer.class, repositoryId))
+        .isZero();
+    due();
+    monitor.tick();
+    assertThat(currentAttempt(growth)).isEqualTo(moved.attemptId());
+    assertThat(attemptCount(growth)).isEqualTo(2);
+  }
+
+  private ResultDelivery terminal(JobRequest job, JobState state) {
+    return new ResultDelivery(
+        CollectorProtocol.VERSION,
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        job.jobId(),
+        job.attemptId(),
+        job.type(),
+        "202",
+        state,
+        null,
+        new Failure(ErrorCode.SOURCE_UNAVAILABLE, false, "it38", null));
+  }
+
+  private String taskState(JobRequest job) {
+    return jdbc.queryForObject(
+        "SELECT state FROM collection_task WHERE public_id=?", String.class, job.jobId());
+  }
+
+  private UUID currentAttempt(JobRequest job) {
+    return jdbc.queryForObject(
+        "SELECT current_attempt_id FROM collection_task WHERE public_id=?",
+        UUID.class,
+        job.jobId());
+  }
+
+  private long attemptCount(JobRequest job) {
+    return jdbc.queryForObject(
+        "SELECT count(*) FROM collection_attempt WHERE task_id=(SELECT id FROM collection_task WHERE public_id=?)",
+        Long.class,
+        job.jobId());
+  }
+
+  private long historyCount(JobRequest job) {
+    return jdbc.queryForObject(
+        "SELECT count(*) FROM collection_history_mapping WHERE task_id=(SELECT id FROM collection_task WHERE public_id=?)",
+        Long.class,
+        job.jobId());
+  }
+
+  @Test
   void emptyInstallRefreshDiscoversFromTheVaultCredentialWithoutARepositoryTarget()
       throws Exception {
     jdbc.update("DELETE FROM repository_credential");
