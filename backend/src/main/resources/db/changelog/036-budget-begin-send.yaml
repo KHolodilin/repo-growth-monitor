@@ -3,6 +3,7 @@ databaseChangeLog:
       id: 036-budget-begin-send
       author: issue-276
       comment: beginSend barrier — ban generation on budget + send_started_at on permits (B2 / TZ §6.2)
+      validCheckSum: 9:7acf7562df4fdbb95d4666a5eb0cdf89
       changes:
         - sql:
             sql: |
@@ -12,3 +13,9 @@ databaseChangeLog:
                 ADD COLUMN IF NOT EXISTS ban_generation BIGINT NOT NULL DEFAULT 0;
               ALTER TABLE github_request_permit
                 ADD COLUMN IF NOT EXISTS send_started_at TIMESTAMPTZ;
+      rollback:
+        - sql:
+            sql: |
+              ALTER TABLE github_request_permit DROP COLUMN IF EXISTS send_started_at;
+              ALTER TABLE github_request_permit DROP COLUMN IF EXISTS ban_generation;
+              ALTER TABLE github_budget DROP COLUMN IF EXISTS ban_generation;
