@@ -200,7 +200,15 @@ public class SharedGitHubBudget {
           Instant cooldown =
               GitHubBudgetCooldownPolicy.cooldownFor(
                   report.status(), report.resetAt(), report.retryAt(), clock);
-          if (cooldown != null) budgets.extendCooldown(cooldown, identity);
+          if (cooldown != null) {
+            // A search 403/429 is that resource's quota window (E01 / IT16). Core and GraphQL keep
+            // moving. Subject-wide bans stay on core and GraphQL reports.
+            if ("search".equals(resource)) {
+              budgets.extendResourceCooldown(cooldown, identity, resource);
+            } else {
+              budgets.extendCooldown(cooldown, identity);
+            }
+          }
           budgets.deletePermit(report.permitId());
           return true;
         }));

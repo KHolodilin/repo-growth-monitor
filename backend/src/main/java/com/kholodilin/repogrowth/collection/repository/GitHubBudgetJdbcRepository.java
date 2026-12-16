@@ -235,6 +235,22 @@ public class GitHubBudgetJdbcRepository {
   }
 
   /**
+   * Search-quota pauses stay on the search row. They must not freeze core or GraphQL, and they must
+   * not bump the shared ban generation that voids in-flight permits for other resources.
+   */
+  public void extendResourceCooldown(Instant cooldown, String identity, String resource) {
+    jdbc.update(
+        """
+        UPDATE github_budget
+           SET cooldown_until = greatest(cooldown_until, ?)
+         WHERE identity_key = ? AND resource = ?
+        """,
+        SqlTime.ts(cooldown),
+        identity,
+        resource);
+  }
+
+  /**
    * @return {@code true} when this call inserted the receipt (first reporter).
    */
   public boolean insertReceipt(UUID permitId) {

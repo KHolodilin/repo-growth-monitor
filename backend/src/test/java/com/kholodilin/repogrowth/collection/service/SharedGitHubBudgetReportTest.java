@@ -109,6 +109,22 @@ class SharedGitHubBudgetReportTest {
   }
 
   @Test
+  void searchLimitCooldownStaysOnTheSearchRow() {
+    UUID permit = UUID.randomUUID();
+    when(budgets.permitIdentities(permit, "node-a")).thenReturn(List.of("github:main"));
+    when(budgets.lockPermit(permit, "node-a"))
+        .thenReturn(
+            Optional.of(
+                new PermitRow(
+                    permit, "github:main", "node-a", ATTEMPT, "search", NOW.plusSeconds(30))));
+
+    assertThat(service.report("node-a", new Report(permit, 403, null, null, NOW.plusSeconds(45))))
+        .isTrue();
+    verify(budgets).extendResourceCooldown(any(), eq("github:main"), eq("search"));
+    verify(budgets, never()).extendCooldown(any(), anyString());
+  }
+
+  @Test
   void graphqlActualRemainingAdjustsSharedBudgetMonotonically() {
     UUID permit = UUID.randomUUID();
     when(budgets.permitIdentities(permit, "node-a")).thenReturn(List.of("github:main"));
