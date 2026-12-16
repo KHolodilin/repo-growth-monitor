@@ -13,6 +13,8 @@ import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -189,6 +191,14 @@ public class AssignmentRecovery {
       return original.authorization();
     }
     try {
+      // scope() joins the current transaction and marks it rollback-only when the binding is
+      // missing. A savepoint lets that failure stay a null scope instead of aborting reassignment.
+      if (TransactionSynchronizationManager.isActualTransactionActive()
+          && tx.getTransactionManager() != null) {
+        TransactionTemplate nested = new TransactionTemplate(tx.getTransactionManager());
+        nested.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
+        return nested.execute(status -> credentialGate.scope(task.repositoryId()));
+      }
       return credentialGate.scope(task.repositoryId());
     } catch (RuntimeException unavailable) {
       return null;

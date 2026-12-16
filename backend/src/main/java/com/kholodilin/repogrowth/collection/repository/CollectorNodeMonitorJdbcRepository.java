@@ -27,14 +27,35 @@ public class CollectorNodeMonitorJdbcRepository {
         .isEmpty();
   }
 
+  /**
+   * Claim due attempts so two backends cannot count the same outage twice. The check timestamp is
+   * reserved under {@code FOR UPDATE SKIP LOCKED} before any node HTTP call.
+   */
   public List<ReconciliationAttemptRow> attemptsDue(long checkIntervalMillis, int batchSize) {
     return jdbc.query(
         """
+        WITH due AS (
+          SELECT a.public_id
+          FROM collection_attempt a
+          JOIN collection_task t ON t.current_attempt_id=a.public_id
+          JOIN collection_request r ON r.id=t.request_id
+          WHERE a.state IN ('ASSIGNED','ACCEPTED','RUNNING') AND r.state='ACTIVE'
+            AND (a.last_checked_at IS NULL OR a.last_checked_at<clock_timestamp()-(?*interval '1 millisecond'))
+          ORDER BY a.last_checked_at NULLS FIRST, a.assigned_at
+          LIMIT ?
+          FOR UPDATE OF a SKIP LOCKED
+        ),
+        claimed AS (
+          UPDATE collection_attempt SET last_checked_at=clock_timestamp()
+          WHERE public_id IN (SELECT public_id FROM due)
+          RETURNING public_id
+        )
         SELECT a.*,t.public_id AS job_id,t.state AS task_state,n.node_key,n.pool,d.endpoint,d.deadline_at
-        FROM collection_attempt a JOIN collection_task t ON t.current_attempt_id=a.public_id JOIN collection_request r ON r.id=t.request_id
-        JOIN collector_node n ON n.id=a.node_id JOIN collector_dispatch d ON d.attempt_id=a.public_id
-        WHERE a.state IN ('ASSIGNED','ACCEPTED','RUNNING') AND r.state='ACTIVE' AND (a.last_checked_at IS NULL OR a.last_checked_at<clock_timestamp()-(?*interval '1 millisecond'))
-        ORDER BY a.last_checked_at NULLS FIRST,a.assigned_at LIMIT ?
+        FROM claimed c
+        JOIN collection_attempt a ON a.public_id=c.public_id
+        JOIN collection_task t ON t.current_attempt_id=a.public_id
+        JOIN collector_node n ON n.id=a.node_id
+        JOIN collector_dispatch d ON d.attempt_id=a.public_id
         """,
         CollectionOrchestrationRowMappers.RECONCILIATION_ATTEMPT,
         checkIntervalMillis,
