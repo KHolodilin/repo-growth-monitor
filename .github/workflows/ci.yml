@@ -41,6 +41,20 @@ jobs:
       - name: Retry Maven Central HTTP 429
         run: bash .github/scripts/ci-install-mvn-retry.sh
 
+      # maven-resources-plugin 3.4.0 is not in the product cache. Building this jar
+      # here, before backend and github-collector start together, keeps that resolve
+      # off the parallel Central burst (run 49885254068).
+      - name: Build quality-metrics tool
+        run: mvn -B -ntp -f tools/quality-metrics/pom.xml -q package
+
+      - name: Upload quality-metrics tool
+        uses: actions/upload-artifact@v7
+        with:
+          name: quality-metrics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: tools/quality-metrics/target/quality-metrics-0.4.1.jar
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Fast checks (Spotless + Checkstyle)
         run: mvn -B -ntp -Pfull spotless:check checkstyle:check
 
@@ -330,9 +344,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/ci-download-run-artifact.sh demo-seed ci-inputs/demo-seed
 
+      - name: Download quality-metrics tool
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/ci-download-run-artifact.sh quality-metrics tools/quality-metrics/target
+
       - name: Verify contracts manifest and checksums
         run: |
-          mvn -B -ntp -f tools/quality-metrics/pom.xml -q -DskipTests package
           java -jar tools/quality-metrics/target/quality-metrics-0.4.1.jar verify-manifest \
             --dir ci-inputs/contracts
           java -jar tools/quality-metrics/target/quality-metrics-0.4.1.jar verify-manifest \
@@ -442,9 +460,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/ci-download-run-artifact.sh contracts ci-inputs/contracts
 
+      - name: Download quality-metrics tool
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/ci-download-run-artifact.sh quality-metrics tools/quality-metrics/target
+
       - name: Verify contracts manifest and checksums
         run: |
-          mvn -B -ntp -f tools/quality-metrics/pom.xml -q -DskipTests package
           java -jar tools/quality-metrics/target/quality-metrics-0.4.1.jar verify-manifest \
             --dir ci-inputs/contracts
 
@@ -554,10 +576,11 @@ jobs:
 
   baseline:
     if: github.event_name == 'pull_request'
-    # This job builds tools/quality-metrics, whose default Maven lifecycle plugin
-    # (maven-resources-plugin 3.4.0) is not in the product cache. Starting with
+    # A cache miss runs mvn verify on the base SHA. Starting that beside
     # prepare-java left this runner on HTTP 429 for the whole retry window
-    # (run 49856319587). Wait until the other Central-heavy verifies finish.
+    # (run 49856319587). The quality-metrics jar comes from prepare-java, so this
+    # job does not resolve maven-resources-plugin 3.4.0. Wait until the other
+    # Central-heavy verifies finish.
     needs: [backend, github-collector]
     runs-on: ubuntu-latest
     outputs:
@@ -583,8 +606,10 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Build quality-metrics tool
-        run: mvn -B -ntp -f tools/quality-metrics/pom.xml -q package
+      - name: Download quality-metrics tool
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/ci-download-run-artifact.sh quality-metrics tools/quality-metrics/target
 
       - name: Compute baseline fingerprint
         id: fp
@@ -792,8 +817,10 @@ jobs:
       - name: Retry Maven Central HTTP 429
         run: bash .github/scripts/ci-install-mvn-retry.sh
 
-      - name: Build quality-metrics tool
-        run: mvn -B -ntp -f tools/quality-metrics/pom.xml -q package
+      - name: Download quality-metrics tool
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/ci-download-run-artifact.sh quality-metrics tools/quality-metrics/target
 
       - name: Download module report trees
         continue-on-error: true
