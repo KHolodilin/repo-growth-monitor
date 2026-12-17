@@ -16,6 +16,7 @@ import com.kholodilin.collector.model.CredentialUnavailableException;
 import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.GitHubBudgetGrant;
 import com.kholodilin.collector.model.GitHubQuotaKey;
+import com.kholodilin.collector.model.GitHubRateLimitedException;
 import com.kholodilin.collector.model.GitHubRequestFailureException;
 import com.kholodilin.collector.model.PacingSettings;
 import java.net.URI;
@@ -105,9 +106,7 @@ class GitHubPermitAcquirerTest {
     GitHubBudgetClient budget = mock(GitHubBudgetClient.class);
     GitHubPermitAcquirer blocked = acquirer(slow, budget);
     assertThatThrownBy(() -> blocked.acquire("rgm", job, "core", key))
-        .isInstanceOf(GitHubRequestFailureException.class)
-        .extracting(error -> ((GitHubRequestFailureException) error).status())
-        .isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value());
+        .isInstanceOf(GitHubRateLimitedException.class);
     held.close();
   }
 
@@ -117,20 +116,14 @@ class GitHubPermitAcquirerTest {
     when(nullGrant.post(anyString(), anyString(), any(), eq(GitHubBudgetGrant.class)))
         .thenReturn(null);
     assertThatThrownBy(() -> acquirer(pacer(), nullGrant).acquire("rgm", job, "core", key))
-        .isInstanceOf(GitHubRequestFailureException.class)
-        .satisfies(error ->
-            assertThat(((GitHubRequestFailureException) error).status())
-                .isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value()));
+        .isInstanceOf(GitHubRateLimitedException.class);
 
     GitHubBudgetClient shortGrant = mock(GitHubBudgetClient.class);
     when(shortGrant.post(anyString(), anyString(), any(), eq(GitHubBudgetGrant.class)))
         .thenReturn(
             new GitHubBudgetGrant(UUID.randomUUID(), NOW.plusMillis(100), NOW.plusSeconds(5)));
     assertThatThrownBy(() -> acquirer(pacer(), shortGrant).acquire("rgm", job, "core", key))
-        .isInstanceOf(GitHubRequestFailureException.class)
-        .satisfies(error ->
-            assertThat(((GitHubRequestFailureException) error).status())
-                .isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value()));
+        .isInstanceOf(GitHubRateLimitedException.class);
 
     GitHubBudgetClient down = mock(GitHubBudgetClient.class);
     when(down.post(anyString(), anyString(), any(), eq(GitHubBudgetGrant.class)))

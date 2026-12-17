@@ -10,6 +10,7 @@ import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.CredentialUnavailableException;
 import com.kholodilin.collector.model.GitHubAuthenticationFailedException;
 import com.kholodilin.collector.model.GitHubPermissionDeniedException;
+import com.kholodilin.collector.model.GitHubRateLimitedException;
 import com.kholodilin.collector.model.GitHubRequestFailureException;
 import com.kholodilin.collector.model.GitHubSourceUnavailableException;
 import java.time.*;
@@ -248,6 +249,22 @@ class CredentialCacheTest {
     cache.reject("rgm", old);
     assertThat(cache.get("rgm", job).credentialVersion()).isEqualTo("2");
     assertThat(calls).hasValue(2);
+  }
+
+  @Test
+  void gateDeferralStaysARateLimitAndDoesNotBecomeATransportFailure() {
+    var job = job("ctx-defer");
+    Instant retryAt = time.instant().plusSeconds(30);
+    var gated =
+        new CredentialedGitHubRequest(
+            cache,
+            key -> {
+              throw new GitHubRateLimitedException(retryAt);
+            });
+    assertThatThrownBy(() -> gated.execute("rgm", job, token -> "unused"))
+        .isInstanceOfSatisfying(
+            GitHubRateLimitedException.class,
+            error -> assertThat(error.retryAt()).isEqualTo(retryAt));
   }
 
   @Test

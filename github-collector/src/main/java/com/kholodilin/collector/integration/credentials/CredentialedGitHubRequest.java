@@ -80,7 +80,12 @@ public final class CredentialedGitHubRequest {
     try (Permit _ =
         gate.acquire(new GitHubQuotaKey(origin, lease.credentialRef(), lease.quotaIdentity()))) {
       return call.execute(lease.token());
-    } catch (GitHubRequestFailureException error) {
+    } catch (GitHubRequestFailureException
+        | GitHubSourceException
+        | CredentialUnavailableException
+        | BindingMissingException error) {
+      // A quota deferral or a decided semantic failure must reach the worker unchanged.
+      // Wrapping it as HTTP 0 becomes SOURCE_UNAVAILABLE and spends the technical retry budget.
       throw error;
     } catch (RuntimeException error) {
       throw new GitHubRequestFailureException(0);

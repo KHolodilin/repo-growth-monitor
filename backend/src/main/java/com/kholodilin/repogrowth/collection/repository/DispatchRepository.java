@@ -19,6 +19,30 @@ import tools.jackson.databind.json.JsonMapper;
 @Repository
 @ConditionalOnProperty(name = "rgm.orchestration.enabled", havingValue = "true")
 public class DispatchRepository {
+  private static final String CLAIM_JOINS =
+      """
+      FROM collector_dispatch d
+      JOIN collection_attempt a ON a.public_id=d.attempt_id
+      JOIN collection_task t ON t.id=a.task_id
+      JOIN collection_request r ON r.id=t.request_id
+      WHERE a.state<>'CANCELLED'
+        AND t.state<>'CANCELLED'
+        AND r.state<>'CANCELLED'
+      """;
+  private static final String DUE_CLAIM =
+      "SELECT d.id "
+          + CLAIM_JOINS
+          + """
+            AND d.state IN ('READY','RETRY') AND d.next_attempt_at<=clock_timestamp()
+          ORDER BY d.next_attempt_at,d.id LIMIT 1 FOR UPDATE OF d SKIP LOCKED
+          """;
+  private static final String EXPIRED_SEND_CLAIM =
+      "SELECT d.id "
+          + CLAIM_JOINS
+          + """
+            AND d.state='SENDING' AND d.locked_until<=clock_timestamp()
+          ORDER BY d.next_attempt_at,d.id LIMIT 1 FOR UPDATE OF d SKIP LOCKED
+          """;
   private final JdbcTemplate jdbc;
   private final TransactionTemplate tx;
   private final JsonMapper json;
@@ -30,21 +54,12 @@ public class DispatchRepository {
     if (lease.isZero() || lease.isNegative())
       throw new IllegalArgumentException("Dispatch lease must be positive");
     return tx.execute(status -> {
-      var ids =
-          jdbc.queryForList(
-              """
-              SELECT d.id FROM collector_dispatch d
-              JOIN collection_attempt a ON a.public_id=d.attempt_id
-              JOIN collection_task t ON t.id=a.task_id
-              JOIN collection_request r ON r.id=t.request_id
-              WHERE a.state<>'CANCELLED'
-                AND t.state<>'CANCELLED'
-                AND r.state<>'CANCELLED'
-                AND ((d.state IN ('READY','RETRY') AND d.next_attempt_at<=clock_timestamp())
-                  OR (d.state='SENDING' AND d.locked_until<=clock_timestamp()))
-              ORDER BY d.next_attempt_at,d.id LIMIT 1 FOR UPDATE OF d SKIP LOCKED
-              """,
-              Long.class);
+      var ids = jdbc.queryForList(DUE_CLAIM, Long.class);
+      if (ids.isEmpty()) {
+        // Expired sends are rare. Keeping them out of the hot claim lets PostgreSQL
+        // stop at the first due row of collector_dispatch_due instead of sorting the queue.
+        ids = jdbc.queryForList(EXPIRED_SEND_CLAIM, Long.class);
+      }
       if (ids.isEmpty()) return Optional.empty();
       long id = ids.getFirst();
       jdbc.update(

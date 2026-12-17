@@ -45,4 +45,25 @@ Convenience wrapper:
 ```
 
 Reports include admission p95 samples and Collect success/fail counts. Fail the
-profile if Stage-A SLOs regress without agreement.
+profile if Stage-A SLOs regress without agreement. `CollectorScaleLoadMain` does
+not create the §13.3 populations and does not set `sloPass` for LT-06, because
+that profile requires recovery samples.
+
+## Cluster stand (A03, A04, A05, LT-01…LT-07)
+
+`run-cluster.sh` starts PostgreSQL from a local image, a journaled GitHub
+simulator, two backends and three collectors, then seeds distinguishable mock
+users and runs Collect. It does not build the product Compose images and it
+uses the volume `rgm_lt_pgdata`, not the product or mock data volumes.
+
+```bash
+./scripts/collector-scale/run-cluster.sh A03,A04,A05
+./scripts/collector-scale/run-cluster.sh all
+```
+
+`all` includes LT-07, which keeps cycling for 60 real minutes before the queues
+drain. Reports are JSON files under `/tmp/rgm-lt/reports`. Pacing on this stand
+is 20ms instead of the production 1200ms core interval; the timestamps in the
+reports are still wall-clock times. Search/topic coalesce for the 286-job
+control set is process-local, so those repositories are pinned to `collector-a`
+while the other two collectors stay up.

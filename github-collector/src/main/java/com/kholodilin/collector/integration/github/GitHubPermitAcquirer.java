@@ -8,6 +8,7 @@ import com.kholodilin.collector.model.CredentialUnavailableException;
 import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.GitHubBudgetGrant;
 import com.kholodilin.collector.model.GitHubQuotaKey;
+import com.kholodilin.collector.model.GitHubRateLimitedException;
 import com.kholodilin.collector.model.GitHubRequestFailureException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -93,8 +94,7 @@ public final class GitHubPermitAcquirer {
                   origin,
                   resource,
                   key.quotaIdentity());
-              return new GitHubRequestFailureException(
-                  HttpStatus.TOO_MANY_REQUESTS.value(), clock.instant().plusSeconds(3));
+              return new GitHubRateLimitedException(clock.instant().plusSeconds(3));
             });
     try {
       GitHubBudgetGrant grant = requestGrant(origin, job, resource, quotaIdentity);
@@ -102,6 +102,9 @@ public final class GitHubPermitAcquirer {
       return new Acquired(grant, local);
     } catch (RuntimeException error) {
       local.close();
+      if (error instanceof GitHubRateLimitedException) {
+        throw error;
+      }
       if (error instanceof GitHubRequestFailureException failure) {
         log.warn(
             "GitHub durable grant denied origin={} resource={} status={}",
@@ -183,9 +186,9 @@ public final class GitHubPermitAcquirer {
         || grant.permitId() == null
         || grant.leasedUntil() == null
         || !grant.leasedUntil().isAfter(now.plus(required))) {
-      throw new GitHubRequestFailureException(
-          HttpStatus.TOO_MANY_REQUESTS.value(),
-          grant == null ? now.plusSeconds(30) : grant.retryAt());
+      Instant retry =
+          grant == null || grant.retryAt() == null ? now.plusSeconds(30) : grant.retryAt();
+      throw new GitHubRateLimitedException(retry);
     }
   }
 }

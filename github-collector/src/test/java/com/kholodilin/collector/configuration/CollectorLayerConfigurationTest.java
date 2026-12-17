@@ -128,6 +128,26 @@ class CollectorLayerConfigurationTest {
   }
 
   @Test
+  void httpConfigurationPermitsActuatorWhenTheStandFlagIsSet() {
+    new WebApplicationContextRunner()
+        .withConfiguration(
+            AutoConfigurations.of(
+                SecurityAutoConfiguration.class, ServletWebSecurityAutoConfiguration.class))
+        .withUserConfiguration(HttpSecurityHarness.class, CollectorHttpConfiguration.class)
+        .withBean(JsonMapper.class, () -> JsonMapper.builder().build())
+        .withPropertyValues(
+            "collector.runtime.enabled=true",
+            "collector.http.enabled=true",
+            "collector.http.permit-actuator=true",
+            "collector.http.clients[0].origin=rgm",
+            "collector.http.clients[0].token=" + TOKEN)
+        .run(context -> {
+          assertThat(context).hasNotFailed();
+          assertThat(context.getBeansOfType(SecurityFilterChain.class)).hasSize(3);
+        });
+  }
+
+  @Test
   void httpConfigurationCanImportCredentialInvalidationWhenCredentialsEnabled() {
     new WebApplicationContextRunner()
         .withConfiguration(

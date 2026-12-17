@@ -50,6 +50,20 @@ public class CollectorHttpConfiguration {
    * Standalone default: only {@code /internal/v1/**}. Opt out with {@code
    * collector.http.deny-other-routes=false} when collector HTTP is embedded beside the product UI.
    */
+  /**
+   * Load stands probe {@code /actuator/**} on the management port. Production leaves this off, so
+   * the deny chain still covers actuator.
+   */
+  @Bean
+  @Order(-1)
+  @ConditionalOnProperty(name = "collector.http.permit-actuator", havingValue = "true")
+  SecurityFilterChain collectorActuator(HttpSecurity http) throws Exception {
+    return http.securityMatcher("/actuator/**")
+        .csrf(csrf -> csrf.disable())
+        .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+        .build();
+  }
+
   @Bean
   @Order(1)
   @ConditionalOnProperty(

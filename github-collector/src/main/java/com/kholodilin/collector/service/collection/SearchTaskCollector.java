@@ -92,6 +92,20 @@ public final class SearchTaskCollector {
    * history already showed absence or position outside the limit; {@code null} keeps the safe
    * confirmation path for old protocol jobs.
    */
+  /**
+   * Public pages share one scope across credentials. Private reads stay on the repository
+   * authorization context so different clients cannot reuse each other's results (TZ §7.3).
+   */
+  static String accessScope(JobRequest job) {
+    if (job.parameters() != null && job.parameters().publicOnly()) {
+      return "public";
+    }
+    if (job.authorization() == null) {
+      return "legacy";
+    }
+    return job.authorization().context() + "/" + job.authorization().credentialRef();
+  }
+
   static boolean shouldConfirmAbsence(JobRequest job) {
     Boolean previouslyInTop = job.parameters().previouslyInTop();
     return previouslyInTop == null || previouslyInTop;
@@ -152,10 +166,7 @@ public final class SearchTaskCollector {
     if (sharedObservations == null) {
       return github.search(origin, job, checkpointKey);
     }
-    String access =
-        job.authorization() == null
-            ? "legacy"
-            : job.authorization().context() + "/" + job.authorization().credentialRef();
+    String access = accessScope(job);
     String identity = SearchObservationKey.of("api.github.com", access, job);
     if ("search-confirmation".equals(checkpointKey)) {
       identity = identity + "|confirm";

@@ -151,13 +151,15 @@ public final class CollectorScaleLoadMain {
     out.put("applyP95Ms", applyP95);
     out.put("finishedAt", Instant.now().toString());
     boolean sloOk =
-        collectMode
-            && admissionSamples.size() > 0
-            && p95 <= 2000
-            && (dispatchSamples.isEmpty() || dispatchP95 <= 5000)
-            && (applySamples.isEmpty() || applyP95 <= 3000)
-            && fail.get() == 0
-            && ok.get() > 0;
+        evaluateSlo(
+            profile,
+            collectMode,
+            ok.get(),
+            fail.get(),
+            admissionSamples,
+            dispatchSamples,
+            applySamples,
+            List.of());
     out.put("sloPass", sloOk);
     write(report, out);
     System.out.println(report.toAbsolutePath());
@@ -314,6 +316,39 @@ public final class CollectorScaleLoadMain {
       }
       return false;
     }
+  }
+
+  /**
+   * Health probes and empty dispatch, apply, or recovery samples cannot pass (TZ §13.4). LT-06
+   * requires recovered attempts. This entry point does not create §13.3 populations; the cluster
+   * runner does.
+   */
+  static boolean evaluateSlo(
+      String profile,
+      boolean collectMode,
+      int ok,
+      int fail,
+      List<Long> admission,
+      List<Long> dispatch,
+      List<Long> apply,
+      List<Long> recovery) {
+    if (!collectMode || ok < 1 || fail != 0 || admission.isEmpty()) {
+      return false;
+    }
+    if (percentile(admission, 0.95) > 2000) {
+      return false;
+    }
+    if (dispatch.isEmpty() || percentile(dispatch, 0.95) > 5000) {
+      return false;
+    }
+    if (apply.isEmpty() || percentile(apply, 0.95) > 3000) {
+      return false;
+    }
+    boolean recoveryRequired = "LT-06".equals(profile) || "BURST-FAULT".equals(profile);
+    if (!recoveryRequired) {
+      return true;
+    }
+    return !recovery.isEmpty() && percentile(recovery, 0.95) <= 30_000;
   }
 
   private static long percentile(List<Long> samples, double p) {
