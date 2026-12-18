@@ -50,7 +50,7 @@ public class CollectorNodeMonitorJdbcRepository {
           WHERE public_id IN (SELECT public_id FROM due)
           RETURNING public_id
         )
-        SELECT a.*,t.public_id AS job_id,t.state AS task_state,n.node_key,n.pool,d.endpoint,d.deadline_at
+        SELECT a.*,t.public_id AS job_id,t.state AS task_state,n.node_key,n.pool,d.endpoint,d.deadline_at,d.state AS dispatch_state
         FROM claimed c
         JOIN collection_attempt a ON a.public_id=c.public_id
         JOIN collection_task t ON t.current_attempt_id=a.public_id
@@ -99,6 +99,52 @@ public class CollectorNodeMonitorJdbcRepository {
   public List<UUID> resultReceipts(UUID attemptId) {
     return jdbc.queryForList(
         "SELECT event_id FROM collector_result_receipt WHERE attempt_id=?", UUID.class, attemptId);
+  }
+
+  /**
+   * A collector reported CANCELLED and the result callback is gone. Record the cancel itself so
+   * recovery does not treat the attempt as a lost success.
+   */
+  public void markCancelledLost(UUID attemptId) {
+    jdbc.update(
+        """
+        UPDATE collection_attempt
+           SET state = 'CANCELLED',
+               completed_at = COALESCE(completed_at, clock_timestamp()),
+               last_collector_state = 'CANCELLED'
+         WHERE public_id = ?
+           AND state NOT IN ('SUCCEEDED', 'FAILED')
+        """,
+        attemptId);
+    jdbc.update(
+        """
+        UPDATE collection_task t
+           SET state = 'CANCELLED',
+               completed_at = COALESCE(t.completed_at, clock_timestamp())
+          FROM collection_attempt a
+         WHERE a.public_id = ?
+           AND a.task_id = t.id
+           AND t.state IN ('READY', 'ACCEPTED', 'RUNNING', 'RETRY')
+        """,
+        attemptId);
+    jdbc.update(
+        """
+        UPDATE collection_request r
+           SET state = 'CANCELLED', completed_at = clock_timestamp()
+         WHERE r.state = 'ACTIVE'
+           AND r.id = (
+                 SELECT t.request_id
+                   FROM collection_task t
+                   JOIN collection_attempt a ON a.task_id = t.id
+                  WHERE a.public_id = ?
+               )
+           AND NOT EXISTS (
+                 SELECT 1 FROM collection_task t
+                  WHERE t.request_id = r.id
+                    AND t.state IN ('READY', 'ACCEPTED', 'RUNNING', 'RETRY')
+               )
+        """,
+        attemptId);
   }
 
   public void markResultUnavailable(UUID attemptId) {

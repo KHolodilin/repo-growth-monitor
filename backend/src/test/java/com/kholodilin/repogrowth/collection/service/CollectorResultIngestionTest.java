@@ -13,6 +13,7 @@ import com.kholodilin.repogrowth.collection.model.IngestionCollectionTaskRow;
 import com.kholodilin.repogrowth.collection.model.LockedAttemptDispatch;
 import com.kholodilin.repogrowth.collection.repository.CollectorResultIngestionJdbcRepository;
 import com.kholodilin.repogrowth.common.api.ApiException;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -62,7 +63,7 @@ class CollectorResultIngestionTest {
         .executeWithoutResult(any());
     service =
         new CollectorResultIngestion(
-            ingestion, tx, idem, mock(CollectorHistoryApplier.class), json);
+            ingestion, tx, idem, mock(CollectorHistoryApplier.class), json, Clock.systemUTC());
   }
 
   @Test

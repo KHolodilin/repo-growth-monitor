@@ -108,7 +108,9 @@ public class CatalogSnapshotApply implements DiscoveredRepositoryCatalog {
                 null,
                 null));
     repositories.markAccountAccessible(stored.id());
-    repositories.replaceTopics(stored.id(), remote.topicsOrEmpty());
+    if (remote.topicsFetched()) {
+      repositories.replaceTopics(stored.id(), remote.topicsOrEmpty());
+    }
     return stored.id();
   }
 
@@ -134,7 +136,9 @@ public class CatalogSnapshotApply implements DiscoveredRepositoryCatalog {
         snapshot.observedAt(),
         remote.archived());
     List<String> topics = remote.topicsOrEmpty();
-    repositories.replaceTopics(id, topics);
+    if (remote.topicsFetched()) {
+      repositories.replaceTopics(id, topics);
+    }
     RepositoryHealthFacts previousHealth =
         repositories.findHealth(id).orElse(RepositoryHealthFacts.empty());
     repositories.upsertHealth(

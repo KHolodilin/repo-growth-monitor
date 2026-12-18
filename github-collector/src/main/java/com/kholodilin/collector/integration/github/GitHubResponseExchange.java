@@ -79,6 +79,9 @@ public final class GitHubResponseExchange {
       throw new GitHubRequestFailureException(HttpStatus.CONTENT_TOO_LARGE.value());
     }
     JsonNode parsed = bytes.length == 0 ? json.readTree("null") : json.readTree(bytes);
+    if ("repository-metrics-batch".equals(key)) {
+      limiter.noteCost(graphqlCost(parsed));
+    }
     if (key.equals("contributor-count")) {
       return contributorCount(parsed, response.getHeaders().getFirst(HttpHeaders.LINK));
     }
@@ -100,6 +103,36 @@ public final class GitHubResponseExchange {
     var count = json.createObjectNode();
     count.put("total", total);
     return count;
+  }
+
+  private static Long graphqlCost(JsonNode parsed) {
+    if (parsed == null || !parsed.isObject()) {
+      return null;
+    }
+    Long fromExtensions = nestedCost(parsed.get("extensions"), "cost", "actualQueryCost");
+    if (fromExtensions != null) {
+      return fromExtensions;
+    }
+    return nestedCost(parsed.get("data"), "rateLimit", "cost");
+  }
+
+  private static Long nestedCost(JsonNode parent, String objectName, String field) {
+    if (parent == null || !parent.isObject()) {
+      return null;
+    }
+    JsonNode child = parent.get(objectName);
+    if (child == null || !child.isObject() || !child.hasNonNull(field)) {
+      return null;
+    }
+    return nonnegative(child.get(field));
+  }
+
+  private static Long nonnegative(JsonNode node) {
+    if (node == null || !node.isNumber()) {
+      return null;
+    }
+    long value = node.asLong();
+    return value < 0 ? null : value;
   }
 
   private Instant retryAt(HttpHeaders headers) {

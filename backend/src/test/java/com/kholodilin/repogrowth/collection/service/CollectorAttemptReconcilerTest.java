@@ -207,6 +207,31 @@ class CollectorAttemptReconcilerTest {
   }
 
   @Test
+  void lostCancelCallbackIsCancelledInsteadOfUnavailable() {
+    JobStatus status =
+        new JobStatus(
+            VERSION,
+            collectorJobId,
+            jobId,
+            attemptId,
+            JobState.CANCELLED,
+            NOW.minusSeconds(10),
+            UUID.randomUUID(),
+            null);
+    when(client.status(eq("node-a"), eq("http://collector-a"), eq(collectorJobId), eq(attemptId)))
+        .thenReturn(Optional.of(status));
+    when(client.result(eq("node-a"), eq("http://collector-a"), eq(collectorJobId)))
+        .thenReturn(Optional.empty());
+
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
+
+    verify(nodesDb).markCancelledLost(attemptId);
+    verify(nodesDb, never()).markResultUnavailable(attemptId);
+    verify(recovery, never()).reassign(any(), any(), anyString());
+    verify(ingestion, never()).apply(anyString(), any());
+  }
+
+  @Test
   void stalledRunningJobEscalatesAfterFailureThreshold() {
     attempt = reconciliationRow(NOW.plus(Duration.ofHours(1)), "RUNNING");
     JobStatus status =
@@ -550,6 +575,38 @@ class CollectorAttemptReconcilerTest {
   }
 
   @Test
+  void queuedAttemptBeforeTheFirstPostIsNotALostAck() {
+    attempt =
+        new ReconciliationAttemptRow(
+            attemptId,
+            jobId,
+            null,
+            "node-a",
+            "default",
+            "http://collector-a",
+            NOW.plusSeconds(3600),
+            null,
+            "READY");
+
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
+
+    verify(client, never()).status(anyString(), anyString(), any(), any());
+    verify(nodesDb, never()).incrementStatusFailures(any());
+    verify(recovery, never()).reassign(any(), any(), anyString());
+  }
+
+  @Test
+  void ackedAttemptMissingFromTheCollectorIsALostAck() {
+    when(client.status(eq("node-a"), eq("http://collector-a"), eq(collectorJobId), eq(attemptId)))
+        .thenReturn(Optional.empty());
+    when(nodesDb.statusFailures(attemptId)).thenReturn(FAILURE_THRESHOLD);
+
+    reconciler.reconcile(attempt, NOW, key -> true, remembered::set);
+
+    verify(nodesDb).incrementStatusFailures(attemptId);
+  }
+
+  @Test
   void expiredDeadlineRecoversEvenWhenProgressIsFresh() {
     attempt = reconciliationRow(NOW.minusSeconds(1), "RUNNING");
     JobStatus status =
@@ -580,6 +637,38 @@ class CollectorAttemptReconcilerTest {
 
     verify(nodesDb).incrementStatusFailures(attemptId);
     verify(recovery, never()).reassign(any(), any(), anyString());
+  }
+
+  @Test
+  void soleConfiguredNodeIsRequeuedWhenItIsUnhealthy() {
+    OrchestrationSettings only =
+        new OrchestrationSettings(
+            true,
+            "default",
+            "rgm-results",
+            Duration.ofHours(1),
+            Duration.ofSeconds(30),
+            Duration.ofSeconds(5),
+            Duration.ofSeconds(2),
+            Duration.ofSeconds(5),
+            true,
+            List.of(
+                new OrchestrationSettings.Node(
+                    "node-a",
+                    "default",
+                    URI.create("http://collector-a"),
+                    true,
+                    "service-token-01234567890123456789")),
+            List.of());
+    reconciler = new CollectorAttemptReconciler(client, nodesDb, ingestion, policy, only, recovery);
+    when(nodesDb.statusFailures(attemptId)).thenReturn(FAILURE_THRESHOLD);
+    when(nodesDb.consecutiveFailures("node-a")).thenReturn(List.of(FAILURE_THRESHOLD));
+    when(client.status(eq("node-a"), eq("http://collector-a"), eq(collectorJobId), eq(attemptId)))
+        .thenReturn(Optional.empty());
+
+    reconciler.reconcile(attempt, NOW, key -> false, remembered::set);
+
+    verify(recovery).reassign(jobId, attemptId, "node-a");
   }
 
   @Test
@@ -632,6 +721,7 @@ class CollectorAttemptReconcilerTest {
         "default",
         "http://collector-a",
         deadlineAt,
-        lastState);
+        lastState,
+        "ACKED");
   }
 }

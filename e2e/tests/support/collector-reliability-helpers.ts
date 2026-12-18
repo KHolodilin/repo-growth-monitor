@@ -28,6 +28,7 @@ export type CollectionTaskRow = {
 export type CollectionRequestStatus = {
   requestId?: string;
   state: string;
+  businessDate?: string;
   tasks?: CollectionTaskRow[];
 };
 

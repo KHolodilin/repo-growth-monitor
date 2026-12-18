@@ -29,11 +29,16 @@ public class GitHubBudgetController {
   }
 
   @PostMapping("/begin-send")
-  public ResponseEntity<Void> beginSend(@RequestBody BeginSend body, Authentication auth) {
-    return budget.beginSend(auth.getName(), body.permitId())
-        ? ResponseEntity.noContent().build()
-        : ResponseEntity.status(409).build();
+  public ResponseEntity<?> beginSend(@RequestBody BeginSend body, Authentication auth) {
+    SharedGitHubBudget.BeginDecision decision =
+        budget.beginSendDecision(auth.getName(), body.permitId());
+    if (decision.allowed()) {
+      return ResponseEntity.noContent().build();
+    }
+    return ResponseEntity.status(409).body(new Denied(decision.retryAt()));
   }
 
   public record BeginSend(java.util.UUID permitId) {}
+
+  public record Denied(java.time.Instant retryAt) {}
 }

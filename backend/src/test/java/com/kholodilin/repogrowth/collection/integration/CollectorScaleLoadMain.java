@@ -204,11 +204,11 @@ public final class CollectorScaleLoadMain {
     long end = System.currentTimeMillis() + timeoutMs;
     while (System.currentTimeMillis() < end) {
       String body = collectionStatus(client, stand, token, cookie, csrf);
-      if (body != null
-          && body.contains("\"id\":" + repoId)
-          && (body.contains("\"RUNNING\"")
-              || body.contains("\"WAITING\"")
-              || body.contains("\"PLANNED\""))) {
+      String slice = repositorySlice(body, repoId);
+      if (slice != null
+          && (slice.contains("\"RUNNING\"")
+              || slice.contains("\"WAITING\"")
+              || slice.contains("\"PLANNED\""))) {
         return Instant.now();
       }
       Thread.sleep(100);
@@ -228,16 +228,30 @@ public final class CollectorScaleLoadMain {
     long end = System.currentTimeMillis() + timeoutMs;
     while (System.currentTimeMillis() < end) {
       String body = collectionStatus(client, stand, token, cookie, csrf);
-      if (body != null
-          && body.contains("\"id\":" + repoId)
-          && (body.contains("\"SUCCESS\"")
-              || body.contains("\"PARTIAL\"")
-              || body.contains("\"FAILED\""))) {
+      String slice = repositorySlice(body, repoId);
+      if (slice != null && (slice.contains("\"FAILED\"") || slice.contains("\"CANCELLED\""))) {
+        return null;
+      }
+      if (slice != null && (slice.contains("\"SUCCESS\"") || slice.contains("\"PARTIAL\""))) {
         return Instant.now();
       }
       Thread.sleep(200);
     }
     return null;
+  }
+
+  /** The status object for one repository, so another row cannot settle this one. */
+  private static String repositorySlice(String body, long repoId) {
+    if (body == null) {
+      return null;
+    }
+    String marker = "\"id\":" + repoId;
+    int at = body.indexOf(marker);
+    if (at < 0) {
+      return null;
+    }
+    int next = body.indexOf("\"id\":", at + marker.length());
+    return next < 0 ? body.substring(at) : body.substring(at, next);
   }
 
   private static String collectionStatus(

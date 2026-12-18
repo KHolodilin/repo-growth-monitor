@@ -12,7 +12,10 @@ public record GitHubBudgetProperties(
     long coreReserve,
     long searchReserve,
     Duration permitLease,
-    List<String> allowedPublicIdentities) {
+    List<String> allowedPublicIdentities,
+    long graphqlHourly,
+    long anonymousHourly,
+    long graphqlPointCost) {
   public GitHubBudgetProperties {
     coreHourly = coreHourly == 0 ? 3000 : coreHourly;
     searchPerMinute = searchPerMinute == 0 ? 20 : searchPerMinute;
@@ -21,10 +24,16 @@ public record GitHubBudgetProperties(
     permitLease = permitLease == null ? Duration.ofSeconds(60) : permitLease;
     allowedPublicIdentities =
         allowedPublicIdentities == null ? List.of() : List.copyOf(allowedPublicIdentities);
+    graphqlHourly = graphqlHourly == 0 ? 5000 : graphqlHourly;
+    anonymousHourly = anonymousHourly == 0 ? 60 : anonymousHourly;
+    graphqlPointCost = graphqlPointCost == 0 ? 1 : graphqlPointCost;
     if (coreHourly <= coreReserve
         || searchPerMinute <= searchReserve
         || coreReserve < 0
         || searchReserve < 0
+        || graphqlHourly < 1
+        || anonymousHourly < 1
+        || graphqlPointCost < 1
         || permitLease.compareTo(Duration.ofSeconds(15)) < 0
         || permitLease.compareTo(Duration.ofMinutes(2)) > 0)
       throw new IllegalArgumentException("Invalid GitHub budget policy");
@@ -37,6 +46,9 @@ public record GitHubBudgetProperties(
         coreReserve,
         searchReserve,
         permitLease,
-        allowedPublicIdentities);
+        allowedPublicIdentities,
+        graphqlHourly,
+        anonymousHourly,
+        graphqlPointCost);
   }
 }

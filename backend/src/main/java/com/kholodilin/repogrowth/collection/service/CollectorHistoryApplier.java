@@ -5,6 +5,7 @@ import com.kholodilin.repogrowth.administration.service.PublicationService;
 import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
 import com.kholodilin.repogrowth.collection.model.IngestionCollectionTaskRow;
 import com.kholodilin.repogrowth.collection.repository.CollectorHistoryStore;
+import com.kholodilin.repogrowth.credentials.service.CredentialVault;
 import com.kholodilin.repogrowth.credentials.service.OwnerGitHubAccessService;
 import com.kholodilin.repogrowth.credentials.service.UserGitHubAccessService;
 import com.kholodilin.repogrowth.search.service.SearchRankApply;
@@ -42,6 +43,7 @@ public class CollectorHistoryApplier {
   private final TopicWatchSync watches;
   private final SearchRankApply searchRanks;
   private final TopicRankApply topicRanks;
+  private final CredentialVault credentials;
   private final SuccessfulCollectionDispatcher success;
 
   @org.springframework.transaction.annotation.Transactional
@@ -168,11 +170,36 @@ public class CollectorHistoryApplier {
 
   private void rank(long task, long repository, JobRequest job, Snapshot snapshot, String target) {
     long targetId = CollectionRequestService.targetId(target);
+    if (!recipientStillAuthorized(repository, job)) {
+      String message = "Credential binding changed before the result was stored";
+      if (job.type() == TaskType.TOPIC_WATCH) {
+        topicRanks.applyFailure(targetId, repository, job, "ACCESS_REVOKED", message);
+      } else {
+        searchRanks.applyFailure(targetId, repository, job, "ACCESS_REVOKED", message);
+      }
+      return;
+    }
     long run;
     if (job.type() == TaskType.TOPIC_WATCH)
       run = topicRanks.applySuccess(targetId, repository, job, snapshot);
     else run = searchRanks.applySuccess(targetId, repository, job, snapshot);
     history.insertHistoryMapping(task, job.type().name(), run);
+  }
+
+  /**
+   * A job collected under a credential may be stored only while that same binding is still active.
+   * Jobs with no authorization scope are legacy and stay writable.
+   */
+  private boolean recipientStillAuthorized(long repositoryId, JobRequest job) {
+    AuthorizationScope expected = job.authorization();
+    if (expected == null) {
+      return true;
+    }
+    return credentials
+        .activeBinding(repositoryId)
+        .filter(active -> expected.context().equals(active.context()))
+        .filter(active -> expected.credentialRef().equals(active.credentialRef()))
+        .isPresent();
   }
 
   private void recordOutcome(long task, long repository, JobRequest job, ResultDelivery result) {
@@ -204,5 +231,10 @@ public class CollectorHistoryApplier {
     if (job.type() == TaskType.SEARCH_QUERY)
       searchRanks.applyFailure(target, repository, job, code, message);
     else topicRanks.applyFailure(target, repository, job, code, message);
+    long run = history.ensureLegacyRun(repository, job.businessDate());
+    history.upsertLegacyJob(
+        run, repository, job.type().name(), job.businessDate(), "FAILED", code, message);
+    history.refreshLegacyRun(run);
+    history.insertHistoryMapping(task, job.type().name(), run);
   }
 }

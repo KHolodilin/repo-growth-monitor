@@ -192,7 +192,7 @@ test.describe("Issue 276 collector reliability E01–E05", () => {
       if (priorRunIds[index] != null && run!.status === "SUCCESS") {
         expect(run!.id).toBe(priorRunIds[index]);
       }
-      expect(["SUCCESS", "PARTIAL", "FAILED"]).toContain(run!.status);
+      expect(["SUCCESS", "PARTIAL"]).toContain(run!.status);
     }
 
     const active = await fetchCollectionStatus(api, "northstar");
@@ -309,12 +309,23 @@ test.describe("Issue 276 collector reliability E01–E05", () => {
     const adminOrbitViaAdmin = await listOrbitRepos(adminApi);
     expect(adminOrbitViaAdmin).toEqual([]);
 
+    const northstarRepo = (await listNorthstarRepos(adminApi))[0]!;
     const northstarCollect = await collectRepository(
       adminPage,
       adminApi,
-      (await listNorthstarRepos(adminApi))[0]!.id,
+      northstarRepo.id,
       `e2e-e04-northstar-${Date.now()}`,
     );
+    const sharedRepoAttempt = await outsiderApi.post(
+      `/api/v1/repositories/${northstarRepo.id}/collections`,
+      {
+        headers: {
+          ...(await csrfHeaders(outsiderPage)),
+          "Idempotency-Key": `e2e-e04-same-repo-${Date.now()}`,
+        },
+      },
+    );
+    expect(sharedRepoAttempt.status()).not.toBe(201);
 
     const outsiderCollectAttempt = await outsiderApi.post(
       `/api/v1/repositories/${beacon!.id}/collections`,
@@ -393,11 +404,13 @@ test.describe("Issue 276 collector reliability E01–E05", () => {
     const businessDate = historyBefore.lastCollection?.businessDate;
     expect(businessDate).toBeTruthy();
 
-    await collectRepository(page, api, pulse!.id, `e2e-e05-new-day-${Date.now()}`);
+    const fresh = await collectRepository(page, api, pulse!.id, `e2e-e05-new-day-${Date.now()}`);
+    expect(fresh.requestId).not.toBe(first.requestId);
     await waitForReposTerminal(api, [pulse!.id], { timeoutMs: 240_000 });
+    const freshRequest = await fetchCollectionRequest(api, fresh.requestId);
     const historyAfter = await fetchTrafficHistory(api, pulse!.id);
-    expect(historyAfter.lastCollection?.businessDate).toBe(businessDate);
-    expect(historyAfter.lastCollection?.id).toBeTruthy();
+    expect(freshRequest.businessDate).toBeTruthy();
+    expect(historyAfter.lastCollection?.businessDate).toBe(freshRequest.businessDate);
 
     await mockGitHubLogin(page, "admin2");
     const headers = await csrfHeaders(page);

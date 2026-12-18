@@ -148,7 +148,8 @@ public final class GrowthEventDetections {
               GrowthEventCatalog.SOURCE_GITHUB,
               "description:" + Objects.requireNonNullElse(repository.description(), "")));
     }
-    if (!previous.topicsOrEmpty().equals(repository.topicsOrEmpty())) {
+    if (repository.topics() != null
+        && !previous.topicsOrEmpty().equals(repository.topicsOrEmpty())) {
       events.add(
           new CandidateEvent(
               metadataAt,

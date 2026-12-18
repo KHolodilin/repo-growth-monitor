@@ -24,20 +24,50 @@ public class SearchRankApply {
   public long applySuccess(long targetId, long repositoryId, JobRequest job, Snapshot snapshot) {
     searchRuns.insertIgnore(targetId, repositoryId, job.businessDate());
     long run = searchRuns.find(targetId, job.businessDate()).orElseThrow().id();
+    List<RankedRepository> rankings = publishableRankings(job, snapshot);
     List<SearchResult> rows = new ArrayList<>();
-    for (RankedRepository item : snapshot.rankings())
+    for (RankedRepository item : rankings)
       rows.add(enricher.fromRanking(run, item.position(), item));
     searchResults.replaceAll(run, rows);
     String sort = job.parameters().sort();
     String sortMode = sort == null || sort.isBlank() ? "stars" : sort;
-    searchRuns.markSuccess(
-        run, Math.toIntExact(snapshot.totalResults()), snapshot.trackedPosition(), sortMode);
+    Integer tracked = trackedAfterFilter(snapshot, rankings);
+    searchRuns.markSuccess(run, Math.toIntExact(snapshot.totalResults()), tracked, sortMode);
     boolean enriched = rows.stream().allMatch(row -> row.metadataUpdatedAt() != null);
     searchRuns.markEnrichment(run, enriched ? "SUCCESS" : "PARTIAL");
-    boolean publicRows =
-        job.parameters().publicOnly() && Boolean.TRUE.equals(snapshot.publicScopeVerified());
-    searchRuns.updateSnapshotScope(run, snapshot.observedAt(), publicRows);
+    searchRuns.updateSnapshotScope(
+        run, snapshot.observedAt(), publicScope(job, snapshot, rankings));
     return run;
+  }
+
+  /** Public searches persist only hits whose visibility was verified. */
+  static List<RankedRepository> publishableRankings(JobRequest job, Snapshot snapshot) {
+    if (!job.parameters().publicOnly()) {
+      return snapshot.rankings();
+    }
+    List<RankedRepository> verified = new ArrayList<>();
+    for (RankedRepository item : snapshot.rankings()) {
+      if (item.knownPublic()) {
+        verified.add(item);
+      }
+    }
+    return verified;
+  }
+
+  static boolean publicScope(JobRequest job, Snapshot snapshot, List<RankedRepository> published) {
+    return job.parameters().publicOnly()
+        && Boolean.TRUE.equals(snapshot.publicScopeVerified())
+        && published.size() == snapshot.rankings().size();
+  }
+
+  private static Integer trackedAfterFilter(Snapshot snapshot, List<RankedRepository> published) {
+    if (snapshot.trackedPosition() == null) {
+      return null;
+    }
+    if (published.size() != snapshot.rankings().size()) {
+      return null;
+    }
+    return snapshot.trackedPosition();
   }
 
   @Transactional

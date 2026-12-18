@@ -72,6 +72,13 @@ public final class CollectorAttemptReconciler {
     if (!eligible.test(node)) {
       return new Outcome(true, terminalKnown);
     }
+    if (!posted(attempt)) {
+      // Still in the sender queue. A missing collector job is not a lost ACK.
+      if (!attempt.deadlineAt().isAfter(now)) {
+        return new Outcome(true, terminalKnown);
+      }
+      return new Outcome(false, terminalKnown);
+    }
     try {
       var observed = client.status(node, endpoint, attempt.collectorJobId(), id);
       if (observed.isEmpty()) {
@@ -99,13 +106,20 @@ public final class CollectorAttemptReconciler {
     if (!status.jobId().equals(job) || !status.attemptId().equals(id))
       throw new IllegalStateException("Node status identity mismatch");
     remember.accept(status);
-    if (status.status() == JobState.SUCCEEDED || status.status() == JobState.FAILED) {
-      return applyTerminalOutcome(id, job, node, endpoint, status);
-    }
     if (!attempt.deadlineAt().isAfter(now)) {
+      // A callback that arrives after the attempt deadline is not applied.
       return new Outcome(true, terminalKnown);
     }
+    if (status.status() == JobState.SUCCEEDED
+        || status.status() == JobState.FAILED
+        || status.status() == JobState.CANCELLED) {
+      return applyTerminalOutcome(id, job, node, endpoint, status);
+    }
     return classifyLive(attempt, status, now, terminalKnown);
+  }
+
+  private static boolean posted(ReconciliationAttemptRow attempt) {
+    return "ACKED".equals(attempt.dispatchState());
   }
 
   private Outcome applyTerminalOutcome(
@@ -151,6 +165,8 @@ public final class CollectorAttemptReconciler {
       requireResultIdentity(result.get(), status, job, id);
       ingestion.apply(node, result.get());
       client.confirm(node, endpoint, status.collectorJobId(), result.get().eventId());
+    } else if (status.status() == JobState.CANCELLED) {
+      nodesDb.markCancelledLost(id);
     } else {
       nodesDb.markResultUnavailable(id);
     }
@@ -203,10 +219,12 @@ public final class CollectorAttemptReconciler {
             .sorted(Comparator.comparing(OrchestrationSettings.Node::key))
             .findFirst();
     // Single-node pools (mock stack): re-dispatch to the same collector after in-memory queue loss.
+    // A sole node that is currently down is still the target, so the attempt is queued until it
+    // accepts again instead of staying assigned with nowhere to go.
     var target =
         other.or(() ->
             nodes.nodes().stream()
-                .filter(n -> n.enabled() && n.key().equals(node) && eligible.test(n.key()))
+                .filter(n -> n.enabled() && n.pool().equals(attempt.pool()) && n.key().equals(node))
                 .findFirst());
     target.ifPresent(n -> recovery.reassign(job, id, n.key()));
   }

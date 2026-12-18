@@ -31,6 +31,46 @@ class FairClientClaimTest {
     assertThat(served.stream().filter(d -> d.equals("noisy")).count()).isLessThanOrEqualTo(4);
   }
 
+  @Test
+  void smallClientProgressesWhenTheLargeClientSharesTheCallback() {
+    FairClientClaim fair = new FairClientClaim();
+    List<InMemoryQueuedJob> ready = new ArrayList<>();
+    for (int i = 0; i < 20; i++) {
+      ready.add(authorized(i, "rgm-results", "ctx-large", "pat-large"));
+    }
+    ready.add(authorized(100, "rgm-results", "ctx-small", "pat-small"));
+    List<String> served = new ArrayList<>();
+    for (int i = 0; i < 4; i++) {
+      InMemoryQueuedJob pick = fair.select("METRICS", List.copyOf(ready));
+      served.add(FairClientClaim.clientKey(pick));
+      ready.remove(pick);
+    }
+    assertThat(served).contains("ctx-small/pat-small");
+  }
+
+  private static InMemoryQueuedJob authorized(
+      long id, String destination, String context, String credential) {
+    String payload =
+        "{\"authorization\":{\"context\":\""
+            + context
+            + "\",\"credentialRef\":\""
+            + credential
+            + "\"}}";
+    return new InMemoryQueuedJob(
+        id,
+        UUID.randomUUID(),
+        "rgm",
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        "hash",
+        payload,
+        destination,
+        Instant.parse("2027-01-01T00:00:00Z"),
+        Instant.parse("2026-06-01T12:00:00Z"),
+        payload.length(),
+        WorkQueue.METRICS);
+  }
+
   private static InMemoryQueuedJob job(long id, String destination) {
     return new InMemoryQueuedJob(
         id,

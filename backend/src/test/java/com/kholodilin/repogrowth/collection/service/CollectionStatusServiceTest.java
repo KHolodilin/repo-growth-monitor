@@ -48,6 +48,9 @@ class CollectionStatusServiceTest {
     lenient()
         .when(progress.activeTasks(org.mockito.ArgumentMatchers.anyList()))
         .thenReturn(List.of());
+    lenient()
+        .when(progress.latestFinishedRequests(org.mockito.ArgumentMatchers.anyList()))
+        .thenReturn(List.of());
     Instant now = Instant.parse("2026-11-10T06:00:00Z");
     publicRepo =
         new Repository(
@@ -428,5 +431,57 @@ class CollectionStatusServiceTest {
     var status = service.status(null, Set.of(1L));
     assertThat(status.repositories().getFirst().collectionStatus()).isEqualTo("RUNNING");
     assertThat(status.repositories().getFirst().jobs()).hasSize(1);
+  }
+
+  @Test
+  void newerFinishedRequestReplacesAnOlderSuccessfulRun() {
+    when(repositories.tracked()).thenReturn(List.of(publicRepo));
+    LocalDate yesterday = LocalDate.of(2026, 11, 9);
+    Instant sync = Instant.parse("2026-11-09T05:00:00Z");
+    when(runs.latestPerTrackedRepository())
+        .thenReturn(
+            List.of(
+                new CollectionRun(
+                    9L, 13L, yesterday, CollectionRunStatus.SUCCESS, 1, 1, 0, sync, sync)));
+    when(runs.latestCompletedAt(Set.of(13L))).thenReturn(sync);
+    when(jobs.findByRunIds(List.of(9L))).thenReturn(List.of());
+    when(progress.latestFinishedRequests(org.mockito.ArgumentMatchers.anyList()))
+        .thenReturn(
+            List.of(
+                new com.kholodilin.repogrowth.collection.model.LatestRequestOutcome(
+                    13L, LocalDate.of(2026, 11, 10), "CANCELLED", "LOST_CALLBACK")));
+
+    var status = service.status(null, Set.of(1L));
+
+    assertThat(status.repositories().getFirst().collectionStatus()).isEqualTo("CANCELLED");
+    assertThat(status.repositories().getFirst().jobs().getFirst().errorMessage())
+        .isEqualTo("LOST_CALLBACK");
+  }
+
+  @Test
+  void activeTaskReasonIsVisible() {
+    Instant sync = Instant.parse("2026-11-10T05:00:00Z");
+    LocalDate day = LocalDate.of(2026, 11, 10);
+    when(repositories.tracked()).thenReturn(List.of(publicRepo));
+    when(runs.latestPerTrackedRepository())
+        .thenReturn(
+            List.of(
+                new CollectionRun(9L, 13L, day, CollectionRunStatus.RUNNING, 1, 0, 0, sync, null)));
+    when(runs.latestCompletedAt(Set.of(13L))).thenReturn(sync);
+    when(jobs.findByRunIds(List.of(9L))).thenReturn(List.of());
+    when(requests.activeRequest(13L))
+        .thenReturn(
+            List.of(
+                new com.kholodilin.repogrowth.collection.model.ActiveRequestScheduleRow(99L, day)));
+    when(progress.activeTasks(org.mockito.ArgumentMatchers.anyList()))
+        .thenReturn(
+            List.of(
+                new com.kholodilin.repogrowth.collection.model.AdminCollectionTask(
+                    13L, "STATS", "RETRY", "RATE_LIMIT")));
+
+    var status = service.status(null, Set.of(1L));
+
+    assertThat(status.repositories().getFirst().jobs().getFirst().errorMessage())
+        .isEqualTo("RATE_LIMIT");
   }
 }

@@ -84,7 +84,7 @@ public class GrowthEventApply {
         remote.description(),
         remote.htmlUrl(),
         remote.updatedAt(),
-        remote.topicsOrEmpty(),
+        remote.topicsFetched() ? remote.topicsOrEmpty() : null,
         remote.homepage(),
         Math.toIntExact(remote.stars()),
         Math.toIntExact(remote.forks()));

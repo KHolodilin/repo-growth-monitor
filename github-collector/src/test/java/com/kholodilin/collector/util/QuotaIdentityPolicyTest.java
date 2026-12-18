@@ -56,6 +56,7 @@ class QuotaIdentityPolicyTest {
     assertThat(QuotaIdentityPolicy.kindOf("github:main")).isEqualTo(PrincipalKind.UNKNOWN);
     assertThat(QuotaIdentityPolicy.kindOf("")).isEqualTo(PrincipalKind.UNKNOWN);
     assertThat(QuotaIdentityPolicy.allowsIndependentBudget("github:main")).isTrue();
+    assertThat(QuotaIdentityPolicy.allowsIndependentBudget("github:credential:pat-a")).isFalse();
     assertThat(QuotaIdentityPolicy.allowsIndependentBudget("  ")).isFalse();
   }
 }

@@ -33,7 +33,11 @@ public final class GitHubRequestFailureException extends RuntimeException {
    * status codes never leave the integration layer as raw numbers after this mapping.
    */
   public GitHubSourceException toSemantic() {
-    if ((status == 429 || status == 403) && retryAt != null) {
+    if (status == 429) {
+      return new GitHubRateLimitedException(
+          retryAt != null ? retryAt : Instant.now().plusSeconds(60));
+    }
+    if (status == 403 && retryAt != null) {
       return new GitHubRateLimitedException(retryAt);
     }
     return switch (status) {

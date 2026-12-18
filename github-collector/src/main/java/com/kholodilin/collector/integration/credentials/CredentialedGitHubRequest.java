@@ -83,9 +83,10 @@ public final class CredentialedGitHubRequest {
     } catch (GitHubRequestFailureException
         | GitHubSourceException
         | CredentialUnavailableException
-        | BindingMissingException error) {
-      // A quota deferral or a decided semantic failure must reach the worker unchanged.
-      // Wrapping it as HTTP 0 becomes SOURCE_UNAVAILABLE and spends the technical retry budget.
+        | BindingMissingException
+        | ConditionalGetMustRefetchException error) {
+      // A quota deferral, a decided semantic failure, or a 304 that still needs its own GET must
+      // reach the caller unchanged. Wrapping it as HTTP 0 becomes SOURCE_UNAVAILABLE.
       throw error;
     } catch (RuntimeException error) {
       throw new GitHubRequestFailureException(0);

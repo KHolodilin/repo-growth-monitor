@@ -3,6 +3,7 @@ package com.kholodilin.collector.integration.github;
 import com.kholodilin.collector.configuration.CollectorRestClientConfiguration;
 import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.CredentialUnavailableException;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -69,6 +70,9 @@ public final class GitHubBudgetClient {
     body.put("remaining", permit.remaining);
     body.put("resetAt", permit.reset);
     body.put("retryAt", permit.retry);
+    if (permit.cost != null) {
+      body.put("cost", permit.cost);
+    }
     try {
       post(origin, "report", body, Void.class);
     } catch (RuntimeException unavailable) {
@@ -82,21 +86,59 @@ public final class GitHubBudgetClient {
     }
   }
 
+  /** beginSend outcome. {@code retryAt} is set when the shared budget refuses the send. */
+  public record BeginSendOutcome(boolean allowed, Instant retryAt) {}
+
   /**
-   * Registers transport start under the shared ban generation. Returns {@code false} when a newer
-   * ban voids the held permit (TZ §6.2 beginSend).
+   * Registers transport start under the shared ban generation. A refusal carries the budget's retry
+   * instant so the caller waits instead of spending a technical attempt (TZ §6.2).
    */
-  public boolean beginSend(String origin, UUID permitId) {
+  public BeginSendOutcome beginSend(String origin, UUID permitId) {
+    CredentialSettings.Origin authority = authority(origin);
     try {
-      post(origin, "begin-send", Map.of("permitId", permitId), Void.class);
-      return true;
+      return client
+          .post()
+          .uri(
+              authority.endpoint().toString().replaceAll("/+$", "")
+                  + "/internal/v1/github-budget/begin-send")
+          .headers(h -> h.setBearerAuth(authority.serviceToken()))
+          .contentType(MediaType.APPLICATION_JSON)
+          .body(Map.of("permitId", permitId))
+          .exchange((request, response) -> {
+            byte[] bytes = response.getBody().readAllBytes();
+            if (response.getStatusCode().is2xxSuccessful()) {
+              return new BeginSendOutcome(true, null);
+            }
+            return new BeginSendOutcome(false, retryAt(bytes));
+          });
     } catch (RuntimeException denied) {
       log.warn(
           "GitHub budget begin-send denied origin={} permitId={} reason={}",
           origin,
           permitId,
           denied.toString());
-      return false;
+      return new BeginSendOutcome(false, null);
+    }
+  }
+
+  private Instant retryAt(byte[] bytes) {
+    if (bytes == null || bytes.length == 0) {
+      return null;
+    }
+    try {
+      String text = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+      int marker = text.indexOf("\"retryAt\"");
+      if (marker < 0) {
+        return null;
+      }
+      int quote = text.indexOf('"', text.indexOf(':', marker) + 1);
+      int end = text.indexOf('"', quote + 1);
+      if (quote < 0 || end < 0) {
+        return null;
+      }
+      return Instant.parse(text.substring(quote + 1, end));
+    } catch (RuntimeException ignored) {
+      return null;
     }
   }
 }

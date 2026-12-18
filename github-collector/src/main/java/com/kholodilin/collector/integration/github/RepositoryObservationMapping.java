@@ -87,12 +87,17 @@ public final class RepositoryObservationMapping {
   }
 
   private static List<String> topics(JsonNode remote) {
+    if (!remote.has("topics") || remote.get("topics").isNull()) {
+      return null;
+    }
+    JsonNode values = remote.get("topics");
+    if (!values.isArray()) {
+      return null;
+    }
     List<String> topics = new ArrayList<>();
-    if (remote.has("topics") && remote.get("topics").isArray()) {
-      for (JsonNode topic : remote.get("topics")) {
-        if (topic != null && topic.isString() && !topic.asText().isBlank()) {
-          topics.add(topic.asText().trim());
-        }
+    for (JsonNode topic : values) {
+      if (topic != null && topic.isString() && !topic.asText().isBlank()) {
+        topics.add(topic.asText().trim());
       }
     }
     return topics;

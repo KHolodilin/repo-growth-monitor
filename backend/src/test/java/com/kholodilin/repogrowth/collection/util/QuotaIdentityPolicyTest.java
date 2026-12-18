@@ -24,6 +24,8 @@ class QuotaIdentityPolicyTest {
   void unclassifiedRejected() {
     assertThat(QuotaIdentityPolicy.allowsIndependentBudget(QuotaIdentityPolicy.UNCLASSIFIED))
         .isFalse();
+    assertThat(QuotaIdentityPolicy.allowsIndependentBudget("github:credential:pat-a")).isFalse();
+    assertThat(QuotaIdentityPolicy.allowsIndependentBudget("github:credential:pat-b")).isFalse();
     assertThatThrownBy(() -> QuotaIdentityPolicy.forUser(-1))
         .isInstanceOf(IllegalArgumentException.class);
   }

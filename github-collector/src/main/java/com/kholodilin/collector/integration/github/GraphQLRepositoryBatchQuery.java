@@ -52,8 +52,11 @@ public final class GraphQLRepositoryBatchQuery {
               "databaseId name nameWithOwner description isPrivate visibility defaultBranchRef{name} ")
           .append(
               "primaryLanguage{name} isFork isArchived stargazerCount watchers(first:1){totalCount} ")
-          .append("forkCount issues(states:OPEN){totalCount} url createdAt updatedAt pushedAt ")
-          .append("owner{databaseId login __typename avatarUrl url} homepageUrl licenseInfo{key}}");
+          .append("forkCount issues(states:OPEN){totalCount} ")
+          .append("pullRequests(states:OPEN){totalCount} url createdAt updatedAt pushedAt ")
+          .append("owner{login __typename avatarUrl url ")
+          .append("... on User{databaseId} ... on Organization{databaseId}} ")
+          .append("homepageUrl licenseInfo{key}}");
     }
     body.append('}');
     return query.append(body).toString();

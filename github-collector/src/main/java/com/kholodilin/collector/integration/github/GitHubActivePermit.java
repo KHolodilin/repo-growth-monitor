@@ -15,6 +15,7 @@ final class GitHubActivePermit implements CredentialedGitHubRequest.Permit {
   private final Runnable clear;
   int status;
   Long remaining;
+  Long cost;
   Instant reset, retry;
 
   GitHubActivePermit(

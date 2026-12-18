@@ -28,10 +28,18 @@ class GitHubSourceReaderTest {
   AtomicInteger permits = new AtomicInteger(),
       reports = new AtomicInteger(),
       resolved = new AtomicInteger(),
-      calls = new AtomicInteger();
+      calls = new AtomicInteger(),
+      failAcquires = new AtomicInteger(),
+      beginSends = new AtomicInteger();
+  int denyBeginSendFrom = Integer.MAX_VALUE;
   List<String> resources = new ArrayList<>();
+  List<String> requestIds = new ArrayList<>();
   HttpHandler source;
   GitHubSourceReader reader;
+  GitHubRequestLimiter limiter;
+  GitHubPermitAcquirer acquirer;
+  ConditionalGetExchange conditional;
+  CredentialedGitHubRequest requests;
   JsonMapper json = JsonMapper.builder().build();
   JobRequest job =
       new JobRequest(
@@ -55,9 +63,14 @@ class GitHubSourceReaderTest {
     server.createContext(
         "/internal/v1/github-budget/acquire",
         exchange -> {
-          resources.add(
-              json.readTree(exchange.getRequestBody().readAllBytes()).path("resource").asText());
+          var body = json.readTree(exchange.getRequestBody().readAllBytes());
+          resources.add(body.path("resource").asText());
+          requestIds.add(body.path("requestId").asText());
           permits.incrementAndGet();
+          if (failAcquires.getAndDecrement() > 0) {
+            respond(exchange, 500, "");
+            return;
+          }
           respond(
               exchange,
               200,
@@ -72,7 +85,8 @@ class GitHubSourceReaderTest {
         "/internal/v1/github-budget/begin-send",
         exchange -> {
           exchange.getRequestBody().readAllBytes();
-          respond(exchange, 204, "");
+          int sent = beginSends.incrementAndGet();
+          respond(exchange, sent >= denyBeginSendFrom ? 503 : 204, "");
         });
     server.createContext(
         "/internal/v1/github-budget/report",
@@ -145,14 +159,14 @@ class GitHubSourceReaderTest {
             credentials,
             com.kholodilin.collector.configuration.NoRedirectRestClient.create(
                 credentials.connectTimeout(), credentials.readTimeout()));
-    var acquirer = new GitHubPermitAcquirer(pacer, budget, execution, clock);
-    var limiter = new GitHubRequestLimiter(acquirer, new GitHubRateLimitObserver(clock), budget);
+    acquirer = new GitHubPermitAcquirer(pacer, budget, execution, clock);
+    limiter = new GitHubRequestLimiter(acquirer, new GitHubRateLimitObserver(clock), budget);
     var projector = new GitHubJsonProjector(json);
     var exchange =
         new GitHubResponseExchange(execution, json, projector, limiter, Clock.systemUTC());
     var conditionalCache = new ConditionalGetCache();
-    var conditional = new ConditionalGetExchange(conditionalCache, exchange);
-    var requests = new CredentialedGitHubRequest(cache, limiter);
+    conditional = new ConditionalGetExchange(conditionalCache, exchange);
+    requests = new CredentialedGitHubRequest(cache, limiter);
     reader =
         new GitHubSourceReader(
             execution,
@@ -318,5 +332,100 @@ class GitHubSourceReaderTest {
         "rgm", job, "repository-metrics-batch", "POST", "/graphql", "{\"query\":\"q\"}", false);
     assertThat(calls.get()).isEqualTo(1);
     assertThat(resources).containsExactly("graphql");
+  }
+
+  @Test
+  void eachSearchPageGetsItsOwnRequestId() {
+    source = exchange -> respond(exchange, 200, "{\"items\":[]}");
+    reader.fetch("rgm", job, "search", "GET", "/search/repositories?q=a&page=1", null, false);
+    reader.fetch("rgm", job, "search", "GET", "/search/repositories?q=a&page=2", null, false);
+    assertThat(requestIds).hasSize(2);
+    assertThat(requestIds.get(0)).isNotEqualTo(requestIds.get(1));
+    assertThat(permits).hasValue(2);
+  }
+
+  @Test
+  void transportRetryOfOneAcquireKeepsTheSameRequestId() {
+    failAcquires.set(1);
+    source = exchange -> respond(exchange, 200, "{}");
+    reader.fetch("rgm", job, "repository", "GET", "/repos/owner/repo", null, false);
+    assertThat(requestIds).hasSize(2);
+    assertThat(requestIds.get(0)).isEqualTo(requestIds.get(1));
+    assertThat(calls).hasValue(1);
+  }
+
+  @Test
+  void notModifiedWithoutABodyDoesNotSendTheRefetchWhenBeginSendIsDenied() {
+    denyBeginSendFrom = 2;
+    source = exchange -> respond(exchange, 304, "");
+    assertThatThrownBy(
+            () -> reader.fetch("rgm", job, "repository", "GET", "/repos/owner/repo", null, false))
+        .isInstanceOf(GitHubRateLimitedException.class);
+    assertThat(calls).hasValue(1);
+    assertThat(permits).hasValue(2);
+    assertThat(beginSends).hasValue(2);
+  }
+
+  @Test
+  void public429WithRetryAfterWaitsInsteadOfATechnicalFailure() {
+    source =
+        exchange -> {
+          exchange.getResponseHeaders().set("Retry-After", "30");
+          respond(exchange, 429, "{\"message\":\"slow down\"}");
+        };
+    JobRequest publicJob =
+        new JobRequest(
+            VERSION,
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            TaskType.STATS,
+            new RepositoryTarget("202", "owner", "repo"),
+            LocalDate.now(),
+            1,
+            Parameters.repository(true),
+            "results",
+            Instant.now().plusSeconds(600),
+            new AuthorizationScope("ctx", "main"));
+    GitHubSourceReader anonymous = publicReader(false);
+    GitHubSourceReader bot = publicReader(true);
+    int before = calls.get();
+    assertThatThrownBy(() ->
+            anonymous.fetch(
+                "rgm", publicJob, "repository", "GET", "/repos/owner/repo", null, false))
+        .isInstanceOf(GitHubRateLimitedException.class);
+    assertThatThrownBy(() ->
+            bot.fetch("rgm", publicJob, "repository", "GET", "/repos/owner/repo", null, false))
+        .isInstanceOf(GitHubRateLimitedException.class);
+    assertThat(calls.get() - before).isEqualTo(2);
+  }
+
+  private GitHubSourceReader publicReader(boolean bot) {
+    var access =
+        bot
+            ? new com.kholodilin.collector.model.PublicAccessSettings(
+                true, "bot-token", "github:bot:8800130030", false, "default")
+            : new com.kholodilin.collector.model.PublicAccessSettings(
+                true, null, null, true, "default");
+    var execution =
+        new ExecutionSettings(
+            endpoint,
+            Duration.ofMinutes(1),
+            Duration.ofMillis(250),
+            Duration.ofSeconds(1),
+            5,
+            5,
+            5 * 1024 * 1024,
+            null,
+            access);
+    return new GitHubSourceReader(
+        execution,
+        com.kholodilin.collector.configuration.NoRedirectRestClient.create(
+            execution.requestTimeout(), execution.requestTimeout()),
+        requests,
+        conditional,
+        limiter,
+        acquirer,
+        Clock.systemUTC());
   }
 }

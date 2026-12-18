@@ -3,6 +3,7 @@ package com.kholodilin.collector.service.collection;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.RankedRepository;
 import com.kholodilin.collector.integration.github.AssignedGithubSource;
+import com.kholodilin.collector.integration.github.PublicSearchShare;
 import com.kholodilin.collector.model.CollectionContext;
 import com.kholodilin.collector.model.CollectionDraft;
 import com.kholodilin.collector.model.IncompleteObservationException;
@@ -12,8 +13,12 @@ import com.kholodilin.collector.service.SharedObservationRegistry;
 import com.kholodilin.collector.service.SharedObservationRegistry.Key;
 import com.kholodilin.collector.util.SearchCompleteness;
 import com.kholodilin.collector.util.SearchObservationKey;
-import lombok.RequiredArgsConstructor;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
@@ -28,7 +33,6 @@ import org.springframework.stereotype.Service;
  * <p>Spring {@code @Service} with constructor injection. Does not parse GitHub JSON or build URLs.
  */
 @Service
-@RequiredArgsConstructor
 @Slf4j
 @ConditionalOnProperty(
     name = {
@@ -41,6 +45,27 @@ public final class SearchTaskCollector {
   private final ObservationCheckpoint checkpoint;
   private final AssignedGithubSource github;
   private final SharedObservationRegistry sharedObservations;
+  private final PublicSearchShare publicPages;
+
+  @Autowired
+  public SearchTaskCollector(
+      ObservationCheckpoint checkpoint,
+      AssignedGithubSource github,
+      SharedObservationRegistry sharedObservations,
+      PublicSearchShare publicPages) {
+    this.checkpoint = checkpoint;
+    this.github = github;
+    this.sharedObservations = sharedObservations;
+    this.publicPages = Objects.requireNonNull(publicPages, "publicPages");
+  }
+
+  /** In-process registry only. Cross-collector callers use the four-argument constructor. */
+  public SearchTaskCollector(
+      ObservationCheckpoint checkpoint,
+      AssignedGithubSource github,
+      SharedObservationRegistry sharedObservations) {
+    this(checkpoint, github, sharedObservations, PublicSearchShare.direct());
+  }
 
   /**
    * Fills rankings, total results, tracked position, and public-scope flags on {@code draft} for
@@ -54,12 +79,18 @@ public final class SearchTaskCollector {
     SearchObservation data =
         checkpoint.get(
             context, "search", SearchObservation.class, () -> loadSearch(origin, job, "search"));
-    // Per-consumer position — shared page must not copy another repo's trackedPosition.
-    draft.totalResults = data.totalCount();
-    draft.trackedPosition = data.trackedPosition();
-    if (draft.trackedPosition == null && shouldConfirmAbsence(job)) {
+    // Completeness uses the page GitHub returned. Stripping unverified hits comes afterwards so
+    // a complete page is not mistaken for a truncated one.
+    if (!SearchCompleteness.mayRecordAbsence(data, limit)
+        || (data.trackedPosition() == null && shouldConfirmAbsence(job))) {
       data = confirm(context, origin, job, draft, data, limit);
     }
+    if (job.parameters().publicOnly() && !data.allPublic()) {
+      data = withoutUnverifiedHits(data);
+    }
+    data = withTrackedPosition(data, job.repository().githubId());
+    draft.totalResults = data.totalCount();
+    draft.trackedPosition = data.trackedPosition();
     int rank = 1;
     for (var hit : data.items()) {
       draft.rankings.add(
@@ -88,11 +119,6 @@ public final class SearchTaskCollector {
   }
 
   /**
-   * Whether a missing tracked position warrants a fresh confirmation read. {@code false} means
-   * history already showed absence or position outside the limit; {@code null} keeps the safe
-   * confirmation path for old protocol jobs.
-   */
-  /**
    * Public pages share one scope across credentials. Private reads stay on the repository
    * authorization context so different clients cannot reuse each other's results (TZ §7.3).
    */
@@ -106,6 +132,11 @@ public final class SearchTaskCollector {
     return job.authorization().context() + "/" + job.authorization().credentialRef();
   }
 
+  /**
+   * Whether a missing tracked position warrants a fresh confirmation read. {@code false} means
+   * history already showed absence or position outside the limit; {@code null} keeps the safe
+   * confirmation path for old protocol jobs.
+   */
   static boolean shouldConfirmAbsence(JobRequest job) {
     Boolean previouslyInTop = job.parameters().previouslyInTop();
     return previouslyInTop == null || previouslyInTop;
@@ -163,27 +194,90 @@ public final class SearchTaskCollector {
    * Tracked position is always recomputed for the current repository (TZ §7.3).
    */
   private SearchObservation loadSearch(String origin, JobRequest job, String checkpointKey) {
-    if (sharedObservations == null) {
-      return github.search(origin, job, checkpointKey);
-    }
+    SearchObservation loaded =
+        sharedObservations == null
+            ? github.search(origin, job, checkpointKey)
+            : loadShared(origin, job, checkpointKey);
+    return withTrackedPosition(loaded, job.repository().githubId());
+  }
+
+  /**
+   * A public cache key may hold only a page whose every hit is known public. A private row or a
+   * missing visibility flag stays on the caller and is not offered to the next client.
+   */
+  private SearchObservation loadShared(String origin, JobRequest job, String checkpointKey) {
     String access = accessScope(job);
+    Key key = observationKey(job, checkpointKey, access);
+    if ("public".equals(access)) {
+      return loadPublic(origin, job, checkpointKey, key, access);
+    }
+    return sharedObservations.joinOrLoad(
+        key, SearchObservation.class, () -> github.search(origin, job, checkpointKey));
+  }
+
+  /**
+   * One physical HTTP for a public query across collector processes. The local registry only
+   * shortcuts a second read in this JVM; the shared page store is what stops another node from
+   * calling GitHub.
+   */
+  private SearchObservation loadPublic(
+      String origin, JobRequest job, String checkpointKey, Key key, String access) {
+    Optional<SearchObservation> cached = verifiedPublic(sharedObservations.find(key));
+    if (cached.isPresent()) {
+      return cached.get();
+    }
+    SearchObservation loaded =
+        publicPages.load(
+            origin,
+            pageIdentity(job, checkpointKey, access),
+            () -> github.search(origin, job, checkpointKey));
+    if (!loaded.allPublic()) {
+      sharedObservations.invalidate(key);
+      return loaded;
+    }
+    return sharedObservations.joinOrLoad(key, SearchObservation.class, () -> loaded);
+  }
+
+  private static Key observationKey(JobRequest job, String checkpointKey, String access) {
+    String identity = pageIdentity(job, checkpointKey, access);
+    String generation = "public".equals(access) ? "public" : access;
+    return new Key(
+        checkpointKey.equals("search-confirmation") ? "search-confirmation" : "search",
+        "api.github.com",
+        identity,
+        "search-v1",
+        access,
+        generation,
+        generation);
+  }
+
+  private static String pageIdentity(JobRequest job, String checkpointKey, String access) {
     String identity = SearchObservationKey.of("api.github.com", access, job);
     if ("search-confirmation".equals(checkpointKey)) {
-      identity = identity + "|confirm";
+      return identity + "|confirm";
     }
-    Key key =
-        new Key(
-            checkpointKey.equals("search-confirmation") ? "search-confirmation" : "search",
-            "api.github.com",
-            identity,
-            "search-v1",
-            access,
-            "rv1",
-            "vg1");
-    SearchObservation shared =
-        sharedObservations.joinOrLoad(
-            key, SearchObservation.class, () -> github.search(origin, job, checkpointKey));
-    return withTrackedPosition(shared, job.repository().githubId());
+    return identity;
+  }
+
+  private static Optional<SearchObservation> verifiedPublic(Optional<Object> found) {
+    if (found.isEmpty() || !(found.get() instanceof SearchObservation observation)) {
+      return Optional.empty();
+    }
+    if (!observation.allPublic()) {
+      return Optional.empty();
+    }
+    return Optional.of(observation);
+  }
+
+  /** Drops rows that are private or of unknown visibility so they cannot be stored as ranks. */
+  static SearchObservation withoutUnverifiedHits(SearchObservation data) {
+    List<SearchObservation.Hit> verified = new ArrayList<>();
+    for (SearchObservation.Hit hit : data.items()) {
+      if (hit.knownPublic()) {
+        verified.add(hit);
+      }
+    }
+    return new SearchObservation(data.totalCount(), true, verified, null, false);
   }
 
   static SearchObservation withTrackedPosition(SearchObservation shared, String trackedGithubId) {

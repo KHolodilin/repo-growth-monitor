@@ -49,6 +49,47 @@ public final class LocalGitHubPacer {
     }
   }
 
+  /**
+   * How long a caller should wait after {@link #tryAcquire} returned empty. Uses the bucket's
+   * refill delay, or the configured interval when the concurrency slot is the limit.
+   */
+  public Duration denialWait(String identity, String resource) {
+    requirePace(identity, resource);
+    Duration floor = paceFloor(resource);
+    if (concurrent().availablePermits() == 0) {
+      return floor;
+    }
+    return bucketWait(identity, resource, floor);
+  }
+
+  private static void requirePace(String identity, String resource) {
+    if (identity == null
+        || identity.isBlank()
+        || !Set.of("core", "search", "graphql").contains(resource)) {
+      throw new IllegalArgumentException("Invalid pacing identity/resource");
+    }
+  }
+
+  private Duration paceFloor(String resource) {
+    Duration interval = pacing.interval(resource);
+    if (interval.isZero() || interval.isNegative()) {
+      return Duration.ofMillis(1);
+    }
+    return interval;
+  }
+
+  private Duration bucketWait(String identity, String resource, Duration floor) {
+    Bucket bucket = buckets.getIfPresent(new LocalGitHubPacerKey(identity, resource));
+    if (bucket == null) {
+      return floor;
+    }
+    long nanos = bucket.estimateAbilityToConsume(1).getNanosToWaitForRefill();
+    if (nanos <= 0) {
+      return floor;
+    }
+    return Duration.ofNanos(nanos);
+  }
+
   public Optional<CredentialedGitHubRequest.Permit> tryAcquire(String identity, String resource) {
     if (identity == null
         || identity.isBlank()

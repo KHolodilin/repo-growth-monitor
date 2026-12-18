@@ -156,6 +156,7 @@ class SharedGitHubBudgetAcquireTest {
     assertThat(grant.permitId()).isEqualTo(allowed);
     verify(budgets)
         .updateBudgetAfterGrant(eq(5L), any(), any(), eq(NOW), eq("github:main"), eq("core"));
+    verify(budgets, never()).markResetEstimated(anyString(), anyString());
   }
 
   /** U12 — a future reset does not add to pacing when remaining is above the reserve. */
@@ -210,6 +211,7 @@ class SharedGitHubBudgetAcquireTest {
     assertThat(grant.permitId()).isEqualTo(request);
     verify(budgets)
         .updateBudgetAfterGrant(eq(99L), any(), any(), eq(NOW), eq("github:main"), eq("core"));
+    verify(budgets).markResetEstimated("github:main", "core");
   }
 
   @Test
@@ -287,7 +289,7 @@ class SharedGitHubBudgetAcquireTest {
                 "github:main", "core", 20, NOW.plusSeconds(3600), NOW.minusSeconds(1), null));
     when(budgets.activeLeaseUntil("github:main")).thenReturn(Optional.of(lease));
     assertThat(service.acquire("node-a", acquisition(UUID.randomUUID(), "core")).retryAt())
-        .isEqualTo(lease);
+        .isEqualTo(NOW.plusSeconds(1));
 
     Instant reset = NOW.plusSeconds(120);
     when(budgets.activeLeaseUntil("github:main")).thenReturn(Optional.empty());
@@ -295,6 +297,24 @@ class SharedGitHubBudgetAcquireTest {
         .thenReturn(new BudgetRow("github:main", "core", 5, reset, NOW.minusSeconds(1), null));
     assertThat(service.acquire("node-a", acquisition(UUID.randomUUID(), "core")).retryAt())
         .isEqualTo(reset);
+  }
+
+  @Test
+  void graphqlUsesItsOwnCeilingAndPointCost() {
+    UUID request = UUID.randomUUID();
+    when(budgets.findPermit(request)).thenReturn(Optional.empty());
+    when(budgets.lockBudget("github:main", "graphql"))
+        .thenReturn(
+            new BudgetRow(
+                "github:main", "graphql", 4000, NOW.plusSeconds(3600), NOW.minusSeconds(1), null));
+    when(budgets.activeLeaseUntil("github:main")).thenReturn(Optional.empty());
+
+    var grant = service.acquire("node-a", acquisition(request, "graphql"));
+
+    assertThat(grant.permitId()).isEqualTo(request);
+    verify(budgets).ensureBudgetRow(eq("github:main"), eq("graphql"), eq(5000L), any(), eq(NOW));
+    verify(budgets)
+        .updateBudgetAfterGrant(eq(3999L), any(), any(), eq(NOW), eq("github:main"), eq("graphql"));
   }
 
   private double decisions(String resource, String decision) {

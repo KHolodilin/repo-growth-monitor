@@ -253,6 +253,58 @@ class GraphQLRepositoryBatchCoordinatorTest {
         .contains("legacy");
   }
 
+  @Test
+  void pathlessSharedErrorDoesNotFanOutToRest() {
+    GraphQLRepositoryBatchClient batch = mock(GraphQLRepositoryBatchClient.class);
+    AssignedGithubClient rest = mock(AssignedGithubClient.class);
+    when(batch.fetchOutcome(eq("rgm"), any(JobRequest.class), anyList()))
+        .thenReturn(
+            new GraphQLRepositoryBatchClient.BatchOutcome(
+                Map.of(), Map.of(), "Something went wrong"));
+    coordinator = new GraphQLRepositoryBatchCoordinator(batch, rest, Duration.ofMillis(10), true);
+    assertThatThrownBy(() -> coordinator.repository("rgm", job("a", "one")))
+        .isInstanceOf(com.kholodilin.collector.model.GitHubPermissionDeniedException.class);
+    verify(rest, never()).repository(anyString(), any());
+  }
+
+  @Test
+  void secondEnqueueDuringHttpIsNotDropped() throws Exception {
+    GraphQLRepositoryBatchClient batch = mock(GraphQLRepositoryBatchClient.class);
+    AssignedGithubClient rest = mock(AssignedGithubClient.class);
+    CountDownLatch inHttp = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    AtomicInteger fetches = new AtomicInteger();
+    when(batch.fetchOutcome(eq("rgm"), any(JobRequest.class), anyList()))
+        .thenAnswer(inv -> {
+          int n = fetches.incrementAndGet();
+          if (n == 1) {
+            inHttp.countDown();
+            assertThat(release.await(3, TimeUnit.SECONDS)).isTrue();
+          }
+          @SuppressWarnings("unchecked")
+          List<GraphQLRepositoryBatchQuery.Target> targets = inv.getArgument(2);
+          java.util.LinkedHashMap<String, RepositoryObservation> out =
+              new java.util.LinkedHashMap<>();
+          for (GraphQLRepositoryBatchQuery.Target target : targets) {
+            out.put(target.alias(), observation(target.owner() + "/" + target.name(), 1L));
+          }
+          return new GraphQLRepositoryBatchClient.BatchOutcome(Map.copyOf(out), Map.of());
+        });
+    coordinator = new GraphQLRepositoryBatchCoordinator(batch, rest, Duration.ofMillis(15), true);
+    ExecutorService pool = Executors.newFixedThreadPool(2);
+    Future<RepositoryObservation> first =
+        pool.submit(() -> coordinator.repository("rgm", job("a", "one")));
+    assertThat(inHttp.await(3, TimeUnit.SECONDS)).isTrue();
+    Future<RepositoryObservation> second =
+        pool.submit(() -> coordinator.repository("rgm", job("b", "two")));
+    release.countDown();
+    assertThat(first.get(5, TimeUnit.SECONDS).fullName()).isEqualTo("a/one");
+    assertThat(second.get(5, TimeUnit.SECONDS).fullName()).isEqualTo("b/two");
+    assertThat(fetches.get()).isGreaterThanOrEqualTo(2);
+    verify(rest, never()).repository(anyString(), any());
+    pool.shutdownNow();
+  }
+
   private static JobRequest job(String owner, String name) {
     return job(owner, name, new AuthorizationScope("ctx", "cred"));
   }

@@ -7,6 +7,7 @@ import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
 import com.kholodilin.repogrowth.common.util.SqlTime;
 import java.time.*;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -43,9 +44,17 @@ public class DispatchRepository {
             AND d.state='SENDING' AND d.locked_until<=clock_timestamp()
           ORDER BY d.next_attempt_at,d.id LIMIT 1 FOR UPDATE OF d SKIP LOCKED
           """;
+
+  /**
+   * One claim in this many looks at an expired {@code SENDING} row first. A continuous READY queue
+   * must not hide a lost sender until the job deadline.
+   */
+  static final int EXPIRED_SEND_EVERY = 8;
+
   private final JdbcTemplate jdbc;
   private final TransactionTemplate tx;
   private final JsonMapper json;
+  private final AtomicInteger claimTicks = new AtomicInteger();
 
   public Optional<DispatchClaim> claim(String owner, Duration lease) {
     if (owner == null || owner.isBlank() || owner.length() > 128)
@@ -54,11 +63,10 @@ public class DispatchRepository {
     if (lease.isZero() || lease.isNegative())
       throw new IllegalArgumentException("Dispatch lease must be positive");
     return tx.execute(status -> {
-      var ids = jdbc.queryForList(DUE_CLAIM, Long.class);
+      boolean recoverSend = claimTicks.incrementAndGet() % EXPIRED_SEND_EVERY == 0;
+      var ids = jdbc.queryForList(recoverSend ? EXPIRED_SEND_CLAIM : DUE_CLAIM, Long.class);
       if (ids.isEmpty()) {
-        // Expired sends are rare. Keeping them out of the hot claim lets PostgreSQL
-        // stop at the first due row of collector_dispatch_due instead of sorting the queue.
-        ids = jdbc.queryForList(EXPIRED_SEND_CLAIM, Long.class);
+        ids = jdbc.queryForList(recoverSend ? DUE_CLAIM : EXPIRED_SEND_CLAIM, Long.class);
       }
       if (ids.isEmpty()) return Optional.empty();
       long id = ids.getFirst();

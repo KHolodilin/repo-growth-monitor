@@ -23,7 +23,7 @@ class SemanticFailureTest {
     "403,GitHubPermissionDeniedException",
     "404,GitHubNotFoundException",
     "413,GitHubResponseTooLargeException",
-    "429,GitHubSourceUnavailableException",
+    "429,GitHubRateLimitedException",
     "500,GitHubSourceUnavailableException",
     "0,GitHubSourceUnavailableException"
   })

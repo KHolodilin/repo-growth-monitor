@@ -6,6 +6,7 @@ import com.kholodilin.repogrowth.collection.model.AdminCollectionTask;
 import com.kholodilin.repogrowth.collection.model.CollectionJob;
 import com.kholodilin.repogrowth.collection.model.CollectionRun;
 import com.kholodilin.repogrowth.collection.model.CollectionRunStatus;
+import com.kholodilin.repogrowth.collection.model.LatestRequestOutcome;
 import com.kholodilin.repogrowth.collection.repository.AdminCollectionProgressJdbcRepository;
 import com.kholodilin.repogrowth.collection.repository.CollectionJobJdbcRepository;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequests;
@@ -69,10 +70,15 @@ public class CollectionStatusService {
             .collect(
                 Collectors.groupingBy(
                     AdminCollectionTask::repositoryId, LinkedHashMap::new, Collectors.toList()));
+    Map<Long, LatestRequestOutcome> finishedByRepo =
+        progress.latestFinishedRequests(List.copyOf(repositoryIds)).stream()
+            .collect(
+                Collectors.toMap(
+                    LatestRequestOutcome::repositoryId, row -> row, (left, right) -> left));
     Instant lastSync = runs.latestCompletedAt(repositoryIds);
     List<RepositoryStatus> rows = new ArrayList<>();
     for (Repository repository : tracked) {
-      rows.add(row(repository, runByRepo, jobsByRun, activeByRepo));
+      rows.add(row(repository, runByRepo, jobsByRun, activeByRepo, finishedByRepo));
     }
     return new CollectionStatusResponse(lastSync, rows);
   }
@@ -95,10 +101,25 @@ public class CollectionStatusService {
       Repository repository,
       Map<Long, CollectionRun> runByRepo,
       Map<Long, List<CollectionJob>> jobsByRun,
-      Map<Long, List<AdminCollectionTask>> activeByRepo) {
+      Map<Long, List<AdminCollectionTask>> activeByRepo,
+      Map<Long, LatestRequestOutcome> finishedByRepo) {
     CollectionRun run = runByRepo.get(repository.id());
     boolean active = !requests.activeRequest(repository.id()).isEmpty();
     List<AdminCollectionTask> activeTasks = activeByRepo.getOrDefault(repository.id(), List.of());
+    LatestRequestOutcome finished = finishedByRepo.get(repository.id());
+    if (!active && replacesRun(run, finished)) {
+      String status = requestStatus(finished.state());
+      String reason =
+          finished.reason() == null || finished.reason().isBlank()
+              ? finished.state()
+              : finished.reason();
+      return new RepositoryStatus(
+          repository.id(),
+          repository.fullName(),
+          status,
+          List.of(new JobStatus("REQUEST", status, reason)),
+          new ProgressSplit(0, 0, 0, 0));
+    }
     List<JobStatus> jobStatuses =
         active && !activeTasks.isEmpty()
             ? mapActiveTasks(activeTasks)
@@ -111,14 +132,40 @@ public class CollectionStatusService {
         progressSplit(activeTasks));
   }
 
+  private static boolean replacesRun(CollectionRun run, LatestRequestOutcome finished) {
+    if (finished == null || finished.businessDate() == null) {
+      return false;
+    }
+    if (run == null || finished.businessDate().isAfter(run.businessDate())) {
+      return true;
+    }
+    return finished.businessDate().equals(run.businessDate())
+        && ("FAILED".equals(finished.state()) || "CANCELLED".equals(finished.state()))
+        && run.status() == CollectionRunStatus.SUCCESS;
+  }
+
+  private static String requestStatus(String state) {
+    if ("SUCCEEDED".equals(state)) {
+      return "SUCCESS";
+    }
+    return state == null ? "FAILED" : state;
+  }
+
   private static List<JobStatus> mapActiveTasks(List<AdminCollectionTask> activeTasks) {
     return activeTasks.stream()
         .map(task ->
             new JobStatus(
                 AdminCollectionJobMapping.jobType(task.taskType()),
                 AdminCollectionJobMapping.status(task.state()),
-                null))
+                reasonFor(task)))
         .toList();
+  }
+
+  private static String reasonFor(AdminCollectionTask task) {
+    if (task.reason() != null && !task.reason().isBlank()) {
+      return task.reason();
+    }
+    return task.state();
   }
 
   private static String collectionStatus(

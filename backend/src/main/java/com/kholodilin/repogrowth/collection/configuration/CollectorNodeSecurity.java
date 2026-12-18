@@ -38,6 +38,9 @@ public class CollectorNodeSecurity {
             "/internal/v1/github-budget/acquire",
             "/internal/v1/github-budget/begin-send",
             "/internal/v1/github-budget/report",
+            "/internal/v1/public-pages/claim",
+            "/internal/v1/public-pages/complete",
+            "/internal/v1/public-pages/release",
             "/internal/v1/collector-results")
         .csrf(c -> c.disable())
         .requestCache(c -> c.disable())

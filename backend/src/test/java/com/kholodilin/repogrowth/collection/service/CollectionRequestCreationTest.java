@@ -238,6 +238,70 @@ class CollectionRequestCreationTest {
   }
 
   @Test
+  void nextDayLeavesQueuedWorkOnTheLiveRequest() {
+    stubRepository();
+    UUID publicId = UUID.randomUUID();
+    ExistingCollectionRequest existing = existingRow(99L, publicId, DATE, "manual", "ACTIVE");
+    when(requests.existingRequest(REPOSITORY_ID, "manual")).thenReturn(Optional.of(existing));
+    when(requests.hasLiveInFlightWork(99L)).thenReturn(true);
+    when(requests.lockRequestState(99L)).thenReturn("ACTIVE");
+    when(requests.latestTask(anyLong(), anyString(), anyString()))
+        .thenReturn(Optional.of(new LatestCollectionTask(5L, "ACCEPTED", UUID.randomUUID(), null)));
+    when(requests.taskPublicIds(99L)).thenReturn(List.of(publicId));
+
+    Created created = creation.create(REPOSITORY_ID, DATE.plusDays(1), "manual", false, null, null);
+
+    assertThat(created.coalesced()).isTrue();
+    assertThat(created.requestId()).isEqualTo(publicId);
+    verify(requests, never()).cancelTask(anyLong());
+    verify(requests, never()).forceCancelRequest(anyLong());
+    verify(requests, never())
+        .insertTask(
+            any(),
+            anyLong(),
+            anyLong(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyLong(),
+            any());
+  }
+
+  @Test
+  void nextDaySupersedesAnIdleRequest() {
+    stubRepository();
+    UUID publicId = UUID.randomUUID();
+    ExistingCollectionRequest existing = existingRow(99L, publicId, DATE, "manual", "ACTIVE");
+    when(requests.existingRequest(REPOSITORY_ID, "manual")).thenReturn(Optional.of(existing));
+    when(requests.hasLiveInFlightWork(99L)).thenReturn(false);
+    when(requests.lockRequestState(99L)).thenReturn("ACTIVE");
+    when(requests.openTasksForRequest(99L)).thenReturn(List.of());
+    when(requests.upsertCollectorNode(anyString(), anyString(), anyString())).thenReturn(7L);
+    when(requests.insertRepositoryRequest(
+            any(), eq(REPOSITORY_ID), anyString(), anyString(), eq(DATE.plusDays(1))))
+        .thenReturn(100L);
+    when(requests.insertTask(
+            any(),
+            eq(100L),
+            eq(REPOSITORY_ID),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyLong(),
+            any()))
+        .thenReturn(101L);
+    when(requests.taskPublicIds(100L)).thenReturn(List.of(UUID.randomUUID()));
+
+    Created created = creation.create(REPOSITORY_ID, DATE.plusDays(1), "manual", false, null, null);
+
+    assertThat(created.coalesced()).isFalse();
+    verify(requests).forceCancelRequest(99L);
+    verify(requests, never()).cancelTask(anyLong());
+  }
+
+  @Test
   void createDoesNotCoalesceOntoExpiredActiveShell() {
     stubRepository();
     UUID stalePublicId = UUID.randomUUID();

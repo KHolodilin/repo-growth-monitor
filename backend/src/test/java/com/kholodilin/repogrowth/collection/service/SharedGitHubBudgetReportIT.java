@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.kholodilin.repogrowth.collection.repository.GitHubBudgetJdbcRepository;
 import com.kholodilin.repogrowth.collection.service.SharedGitHubBudget.Report;
 import com.kholodilin.repogrowth.support.AbstractPostgresTest;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -68,5 +69,45 @@ class SharedGitHubBudgetReportIT extends AbstractPostgresTest {
                 Long.class,
                 IDENTITY))
         .isEqualTo(40L);
+  }
+
+  @Test
+  void firstFutureHeaderReplacesTheLocalEstimateAndLaterOnesOnlyExtend() {
+    Instant observed = Instant.now().plusSeconds(180);
+    reportReset(observed);
+    assertThat(storedReset()).isBetween(observed.minusSeconds(2), observed.plusSeconds(2));
+    assertThat(resetObserved()).isTrue();
+
+    Instant earlier = Instant.now().plusSeconds(30);
+    reportReset(earlier);
+    assertThat(storedReset()).isAfter(earlier.plusSeconds(60));
+
+    Instant later = Instant.now().plusSeconds(400);
+    reportReset(later);
+    assertThat(storedReset()).isBetween(later.minusSeconds(2), later.plusSeconds(2));
+  }
+
+  private void reportReset(Instant resetAt) {
+    UUID permit = UUID.randomUUID();
+    budgets.insertPermit(
+        permit, IDENTITY, NODE, UUID.randomUUID(), "core", Instant.now().plusSeconds(60));
+    assertThat(budget.report(NODE, new Report(permit, 200, 40L, resetAt, null))).isTrue();
+  }
+
+  private Instant storedReset() {
+    Timestamp stored =
+        jdbc.queryForObject(
+            "SELECT reset_at FROM github_budget WHERE identity_key=? AND resource='core'",
+            Timestamp.class,
+            IDENTITY);
+    return stored.toInstant();
+  }
+
+  private boolean resetObserved() {
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            "SELECT reset_observed FROM github_budget WHERE identity_key=? AND resource='core'",
+            Boolean.class,
+            IDENTITY));
   }
 }

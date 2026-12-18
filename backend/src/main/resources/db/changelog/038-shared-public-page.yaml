@@ -1,0 +1,21 @@
+databaseChangeLog:
+  - changeSet:
+      id: 038-shared-public-page
+      author: issue-276
+      comment: One physical public search or topic page across collector processes
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE IF NOT EXISTS shared_public_page (
+                observation_key TEXT PRIMARY KEY,
+                state VARCHAR(16) NOT NULL,
+                owner_node VARCHAR(128),
+                payload TEXT,
+                claim_until TIMESTAMPTZ,
+                expires_at TIMESTAMPTZ,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+                CONSTRAINT shared_public_page_state CHECK (state IN ('open', 'ready'))
+              );
+      rollback:
+        - sql:
+            sql: DROP TABLE IF EXISTS shared_public_page;

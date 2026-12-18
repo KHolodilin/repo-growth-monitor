@@ -28,7 +28,7 @@ public record RepositoryObservation(
     String homepage,
     String licenseKey) {
   public RepositoryObservation {
-    topics = topics == null ? List.of() : List.copyOf(topics);
+    topics = topics == null ? null : List.copyOf(topics);
   }
 
   public record OwnerObservation(

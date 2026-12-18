@@ -6,11 +6,13 @@ import com.kholodilin.collector.model.BindingMissingException;
 import com.kholodilin.collector.model.CredentialUnavailableException;
 import com.kholodilin.collector.model.GitHubBudgetGrant;
 import com.kholodilin.collector.model.GitHubQuotaKey;
+import com.kholodilin.collector.model.GitHubRateLimitedException;
 import com.kholodilin.collector.model.GitHubRequestFailureException;
 import com.kholodilin.collector.model.GitHubRequestScope;
 import com.kholodilin.collector.model.WorkQueue;
 import com.kholodilin.collector.util.HttpSlotFairScheduler;
 import com.kholodilin.collector.util.WorkQueueContext;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -67,11 +69,9 @@ public final class GitHubRequestLimiter implements CredentialedGitHubRequest.Req
       throw new IllegalStateException("Nested GitHub request scopes are forbidden");
     }
     scope.set(new GitHubRequestScope(origin, job, resource));
-    acquirer.beginScope();
     try {
       return work.get();
     } finally {
-      acquirer.endScope();
       scope.remove();
     }
   }
@@ -129,6 +129,14 @@ public final class GitHubRequestLimiter implements CredentialedGitHubRequest.Req
     observer.observe(current.resource(), permit, status, headers);
   }
 
+  /** Records the GraphQL point cost observed on this physical call. */
+  public void noteCost(Long cost) {
+    GitHubActivePermit permit = active.get();
+    if (permit != null && cost != null && cost > 0) {
+      permit.cost = cost;
+    }
+  }
+
   private void assertIdle() {
     if (active.get() != null) {
       log.error("GitHub permit acquire denied: nested permit while another is active");
@@ -151,10 +159,11 @@ public final class GitHubRequestLimiter implements CredentialedGitHubRequest.Req
       GitHubBudgetGrant grant, CredentialedGitHubRequest.Permit local) {
     String origin = requireScope().origin();
     // TZ §6.2 — atomic beginSend immediately before transport; a newer ban voids the grant.
-    if (!budget.beginSend(origin, grant.permitId())) {
+    GitHubBudgetClient.BeginSendOutcome decision = budget.beginSend(origin, grant.permitId());
+    if (!decision.allowed()) {
       local.close();
-      throw new GitHubRequestFailureException(
-          org.springframework.http.HttpStatus.TOO_MANY_REQUESTS.value());
+      Instant when = decision.retryAt() != null ? decision.retryAt() : Instant.now().plusSeconds(1);
+      throw new GitHubRateLimitedException(when);
     }
     GitHubActivePermit permit =
         new GitHubActivePermit(

@@ -70,4 +70,61 @@ class SharedGitHubBudgetBeginSendIT extends AbstractPostgresTest {
     budgets.insertPermit(second, IDENTITY, NODE, UUID.randomUUID(), "core", lease, 0L);
     assertThat(shared.beginSend(NODE, second)).isFalse();
   }
+
+  @Test
+  void oneInFlightSearchPausesEveryIdentityUntilTheReset() {
+    Instant lease = Instant.now().plusSeconds(300);
+    Instant reset = Instant.now().plusSeconds(180);
+    insertSearchBudget(IDENTITY, 100, reset);
+    insertSearchBudget("github:user:search-other", 100, reset);
+    insertSearchBudget("github:user:search-core", 100, reset);
+    jdbc.update(
+        """
+        INSERT INTO github_budget(
+          identity_key, resource, remaining, reset_at, next_request_at, cooldown_until, ban_generation)
+        VALUES ('github:user:search-core', 'core', 100, ?, ?, NULL, 0)
+        """,
+        java.sql.Timestamp.from(reset),
+        java.sql.Timestamp.from(Instant.now()));
+    UUID first = UUID.randomUUID();
+    UUID second = UUID.randomUUID();
+    budgets.insertPermit(first, IDENTITY, NODE, UUID.randomUUID(), "search", lease, 0L);
+    budgets.insertPermit(
+        second, "github:user:search-other", NODE, UUID.randomUUID(), "search", lease, 0L);
+
+    assertThat(shared.beginSend(NODE, first)).isTrue();
+    assertThat(shared.beginSend(NODE, second)).isFalse();
+    Integer parked =
+        jdbc.queryForObject(
+            "SELECT count(*) FROM github_request_permit WHERE permit_id = ?",
+            Integer.class,
+            second);
+    assertThat(parked).isZero();
+
+    assertThat(shared.report(NODE, new SharedGitHubBudget.Report(first, 403, 0L, reset, null)))
+        .isTrue();
+    UUID third = UUID.randomUUID();
+    budgets.insertPermit(
+        third, "github:user:search-other", NODE, UUID.randomUUID(), "search", lease, 0L);
+    assertThat(shared.beginSend(NODE, third)).isFalse();
+
+    UUID core = UUID.randomUUID();
+    budgets.insertPermit(
+        core, "github:user:search-core", NODE, UUID.randomUUID(), "core", lease, 0L);
+    assertThat(shared.beginSend(NODE, core)).isTrue();
+  }
+
+  private void insertSearchBudget(String identity, int remaining, Instant reset) {
+    jdbc.update("DELETE FROM github_budget WHERE identity_key = ?", identity);
+    jdbc.update(
+        """
+        INSERT INTO github_budget(
+          identity_key, resource, remaining, reset_at, next_request_at, cooldown_until, ban_generation)
+        VALUES (?, 'search', ?, ?, ?, NULL, 0)
+        """,
+        identity,
+        remaining,
+        java.sql.Timestamp.from(reset),
+        java.sql.Timestamp.from(Instant.now()));
+  }
 }

@@ -81,6 +81,12 @@ public interface CredentialVault {
 
   AuthorizationScope scope(long repositoryId);
 
+  /**
+   * Active binding for a repository, or empty when none is bound. Does not create a binding. Used
+   * to refuse a search or topic write when the credential changed after the fetch.
+   */
+  Optional<AuthorizationScope> activeBinding(long repositoryId);
+
   AuthorizationScope discoveryScope(String ref);
 
   CredentialLease resolve(String node, CredentialRequest request);

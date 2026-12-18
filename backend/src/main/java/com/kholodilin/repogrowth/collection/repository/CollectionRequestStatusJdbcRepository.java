@@ -23,6 +23,7 @@ public class CollectionRequestStatusJdbcRepository {
     return namedJdbc.queryForList(
         """
         SELECT request.public_id::text AS "requestId", request.state,
+               request.business_date::text AS "businessDate",
                request.created_at AS "createdAt", request.completed_at AS "completedAt"
         FROM collection_request request
         LEFT JOIN repository repo ON repo.id = request.repository_id

@@ -124,7 +124,10 @@ public class CollectorExecutionConfiguration {
     return github.retrySettings();
   }
 
-  /** Process-local shared observation leases for compatible concurrent reads (TZ §7.1). */
+  /**
+   * Process-local observation leases (TZ §7.1). Public search and topic pages also coalesce through
+   * the backend page store, because this map is not visible to other collectors.
+   */
   @Bean
   SharedObservationRegistry sharedObservationRegistry(Clock clock) {
     return new SharedObservationRegistry(clock, Duration.ofSeconds(30));

@@ -32,10 +32,18 @@ import tools.jackson.databind.json.JsonMapper;
 public final class GraphQLRepositoryBatchClient {
   /** Successful observations plus per-alias GraphQL error messages from one physical POST. */
   public record BatchOutcome(
-      Map<String, RepositoryObservation> observations, Map<String, String> errorsByAlias) {
+      Map<String, RepositoryObservation> observations,
+      Map<String, String> errorsByAlias,
+      String sharedError) {
+    public BatchOutcome(
+        Map<String, RepositoryObservation> observations, Map<String, String> errorsByAlias) {
+      this(observations, errorsByAlias, null);
+    }
+
     public BatchOutcome {
       observations = Map.copyOf(Objects.requireNonNull(observations, "observations"));
       errorsByAlias = Map.copyOf(Objects.requireNonNull(errorsByAlias, "errorsByAlias"));
+      sharedError = sharedError == null || sharedError.isBlank() ? null : sharedError;
     }
   }
 
@@ -69,6 +77,10 @@ public final class GraphQLRepositoryBatchClient {
             "/graphql",
             json.writeValueAsString(body),
             false);
+    String shared = GraphQLRepositoryBatchMapper.sharedPathlessError(response);
+    if (shared != null) {
+      return new BatchOutcome(Map.of(), Map.of(), shared);
+    }
     Map<String, RepositoryObservation> mapped = GraphQLRepositoryBatchMapper.map(response, targets);
     Map<String, String> errors = GraphQLRepositoryBatchMapper.errorsByAlias(response);
     Map<String, RepositoryObservation> out = new LinkedHashMap<>(mapped);

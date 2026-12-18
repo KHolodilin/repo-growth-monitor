@@ -60,15 +60,22 @@ public class CredentialVaultService implements CredentialVault {
   }
 
   /**
-   * B2 / TZ §6.1 — never leave credentials on {@code github:unclassified}. Until the real GitHub
-   * principal is known, use a vault-ref-scoped key so budgets stay accountable. Kept inside
-   * credentials (no dependency on collection) to preserve the module DAG.
+   * B2 / TZ §6.1 — an unknown owner, an old {@code github:credential:*} row and a rotation stay on
+   * {@code github:unclassified}. Two PATs of one user share the real {@code github:user:*} key and
+   * never receive a second budget named after the vault ref.
    */
   static String classifyQuotaIdentity(String ref, String identity) {
-    if (identity != null && !identity.isBlank() && !"github:unclassified".equals(identity)) {
-      return identity;
+    if (ref == null || ref.isBlank() || !isSharedPrincipal(identity)) {
+      return "github:unclassified";
     }
-    return "github:credential:" + ref;
+    return identity;
+  }
+
+  private static boolean isSharedPrincipal(String identity) {
+    return identity != null
+        && !identity.isBlank()
+        && !"github:unclassified".equals(identity)
+        && !identity.startsWith("github:credential:");
   }
 
   @Override
@@ -337,6 +344,14 @@ public class CredentialVaultService implements CredentialVault {
 
   @org.springframework.beans.factory.annotation.Value("${rgm.credentials.default-ref:}")
   private String defaultRef = "";
+
+  @Override
+  public Optional<AuthorizationScope> activeBinding(long repositoryId) {
+    return tx.execute(status ->
+        credentials.activeRepositoryBinding(repositoryId).stream()
+            .findFirst()
+            .map(row -> new AuthorizationScope(row.authorizationContext().toString(), row.ref())));
+  }
 
   @Override
   public AuthorizationScope scope(long repositoryId) {

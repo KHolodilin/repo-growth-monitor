@@ -13,6 +13,7 @@ import com.kholodilin.repogrowth.collection.util.CollectorResultValidator;
 import com.kholodilin.repogrowth.common.api.*;
 import com.kholodilin.repogrowth.common.util.ScopedIdempotency;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -39,6 +40,7 @@ public class CollectorResultIngestion {
 
   private final CollectorHistoryApplier history;
   private final JsonMapper json;
+  private final Clock clock;
 
   public Applied apply(String node, ResultDelivery result) {
     if (json.writeValueAsString(result).getBytes(StandardCharsets.UTF_8).length > 5 * 1024 * 1024)
@@ -102,8 +104,10 @@ public class CollectorResultIngestion {
     if (!receipts.isEmpty()) {
       return replay(receipts.getFirst(), result, hash);
     }
+    boolean pastDeadline = job.deadlineAt() != null && !job.deadlineAt().isAfter(clock.instant());
     boolean current =
-        result.attemptId().equals(task.currentAttemptId())
+        !pastDeadline
+            && result.attemptId().equals(task.currentAttemptId())
             && OrchestrationStates.OPEN_TASK.contains(task.state());
     String outcome = current ? "APPLIED" : "IGNORED";
     if (current) {

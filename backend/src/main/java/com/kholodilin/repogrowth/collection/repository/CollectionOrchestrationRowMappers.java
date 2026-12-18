@@ -64,7 +64,8 @@ final class CollectionOrchestrationRowMappers {
               rs.getString("pool"),
               rs.getString("endpoint"),
               SqlTime.instant(rs.getTimestamp("deadline_at")),
-              rs.getString("last_collector_state"));
+              rs.getString("last_collector_state"),
+              rs.getString("dispatch_state"));
 
   static final RowMapper<RecoveryActiveTaskRow> RECOVERY_ACTIVE_TASK =
       (rs, rowNum) ->

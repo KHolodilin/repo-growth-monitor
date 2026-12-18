@@ -60,12 +60,15 @@ public final class QuotaIdentityPolicy {
   }
 
   /**
-   * New sends must not invent a budget under unclassified. Verified legacy vault keys that are not
-   * yet rewritten to the canonical {@code github:user|installation|anonymous:*} form may still
-   * share a durable budget; blank / unclassified may not.
+   * New sends must not invent a budget under unclassified or {@code github:credential:*}. Two PATs
+   * of one user share {@code github:user:*}. Verified legacy vault keys that are not credential
+   * refs may still share a durable budget.
    */
   public static boolean allowsIndependentBudget(String identity) {
-    return identity != null && !identity.isBlank() && !UNCLASSIFIED.equals(identity);
+    if (identity == null || identity.isBlank() || UNCLASSIFIED.equals(identity)) {
+      return false;
+    }
+    return !identity.startsWith("github:credential:");
   }
 
   private static void requirePositive(long id) {

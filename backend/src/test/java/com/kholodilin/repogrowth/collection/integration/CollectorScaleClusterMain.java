@@ -151,8 +151,12 @@ public final class CollectorScaleClusterMain {
       control(opt, "ban-search");
       control(opt, "arm");
       int coreAtBan = stats(opt).core;
+      int refusedBefore = stats(opt).searchRefused;
       collectAll(opt, List.of(repos.get(1)));
-      Thread.sleep(20_000);
+      long banWindow = System.nanoTime() + Duration.ofMinutes(3).toNanos();
+      while (System.nanoTime() < banWindow && stats(opt).searchRefused <= refusedBefore) {
+        Thread.sleep(1_000);
+      }
       JournalStats after = stats(opt);
       out.put("searchBanViolations", after.searchBanViolations);
       out.put("coreDuringBan", after.core - coreAtBan);
@@ -187,6 +191,11 @@ public final class CollectorScaleClusterMain {
       if (stable >= 5) {
         control(opt, "arm");
         Thread.sleep(20_000);
+        control(opt, "reset-a03");
+        long resume = System.nanoTime() + Duration.ofMinutes(4).toNanos();
+        while (System.nanoTime() < resume && stats(opt).a03Resumed < 1) {
+          Thread.sleep(1_000);
+        }
       }
     } else if ("LT-04".equals(scenario)) {
       int searchBefore = stats(opt).search;
@@ -252,9 +261,6 @@ public final class CollectorScaleClusterMain {
     if ("A05".equals(scenario)) {
       out.put("searchHttp", number(out.get("httpSearch")) - searchBaseline);
     }
-    if (out.containsKey("searchAtUnban")) {
-      out.put("searchResumed", number(out.get("httpSearch")) > number(out.get("searchAtUnban")));
-    }
     profileExtras(connection, code, out);
     out.put("finishedAt", Instant.now().toString());
     out.put("sloPass", passes(scenario, out));
@@ -271,6 +277,8 @@ public final class CollectorScaleClusterMain {
     Instant start = Instant.now();
     Instant deadline = start.plus(Duration.ofMinutes(60));
     int waves = 0;
+    int rejectedWaves = 0;
+    int peakHeap = 0;
     List<Long> admission = new ArrayList<>();
     while (Instant.now().isBefore(deadline)) {
       if (waves % 4 == 3) {
@@ -284,8 +292,15 @@ public final class CollectorScaleClusterMain {
         try {
           admission.addAll(collectAll(opt, repos));
         } catch (Exception ex) {
+          rejectedWaves++;
           System.out.println("lt07 collect wave failed: " + ex.getClass().getSimpleName());
         }
+      }
+      int reading = heap(System.getenv("LT_METRICS"));
+      if (reading < 0) {
+        peakHeap = -1;
+      } else if (peakHeap >= 0) {
+        peakHeap = Math.max(peakHeap, reading);
       }
       waves++;
       long elapsed = Duration.between(start, Instant.now()).toMinutes();
@@ -295,6 +310,8 @@ public final class CollectorScaleClusterMain {
     control(opt, "ok");
     out.put("soakMinutes", Duration.between(start, Instant.now()).toMinutes());
     out.put("soakWaves", waves);
+    out.put("rejectedWaves", rejectedWaves);
+    out.put("peakHeapMiB", peakHeap);
     out.put("admissionSamples", admission.size());
     out.put("admissionP95Ms", percentile(admission, 0.95));
   }
@@ -328,6 +345,7 @@ public final class CollectorScaleClusterMain {
             SELECT count(*) AS total,
                    count(*) FILTER (WHERE t.state = 'SUCCEEDED') AS ok,
                    count(*) FILTER (WHERE t.state IN ('FAILED','RESULT_UNAVAILABLE')) AS bad,
+                   count(*) FILTER (WHERE t.state = 'CANCELLED') AS cancelled,
                    count(*) FILTER (
                      WHERE t.state NOT IN ('SUCCEEDED','FAILED','RESULT_UNAVAILABLE','CANCELLED')
                    ) AS open
@@ -343,6 +361,7 @@ public final class CollectorScaleClusterMain {
         out.put("tasks", rs.getInt("total"));
         out.put("succeeded", rs.getInt("ok"));
         out.put("failed", rs.getInt("bad"));
+        out.put("cancelled", rs.getInt("cancelled"));
         out.put("open", rs.getInt("open"));
       }
     }
@@ -386,6 +405,7 @@ public final class CollectorScaleClusterMain {
     out.put("applyP95Ms", percentile(apply, 0.95));
     out.put("recoverySamples", recovery.size());
     out.put("recoveryP95Ms", percentile(recovery, 0.95));
+    out.put("recoveryUnacked", recoveryUnacked(connection, code, out.get("killedAt"), since(out)));
     out.put("backendADispatches", countLog(logs, 0, offsets, "Dispatch accepted"));
     out.put(
         "backendBDispatches",
@@ -394,6 +414,10 @@ public final class CollectorScaleClusterMain {
     out.put("httpCore", stats.core);
     out.put("httpSearch", stats.search);
     out.put("httpGraphql", stats.graphql);
+    out.put("searchRefused", stats.searchRefused);
+    out.put("searchResumed", stats.searchResumed);
+    out.put("a03Refused", stats.a03Refused);
+    out.put("a03Resumed", stats.a03Resumed);
     out.put("heapMiB", heap(System.getenv("LT_METRICS")));
     if ("A03".equals(scenario)) {
       out.put("a03Announced", stats.a03Announced);
@@ -423,10 +447,15 @@ public final class CollectorScaleClusterMain {
     if (number(out.get("heapMiB")) <= 0 || number(out.get("heapMiB")) > 2048) {
       return false;
     }
+    if (number(out.get("cancelled")) != 0) {
+      return false;
+    }
     if ("A03".equals(scenario)) {
       return Boolean.TRUE.equals(out.get("a03Announced"))
           && Boolean.TRUE.equals(out.get("a03CoreStable"))
           && number(out.get("a03Violations")) == 0
+          && number(out.get("a03Refused")) > 0
+          && number(out.get("a03Resumed")) > 0
           && number(out.get("runNodes")) >= 3
           && number(out.get("backendADispatches")) > 0
           && number(out.get("backendBDispatches")) > 0
@@ -434,12 +463,14 @@ public final class CollectorScaleClusterMain {
     }
     if ("A04".equals(scenario)) {
       return number(out.get("searchBanViolations")) == 0
+          && number(out.get("searchRefused")) > 0
+          && number(out.get("searchResumed")) > 0
           && number(out.get("coreDuringBan")) > 0
-          && number(out.get("succeeded")) > 0
-          && number(out.get("httpSearch")) > 0;
+          && number(out.get("succeeded")) > 0;
     }
     if ("A05".equals(scenario)) {
       return number(out.get("searchHttp")) == 229
+          && number(out.get("runNodes")) >= 3
           && number(out.get("searchSucceeded")) == 30
           && number(out.get("topicSucceeded")) == 256
           && number(out.get("searchFailed")) == 0
@@ -465,8 +496,9 @@ public final class CollectorScaleClusterMain {
     if ("LT-04".equals(scenario)) {
       return number(out.get("runNodes")) >= 3
           && number(out.get("searchBanViolations")) == 0
-          && number(out.get("coreDuringBan")) > 0
-          && Boolean.TRUE.equals(out.get("searchResumed"));
+          && number(out.get("searchRefused")) > 0
+          && number(out.get("searchResumed")) > 0
+          && number(out.get("coreDuringBan")) > 0;
     }
     if ("LT-05".equals(scenario)) {
       return number(out.get("runNodes")) >= 3
@@ -477,15 +509,25 @@ public final class CollectorScaleClusterMain {
       return number(out.get("runNodes")) >= 3
           && number(out.get("recoverySamples")) > 0
           && number(out.get("recoveryP95Ms")) <= 30_000
+          && number(out.get("recoveryUnacked")) == 0
           && number(out.get("faultsServed")) > 0
           && number(out.get("partialGraphql")) > 0
           && number(out.get("rotatedSeen")) > 0
           && number(out.get("deliveryRetries")) > 0;
     }
     if ("LT-07".equals(scenario)) {
-      return number(out.get("soakMinutes")) >= 60 && number(out.get("runNodes")) >= 3;
+      return number(out.get("soakMinutes")) >= 60
+          && number(out.get("rejectedWaves")) == 0
+          && number(out.get("peakHeapMiB")) > 0
+          && number(out.get("peakHeapMiB")) <= 2048
+          && number(out.get("runNodes")) >= 3
+          && number(out.get("tasks")) > 0
+          && number(out.get("succeeded")) == number(out.get("tasks"));
     }
-    return number(out.get("succeeded")) > 0 && number(out.get("runNodes")) >= 3;
+    return number(out.get("tasks")) > 0
+        && number(out.get("succeeded")) == number(out.get("tasks"))
+        && number(out.get("tasks")) >= repos
+        && number(out.get("runNodes")) >= 3;
   }
 
   private static boolean population(String scenario, int clients, int repos) {
@@ -780,7 +822,8 @@ public final class CollectorScaleClusterMain {
     List<Long> ids = new ArrayList<>();
     long cursor = 8_100_000_000_000L;
     while (ids.size() < 10) {
-      if (Math.floorMod(Long.toString(cursor).hashCode(), 3) == 0) {
+      int remainder = Math.floorMod(Long.toString(cursor).hashCode(), 3);
+      if (remainder == ids.size() % 3) {
         ids.add(cursor);
       }
       cursor++;
@@ -864,12 +907,15 @@ public final class CollectorScaleClusterMain {
   }
 
   private static void seedA04Search(Connection connection) throws Exception {
-    long repositoryId = firstRepo(connection, "a04");
-    try (PreparedStatement ps =
-        connection.prepareStatement(
-            "INSERT INTO search_query(repository_id, name, query, enabled, result_limit) VALUES (?, 'a04', 'a04-q', TRUE, 20)")) {
-      ps.setLong(1, repositoryId);
-      ps.executeUpdate();
+    int n = 0;
+    for (long repositoryId : repoIds(connection, "a04")) {
+      try (PreparedStatement ps =
+          connection.prepareStatement(
+              "INSERT INTO search_query(repository_id, name, query, enabled, result_limit) VALUES (?, ?, 'a04-q', TRUE, 20)")) {
+        ps.setLong(1, repositoryId);
+        ps.setString(2, "a04-" + n++);
+        ps.executeUpdate();
+      }
     }
   }
 
@@ -1042,7 +1088,7 @@ public final class CollectorScaleClusterMain {
       return "github:user:a03-shared";
     }
     if (!"lt05".equals(scenario)) {
-      return "github:credential:lt-" + username;
+      return "github:user:lt-" + username;
     }
     int index = Integer.parseInt(username.substring(username.length() - 4));
     return switch (index % 5) {
@@ -1050,7 +1096,7 @@ public final class CollectorScaleClusterMain {
       case 2 -> "github:installation:lt05-app";
       case 3 -> "github:bot:lt05";
       case 4 -> "github:anonymous:lt-nat";
-      default -> "github:credential:lt-" + username;
+      default -> "github:user:lt-" + username;
     };
   }
 
@@ -1169,12 +1215,13 @@ public final class CollectorScaleClusterMain {
     String window = killedAt == null ? startedAt : killedAt.toString();
     String sql =
         """
-        SELECT EXTRACT(EPOCH FROM (a2.assigned_at - COALESCE(a1.completed_at, a1.assigned_at))) * 1000
+        SELECT EXTRACT(EPOCH FROM (a2.accepted_at - COALESCE(a1.completed_at, a1.assigned_at))) * 1000
         FROM collection_attempt a2
         JOIN collection_attempt a1 ON a1.task_id = a2.task_id AND a1.attempt_no = a2.attempt_no - 1
         JOIN collection_task t ON t.id = a2.task_id
         JOIN lt_fixture f ON f.repository_id = t.repository_id
-        WHERE f.scenario = ? AND a2.attempt_no > 1 AND a2.assigned_at >= ?::timestamptz
+        WHERE f.scenario = ? AND a2.attempt_no > 1 AND a2.accepted_at IS NOT NULL
+          AND a2.assigned_at >= ?::timestamptz
         """;
     try (PreparedStatement ps = connection.prepareStatement(sql)) {
       ps.setString(1, code);
@@ -1186,6 +1233,29 @@ public final class CollectorScaleClusterMain {
       }
     }
     return samples;
+  }
+
+  private static int recoveryUnacked(
+      Connection connection, String code, Object killedAt, String startedAt) throws Exception {
+    String window = killedAt == null ? startedAt : killedAt.toString();
+    String sql =
+        """
+        SELECT count(*)
+        FROM collection_attempt a2
+        JOIN collection_task t ON t.id = a2.task_id
+        JOIN lt_fixture f ON f.repository_id = t.repository_id
+        WHERE f.scenario = ? AND a2.attempt_no > 1 AND a2.accepted_at IS NULL
+          AND a2.assigned_at < now() - interval '30 seconds'
+          AND a2.assigned_at >= ?::timestamptz
+        """;
+    try (PreparedStatement ps = connection.prepareStatement(sql)) {
+      ps.setString(1, code);
+      ps.setString(2, window);
+      try (ResultSet rs = ps.executeQuery()) {
+        rs.next();
+        return rs.getInt(1);
+      }
+    }
   }
 
   private static void awaitSearch(Map<String, String> opt, int min, Duration timeout)
@@ -1236,7 +1306,11 @@ public final class CollectorScaleClusterMain {
         case "graphql" -> stats.graphql = Integer.parseInt(value);
         case "a03Announced" -> stats.a03Announced = Boolean.parseBoolean(value);
         case "a03Violations" -> stats.a03Violations = Integer.parseInt(value);
+        case "a03Refused" -> stats.a03Refused = Integer.parseInt(value);
+        case "a03Resumed" -> stats.a03Resumed = Integer.parseInt(value);
         case "searchBanViolations" -> stats.searchBanViolations = Integer.parseInt(value);
+        case "searchRefused" -> stats.searchRefused = Integer.parseInt(value);
+        case "searchResumed" -> stats.searchResumed = Integer.parseInt(value);
         case "partialGraphql" -> stats.partialGraphql = Integer.parseInt(value);
         case "rotatedSeen" -> stats.rotatedSeen = Integer.parseInt(value);
         case "faultsServed" -> stats.faultsServed = Integer.parseInt(value);
@@ -1261,7 +1335,7 @@ public final class CollectorScaleClusterMain {
 
   private static int heap(String metricsList) {
     if (metricsList == null || metricsList.isBlank()) {
-      return 0;
+      return -1;
     }
     int max = 0;
     for (String url : metricsList.split(",")) {
@@ -1275,7 +1349,7 @@ public final class CollectorScaleClusterMain {
             HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString()).body();
         int marker = body.indexOf("\"value\":");
         if (marker < 0) {
-          continue;
+          return -1;
         }
         int start = marker + "\"value\":".length();
         int end = start;
@@ -1298,6 +1372,7 @@ public final class CollectorScaleClusterMain {
         if (error instanceof InterruptedException) {
           Thread.currentThread().interrupt();
         }
+        return -1;
       }
     }
     return max;
@@ -1613,6 +1688,10 @@ public final class CollectorScaleClusterMain {
     boolean a03Announced;
     int a03Violations;
     int searchBanViolations;
+    int a03Refused;
+    int a03Resumed;
+    int searchRefused;
+    int searchResumed;
     int partialGraphql;
     int rotatedSeen;
     int faultsServed;

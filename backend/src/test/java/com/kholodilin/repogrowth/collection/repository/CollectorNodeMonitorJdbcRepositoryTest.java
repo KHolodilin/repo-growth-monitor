@@ -43,6 +43,7 @@ class CollectorNodeMonitorJdbcRepositoryTest {
     when(rs.getString("endpoint")).thenReturn("http://collector");
     when(rs.getTimestamp("deadline_at")).thenReturn(Timestamp.from(DEADLINE));
     when(rs.getString("last_collector_state")).thenReturn("RUNNING");
+    when(rs.getString("dispatch_state")).thenReturn("ACKED");
     when(jdbc.query(contains("last_checked_at"), any(RowMapper.class), eq(30_000L), eq(5)))
         .thenAnswer(inv ->
             List.of(((RowMapper<ReconciliationAttemptRow>) inv.getArgument(1)).mapRow(rs, 0)));
@@ -57,7 +58,8 @@ class CollectorNodeMonitorJdbcRepositoryTest {
                 "default",
                 "http://collector",
                 DEADLINE,
-                "RUNNING"));
+                "RUNNING",
+                "ACKED"));
   }
 
   @Test

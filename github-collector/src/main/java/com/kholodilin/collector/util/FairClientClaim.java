@@ -47,7 +47,54 @@ public final class FairClientClaim {
   }
 
   static String clientKey(InMemoryQueuedJob job) {
+    String authorization = authorizationKey(job.payload);
+    if (authorization != null) {
+      return authorization;
+    }
     String destination = job.destination;
     return destination == null || destination.isBlank() ? "unknown" : destination;
+  }
+
+  /** Credential that collected the job. The callback URL is shared and is not a client. */
+  static String authorizationKey(String payload) {
+    if (payload == null) {
+      return null;
+    }
+    int auth = payload.indexOf("\"authorization\"");
+    if (auth < 0) {
+      return null;
+    }
+    int end = payload.indexOf('}', auth);
+    if (end < 0) {
+      return null;
+    }
+    String block = payload.substring(auth, end);
+    String context = jsonString(block, "context");
+    String ref = jsonString(block, "credentialRef");
+    if (context == null && ref == null) {
+      return null;
+    }
+    return (context == null ? "" : context) + "/" + (ref == null ? "" : ref);
+  }
+
+  private static String jsonString(String block, String field) {
+    String needle = "\"" + field + "\"";
+    int at = block.indexOf(needle);
+    if (at < 0) {
+      return null;
+    }
+    int colon = block.indexOf(':', at + needle.length());
+    if (colon < 0) {
+      return null;
+    }
+    int open = block.indexOf('"', colon + 1);
+    if (open < 0) {
+      return null;
+    }
+    int close = block.indexOf('"', open + 1);
+    if (close < 0) {
+      return null;
+    }
+    return block.substring(open + 1, close);
   }
 }

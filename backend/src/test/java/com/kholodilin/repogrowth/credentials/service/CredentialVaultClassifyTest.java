@@ -8,11 +8,18 @@ import org.junit.jupiter.api.Test;
 class CredentialVaultClassifyTest {
 
   @Test
-  void unclassifiedBecomesCredentialScoped() {
-    assertThat(CredentialVaultService.classifyQuotaIdentity("github-main", null))
-        .isEqualTo("github:credential:github-main");
-    assertThat(CredentialVaultService.classifyQuotaIdentity("github-main", "github:unclassified"))
-        .isEqualTo("github:credential:github-main");
+  void unknownOwnerOldRowsAndRotationDoNotMintACredentialQuota() {
+    assertThat(CredentialVaultService.classifyQuotaIdentity("pat-a", null))
+        .isEqualTo("github:unclassified");
+    assertThat(CredentialVaultService.classifyQuotaIdentity("pat-b", "github:unclassified"))
+        .isEqualTo("github:unclassified");
+    assertThat(
+            CredentialVaultService.classifyQuotaIdentity("pat-rotated", "github:credential:pat-a"))
+        .isEqualTo("github:unclassified");
+    assertThat(CredentialVaultService.classifyQuotaIdentity("pat-a", "github:user:7"))
+        .isEqualTo("github:user:7");
+    assertThat(CredentialVaultService.classifyQuotaIdentity("pat-b", "github:user:7"))
+        .isEqualTo("github:user:7");
   }
 
   @Test

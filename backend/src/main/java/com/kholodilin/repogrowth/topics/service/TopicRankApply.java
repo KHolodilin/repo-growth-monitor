@@ -23,8 +23,9 @@ public class TopicRankApply {
   public long applySuccess(long targetId, long repositoryId, JobRequest job, Snapshot snapshot) {
     topicRuns.insertIgnore(targetId, repositoryId, job.businessDate());
     long run = topicRuns.find(targetId, job.businessDate()).orElseThrow().id();
+    List<RankedRepository> rankings = publishableRankings(job, snapshot);
     List<TopicResult> rows = new ArrayList<>();
-    for (RankedRepository item : snapshot.rankings()) {
+    for (RankedRepository item : rankings) {
       rows.add(
           new TopicResult(
               null,
@@ -41,12 +42,32 @@ public class TopicRankApply {
               item.htmlUrl()));
     }
     topicResults.replaceAll(run, rows);
-    topicRuns.markSuccess(
-        run, Math.toIntExact(snapshot.totalResults()), snapshot.trackedPosition());
-    boolean publicRows =
-        job.parameters().publicOnly() && Boolean.TRUE.equals(snapshot.publicScopeVerified());
-    topicRuns.updateSnapshotScope(run, snapshot.observedAt(), publicRows);
+    Integer tracked =
+        snapshot.trackedPosition() == null || rankings.size() != snapshot.rankings().size()
+            ? null
+            : snapshot.trackedPosition();
+    topicRuns.markSuccess(run, Math.toIntExact(snapshot.totalResults()), tracked);
+    topicRuns.updateSnapshotScope(run, snapshot.observedAt(), publicScope(job, snapshot, rankings));
     return run;
+  }
+
+  static List<RankedRepository> publishableRankings(JobRequest job, Snapshot snapshot) {
+    if (!job.parameters().publicOnly()) {
+      return snapshot.rankings();
+    }
+    List<RankedRepository> verified = new ArrayList<>();
+    for (RankedRepository item : snapshot.rankings()) {
+      if (item.knownPublic()) {
+        verified.add(item);
+      }
+    }
+    return verified;
+  }
+
+  static boolean publicScope(JobRequest job, Snapshot snapshot, List<RankedRepository> published) {
+    return job.parameters().publicOnly()
+        && Boolean.TRUE.equals(snapshot.publicScopeVerified())
+        && published.size() == snapshot.rankings().size();
   }
 
   @Transactional

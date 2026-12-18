@@ -116,6 +116,49 @@ class DispatchRepositoryTest {
   }
 
   @Test
+  void expiredSendIsClaimedWhileTheDueQueueStaysNonEmpty() throws Exception {
+    when(jdbc.queryForList(anyString(), eq(Long.class)))
+        .thenAnswer(inv -> {
+          String sql = inv.getArgument(0);
+          if (sql.contains("state='SENDING'")) return List.of(7L);
+          if (sql.contains("'READY'")) return List.of(9L);
+          return List.of();
+        });
+    when(jdbc.update(contains("SET state='SENDING'"), any(Object[].class))).thenReturn(1);
+    String payload =
+        "{\"requestId\":\""
+            + REQUEST
+            + "\",\"jobId\":\""
+            + JOB
+            + "\",\"attemptId\":\""
+            + ATTEMPT
+            + "\",\"deadlineAt\":\""
+            + DEADLINE
+            + "\"}";
+    ResultSet rs = mock(ResultSet.class);
+    when(rs.getLong("generation")).thenReturn(1L);
+    when(rs.getString("node_key")).thenReturn("n");
+    when(rs.getString("endpoint")).thenReturn("http://n");
+    when(rs.getString("payload")).thenReturn(payload);
+    when(rs.getInt("send_count")).thenReturn(1);
+    when(jdbc.queryForObject(contains("collector_node"), any(RowMapper.class), anyLong()))
+        .thenAnswer(inv -> {
+          @SuppressWarnings("unchecked")
+          RowMapper<DispatchClaim> mapper = inv.getArgument(1);
+          return mapper.mapRow(rs, 0);
+        });
+
+    for (int i = 0; i < DispatchRepository.EXPIRED_SEND_EVERY; i++) {
+      assertThat(repo.claim("owner", Duration.ofSeconds(5))).isPresent();
+    }
+
+    ArgumentCaptor<Object[]> updated = ArgumentCaptor.forClass(Object[].class);
+    verify(jdbc, times(DispatchRepository.EXPIRED_SEND_EVERY))
+        .update(contains("SET state='SENDING'"), updated.capture());
+    assertThat(updated.getAllValues()).extracting(args -> args[2]).contains(7L, 9L);
+  }
+
+  @Test
   void expiredCloseUsesLatestTaskStatePerKey() {
     DispatchClaim claim =
         new DispatchClaim(1, "o", 1, "n", "http://n", "{}", REQUEST, JOB, ATTEMPT, DEADLINE, 1);

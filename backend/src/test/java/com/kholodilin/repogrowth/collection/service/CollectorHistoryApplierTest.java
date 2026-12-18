@@ -14,6 +14,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.LanguageBytes;
 import com.kholodilin.collector.contracts.CollectorProtocol.LanguageBytesObservation;
 import com.kholodilin.collector.contracts.CollectorProtocol.Metric;
 import com.kholodilin.collector.contracts.CollectorProtocol.Parameters;
+import com.kholodilin.collector.contracts.CollectorProtocol.RankedRepository;
 import com.kholodilin.collector.contracts.CollectorProtocol.RepositoryObservation;
 import com.kholodilin.collector.contracts.CollectorProtocol.RepositoryTarget;
 import com.kholodilin.collector.contracts.CollectorProtocol.ResultDelivery;
@@ -26,6 +27,7 @@ import com.kholodilin.repogrowth.catalog.repository.RepositoryJdbcRepository;
 import com.kholodilin.repogrowth.catalog.service.CatalogSnapshotApply;
 import com.kholodilin.repogrowth.collection.model.IngestionCollectionTaskRow;
 import com.kholodilin.repogrowth.collection.repository.CollectorHistoryStore;
+import com.kholodilin.repogrowth.credentials.service.CredentialVault;
 import com.kholodilin.repogrowth.credentials.service.DiscoveredRepositoryCredentials;
 import com.kholodilin.repogrowth.credentials.service.OwnerGitHubAccessService;
 import com.kholodilin.repogrowth.credentials.service.UserGitHubAccessService;
@@ -62,6 +64,7 @@ class CollectorHistoryApplierTest {
   private LanguageSnapshotApply languages;
   private SearchRankApply searchRanks;
   private TopicRankApply topicRanks;
+  private CredentialVault credentials;
   private CollectorHistoryApplier applier;
   private OwnerGitHubAccessService ownerAccess;
 
@@ -79,6 +82,7 @@ class CollectorHistoryApplierTest {
     languages = mock(LanguageSnapshotApply.class);
     searchRanks = mock(SearchRankApply.class);
     topicRanks = mock(TopicRankApply.class);
+    credentials = mock(CredentialVault.class);
     ownerAccess = mock(OwnerGitHubAccessService.class);
     @SuppressWarnings("unchecked")
     ObjectProvider<DiscoveredRepositoryCredentials> discoveredCredentials =
@@ -108,6 +112,7 @@ class CollectorHistoryApplierTest {
             watches,
             searchRanks,
             topicRanks,
+            credentials,
             success);
   }
 
@@ -224,6 +229,7 @@ class CollectorHistoryApplierTest {
     IngestionCollectionTaskRow task = taskMap(null);
     var job = job(TaskType.SEARCH_QUERY);
     when(history.targetKeyForTask(7L)).thenReturn("query:11");
+    when(history.ensureLegacyRun(REPOSITORY_ID, job.businessDate())).thenReturn(9L);
     var result = failedResult(TaskType.SEARCH_QUERY, ErrorCode.SOURCE_UNAVAILABLE, "rank failed");
 
     applier.apply(task, job, result);
@@ -231,7 +237,16 @@ class CollectorHistoryApplierTest {
     verify(searchRanks)
         .applyFailure(
             eq(11L), eq(REPOSITORY_ID), eq(job), eq("SOURCE_UNAVAILABLE"), eq("rank failed"));
-    verify(history, never()).ensureLegacyRun(anyLong(), any());
+    verify(history)
+        .upsertLegacyJob(
+            eq(9L),
+            eq(REPOSITORY_ID),
+            eq("SEARCH_QUERY"),
+            eq(job.businessDate()),
+            eq("FAILED"),
+            eq("SOURCE_UNAVAILABLE"),
+            eq("rank failed"));
+    verify(history).refreshLegacyRun(9L);
   }
 
   @Test
@@ -272,6 +287,7 @@ class CollectorHistoryApplierTest {
             watches,
             searchRanks,
             topicRanks,
+            credentials,
             new SuccessfulCollectionDispatcher(
                 new DiscoveryResultApplier(
                     catalog, mock(PublicationService.class), mock(ObjectProvider.class)),
@@ -287,6 +303,70 @@ class CollectorHistoryApplierTest {
 
     verify(userAccess).applyCheckResult(job.jobId(), result);
     verifyNoInteractions(ownerAccess);
+  }
+
+  @Test
+  void revokedBindingBetweenFetchAndApplyDoesNotStoreRanks() {
+    AuthorizationScope issued = new AuthorizationScope("ctx-old", "pat-old");
+    when(credentials.activeBinding(REPOSITORY_ID)).thenReturn(Optional.empty());
+    JobRequest job = authorizedSearch(issued);
+    Snapshot snapshot =
+        Snapshot.of(
+            NOW,
+            true,
+            Map.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(
+                new RankedRepository(
+                    "1", "o/r", 1, 1, 0, "o", null, null, null, null, null, null, true)),
+            1L,
+            1);
+
+    applier.apply(taskMap(null), job, successResult(TaskType.SEARCH_QUERY, snapshot));
+
+    verify(searchRanks)
+        .applyFailure(eq(11L), eq(REPOSITORY_ID), eq(job), eq("ACCESS_REVOKED"), anyString());
+    verify(searchRanks, never()).applySuccess(anyLong(), anyLong(), any(), any());
+    verify(history, never()).insertHistoryMapping(anyLong(), anyString(), anyLong());
+  }
+
+  @Test
+  void rotatedBindingDoesNotStoreTopicRanks() {
+    AuthorizationScope issued = new AuthorizationScope("ctx-old", "pat-old");
+    when(credentials.activeBinding(REPOSITORY_ID))
+        .thenReturn(Optional.of(new AuthorizationScope("ctx-new", "pat-new")));
+    JobRequest job = authorizedTopic(issued);
+
+    applier.apply(
+        taskMap(null),
+        job,
+        successResult(
+            TaskType.TOPIC_WATCH,
+            Snapshot.of(NOW, true, Map.of(), null, List.of(), List.of(), List.of(), null, null)));
+
+    verify(topicRanks)
+        .applyFailure(eq(11L), eq(REPOSITORY_ID), eq(job), eq("ACCESS_REVOKED"), anyString());
+    verify(topicRanks, never()).applySuccess(anyLong(), anyLong(), any(), any());
+  }
+
+  @Test
+  void matchingBindingStillStoresSearchRanks() {
+    AuthorizationScope issued = new AuthorizationScope("ctx", "pat");
+    when(credentials.activeBinding(REPOSITORY_ID)).thenReturn(Optional.of(issued));
+    when(searchRanks.applySuccess(anyLong(), anyLong(), any(), any())).thenReturn(9L);
+    JobRequest job = authorizedSearch(issued);
+
+    applier.apply(
+        taskMap(null),
+        job,
+        successResult(
+            TaskType.SEARCH_QUERY,
+            Snapshot.of(NOW, true, Map.of(), null, List.of(), List.of(), List.of(), null, null)));
+
+    verify(searchRanks).applySuccess(eq(11L), eq(REPOSITORY_ID), eq(job), any());
+    verify(history).insertHistoryMapping(7L, "SEARCH_QUERY", 9L);
   }
 
   @Test
@@ -390,6 +470,37 @@ class CollectorHistoryApplierTest {
   private IngestionCollectionTaskRow taskMap(UUID publicId) {
     return new IngestionCollectionTaskRow(
         7L, 1L, publicId, REPOSITORY_ID, null, "RUNNING", "query:11", "{}");
+  }
+
+  private static JobRequest authorizedSearch(AuthorizationScope authority) {
+    return authorizedRank(TaskType.SEARCH_QUERY, authority);
+  }
+
+  private static JobRequest authorizedTopic(AuthorizationScope authority) {
+    return authorizedRank(TaskType.TOPIC_WATCH, authority);
+  }
+
+  private static JobRequest authorizedRank(TaskType type, AuthorizationScope authority) {
+    return new JobRequest(
+        VERSION,
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        type,
+        new RepositoryTarget("202", "owner", "repo"),
+        LocalDate.parse("2026-06-01"),
+        1,
+        new Parameters(
+            type == TaskType.SEARCH_QUERY ? "stars:>1" : null,
+            type == TaskType.TOPIC_WATCH ? "java" : null,
+            null,
+            50,
+            "stars",
+            "desc",
+            true),
+        "rgm-results",
+        NOW.plusSeconds(3600),
+        authority);
   }
 
   private static JobRequest job(TaskType type) {

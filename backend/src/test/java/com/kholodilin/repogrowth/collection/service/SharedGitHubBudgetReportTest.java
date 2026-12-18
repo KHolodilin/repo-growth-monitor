@@ -104,12 +104,31 @@ class SharedGitHubBudgetReportTest {
                 "node-a", new Report(permit, 403, 0L, NOW.plusSeconds(3600), staleRetry)))
         .isTrue();
     // Cooldown uses greatest() in SQL — a stale retry cannot pull an existing ban backward.
-    verify(budgets).extendCooldown(any(), eq("github:main"));
+    verify(budgets).extendResourceCooldown(any(), eq("github:main"), eq("graphql"));
+    verify(budgets, never()).extendCooldown(any(), anyString());
     verify(budgets).extendResetAt(NOW.plusSeconds(3600), "github:main", "graphql");
   }
 
   @Test
-  void searchLimitCooldownStaysOnTheSearchRow() {
+  void searchPrimaryLimitStaysOnTheSearchRow() {
+    UUID permit = UUID.randomUUID();
+    when(budgets.permitIdentities(permit, "node-a")).thenReturn(List.of("github:main"));
+    when(budgets.lockPermit(permit, "node-a"))
+        .thenReturn(
+            Optional.of(
+                new PermitRow(
+                    permit, "github:main", "node-a", ATTEMPT, "search", NOW.plusSeconds(30))));
+
+    assertThat(service.report("node-a", new Report(permit, 429, 0L, NOW.plusSeconds(60), null)))
+        .isTrue();
+    verify(budgets).extendResourceCooldown(any(), eq("github:main"), eq("search"));
+    verify(budgets)
+        .extendResourceCooldown(any(), eq(SharedGitHubBudget.SHARED_SEARCH), eq("search"));
+    verify(budgets, never()).extendCooldown(any(), anyString());
+  }
+
+  @Test
+  void confirmedSecondaryBanCoversTheWholeIdentity() {
     UUID permit = UUID.randomUUID();
     when(budgets.permitIdentities(permit, "node-a")).thenReturn(List.of("github:main"));
     when(budgets.lockPermit(permit, "node-a"))
@@ -120,8 +139,41 @@ class SharedGitHubBudgetReportTest {
 
     assertThat(service.report("node-a", new Report(permit, 403, null, null, NOW.plusSeconds(45))))
         .isTrue();
-    verify(budgets).extendResourceCooldown(any(), eq("github:main"), eq("search"));
+    verify(budgets).extendCooldown(NOW.plusSeconds(45), "github:main");
+    verify(budgets, never()).extendResourceCooldown(any(), anyString(), anyString());
+  }
+
+  @Test
+  void permission403WithRemainingQuotaDoesNotPauseNeighbors() {
+    UUID permit = UUID.randomUUID();
+    when(budgets.permitIdentities(permit, "node-a")).thenReturn(List.of("github:main"));
+    when(budgets.lockPermit(permit, "node-a"))
+        .thenReturn(
+            Optional.of(
+                new PermitRow(
+                    permit, "github:main", "node-a", ATTEMPT, "core", NOW.plusSeconds(30))));
+
+    assertThat(
+            service.report("node-a", new Report(permit, 403, 40L, NOW.plusSeconds(47 * 60), null)))
+        .isTrue();
     verify(budgets, never()).extendCooldown(any(), anyString());
+    verify(budgets, never()).extendResourceCooldown(any(), anyString(), anyString());
+  }
+
+  @Test
+  void graphqlPointCostsAreChargedOnceOnTheSharedRow() {
+    for (long cost : List.of(20L, 25L, 28L)) {
+      UUID permit = UUID.randomUUID();
+      when(budgets.permitIdentities(permit, "node-a")).thenReturn(List.of("github:main"));
+      when(budgets.lockPermit(permit, "node-a"))
+          .thenReturn(
+              Optional.of(
+                  new PermitRow(
+                      permit, "github:main", "node-a", ATTEMPT, "graphql", NOW.plusSeconds(30))));
+      assertThat(service.report("node-a", new Report(permit, 200, null, null, null, cost)))
+          .isTrue();
+      verify(budgets).chargeExtra(cost - 1, "github:main", "graphql");
+    }
   }
 
   @Test

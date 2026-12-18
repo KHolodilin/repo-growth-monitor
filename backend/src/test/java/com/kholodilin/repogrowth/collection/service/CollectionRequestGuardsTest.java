@@ -12,6 +12,7 @@ import com.kholodilin.repogrowth.collection.model.LatestCollectionTask;
 import com.kholodilin.repogrowth.collection.model.OpenCollectionTask;
 import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequests;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -54,6 +55,15 @@ class CollectionRequestGuardsTest {
   }
 
   @Test
+  void skipExistingDoesNotKeepYesterdaysSuccessForTodaysCollect() {
+    LatestCollectionTask existing =
+        new LatestCollectionTask(1L, "SUCCEEDED", null, null, "{\"sort\":\"stars\"}");
+    assertThat(CollectionRequestGuards.skipExisting(existing, null, false, true)).isFalse();
+    assertThat(CollectionRequestGuards.skipExisting(existing, null, true, false)).isFalse();
+    assertThat(CollectionRequestGuards.skipExisting(existing, null, true, true)).isTrue();
+  }
+
+  @Test
   void skipExistingOpenMatchingAuthority() {
     UUID ctx = UUID.randomUUID();
     LatestCollectionTask existing = new LatestCollectionTask(1L, "READY", null, ctx);
@@ -73,6 +83,39 @@ class CollectionRequestGuardsTest {
   void skipExistingClosedState() {
     LatestCollectionTask existing = new LatestCollectionTask(1L, "FAILED", null, null);
     assertThat(CollectionRequestGuards.skipExisting(existing, null)).isFalse();
+  }
+
+  @Test
+  void keepOpenWorkOnAnotherDayDoesNotReplaceAnOpenTask() {
+    LatestCollectionTask open = new LatestCollectionTask(1L, "ACCEPTED", null, null);
+    LocalDate today = LocalDate.of(2026, 12, 18);
+    LocalDate yesterday = today.minusDays(1);
+    assertThat(CollectionRequestGuards.keepOpenWorkOnAnotherDay(open, today, yesterday)).isTrue();
+    assertThat(CollectionRequestGuards.keepOpenWorkOnAnotherDay(open, today, today)).isFalse();
+    LatestCollectionTask done = new LatestCollectionTask(2L, "SUCCEEDED", null, null);
+    assertThat(CollectionRequestGuards.keepOpenWorkOnAnotherDay(done, today, yesterday)).isFalse();
+  }
+
+  @Test
+  void skipSameWorkTreatsJsonbSpacingAsTheSameParameters() {
+    LocalDate day = LocalDate.of(2026, 12, 17);
+    LatestCollectionTask existing =
+        new LatestCollectionTask(1L, "ACCEPTED", null, null, "{\"publicOnly\": true}");
+    assertThat(
+            CollectionRequestGuards.skipSameWork(
+                existing, null, day, day, existing.parametersJson(), "{\"publicOnly\":true}"))
+        .isTrue();
+  }
+
+  @Test
+  void skipSameWorkDoesNotKeepADifferentPublicScope() {
+    LocalDate day = LocalDate.of(2026, 12, 17);
+    LatestCollectionTask existing =
+        new LatestCollectionTask(1L, "ACCEPTED", null, null, "{\"publicOnly\": true}");
+    assertThat(
+            CollectionRequestGuards.skipSameWork(
+                existing, null, day, day, existing.parametersJson(), "{\"publicOnly\":false}"))
+        .isFalse();
   }
 
   @Test

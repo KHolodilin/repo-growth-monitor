@@ -44,6 +44,8 @@ import org.springframework.stereotype.Component;
     havingValue = "true",
     matchIfMissing = true)
 public final class GraphQLRepositoryBatchCoordinator implements DisposableBean {
+  private static final List<Waiter> CLOSED = List.of();
+
   private final GraphQLRepositoryBatchClient batch;
   private final AssignedGithubClient rest;
   private final Duration window;
@@ -89,17 +91,33 @@ public final class GraphQLRepositoryBatchCoordinator implements DisposableBean {
                 Objects.hash(job.repository().owner(), job.repository().name(), job.jobId()));
     Target target = new Target(alias, job.repository().owner(), job.repository().name());
     CompletableFuture<RepositoryObservation> future = new CompletableFuture<>();
-    Bucket bucket =
-        buckets.computeIfAbsent(scope, key -> new Bucket(origin, job, new ArrayList<>()));
-    synchronized (bucket) {
-      bucket.pending.add(new Waiter(target, job, future));
-      if (bucket.pending.size() >= GraphQLRepositoryBatchQuery.DEFAULT_MAX_TARGETS) {
-        flushLocked(scope, bucket);
-      } else if (bucket.scheduled.compareAndSet(false, true)) {
-        scheduler.schedule(() -> flush(scope), window.toMillis(), TimeUnit.MILLISECONDS);
-      }
+    Waiter waiter = new Waiter(target, job, future);
+    List<Waiter> immediate = CLOSED;
+    Bucket bucket = null;
+    while (immediate == CLOSED) {
+      bucket = buckets.computeIfAbsent(scope, key -> new Bucket(origin, job, new ArrayList<>()));
+      immediate = offer(scope, bucket, waiter);
+    }
+    if (immediate != null) {
+      deliver(bucket, immediate);
     }
     return future;
+  }
+
+  private List<Waiter> offer(String scope, Bucket bucket, Waiter waiter) {
+    synchronized (bucket) {
+      if (bucket.closed) {
+        return CLOSED;
+      }
+      bucket.pending.add(waiter);
+      if (bucket.pending.size() >= GraphQLRepositoryBatchQuery.DEFAULT_MAX_TARGETS) {
+        return detach(scope, bucket);
+      }
+      if (bucket.scheduled.compareAndSet(false, true)) {
+        scheduler.schedule(() -> flush(scope), window.toMillis(), TimeUnit.MILLISECONDS);
+      }
+      return null;
+    }
   }
 
   private RepositoryObservation awaitOrFallback(
@@ -132,17 +150,28 @@ public final class GraphQLRepositoryBatchCoordinator implements DisposableBean {
     if (bucket == null) {
       return;
     }
+    List<Waiter> waiters;
     synchronized (bucket) {
-      flushLocked(scope, bucket);
+      if (bucket.closed) {
+        return;
+      }
+      waiters = detach(scope, bucket);
     }
+    deliver(bucket, waiters);
   }
 
-  private void flushLocked(String scope, Bucket bucket) {
+  /** Copies the batch and drops the queue under the lock. HTTP runs after the lock is released. */
+  private List<Waiter> detach(String scope, Bucket bucket) {
     List<Waiter> waiters = List.copyOf(bucket.pending);
     bucket.pending.clear();
     bucket.scheduled.set(false);
+    bucket.closed = true;
+    buckets.remove(scope, bucket);
+    return waiters;
+  }
+
+  private void deliver(Bucket bucket, List<Waiter> waiters) {
     if (waiters.isEmpty()) {
-      buckets.remove(scope, bucket);
       return;
     }
     Map<String, Waiter> byAlias = indexByAlias(waiters);
@@ -152,13 +181,15 @@ public final class GraphQLRepositoryBatchCoordinator implements DisposableBean {
       completeRemainingWithRest(bucket, waiters);
     } catch (RuntimeException error) {
       failPending(waiters, error);
-    } finally {
-      buckets.remove(scope, bucket);
     }
   }
 
   private void applyBatch(Bucket bucket, Map<String, Waiter> byAlias, List<Target> targets) {
     BatchOutcome first = batch.fetchOutcome(bucket.origin(), bucket.permitJob(), targets);
+    if (first.sharedError() != null) {
+      failPending(new ArrayList<>(byAlias.values()), terminalFailure(first.sharedError()));
+      return;
+    }
     completeSuccesses(byAlias, first.observations());
     Map<String, String> errors = first.errorsByAlias();
     failTerminal(byAlias, errors);
@@ -265,6 +296,7 @@ public final class GraphQLRepositoryBatchCoordinator implements DisposableBean {
     private final JobRequest permitJob;
     private final List<Waiter> pending;
     private final AtomicBoolean scheduled = new AtomicBoolean();
+    private boolean closed;
 
     Bucket(String origin, JobRequest permitJob, List<Waiter> pending) {
       this.origin = origin;

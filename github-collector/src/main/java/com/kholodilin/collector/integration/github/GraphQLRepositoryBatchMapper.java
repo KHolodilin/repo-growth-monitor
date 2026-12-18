@@ -48,6 +48,14 @@ public final class GraphQLRepositoryBatchMapper {
     return Map.copyOf(out);
   }
 
+  /**
+   * HTTP 200 with an error and no path and no data is a shared failure. Dropping it would fan the
+   * whole batch into single REST calls.
+   */
+  public static String sharedPathlessError(JsonNode root) {
+    return GraphQLPathlessError.message(root);
+  }
+
   private static void putAliasError(Map<String, String> out, JsonNode error) {
     if (error == null || !error.isObject()) {
       return;
@@ -74,13 +82,13 @@ public final class GraphQLRepositoryBatchMapper {
         Math.max(0L, number(node, "stargazerCount")),
         nestedTotalCount(node, "watchers"),
         Math.max(0L, number(node, "forkCount")),
-        Math.max(0L, nestedTotalCountOrZero(node, "issues")),
+        openIssuesLikeRest(node),
         textOrNull(node, "url"),
         instantOrNull(node, "createdAt"),
         instantOrNull(node, "updatedAt"),
         instantOrNull(node, "pushedAt"),
         owner(node.get("owner")),
-        List.of(),
+        topics(node),
         textOrNull(node, "homepageUrl"),
         nestedKey(node, "licenseInfo"));
   }
@@ -112,6 +120,43 @@ public final class GraphQLRepositoryBatchMapper {
   private static long nestedTotalCountOrZero(JsonNode node, String field) {
     Long value = nestedTotalCount(node, field);
     return value == null ? 0L : value;
+  }
+
+  /** REST {@code open_issues_count} includes open pull requests. GraphQL issues do not. */
+  private static long openIssuesLikeRest(JsonNode node) {
+    return Math.max(
+        0L, nestedTotalCountOrZero(node, "issues") + nestedTotalCountOrZero(node, "pullRequests"));
+  }
+
+  /** Absent topic field keeps stored topics. An explicit empty connection clears them. */
+  private static List<String> topics(JsonNode node) {
+    JsonNode topics = node.get("repositoryTopics");
+    if (topics == null || topics.isNull()) {
+      return null;
+    }
+    JsonNode nodes = topics.get("nodes");
+    if (nodes == null || !nodes.isArray()) {
+      return List.of();
+    }
+    java.util.ArrayList<String> names = new java.util.ArrayList<>();
+    for (JsonNode entry : nodes) {
+      String name = topicName(entry);
+      if (name != null) {
+        names.add(name);
+      }
+    }
+    return List.copyOf(names);
+  }
+
+  private static String topicName(JsonNode entry) {
+    if (entry == null || !entry.isObject() || !entry.hasNonNull("topic")) {
+      return null;
+    }
+    JsonNode topic = entry.get("topic");
+    if (!topic.hasNonNull("name") || topic.get("name").asText().isBlank()) {
+      return null;
+    }
+    return topic.get("name").asText().trim();
   }
 
   private static String nestedName(JsonNode node, String field) {

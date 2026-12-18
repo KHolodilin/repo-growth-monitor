@@ -317,7 +317,7 @@ public class CollectionRequestJdbcRepository implements CollectionRequests {
     return jdbc
         .query(
             """
-            SELECT id, state, current_attempt_id, authorization_context
+            SELECT id, state, current_attempt_id, authorization_context, parameters::text AS parameters_json
             FROM collection_task
             WHERE request_id=? AND task_type=? AND target_key=?
             ORDER BY CASE WHEN state IN ('READY','ACCEPTED','RUNNING','RETRY') THEN 0 ELSE 1 END, id DESC
@@ -329,7 +329,8 @@ public class CollectionRequestJdbcRepository implements CollectionRequests {
                     rs.getLong("id"),
                     rs.getString("state"),
                     rs.getObject("current_attempt_id", UUID.class),
-                    rs.getObject("authorization_context", UUID.class)),
+                    rs.getObject("authorization_context", UUID.class),
+                    rs.getString("parameters_json")),
             requestId,
             taskType,
             targetKey)

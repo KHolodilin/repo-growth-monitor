@@ -11,7 +11,6 @@ import com.kholodilin.repogrowth.collection.model.RepositoryWithOwner;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequests;
 import com.kholodilin.repogrowth.collection.service.CollectionRequestService.Created;
 import com.kholodilin.repogrowth.collection.util.CollectJoinCompatibility;
-import com.kholodilin.repogrowth.collection.util.PreviouslyInTopPolicy;
 import com.kholodilin.repogrowth.common.api.ApiException;
 import com.kholodilin.repogrowth.common.model.CollectorSearchSettings;
 import com.kholodilin.repogrowth.events.service.GrowthEventApply;
@@ -358,19 +357,8 @@ public class CollectionRequestCreation {
 
   /** B1 — freeze previous-in-top for topic watches from the last SUCCESS run. */
   public Parameters topicParameters(TopicWatch watch) {
-    int limit = watch.resultLimit() > 0 ? watch.resultLimit() : 50;
-    var prior = watchSync.priorSuccessfulRank(watch.id());
-    boolean previouslyInTop =
-        PreviouslyInTopPolicy.freeze(prior.hadSuccessfulRun(), prior.position(), limit);
-    return new Parameters(
-        watch.searchQuery(),
-        watch.topic(),
-        watch.language(),
-        watch.resultLimit(),
-        watch.sort(),
-        watch.sortOrder(),
-        topicsPublic(watch.repositoryId()),
-        previouslyInTop);
+    return FrozenRankParameters.topic(
+        watch, watchSync.priorSuccessfulRank(watch.id()), topicsPublic(watch.repositoryId()));
   }
 
   private void enqueueTask(
@@ -471,15 +459,33 @@ public class CollectionRequestCreation {
             .map(RepositoryWithOwner::knownPublic)
             .orElse(false);
     for (var spec : defaultSpecs(repositoryId, date, requestDate, knownPublic))
-      append(request, repositoryId, spec, spec.dateOr(date));
+      append(request, repositoryId, spec, spec.dateOr(date), requestDate);
   }
 
   public void append(long request, long repository, CollectionTaskSpec spec, LocalDate date) {
+    append(request, repository, spec, date, date);
+  }
+
+  public void append(
+      long request,
+      long repository,
+      CollectionTaskSpec spec,
+      LocalDate date,
+      LocalDate requestDate) {
     var existing = requests.latestTask(request, spec.type().name(), spec.key());
     AuthorizationScope authority = credentialGate.scope(repository);
     if (existing.isPresent()) {
       LatestCollectionTask latest = existing.get();
-      if (CollectionRequestGuards.skipExisting(latest, authority)) {
+      if (CollectionRequestGuards.keepOpenWorkOnAnotherDay(latest, date, requestDate)) {
+        return;
+      }
+      if (CollectionRequestGuards.skipSameWork(
+          latest,
+          authority,
+          date,
+          requestDate,
+          latest.parametersJson(),
+          json.writeValueAsString(spec.parameters()))) {
         return;
       }
       if (OrchestrationStates.OPEN_TASK.contains(latest.state())) {
@@ -571,19 +577,11 @@ public class CollectionRequestCreation {
 
   /** B1 — freeze previous-in-top for search queries from the last SUCCESS run. */
   Parameters searchParameters(SearchQuery query) {
-    int limit = query.resultLimit() > 0 ? query.resultLimit() : 50;
-    var prior = searchQueries.priorSuccessfulRank(query.id(), query.repositoryId());
-    boolean previouslyInTop =
-        PreviouslyInTopPolicy.freeze(prior.hadSuccessfulRun(), prior.position(), limit);
-    return new Parameters(
-        query.query(),
-        null,
-        null,
-        query.resultLimit(),
-        search.githubSort(),
-        search.githubOrder(),
-        searchPublic(query.id()),
-        previouslyInTop);
+    return FrozenRankParameters.search(
+        query,
+        search,
+        searchQueries.priorSuccessfulRank(query.id(), query.repositoryId()),
+        searchPublic(query.id()));
   }
 
   public static ApiException discoveryCredentialRequired() {

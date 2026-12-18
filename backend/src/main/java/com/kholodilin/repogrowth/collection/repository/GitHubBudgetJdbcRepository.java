@@ -64,13 +64,48 @@ public class GitHubBudgetJdbcRepository {
 
   public void ensureBudgetRow(
       String identity, String resource, long ceiling, Instant resetAt, Instant nextAt) {
+    // A ban recorded before this resource existed still applies to the new row.
     jdbc.update(
-        "INSERT INTO github_budget(identity_key,resource,remaining,reset_at,next_request_at) VALUES (?,?,?, ?,?) ON CONFLICT DO NOTHING",
+        """
+        INSERT INTO github_budget(
+          identity_key, resource, remaining, reset_at, next_request_at, cooldown_until, ban_generation)
+        SELECT ?, ?, ?, ?, ?,
+               (SELECT max(b.cooldown_until) FROM github_budget b
+                 WHERE b.identity_key = ? AND b.cooldown_until > ?),
+               COALESCE((SELECT max(b.ban_generation) FROM github_budget b WHERE b.identity_key = ?), 0)
+        ON CONFLICT DO NOTHING
+        """,
         identity,
         resource,
         ceiling,
         SqlTime.ts(resetAt),
-        SqlTime.ts(nextAt));
+        SqlTime.ts(nextAt),
+        identity,
+        SqlTime.ts(nextAt),
+        identity);
+  }
+
+  public Optional<Instant> earliestCooldown(String identity) {
+    var rows =
+        jdbc.query(
+            "SELECT max(cooldown_until) AS cooldown_until FROM github_budget WHERE identity_key=?",
+            (r, n) -> SqlTime.instant(r.getTimestamp("cooldown_until")),
+            identity);
+    return rows.isEmpty() || rows.getFirst() == null
+        ? Optional.empty()
+        : Optional.of(rows.getFirst());
+  }
+
+  /** Charges points beyond the single unit already reserved at grant time. */
+  public void chargeExtra(long extra, String identity, String resource) {
+    if (extra <= 0) {
+      return;
+    }
+    jdbc.update(
+        "UPDATE github_budget SET remaining=GREATEST(remaining - ?, 0) WHERE identity_key=? AND resource=?",
+        extra,
+        identity,
+        resource);
   }
 
   public BudgetRow lockBudget(String identity, String resource) {
@@ -199,10 +234,39 @@ public class GitHubBudgetJdbcRepository {
                    FROM github_budget b
                   WHERE b.identity_key = p.identity_key
                )
+           AND EXISTS (
+                 SELECT 1 FROM github_budget b2
+                  WHERE b2.identity_key = p.identity_key
+                    AND b2.resource = p.resource
+                    AND b2.remaining > 0
+                    AND (b2.cooldown_until IS NULL OR b2.cooldown_until <= ?)
+               )
+           AND (
+                 p.resource <> 'search'
+                 OR NOT EXISTS (
+                      SELECT 1 FROM github_request_permit inflight
+                       WHERE inflight.resource = 'search'
+                         AND inflight.permit_id <> p.permit_id
+                         AND inflight.send_started_at IS NOT NULL
+                         AND inflight.leased_until > ?
+                    )
+               )
+           AND (
+                 p.resource <> 'search'
+                 OR NOT EXISTS (
+                      SELECT 1 FROM github_budget shared
+                       WHERE shared.identity_key = 'github:shared:search'
+                         AND shared.resource = 'search'
+                         AND shared.cooldown_until > ?
+                    )
+               )
         """,
         SqlTime.ts(now),
         permitId,
         node,
+        SqlTime.ts(now),
+        SqlTime.ts(now),
+        SqlTime.ts(now),
         SqlTime.ts(now));
   }
 
@@ -214,10 +278,36 @@ public class GitHubBudgetJdbcRepository {
         resource);
   }
 
+  /**
+   * The first future header replaces the local window estimate. Later headers only move the reset
+   * forward, so an older in-flight response cannot reopen a window GitHub has already reported.
+   */
   public void extendResetAt(Instant resetAt, String identity, String resource) {
+    var observed = SqlTime.ts(resetAt);
     jdbc.update(
-        "UPDATE github_budget SET reset_at=greatest(reset_at,?) WHERE identity_key=? AND resource=?",
-        SqlTime.ts(resetAt),
+        """
+        UPDATE github_budget
+           SET reset_at = CASE
+                 WHEN reset_observed THEN greatest(reset_at, ?)
+                 WHEN ? > clock_timestamp() THEN ?
+                 ELSE greatest(reset_at, ?)
+               END,
+               reset_observed = reset_observed OR (? > clock_timestamp())
+         WHERE identity_key = ? AND resource = ?
+        """,
+        observed,
+        observed,
+        observed,
+        observed,
+        observed,
+        identity,
+        resource);
+  }
+
+  /** A rolled window is a local estimate again until the next GitHub header. */
+  public void markResetEstimated(String identity, String resource) {
+    jdbc.update(
+        "UPDATE github_budget SET reset_observed=false WHERE identity_key=? AND resource=?",
         identity,
         resource);
   }

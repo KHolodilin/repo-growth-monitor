@@ -60,11 +60,15 @@ public final class QuotaIdentityPolicy {
   }
 
   /**
-   * Unclassified must not mint a full independent budget. Verified non-blank vault keys (including
-   * legacy forms) remain eligible until rewritten to the canonical principal key.
+   * Unclassified and per-credential keys must not mint a full independent budget. Two PATs of one
+   * user share {@code github:user:*}. Verified legacy vault keys that are not {@code
+   * github:credential:*} remain eligible until rewritten.
    */
   public static boolean allowsIndependentBudget(String identity) {
-    return identity != null && !identity.isBlank() && !UNCLASSIFIED.equals(identity);
+    if (identity == null || identity.isBlank() || UNCLASSIFIED.equals(identity)) {
+      return false;
+    }
+    return !identity.startsWith("github:credential:");
   }
 
   private static void requirePositive(long id) {

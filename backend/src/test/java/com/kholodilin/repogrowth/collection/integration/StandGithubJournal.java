@@ -10,6 +10,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Locale;
@@ -22,6 +23,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * can announce a quota ban or a short fault burst (TZ §13.2 / A03 / A04 / A05).
  */
 public final class StandGithubJournal {
+  /** Shared by successes and bans so a deferred job retries inside the scenario window. */
+  private static final Duration RESET_HORIZON = Duration.ofSeconds(180);
+
   private final HttpServer server;
   private final AtomicInteger core = new AtomicInteger();
   private final AtomicInteger search = new AtomicInteger();
@@ -29,10 +33,16 @@ public final class StandGithubJournal {
   private final AtomicInteger other = new AtomicInteger();
   private final AtomicInteger a03Remaining = new AtomicInteger(80);
   private final AtomicInteger a03Violations = new AtomicInteger();
+  private final AtomicInteger a03Refused = new AtomicInteger();
+  private final AtomicInteger a03Resumed = new AtomicInteger();
   private final AtomicInteger searchBanViolations = new AtomicInteger();
+  private final AtomicInteger searchRefused = new AtomicInteger();
+  private final AtomicInteger searchResumed = new AtomicInteger();
   private volatile boolean a03Announced;
+  private volatile boolean a03BanSeen;
   private volatile boolean searchBan;
   private volatile boolean searchBanAnnounced;
+  private volatile boolean searchBanSeen;
   private volatile int faultLeft;
   private volatile int partialLeft;
   private final AtomicInteger partialGraphql = new AtomicInteger();
@@ -101,10 +111,18 @@ public final class StandGithubJournal {
               + a03Announced
               + "\na03Violations="
               + a03Violations.get()
+              + "\na03Refused="
+              + a03Refused.get()
+              + "\na03Resumed="
+              + a03Resumed.get()
               + "\nsearchBanAnnounced="
               + searchBanAnnounced
               + "\nsearchBanViolations="
               + searchBanViolations.get()
+              + "\nsearchRefused="
+              + searchRefused.get()
+              + "\nsearchResumed="
+              + searchResumed.get()
               + "\npartialGraphql="
               + partialGraphql.get()
               + "\nrotatedSeen="
@@ -128,6 +146,8 @@ public final class StandGithubJournal {
       return;
     }
     if ("search".equals(resource) && searchBan) {
+      searchRefused.incrementAndGet();
+      searchBanSeen = true;
       if (!searchBanAnnounced) {
         searchBanAnnounced = true;
       } else {
@@ -135,6 +155,9 @@ public final class StandGithubJournal {
       }
       banned(exchange, "search");
       return;
+    }
+    if ("search".equals(resource) && searchBanSeen) {
+      searchResumed.incrementAndGet();
     }
     String authorization = exchange.getRequestHeaders().getFirst("Authorization");
     if (authorization != null && authorization.contains("lt06-rot")) {
@@ -148,6 +171,8 @@ public final class StandGithubJournal {
     }
     if (authorization != null && authorization.contains("a03-shared") && "core".equals(resource)) {
       if (a03Remaining.get() <= 0) {
+        a03Refused.incrementAndGet();
+        a03BanSeen = true;
         if (!a03Announced) {
           a03Announced = true;
         } else {
@@ -155,6 +180,9 @@ public final class StandGithubJournal {
         }
         banned(exchange, "core");
         return;
+      }
+      if (a03BanSeen) {
+        a03Resumed.incrementAndGet();
       }
       a03Remaining.decrementAndGet();
       String limited = body(path);
@@ -197,13 +225,7 @@ public final class StandGithubJournal {
     }
     if ("reset-a03".equals(mode)) {
       a03Remaining.set(80);
-      a03Announced = false;
-      a03Violations.set(0);
       return;
-    }
-    if ("arm".equals(mode)) {
-      a03Violations.set(0);
-      searchBanViolations.set(0);
     }
   }
 
@@ -247,9 +269,7 @@ public final class StandGithubJournal {
   }
 
   private void banned(HttpExchange exchange, String resource) throws IOException {
-    // Search reset outlasts the LT-04 quiet window so a resume is measured after it.
-    // Core keeps the hour. The stand states the factor; this is not GitHub's reset.
-    long reset = Instant.now().plusSeconds("search".equals(resource) ? 180 : 3600).getEpochSecond();
+    long reset = Instant.now().plusSeconds(RESET_HORIZON.getSeconds()).getEpochSecond();
     byte[] bytes =
         "{\"message\":\"stand ban\",\"documentation_url\":\"https://example.invalid\"}"
             .getBytes(StandardCharsets.UTF_8);
@@ -266,7 +286,7 @@ public final class StandGithubJournal {
   private static void write(
       HttpExchange exchange, int status, String type, String body, String resource, int remaining)
       throws IOException {
-    long reset = Instant.now().plusSeconds(3600).getEpochSecond();
+    long reset = Instant.now().plusSeconds(RESET_HORIZON.getSeconds()).getEpochSecond();
     exchange.getResponseHeaders().set("X-RateLimit-Resource", resource);
     exchange.getResponseHeaders().set("X-RateLimit-Remaining", Integer.toString(remaining));
     exchange.getResponseHeaders().set("X-RateLimit-Reset", Long.toString(reset));

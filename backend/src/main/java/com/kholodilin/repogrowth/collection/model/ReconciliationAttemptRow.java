@@ -12,4 +12,5 @@ public record ReconciliationAttemptRow(
     String pool,
     String endpoint,
     Instant deadlineAt,
-    String lastCollectorState) {}
+    String lastCollectorState,
+    String dispatchState) {}

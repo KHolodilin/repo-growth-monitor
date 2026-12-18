@@ -71,4 +71,8 @@ databaseChangeLog:
       file: db/changelog/035-collection-task-open-unique.yaml
   - include:
       file: db/changelog/036-budget-begin-send.yaml
+  - include:
+      file: db/changelog/037-budget-observed-reset.yaml
+  - include:
+      file: db/changelog/038-shared-public-page.yaml
 

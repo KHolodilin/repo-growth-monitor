@@ -555,7 +555,12 @@ public final class CollectorProtocol {
       text(githubId, "githubId");
       text(name, "name");
       text(fullName, "fullName");
-      topics = topics == null ? List.of() : List.copyOf(topics);
+      topics = topics == null ? null : List.copyOf(topics);
+    }
+
+    /** False when the source did not return a topics field. An empty list is an explicit clear. */
+    public boolean topicsFetched() {
+      return topics != null;
     }
 
     public String resolvedVisibility() {
@@ -564,6 +569,9 @@ public final class CollectorProtocol {
     }
 
     public List<String> topicsOrEmpty() {
+      if (topics == null) {
+        return List.of();
+      }
       return topics.stream()
           .filter(name -> name != null && !name.isBlank())
           .map(String::trim)

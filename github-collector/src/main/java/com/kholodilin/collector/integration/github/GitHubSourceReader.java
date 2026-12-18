@@ -5,6 +5,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.GitHubQuotaKey;
+import com.kholodilin.collector.model.GitHubRequestFailureException;
 import com.kholodilin.collector.model.GitHubSourceUnavailableException;
 import com.kholodilin.collector.model.PublicAccessSettings;
 import com.kholodilin.collector.util.AccessSourceGuard;
@@ -19,6 +20,7 @@ import com.kholodilin.collector.util.QuotaIdentityPolicy;
 import java.net.URI;
 import java.time.Clock;
 import java.util.Optional;
+import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -138,11 +140,16 @@ public final class GitHubSourceReader {
         job,
         resource,
         () ->
-            requests.execute(
-                origin,
-                job,
-                token ->
-                    exchange(token, method, path, body, key, optional, pageKey, conditionalGet)));
+            eachPhysicalGet(
+                conditionalGet,
+                pageKey,
+                validators ->
+                    requests.execute(
+                        origin,
+                        job,
+                        token ->
+                            exchangeOnce(
+                                token, method, path, body, key, optional, pageKey, validators))));
   }
 
   private JsonNode publicBotFetch(
@@ -168,12 +175,17 @@ public final class GitHubSourceReader {
         origin,
         job,
         resource,
-        () -> {
-          try (CredentialedGitHubRequest.Permit _ =
-              activatePublic(origin, job, resource, quota, identity)) {
-            return exchange(token, method, path, body, key, optional, pageKey, conditionalGet);
-          }
-        });
+        () ->
+            eachPhysicalGet(
+                conditionalGet,
+                pageKey,
+                validators -> {
+                  try (CredentialedGitHubRequest.Permit _ =
+                      activatePublic(origin, job, resource, quota, identity)) {
+                    return exchangeOnce(
+                        token, method, path, body, key, optional, pageKey, validators);
+                  }
+                }));
   }
 
   private JsonNode anonymousFetch(
@@ -197,13 +209,18 @@ public final class GitHubSourceReader {
         origin,
         job,
         resource,
-        () -> {
-          try (CredentialedGitHubRequest.Permit _ =
-              activatePublic(origin, job, resource, quota, identity)) {
-            // IT25 — anonymous REST must not send Authorization.
-            return exchange(null, method, path, body, key, optional, pageKey, conditionalGet);
-          }
-        });
+        () ->
+            eachPhysicalGet(
+                conditionalGet,
+                pageKey,
+                validators -> {
+                  try (CredentialedGitHubRequest.Permit _ =
+                      activatePublic(origin, job, resource, quota, identity)) {
+                    // IT25 — anonymous REST must not send Authorization.
+                    return exchangeOnce(
+                        null, method, path, body, key, optional, pageKey, validators);
+                  }
+                }));
   }
 
   private CredentialedGitHubRequest.Permit activatePublic(
@@ -214,22 +231,22 @@ public final class GitHubSourceReader {
     return limiter.activatePublicPermit(acquired);
   }
 
-  private JsonNode exchange(
-      String token,
-      String method,
-      String path,
-      String body,
-      String key,
-      boolean optional,
-      String pageKey,
-      boolean conditionalGet) {
-    if (!conditionalGet) {
-      return exchangeOnce(token, method, path, body, key, optional, pageKey, Optional.empty());
+  /**
+   * Each GitHub GET takes its own permit. A 304 without a cached body must not reuse the first
+   * permit for the follow-up GET, so a ban installed between the two calls can stop the second.
+   */
+  private JsonNode eachPhysicalGet(
+      boolean conditionalGet, String pageKey, Function<Optional<Validators>, JsonNode> once) {
+    try {
+      if (!conditionalGet) {
+        return once.apply(Optional.empty());
+      }
+      return conditional.fetchWithOptionalRefetch(pageKey, once, once);
+    } catch (GitHubRequestFailureException failure) {
+      // Public bot and anonymous REST do not pass through CredentialedGitHubRequest.execute.
+      // Map them the same way so a 429 with Retry-After is a WAIT, not a technical retry.
+      throw failure.toSemantic();
     }
-    return conditional.fetchWithOptionalRefetch(
-        pageKey,
-        validators -> exchangeOnce(token, method, path, body, key, optional, pageKey, validators),
-        validators -> exchangeOnce(token, method, path, body, key, optional, pageKey, validators));
   }
 
   private JsonNode exchangeOnce(

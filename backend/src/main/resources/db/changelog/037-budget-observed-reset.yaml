@@ -1,0 +1,15 @@
+databaseChangeLog:
+  - changeSet:
+      id: 037-budget-observed-reset
+      author: issue-276
+      comment: First GitHub X-RateLimit-Reset replaces the local window estimate
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE github_budget
+                ADD COLUMN IF NOT EXISTS reset_observed BOOLEAN NOT NULL DEFAULT false;
+              UPDATE github_budget SET reset_observed = true;
+      rollback:
+        - sql:
+            sql: |
+              ALTER TABLE github_budget DROP COLUMN IF EXISTS reset_observed;

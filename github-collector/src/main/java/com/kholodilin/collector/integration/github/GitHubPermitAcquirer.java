@@ -10,14 +10,12 @@ import com.kholodilin.collector.model.GitHubBudgetGrant;
 import com.kholodilin.collector.model.GitHubQuotaKey;
 import com.kholodilin.collector.model.GitHubRateLimitedException;
 import com.kholodilin.collector.model.GitHubRequestFailureException;
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -44,21 +42,8 @@ public final class GitHubPermitAcquirer {
   private final ExecutionSettings execution;
   private final Clock clock;
 
-  /** Per-thread acquire ordinal so requestId stays stable across network retries of one call. */
-  private final ThreadLocal<AtomicInteger> acquireOrdinal = new ThreadLocal<>();
-
   /** Local pace hold plus durable grant; caller activates the shared permit. */
   public record Acquired(GitHubBudgetGrant grant, CredentialedGitHubRequest.Permit local) {}
-
-  /** Begin a request scope so acquire ordinals reset per limited outbound call batch. */
-  public void beginScope() {
-    acquireOrdinal.set(new AtomicInteger());
-  }
-
-  /** End the request scope opened by {@link #beginScope()}. */
-  public void endScope() {
-    acquireOrdinal.remove();
-  }
 
   public Acquired acquire(String origin, JobRequest job, String resource, GitHubQuotaKey key) {
     validate(origin, job, key);
@@ -94,7 +79,10 @@ public final class GitHubPermitAcquirer {
                   origin,
                   resource,
                   key.quotaIdentity());
-              return new GitHubRateLimitedException(clock.instant().plusSeconds(3));
+              return new GitHubRateLimitedException(
+                  clock
+                      .instant()
+                      .plus(pacer.denialWait(origin + ":" + key.quotaIdentity(), resource)));
             });
     try {
       GitHubBudgetGrant grant = requestGrant(origin, job, resource, quotaIdentity);
@@ -134,7 +122,8 @@ public final class GitHubPermitAcquirer {
 
   private GitHubBudgetGrant requestGrant(
       String origin, JobRequest job, String resource, String quotaIdentity) {
-    UUID requestId = stableRequestId(job, resource, quotaIdentity);
+    // One id per physical HTTP call. Retries of this acquire reuse it; the next call must not.
+    UUID requestId = UUID.randomUUID();
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("requestId", requestId);
     body.put(
@@ -159,24 +148,6 @@ public final class GitHubPermitAcquirer {
       }
     }
     throw last == null ? new CredentialUnavailableException() : last;
-  }
-
-  private UUID stableRequestId(JobRequest job, String resource, String quotaIdentity) {
-    AtomicInteger ordinal = acquireOrdinal.get();
-    if (ordinal == null) {
-      ordinal = new AtomicInteger();
-      acquireOrdinal.set(ordinal);
-    }
-    int seq = ordinal.getAndIncrement();
-    String material =
-        job.attemptId()
-            + "|"
-            + resource
-            + "|"
-            + seq
-            + "|"
-            + (quotaIdentity == null ? "assigned" : quotaIdentity);
-    return UUID.nameUUIDFromBytes(material.getBytes(StandardCharsets.UTF_8));
   }
 
   private void requireUsable(GitHubBudgetGrant grant) {
