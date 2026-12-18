@@ -12,7 +12,6 @@ import com.kholodilin.collector.model.GitHubAuthenticationFailedException;
 import com.kholodilin.collector.model.GitHubPermissionDeniedException;
 import com.kholodilin.collector.model.GitHubRateLimitedException;
 import com.kholodilin.collector.model.GitHubRequestFailureException;
-import com.kholodilin.collector.model.GitHubSourceUnavailableException;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -291,7 +290,7 @@ class CredentialCacheTest {
     Map<Integer, Class<? extends RuntimeException>> expected =
         Map.of(
             403, GitHubPermissionDeniedException.class,
-            429, GitHubSourceUnavailableException.class);
+            429, GitHubRateLimitedException.class);
     expected.forEach((status, semantic) ->
         assertThatThrownBy(() ->
                 client()

@@ -28,7 +28,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -54,6 +56,13 @@ class PublicSourceRouteTest {
           @SuppressWarnings("unchecked")
           Supplier<Object> work = inv.getArgument(3);
           return work.get();
+        });
+    // Conditional GET calls the exchange once; without this stub the mock never runs acquirePublic.
+    when(conditional.fetchWithOptionalRefetch(any(), any(), any()))
+        .thenAnswer(inv -> {
+          @SuppressWarnings("unchecked")
+          Function<Optional<?>, Object> once = inv.getArgument(1);
+          return once.apply(Optional.empty());
         });
   }
 

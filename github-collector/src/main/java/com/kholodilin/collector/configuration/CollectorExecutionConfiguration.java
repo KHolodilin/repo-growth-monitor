@@ -4,6 +4,7 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.integration.github.AssignedGithubClient;
+import com.kholodilin.collector.integration.github.BackendPublicSearchShare;
 import com.kholodilin.collector.integration.github.ConditionalGetCache;
 import com.kholodilin.collector.integration.github.ConditionalGetExchange;
 import com.kholodilin.collector.integration.github.ContentObservationMapping;
@@ -82,6 +83,7 @@ import org.springframework.context.annotation.FilterType;
               ConditionalGetExchange.class,
               CredentialedGitHubRequest.class,
               GitHubSourceReader.class,
+              BackendPublicSearchShare.class,
               AssignedGithubClient.class,
               GraphQLRepositoryBatchClient.class,
               GraphQLRepositoryBatchCoordinator.class,

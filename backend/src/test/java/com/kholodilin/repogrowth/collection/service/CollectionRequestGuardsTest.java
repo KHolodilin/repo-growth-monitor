@@ -111,11 +111,22 @@ class CollectionRequestGuardsTest {
   void skipSameWorkDoesNotKeepADifferentPublicScope() {
     LocalDate day = LocalDate.of(2026, 12, 17);
     LatestCollectionTask existing =
-        new LatestCollectionTask(1L, "ACCEPTED", null, null, "{\"publicOnly\": true}");
+        new LatestCollectionTask(1L, "SUCCEEDED", null, null, "{\"publicOnly\": true}");
     assertThat(
             CollectionRequestGuards.skipSameWork(
                 existing, null, day, day, existing.parametersJson(), "{\"publicOnly\":false}"))
         .isFalse();
+  }
+
+  @Test
+  void skipSameWorkKeepsOpenTaskWhenLiveParametersDrift() {
+    LocalDate day = LocalDate.of(2026, 12, 17);
+    LatestCollectionTask open =
+        new LatestCollectionTask(1L, "ACCEPTED", null, null, "{\"query\":\"old\"}");
+    assertThat(
+            CollectionRequestGuards.skipSameWork(
+                open, null, day, day, open.parametersJson(), "{\"query\":\"changed\"}"))
+        .isTrue();
   }
 
   @Test

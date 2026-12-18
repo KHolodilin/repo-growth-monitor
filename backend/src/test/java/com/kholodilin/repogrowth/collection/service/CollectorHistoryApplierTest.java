@@ -98,6 +98,9 @@ class CollectorHistoryApplierTest {
     ObjectProvider<com.kholodilin.repogrowth.credentials.service.UserGitHubAccessService>
         userProvider = mock(ObjectProvider.class);
     when(userProvider.getIfAvailable()).thenReturn(null);
+    @SuppressWarnings("unchecked")
+    ObjectProvider<CredentialVault> credentialProvider = mock(ObjectProvider.class);
+    when(credentialProvider.getIfAvailable()).thenReturn(credentials);
     applier =
         new CollectorHistoryApplier(
             mock(PublicationService.class),
@@ -112,7 +115,7 @@ class CollectorHistoryApplierTest {
             watches,
             searchRanks,
             topicRanks,
-            credentials,
+            credentialProvider,
             success);
   }
 
@@ -273,6 +276,9 @@ class CollectorHistoryApplierTest {
     @SuppressWarnings("unchecked")
     ObjectProvider<UserGitHubAccessService> userProvider = mock(ObjectProvider.class);
     when(userProvider.getIfAvailable()).thenReturn(userAccess);
+    @SuppressWarnings("unchecked")
+    ObjectProvider<CredentialVault> credentialProvider = mock(ObjectProvider.class);
+    when(credentialProvider.getIfAvailable()).thenReturn(credentials);
     CollectorHistoryApplier accessApplier =
         new CollectorHistoryApplier(
             mock(PublicationService.class),
@@ -287,7 +293,7 @@ class CollectorHistoryApplierTest {
             watches,
             searchRanks,
             topicRanks,
-            credentials,
+            credentialProvider,
             new SuccessfulCollectionDispatcher(
                 new DiscoveryResultApplier(
                     catalog, mock(PublicationService.class), mock(ObjectProvider.class)),

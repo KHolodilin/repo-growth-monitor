@@ -3,6 +3,7 @@ package com.kholodilin.repogrowth.topics.service;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.RankedRepository;
 import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
+import com.kholodilin.repogrowth.common.util.PublicRankPublication;
 import com.kholodilin.repogrowth.topics.model.TopicResult;
 import com.kholodilin.repogrowth.topics.repository.TopicResultJdbcRepository;
 import com.kholodilin.repogrowth.topics.repository.TopicRunJdbcRepository;
@@ -23,7 +24,7 @@ public class TopicRankApply {
   public long applySuccess(long targetId, long repositoryId, JobRequest job, Snapshot snapshot) {
     topicRuns.insertIgnore(targetId, repositoryId, job.businessDate());
     long run = topicRuns.find(targetId, job.businessDate()).orElseThrow().id();
-    List<RankedRepository> rankings = publishableRankings(job, snapshot);
+    List<RankedRepository> rankings = PublicRankPublication.publishableRankings(job, snapshot);
     List<TopicResult> rows = new ArrayList<>();
     for (RankedRepository item : rankings) {
       rows.add(
@@ -42,32 +43,11 @@ public class TopicRankApply {
               item.htmlUrl()));
     }
     topicResults.replaceAll(run, rows);
-    Integer tracked =
-        snapshot.trackedPosition() == null || rankings.size() != snapshot.rankings().size()
-            ? null
-            : snapshot.trackedPosition();
+    Integer tracked = PublicRankPublication.trackedAfterFilter(snapshot, rankings);
     topicRuns.markSuccess(run, Math.toIntExact(snapshot.totalResults()), tracked);
-    topicRuns.updateSnapshotScope(run, snapshot.observedAt(), publicScope(job, snapshot, rankings));
+    topicRuns.updateSnapshotScope(
+        run, snapshot.observedAt(), PublicRankPublication.publicScope(job, snapshot, rankings));
     return run;
-  }
-
-  static List<RankedRepository> publishableRankings(JobRequest job, Snapshot snapshot) {
-    if (!job.parameters().publicOnly()) {
-      return snapshot.rankings();
-    }
-    List<RankedRepository> verified = new ArrayList<>();
-    for (RankedRepository item : snapshot.rankings()) {
-      if (item.knownPublic()) {
-        verified.add(item);
-      }
-    }
-    return verified;
-  }
-
-  static boolean publicScope(JobRequest job, Snapshot snapshot, List<RankedRepository> published) {
-    return job.parameters().publicOnly()
-        && Boolean.TRUE.equals(snapshot.publicScopeVerified())
-        && published.size() == snapshot.rankings().size();
   }
 
   @Transactional

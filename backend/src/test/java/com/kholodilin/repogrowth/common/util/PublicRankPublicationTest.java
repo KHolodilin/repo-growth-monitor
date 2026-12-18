@@ -1,4 +1,4 @@
-package com.kholodilin.repogrowth.search.service;
+package com.kholodilin.repogrowth.common.util;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-class SearchRankPublicationTest {
+class PublicRankPublicationTest {
 
   @Test
   void publicSearchDropsPrivateAndUnknownRowsAndDoesNotClaimAPublicScope() {
@@ -34,10 +34,11 @@ class SearchRankPublicationTest {
             1);
     JobRequest job = job(true);
 
-    List<RankedRepository> published = SearchRankApply.publishableRankings(job, snapshot);
+    List<RankedRepository> published = PublicRankPublication.publishableRankings(job, snapshot);
 
     assertThat(published).containsExactly(visible);
-    assertThat(SearchRankApply.publicScope(job, snapshot, published)).isFalse();
+    assertThat(PublicRankPublication.publicScope(job, snapshot, published)).isFalse();
+    assertThat(PublicRankPublication.trackedAfterFilter(snapshot, published)).isNull();
   }
 
   @Test
@@ -56,7 +57,42 @@ class SearchRankPublicationTest {
             null);
     JobRequest job = job(false);
 
-    assertThat(SearchRankApply.publishableRankings(job, snapshot)).containsExactly(hidden);
+    assertThat(PublicRankPublication.publishableRankings(job, snapshot)).containsExactly(hidden);
+  }
+
+  @Test
+  void publicTopicDropsUnverifiedRows() {
+    RankedRepository visible = rank("1", true);
+    RankedRepository hidden = rank("2", false);
+    Snapshot snapshot =
+        Snapshot.of(
+            Instant.parse("2026-12-17T00:00:00Z"),
+            true,
+            Map.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(visible, hidden),
+            2L,
+            1);
+    JobRequest job =
+        new JobRequest(
+            2,
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            TaskType.TOPIC_WATCH,
+            new RepositoryTarget("1", "o", "r"),
+            LocalDate.parse("2026-12-17"),
+            1L,
+            new Parameters(null, "java", null, 50, "stars", "desc", true, false),
+            "rgm-results",
+            Instant.parse("2027-01-01T00:00:00Z"));
+
+    List<RankedRepository> published = PublicRankPublication.publishableRankings(job, snapshot);
+
+    assertThat(published).containsExactly(visible);
+    assertThat(PublicRankPublication.publicScope(job, snapshot, published)).isFalse();
   }
 
   private static RankedRepository rank(String id, boolean knownPublic) {

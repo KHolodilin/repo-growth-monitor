@@ -43,7 +43,7 @@ public class CollectorHistoryApplier {
   private final TopicWatchSync watches;
   private final SearchRankApply searchRanks;
   private final TopicRankApply topicRanks;
-  private final CredentialVault credentials;
+  private final ObjectProvider<CredentialVault> credentials;
   private final SuccessfulCollectionDispatcher success;
 
   @org.springframework.transaction.annotation.Transactional
@@ -188,14 +188,19 @@ public class CollectorHistoryApplier {
 
   /**
    * A job collected under a credential may be stored only while that same binding is still active.
-   * Jobs with no authorization scope are legacy and stay writable.
+   * Jobs with no authorization scope are legacy and stay writable. When the vault is disabled there
+   * is no binding to check, so the result stays writable.
    */
   private boolean recipientStillAuthorized(long repositoryId, JobRequest job) {
     AuthorizationScope expected = job.authorization();
     if (expected == null) {
       return true;
     }
-    return credentials
+    CredentialVault vault = credentials.getIfAvailable();
+    if (vault == null) {
+      return true;
+    }
+    return vault
         .activeBinding(repositoryId)
         .filter(active -> expected.context().equals(active.context()))
         .filter(active -> expected.credentialRef().equals(active.credentialRef()))

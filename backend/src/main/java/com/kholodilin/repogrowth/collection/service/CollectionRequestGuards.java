@@ -5,15 +5,11 @@ import com.kholodilin.repogrowth.collection.model.LatestCollectionTask;
 import com.kholodilin.repogrowth.collection.model.OpenCollectionTask;
 import com.kholodilin.repogrowth.collection.model.OrchestrationStates;
 import com.kholodilin.repogrowth.collection.repository.CollectionRequests;
+import com.kholodilin.repogrowth.collection.util.JsonParameterEquality;
 import java.util.Objects;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 /** Shared request/task guards used while creating or requeueing collection work. */
 final class CollectionRequestGuards {
-  private static final JsonMapper JSON = JsonMapper.builder().build();
-
   private final CollectionRequests requests;
 
   CollectionRequestGuards(CollectionRequests requests) {
@@ -59,7 +55,10 @@ final class CollectionRequestGuards {
       String storedParameters,
       String nextParameters) {
     boolean sameDate = taskDate.equals(requestDate);
-    boolean sameParameters = sameParameters(storedParameters, nextParameters);
+    // Open same-day work stays frozen even if the live query/watch row changed.
+    boolean sameParameters =
+        OrchestrationStates.OPEN_TASK.contains(existing.state())
+            || sameParameters(storedParameters, nextParameters);
     return skipExisting(existing, authority, sameDate, sameParameters);
   }
 
@@ -68,19 +67,7 @@ final class CollectionRequestGuards {
    * of the same parameters must not cancel the task that is already stored.
    */
   static boolean sameParameters(String stored, String next) {
-    if (stored == null || stored.equals(next)) {
-      return true;
-    }
-    if (next == null) {
-      return false;
-    }
-    try {
-      JsonNode left = JSON.readTree(stored);
-      JsonNode right = JSON.readTree(next);
-      return left.equals(right);
-    } catch (JacksonException ex) {
-      return false;
-    }
+    return JsonParameterEquality.same(stored, next);
   }
 
   /**

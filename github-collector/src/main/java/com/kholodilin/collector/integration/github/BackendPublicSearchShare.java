@@ -34,6 +34,7 @@ public final class BackendPublicSearchShare implements PublicSearchShare {
 
   private final PublicPageTransport transport;
   private final JsonMapper json;
+  private final int maxPolls;
 
   @Autowired
   public BackendPublicSearchShare(
@@ -44,14 +45,19 @@ public final class BackendPublicSearchShare implements PublicSearchShare {
   }
 
   BackendPublicSearchShare(PublicPageTransport transport, JsonMapper json) {
+    this(transport, json, MAX_POLLS);
+  }
+
+  BackendPublicSearchShare(PublicPageTransport transport, JsonMapper json, int maxPolls) {
     this.transport = transport;
     this.json = json;
+    this.maxPolls = maxPolls < 1 ? 1 : maxPolls;
   }
 
   @Override
   public SearchObservation load(
       String origin, String observationKey, Supplier<SearchObservation> fetch) {
-    for (int attempt = 0; attempt < MAX_POLLS; attempt++) {
+    for (int attempt = 0; attempt < maxPolls; attempt++) {
       PublicPageClaim claim = claimOrNull(origin, observationKey);
       if (claim == null) {
         return fetch.get();

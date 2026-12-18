@@ -48,6 +48,33 @@ class FairClientClaimTest {
     assertThat(served).contains("ctx-small/pat-small");
   }
 
+  @Test
+  void emptyReadyAndMalformedAuthorizationFallBack() {
+    FairClientClaim fair = new FairClientClaim();
+    assertThat(fair.select("METRICS", List.of())).isNull();
+    assertThat(FairClientClaim.clientKey(job(1, null))).isEqualTo("unknown");
+    assertThat(FairClientClaim.clientKey(job(2, "   "))).isEqualTo("unknown");
+    assertThat(FairClientClaim.authorizationKey(null)).isNull();
+    assertThat(FairClientClaim.authorizationKey("{\"no\":true}")).isNull();
+    assertThat(FairClientClaim.authorizationKey("{\"authorization\":")).isNull();
+    assertThat(FairClientClaim.authorizationKey("{\"authorization\":{}}")).isNull();
+    assertThat(FairClientClaim.authorizationKey("{\"authorization\":{\"context\":")).isNull();
+    assertThat(
+            FairClientClaim.authorizationKey(
+                "{\"authorization\":{\"context\":\"c\",\"credentialRef\":\"r\"}}"))
+        .isEqualTo("c/r");
+    assertThat(FairClientClaim.authorizationKey("{\"authorization\":{\"context\":\"only-ctx\"}}"))
+        .isEqualTo("only-ctx/");
+    assertThat(
+            FairClientClaim.authorizationKey(
+                "{\"authorization\":{\"credentialRef\":\"only-ref\"}}"))
+        .isEqualTo("/only-ref");
+    assertThat(FairClientClaim.authorizationKey("{\"authorization\":{\"context\"}}")).isNull();
+    assertThat(FairClientClaim.authorizationKey("{\"authorization\":{\"context\":123}}")).isNull();
+    assertThat(FairClientClaim.authorizationKey("{\"authorization\":{\"context\":\"unterminated}}"))
+        .isNull();
+  }
+
   private static InMemoryQueuedJob authorized(
       long id, String destination, String context, String credential) {
     String payload =

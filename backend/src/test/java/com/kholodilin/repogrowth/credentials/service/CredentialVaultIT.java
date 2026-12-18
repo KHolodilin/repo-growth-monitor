@@ -81,8 +81,15 @@ class CredentialVaultIT extends AbstractPostgresTest {
             ownerId);
     var admin = users.findByIssuerAndSub(MockUserCatalog.ISSUER, "admin").orElseThrow();
     ownerAdmins.grant(admin.id(), ownerId);
-    vault.rotate("github-main", "github-secret-v1", null);
+    vault.rotate("github-main", "github-secret-v1", null, "github:user:101");
     scope = vault.bind(repositoryId, "github-main");
+  }
+
+  /** Monitor status probes skip dispatches that are still in the sender queue. */
+  void ackPosted(JobRequest job) {
+    jdbc.update(
+        "UPDATE collector_dispatch SET state='ACKED',locked_by=NULL,locked_until=NULL,acknowledged_at=coalesce(acknowledged_at,clock_timestamp()) WHERE attempt_id=?",
+        job.attemptId());
   }
 
   JobRequest task() {
@@ -711,6 +718,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
   @Test
   void lostCallbackIsRecoveredFromTerminalStatusWithoutRedispatch() {
     var job = typedTask(TaskType.STATS);
+    ackPosted(job);
     var delivered = result(job, 31);
     var monitor = monitor();
     org.mockito.Mockito.when(
@@ -816,6 +824,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
   @Test
   void terminalButUnavailableResultDoesNotCauseAnotherCollection() {
     var job = typedTask(TaskType.STATS);
+    ackPosted(job);
     var monitor = monitor();
     UUID collector = UUID.randomUUID();
     jdbc.update("UPDATE collection_attempt SET assigned_at=clock_timestamp()-interval '3 minutes'");
@@ -858,6 +867,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
   @Test
   void lostInMemoryJobAfterResultUnavailableReassigns() {
     var job = typedTask(TaskType.STATS);
+    ackPosted(job);
     var monitor = monitor();
     jdbc.update(
         "UPDATE collection_attempt SET assigned_at=clock_timestamp()-interval '3 minutes', last_collector_state='RESULT_UNAVAILABLE'");
@@ -1159,6 +1169,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
     assertThat(attemptCount(traffic)).isEqualTo(1);
     assertThat(attemptCount(languages)).isEqualTo(1);
 
+    ackPosted(stats);
     var monitor = monitor();
     UUID collector = UUID.randomUUID();
     jdbc.update(
