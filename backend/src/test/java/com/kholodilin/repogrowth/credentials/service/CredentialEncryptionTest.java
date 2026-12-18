@@ -14,12 +14,10 @@ class CredentialEncryptionTest {
   void vaultMetadataCopiesCredentialMetadataFields() {
     var metadata =
         CredentialVault.Metadata.from(
-            new CredentialMetadata(
-                "ref", 3L, false, Instant.parse("2026-01-01T00:00:00Z"), "quota"));
+            new CredentialMetadata("ref", 3L, false, Instant.parse("2026-01-01T00:00:00Z")));
     assertThat(metadata.ref()).isEqualTo("ref");
     assertThat(metadata.version()).isEqualTo(3L);
     assertThat(metadata.revoked()).isFalse();
-    assertThat(metadata.quotaIdentity()).isEqualTo("quota");
   }
 
   String key(int marker) {

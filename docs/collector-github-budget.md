@@ -1,5 +1,7 @@
 # Shared GitHub request protection (#214)
 
+The backend no longer exposes `rgm.github-budget` or `/internal/v1/github-budget/*`; the collector owns budget configuration and enforcement.
+
 Bucket4j 8.14.0 provides local bounded pacing; PostgreSQL-backed RGM control grants one shared in-flight
 request per GitHub principal. Core, Search and GraphQL counters/cooldowns survive node/backend restarts,
 token rotation and assignment changes. Every source call, including a single 401 credential-refresh retry,

@@ -98,14 +98,11 @@ public class OwnerGitHubAccessMockSeed implements ApplicationRunner {
             "Could not link mock vault credential ref={} to northstar: {}", ref, ex.getMessage());
       }
     }
-    // Tip 9373e995 stopped minting github:credential:*; mock PATs must carry the proven demo
-    // GitHub user or collector permits fail closed as CREDENTIAL_UNAVAILABLE.
-    String quota = "github:user:" + DemoUiIds.OWNER_GITHUB_ID;
     try {
-      vault.rotate(ref, mockToken, null, quota);
-      log.info("Classified mock vault credential ref={} as {}", ref, quota);
+      vault.rotate(ref, mockToken, null);
+      log.info("Rotated mock vault credential ref={}", ref);
     } catch (RuntimeException ex) {
-      log.warn("Could not classify mock vault credential ref={}: {}", ref, ex.getMessage());
+      log.warn("Could not rotate mock vault credential ref={}: {}", ref, ex.getMessage());
     }
     log.info(
         "Seeded owner-admin: admin→{}/{} (token on northstar) admin2→{} (no token, exclusive)",

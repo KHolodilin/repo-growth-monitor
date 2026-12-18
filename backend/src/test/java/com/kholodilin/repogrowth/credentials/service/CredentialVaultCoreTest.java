@@ -79,46 +79,35 @@ class CredentialVaultCoreTest {
   }
 
   @Test
-  void rotateValidatesRefQuotaAndToken() {
+  void rotateValidatesRefAndToken() {
     assertThatThrownBy(() -> vault.rotate("bad ref", "ghp_token", null))
         .isInstanceOf(ApiException.class);
-    assertThatThrownBy(() -> vault.rotate("ref", "ghp_token", null, "bad quota!"))
-        .isInstanceOf(ApiException.class)
-        .hasMessageContaining("quota");
     assertThatThrownBy(() -> vault.rotate("ref", "bad token", null))
         .isInstanceOf(ApiException.class)
         .hasMessageContaining("Invalid credential");
   }
 
   @Test
-  void rotateActivatesNewVersionAndPreservesQuotaIdentity() {
-    CredentialLockHandle locked = lockHandle(10L, 2L, "quota-a");
+  void rotateActivatesNewVersion() {
+    CredentialLockHandle locked = lockHandle(10L, 2L);
     when(credentials.lockCredentialByRef("shared-ref")).thenReturn(locked);
     Instant expiry = Instant.parse("2027-06-01T00:00:00Z");
-    CredentialVault.Metadata rotated =
-        vault.rotate("shared-ref", "ghp_new_token", expiry, "quota-b");
+    CredentialVault.Metadata rotated = vault.rotate("shared-ref", "ghp_new_token", expiry);
     assertThat(rotated.ref()).isEqualTo("shared-ref");
     assertThat(rotated.version()).isEqualTo(3L);
-    assertThat(rotated.quotaIdentity()).isEqualTo("quota-b");
     verify(credentials)
         .insertCredentialVersion(eq(10L), eq(3L), any(EncryptedCredential.class), eq(expiry));
-    verify(credentials).updateQuotaIdentity(10L, "quota-b");
-
-    when(credentials.lockCredentialByRef("shared-ref")).thenReturn(locked);
-    CredentialVault.Metadata reusedQuota = vault.rotate("shared-ref", "ghp_other", null, null);
-    assertThat(reusedQuota.quotaIdentity()).isEqualTo("quota-a");
   }
 
   @Test
   void metadataRecordMirrorsCredentialMetadata() {
     CredentialMetadata model =
-        new CredentialMetadata("ref-1", 4L, true, Instant.parse("2027-01-01T00:00:00Z"), "q");
+        new CredentialMetadata("ref-1", 4L, true, Instant.parse("2027-01-01T00:00:00Z"));
     CredentialVault.Metadata alias = CredentialVault.Metadata.from(model);
     assertThat(alias.ref()).isEqualTo("ref-1");
     assertThat(alias.version()).isEqualTo(4L);
     assertThat(alias.revoked()).isTrue();
     assertThat(alias.expiresAt()).isEqualTo(model.expiresAt());
-    assertThat(alias.quotaIdentity()).isEqualTo("q");
   }
 
   @Test
@@ -193,7 +182,7 @@ class CredentialVaultCoreTest {
         .hasMessageContaining("already has an active credential");
 
     when(credentials.lockActiveOwnerCredential(1L)).thenReturn(Optional.empty());
-    when(credentials.lockCredentialByRef("owner-1")).thenReturn(lockHandle(50L, 0L, null));
+    when(credentials.lockCredentialByRef("owner-1")).thenReturn(lockHandle(50L, 0L));
     when(credentials.activeOwnerCredential(1L)).thenReturn(Optional.of(ownerActive(1L, 1L)));
     when(credentials.repositoryIdsForOwner(1L)).thenReturn(List.of(10L, 11L));
     when(credentials.repositoryExistsForUpdate(10L)).thenReturn(true);
@@ -211,7 +200,7 @@ class CredentialVaultCoreTest {
   @Test
   void blankOwnerDescriptionBecomesNullAndTokenBoundsAreEnforced() {
     when(credentials.lockActiveOwnerCredential(4L)).thenReturn(Optional.empty());
-    when(credentials.lockCredentialByRef("owner-4")).thenReturn(lockHandle(60L, 0L, null));
+    when(credentials.lockCredentialByRef("owner-4")).thenReturn(lockHandle(60L, 0L));
     when(credentials.activeOwnerCredential(4L)).thenReturn(Optional.of(ownerActive(4L, 1L)));
     when(credentials.repositoryIdsForOwner(4L)).thenReturn(List.of());
     when(credentials.activeCredentialIdByRef("owner-4")).thenReturn(Optional.of(60L));
@@ -300,7 +289,6 @@ class CredentialVaultCoreTest {
         new CredentialLeaseRow(
             context,
             ref,
-            "quota",
             3L,
             encrypted.keyId(),
             encrypted.nonce(),
@@ -362,14 +350,13 @@ class CredentialVaultCoreTest {
     verify(credentials, never()).clearBindingsForCredential(anyLong());
   }
 
-  private static CredentialLockHandle lockHandle(long id, long version, String quotaIdentity) {
-    return new CredentialLockHandle(id, version, quotaIdentity);
+  private static CredentialLockHandle lockHandle(long id, long version) {
+    return new CredentialLockHandle(id, version);
   }
 
   private static LockedCredentialRow lockedRow(
       String ref, long id, long version, Long ownerId, boolean revoked) {
-    return new LockedCredentialRow(
-        id, ref, ownerId, null, "Owner", null, version, revoked, null, null);
+    return new LockedCredentialRow(id, ref, ownerId, null, "Owner", null, version, revoked, null);
   }
 
   private static LockedCredentialRow ownerRow() {

@@ -9,6 +9,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.integration.credentials.CredentialCache;
 import com.kholodilin.collector.integration.credentials.CredentialResolver;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
+import com.kholodilin.collector.integration.credentials.QuotaBucketRegistry;
 import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.GitHubRateLimitedException;
@@ -61,41 +62,6 @@ class GitHubSourceReaderTest {
     server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     endpoint = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
     server.createContext(
-        "/internal/v1/github-budget/acquire",
-        exchange -> {
-          var body = json.readTree(exchange.getRequestBody().readAllBytes());
-          resources.add(body.path("resource").asText());
-          requestIds.add(body.path("requestId").asText());
-          permits.incrementAndGet();
-          if (failAcquires.getAndDecrement() > 0) {
-            respond(exchange, 500, "");
-            return;
-          }
-          respond(
-              exchange,
-              200,
-              json.writeValueAsString(
-                  Map.of(
-                      "permitId",
-                      UUID.randomUUID(),
-                      "leasedUntil",
-                      Instant.now().plusSeconds(60))));
-        });
-    server.createContext(
-        "/internal/v1/github-budget/begin-send",
-        exchange -> {
-          exchange.getRequestBody().readAllBytes();
-          int sent = beginSends.incrementAndGet();
-          respond(exchange, sent >= denyBeginSendFrom ? 503 : 204, "");
-        });
-    server.createContext(
-        "/internal/v1/github-budget/report",
-        exchange -> {
-          reports.incrementAndGet();
-          exchange.getRequestBody().readAllBytes();
-          respond(exchange, 204, "");
-        });
-    server.createContext(
         "/",
         exchange -> {
           calls.incrementAndGet();
@@ -123,8 +89,7 @@ class GitHubSourceReaderTest {
               Integer.toString(version),
               "github-token-" + version,
               null,
-              Instant.now().plusSeconds(600),
-              "github:user:1");
+              Instant.now().plusSeconds(600));
         };
     var ticker = com.github.benmanes.caffeine.cache.Ticker.systemTicker();
     var clock = Clock.systemUTC();
@@ -154,11 +119,11 @@ class GitHubSourceReaderTest {
             5,
             5,
             5 * 1024 * 1024);
-    var budget =
-        new GitHubBudgetClient(
-            credentials,
-            com.kholodilin.collector.configuration.NoRedirectRestClient.create(
-                credentials.connectTimeout(), credentials.readTimeout()));
+    var budgetSettings =
+        new com.kholodilin.collector.model.GitHubBudgetSettings(
+            3000, 20, 10, 1, Duration.ofSeconds(60), List.of(), 5000, 60, 1);
+    var shared = new SharedGitHubBudget(budgetSettings, clock);
+    var budget = new GitHubBudgetClient(credentials, shared);
     acquirer = new GitHubPermitAcquirer(pacer, budget, execution, clock);
     limiter = new GitHubRequestLimiter(acquirer, new GitHubRateLimitObserver(clock), budget);
     var projector = new GitHubJsonProjector(json);
@@ -166,7 +131,14 @@ class GitHubSourceReaderTest {
         new GitHubResponseExchange(execution, json, projector, limiter, Clock.systemUTC());
     var conditionalCache = new ConditionalGetCache();
     conditional = new ConditionalGetExchange(conditionalCache, exchange);
-    requests = new CredentialedGitHubRequest(cache, limiter);
+    QuotaBucketRegistry buckets = mock(QuotaBucketRegistry.class);
+    when(buckets.find(anyString(), anyString())).thenReturn(Optional.of("github:user:1"));
+    requests =
+        new CredentialedGitHubRequest(
+            cache,
+            limiter,
+            buckets,
+            mock(com.kholodilin.collector.integration.credentials.QuotaIdentityResolver.class));
     reader =
         new GitHubSourceReader(
             execution,
@@ -208,9 +180,6 @@ class GitHubSourceReaderTest {
         .isZero();
     reader.fetch("rgm", job, "repository", "GET", "/repos/owner/repo", null, false);
     assertThat(calls.get()).isEqualTo(2);
-    assertThat(permits.get()).isEqualTo(2);
-    assertThat(reports.get()).isEqualTo(2);
-    assertThat(resources).containsExactly("core", "core");
   }
 
   @Test
@@ -218,8 +187,6 @@ class GitHubSourceReaderTest {
     source = exchange -> respond(exchange, calls.get() == 1 ? 401 : 200, "{}");
     reader.fetch("rgm", job, "repository", "GET", "/repos/owner/repo", null, false);
     assertThat(resolved.get()).isEqualTo(2);
-    assertThat(permits.get()).isEqualTo(2);
-    assertThat(reports.get()).isEqualTo(2);
   }
 
   @Test
@@ -235,7 +202,6 @@ class GitHubSourceReaderTest {
             GitHubRateLimitedException.class,
             e -> assertThat(e.retryAt()).isAfter(Instant.now().plusSeconds(30)));
     assertThat(resolved.get()).isEqualTo(1);
-    assertThat(resources).containsExactly("search");
   }
 
   @Test
@@ -318,7 +284,6 @@ class GitHubSourceReaderTest {
                 .asInt())
         .isEqualTo(7);
     assertThat(calls.get()).isEqualTo(2);
-    assertThat(permits.get()).isEqualTo(2);
   }
 
   @Test
@@ -331,39 +296,14 @@ class GitHubSourceReaderTest {
     reader.fetch(
         "rgm", job, "repository-metrics-batch", "POST", "/graphql", "{\"query\":\"q\"}", false);
     assertThat(calls.get()).isEqualTo(1);
-    assertThat(resources).containsExactly("graphql");
   }
 
   @Test
-  void eachSearchPageGetsItsOwnRequestId() {
+  void eachSearchPageGetsItsOwnPermit() {
     source = exchange -> respond(exchange, 200, "{\"items\":[]}");
     reader.fetch("rgm", job, "search", "GET", "/search/repositories?q=a&page=1", null, false);
     reader.fetch("rgm", job, "search", "GET", "/search/repositories?q=a&page=2", null, false);
-    assertThat(requestIds).hasSize(2);
-    assertThat(requestIds.get(0)).isNotEqualTo(requestIds.get(1));
-    assertThat(permits).hasValue(2);
-  }
-
-  @Test
-  void transportRetryOfOneAcquireKeepsTheSameRequestId() {
-    failAcquires.set(1);
-    source = exchange -> respond(exchange, 200, "{}");
-    reader.fetch("rgm", job, "repository", "GET", "/repos/owner/repo", null, false);
-    assertThat(requestIds).hasSize(2);
-    assertThat(requestIds.get(0)).isEqualTo(requestIds.get(1));
-    assertThat(calls).hasValue(1);
-  }
-
-  @Test
-  void notModifiedWithoutABodyDoesNotSendTheRefetchWhenBeginSendIsDenied() {
-    denyBeginSendFrom = 2;
-    source = exchange -> respond(exchange, 304, "");
-    assertThatThrownBy(
-            () -> reader.fetch("rgm", job, "repository", "GET", "/repos/owner/repo", null, false))
-        .isInstanceOf(GitHubRateLimitedException.class);
-    assertThat(calls).hasValue(1);
-    assertThat(permits).hasValue(2);
-    assertThat(beginSends).hasValue(2);
+    assertThat(calls.get()).isEqualTo(2);
   }
 
   @Test

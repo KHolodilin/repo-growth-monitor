@@ -1,7 +1,5 @@
 package com.kholodilin.collector.integration.github;
 
-import com.kholodilin.collector.contracts.CollectorProtocol;
-import com.kholodilin.collector.contracts.CollectorProtocol.CredentialRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.CredentialUnavailableException;
@@ -10,12 +8,9 @@ import com.kholodilin.collector.model.GitHubBudgetGrant;
 import com.kholodilin.collector.model.GitHubQuotaKey;
 import com.kholodilin.collector.model.GitHubRateLimitedException;
 import com.kholodilin.collector.model.GitHubRequestFailureException;
-import com.kholodilin.collector.util.QuotaIdentityPolicy;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -48,18 +43,12 @@ public final class GitHubPermitAcquirer {
 
   public Acquired acquire(String origin, JobRequest job, String resource, GitHubQuotaKey key) {
     validate(origin, job, key);
-    // Access-check probes may charge the system classification identity while still resolving
-    // the assignment credential for the PAT (TZ §6.1).
-    String override =
-        QuotaIdentityPolicy.isSystemSharedIdentity(key.quotaIdentity())
-            ? key.quotaIdentity()
-            : null;
-    return acquireInternal(origin, job, resource, key, override);
+    return acquireInternal(origin, job, resource, key, key.quotaIdentity());
   }
 
   /**
-   * Acquires a permit charged to a verified public/anonymous principal (TZ §5 / §6.1). {@code
-   * quotaIdentity} must be allowlisted on the RGM budget controller.
+   * Acquires a permit charged to a verified public/anonymous principal (TZ §5 / §6.1). Identity is
+   * owned by the collector budget, not the backend vault.
    */
   public Acquired acquirePublic(
       String origin, JobRequest job, String resource, GitHubQuotaKey key, String quotaIdentity) {
@@ -159,19 +148,10 @@ public final class GitHubPermitAcquirer {
       String origin, JobRequest job, String resource, String quotaIdentity) {
     // One id per physical HTTP call. Retries of this acquire reuse it; the next call must not.
     UUID requestId = UUID.randomUUID();
-    Map<String, Object> body = new LinkedHashMap<>();
-    body.put("requestId", requestId);
-    body.put(
-        "assignment",
-        new CredentialRequest(CollectorProtocol.VERSION, job.jobId(), job.attemptId()));
-    body.put("resource", resource);
-    if (quotaIdentity != null) {
-      body.put("quotaIdentity", quotaIdentity);
-    }
     CredentialUnavailableException last = null;
     for (int attempt = 0; attempt < 3; attempt++) {
       try {
-        return budget.post(origin, "acquire", body, GitHubBudgetGrant.class);
+        return budget.acquire(origin, requestId, job.attemptId(), resource, quotaIdentity);
       } catch (CredentialUnavailableException unavailable) {
         last = unavailable;
         log.warn(

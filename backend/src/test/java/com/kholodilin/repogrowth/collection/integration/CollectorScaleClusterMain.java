@@ -1046,7 +1046,6 @@ public final class CollectorScaleClusterMain {
         "a03".equals(scenario)
             ? "a03-shared-token-0123456789abcdef"
             : "tok-" + username + "-0123456789abcdef";
-    String identity = identityFor(scenario, username);
     byte[] nonce = new byte[12];
     RANDOM.nextBytes(nonce);
     byte[] cipher = encrypt(ref, 1, token, nonce);
@@ -1055,15 +1054,14 @@ public final class CollectorScaleClusterMain {
         connection.prepareStatement(
             """
             INSERT INTO github_credential(
-              ref, current_version, revoked, owner_id, name, user_id, quota_identity)
-            VALUES (?, 1, FALSE, ?, ?, ?, ?)
+              ref, current_version, revoked, owner_id, name, user_id)
+            VALUES (?, 1, FALSE, ?, ?, ?)
             RETURNING id
             """)) {
       ps.setString(1, ref);
       ps.setLong(2, ownerId);
       ps.setString(3, username);
       ps.setLong(4, userId);
-      ps.setString(5, identity);
       try (ResultSet rs = ps.executeQuery()) {
         rs.next();
         credentialId = rs.getLong(1);

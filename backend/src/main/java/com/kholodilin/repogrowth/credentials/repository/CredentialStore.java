@@ -25,8 +25,6 @@ public interface CredentialStore {
 
   void activateCredentialVersion(long credentialId, long version);
 
-  void updateQuotaIdentity(long credentialId, String identity);
-
   void updateOwnerMetadata(
       long credentialId, long ownerId, String name, String description, Long createdByUserId);
 

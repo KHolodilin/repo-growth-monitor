@@ -10,5 +10,4 @@ public record LockedCredentialRow(
     String description,
     long currentVersion,
     boolean revoked,
-    Long createdByUserId,
-    String quotaIdentity) {}
+    Long createdByUserId) {}

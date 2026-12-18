@@ -636,8 +636,7 @@ class CollectorProtocolTest {
     assertThatThrownBy(() -> new EventObservation("e1", " ", at, "title", null, null))
         .isInstanceOf(IllegalArgumentException.class);
     var lease =
-        new CredentialLease(VERSION, "scope", "ref", "3", "token", null, at.plusSeconds(10), null);
-    assertThat(lease.quotaIdentity()).isEqualTo("github:unclassified");
+        new CredentialLease(VERSION, "scope", "ref", "3", "token", null, at.plusSeconds(10));
     assertThat(lease.toString()).isEqualTo("CredentialLease[REDACTED]");
     assertThatThrownBy(() -> new CredentialLease(VERSION, " ", "ref", "3", "token", null, at))
         .isInstanceOf(IllegalArgumentException.class);
@@ -681,7 +680,7 @@ class CollectorProtocolTest {
     assertThat(json).doesNotContain("ghp_").doesNotContain("Authorization");
     assertThat(mapper.readValue(json, JobRequest.class)).isEqualTo(value);
     String secret = "ghp_u32SecretMustNotLeak";
-    var lease = new CredentialLease(VERSION, "scope", "ref", "3", secret, null, at, null);
+    var lease = new CredentialLease(VERSION, "scope", "ref", "3", secret, null, at);
     assertThat(lease.toString()).doesNotContain(secret).isEqualTo("CredentialLease[REDACTED]");
   }
 }

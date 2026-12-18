@@ -18,7 +18,6 @@ import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.GitHubRateLimitedException;
 import com.kholodilin.collector.model.GitHubSourceUnavailableException;
 import com.kholodilin.collector.model.LocalJobState;
-import com.kholodilin.collector.model.QuotaIdentityUnclassifiedException;
 import com.kholodilin.collector.model.RetrySettings;
 import com.kholodilin.collector.repository.JobQueue;
 import com.kholodilin.collector.service.collection.AssignedTaskCollectionService;
@@ -91,20 +90,6 @@ class JobPollExecutorRateLimitTest {
     when(collector.collect(any(), any())).thenThrow(new CredentialUnavailableException());
     JobPollExecutor executor = executor(queue, collector);
     JobQueue.Lease lease = lease(TaskType.STATS);
-
-    executor.execute(lease, new AtomicBoolean(true), mock(ScheduledFuture.class));
-
-    verify(queue).retry(eq(lease), eq(clock.instant().plusSeconds(30)), eq(false));
-  }
-
-  @Test
-  void unclassifiedQuotaIdentitySoftDefersWithoutFinishing() throws Exception {
-    JobQueue queue = mock(JobQueue.class);
-    AssignedTaskCollectionService collector = mock(AssignedTaskCollectionService.class);
-    when(collector.collect(any(), any()))
-        .thenThrow(new QuotaIdentityUnclassifiedException("local-existing-token", "TOPIC_WATCH"));
-    JobPollExecutor executor = executor(queue, collector);
-    JobQueue.Lease lease = lease(TaskType.TOPIC_WATCH);
 
     executor.execute(lease, new AtomicBoolean(true), mock(ScheduledFuture.class));
 

@@ -7,7 +7,6 @@ import java.util.UUID;
 public record CredentialLeaseRow(
     UUID authorizationContext,
     String ref,
-    String quotaIdentity,
     long currentVersion,
     String keyId,
     byte[] nonce,

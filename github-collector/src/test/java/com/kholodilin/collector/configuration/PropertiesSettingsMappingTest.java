@@ -585,6 +585,31 @@ class PropertiesSettingsMappingTest {
   }
 
   @Test
+  void githubBudgetPropertiesApplyDefaultsValidationAndMapping() {
+    var properties = new GitHubBudgetProperties(0, 0, 0, 0, null, null, 0, 0, 0);
+    var settings = properties.toSettings();
+
+    assertThat(settings.coreHourly()).isEqualTo(3000);
+    assertThat(settings.searchPerMinute()).isEqualTo(20);
+    assertThat(settings.permitLease()).isEqualTo(Duration.ofSeconds(60));
+    assertThat(settings.graphqlHourly()).isEqualTo(5000);
+    assertThat(settings.anonymousHourly()).isEqualTo(60);
+
+    assertThatThrownBy(() ->
+            new GitHubBudgetProperties(
+                5, 20, 10, 1, Duration.ofSeconds(60), List.of(), 5000, 60, 1))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new GitHubBudgetProperties(
+                3000, 1, 10, 1, Duration.ofSeconds(60), List.of(), 5000, 60, 1))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new GitHubBudgetProperties(
+                3000, 20, 10, 1, Duration.ofSeconds(10), List.of(), 5000, 60, 1))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
   void httpPropertiesRejectDuplicateTokensAndEnabledWithoutClients() {
     assertThatThrownBy(() ->
             new CollectorHttpProperties(

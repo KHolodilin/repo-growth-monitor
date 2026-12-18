@@ -111,7 +111,6 @@ class ResourceAccessPolicyTest {
   @Test
   void opsSurfaceIsSeparatedFromResourceReads() {
     assertThat(policy.isOpsSurface("/api/v1/admin/collectors")).isTrue();
-    assertThat(policy.isOpsSurface("/api/v1/admin/github-budget")).isTrue();
     assertThat(policy.isOpsSurface("/api/v1/admin/system")).isTrue();
     assertThat(policy.isOpsSurface("/api/v1/admin/credentials")).isTrue();
     assertThat(policy.isOpsSurface("/api/v1/dashboard")).isFalse();

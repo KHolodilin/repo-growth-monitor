@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.kholodilin.collector.contracts.CollectorProtocol.AuthorizationScope;
@@ -14,81 +16,73 @@ import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.Parameters;
 import com.kholodilin.collector.contracts.CollectorProtocol.RepositoryTarget;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
-import com.kholodilin.collector.model.CredentialUnavailableException;
 import com.kholodilin.collector.model.GitHubQuotaKey;
 import com.kholodilin.collector.model.GitHubSourceUnavailableException;
-import com.kholodilin.collector.model.QuotaIdentityUnclassifiedException;
 import com.kholodilin.collector.util.QuotaIdentityPolicy;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
-/** Unclassified PATs fail closed except access-check classification probes (TZ §6.1 / E05). */
+/** Collector-owned buckets: classify once, then charge the learned identity. */
 class CredentialedGitHubRequestBudgetTest {
 
   @Test
-  void classifiedLeaseKeepsItsIdentity() {
+  void knownBucketKeepsItsIdentity() {
     JobRequest job = job(TaskType.STATS);
-    CredentialLease lease = lease("github:user:7");
-    assertThat(CredentialedGitHubRequest.budgetIdentityFor(job, lease)).isEqualTo("github:user:7");
+    CredentialLease lease = lease();
+    QuotaBucketRegistry buckets = mock(QuotaBucketRegistry.class);
+    when(buckets.find("owner-2", "1")).thenReturn(Optional.of("github:user:7"));
+    CredentialedGitHubRequest client =
+        new CredentialedGitHubRequest(
+            mock(CredentialCache.class),
+            key -> () -> {},
+            buckets,
+            mock(QuotaIdentityResolver.class));
+    assertThat(client.budgetIdentityFor("rgm", job, lease)).isEqualTo("github:user:7");
   }
 
   @Test
-  void unclassifiedAccessCheckUsesSharedClassification() {
+  void unclassifiedAccessCheckUsesSharedClassificationWithoutClassify() {
     JobRequest job = job(TaskType.CHECK_GITHUB_ACCESS);
-    CredentialLease lease = lease(QuotaIdentityPolicy.UNCLASSIFIED);
-    assertThat(CredentialedGitHubRequest.budgetIdentityFor(job, lease))
+    CredentialLease lease = lease();
+    QuotaBucketRegistry buckets = mock(QuotaBucketRegistry.class);
+    when(buckets.find(anyString(), anyString())).thenReturn(Optional.empty());
+    QuotaIdentityResolver classifier = mock(QuotaIdentityResolver.class);
+    CredentialedGitHubRequest client =
+        new CredentialedGitHubRequest(
+            mock(CredentialCache.class), key -> () -> {}, buckets, classifier);
+    assertThat(client.budgetIdentityFor("rgm", job, lease))
         .isEqualTo(QuotaIdentityPolicy.SHARED_CLASSIFICATION);
+    verify(classifier, org.mockito.Mockito.never())
+        .ensure(anyString(), any(), anyString(), anyString(), anyString());
   }
 
   @Test
-  void unclassifiedOrdinaryJobFailsClosed() {
+  void ordinaryJobClassifiesWhenBucketUnknown() {
     JobRequest job = job(TaskType.STATS);
-    CredentialLease lease = lease(QuotaIdentityPolicy.UNCLASSIFIED);
-    assertThatThrownBy(() -> CredentialedGitHubRequest.budgetIdentityFor(job, lease))
-        .isInstanceOf(QuotaIdentityUnclassifiedException.class)
-        .satisfies(error -> {
-          QuotaIdentityUnclassifiedException unclassified =
-              (QuotaIdentityUnclassifiedException) error;
-          assertThat(unclassified.code()).isEqualTo(QuotaIdentityUnclassifiedException.CODE);
-          assertThat(unclassified.credentialRef()).isEqualTo("owner-2");
-          assertThat(unclassified.jobType()).isEqualTo("STATS");
-          assertThat(unclassified.getMessage())
-              .contains("Token present")
-              .contains("owner-2")
-              .contains("STATS")
-              .contains(QuotaIdentityPolicy.UNCLASSIFIED);
-        });
-  }
-
-  @Test
-  void blankQuotaIdentityOrdinaryJobIsUnclassified() {
-    JobRequest job = job(TaskType.TOPIC_WATCH);
-    CredentialLease lease = lease("  ");
-    assertThatThrownBy(() -> CredentialedGitHubRequest.budgetIdentityFor(job, lease))
-        .isInstanceOf(QuotaIdentityUnclassifiedException.class)
-        .extracting(error -> ((QuotaIdentityUnclassifiedException) error).jobType())
-        .isEqualTo("TOPIC_WATCH");
-  }
-
-  @Test
-  void credentialPrefixedIdentityOrdinaryJobStaysUnavailable() {
-    JobRequest job = job(TaskType.STATS);
-    CredentialLease lease = lease("github:credential:local-existing-token");
-    assertThatThrownBy(() -> CredentialedGitHubRequest.budgetIdentityFor(job, lease))
-        .isInstanceOf(CredentialUnavailableException.class)
-        .extracting(error -> ((CredentialUnavailableException) error).code())
-        .isEqualTo(CredentialUnavailableException.CODE);
+    CredentialLease lease = lease();
+    QuotaBucketRegistry buckets = mock(QuotaBucketRegistry.class);
+    when(buckets.find("owner-2", "1")).thenReturn(Optional.empty());
+    QuotaIdentityResolver classifier = mock(QuotaIdentityResolver.class);
+    when(classifier.ensure(eq("rgm"), eq(job), eq("owner-2"), eq("1"), eq("secret")))
+        .thenReturn("github:user:42");
+    CredentialedGitHubRequest client =
+        new CredentialedGitHubRequest(
+            mock(CredentialCache.class), key -> () -> {}, buckets, classifier);
+    assertThat(client.budgetIdentityFor("rgm", job, lease)).isEqualTo("github:user:42");
   }
 
   @Test
   void executeChargesSharedClassificationForUnclassifiedAccessCheck() {
     JobRequest job = job(TaskType.CHECK_GITHUB_ACCESS);
-    CredentialLease lease = lease(QuotaIdentityPolicy.UNCLASSIFIED);
+    CredentialLease lease = lease();
     CredentialCache cache = mock(CredentialCache.class);
     when(cache.get(anyString(), any())).thenReturn(lease);
+    QuotaBucketRegistry buckets = mock(QuotaBucketRegistry.class);
+    when(buckets.find(anyString(), anyString())).thenReturn(Optional.empty());
     AtomicReference<GitHubQuotaKey> seen = new AtomicReference<>();
     CredentialedGitHubRequest client =
         new CredentialedGitHubRequest(
@@ -96,7 +90,9 @@ class CredentialedGitHubRequestBudgetTest {
             key -> {
               seen.set(key);
               return () -> {};
-            });
+            },
+            buckets,
+            mock(QuotaIdentityResolver.class));
     String result =
         client.execute("rgm", job, (CredentialedGitHubRequest.Call<String>) token -> "ok");
     assertThat(result).isEqualTo("ok");
@@ -107,10 +103,14 @@ class CredentialedGitHubRequestBudgetTest {
   @Test
   void unexpectedRuntimeFromCallBecomesTransportFailure() {
     JobRequest job = job(TaskType.STATS);
-    CredentialLease lease = lease("github:user:7");
+    CredentialLease lease = lease();
     CredentialCache cache = mock(CredentialCache.class);
     when(cache.get(anyString(), any())).thenReturn(lease);
-    CredentialedGitHubRequest client = new CredentialedGitHubRequest(cache, key -> () -> {});
+    QuotaBucketRegistry buckets = mock(QuotaBucketRegistry.class);
+    when(buckets.find("owner-2", "1")).thenReturn(Optional.of("github:user:7"));
+    CredentialedGitHubRequest client =
+        new CredentialedGitHubRequest(
+            cache, key -> () -> {}, buckets, mock(QuotaIdentityResolver.class));
     CredentialedGitHubRequest.Call<String> boom =
         token -> {
           throw new IllegalStateException("boom");
@@ -145,15 +145,8 @@ class CredentialedGitHubRequestBudgetTest {
     return Parameters.repository();
   }
 
-  private static CredentialLease lease(String quotaIdentity) {
+  private static CredentialLease lease() {
     return new CredentialLease(
-        VERSION,
-        "ctx",
-        "owner-2",
-        "1",
-        "secret",
-        null,
-        Instant.parse("2030-01-01T12:00:00Z"),
-        quotaIdentity);
+        VERSION, "ctx", "owner-2", "1", "secret", null, Instant.parse("2030-01-01T12:00:00Z"));
   }
 }

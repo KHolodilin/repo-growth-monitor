@@ -62,7 +62,6 @@ Primary document: `src/main/resources/application.yml`. Common env overrides:
 | Collection planner | `collection.planner.*` | Local planner window (UTC) |
 | Orchestration | `rgm.orchestration.*` | Collector nodes, tokens, recovery |
 | Credentials vault | `rgm.credentials.*` | Encryption keys, default ref |
-| GitHub budget | `rgm.github-budget.*` | Shared permit pools (product side) |
 | Badges | `badges.*` | Rate limit, SVG caps, cache TTL |
 
 When running alongside a collector sidecar, keep product-side GitHub fetch disabled and

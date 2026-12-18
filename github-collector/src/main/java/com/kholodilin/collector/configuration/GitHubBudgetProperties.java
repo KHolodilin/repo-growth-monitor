@@ -1,11 +1,12 @@
-package com.kholodilin.repogrowth.collection.configuration;
+package com.kholodilin.collector.configuration;
 
-import com.kholodilin.repogrowth.collection.model.GitHubBudgetSettings;
+import com.kholodilin.collector.model.GitHubBudgetSettings;
 import java.time.Duration;
 import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-@ConfigurationProperties("rgm.github-budget")
+/** Collector-owned GitHub budget ceilings ({@code collector.github-budget.*}). */
+@ConfigurationProperties("collector.github-budget")
 public record GitHubBudgetProperties(
     long coreHourly,
     long searchPerMinute,
@@ -35,8 +36,9 @@ public record GitHubBudgetProperties(
         || anonymousHourly < 1
         || graphqlPointCost < 1
         || permitLease.compareTo(Duration.ofSeconds(15)) < 0
-        || permitLease.compareTo(Duration.ofMinutes(2)) > 0)
+        || permitLease.compareTo(Duration.ofMinutes(2)) > 0) {
       throw new IllegalArgumentException("Invalid GitHub budget policy");
+    }
   }
 
   public GitHubBudgetSettings toSettings() {

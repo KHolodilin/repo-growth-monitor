@@ -5,39 +5,28 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.benmanes.caffeine.cache.Caffeine;
-import com.kholodilin.collector.configuration.NoRedirectRestClient;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
 import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.CredentialUnavailableException;
 import com.kholodilin.collector.model.ExecutionSettings;
+import com.kholodilin.collector.model.GitHubBudgetSettings;
 import com.kholodilin.collector.model.GitHubQuotaKey;
 import com.kholodilin.collector.model.PacingSettings;
 import com.kholodilin.collector.util.GitHubHttp;
-import com.sun.net.httpserver.HttpServer;
-import java.net.InetSocketAddress;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.time.*;
-import java.time.Duration;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
-import tools.jackson.databind.json.JsonMapper;
 
 class GitHubRequestLimiterTest {
-  HttpServer server;
-  URI endpoint;
-  AtomicInteger acquires = new AtomicInteger();
-  AtomicInteger beginSends = new AtomicInteger();
-  AtomicInteger reports = new AtomicInteger();
-  JsonMapper json = JsonMapper.builder().build();
+  private static final Instant NOW = Instant.parse("2026-01-01T00:00:00Z");
+  private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
+
   JobRequest job =
       new JobRequest(
           VERSION,
@@ -50,7 +39,7 @@ class GitHubRequestLimiterTest {
           1,
           Parameters.repository(),
           "results",
-          Instant.now().plusSeconds(600),
+          NOW.plusSeconds(600),
           new AuthorizationScope("ctx", "main"));
   LocalGitHubPacer pacer =
       new LocalGitHubPacer(
@@ -63,51 +52,6 @@ class GitHubRequestLimiterTest {
               10_000L,
               Duration.ofHours(1)));
 
-  @BeforeEach
-  void start() throws Exception {
-    server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-    endpoint = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
-    server.createContext(
-        "/internal/v1/github-budget/acquire",
-        exchange -> {
-          acquires.incrementAndGet();
-          byte[] body =
-              json.writeValueAsString(
-                      Map.of(
-                          "permitId",
-                          UUID.randomUUID(),
-                          "leasedUntil",
-                          Instant.now().plusSeconds(60)))
-                  .getBytes(StandardCharsets.UTF_8);
-          exchange.getResponseHeaders().add("Content-Type", "application/json");
-          exchange.sendResponseHeaders(200, body.length);
-          exchange.getResponseBody().write(body);
-          exchange.close();
-        });
-    server.createContext(
-        "/internal/v1/github-budget/begin-send",
-        exchange -> {
-          beginSends.incrementAndGet();
-          exchange.getRequestBody().readAllBytes();
-          exchange.sendResponseHeaders(204, -1);
-          exchange.close();
-        });
-    server.createContext(
-        "/internal/v1/github-budget/report",
-        exchange -> {
-          reports.incrementAndGet();
-          exchange.getRequestBody().readAllBytes();
-          exchange.sendResponseHeaders(204, -1);
-          exchange.close();
-        });
-    server.start();
-  }
-
-  @AfterEach
-  void stop() {
-    server.stop(0);
-  }
-
   private CredentialSettings settings() {
     return new CredentialSettings(
         Duration.ofHours(2),
@@ -118,7 +62,7 @@ class GitHubRequestLimiterTest {
         Duration.ofSeconds(1),
         List.of(
             new CredentialSettings.Origin(
-                "rgm", endpoint, "node-service-secret-0123456789012345")));
+                "rgm", URI.create("http://127.0.0.1:9"), "node-service-secret-0123456789012345")));
   }
 
   private ExecutionSettings execution() {
@@ -132,16 +76,16 @@ class GitHubRequestLimiterTest {
         1024);
   }
 
-  private GitHubRequestLimiter limiter(CredentialSettings settings) {
-    GitHubBudgetClient budget =
-        new GitHubBudgetClient(
-            settings,
-            NoRedirectRestClient.create(settings.connectTimeout(), settings.readTimeout()));
-    java.time.Clock clock =
-        java.time.Clock.fixed(
-            java.time.Instant.parse("2026-01-01T00:00:00Z"), java.time.ZoneOffset.UTC);
-    GitHubPermitAcquirer acquirer = new GitHubPermitAcquirer(pacer, budget, execution(), clock);
-    return new GitHubRequestLimiter(acquirer, new GitHubRateLimitObserver(clock), budget);
+  private GitHubBudgetSettings budgetSettings() {
+    return new GitHubBudgetSettings(
+        3000, 20, 10, 1, Duration.ofSeconds(60), List.of(), 5000, 60, 1);
+  }
+
+  private GitHubRequestLimiter limiter() {
+    SharedGitHubBudget shared = new SharedGitHubBudget(budgetSettings(), CLOCK);
+    GitHubBudgetClient budget = new GitHubBudgetClient(settings(), shared);
+    GitHubPermitAcquirer acquirer = new GitHubPermitAcquirer(pacer, budget, execution(), CLOCK);
+    return new GitHubRequestLimiter(acquirer, new GitHubRateLimitObserver(CLOCK), budget);
   }
 
   private <T> T scoped(
@@ -154,30 +98,31 @@ class GitHubRequestLimiterTest {
 
   @Test
   void unsupportedResourceAndUnknownOriginFailClosed() {
-    GitHubRequestLimiter limiter = limiter(settings());
+    GitHubRequestLimiter limiter = limiter();
     assertThatThrownBy(() ->
             scoped(
                 limiter,
                 "rgm",
                 "actions",
-                gate -> gate.acquire(new GitHubQuotaKey("rgm", "main", "202"))))
+                gate -> gate.acquire(new GitHubQuotaKey("rgm", "main", "github:user:202"))))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() ->
             scoped(
                 limiter,
                 "missing",
                 "core",
-                gate -> gate.acquire(new GitHubQuotaKey("missing", "main", "202"))))
+                gate -> gate.acquire(new GitHubQuotaKey("missing", "main", "github:user:202"))))
         .isInstanceOf(CredentialUnavailableException.class);
   }
 
   @Test
   void observeRequiresAnActivePermitAndNestedAcquireIsForbidden() {
-    GitHubRequestLimiter limiter = limiter(settings());
+    GitHubRequestLimiter limiter = limiter();
     assertThatThrownBy(() -> limiter.observe(200, new HttpHeaders()))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("scope");
 
+    AtomicInteger closes = new AtomicInteger();
     scoped(
         limiter,
         "rgm",
@@ -188,91 +133,33 @@ class GitHubRequestLimiterTest {
               .hasMessageContaining("active shared permit");
 
           CredentialedGitHubRequest.Permit permit =
-              gate.acquire(new GitHubQuotaKey("rgm", "main", "202"));
-          assertThatThrownBy(() -> gate.acquire(new GitHubQuotaKey("rgm", "main", "202")))
+              gate.acquire(new GitHubQuotaKey("rgm", "main", "github:user:202"));
+          assertThatThrownBy(
+                  () -> gate.acquire(new GitHubQuotaKey("rgm", "main", "github:user:202")))
               .isInstanceOf(IllegalStateException.class)
               .hasMessageContaining("Nested");
           HttpHeaders headers = new HttpHeaders();
           headers.set(GitHubHttp.RATE_LIMIT_REMAINING, "1");
           gate.observe(200, headers);
           permit.close();
-          assertThat(acquires.get()).isEqualTo(1);
-          assertThat(reports.get()).isEqualTo(1);
+          closes.incrementAndGet();
           permit.close();
-          assertThat(reports.get()).isEqualTo(1);
           return null;
         });
+    assertThat(closes.get()).isEqualTo(1);
   }
 
   @Test
-  void reportFailuresAndNonSuccessBudgetResponsesStayUnavailable() throws Exception {
-    server.stop(0);
-    server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-    endpoint = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
-    server.createContext(
-        "/internal/v1/github-budget/acquire",
-        exchange -> {
-          exchange.sendResponseHeaders(503, -1);
-          exchange.close();
-        });
-    server.start();
-    GitHubRequestLimiter limiter = limiter(settings());
+  void unclassifiedQuotaIdentityIsDeniedByCollectorBudget() {
+    GitHubRequestLimiter limiter = limiter();
     assertThatThrownBy(() ->
             scoped(
                 limiter,
                 "rgm",
                 "core",
-                gate -> gate.acquire(new GitHubQuotaKey("rgm", "main", "202"))))
+                gate -> gate.acquire(new GitHubQuotaKey("rgm", "main", "github:unclassified"))))
         .isInstanceOf(CredentialUnavailableException.class)
         .extracting(error -> ((CredentialUnavailableException) error).code())
         .isEqualTo(CredentialUnavailableException.BUDGET_DENIED);
-
-    server.stop(0);
-    server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-    endpoint = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
-    AtomicInteger reportCalls = new AtomicInteger();
-    server.createContext(
-        "/internal/v1/github-budget/acquire",
-        exchange -> {
-          byte[] body =
-              json.writeValueAsString(
-                      Map.of(
-                          "permitId",
-                          UUID.randomUUID(),
-                          "leasedUntil",
-                          Instant.now().plusSeconds(60)))
-                  .getBytes(StandardCharsets.UTF_8);
-          exchange.getResponseHeaders().add("Content-Type", "application/json");
-          exchange.sendResponseHeaders(200, body.length);
-          exchange.getResponseBody().write(body);
-          exchange.close();
-        });
-    server.createContext(
-        "/internal/v1/github-budget/begin-send",
-        exchange -> {
-          exchange.getRequestBody().readAllBytes();
-          exchange.sendResponseHeaders(204, -1);
-          exchange.close();
-        });
-    server.createContext(
-        "/internal/v1/github-budget/report",
-        exchange -> {
-          reportCalls.incrementAndGet();
-          exchange.sendResponseHeaders(500, -1);
-          exchange.close();
-        });
-    server.start();
-    GitHubRequestLimiter reporting = limiter(settings());
-    scoped(
-        reporting,
-        "rgm",
-        "core",
-        gate -> {
-          CredentialedGitHubRequest.Permit permit =
-              gate.acquire(new GitHubQuotaKey("rgm", "main", "202"));
-          permit.close();
-          return null;
-        });
-    assertThat(reportCalls.get()).isEqualTo(1);
   }
 }

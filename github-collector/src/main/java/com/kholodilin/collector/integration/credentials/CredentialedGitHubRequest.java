@@ -9,8 +9,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
- * Execution primitive for #215. A real limiter gate must be supplied by #214; there is no bypass
- * bean.
+ * Execution primitive for assigned GitHub calls. Quota buckets live on the collector; the vault
+ * lease supplies the secret only.
  */
 @Slf4j
 @Component
@@ -40,6 +40,8 @@ public final class CredentialedGitHubRequest {
 
   private final CredentialCache cache;
   private final RequestGate gate;
+  private final QuotaBucketRegistry buckets;
+  private final QuotaIdentityResolver classifier;
 
   /**
    * Runs {@code call}; transport failures surface only as semantic {@link GitHubSourceException}.
@@ -91,10 +93,9 @@ public final class CredentialedGitHubRequest {
 
   private static void logLeaseReady(String origin, JobRequest job, CredentialLease lease) {
     log.debug(
-        "Credential lease ready origin={} credentialRef={} quotaIdentity={} repositoryId={} jobType={}",
+        "Credential lease ready origin={} credentialRef={} repositoryId={} jobType={}",
         origin,
         lease.credentialRef(),
-        lease.quotaIdentity(),
         repositoryId(job),
         job.type());
   }
@@ -104,13 +105,12 @@ public final class CredentialedGitHubRequest {
   }
 
   private <T> T invoke(String origin, JobRequest job, CredentialLease lease, Call<T> call) {
-    String identity = budgetIdentityFor(job, lease);
+    String identity = budgetIdentityFor(origin, job, lease);
     try (Permit _ = gate.acquire(new GitHubQuotaKey(origin, lease.credentialRef(), identity))) {
       return call.execute(lease.token());
     } catch (GitHubRequestFailureException
         | GitHubSourceException
         | CredentialUnavailableException
-        | QuotaIdentityUnclassifiedException
         | BindingMissingException
         | ConditionalGetMustRefetchException error) {
       // A quota deferral, a decided semantic failure, or a 304 that still needs its own GET must
@@ -122,53 +122,35 @@ public final class CredentialedGitHubRequest {
   }
 
   /**
-   * Ordinary jobs fail closed on unclassified / {@code github:credential:*} identities. Access
-   * checks instead charge the shared classification probe so a bad PAT can still yield {@code
-   * TOKEN_REJECTED} without minting a per-credential budget (TZ §6.1).
+   * Ordinary jobs classify an unknown credential once ({@code GET /user}) then collect. Access
+   * checks charge the shared classification probe so a bad PAT can still yield {@code
+   * TOKEN_REJECTED} without minting a per-credential budget.
    */
-  static String budgetIdentityFor(JobRequest job, CredentialLease lease) {
-    String identity = lease.quotaIdentity();
-    if (QuotaIdentityPolicy.allowsIndependentBudget(identity)) {
+  String budgetIdentityFor(String origin, JobRequest job, CredentialLease lease) {
+    var known = buckets.find(lease.credentialRef(), lease.credentialVersion());
+    if (known.isPresent() && QuotaIdentityPolicy.allowsIndependentBudget(known.get())) {
       log.debug(
           "budgetIdentityFor chose identity={} credentialRef={} jobType={}",
-          identity,
+          known.get(),
           lease.credentialRef(),
           job.type());
-      return identity;
+      return known.get();
     }
     if (job.type() == TaskType.CHECK_GITHUB_ACCESS) {
       log.debug(
-          "budgetIdentityFor remapped unclassified/credential identity to {} credentialRef={} jobType={}",
+          "budgetIdentityFor remapped access-check to {} credentialRef={}",
           QuotaIdentityPolicy.SHARED_CLASSIFICATION,
-          lease.credentialRef(),
-          job.type());
+          lease.credentialRef());
       return QuotaIdentityPolicy.SHARED_CLASSIFICATION;
     }
-    throw denyUnchargeableIdentity(job, lease, identity);
-  }
-
-  private static RuntimeException denyUnchargeableIdentity(
-      JobRequest job, CredentialLease lease, String identity) {
-    if (isUnclassified(identity)) {
-      log.debug(
-          "budgetIdentityFor deny reason=QUOTA_IDENTITY_UNCLASSIFIED credentialRef={} jobType={} quotaIdentity={}",
-          lease.credentialRef(),
-          job.type(),
-          identity == null || identity.isBlank() ? QuotaIdentityPolicy.UNCLASSIFIED : identity);
-      return new QuotaIdentityUnclassifiedException(
-          lease.credentialRef(), job.type() == null ? null : job.type().name());
-    }
+    String classified =
+        classifier.ensure(
+            origin, job, lease.credentialRef(), lease.credentialVersion(), lease.token());
     log.debug(
-        "budgetIdentityFor deny reason=CREDENTIAL_UNAVAILABLE credentialRef={} jobType={} quotaIdentity={}",
+        "budgetIdentityFor classified identity={} credentialRef={} jobType={}",
+        classified,
         lease.credentialRef(),
-        job.type(),
-        identity);
-    return new CredentialUnavailableException();
-  }
-
-  private static boolean isUnclassified(String identity) {
-    return identity == null
-        || identity.isBlank()
-        || QuotaIdentityPolicy.UNCLASSIFIED.equals(identity);
+        job.type());
+    return classified;
   }
 }

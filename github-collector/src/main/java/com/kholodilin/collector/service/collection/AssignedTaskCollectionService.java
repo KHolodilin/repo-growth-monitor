@@ -7,7 +7,6 @@ import com.kholodilin.collector.model.CollectionDraft;
 import com.kholodilin.collector.model.CredentialUnavailableException;
 import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.GitHubRateLimitedException;
-import com.kholodilin.collector.model.QuotaIdentityUnclassifiedException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -50,9 +49,7 @@ public final class AssignedTaskCollectionService {
       Snapshot snapshot = snapshots.toSnapshot(context, draft);
       log.info("Assigned collect complete type={} repository={}", job.type(), repositoryId);
       return snapshot;
-    } catch (QuotaIdentityUnclassifiedException
-        | CredentialUnavailableException
-        | GitHubRateLimitedException expected) {
+    } catch (CredentialUnavailableException | GitHubRateLimitedException expected) {
       // Soft defer / rate-limit: JobPollExecutor owns the durable code; no stack noise.
       logDeferred(job, repositoryId, origin, expected);
       throw expected;
@@ -78,9 +75,6 @@ public final class AssignedTaskCollectionService {
   }
 
   private static String deferCode(RuntimeException expected) {
-    if (expected instanceof QuotaIdentityUnclassifiedException unclassified) {
-      return unclassified.code();
-    }
     if (expected instanceof CredentialUnavailableException unavailable) {
       return unavailable.code();
     }

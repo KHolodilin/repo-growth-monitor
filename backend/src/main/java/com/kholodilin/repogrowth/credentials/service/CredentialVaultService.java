@@ -33,13 +33,6 @@ public class CredentialVaultService implements CredentialVault {
 
   @Override
   public Metadata rotate(String ref, String token, Instant expiresAt) {
-    return rotate(ref, token, expiresAt, null);
-  }
-
-  @Override
-  public Metadata rotate(String ref, String token, Instant expiresAt, String quotaIdentity) {
-    if (quotaIdentity != null && !quotaIdentity.matches("[A-Za-z0-9_.:-]{1,128}"))
-      throw ApiException.validation("Invalid quota identity");
     if (ref == null || !ref.matches("[A-Za-z0-9_-]{1,128}"))
       throw ApiException.validation("Invalid credential input");
     requireValidToken(token);
@@ -52,30 +45,8 @@ public class CredentialVaultService implements CredentialVault {
       var encrypted = encryption.encrypt(ref, version, token);
       credentials.insertCredentialVersion(id, version, encrypted, storedExpiry);
       credentials.activateCredentialVersion(id, version);
-      String identity = quotaIdentity == null ? row.quotaIdentity() : quotaIdentity;
-      identity = classifyQuotaIdentity(ref, identity);
-      credentials.updateQuotaIdentity(id, identity);
-      return new Metadata(ref, version, false, storedExpiry, identity);
+      return new Metadata(ref, version, false, storedExpiry);
     });
-  }
-
-  /**
-   * B2 / TZ §6.1 — an unknown owner, an old {@code github:credential:*} row and a rotation stay on
-   * {@code github:unclassified}. Two PATs of one user share the real {@code github:user:*} key and
-   * never receive a second budget named after the vault ref.
-   */
-  static String classifyQuotaIdentity(String ref, String identity) {
-    if (ref == null || ref.isBlank() || !isSharedPrincipal(identity)) {
-      return "github:unclassified";
-    }
-    return identity;
-  }
-
-  private static boolean isSharedPrincipal(String identity) {
-    return identity != null
-        && !identity.isBlank()
-        && !"github:unclassified".equals(identity)
-        && !identity.startsWith("github:credential:");
   }
 
   @Override
@@ -139,7 +110,6 @@ public class CredentialVaultService implements CredentialVault {
       credentials.activateCredentialVersion(id, version);
       credentials.updateOwnerMetadata(
           id, ownerId, name.trim(), blankToNull(description), createdByUserId);
-      credentials.updateQuotaIdentity(id, classifyQuotaIdentity(ref, row.quotaIdentity()));
       bindAllOwnerRepositories(ownerId, ref);
       return findActiveOwnerCredential(ownerId).orElseThrow();
     });
@@ -258,7 +228,6 @@ public class CredentialVaultService implements CredentialVault {
       credentials.activateCredentialVersion(id, version);
       credentials.updateUserMetadata(
           id, userId, name.trim(), blankToNull(description), createdByUserId);
-      credentials.updateQuotaIdentity(id, classifyQuotaIdentity(ref, row.quotaIdentity()));
       return findActiveUserCredential(userId).orElseThrow();
     });
   }
@@ -413,7 +382,6 @@ public class CredentialVaultService implements CredentialVault {
               row.ref(),
               row.currentVersion(),
               new EncryptedCredential(row.keyId(), row.nonce(), row.ciphertext()));
-      String identity = classifyQuotaIdentity(row.ref(), row.quotaIdentity());
       return new CredentialLease(
           CollectorProtocol.VERSION,
           row.authorizationContext().toString(),
@@ -421,8 +389,7 @@ public class CredentialVaultService implements CredentialVault {
           Long.toString(row.currentVersion()),
           token,
           expiry,
-          until,
-          identity);
+          until);
     });
   }
 }

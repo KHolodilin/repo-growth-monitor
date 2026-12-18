@@ -81,8 +81,7 @@ class CredentialVaultUserTokenTest {
         .hasMessageContaining("future");
 
     when(credentials.lockActiveUserCredential(9L)).thenReturn(Optional.empty());
-    when(credentials.lockCredentialByRef("user-9"))
-        .thenReturn(new CredentialLockHandle(100L, 0L, null));
+    when(credentials.lockCredentialByRef("user-9")).thenReturn(new CredentialLockHandle(100L, 0L));
     when(credentials.activeUserCredential(9L)).thenReturn(Optional.of(activeRow(1L)));
 
     UserCredentialMetadata stored =
@@ -170,7 +169,7 @@ class CredentialVaultUserTokenTest {
 
   private static LockedCredentialRow lockedUser(long version) {
     return new LockedCredentialRow(
-        100L, "user-9", null, 9L, "Newcomer · personal", null, version, false, 9L, null);
+        100L, "user-9", null, 9L, "Newcomer · personal", null, version, false, 9L);
   }
 
   private static UserCredentialMetadata activeRow(long version) {

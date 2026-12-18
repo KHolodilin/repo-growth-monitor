@@ -8,7 +8,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.kholodilin.collector.contracts.CollectorProtocol;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
 import com.kholodilin.repogrowth.collection.service.CollectionRequestService;
-import com.kholodilin.repogrowth.collection.service.SharedGitHubBudget;
 import com.kholodilin.repogrowth.credentials.controller.CredentialController;
 import com.kholodilin.repogrowth.identity.security.*;
 import com.kholodilin.repogrowth.identity.security.AppUserPrincipal;
@@ -81,7 +80,7 @@ class CredentialVaultIT extends AbstractPostgresTest {
             ownerId);
     var admin = users.findByIssuerAndSub(MockUserCatalog.ISSUER, "admin").orElseThrow();
     ownerAdmins.grant(admin.id(), ownerId);
-    vault.rotate("github-main", "github-secret-v1", null, "github:user:101");
+    vault.rotate("github-main", "github-secret-v1", null);
     scope = vault.bind(repositoryId, "github-main");
   }
 
@@ -318,58 +317,6 @@ class CredentialVaultIT extends AbstractPostgresTest {
     jdbc.update(
         "UPDATE github_credential_version SET ciphertext=set_byte(ciphertext,0,get_byte(ciphertext,0)#1)");
     assertThat(resolve(credentialRequest(job), NODE_A, 503)).doesNotContain("github-secret-v1");
-  }
-
-  @Autowired SharedGitHubBudget budget;
-
-  @Test
-  void sharedBudgetPersistsPacingConcurrencyAndCooldownAcrossServiceRestart() {
-    var job = task();
-    var assignment = credentialRequest(job);
-    UUID request = UUID.randomUUID();
-    var acquired =
-        budget.acquire("node-a", new SharedGitHubBudget.Acquisition(request, assignment, "core"));
-    assertThat(acquired.permitId()).isEqualTo(request);
-    assertThat(
-            budget
-                .acquire("node-a", new SharedGitHubBudget.Acquisition(request, assignment, "core"))
-                .permitId())
-        .isEqualTo(request);
-    assertThat(jdbc.queryForObject("SELECT remaining FROM github_budget", Long.class))
-        .isEqualTo(2999);
-    assertThat(
-            budget
-                .acquire(
-                    "node-a",
-                    new SharedGitHubBudget.Acquisition(UUID.randomUUID(), assignment, "search"))
-                .permitId())
-        .isNull();
-    Instant retry = Instant.now().plusSeconds(600);
-    assertThat(
-            budget.report("node-a", new SharedGitHubBudget.Report(request, 429, 0L, retry, retry)))
-        .isTrue();
-    assertThat(
-            budget.report("node-a", new SharedGitHubBudget.Report(request, 200, 5000L, null, null)))
-        .isFalse();
-    var restarted =
-        new SharedGitHubBudget(
-            new com.kholodilin.repogrowth.collection.repository.GitHubBudgetJdbcRepository(jdbc),
-            new org.springframework.transaction.support.TransactionTemplate(
-                new org.springframework.jdbc.datasource.DataSourceTransactionManager(
-                    jdbc.getDataSource())),
-            vault,
-            new com.kholodilin.repogrowth.collection.model.GitHubBudgetSettings(
-                3000, 20, 10, 1, java.time.Duration.ofSeconds(60)),
-            java.time.Clock.systemUTC());
-    var blocked =
-        restarted.acquire(
-            "node-a", new SharedGitHubBudget.Acquisition(UUID.randomUUID(), assignment, "core"));
-    assertThat(blocked.permitId()).isNull();
-    assertThat(blocked.retryAt()).isAfterOrEqualTo(retry);
-    assertThat(
-            jdbc.queryForObject(
-                "SELECT remaining FROM github_budget WHERE resource='core'", Long.class))
-        .isZero();
   }
 
   @Autowired com.kholodilin.repogrowth.collection.service.CollectorResultIngestion ingestion;
@@ -756,14 +703,6 @@ class CredentialVaultIT extends AbstractPostgresTest {
   @Test
   void partitionNeedsRepeatedFailuresAndRestoredMonitorFencesOldNode() {
     var job = typedTask(TaskType.STATS);
-    var before =
-        budget.acquire(
-            "node-a",
-            new SharedGitHubBudget.Acquisition(UUID.randomUUID(), credentialRequest(job), "core"));
-    budget.report(
-        "node-a",
-        new SharedGitHubBudget.Report(
-            before.permitId(), 429, 15L, null, Instant.now().plusSeconds(600)));
     jdbc.update("UPDATE collection_attempt SET assigned_at=clock_timestamp()-interval '3 minutes'");
     var monitor = monitor();
     org.mockito.Mockito.when(nodeClient.ready("node-a", "https://node-a.example"))
@@ -794,22 +733,6 @@ class CredentialVaultIT extends AbstractPostgresTest {
             JobRequest.class);
     assertThat(vault.resolve("node-b", credentialRequest(next)).token())
         .isEqualTo("github-secret-v1");
-    var restartedBudget =
-        new SharedGitHubBudget(
-            new com.kholodilin.repogrowth.collection.repository.GitHubBudgetJdbcRepository(jdbc),
-            new org.springframework.transaction.support.TransactionTemplate(transactionManager),
-            vault,
-            new com.kholodilin.repogrowth.collection.model.GitHubBudgetSettings(
-                3000, 20, 10, 1, java.time.Duration.ofSeconds(60)),
-            java.time.Clock.systemUTC());
-    assertThat(
-            restartedBudget
-                .acquire(
-                    "node-b",
-                    new SharedGitHubBudget.Acquisition(
-                        UUID.randomUUID(), credentialRequest(next), "core"))
-                .permitId())
-        .isNull();
     assertThat(ingestion.apply("node-b", result(next, 45)).outcome()).isEqualTo("APPLIED");
     assertThat(ingestion.apply("node-a", result(job, 1)).outcome()).isEqualTo("IGNORED");
     var restartedMonitor = monitor();
@@ -926,43 +849,6 @@ class CredentialVaultIT extends AbstractPostgresTest {
             .isEqualTo(17);
       }
     }
-  }
-
-  @Test
-  void credentialAliasesShareOnePrincipalBudget() {
-    var job = task();
-    vault.rotate("github-main", "github-secret-v2", null, "github:user:101");
-    var grant =
-        budget.acquire(
-            "node-a",
-            new SharedGitHubBudget.Acquisition(UUID.randomUUID(), credentialRequest(job), "core"));
-    budget.report(
-        "node-a",
-        new SharedGitHubBudget.Report(
-            grant.permitId(), 429, 0L, null, Instant.now().plusSeconds(600)));
-    vault.rotate("other", "another-token", null, "github:user:101");
-    vault.bind(repositoryId, "other");
-    jdbc.update("UPDATE collection_request SET state='SUCCEEDED'");
-    requests.manual(repositoryId, LocalDate.now());
-    var next =
-        json.readValue(
-            jdbc.queryForObject(
-                "SELECT payload::text FROM collector_dispatch ORDER BY id DESC LIMIT 1",
-                String.class),
-            JobRequest.class);
-    assertThat(
-            budget
-                .acquire(
-                    "node-a",
-                    new SharedGitHubBudget.Acquisition(
-                        UUID.randomUUID(), credentialRequest(next), "core"))
-                .permitId())
-        .isNull();
-    assertThat(
-            jdbc.queryForObject(
-                "SELECT count(*) FROM github_budget WHERE identity_key='github:user:101'",
-                Long.class))
-        .isEqualTo(1);
   }
 
   @Test

@@ -3,6 +3,9 @@ package com.kholodilin.collector.integration.credentials;
 import static com.kholodilin.collector.contracts.CollectorProtocol.VERSION;
 import static com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest.*;
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.github.benmanes.caffeine.cache.Ticker;
 import com.kholodilin.collector.contracts.CollectorProtocol.*;
@@ -113,17 +116,20 @@ class CredentialCacheTest {
         "" + version.get(),
         origin + "-secret-" + version.get(),
         null,
-        time.instant().plus(Duration.ofHours(12)),
-        "github:user:1");
+        time.instant().plus(Duration.ofHours(12)));
   }
 
   CredentialedGitHubRequest client() {
+    QuotaBucketRegistry buckets = mock(QuotaBucketRegistry.class);
+    when(buckets.find(anyString(), anyString())).thenReturn(Optional.of("github:user:1"));
     return new CredentialedGitHubRequest(
         cache,
         key -> {
           permits.incrementAndGet();
           return () -> {};
-        });
+        },
+        buckets,
+        mock(QuotaIdentityResolver.class));
   }
 
   @Test
@@ -193,8 +199,7 @@ class CredentialCacheTest {
                     "1",
                     "secret",
                     expiryFirst ? until : null,
-                    until,
-                    "github:user:1");
+                    until);
               },
               properties(100, 1000),
               time,
@@ -254,12 +259,16 @@ class CredentialCacheTest {
   void gateDeferralStaysARateLimitAndDoesNotBecomeATransportFailure() {
     var job = job("ctx-defer");
     Instant retryAt = time.instant().plusSeconds(30);
+    QuotaBucketRegistry buckets = mock(QuotaBucketRegistry.class);
+    when(buckets.find(anyString(), anyString())).thenReturn(Optional.of("github:user:1"));
     var gated =
         new CredentialedGitHubRequest(
             cache,
             key -> {
               throw new GitHubRateLimitedException(retryAt);
-            });
+            },
+            buckets,
+            mock(QuotaIdentityResolver.class));
     assertThatThrownBy(() -> gated.execute("rgm", job, token -> "unused"))
         .isInstanceOfSatisfying(
             GitHubRateLimitedException.class,
@@ -443,8 +452,7 @@ class CredentialCacheTest {
                     "1",
                     "secret",
                     null,
-                    time.instant().plusSeconds(60),
-                    "github:user:1"),
+                    time.instant().plusSeconds(60)),
             properties(100, 1000),
             time,
             time);
@@ -496,8 +504,7 @@ class CredentialCacheTest {
                   "" + v,
                   "secret-" + v,
                   null,
-                  time.instant().plus(Duration.ofHours(12)),
-                  "github:user:1");
+                  time.instant().plus(Duration.ofHours(12)));
             },
             properties(1, 1000),
             time,

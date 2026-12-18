@@ -848,7 +848,6 @@ public final class CollectorProtocol {
    * @param token GitHub token (secret)
    * @param expiresAt hard token expiry, or {@code null} if unknown
    * @param cacheValidUntil how long Collector may keep this lease in memory
-   * @param quotaIdentity identity used for shared GitHub rate-limit budgeting
    */
   public record CredentialLease(
       int schemaVersion,
@@ -857,30 +856,8 @@ public final class CollectorProtocol {
       String credentialVersion,
       String token,
       Instant expiresAt,
-      Instant cacheValidUntil,
-      String quotaIdentity) {
-    /** Same as the full constructor with an unclassified quota identity. */
-    public CredentialLease(
-        int schemaVersion,
-        String authorizationContext,
-        String credentialRef,
-        String credentialVersion,
-        String token,
-        Instant expiresAt,
-        Instant cacheValidUntil) {
-      this(
-          schemaVersion,
-          authorizationContext,
-          credentialRef,
-          credentialVersion,
-          token,
-          expiresAt,
-          cacheValidUntil,
-          "github:unclassified");
-    }
-
+      Instant cacheValidUntil) {
     public CredentialLease {
-      quotaIdentity = quotaIdentity == null ? "github:unclassified" : quotaIdentity;
       version(schemaVersion);
       text(authorizationContext, "authorizationContext");
       text(credentialRef, "credentialRef");

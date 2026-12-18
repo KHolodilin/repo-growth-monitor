@@ -14,7 +14,6 @@ import com.kholodilin.collector.model.CredentialUnavailableException;
 import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.GitHubRateLimitedException;
 import com.kholodilin.collector.model.IncompleteObservationException;
-import com.kholodilin.collector.model.QuotaIdentityUnclassifiedException;
 import com.kholodilin.collector.repository.InMemoryObservationStore;
 import com.kholodilin.collector.service.ObservationCheckpoint;
 import java.net.URI;
@@ -640,14 +639,6 @@ class AssignedTaskCollectionServiceTest {
     AssignedTaskCollectionService service =
         new AssignedTaskCollectionService(assembler, dispatcher, properties);
     JobRequest request = job(TaskType.STATS);
-    doThrow(new QuotaIdentityUnclassifiedException("local-existing-token", "STATS"))
-        .when(dispatcher)
-        .dispatch(any(), anyString(), any(), any());
-    assertThatThrownBy(() -> service.collect(context, request))
-        .isInstanceOf(QuotaIdentityUnclassifiedException.class)
-        .extracting(error -> ((QuotaIdentityUnclassifiedException) error).code())
-        .isEqualTo(QuotaIdentityUnclassifiedException.CODE);
-
     doThrow(new CredentialUnavailableException(CredentialUnavailableException.BUDGET_DENIED))
         .when(dispatcher)
         .dispatch(any(), anyString(), any(), any());

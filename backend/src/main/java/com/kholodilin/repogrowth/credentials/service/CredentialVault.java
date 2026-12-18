@@ -14,15 +14,10 @@ public interface CredentialVault {
   /**
    * @deprecated Prefer {@link CredentialMetadata}.
    */
-  record Metadata(
-      String ref, long version, boolean revoked, Instant expiresAt, String quotaIdentity) {
+  record Metadata(String ref, long version, boolean revoked, Instant expiresAt) {
     public static Metadata from(CredentialMetadata metadata) {
       return new Metadata(
-          metadata.ref(),
-          metadata.version(),
-          metadata.revoked(),
-          metadata.expiresAt(),
-          metadata.quotaIdentity());
+          metadata.ref(), metadata.version(), metadata.revoked(), metadata.expiresAt());
     }
   }
 
@@ -35,8 +30,6 @@ public interface CredentialVault {
   }
 
   Metadata rotate(String ref, String token, Instant expiresAt);
-
-  Metadata rotate(String ref, String token, Instant expiresAt, String quotaIdentity);
 
   AuthorizationScope bind(long repositoryId, String ref);
 

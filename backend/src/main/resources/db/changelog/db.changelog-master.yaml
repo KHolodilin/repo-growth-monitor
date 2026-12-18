@@ -75,4 +75,6 @@ databaseChangeLog:
       file: db/changelog/037-budget-observed-reset.yaml
   - include:
       file: db/changelog/038-shared-public-page.yaml
+  - include:
+      file: db/changelog/039-drop-credential-quota-identity.yaml
 

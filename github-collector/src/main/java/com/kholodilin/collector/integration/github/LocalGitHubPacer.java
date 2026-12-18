@@ -14,7 +14,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
-/** Local protection supplements the durable RGM grant; it does not allocate shared quota. */
+/** Local protection supplements the collector-owned budget; it does not replace it. */
 @Component
 @ConditionalOnProperty(
     name = {

@@ -70,7 +70,6 @@ class CredentialJdbcRepositoryTest {
     ResultSet rs = mock(ResultSet.class);
     when(rs.getObject("authorization_context", UUID.class)).thenReturn(UUID.randomUUID());
     when(rs.getString("ref")).thenReturn("ref");
-    when(rs.getString("quota_identity")).thenReturn("gh");
     when(rs.getLong("current_version")).thenReturn(1L);
     when(rs.getString("key_id")).thenReturn("k");
     when(rs.getObject("nonce")).thenReturn(new byte[] {1});
@@ -135,9 +134,8 @@ class CredentialJdbcRepositoryTest {
     when(rs.getLong("current_version")).thenReturn(4L);
     when(rs.getBoolean("revoked")).thenReturn(true);
     when(rs.getObject("created_by_user_id", Long.class)).thenReturn(8L);
-    when(rs.getString("quota_identity")).thenReturn("quota");
     LockedCredentialRow expected =
-        new LockedCredentialRow(70L, "owner-2", 2L, null, "Owner", null, 4L, true, 8L, "quota");
+        new LockedCredentialRow(70L, "owner-2", 2L, null, "Owner", null, 4L, true, 8L);
     when(jdbc.query(contains("WHERE owner_id=? AND NOT revoked"), any(RowMapper.class), eq(2L)))
         .thenAnswer(
             inv -> List.of(((RowMapper<LockedCredentialRow>) inv.getArgument(1)).mapRow(rs, 0)));
@@ -154,11 +152,10 @@ class CredentialJdbcRepositoryTest {
     ResultSet handleRs = mock(ResultSet.class);
     when(handleRs.getLong("id")).thenReturn(5L);
     when(handleRs.getLong("current_version")).thenReturn(0L);
-    when(handleRs.getString("quota_identity")).thenReturn(null);
     when(jdbc.queryForObject(contains("FOR UPDATE"), any(RowMapper.class), eq("ref")))
         .thenAnswer(
             inv -> ((RowMapper<CredentialLockHandle>) inv.getArgument(1)).mapRow(handleRs, 0));
-    assertThat(repo.lockCredentialByRef("ref")).isEqualTo(new CredentialLockHandle(5L, 0L, null));
+    assertThat(repo.lockCredentialByRef("ref")).isEqualTo(new CredentialLockHandle(5L, 0L));
   }
 
   @Test

@@ -23,12 +23,9 @@ import com.kholodilin.collector.model.PacingSettings;
 import com.kholodilin.collector.util.QuotaIdentityPolicy;
 import java.net.URI;
 import java.time.*;
-import java.time.Duration;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 
 class GitHubPermitAcquirerTest {
@@ -50,7 +47,7 @@ class GitHubPermitAcquirerTest {
           NOW.plusSeconds(600),
           new AuthorizationScope("ctx", "main"));
 
-  GitHubQuotaKey key = new GitHubQuotaKey("rgm", "main", "202");
+  GitHubQuotaKey key = new GitHubQuotaKey("rgm", "main", "github:user:202");
 
   private ExecutionSettings execution() {
     return new ExecutionSettings(
@@ -83,11 +80,13 @@ class GitHubPermitAcquirerTest {
   void mismatchedQuotaKeyIsUnavailableBeforePacing() {
     GitHubBudgetClient budget = mock(GitHubBudgetClient.class);
     GitHubPermitAcquirer acquirer = acquirer(pacer(), budget);
-    assertThatThrownBy(
-            () -> acquirer.acquire("rgm", job, "core", new GitHubQuotaKey("other", "main", "202")))
+    assertThatThrownBy(() ->
+            acquirer.acquire(
+                "rgm", job, "core", new GitHubQuotaKey("other", "main", "github:user:202")))
         .isInstanceOf(CredentialUnavailableException.class);
-    assertThatThrownBy(
-            () -> acquirer.acquire("rgm", job, "core", new GitHubQuotaKey("rgm", "wrong", "202")))
+    assertThatThrownBy(() ->
+            acquirer.acquire(
+                "rgm", job, "core", new GitHubQuotaKey("rgm", "wrong", "github:user:202")))
         .isInstanceOf(CredentialUnavailableException.class);
   }
 
@@ -106,7 +105,8 @@ class GitHubPermitAcquirerTest {
                 Duration.ofHours(1),
                 10_000L,
                 Duration.ofHours(1)));
-    CredentialedGitHubRequest.Permit held = slow.tryAcquire("rgm:202", "core").orElseThrow();
+    CredentialedGitHubRequest.Permit held =
+        slow.tryAcquire("rgm:github:user:202", "core").orElseThrow();
     GitHubBudgetClient budget = mock(GitHubBudgetClient.class);
     GitHubPermitAcquirer blocked = acquirer(slow, budget);
     assertThatThrownBy(() -> blocked.acquire("rgm", job, "core", key))
@@ -117,20 +117,19 @@ class GitHubPermitAcquirerTest {
   @Test
   void shortOrMissingGrantsCloseTheLocalPermitAndMapToFailures() {
     GitHubBudgetClient nullGrant = mock(GitHubBudgetClient.class);
-    when(nullGrant.post(anyString(), anyString(), any(), eq(GitHubBudgetGrant.class)))
-        .thenReturn(null);
+    when(nullGrant.acquire(anyString(), any(), any(), anyString(), anyString())).thenReturn(null);
     assertThatThrownBy(() -> acquirer(pacer(), nullGrant).acquire("rgm", job, "core", key))
         .isInstanceOf(GitHubRateLimitedException.class);
 
     GitHubBudgetClient shortGrant = mock(GitHubBudgetClient.class);
-    when(shortGrant.post(anyString(), anyString(), any(), eq(GitHubBudgetGrant.class)))
+    when(shortGrant.acquire(anyString(), any(), any(), anyString(), anyString()))
         .thenReturn(
             new GitHubBudgetGrant(UUID.randomUUID(), NOW.plusMillis(100), NOW.plusSeconds(5)));
     assertThatThrownBy(() -> acquirer(pacer(), shortGrant).acquire("rgm", job, "core", key))
         .isInstanceOf(GitHubRateLimitedException.class);
 
     GitHubBudgetClient down = mock(GitHubBudgetClient.class);
-    when(down.post(anyString(), anyString(), any(), eq(GitHubBudgetGrant.class)))
+    when(down.acquire(anyString(), any(), any(), anyString(), anyString()))
         .thenThrow(new IllegalStateException("budget down"));
     assertThatThrownBy(() -> acquirer(pacer(), down).acquire("rgm", job, "core", key))
         .isInstanceOf(GitHubRequestFailureException.class)
@@ -139,7 +138,7 @@ class GitHubPermitAcquirerTest {
                 .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE.value()));
 
     GitHubBudgetClient forbidden = mock(GitHubBudgetClient.class);
-    when(forbidden.post(anyString(), anyString(), any(), eq(GitHubBudgetGrant.class)))
+    when(forbidden.acquire(anyString(), any(), any(), anyString(), anyString()))
         .thenThrow(new GitHubRequestFailureException(HttpStatus.FORBIDDEN.value()));
     assertThatThrownBy(() -> acquirer(pacer(), forbidden).acquire("rgm", job, "core", key))
         .isInstanceOf(GitHubRequestFailureException.class)
@@ -154,21 +153,20 @@ class GitHubPermitAcquirerTest {
     Instant leasedUntil = NOW.plusSeconds(60);
     AtomicBoolean localClosed = new AtomicBoolean();
     GitHubBudgetClient budget = mock(GitHubBudgetClient.class);
-    when(budget.post(anyString(), anyString(), any(), eq(GitHubBudgetGrant.class)))
+    when(budget.acquire(anyString(), any(), any(), anyString(), anyString()))
         .thenReturn(new GitHubBudgetGrant(permitId, leasedUntil, null));
     GitHubPermitAcquirer.Acquired acquired =
         acquirer(pacer(), budget).acquire("rgm", job, "core", key);
     assertThat(acquired.grant().permitId()).isEqualTo(permitId);
     CredentialedGitHubRequest.Permit local = acquired.local();
     local.close();
-    // Close again to ensure idempotent local permit close from pacer.
     local.close();
     localClosed.set(true);
     assertThat(localClosed).isTrue();
   }
 
   @Test
-  void systemSharedClassificationIdentityIsPassedAsBudgetOverride() {
+  void systemSharedClassificationIdentityIsPassedToBudget() {
     JobRequest accessJob =
         new JobRequest(
             VERSION,
@@ -187,18 +185,20 @@ class GitHubPermitAcquirerTest {
         new GitHubQuotaKey("rgm", "main", QuotaIdentityPolicy.SHARED_CLASSIFICATION);
     UUID permitId = UUID.randomUUID();
     GitHubBudgetClient budget = mock(GitHubBudgetClient.class);
-    when(budget.post(anyString(), anyString(), any(), eq(GitHubBudgetGrant.class)))
+    when(budget.acquire(anyString(), any(), any(), anyString(), anyString()))
         .thenReturn(new GitHubBudgetGrant(permitId, NOW.plusSeconds(60), null));
 
     GitHubPermitAcquirer.Acquired acquired =
         acquirer(pacer(), budget).acquire("rgm", accessJob, "core", classification);
     assertThat(acquired.grant().permitId()).isEqualTo(permitId);
 
-    @SuppressWarnings("unchecked")
-    ArgumentCaptor<Map<String, Object>> body = ArgumentCaptor.forClass(Map.class);
-    verify(budget).post(eq("rgm"), eq("acquire"), body.capture(), eq(GitHubBudgetGrant.class));
-    assertThat(body.getValue().get("quotaIdentity"))
-        .isEqualTo(QuotaIdentityPolicy.SHARED_CLASSIFICATION);
+    verify(budget)
+        .acquire(
+            eq("rgm"),
+            any(),
+            eq(accessJob.attemptId()),
+            eq("core"),
+            eq(QuotaIdentityPolicy.SHARED_CLASSIFICATION));
   }
 
   @Test

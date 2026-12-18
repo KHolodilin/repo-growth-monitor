@@ -35,9 +35,6 @@ public class CollectorNodeSecurity {
       HttpSecurity http, OrchestrationSettings settings, JsonMapper json) throws Exception {
     return http.securityMatcher(
             "/internal/v1/credentials/resolve",
-            "/internal/v1/github-budget/acquire",
-            "/internal/v1/github-budget/begin-send",
-            "/internal/v1/github-budget/report",
             "/internal/v1/public-pages/claim",
             "/internal/v1/public-pages/complete",
             "/internal/v1/public-pages/release",

@@ -35,8 +35,7 @@ public class CredentialJdbcRepository implements CredentialStore {
               rs.getString("description"),
               rs.getLong("current_version"),
               rs.getBoolean("revoked"),
-              rs.getObject("created_by_user_id", Long.class),
-              rs.getString("quota_identity"));
+              rs.getObject("created_by_user_id", Long.class));
 
   private static final RowMapper<OwnerCredentialMetadata> OWNER_METADATA =
       (rs, rowNum) ->
@@ -81,10 +80,8 @@ public class CredentialJdbcRepository implements CredentialStore {
 
   public CredentialLockHandle lockCredentialByRef(String ref) {
     return jdbc.queryForObject(
-        "SELECT id,current_version,quota_identity FROM github_credential WHERE ref=? FOR UPDATE",
-        (rs, rowNum) ->
-            new CredentialLockHandle(
-                rs.getLong("id"), rs.getLong("current_version"), rs.getString("quota_identity")),
+        "SELECT id,current_version FROM github_credential WHERE ref=? FOR UPDATE",
+        (rs, rowNum) -> new CredentialLockHandle(rs.getLong("id"), rs.getLong("current_version")),
         ref);
   }
 
@@ -105,10 +102,6 @@ public class CredentialJdbcRepository implements CredentialStore {
         "UPDATE github_credential SET current_version=?,revoked=false,updated_at=clock_timestamp() WHERE id=?",
         version,
         credentialId);
-  }
-
-  public void updateQuotaIdentity(long credentialId, String identity) {
-    jdbc.update("UPDATE github_credential SET quota_identity=? WHERE id=?", identity, credentialId);
   }
 
   public void updateOwnerMetadata(
@@ -195,7 +188,7 @@ public class CredentialJdbcRepository implements CredentialStore {
         jdbc.query(
             """
             SELECT id, ref, owner_id, user_id, name, description, current_version, revoked,
-                   created_by_user_id, quota_identity
+                   created_by_user_id
             FROM github_credential
             WHERE owner_id=? AND NOT revoked
             FOR UPDATE
@@ -210,7 +203,7 @@ public class CredentialJdbcRepository implements CredentialStore {
         jdbc.query(
             """
             SELECT id, ref, owner_id, user_id, name, description, current_version, revoked,
-                   created_by_user_id, quota_identity
+                   created_by_user_id
             FROM github_credential
             WHERE user_id=? AND NOT revoked
             FOR UPDATE
@@ -225,7 +218,7 @@ public class CredentialJdbcRepository implements CredentialStore {
         jdbc.query(
             """
             SELECT id, ref, owner_id, user_id, name, description, current_version, revoked,
-                   created_by_user_id, quota_identity
+                   created_by_user_id
             FROM github_credential
             WHERE ref=?
             FOR UPDATE
@@ -334,7 +327,7 @@ public class CredentialJdbcRepository implements CredentialStore {
   public List<CredentialLeaseRow> resolveLeaseRows(UUID taskPublicId, UUID attemptId, String node) {
     return jdbc.query(
         """
-        SELECT t.authorization_context,c.ref,c.quota_identity,c.current_version,v.key_id,v.nonce,v.ciphertext,v.expires_at,d.deadline_at
+        SELECT t.authorization_context,c.ref,c.current_version,v.key_id,v.nonce,v.ciphertext,v.expires_at,d.deadline_at
         FROM collection_task t JOIN collection_attempt a ON a.task_id=t.id AND a.public_id=t.current_attempt_id
         JOIN collector_node n ON n.id=a.node_id JOIN collector_dispatch d ON d.attempt_id=a.public_id
         JOIN collection_request r ON r.id=t.request_id
@@ -370,7 +363,6 @@ public class CredentialJdbcRepository implements CredentialStore {
             new CredentialLeaseRow(
                 rs.getObject("authorization_context", UUID.class),
                 rs.getString("ref"),
-                rs.getString("quota_identity"),
                 rs.getLong("current_version"),
                 rs.getString("key_id"),
                 (byte[]) rs.getObject("nonce"),

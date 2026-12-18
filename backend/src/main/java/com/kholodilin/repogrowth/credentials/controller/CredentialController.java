@@ -14,11 +14,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @ConditionalOnProperty(name = "rgm.credentials.enabled", havingValue = "true")
 public class CredentialController {
-  public record Rotation(String token, Instant expiresAt, String quotaIdentity) {
-    public Rotation(String token, Instant expiresAt) {
-      this(token, expiresAt, null);
-    }
-
+  public record Rotation(String token, Instant expiresAt) {
     @Override
     public String toString() {
       return "Rotation[REDACTED]";
@@ -41,7 +37,7 @@ public class CredentialController {
   @PutMapping("/api/v1/admin/credentials/{ref}")
   public CredentialVault.Metadata rotate(@PathVariable String ref, @RequestBody Rotation rotation) {
     rejectScopedVaultRefs(ref);
-    return vault.rotate(ref, rotation.token(), rotation.expiresAt(), rotation.quotaIdentity());
+    return vault.rotate(ref, rotation.token(), rotation.expiresAt());
   }
 
   @PutMapping("/api/v1/admin/repositories/{id}/credential")

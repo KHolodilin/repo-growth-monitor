@@ -6,8 +6,8 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Local GitHub pacing and technical retry for this collector node. Shared quota remains on RGM
- * ({@code rgm.github-budget.*}).
+ * Local GitHub pacing and technical retry for this collector node. Quota buckets are owned by the
+ * collector ({@code collector.github-budget.*}).
  */
 @ConfigurationProperties("collector.github")
 public record GitHubClientProperties(Pacing pacing, Retry retry) {

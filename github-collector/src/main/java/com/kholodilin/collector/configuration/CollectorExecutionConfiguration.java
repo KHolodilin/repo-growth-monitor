@@ -3,6 +3,7 @@ package com.kholodilin.collector.configuration;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.kholodilin.collector.integration.credentials.CredentialedGitHubRequest;
+import com.kholodilin.collector.integration.credentials.QuotaBucketRegistry;
 import com.kholodilin.collector.integration.github.AssignedGithubClient;
 import com.kholodilin.collector.integration.github.BackendPublicSearchShare;
 import com.kholodilin.collector.integration.github.ConditionalGetCache;
@@ -20,9 +21,12 @@ import com.kholodilin.collector.integration.github.GraphQLRepositoryBatchClient;
 import com.kholodilin.collector.integration.github.GraphQLRepositoryBatchCoordinator;
 import com.kholodilin.collector.integration.github.IssuePullObservationMapping;
 import com.kholodilin.collector.integration.github.LocalGitHubPacer;
+import com.kholodilin.collector.integration.github.QuotaIdentityClassifier;
 import com.kholodilin.collector.integration.github.RepositoryObservationMapping;
+import com.kholodilin.collector.integration.github.SharedGitHubBudget;
 import com.kholodilin.collector.integration.github.TrafficSearchObservationMapping;
 import com.kholodilin.collector.model.ExecutionSettings;
+import com.kholodilin.collector.model.GitHubBudgetSettings;
 import com.kholodilin.collector.model.LocalGitHubPacerKey;
 import com.kholodilin.collector.model.PacingSettings;
 import com.kholodilin.collector.model.RetrySettings;
@@ -53,7 +57,11 @@ import org.springframework.context.annotation.FilterType;
       "collector.credentials.enabled"
     },
     havingValue = "true")
-@EnableConfigurationProperties({ExecutionProperties.class, GitHubClientProperties.class})
+@EnableConfigurationProperties({
+  ExecutionProperties.class,
+  GitHubClientProperties.class,
+  GitHubBudgetProperties.class
+})
 @ComponentScan(
     basePackageClasses = {
       GitHubSourceReader.class,
@@ -74,7 +82,10 @@ import org.springframework.context.annotation.FilterType;
               ContentObservationMapping.class,
               TrafficSearchObservationMapping.class,
               GitHubObservationMapper.class,
+              SharedGitHubBudget.class,
               GitHubBudgetClient.class,
+              QuotaBucketRegistry.class,
+              QuotaIdentityClassifier.class,
               GitHubRateLimitObserver.class,
               GitHubPermitAcquirer.class,
               GitHubRequestLimiter.class,
@@ -96,6 +107,11 @@ import org.springframework.context.annotation.FilterType;
 public class CollectorExecutionConfiguration {
   @Bean
   ExecutionSettings executionSettings(ExecutionProperties properties) {
+    return properties.toSettings();
+  }
+
+  @Bean
+  GitHubBudgetSettings gitHubBudgetSettings(GitHubBudgetProperties properties) {
     return properties.toSettings();
   }
 
