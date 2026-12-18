@@ -21,6 +21,16 @@ class QuotaIdentityPolicyTest {
   }
 
   @Test
+  void sharedClassificationIsSystemShared() {
+    assertThat(
+            QuotaIdentityPolicy.isSystemSharedIdentity(QuotaIdentityPolicy.SHARED_CLASSIFICATION))
+        .isTrue();
+    assertThat(
+            QuotaIdentityPolicy.allowsIndependentBudget(QuotaIdentityPolicy.SHARED_CLASSIFICATION))
+        .isTrue();
+  }
+
+  @Test
   void unclassifiedRejected() {
     assertThat(QuotaIdentityPolicy.allowsIndependentBudget(QuotaIdentityPolicy.UNCLASSIFIED))
         .isFalse();

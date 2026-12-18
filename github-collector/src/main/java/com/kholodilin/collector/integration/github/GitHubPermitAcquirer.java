@@ -10,6 +10,7 @@ import com.kholodilin.collector.model.GitHubBudgetGrant;
 import com.kholodilin.collector.model.GitHubQuotaKey;
 import com.kholodilin.collector.model.GitHubRateLimitedException;
 import com.kholodilin.collector.model.GitHubRequestFailureException;
+import com.kholodilin.collector.util.QuotaIdentityPolicy;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -47,7 +48,13 @@ public final class GitHubPermitAcquirer {
 
   public Acquired acquire(String origin, JobRequest job, String resource, GitHubQuotaKey key) {
     validate(origin, job, key);
-    return acquireInternal(origin, job, resource, key, null);
+    // Access-check probes may charge the system classification identity while still resolving
+    // the assignment credential for the PAT (TZ §6.1).
+    String override =
+        QuotaIdentityPolicy.isSystemSharedIdentity(key.quotaIdentity())
+            ? key.quotaIdentity()
+            : null;
+    return acquireInternal(origin, job, resource, key, override);
   }
 
   /**

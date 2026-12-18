@@ -53,7 +53,7 @@ public final class CredentialedGitHubRequest {
   private <T> T attempt(String origin, JobRequest job, Call<T> call) {
     CredentialLease lease = cache.get(origin, job);
     try {
-      return invoke(origin, lease, call);
+      return invoke(origin, job, lease, call);
     } catch (GitHubRequestFailureException error) {
       if (error.status() != 401) throw error;
       // Same-version 401 (no newer lease) must surface as authentication failure, not an
@@ -64,7 +64,7 @@ public final class CredentialedGitHubRequest {
         throw error;
       }
       try {
-        return invoke(origin, lease, call);
+        return invoke(origin, job, lease, call);
       } catch (GitHubRequestFailureException second) {
         if (second.status() == 401) cache.reject(origin, lease);
         throw second;
@@ -72,13 +72,9 @@ public final class CredentialedGitHubRequest {
     }
   }
 
-  private <T> T invoke(String origin, CredentialLease lease, Call<T> call) {
-    // Fail closed: never mint permits on github:unclassified (TZ §6.1 / U10).
-    if (!QuotaIdentityPolicy.allowsIndependentBudget(lease.quotaIdentity())) {
-      throw new CredentialUnavailableException();
-    }
-    try (Permit _ =
-        gate.acquire(new GitHubQuotaKey(origin, lease.credentialRef(), lease.quotaIdentity()))) {
+  private <T> T invoke(String origin, JobRequest job, CredentialLease lease, Call<T> call) {
+    String identity = budgetIdentityFor(job, lease);
+    try (Permit _ = gate.acquire(new GitHubQuotaKey(origin, lease.credentialRef(), identity))) {
       return call.execute(lease.token());
     } catch (GitHubRequestFailureException
         | GitHubSourceException
@@ -91,5 +87,21 @@ public final class CredentialedGitHubRequest {
     } catch (RuntimeException error) {
       throw new GitHubRequestFailureException(0);
     }
+  }
+
+  /**
+   * Ordinary jobs fail closed on unclassified / {@code github:credential:*} identities. Access
+   * checks instead charge the shared classification probe so a bad PAT can still yield {@code
+   * TOKEN_REJECTED} without minting a per-credential budget (TZ §6.1).
+   */
+  static String budgetIdentityFor(JobRequest job, CredentialLease lease) {
+    String identity = lease.quotaIdentity();
+    if (QuotaIdentityPolicy.allowsIndependentBudget(identity)) {
+      return identity;
+    }
+    if (job.type() == TaskType.CHECK_GITHUB_ACCESS) {
+      return QuotaIdentityPolicy.SHARED_CLASSIFICATION;
+    }
+    throw new CredentialUnavailableException();
   }
 }

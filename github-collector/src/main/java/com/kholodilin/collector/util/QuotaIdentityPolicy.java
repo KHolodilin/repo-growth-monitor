@@ -10,6 +10,12 @@ import java.util.Objects;
 public final class QuotaIdentityPolicy {
   public static final String UNCLASSIFIED = "github:unclassified";
 
+  /**
+   * Conservative shared accounting for unclassified access-check / classification probes (TZ §6.1).
+   * Not an independent per-credential budget and not a public-bot identity.
+   */
+  public static final String SHARED_CLASSIFICATION = "github:shared:classification";
+
   public enum PrincipalKind {
     USER,
     BOT,
@@ -69,6 +75,11 @@ public final class QuotaIdentityPolicy {
       return false;
     }
     return !identity.startsWith("github:credential:");
+  }
+
+  /** System shared keys that collectors may charge without the public-identity allowlist. */
+  public static boolean isSystemSharedIdentity(String identity) {
+    return SHARED_CLASSIFICATION.equals(identity);
   }
 
   private static void requirePositive(long id) {

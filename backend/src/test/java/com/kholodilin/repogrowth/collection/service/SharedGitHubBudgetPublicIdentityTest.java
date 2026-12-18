@@ -103,4 +103,28 @@ class SharedGitHubBudgetPublicIdentityTest {
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("allowlisted");
   }
+
+  @Test
+  void systemSharedClassificationOverrideGrantsWithoutAllowlist() {
+    UUID request = UUID.randomUUID();
+    UUID attempt = UUID.randomUUID();
+    String identity =
+        com.kholodilin.repogrowth.collection.util.QuotaIdentityPolicy.SHARED_CLASSIFICATION;
+    when(budgets.findPermit(request)).thenReturn(Optional.empty());
+    when(budgets.lockBudget(identity, "core"))
+        .thenReturn(
+            new BudgetRow(identity, "core", 50, NOW.plusSeconds(3600), NOW.minusSeconds(1), null));
+    when(budgets.activeLeaseUntil(identity)).thenReturn(Optional.empty());
+
+    var grant =
+        service.acquire(
+            "node-a",
+            new Acquisition(
+                request,
+                new CredentialRequest(CollectorProtocol.VERSION, UUID.randomUUID(), attempt),
+                "core",
+                identity));
+    assertThat(grant.permitId()).isEqualTo(request);
+    verify(budgets).ensureBudgetRow(eq(identity), eq("core"), eq(100L), any(), eq(NOW));
+  }
 }

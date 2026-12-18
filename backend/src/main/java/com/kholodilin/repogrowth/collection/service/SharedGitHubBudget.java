@@ -92,6 +92,12 @@ public class SharedGitHubBudget {
     if (override == null || override.isBlank()) {
       return vault.resolve(node, request.assignment()).quotaIdentity();
     }
+    // System shared probes (access-check classification) skip the public allowlist but still
+    // require a resolvable assignment credential (TZ §6.1).
+    if (QuotaIdentityPolicy.isSystemSharedIdentity(override) || SHARED_SEARCH.equals(override)) {
+      vault.resolve(node, request.assignment());
+      return override;
+    }
     // Never trust an arbitrary collector-supplied identity — allowlist only (TZ §6.1).
     if (!settings.allowsPublicIdentity(override)) {
       decision(request.resource(), "denied_public_identity");

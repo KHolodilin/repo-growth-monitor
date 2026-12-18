@@ -36,6 +36,19 @@ class QuotaIdentityPolicyTest {
   }
 
   @Test
+  void sharedClassificationIsSystemSharedAndBudgetEligible() {
+    assertThat(QuotaIdentityPolicy.SHARED_CLASSIFICATION).isEqualTo("github:shared:classification");
+    assertThat(
+            QuotaIdentityPolicy.isSystemSharedIdentity(QuotaIdentityPolicy.SHARED_CLASSIFICATION))
+        .isTrue();
+    assertThat(QuotaIdentityPolicy.isSystemSharedIdentity(QuotaIdentityPolicy.UNCLASSIFIED))
+        .isFalse();
+    assertThat(
+            QuotaIdentityPolicy.allowsIndependentBudget(QuotaIdentityPolicy.SHARED_CLASSIFICATION))
+        .isTrue();
+  }
+
+  @Test
   void rejectsNonPositiveAndBadAnonymous() {
     assertThatThrownBy(() -> QuotaIdentityPolicy.forUser(0))
         .isInstanceOf(IllegalArgumentException.class);

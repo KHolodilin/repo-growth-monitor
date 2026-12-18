@@ -147,6 +147,23 @@ public final class JobPollExecutor {
       return;
     }
     if (failure instanceof CredentialUnavailableException unavailable) {
+      // Access checks must not linger PENDING forever when the PAT cannot be charged; finish
+      // as unavailable so the product can show a terminal diagnostic (E05 / owner cabinet).
+      if (job.type() == CollectorProtocol.TaskType.CHECK_GITHUB_ACCESS) {
+        log.info(
+            "Access check credential unavailable code={} — finishing as SOURCE_UNAVAILABLE",
+            unavailable.code());
+        finish(
+            lease,
+            job,
+            new Failure(
+                ErrorCode.SOURCE_UNAVAILABLE,
+                false,
+                "Credential is unavailable for the access check.",
+                null),
+            live);
+        return;
+      }
       Instant when = clock.instant().plusSeconds(30);
       log.info("Credential unavailable defer code={} retryAt={}", unavailable.code(), when);
       queue.retry(lease, when, false);
