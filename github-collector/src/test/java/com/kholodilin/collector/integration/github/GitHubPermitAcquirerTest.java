@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.github.benmanes.caffeine.cache.Caffeine;
@@ -19,12 +20,15 @@ import com.kholodilin.collector.model.GitHubQuotaKey;
 import com.kholodilin.collector.model.GitHubRateLimitedException;
 import com.kholodilin.collector.model.GitHubRequestFailureException;
 import com.kholodilin.collector.model.PacingSettings;
+import com.kholodilin.collector.util.QuotaIdentityPolicy;
 import java.net.URI;
 import java.time.*;
 import java.time.Duration;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 
 class GitHubPermitAcquirerTest {
@@ -161,6 +165,40 @@ class GitHubPermitAcquirerTest {
     local.close();
     localClosed.set(true);
     assertThat(localClosed).isTrue();
+  }
+
+  @Test
+  void systemSharedClassificationIdentityIsPassedAsBudgetOverride() {
+    JobRequest accessJob =
+        new JobRequest(
+            VERSION,
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            TaskType.CHECK_GITHUB_ACCESS,
+            new RepositoryTarget("202", "owner", "repo"),
+            LocalDate.of(2030, 1, 1),
+            1,
+            new Parameters("orbit", null, null, null, null, null),
+            "results",
+            NOW.plusSeconds(600),
+            new AuthorizationScope("ctx", "main"));
+    GitHubQuotaKey classification =
+        new GitHubQuotaKey("rgm", "main", QuotaIdentityPolicy.SHARED_CLASSIFICATION);
+    UUID permitId = UUID.randomUUID();
+    GitHubBudgetClient budget = mock(GitHubBudgetClient.class);
+    when(budget.post(anyString(), anyString(), any(), eq(GitHubBudgetGrant.class)))
+        .thenReturn(new GitHubBudgetGrant(permitId, NOW.plusSeconds(60), null));
+
+    GitHubPermitAcquirer.Acquired acquired =
+        acquirer(pacer(), budget).acquire("rgm", accessJob, "core", classification);
+    assertThat(acquired.grant().permitId()).isEqualTo(permitId);
+
+    @SuppressWarnings("unchecked")
+    ArgumentCaptor<Map<String, Object>> body = ArgumentCaptor.forClass(Map.class);
+    verify(budget).post(eq("rgm"), eq("acquire"), body.capture(), eq(GitHubBudgetGrant.class));
+    assertThat(body.getValue().get("quotaIdentity"))
+        .isEqualTo(QuotaIdentityPolicy.SHARED_CLASSIFICATION);
   }
 
   @Test

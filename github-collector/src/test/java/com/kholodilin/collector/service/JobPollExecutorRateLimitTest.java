@@ -13,9 +13,11 @@ import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.Parameters;
 import com.kholodilin.collector.contracts.CollectorProtocol.RepositoryTarget;
 import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
+import com.kholodilin.collector.model.CredentialUnavailableException;
 import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.GitHubRateLimitedException;
 import com.kholodilin.collector.model.GitHubSourceUnavailableException;
+import com.kholodilin.collector.model.LocalJobState;
 import com.kholodilin.collector.model.RetrySettings;
 import com.kholodilin.collector.repository.JobQueue;
 import com.kholodilin.collector.service.collection.AssignedTaskCollectionService;
@@ -29,6 +31,7 @@ import java.util.UUID;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import tools.jackson.databind.json.JsonMapper;
 
 class JobPollExecutorRateLimitTest {
@@ -42,7 +45,7 @@ class JobPollExecutorRateLimitTest {
     Instant retryAt = Instant.parse("2026-12-17T12:01:00Z");
     when(collector.collect(any(), any())).thenThrow(new GitHubRateLimitedException(retryAt));
     JobPollExecutor executor = executor(queue, collector);
-    JobQueue.Lease lease = lease();
+    JobQueue.Lease lease = lease(TaskType.STATS);
 
     executor.execute(lease, new AtomicBoolean(true), mock(ScheduledFuture.class));
 
@@ -56,12 +59,41 @@ class JobPollExecutorRateLimitTest {
     when(collector.collect(any(), any())).thenThrow(new GitHubSourceUnavailableException());
     when(queue.retry(any(), any(), eq(true))).thenReturn(true);
     JobPollExecutor executor = executor(queue, collector);
-    JobQueue.Lease lease = lease();
+    JobQueue.Lease lease = lease(TaskType.STATS);
 
     executor.execute(lease, new AtomicBoolean(true), mock(ScheduledFuture.class));
 
     verify(queue).retry(eq(lease), any(), eq(true));
     assertThat(lease.failures()).isZero();
+  }
+
+  @Test
+  void accessCheckCredentialUnavailableFinishesInsteadOfDeferring() throws Exception {
+    JobQueue queue = mock(JobQueue.class);
+    AssignedTaskCollectionService collector = mock(AssignedTaskCollectionService.class);
+    when(collector.collect(any(), any())).thenThrow(new CredentialUnavailableException());
+    JobPollExecutor executor = executor(queue, collector);
+    JobQueue.Lease lease = lease(TaskType.CHECK_GITHUB_ACCESS);
+
+    executor.execute(lease, new AtomicBoolean(true), mock(ScheduledFuture.class));
+
+    ArgumentCaptor<String> payload = ArgumentCaptor.forClass(String.class);
+    verify(queue).complete(eq(lease), eq(LocalJobState.FAILED), any(), any(), payload.capture());
+    assertThat(payload.getValue()).contains("SOURCE_UNAVAILABLE");
+    assertThat(payload.getValue()).contains("Credential is unavailable for the access check.");
+  }
+
+  @Test
+  void ordinaryCredentialUnavailableStillDefers() throws Exception {
+    JobQueue queue = mock(JobQueue.class);
+    AssignedTaskCollectionService collector = mock(AssignedTaskCollectionService.class);
+    when(collector.collect(any(), any())).thenThrow(new CredentialUnavailableException());
+    JobPollExecutor executor = executor(queue, collector);
+    JobQueue.Lease lease = lease(TaskType.STATS);
+
+    executor.execute(lease, new AtomicBoolean(true), mock(ScheduledFuture.class));
+
+    verify(queue).retry(eq(lease), eq(clock.instant().plusSeconds(30)), eq(false));
   }
 
   private JobPollExecutor executor(JobQueue queue, AssignedTaskCollectionService collector) {
@@ -82,18 +114,20 @@ class JobPollExecutorRateLimitTest {
         clock);
   }
 
-  private JobQueue.Lease lease() throws Exception {
+  private JobQueue.Lease lease(TaskType type) throws Exception {
     JobRequest job =
         new JobRequest(
             VERSION,
             UUID.randomUUID(),
             UUID.randomUUID(),
             UUID.randomUUID(),
-            TaskType.STATS,
+            type,
             new RepositoryTarget("202", "owner", "repo"),
             LocalDate.parse("2026-12-17"),
             1,
-            Parameters.repository(),
+            type == TaskType.CHECK_GITHUB_ACCESS
+                ? new Parameters("orbit", null, null, null, null, null)
+                : Parameters.repository(),
             "results",
             clock.instant().plusSeconds(600),
             new AuthorizationScope("ctx", "main"));
