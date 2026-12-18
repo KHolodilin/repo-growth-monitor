@@ -12,7 +12,6 @@ import com.kholodilin.collector.model.CredentialSettings;
 import com.kholodilin.collector.model.CredentialUnavailableException;
 import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.GitHubQuotaKey;
-import com.kholodilin.collector.model.GitHubRequestFailureException;
 import com.kholodilin.collector.model.PacingSettings;
 import com.kholodilin.collector.util.GitHubHttp;
 import com.sun.net.httpserver.HttpServer;
@@ -224,7 +223,9 @@ class GitHubRequestLimiterTest {
                 "rgm",
                 "core",
                 gate -> gate.acquire(new GitHubQuotaKey("rgm", "main", "202"))))
-        .isInstanceOf(GitHubRequestFailureException.class);
+        .isInstanceOf(CredentialUnavailableException.class)
+        .extracting(error -> ((CredentialUnavailableException) error).code())
+        .isEqualTo(CredentialUnavailableException.BUDGET_DENIED);
 
     server.stop(0);
     server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);

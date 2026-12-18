@@ -19,6 +19,7 @@ import com.kholodilin.collector.model.GitHubRateLimitedException;
 import com.kholodilin.collector.model.GitHubResponseTooLargeException;
 import com.kholodilin.collector.model.LocalJobState;
 import com.kholodilin.collector.model.PayloadTooLarge;
+import com.kholodilin.collector.model.QuotaIdentityUnclassifiedException;
 import com.kholodilin.collector.model.RetrySettings;
 import com.kholodilin.collector.repository.JobQueue;
 import com.kholodilin.collector.service.collection.AssignedTaskCollectionService;
@@ -140,14 +141,7 @@ public final class JobPollExecutor {
 
   private void handleFailure(
       JobQueue.Lease lease, JobRequest job, AtomicBoolean live, RuntimeException failure) {
-    if (failure instanceof GitHubRateLimitedException limited) {
-      Instant when = later(limited.retryAt());
-      log.info("GitHub rate-limit/defer retryAt={}", when);
-      queue.retry(lease, when, false);
-      return;
-    }
-    if (failure instanceof CredentialUnavailableException unavailable) {
-      handleCredentialUnavailable(lease, job, live, unavailable);
+    if (handleSoftDefer(lease, job, live, failure)) {
       return;
     }
     if (failure instanceof GitHubResponseTooLargeException) {
@@ -287,6 +281,49 @@ public final class JobPollExecutor {
     checkpoints.release(new CollectionContext(lease.origin(), lease.id()));
   }
 
+  /** Rate-limit / unclassified / credential soft-defer paths. Returns true when handled. */
+  private boolean handleSoftDefer(
+      JobQueue.Lease lease, JobRequest job, AtomicBoolean live, RuntimeException failure) {
+    if (failure instanceof GitHubRateLimitedException limited) {
+      Instant when = later(limited.retryAt());
+      log.info("GitHub rate-limit/defer retryAt={}", when);
+      queue.retry(lease, when, false);
+      return true;
+    }
+    if (failure instanceof QuotaIdentityUnclassifiedException unclassified) {
+      handleQuotaIdentityUnclassified(lease, job, unclassified);
+      return true;
+    }
+    if (failure instanceof CredentialUnavailableException unavailable) {
+      handleCredentialUnavailable(lease, job, live, unavailable);
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Token is present but still {@code github:unclassified}; ordinary jobs soft-defer until vault
+   * classification promotes the identity. Not a missing credential.
+   */
+  private void handleQuotaIdentityUnclassified(
+      JobQueue.Lease lease, JobRequest job, QuotaIdentityUnclassifiedException unclassified) {
+    Instant when = clock.instant().plusSeconds(30);
+    log.info(
+        "Quota identity unclassified defer code={} credentialRef={} jobType={} retryAt={}",
+        unclassified.code(),
+        unclassified.credentialRef(),
+        unclassified.jobType(),
+        when);
+    log.debug(
+        "Quota identity unclassified defer code={} reason={} attemptId={} jobId={} retryAt={}",
+        unclassified.code(),
+        unclassified.getMessage(),
+        job.attemptId(),
+        job.jobId(),
+        when);
+    queue.retry(lease, when, false);
+  }
+
   /**
    * Access checks must not linger PENDING forever when the PAT cannot be charged; finish as
    * unavailable so the product can show a terminal diagnostic (E05 / owner cabinet). Ordinary jobs
@@ -314,6 +351,13 @@ public final class JobPollExecutor {
     }
     Instant when = clock.instant().plusSeconds(30);
     log.info("Credential unavailable defer code={} retryAt={}", unavailable.code(), when);
+    log.debug(
+        "Credential unavailable defer code={} reason={} attemptId={} jobId={} retryAt={}",
+        unavailable.code(),
+        unavailable.getMessage(),
+        job.attemptId(),
+        job.jobId(),
+        when);
     queue.retry(lease, when, false);
   }
 

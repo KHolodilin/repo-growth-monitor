@@ -18,6 +18,7 @@ import com.kholodilin.collector.model.ExecutionSettings;
 import com.kholodilin.collector.model.GitHubRateLimitedException;
 import com.kholodilin.collector.model.GitHubSourceUnavailableException;
 import com.kholodilin.collector.model.LocalJobState;
+import com.kholodilin.collector.model.QuotaIdentityUnclassifiedException;
 import com.kholodilin.collector.model.RetrySettings;
 import com.kholodilin.collector.repository.JobQueue;
 import com.kholodilin.collector.service.collection.AssignedTaskCollectionService;
@@ -96,6 +97,20 @@ class JobPollExecutorRateLimitTest {
     verify(queue).retry(eq(lease), eq(clock.instant().plusSeconds(30)), eq(false));
   }
 
+  @Test
+  void unclassifiedQuotaIdentitySoftDefersWithoutFinishing() throws Exception {
+    JobQueue queue = mock(JobQueue.class);
+    AssignedTaskCollectionService collector = mock(AssignedTaskCollectionService.class);
+    when(collector.collect(any(), any()))
+        .thenThrow(new QuotaIdentityUnclassifiedException("local-existing-token", "TOPIC_WATCH"));
+    JobPollExecutor executor = executor(queue, collector);
+    JobQueue.Lease lease = lease(TaskType.TOPIC_WATCH);
+
+    executor.execute(lease, new AtomicBoolean(true), mock(ScheduledFuture.class));
+
+    verify(queue).retry(eq(lease), eq(clock.instant().plusSeconds(30)), eq(false));
+  }
+
   private JobPollExecutor executor(JobQueue queue, AssignedTaskCollectionService collector) {
     return new JobPollExecutor(
         queue,
@@ -125,9 +140,7 @@ class JobPollExecutorRateLimitTest {
             new RepositoryTarget("202", "owner", "repo"),
             LocalDate.parse("2026-12-17"),
             1,
-            type == TaskType.CHECK_GITHUB_ACCESS
-                ? new Parameters("orbit", null, null, null, null, null)
-                : Parameters.repository(),
+            parametersFor(type),
             "results",
             clock.instant().plusSeconds(600),
             new AuthorizationScope("ctx", "main"));
@@ -140,5 +153,15 @@ class JobPollExecutorRateLimitTest {
         "rgm",
         UUID.randomUUID(),
         0);
+  }
+
+  private static Parameters parametersFor(TaskType type) {
+    if (type == TaskType.CHECK_GITHUB_ACCESS) {
+      return new Parameters("orbit", null, null, null, null, null);
+    }
+    if (type == TaskType.TOPIC_WATCH) {
+      return new Parameters(null, "github-traffic", null, null, null, null);
+    }
+    return Parameters.repository();
   }
 }

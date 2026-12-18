@@ -10,8 +10,11 @@ import com.kholodilin.collector.integration.github.AssignedGithubClient;
 import com.kholodilin.collector.integration.github.GitHubObservationMapper;
 import com.kholodilin.collector.integration.github.GitHubSourceReader;
 import com.kholodilin.collector.model.CollectionContext;
+import com.kholodilin.collector.model.CredentialUnavailableException;
 import com.kholodilin.collector.model.ExecutionSettings;
+import com.kholodilin.collector.model.GitHubRateLimitedException;
 import com.kholodilin.collector.model.IncompleteObservationException;
+import com.kholodilin.collector.model.QuotaIdentityUnclassifiedException;
 import com.kholodilin.collector.repository.InMemoryObservationStore;
 import com.kholodilin.collector.service.ObservationCheckpoint;
 import java.net.URI;
@@ -624,11 +627,39 @@ class AssignedTaskCollectionServiceTest {
     fixtures.put("accessible-repositories:1", "[%s]".formatted(accessibleRepoJson(1, "owner")));
     when(reader.fetch(
             anyString(), any(), eq("views"), anyString(), anyString(), any(), anyBoolean()))
-        .thenThrow(
-            new com.kholodilin.collector.model.GitHubRateLimitedException(
-                Instant.parse("2026-01-01T01:01:00Z")));
+        .thenThrow(new GitHubRateLimitedException(Instant.parse("2026-01-01T01:01:00Z")));
     var snapshot = collector.collect(context, accessCheckJob("owner"));
     assertThat(snapshot.accessCheck().outcome()).isEqualTo("PARTIAL");
     assertThat(snapshot.accessCheck().summary()).contains("incomplete");
+  }
+
+  @Test
+  void softDeferExceptionsRethrowWithoutWrapping() {
+    TaskTypeDispatcher dispatcher = mock(TaskTypeDispatcher.class);
+    CollectionSnapshotAssembler assembler = mock(CollectionSnapshotAssembler.class);
+    AssignedTaskCollectionService service =
+        new AssignedTaskCollectionService(assembler, dispatcher, properties);
+    JobRequest request = job(TaskType.STATS);
+    doThrow(new QuotaIdentityUnclassifiedException("local-existing-token", "STATS"))
+        .when(dispatcher)
+        .dispatch(any(), anyString(), any(), any());
+    assertThatThrownBy(() -> service.collect(context, request))
+        .isInstanceOf(QuotaIdentityUnclassifiedException.class)
+        .extracting(error -> ((QuotaIdentityUnclassifiedException) error).code())
+        .isEqualTo(QuotaIdentityUnclassifiedException.CODE);
+
+    doThrow(new CredentialUnavailableException(CredentialUnavailableException.BUDGET_DENIED))
+        .when(dispatcher)
+        .dispatch(any(), anyString(), any(), any());
+    assertThatThrownBy(() -> service.collect(context, request))
+        .isInstanceOf(CredentialUnavailableException.class)
+        .extracting(error -> ((CredentialUnavailableException) error).code())
+        .isEqualTo(CredentialUnavailableException.BUDGET_DENIED);
+
+    doThrow(new GitHubRateLimitedException(Instant.parse("2026-12-18T12:00:00Z")))
+        .when(dispatcher)
+        .dispatch(any(), anyString(), any(), any());
+    assertThatThrownBy(() -> service.collect(context, request))
+        .isInstanceOf(GitHubRateLimitedException.class);
   }
 }

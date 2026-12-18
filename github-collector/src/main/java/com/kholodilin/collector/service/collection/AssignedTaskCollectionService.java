@@ -4,7 +4,10 @@ import com.kholodilin.collector.contracts.CollectorProtocol.JobRequest;
 import com.kholodilin.collector.contracts.CollectorProtocol.Snapshot;
 import com.kholodilin.collector.model.CollectionContext;
 import com.kholodilin.collector.model.CollectionDraft;
+import com.kholodilin.collector.model.CredentialUnavailableException;
 import com.kholodilin.collector.model.ExecutionSettings;
+import com.kholodilin.collector.model.GitHubRateLimitedException;
+import com.kholodilin.collector.model.QuotaIdentityUnclassifiedException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -47,6 +50,12 @@ public final class AssignedTaskCollectionService {
       Snapshot snapshot = snapshots.toSnapshot(context, draft);
       log.info("Assigned collect complete type={} repository={}", job.type(), repositoryId);
       return snapshot;
+    } catch (QuotaIdentityUnclassifiedException
+        | CredentialUnavailableException
+        | GitHubRateLimitedException expected) {
+      // Soft defer / rate-limit: JobPollExecutor owns the durable code; no stack noise.
+      logDeferred(job, repositoryId, origin, expected);
+      throw expected;
     } catch (RuntimeException failure) {
       log.error(
           "Assigned collect failed type={} repository={} origin={}",
@@ -56,5 +65,25 @@ public final class AssignedTaskCollectionService {
           failure);
       throw failure;
     }
+  }
+
+  private static void logDeferred(
+      JobRequest job, String repositoryId, String origin, RuntimeException expected) {
+    log.info(
+        "Assigned collect deferred type={} repository={} origin={} code={}",
+        job.type(),
+        repositoryId,
+        origin,
+        deferCode(expected));
+  }
+
+  private static String deferCode(RuntimeException expected) {
+    if (expected instanceof QuotaIdentityUnclassifiedException unclassified) {
+      return unclassified.code();
+    }
+    if (expected instanceof CredentialUnavailableException unavailable) {
+      return unavailable.code();
+    }
+    return "RATE_LIMITED";
   }
 }

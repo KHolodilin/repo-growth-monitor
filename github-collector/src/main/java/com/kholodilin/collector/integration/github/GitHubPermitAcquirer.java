@@ -94,10 +94,23 @@ public final class GitHubPermitAcquirer {
     try {
       GitHubBudgetGrant grant = requestGrant(origin, job, resource, quotaIdentity);
       requireUsable(grant);
+      log.debug(
+          "GitHub budget acquire grant origin={} resource={} quotaIdentity={} permitId={} leasedUntil={}",
+          origin,
+          resource,
+          key.quotaIdentity(),
+          grant.permitId(),
+          grant.leasedUntil());
       return new Acquired(grant, local);
     } catch (RuntimeException error) {
       local.close();
-      if (error instanceof GitHubRateLimitedException) {
+      if (error instanceof GitHubRateLimitedException limited) {
+        log.debug(
+            "GitHub budget acquire wait origin={} resource={} quotaIdentity={} retryAt={}",
+            origin,
+            resource,
+            key.quotaIdentity(),
+            limited.retryAt());
         throw error;
       }
       if (error instanceof GitHubRequestFailureException failure) {
@@ -106,7 +119,22 @@ public final class GitHubPermitAcquirer {
             origin,
             resource,
             failure.status());
+        log.debug(
+            "GitHub budget acquire deny origin={} resource={} quotaIdentity={} status={}",
+            origin,
+            resource,
+            key.quotaIdentity(),
+            failure.status());
         throw failure;
+      }
+      if (error instanceof CredentialUnavailableException unavailable) {
+        log.debug(
+            "GitHub budget acquire deny origin={} resource={} quotaIdentity={} code={}",
+            origin,
+            resource,
+            key.quotaIdentity(),
+            unavailable.code());
+        throw unavailable;
       }
       log.error("GitHub durable grant failed origin={} resource={}", origin, resource, error);
       throw new GitHubRequestFailureException(
@@ -166,6 +194,10 @@ public final class GitHubPermitAcquirer {
         || !grant.leasedUntil().isAfter(now.plus(required))) {
       Instant retry =
           grant == null || grant.retryAt() == null ? now.plusSeconds(30) : grant.retryAt();
+      log.debug(
+          "GitHub budget acquire wait usable=false permitId={} retryAt={}",
+          grant == null ? null : grant.permitId(),
+          retry);
       throw new GitHubRateLimitedException(retry);
     }
   }

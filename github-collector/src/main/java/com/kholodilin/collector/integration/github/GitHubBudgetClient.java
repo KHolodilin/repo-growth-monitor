@@ -53,13 +53,17 @@ public final class GitHubBudgetClient {
           .body(body)
           .exchange((request, response) -> {
             if (!response.getStatusCode().is2xxSuccessful()) {
-              throw new CredentialUnavailableException();
+              throw new CredentialUnavailableException(
+                  CredentialUnavailableException.BUDGET_DENIED);
             }
             return type == Void.class ? null : response.bodyTo(type);
           });
+    } catch (CredentialUnavailableException denied) {
+      log.warn("GitHub budget {} denied origin={} reason={}", action, origin, denied.code());
+      throw denied;
     } catch (RuntimeException error) {
       log.warn("GitHub budget {} denied origin={} reason={}", action, origin, error.toString());
-      throw new CredentialUnavailableException();
+      throw new CredentialUnavailableException(CredentialUnavailableException.BUDGET_DENIED);
     }
   }
 

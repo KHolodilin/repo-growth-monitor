@@ -17,6 +17,7 @@ import com.kholodilin.collector.contracts.CollectorProtocol.TaskType;
 import com.kholodilin.collector.model.CredentialUnavailableException;
 import com.kholodilin.collector.model.GitHubQuotaKey;
 import com.kholodilin.collector.model.GitHubSourceUnavailableException;
+import com.kholodilin.collector.model.QuotaIdentityUnclassifiedException;
 import com.kholodilin.collector.util.QuotaIdentityPolicy;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -47,7 +48,39 @@ class CredentialedGitHubRequestBudgetTest {
     JobRequest job = job(TaskType.STATS);
     CredentialLease lease = lease(QuotaIdentityPolicy.UNCLASSIFIED);
     assertThatThrownBy(() -> CredentialedGitHubRequest.budgetIdentityFor(job, lease))
-        .isInstanceOf(CredentialUnavailableException.class);
+        .isInstanceOf(QuotaIdentityUnclassifiedException.class)
+        .satisfies(error -> {
+          QuotaIdentityUnclassifiedException unclassified =
+              (QuotaIdentityUnclassifiedException) error;
+          assertThat(unclassified.code()).isEqualTo(QuotaIdentityUnclassifiedException.CODE);
+          assertThat(unclassified.credentialRef()).isEqualTo("owner-2");
+          assertThat(unclassified.jobType()).isEqualTo("STATS");
+          assertThat(unclassified.getMessage())
+              .contains("Token present")
+              .contains("owner-2")
+              .contains("STATS")
+              .contains(QuotaIdentityPolicy.UNCLASSIFIED);
+        });
+  }
+
+  @Test
+  void blankQuotaIdentityOrdinaryJobIsUnclassified() {
+    JobRequest job = job(TaskType.TOPIC_WATCH);
+    CredentialLease lease = lease("  ");
+    assertThatThrownBy(() -> CredentialedGitHubRequest.budgetIdentityFor(job, lease))
+        .isInstanceOf(QuotaIdentityUnclassifiedException.class)
+        .extracting(error -> ((QuotaIdentityUnclassifiedException) error).jobType())
+        .isEqualTo("TOPIC_WATCH");
+  }
+
+  @Test
+  void credentialPrefixedIdentityOrdinaryJobStaysUnavailable() {
+    JobRequest job = job(TaskType.STATS);
+    CredentialLease lease = lease("github:credential:local-existing-token");
+    assertThatThrownBy(() -> CredentialedGitHubRequest.budgetIdentityFor(job, lease))
+        .isInstanceOf(CredentialUnavailableException.class)
+        .extracting(error -> ((CredentialUnavailableException) error).code())
+        .isEqualTo(CredentialUnavailableException.CODE);
   }
 
   @Test
@@ -96,12 +129,20 @@ class CredentialedGitHubRequestBudgetTest {
         new RepositoryTarget("1", "o", "r"),
         LocalDate.of(2030, 1, 1),
         1,
-        type == TaskType.CHECK_GITHUB_ACCESS
-            ? new Parameters("orbit", null, null, null, null, null)
-            : Parameters.repository(),
+        parametersFor(type),
         "rgm-results",
         Instant.parse("2030-01-01T12:00:00Z"),
         new AuthorizationScope("ctx", "owner-2"));
+  }
+
+  private static Parameters parametersFor(TaskType type) {
+    if (type == TaskType.CHECK_GITHUB_ACCESS) {
+      return new Parameters("orbit", null, null, null, null, null);
+    }
+    if (type == TaskType.TOPIC_WATCH) {
+      return new Parameters(null, "github-traffic", null, null, null, null);
+    }
+    return Parameters.repository();
   }
 
   private static CredentialLease lease(String quotaIdentity) {
