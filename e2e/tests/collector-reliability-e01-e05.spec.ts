@@ -44,10 +44,15 @@ test.describe("Issue 276 collector reliability E01–E05", () => {
       priority: 1,
       request: { method: "GET", urlPath: "/search/repositories" },
       response: {
+        // Primary search exhaustion (remaining=0): search/SHARED_SEARCH cooldown only.
+        // A bare 403+Retry-After is a secondary identity ban and freezes core jobs too.
         status: 403,
-        // Long enough for the mid assert; short enough not to strand later core jobs
-        // if the origin shares a GitHub retry window with search.
-        headers: { "Retry-After": "45", "Content-Type": "application/json" },
+        headers: {
+          "Retry-After": "45",
+          "X-RateLimit-Remaining": "0",
+          "X-RateLimit-Reset": String(Math.floor(Date.now() / 1000) + 45),
+          "Content-Type": "application/json",
+        },
         jsonBody: { message: "e2e search limited" },
       },
     });

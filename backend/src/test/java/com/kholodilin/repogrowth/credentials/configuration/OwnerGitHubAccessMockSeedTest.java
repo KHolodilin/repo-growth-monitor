@@ -89,7 +89,8 @@ class OwnerGitHubAccessMockSeedTest {
   }
 
   private OwnerGitHubAccessMockSeed seed(String defaultRef) {
-    return new OwnerGitHubAccessMockSeed(vault, ownerAdmins, catalog, defaultRef, Duration.ZERO);
+    return new OwnerGitHubAccessMockSeed(
+        vault, ownerAdmins, catalog, defaultRef, "mock-token", Duration.ZERO);
   }
 
   @Test
@@ -114,6 +115,12 @@ class OwnerGitHubAccessMockSeedTest {
             eq("northstar · mock"),
             eq("Seeded mock vault credential linked after proven northstar (demo) ownership"),
             eq(1L));
+    verify(vault)
+        .rotate(
+            eq("mock-github"),
+            eq("mock-token"),
+            eq(null),
+            eq("github:user:" + DemoUiIds.OWNER_GITHUB_ID));
   }
 
   @Test

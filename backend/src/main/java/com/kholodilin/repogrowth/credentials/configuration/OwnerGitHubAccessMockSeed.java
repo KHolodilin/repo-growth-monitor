@@ -47,6 +47,9 @@ public class OwnerGitHubAccessMockSeed implements ApplicationRunner {
   @Value("${rgm.credentials.default-ref:mock-github}")
   private final String defaultRef;
 
+  @Value("${rgm.mock.github-token:mock-token}")
+  private final String mockToken;
+
   @Value("${rgm.mock.demo-catalog-wait:180s}")
   private final Duration catalogWait;
 
@@ -94,6 +97,15 @@ public class OwnerGitHubAccessMockSeed implements ApplicationRunner {
         log.warn(
             "Could not link mock vault credential ref={} to northstar: {}", ref, ex.getMessage());
       }
+    }
+    // Tip 9373e995 stopped minting github:credential:*; mock PATs must carry the proven demo
+    // GitHub user or collector permits fail closed as CREDENTIAL_UNAVAILABLE.
+    String quota = "github:user:" + DemoUiIds.OWNER_GITHUB_ID;
+    try {
+      vault.rotate(ref, mockToken, null, quota);
+      log.info("Classified mock vault credential ref={} as {}", ref, quota);
+    } catch (RuntimeException ex) {
+      log.warn("Could not classify mock vault credential ref={}: {}", ref, ex.getMessage());
     }
     log.info(
         "Seeded owner-admin: admin→{}/{} (token on northstar) admin2→{} (no token, exclusive)",
